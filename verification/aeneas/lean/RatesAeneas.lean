@@ -15,6 +15,7 @@ import FixedPoint.HalfUpSpec
 import RatesAeneas.Proofs.HalfUp
 import RatesAeneas.Proofs.HalfUpDivInt
 import RatesAeneas.Proofs.HalfUpWrappers
+import RatesAeneas.Proofs.HalfUpScaling
 import RatesAeneas.Proofs.CurveBase
 import RatesAeneas.Proofs.Curve
 import RatesAeneas.Proofs.CurveRates

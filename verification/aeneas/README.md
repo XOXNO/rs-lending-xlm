@@ -50,9 +50,12 @@ returns (does not panic) and its result satisfies `P`. "Never aborts" means
   `unscale_supply_floor`, `unscale_borrow_ceil`) round in the direction
   [ADR-0003](../../docs/explanation/decisions.md#adr-0003) requires. At one
   index, a deposit is never claimed back for more than was paid in, and a
-  debt is never repaid for less than is owed. The half-up valuations
-  `scaled_to_original`, `unscale_supply` and `unscale_borrow` have no
-  theorem of their own.
+  debt is never repaid for less than is owed.
+* `scaled_to_original` rounds the indexed position to a Ray. `unscale_supply`
+  and `unscale_borrow` then round that Ray to the asset's precision.
+  Both valuation functions are nondecreasing as their index rises, for
+  nonnegative positions and indexes with fewer than 27 asset decimals
+  when the intermediate Ray fits signed 128 bits.
 * `resolve_withdrawal`, `resolve_repay` and `resolve_net_settle` never burn
   or pay more than the position holds.
 
