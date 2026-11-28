@@ -1,0 +1,25 @@
+def main (artifacts : List String) : IO UInt32 := do
+  let bytes ← artifacts.mapM (fun path => IO.FS.readBinFile (System.FilePath.mk path))
+  let .ok linked := LinkedArtifact.loadRegistry bytes 30 | throw (IO.userError "could not load registry")
+  let request := supplyRequest sourceOwner 1 [(freshLegId, 10000)] [(freshLegId, 10000)]
+  let (rejected, _) := Transaction.step (runSupply linked sourceOwner) initial request
+  match rejected with
+  | .ok _ => throw (IO.userError "indebted account added a stale leg")
+  | .error trap => check s!"expected PriceFeedStale, got {repr trap}" (trap = .hostError 0 206)
+
+  let ctx := { context sourceOwner with storage := openStorage mock_oracleId }
+  let some info := ctx.ledgerInfo | throw (IO.userError "missing fixture ledger time")
+  let feedArgs := [RuntimeVal.vector [.symbol "Stellar".toUTF8, .contractAddress freshLegId],
+    supplyAmount (60000 * 10^18), .u64 info.timestamp]
+  let .ok (_, refreshed) := LinkedLedger.runExport linked ctx 400000 32 initial
+    ⟨"set_price_at", feedArgs, []⟩ | throw (IO.userError "fixture oracle update failed")
+  match runSupply linked sourceOwner refreshed request with
+  | .error trap => throw (IO.userError s!"fresh leg failed: {repr trap}")
+  | .ok (returned, ledger) =>
+    check "fresh leg returned existing account" (returned.value = .u64 1)
+    let key := RuntimeVal.vector [.symbol "SupplyPositions".toUTF8, .u64 1]
+    let some (.map positions) := Storage.valueAt ledger.store ⟨controllerId, .persistent, key⟩
+      | throw (IO.userError "missing supply positions after fresh deposit")
+    check "fresh position persisted" (positions.any fun (market, _) => market == hubAsset freshLegId)
+  IO.println "Lean supply replay passed: stale new leg rolled back, refreshed price admitted the same deposit."
+  return 0

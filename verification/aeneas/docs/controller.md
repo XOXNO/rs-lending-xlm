@@ -213,6 +213,14 @@ Per entry of the respective map or list:
 `ControllerAeneas.lean` ends with `#assert_standard_axioms ControllerAeneas`
 ([what it enforces](../README.md#trusted-base)).
 
+## Payment aggregation
+
+`Proofs/SupplyPayments.lean` relates the complete extracted
+`aggregate_positive_payments` function to its two finite-list passes for
+arbitrary input lists. Separate lemmas establish empty-input rejection and
+exact merging of two positive duplicate payments, including overflow rejection.
+The repayment theorem takes the merged list as a hypothesis.
+
 ## Not covered
 
 * **`repays_every_debt_leg`**. It is opaque
@@ -227,8 +235,6 @@ Per entry of the respective map or list:
   plans): The pull amount comes from `Iterator::find`. The credited value is
   the same function of the receipt, but the theorem covers only
   `offered = None`.
-* **`aggregate_positive_payments`**. It is extracted verbatim. The repayment
-  theorem takes its merged list as a hypothesis.
 * **`build_liquidation_plan`**. Only its seizure bound is proved
   ([gaps](controller-seizure.md#not-covered)).
 

@@ -1,0 +1,46 @@
+def main (artifacts : List String) : IO UInt32 := do
+  let bytes ← artifacts.mapM (fun path => IO.FS.readBinFile (System.FilePath.mk path))
+  let .ok linked := LinkedArtifact.loadRegistry bytes 30 | throw (IO.userError "could not load registry")
+  let request := supplyRequest sourceOwner 0 [(usdcId, 20), (usdcId, 30)] [(usdcId, 50)]
+  let .ok (first, next) := runSupply linked sourceOwner initial request
+    | throw (IO.userError "duplicate deposit failed")
+  let .u64 id := first.value | throw (IO.userError "expected new account ID")
+  check "aggregated debit" (tokenBalance next sourceOwner = some 50)
+  let ownerKey := RuntimeVal.vector [.symbol "Owner".toUTF8, .u32 (id.setWidth 32)]
+  check "new NFT belongs to payer"
+    (Storage.valueAt next.store ⟨position_nftId, .persistent, ownerKey⟩ = some (.address sourceOwner))
+  let some (.int128 .signed cash) := poolField initial "cash" | throw (IO.userError "missing Pool cash")
+  check "Pool credited 50" (poolField next "cash" = some (supplyAmount (cash.toInt + 50)))
+  let .ok (topUp, final) := runSupply linked sourceDonor next
+    (supplyRequest sourceDonor id [(usdcId, 7)] [(usdcId, 7)])
+    | throw (IO.userError "third-party top-up failed")
+  check "top-up kept account" (topUp.value = .u64 id)
+  check "top-up cash" (poolField final "cash" = some (supplyAmount (cash.toInt + 57)))
+  check "top-up debit" (tokenBalance final sourceDonor = some 93)
+  let some (.int128 .signed shares) := claimShares next id
+    | throw (IO.userError "missing first supply position")
+  let some (.int128 .signed topUpShares) := claimShares final id
+    | throw (IO.userError "missing updated supply position")
+  check "top-up minted shares" (0 < shares.toInt ∧ shares.toInt < topUpShares.toInt)
+  let netShares := fun (ledger : GuestLedger.LedgerState) => do
+    let .int128 .signed supplied ← poolField ledger "supplied" | none
+    let .int128 .signed revenue ← poolField ledger "revenue" | none
+    return supplied.toInt - revenue.toInt
+  let some before ← pure (netShares initial) | throw (IO.userError "missing initial share totals")
+  check "Pool and account shares reconcile"
+    (netShares next = some (before + shares.toInt) ∧
+      netShares final = some (before + topUpShares.toInt))
+  for (label, request, code) in [
+    ("foreign leg", supplyRequest sourceDonor id [(alternateId, 1)] [], 44),
+    ("batch overflow", supplyRequest sourceDonor id [(usdcId, 2^127 - 1), (usdcId, 1)] [], 33),
+    ("late missing trustline", supplyRequest sourceDonor 0
+      [(usdcId, 1), (alternateId, 1)] [(usdcId, 1), (alternateId, 1)], 13)
+  ] do
+    let (outcome, reverted) := Transaction.step (runSupply linked sourceDonor) final request
+    match outcome with
+    | .ok _ => throw (IO.userError s!"{label}: unexpectedly succeeded")
+    | .error trap => check s!"{label}: unexpected trap {repr trap}" (trap = .hostError 0 code)
+    check s!"{label}: cash changed" (poolField reverted "cash" = poolField final "cash")
+    check s!"{label}: donor balance changed" (tokenBalance reverted sourceDonor = some 93)
+  IO.println "Lean supply replay passed: batch, top-up, foreign slot, overflow, late transfer failure."
+  return 0

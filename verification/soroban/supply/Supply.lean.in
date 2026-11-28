@@ -1,0 +1,43 @@
+def supplyAmount (i : Int) : RuntimeVal := .int128 .signed (BitVec.ofInt 128 i)
+
+def hubAsset (token : Auth.ContractId) : RuntimeVal :=
+  .map [(.symbol "asset".toUTF8, .contractAddress token), (.symbol "hub_id".toUTF8, .u32 1)]
+
+def supplyRequest (payer : SacClassic.AccountId) (id : BitVec 64)
+    (payments grants : List (Auth.ContractId × Int)) : GuestLedger.Request :=
+  let args : List RuntimeVal := [.address payer, .u64 id, .u32 1,
+    .vector (payments.map fun (token, value) => .vector [hubAsset token, supplyAmount value])]
+  let children := grants.map fun (token, value) =>
+    Auth.Tree.node ⟨token, "transfer", [.address payer, .contractAddress poolId, supplyAmount value]⟩ []
+  { functionName := "supply", args, grants := [.node ⟨controllerId, "supply", args⟩ children] }
+
+def contractField (value : RuntimeVal) (field : String) : Option RuntimeVal := do
+  let .map entries := value | none
+  return (← entries.find? fun (key, _) => key == .symbol field.toUTF8).2
+
+def poolField (ledger : GuestLedger.LedgerState) (field : String) : Option RuntimeVal := do
+  let key := RuntimeVal.vector [.symbol "State".toUTF8, hubAsset usdcId]
+  let value ← Storage.valueAt ledger.store ⟨poolId, .persistent, key⟩
+  contractField value field
+
+def claimShares (ledger : GuestLedger.LedgerState) (id : BitVec 64) : Option RuntimeVal := do
+  let key := RuntimeVal.vector [.symbol "SupplyPositions".toUTF8, .u64 id]
+  let .map [(market, position)] ← Storage.valueAt ledger.store ⟨controllerId, .persistent, key⟩ | none
+  if market == hubAsset usdcId then contractField position "scaled_amount" else none
+
+def tokenBalance (ledger : GuestLedger.LedgerState) (owner : SacClassic.AccountId) : Option Int :=
+  (ledger.classic.trustlines (.credit4 0x61616100 9) owner).map (·.balance)
+
+def check (label : String) (condition : Prop) [Decidable condition] : IO Unit :=
+  unless condition do throw (IO.userError label)
+
+def runSupply (registry : LinkedLedger.Registry 30) (payer : SacClassic.AccountId) :=
+  LinkedLedger.runExport registry (context payer) 400000 32
+
+
+theorem failedSupplyRestoresLedger (registry : LinkedLedger.Registry 30)
+    (payer : SacClassic.AccountId) (ledger : GuestLedger.LedgerState)
+    (request : GuestLedger.Request) (trap : Trap)
+    (failed : runSupply registry payer ledger request = .error trap) :
+    Transaction.step (runSupply registry payer) ledger request = (.error trap, ledger) :=
+  Transaction.step_error _ _ _ _ failed
