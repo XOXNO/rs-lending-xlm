@@ -70,5 +70,5 @@ The [elapsed-time proof](ElapsedTime.lean) follows the pinned
 `get_delta_time` arithmetic from the two loaded timestamps to the U64 encoder.
 The unsigned comparison detects wrapped subtraction and replaces it with zero.
 The enforcing and linked replays check equal, earlier, and later ledger
-timestamps and the exact native overflow error on seconds-to-milliseconds
-conversion. The storage load and final public return still need composition.
+timestamps, both U64 encodings, and the last convertible second. The next
+second returns the exact overflow error. The storage load and final public return still need composition.

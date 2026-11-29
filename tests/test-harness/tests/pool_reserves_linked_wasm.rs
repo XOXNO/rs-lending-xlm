@@ -153,12 +153,23 @@ fn check_elapsed_market_time(env: &Env, pool: &Address, market: &HubAssetKey) {
     assert!(base > 0);
     let original_time = env.ledger().timestamp();
     let before = ledger(env);
+    let inline_edge = (1u64 << 56) / 1_000;
+    let maximum_seconds = u64::MAX / 1_000;
     for (timestamp, result) in [
         (base - 1, Ok(xdr::ScVal::U64(0))),
         (base, Ok(xdr::ScVal::U64(0))),
         (base + 42, Ok(xdr::ScVal::U64(42_000))),
+        (base + inline_edge, Ok(xdr::ScVal::U64(inline_edge * 1_000))),
         (
-            u64::MAX / 1_000 + 1,
+            base + inline_edge + 1,
+            Ok(xdr::ScVal::U64((inline_edge + 1) * 1_000)),
+        ),
+        (
+            maximum_seconds,
+            Ok(xdr::ScVal::U64(maximum_seconds * 1_000 - last)),
+        ),
+        (
+            maximum_seconds + 1,
             Err(soroban_sdk::Error::from_contract_error(
                 GenericError::MathOverflow as u32,
             )),

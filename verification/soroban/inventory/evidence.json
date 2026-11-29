@@ -1159,6 +1159,25 @@
     ]
   },
   {
+    "id": "controller-app-version-replay",
+    "exports": ["controller.get_app_version"],
+    "property": "default_and_stored_values_without_effects",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "The enforcing Host and public linked Wasm invocation return the exact default one for an absent AppVersion, or the stored U32 at zero, thirty-one and U32 max. Neither call path changes stored values or emits events.",
+    "boundary": "Concrete Protocol 28 instance-storage fixtures. The quantified key-building bridge and all admitted public states remain open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/app_version_linked_wasm.rs",
+        "symbols": ["get_app_version_returns_default_or_exact_stored_value"]
+      },
+      {
+        "path": "verification/soroban/controller-endpoints/AppVersionReadCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
     "id": "pool-delta-time-unsigned-saturation",
     "exports": ["pool.get_delta_time"],
     "property": "exact_saturating_elapsed_milliseconds",
@@ -1179,7 +1198,7 @@
     "property": "warm_market_exact_time_and_overflow_rejection",
     "scope": "fixture_replay",
     "release_scope": ["v2.1.0"],
-    "claim": "Native and linked Lean return zero for earlier and equal timestamps, return 42000 for forty-two elapsed seconds, and return contract error 33 on timestamp conversion overflow. The warm market ledger and committed events remain unchanged.",
+    "claim": "Native and linked Lean return zero for earlier and equal timestamps, 42000 for forty-two elapsed seconds, and exact U64 values across the inline and object encodings up to the last convertible timestamp. The next timestamp returns contract error 33. The warm market ledger and committed events remain unchanged.",
     "boundary": "Concrete Pool state with synthetic Protocol 28 ledger timestamps and a warm market footprint.",
     "references": [
       {

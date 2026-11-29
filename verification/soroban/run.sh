@@ -182,7 +182,8 @@ if [[ $scope == all ]]; then
         --test pool_reserves_linked_wasm --test position_nft_linked_wasm \
         --test price_aggregator_linked_wasm --test flash_loan_linked_wasm \
         --test flash_position_linked_wasm --test multiply_linked_wasm \
-        --test swap_collateral_linked_wasm --test collateral_repayment_linked_wasm -- --ignored
+        --test swap_collateral_linked_wasm --test collateral_repayment_linked_wasm \
+        --test app_version_linked_wasm -- --ignored
 
     generate_replay "$scratch/WithdrawClose.lean" "$scratch/basic-created.json" \
         "$verification/withdraw/Replay.lean.in" --after nativeWithdraw "$scratch/withdraw-full-close.json"

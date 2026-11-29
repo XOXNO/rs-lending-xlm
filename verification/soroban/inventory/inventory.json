@@ -1738,6 +1738,31 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "Concrete Protocol 28 instance-storage fixtures. The quantified key-building bridge and all admitted public states remain open.",
+        "claim": "The enforcing Host and public linked Wasm invocation return the exact default one for an absent AppVersion, or the stored U32 at zero, thirty-one and U32 max. Neither call path changes stored values or emits events.",
+        "exports": [
+          "controller.get_app_version"
+        ],
+        "id": "controller-app-version-replay",
+        "property": "default_and_stored_values_without_effects",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/app_version_linked_wasm.rs",
+            "symbols": [
+              "get_app_version_returns_default_or_exact_stored_value"
+            ]
+          },
+          {
+            "path": "verification/soroban/controller-endpoints/AppVersionReadCheck.lean",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
         "boundary": "Starts after loading the timestamps from the market cache. Cache loading, conversion overflow, encoding, and outer commit remain separate.",
         "claim": "The loaded arithmetic passes the exact nonnegative difference between the two timestamp words to the Pool U64 encoder. The segment preserves the Host and the VM instance.",
         "exports": [
@@ -1761,7 +1786,7 @@
       },
       {
         "boundary": "Concrete Pool state with synthetic Protocol 28 ledger timestamps and a warm market footprint.",
-        "claim": "Native and linked Lean return zero for earlier and equal timestamps, return 42000 for forty-two elapsed seconds, and return contract error 33 on timestamp conversion overflow. The warm market ledger and committed events remain unchanged.",
+        "claim": "Native and linked Lean return zero for earlier and equal timestamps, 42000 for forty-two elapsed seconds, and exact U64 values across the inline and object encodings up to the last convertible timestamp. The next timestamp returns contract error 33. The warm market ledger and committed events remain unchanged.",
         "exports": [
           "pool.get_delta_time"
         ],
@@ -2569,6 +2594,7 @@
     "reference_sha256": {
       "tests/test-harness/src/wasm/linked_wasm.rs": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336",
       "tests/test-harness/src/wasm/linked_wasm/enforcing.rs": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad",
+      "tests/test-harness/tests/app_version_linked_wasm.rs": "b910da5a7b6a303ba5b804fb2e948441d9c4de143f57e2feb4d4bbb89ea8dbab",
       "tests/test-harness/tests/blend_migration_linked_wasm.rs": "753d4ce0d9a0fbcb84f2c3426155aab79f90688d4f1f347eb66cc1ebda1dcab5",
       "tests/test-harness/tests/borrow_linked_wasm.rs": "bdcdbeee8f893a0a09471edbcd93ed862f7a303dba3f9fc5fd7f4213ec05558f",
       "tests/test-harness/tests/collateral_net_settle_linked_wasm.rs": "f516156c0b0ca768c9355afceecc2d0153f3a2d44b84ae77398117c0cbb83398",
@@ -2577,7 +2603,7 @@
       "tests/test-harness/tests/flash_position_linked_wasm.rs": "9cd2ebb63a5fd55f4d7bea4a4daf77429f04127f471b26368f8745d5b4d05f68",
       "tests/test-harness/tests/liquidation_linked_wasm.rs": "f7536687572f59abb038528bebcfbe1f45842aca703629a101fdefdc3e16a12b",
       "tests/test-harness/tests/multiply_linked_wasm.rs": "f40aa9b4709be85c1e990e270891ac82ab88ddcbfac71e12124db44f7c39384c",
-      "tests/test-harness/tests/pool_reserves_linked_wasm.rs": "bc98194692a2dc51dd356debcfe9d44b5f0b34a2d99030572e073c6e93adbd3e",
+      "tests/test-harness/tests/pool_reserves_linked_wasm.rs": "27a2b819e054205b1266462ca597a84b1f74d83121ef152301da4c3a869983c0",
       "tests/test-harness/tests/position_nft_linked_wasm.rs": "a5ad60ae20a96291d05356fde6a406e6b4a0be06c78316058874887265f91914",
       "tests/test-harness/tests/position_nft_total_supply_metered.rs": "2c3a87fc38151e0241e01a0da59af36f0afd42090cecfaa639f915cf4e1d16f8",
       "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs": "d9f10b7c6ed47065d5ad722f3be9ec51dc92c0c924ebe3d4322b8424d353b3e0",
@@ -2613,7 +2639,7 @@
       "verification/soroban/config/SpokeMap.lean": "4e1d74ed840a759fccef9821af725723533096823f05b07eb4ae9e7fc6fffff8",
       "verification/soroban/config/SpokeStorage.lean": "e5d907859252d30e4d190774c3c9856f6c582a0aaac9253fc804ed8ff46e5459",
       "verification/soroban/controller-endpoints/AppVersionRead.lean": "afec7fd7c2209a84a29af953ee4beb27678fb5ad178a876b95e9247ff51d4c3a",
-      "verification/soroban/controller-endpoints/AppVersionReadCheck.lean": "df59d0547959c6531b9adc06849c1b6ca04b3da29b2c7f1f0d5ec43e07973ebf",
+      "verification/soroban/controller-endpoints/AppVersionReadCheck.lean": "7af34196ceeb51479242c0ee8c4c0a09c1748cd619034e4c77dd2dbbffd1c26f",
       "verification/soroban/controller-endpoints/PauseKeyVector.lean": "22c9758a14f83933f6bc7dadc6e6177632a0f34c2e5821529ffb77eb10899e42",
       "verification/soroban/controller-endpoints/PauseReader.lean": "305a4ccaff4dd2cabedaf72dbcc2148ba62648087d19fae8b52d654add78b191",
       "verification/soroban/controller-endpoints/PauseStorage.lean": "f5d42a207aa1a31231d168ebf1e4cf2a6f2b7a798358e37e99ba27433bb5a434",
@@ -2628,7 +2654,7 @@
       "verification/soroban/pool-endpoints/ReservesKeyVector.lean": "4c8915f2367ab4548350fdd32d124c51a388077f13ef3379cf443311b42708ed",
       "verification/soroban/pool-endpoints/ReservesMissing.lean": "973a060124f258b6b47062d6259039e251119802467267d3a33389e53b7fd04a",
       "verification/soroban/pool-endpoints/ReservesRead.lean": "aaf988059fe84aaa6f11db99fe345f61fffe429e93f04f6f1361d60a4a172f50",
-      "verification/soroban/pool-endpoints/ReservesReplay.lean.in": "33dce8944f360ea2785da832df16c07618f5f17440240a9c7ddbe8eb8772e6e6",
+      "verification/soroban/pool-endpoints/ReservesReplay.lean.in": "d46553f38daccf060a2b707d6f7021f5712b72924d922dc84e7726715e4dfdf3",
       "verification/soroban/pool-endpoints/ReservesResult.lean": "07905ba00ccd146720bfee49382f07f20eebf4a09bd161179722485c387434a5",
       "verification/soroban/pool-endpoints/ReservesTypedUnpack.lean": "3d8f2ef726f54e7f2b0ab389d08755855da812238d852b8145d5f2e348d060a6",
       "verification/soroban/position-nft/TotalSupplyReturn.lean": "71041585ca0b802b57e1121653868e786e064df105c478c3704ea6a70dc1f7a1",

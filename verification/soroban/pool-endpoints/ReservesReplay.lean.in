@@ -27,9 +27,16 @@ private def replayElapsed (linked : LinkedLedger.Registry fixtureProtocol)
   let base := last.toNat / 1000
   check "aligned, nonzero accrual timestamp" (0 < base ∧ base * 1000 = last.toNat)
   let request := { reservesRequest 1 with functionName := "get_delta_time" }
+  let inlineEdge := 2^56 / 1000
+  let maxSeconds := (2^64 - 1) / 1000
+  let elapsed (milliseconds : Nat) : Except Trap RuntimeVal :=
+    .ok (.u64 (BitVec.ofNat 64 milliseconds))
   let cases : List (Nat × Except Trap RuntimeVal) := [
     (base - 1, .ok (.u64 0)), (base, .ok (.u64 0)), (base + 42, .ok (.u64 42000)),
-    ((2^64 - 1) / 1000 + 1, .error (.hostError 0 33))
+    (base + inlineEdge, elapsed (inlineEdge * 1000)),
+    (base + inlineEdge + 1, elapsed ((inlineEdge + 1) * 1000)),
+    (maxSeconds, elapsed (maxSeconds * 1000 - last.toNat)),
+    (maxSeconds + 1, .error (.hostError 0 33))
   ]
   for (seconds, expected) in cases do
     let ledgerInfo := reservesContext.ledgerInfo.map fun info =>

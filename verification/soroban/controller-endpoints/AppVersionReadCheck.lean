@@ -17,22 +17,29 @@ def main (args : List String) : IO Unit := do
   unless (Memory.loadU 32 4 memory.bytes 16776 0).toOption == some 6 &&
       (SymbolCodec.newFromLinearMemory inst.memory 18029 10).toOption == some "AppVersion".toUTF8 do
     throw (IO.userError "AppVersion descriptor or literal differs")
+  let contractId : Auth.ContractId :=
+    0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a
   let ctx : GuestLedger.Context := {
-    storage := ⟨0, fun _ => none, 0, 0⟩
-    source := 0}
+    storage := ⟨contractId, fun _ => none, 0, 0⟩
+    source := 0x4848484848484848484848484848484848484848484848484848484848484848
+    ttlContext := ⟨(), fun _ => some .readOnly, 0, 0⟩ }
+  let codeSlot := ContractTtl.slot (.code releaseHash)
+  let instanceSlot := ContractTtl.slot (.instance contractId)
+  let references : ContractTtl.State :=
+    Storage.updateSlot
+      (Storage.updateSlot (fun _ => none) codeSlot (some ⟨.wasmCode, some 100⟩))
+      instanceSlot (some ⟨.instance (.wasm releaseHash), some 100⟩)
   let request : GuestLedger.Request := ⟨"get_app_version", [], []⟩
   let slot := ctx.storage.slot .instance LendingController.AppVersionRead.key
-  let callback := LinkedLedger.contractFrameHost 28 artifact.core ctx (LinkedLedger.runChild (protocol := 28) [] ctx 5000 1)
+  let registry : LinkedLedger.Registry 28 := [LinkedLedger.Artifact.ofLoaded artifact]
   for version in [none, some (0#32), some (31#32), some (4294967295#32)] do
     let store : GuestLedger.Store := fun candidate =>
       if candidate = slot then version.map (fun num => ⟨.u32 num, none⟩) else none
-    let .ok (argv, initial) := GuestLedger.prepare ctx store request
-      | throw (IO.userError "AppVersion invocation preparation failed")
-    let (result, updated) := VM.runExportOnInstance artifact.core inst callback initial request.functionName argv 5000
-    let .ok returned := result | throw (IO.userError s!"AppVersion replay trapped: {repr result}")
-    let .ok (receipt, final) := GuestLedger.finishInvocation returned updated
-      | throw (IO.userError "AppVersion return did not decode")
-    unless receipt.value == .u32 (version.getD 1) &&
-        receipt.events.isEmpty && final.store slot == store slot do
-      throw (IO.userError "AppVersion return, events, or stored value differ")
+    let initial : GuestLedger.LedgerState := { store, contractTtl := references }
+    let .ok (receipt, final) := LinkedLedger.runExport registry ctx 5000 1 initial request
+      | throw (IO.userError "AppVersion public replay trapped")
+    unless receipt.value == .u32 (version.getD 1) && receipt.events.isEmpty &&
+        final.store slot == store slot && final.contractTtl codeSlot == references codeSlot &&
+        final.contractTtl instanceSlot == references instanceSlot do
+      throw (IO.userError "AppVersion return, events, or ledger effects differ")
   IO.println "Pinned Controller AppVersion shape and linked absent and stored replays passed."
