@@ -1,0 +1,130 @@
+[
+  {
+    "id": "supply-payment-plan",
+    "exports": ["controller.supply"],
+    "property": "accounting",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "The extracted aggregation matches an independent plan, with exact per-market sums in first-appearance order and rejection on the first invalid payment or overflow.",
+    "boundary": "The extracted Rust helper and its modeled inputs and environment.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean",
+        "symbols": ["aggregate_batch_matches_plan", "successful_batch_exact", "valid_batch_succeeds"]
+      }
+    ]
+  },
+  {
+    "id": "pool-supply-leg",
+    "exports": ["pool.supply"],
+    "property": "accounting",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "Successful extracted supply computes the exact share floor, updates the aggregate and position shares by that floor, and increases cash by the receipt. Admission rejects a positive receipt that would round to zero.",
+    "boundary": "The extracted Pool operation, its modeled market state, and its stated index, decimal, backing, and admission hypotheses.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean",
+        "symbols": ["supply_apply_spec"]
+      },
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean",
+        "symbols": ["supply_apply_rejects_zero_share_receipt", "positive_receipt_has_positive_share_floor"]
+      }
+    ]
+  },
+  {
+    "id": "sac-transfer-import",
+    "exports": ["controller.supply"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The import resumes with Void and the exact SAC debit and credit, or traps with the child rollback state.",
+    "boundary": "The checked import and supplied transfer operands for an existing Pool balance, a nonissuer payer trustline, and the modeled source-account authorization path.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SacSupply.lean",
+        "symbols": ["loaded_controller_sac_call", "linked_sac_supply_call_effect"]
+      }
+    ]
+  },
+  {
+    "id": "supply-measured-receipt",
+    "exports": ["controller.supply"],
+    "property": "composition",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "Two balance calls around a successful SAC transfer give the exact receipt, and the checked Controller subtraction writes that receipt to guest memory.",
+    "boundary": "The linked child calls and the supplied caller frame at checked subtraction. The theorem assumes that successful balance returns match the frame's saved words.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SacSupply.lean",
+        "symbols": ["linked_sac_measured_supply_receipt"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyReceiptProof.lean",
+        "symbols": ["supply_writes_linked_sac_receipt"]
+      }
+    ]
+  },
+  {
+    "id": "supply-pool-action-encoder",
+    "exports": ["controller.supply", "pool.supply"],
+    "property": "composition",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Controller serializer reads the two receipt words and supplies them to the i128 encoder.",
+    "boundary": "The serializer's input frame and its path to the encoder. The resulting Pool action and Pool Wasm accounting require further proof.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SacSupply.lean",
+        "symbols": ["loaded_controller_passes_receipt_to_pool_encoder"]
+      }
+    ]
+  },
+  {
+    "id": "position-nft-owner-storage",
+    "exports": ["controller.supply"],
+    "property": "ownership",
+    "scope": "host_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "Typed owner use checks existence, reads the address, and applies the specified TTL update while preserving owner values and unrelated data.",
+    "boundary": "The modeled host operations with typed inputs and footprint, object-table, and liveness hypotheses. Position NFT and its composition with Controller authorization require separate proof.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/OwnerStorage.lean",
+        "symbols": ["owner_exists", "owner_get_and_renew", "owner_renew_with_fresh_key"]
+      }
+    ]
+  },
+  {
+    "id": "supply-success-fixtures",
+    "exports": ["controller.supply", "pool.supply"],
+    "property": "composition",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "The native host and the Lean linked model compare projected ledgers, TTLs, and committed events for representative supply paths.",
+    "boundary": "Concrete Protocol 28 scenarios with an oracle fixture, native test storage, and unlimited native metering. The supply runner checks the additional Position NFT and Price Aggregator artifacts.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/supply_linked_wasm.rs",
+        "symbols": ["supply_compiled_contracts_with_atomic_rejections", "supply_new_indebted_leg_checks_compiled_price_aggregator"]
+      }
+    ]
+  },
+  {
+    "id": "supply-rejection-fixtures",
+    "exports": ["controller.supply", "pool.supply"],
+    "property": "assertions_and_authorization",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "Rejection scenarios include a missing SAC authorization, a third party adding a leg, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events.",
+    "boundary": "The configured source-account invocation trees and ledger states for the named Protocol 28 fixtures.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/supply_linked_wasm.rs",
+        "symbols": ["supply_compiled_contracts_with_atomic_rejections", "supply_new_indebted_leg_checks_compiled_price_aggregator"]
+      }
+    ]
+  }
+]

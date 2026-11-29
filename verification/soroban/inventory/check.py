@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""Check released Controller and Pool exports against Wasm, spec, and Rust."""
+
+import argparse
+import difflib
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+CONTRACTS = ("controller", "pool")
+RELEASES = {
+    "v2.0.0": {
+        "source_commit": "b4d8d0b53abac65ad1b8c13d94e6532eadff72f2",
+        "controller": "f2a2c8bdfac9185a027f21576a3c48b5a3584e2c259d1035d9420f7e01ca3456",
+        "pool": "683c9ad4c1083f34fe5d3cc81f6d86a6be99a7c12b5d9bed20255ec913ad7e06",
+    },
+    "v2.1.0": {
+        "source_commit": "72879c0935502441d0ce2f9bcce4468c85d8b3b5",
+        "controller": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
+        "pool": "808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928",
+    },
+}
+BASELINE = "v2.1.0"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def command(*args):
+    return subprocess.check_output(args, cwd=ROOT)
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def canonical_json(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def direct_types(spec_type):
+    if isinstance(spec_type, str):
+        return {"address": "Address", "bytes": "Bytes", "string": "String"}.get(
+            spec_type, spec_type
+        )
+    [(kind, shape)] = spec_type.items()
+    if kind == "udt":
+        return shape["name"]
+    if kind == "bytes_n":
+        return f"BytesN<{shape['n']}>"
+    if kind == "tuple":
+        return "(" + ",".join(map(direct_types, shape["value_types"])) + ")"
+    if kind == "map":
+        return f"Map<{direct_types(shape['key_type'])},{direct_types(shape['value_type'])}>"
+    if kind == "option":
+        return f"Option<{direct_types(shape['value_type'])}>"
+    if kind == "vec":
+        return f"Vec<{direct_types(shape['element_type'])}>"
+    raise ValueError(f"unrecognized Soroban spec type {spec_type!r}")
+
+
+def normalize_rust_type(source):
+    return re.sub(r",(?=[)>])", "", re.sub(r"\s+", "", source))
+
+
+def split_parameters(params):
+    nesting = 0
+    start = 0
+    for i, char in enumerate(params):
+        if char in "<([":
+            nesting += 1
+        elif char in ">)]":
+            nesting -= 1
+        elif char == "," and nesting == 0:
+            yield params[start:i].strip()
+            start = i + 1
+    require(nesting == 0, f"unbalanced Rust parameters {params!r}")
+    if params[start:].strip():
+        yield params[start:].strip()
+
+
+def rust_functions(source):
+    # These entrypoint modules use column-zero impl braces and rustfmt indentation.
+    blocks = re.findall(r"^#\[contractimpl\]\nimpl\b[^\n]*\{\n(.*?)^\}", source, re.M | re.S)
+    require(len(blocks) == len(re.findall(r"^#\[contractimpl\]$", source, re.M)) > 0,
+            "unrecognized #[contractimpl] block")
+    signatures = {}
+    for block in blocks:
+        methods = re.findall(r"^    (?:pub )?fn (\w+)\s*\(([^{}]*?)\)\s*(?:->\s*([^{}]+?))?\s*\{",
+                             block, re.M)
+        for name, params, result in methods:
+            require(name not in signatures, f"duplicate Rust method {name}")
+            inputs = []
+            for param in split_parameters(params):
+                identifier, separator, kind = param.partition(":")
+                require(separator and re.fullmatch(r"\w+", identifier.strip()),
+                        f"unrecognized Rust parameter {param!r} in {name}")
+                inputs.append([identifier.strip(), normalize_rust_type(kind)])
+            require(inputs and inputs[0][1] == "Env", f"{name} does not start with Env")
+            signatures[name] = {"inputs": inputs[1:], "output": normalize_rust_type(result) or "()"}
+    return signatures
+
+
+def spec_entries(path):
+    entries = json.loads(command("stellar", "--quiet", "contract", "info", "interface",
+                                 "--wasm", path, "--output", "json"))
+    functions = {}
+    metadata = {}
+    for entry in entries:
+        [(kind, row)] = entry.items()
+        name = row["name"]
+        if kind == "function_v0":
+            require(name not in functions, f"duplicate spec function {name} in {path}")
+            require(len(row["outputs"]) <= 1, f"unexpected multiple spec results in {name}")
+            inputs = [[arg["name"], direct_types(arg["type"])] for arg in row["inputs"]]
+            outputs = list(map(direct_types, row["outputs"]))
+            functions[name] = {"inputs": inputs, "output": outputs[0] if outputs else "()"}
+        else:
+            key = f"{kind}:{name}"
+            require(key not in metadata, f"duplicate spec entry {key} in {path}")
+            metadata[key] = sha256(canonical_json(row).encode())
+    return functions, metadata
+
+
+def wasm_exports(path, functions):
+    types = {}
+    defined = {}
+    exported = {}
+    section = ""
+    export_count = None
+    for line in command("wasm-objdump", "-x", path).decode().splitlines():
+        header = re.fullmatch(r"(\w+)(?:\[(\d+)\])?:", line)
+        if header:
+            section, count = header.groups()
+            if section == "Export":
+                export_count = int(count)
+            continue
+        if not line.startswith(" - "):
+            continue
+        if section == "Type":
+            index, inputs, output = re.fullmatch(r" - type\[(\d+)\] \((.*)\) -> (.*)", line).groups()
+            types[int(index)] = (inputs.split(", ") if inputs else [], output)
+        elif section == "Function":
+            index, type_index = re.match(r" - func\[(\d+)\] sig=(\d+)(?: |$)", line).groups()
+            defined[int(index)] = int(type_index)
+        elif section == "Export":
+            kind, index, name = re.fullmatch(r' - (\w+)\[(\d+)\](?: <.*>)? -> "(.*)"', line).groups()
+            require(name not in exported, f"duplicate Wasm export {name} in {path}")
+            exported[name] = {"kind": kind, "index": int(index)}
+    require(export_count == len(exported), f"could not read every export in {path}")
+    function_exports = {name for name, row in exported.items() if row["kind"] == "func"}
+    same_names(function_exports, set(functions), f"{path} Wasm and spec")
+    for name in function_exports:
+        index = exported[name]["index"]
+        require(index in defined, f"{path} exports imported function {name}")
+        type_index = defined[index]
+        arity = len(functions[name]["inputs"])
+        require(types.get(type_index) == (["i64"] * arity, "i64"),
+                f"{path} export {name} has invalid Soroban ABI {types.get(type_index)}")
+        exported[name]["type_index"] = type_index
+    return exported
+
+
+def same_names(found, expected, label):
+    require(found == expected,
+            f"{label}: missing {sorted(expected - found)} and unexpected {sorted(found - expected)}")
+
+
+def compare_signatures(found, expected, label):
+    same_names(set(found), set(expected), label)
+    for name in sorted(expected):
+        require(found[name] == expected[name],
+                f"{label}: signature mismatch for {name}: {found[name]} != {expected[name]}")
+
+
+def release_inventory(tag, directory):
+    pins = RELEASES[tag]
+    source_commit = command("git", "rev-parse", f"{tag}^{{commit}}").decode().strip()
+    require(source_commit == pins["source_commit"], f"{tag} resolves to unexpected {source_commit}")
+    contracts = {}
+    for contract in CONTRACTS:
+        artifact = directory / f"{contract}.wasm"
+        digest = sha256(artifact.read_bytes())
+        require(digest == pins[contract], f"{artifact}: SHA-256 mismatch, got {digest}")
+        source_path = f"contracts/{contract}/src/lib.rs"
+        source = command("git", "show", f"{source_commit}:{source_path}")
+        functions, metadata = spec_entries(artifact)
+        compare_signatures(rust_functions(source.decode()), functions, f"{tag} {contract} Rust and spec")
+        contracts[contract] = {
+            "artifact_sha256": digest,
+            "rust_entrypoint_sha256": sha256(source),
+            "functions": functions,
+            "wasm_exports": wasm_exports(artifact, functions),
+            "metadata": metadata,
+        }
+    return {"source_commit": source_commit, "contracts": contracts}
+
+
+def working_inventory(release):
+    changed = command("git", "diff", "--name-only", "--no-renames", "-z", BASELINE, "--", ".")
+    untracked = command("git", "ls-files", "--others", "--exclude-standard", "-z")
+    production_paths = sorted({path for path in (changed + untracked).decode().split("\0")
+                               if path and not path.startswith(("tests/", "verification/"))})
+    entrypoints = {}
+    for contract in CONTRACTS:
+        path = f"contracts/{contract}/src/lib.rs"
+        source = (ROOT / path).read_bytes()
+        functions = release["contracts"][contract]["functions"]
+        compare_signatures(rust_functions(source.decode()), functions, f"working {contract} Rust and spec")
+        entrypoints[contract] = {"path": path, "sha256": sha256(source)}
+    return {"abi_reference": BASELINE, "changed_production_paths": production_paths, "entrypoints": entrypoints}
+
+
+def spec_changes(older, newer):
+    return {
+        "added": sorted(newer.keys() - older.keys()),
+        "removed": sorted(older.keys() - newer.keys()),
+        "changed": sorted(key for key in older.keys() & newer.keys() if older[key] != newer[key]),
+    }
+
+
+def evidence_inventory(releases):
+    declarations = {
+        "source_theorem": r"^theorem\s+{name}(?=\s|[(:])",
+        "linked_model_segment": r"^theorem\s+{name}(?=\s|[(:])",
+        "host_theorem": r"^theorem\s+{name}(?=\s|[(:])",
+        "fixture_replay": r"^fn\s+{name}\(",
+    }
+    evidence = json.loads((HERE / "evidence.json").read_text())
+    files = {}
+    evidence_ids = set()
+    for item in evidence:
+        scope = item["scope"]
+        require(scope in declarations, f"unknown evidence scope {scope}")
+        require(item["id"] not in evidence_ids, f"duplicate evidence ID {item['id']}")
+        evidence_ids.add(item["id"])
+        for tag in item["release_scope"]:
+            for export in item["exports"]:
+                contract, name = export.split(".")
+                require(name in releases[tag]["contracts"][contract]["functions"],
+                        f"evidence {item['id']} references absent {tag} export {export}")
+        for reference in item["references"]:
+            path = reference["path"]
+            if path not in files:
+                files[path] = (ROOT / path).read_bytes()
+            source = files[path].decode()
+            for name in reference["symbols"]:
+                pattern = declarations[scope].format(name=re.escape(name))
+                require(re.search(pattern, source, re.M), f"missing evidence symbol {path}:{name}")
+    return {"items": evidence, "reference_sha256": {path: sha256(data) for path, data in files.items()}}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for tag in RELEASES:
+        parser.add_argument(f"--{tag}", metavar="WASM_DIR", type=Path, required=True)
+    parser.add_argument("--emit", action="store_true", help="print a fresh inventory to stdout")
+    args = vars(parser.parse_args())
+
+    releases = {tag: release_inventory(tag, args[tag].resolve()) for tag in RELEASES}
+    older = releases["v2.0.0"]["contracts"]
+    newer = releases[BASELINE]["contracts"]
+    for contract in CONTRACTS:
+        compare_signatures(older[contract]["functions"], newer[contract]["functions"],
+                           f"{contract} release signatures")
+    working = working_inventory(releases[BASELINE])
+    evidence = evidence_inventory(releases)
+    functions = {contract: newer[contract]["functions"] for contract in CONTRACTS}
+    for release in releases.values():
+        for row in release["contracts"].values():
+            del row["functions"]
+    inventory = {
+        "schema_version": 1,
+        "release_function_signatures": functions,
+        "releases": releases,
+        "spec_metadata_changes": {contract: spec_changes(older[contract]["metadata"], newer[contract]["metadata"])
+                                  for contract in CONTRACTS},
+        "working_source": working,
+        "registered_evidence": evidence,
+    }
+    generated = json.dumps(inventory, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+    if args["emit"]:
+        sys.stdout.write(generated)
+        return
+    recorded = (HERE / "inventory.json").read_text()
+    if recorded != generated:
+        sys.stderr.writelines(difflib.unified_diff(recorded.splitlines(True), generated.splitlines(True),
+                                                  fromfile="inventory.json", tofile="regenerated"))
+        raise ValueError("inventory drift; review the changes above")
+    counts = ", ".join(f"{contract} {len(rows)}" for contract, rows in functions.items())
+    print(f"Checked {len(releases)} releases ({counts} function exports each), working signatures, "
+          f"and {len(evidence['items'])} evidence registrations.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, AttributeError, subprocess.CalledProcessError) as error:
+        sys.exit(f"inventory: {error}")
