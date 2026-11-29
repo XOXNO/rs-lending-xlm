@@ -1,0 +1,495 @@
+{
+  "schema_version": 1,
+  "release": "v2.1.0",
+  "protocol": 28,
+  "soroban_lean_commit": "681b149eb63acc88f7688628dc5cf112d15c0900",
+  "aeneas_commit": "0d21a9ec7bbbb110110cacc14464a47fd71c8705",
+  "charon_commit": "454586e",
+  "artifacts": {
+    "controller": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
+    "pool": "808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928",
+    "position_nft": "74ff76ca61f8e62de42fc3fdf5fd68fe969b6974fa362081ae1f4ffef5e2cffb",
+    "price_aggregator": "a250d43bfca2867965910abdb39308a7b16173699edb12e6c9116eddd7c33542"
+  },
+  "credit_policy": {
+    "aeneas_only_credit": false,
+    "offset_only_credit": false,
+    "fixture_only_credit": false,
+    "production_credit_requires_metered_correspondence": true
+  },
+  "common_soroban_obligations": [
+    {
+      "id": "public_dispatch_and_decode",
+      "description": "The exact pinned public export reaches the modeled source operation for every reviewed ABI branch."
+    },
+    {
+      "id": "authorization_tree",
+      "description": "Every caller, owner, delegate and child-contract authorization mode and rejection is exact."
+    },
+    {
+      "id": "host_effects",
+      "description": "Storage, token, event, TTL and nested-call effects have explicit Soroban Lean semantics and footprints."
+    },
+    {
+      "id": "first_error_and_success",
+      "description": "Every reachable success and exact first-error branch has a reviewed theorem type."
+    },
+    {
+      "id": "outer_commit_and_rollback",
+      "description": "Linked success commits the exact post-ledger and every failure restores the outer ledger."
+    },
+    {
+      "id": "source_to_wasm_refinement",
+      "description": "Aeneas source semantics and the exact pinned Wasm execution satisfy the same effectful endpoint specification."
+    },
+    {
+      "id": "same_hash_replay",
+      "description": "Native and generated-Lean enforcing replays use the same four release hashes."
+    }
+  ],
+  "flow_order": [
+    "supply",
+    "borrow",
+    "repay",
+    "withdraw",
+    "liquidate",
+    "flash_loan",
+    "flash_position",
+    "multiply",
+    "swap_debt",
+    "swap_collateral",
+    "repay_debt_with_collateral",
+    "migrate_from_blend"
+  ],
+  "flows": [
+    {
+      "id": "supply",
+      "artifact_exports": [
+        {"contract": "controller", "export": "supply"},
+        {"contract": "pool", "export": "supply"},
+        {"contract": "position_nft", "export": "mint"}
+      ],
+      "aeneas": {
+        "status": "reviewed_source_math_only",
+        "theorem_sets": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean",
+            "sha256": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
+            "declarations": ["PoolAeneas.Proofs.supply_apply_spec"]
+          },
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/Summaries.lean",
+            "sha256": "1f23089c33c943335d4f4670d22bc8b1ec6aeba5238236690ba68e1cc648dec0",
+            "declarations": ["PoolAeneas.Proofs.supply_summary_holds"]
+          }
+        ],
+        "opaque_assumptions": [
+          {"id": "pool_load_commit_storage", "status": "open"},
+          {"id": "controller_payment_transfer_and_aggregation", "status": "open"},
+          {"id": "account_creation_and_nft_mint", "status": "open"}
+        ]
+      },
+      "additional_soroban_obligations": ["third_party_existing_account", "new_account_owner_and_mint", "rounding_and_entry_ceiling"],
+      "soroban_obligation_evidence": {},
+      "final_linked_theorem": {"target_declaration": "LendingVerification.EndpointRefinement.supply_refines", "evidence": null},
+      "branch_inventory_review": null,
+      "enforcing_replay": null,
+      "endpoint_credit": false,
+      "production_correspondence": {"status": "not_established", "evidence": null}
+    },
+    {
+      "id": "borrow",
+      "artifact_exports": [
+        {"contract": "controller", "export": "borrow"},
+        {"contract": "pool", "export": "borrow"},
+        {"contract": "price_aggregator", "export": "prices"}
+      ],
+      "aeneas": {
+        "status": "reviewed_source_math_only",
+        "theorem_sets": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean",
+            "sha256": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
+            "declarations": ["PoolAeneas.Proofs.borrow_accounting_spec"]
+          },
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/Summaries.lean",
+            "sha256": "1f23089c33c943335d4f4670d22bc8b1ec6aeba5238236690ba68e1cc648dec0",
+            "declarations": ["PoolAeneas.Proofs.borrow_summary_holds"]
+          }
+        ],
+        "opaque_assumptions": [
+          {"id": "pool_load_commit_and_transfer_out", "status": "open"},
+          {"id": "controller_risk_and_oracle_calls", "status": "open"},
+          {"id": "controller_position_and_usage_persistence", "status": "open"}
+        ]
+      },
+      "additional_soroban_obligations": ["owner_or_delegate", "recipient_guards", "post_borrow_solvency", "debt_cash_conservation"],
+      "soroban_obligation_evidence": {},
+      "final_linked_theorem": {"target_declaration": "LendingVerification.EndpointRefinement.borrow_refines", "evidence": null},
+      "branch_inventory_review": null,
+      "enforcing_replay": null,
+      "endpoint_credit": false,
+      "production_correspondence": {"status": "not_established", "evidence": null}
+    },
+    {
+      "id": "repay",
+      "artifact_exports": [
+        {"contract": "controller", "export": "repay"},
+        {"contract": "pool", "export": "repay"}
+      ],
+      "aeneas": {
+        "status": "reviewed_source_math_only",
+        "theorem_sets": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean",
+            "sha256": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
+            "declarations": ["PoolAeneas.Proofs.repay_accounting_spec"]
+          },
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/NoFit.lean",
+            "sha256": "0061fc85307d19632267125ae2167a4cd196ec65436d503ac6d213373c66eff5",
+            "declarations": ["PoolAeneas.Proofs.repay_summary_holds_nofit"]
+          }
+        ],
+        "opaque_assumptions": [
+          {"id": "measured_sac_transfer", "status": "open"},
+          {"id": "batch_refund_transfer", "status": "open"},
+          {"id": "debt_usage_and_event_persistence", "status": "open"}
+        ]
+      },
+      "additional_soroban_obligations": ["third_party_repay", "overpayment_refund", "full_close", "cash_debt_conservation"],
+      "soroban_obligation_evidence": {},
+      "final_linked_theorem": {"target_declaration": "LendingVerification.EndpointRefinement.repay_refines", "evidence": null},
+      "branch_inventory_review": null,
+      "enforcing_replay": null,
+      "endpoint_credit": false,
+      "production_correspondence": {"status": "not_established", "evidence": null}
+    },
+    {
+      "id": "withdraw",
+      "artifact_exports": [
+        {"contract": "controller", "export": "withdraw"},
+        {"contract": "pool", "export": "withdraw"},
+        {"contract": "price_aggregator", "export": "prices"}
+      ],
+      "aeneas": {
+        "status": "reviewed_source_math_only",
+        "theorem_sets": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean",
+            "sha256": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
+            "declarations": ["PoolAeneas.Proofs.withdraw_accounting_spec"]
+          },
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/NoFit.lean",
+            "sha256": "0061fc85307d19632267125ae2167a4cd196ec65436d503ac6d213373c66eff5",
+            "declarations": ["PoolAeneas.Proofs.withdraw_summary_partial_nofit"]
+          },
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/Withdrawal.lean",
+            "sha256": "83265239417887d241420f7537868f7723e5f2cc2cfbbfb27a403dfe5eff8151",
+            "declarations": ["PoolAeneas.Proofs.resolve_withdrawal_spec"]
+          }
+        ],
+        "opaque_assumptions": [
+          {"id": "pool_token_transfer_out", "status": "open"},
+          {"id": "controller_risk_and_oracle_calls", "status": "open"},
+          {"id": "position_close_and_account_persistence", "status": "open"}
+        ]
+      },
+      "additional_soroban_obligations": ["full_close_and_partial", "owner_or_delegate", "late_solvency_rollback", "cash_share_conservation"],
+      "soroban_obligation_evidence": {},
+      "final_linked_theorem": {"target_declaration": "LendingVerification.EndpointRefinement.withdraw_refines", "evidence": null},
+      "branch_inventory_review": null,
+      "enforcing_replay": null,
+      "endpoint_credit": false,
+      "production_correspondence": {"status": "not_established", "evidence": null}
+    },
+    {
+      "id": "liquidate",
+      "artifact_exports": [
+        {"contract": "controller", "export": "liquidate"},
+        {"contract": "pool", "export": "repay"},
+        {"contract": "pool", "export": "seize_positions"},
+        {"contract": "position_nft", "export": "mint"},
+        {"contract": "position_nft", "export": "burn"},
+        {"contract": "price_aggregator", "export": "prices"}
+      ],
+      "aeneas": {
+        "status": "reviewed_source_math_only",
+        "theorem_sets": [
+          {
+            "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Estimate.lean",
+            "sha256": "17f81a0e5bb080470edd2e59f4ee5b9536920f195138b167bb053fd25e68ec6a",
+            "declarations": ["ControllerAeneas.Proofs.estimate_liquidation_amount_contract"]
+          },
+          {
+            "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Plan.lean",
+            "sha256": "c83cddb727b963353170a36557b5f7bbf4a6fbc5d8450aacd0daa6da255e6ed4",
+            "declarations": ["ControllerAeneas.Proofs.build_liquidation_plan_seized_le_held"]
+          },
+          {
+            "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean",
+            "sha256": "cfb170361b2504812c496eec0af77c42fdfc4a9c20bff122ffccb4124fd9dde6",
+            "declarations": [
+              "ControllerAeneas.Proofs.applied_share_credit_requires_same_spoke",
+              "ControllerAeneas.Proofs.apply_liquidation_repayments_eq",
+              "ControllerAeneas.Proofs.underdelivery_scales_seizures"
+            ]
+          },
+          {
+            "path": "verification/aeneas/lean/ControllerAeneas/Proofs/HealthAfter.lean",
+            "sha256": "e77f2565d97d7961df6151c58a8ac862ac9ac32a9d404077c4fc95aa77204549",
+            "declarations": [
+              "ControllerAeneas.Proofs.health_after_hf_preserving",
+              "ControllerAeneas.Proofs.health_after_target"
+            ]
+          }
+        ],
+        "opaque_assumptions": [
+          {"id": "plan_builder_totality_and_health_gate", "status": "open"},
+          {"id": "pool_repay_and_seizure_calls", "status": "open"},
+          {"id": "credit_transfer_and_storage_effects", "status": "open"},
+          {"id": "oracle_prices_and_risk_context", "status": "open"}
+        ]
+      },
+      "additional_soroban_obligations": ["transfer_and_credit_modes", "existing_same_spoke_credit", "wrong_spoke_rejection", "seizure_not_more_than_held", "bad_debt_and_account_burn"],
+      "soroban_obligation_evidence": {},
+      "final_linked_theorem": {"target_declaration": "LendingVerification.EndpointRefinement.liquidate_refines", "evidence": null},
+      "branch_inventory_review": null,
+      "enforcing_replay": null,
+      "endpoint_credit": false,
+      "production_correspondence": {"status": "not_established", "evidence": null}
+    },
+    {
+      "id": "flash_loan",
+      "artifact_exports": [
+        {"contract": "controller", "export": "flash_loan"},
+        {"contract": "pool", "export": "flash_loan"}
+      ],
+      "aeneas": {
+        "status": "reviewed_source_math_only",
+        "theorem_sets": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/Flash.lean",
+            "sha256": "81ae2cc2bcc07e8483bc9e9072682615cb5584806e0fc4502bab951a8b3689c0",
+            "declarations": [
+              "PoolAeneas.Proofs.terms_spec",
+              "PoolAeneas.Proofs.book_fee_spec"
+            ]
+          },
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/FlashTermsOutcome.lean",
+            "sha256": "aa3adf1525a82b203df808331f1c1baa9fb1d9c78803da409375eb7ccb52fef8",
+            "declarations": [
+              "PoolAeneas.Proofs.flash_terms_exact_or_overflow",
+              "PoolAeneas.Proofs.flash_finalize_from_terms_exact"
+            ]
+          }
+        ],
+        "opaque_assumptions": [
+          {"id": "principal_transfer_and_callback", "status": "open"},
+          {"id": "allowance_and_recovery_transfer", "status": "open"},
+          {"id": "fee_revenue_persistence", "status": "open"}
+        ]
+      },
+      "additional_soroban_obligations": ["callback_auth_tree", "balance_and_allowance_checks", "fee_rounding_and_overflow", "principal_fee_conservation"],
+      "soroban_obligation_evidence": {},
+      "final_linked_theorem": {"target_declaration": "LendingVerification.EndpointRefinement.flash_loan_refines", "evidence": null},
+      "branch_inventory_review": null,
+      "enforcing_replay": null,
+      "endpoint_credit": false,
+      "production_correspondence": {"status": "not_established", "evidence": null}
+    },
+    {
+      "id": "flash_position",
+      "artifact_exports": [
+        {"contract": "controller", "export": "flash_position"},
+        {"contract": "pool", "export": "create_strategy"},
+        {"contract": "pool", "export": "supply"},
+        {"contract": "position_nft", "export": "mint"},
+        {"contract": "price_aggregator", "export": "prices"}
+      ],
+      "aeneas": {
+        "status": "reviewed_source_math_only",
+        "theorem_sets": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategyOrigination.lean",
+            "sha256": "1d50dfd196f68b8f9273b4670a540bb59c63f811e2b88ae3fbc4f1efe972f274",
+            "declarations": [
+              "PoolAeneas.Proofs.strategy_origination_fee_and_shares_exact",
+              "PoolAeneas.Proofs.strategy_success_amount_fits"
+            ]
+          }
+        ],
+        "opaque_assumptions": [
+          {"id": "controller_callback_and_measurement", "status": "open"},
+          {"id": "pool_strategy_transfer_out", "status": "open"},
+          {"id": "collateral_supply_and_debt_persistence", "status": "open"}
+        ]
+      },
+      "additional_soroban_obligations": ["callback_auth_tree", "collateral_minimum", "post_callback_solvency", "fee_debt_collateral_conservation"],
+      "soroban_obligation_evidence": {},
+      "final_linked_theorem": {"target_declaration": "LendingVerification.EndpointRefinement.flash_position_refines", "evidence": null},
+      "branch_inventory_review": null,
+      "enforcing_replay": null,
+      "endpoint_credit": false,
+      "production_correspondence": {"status": "not_established", "evidence": null}
+    },
+    {
+      "id": "multiply",
+      "artifact_exports": [
+        {"contract": "controller", "export": "multiply"},
+        {"contract": "pool", "export": "create_strategy"},
+        {"contract": "pool", "export": "supply"},
+        {"contract": "position_nft", "export": "mint"},
+        {"contract": "price_aggregator", "export": "prices"}
+      ],
+      "aeneas": {
+        "status": "reviewed_source_math_only",
+        "theorem_sets": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategyOrigination.lean",
+            "sha256": "1d50dfd196f68b8f9273b4670a540bb59c63f811e2b88ae3fbc4f1efe972f274",
+            "declarations": ["PoolAeneas.Proofs.strategy_origination_fee_and_shares_exact"]
+          }
+        ],
+        "opaque_assumptions": [
+          {"id": "router_swap_execution", "status": "open"},
+          {"id": "measured_output_and_minimum", "status": "open"},
+          {"id": "controller_debt_and_collateral_persistence", "status": "open"}
+        ]
+      },
+      "additional_soroban_obligations": ["router_auth_tree", "borrow_swap_supply_sequence", "minimum_output", "solvency_and_rollback"],
+      "soroban_obligation_evidence": {},
+      "final_linked_theorem": {"target_declaration": "LendingVerification.EndpointRefinement.multiply_refines", "evidence": null},
+      "branch_inventory_review": null,
+      "enforcing_replay": null,
+      "endpoint_credit": false,
+      "production_correspondence": {"status": "not_established", "evidence": null}
+    },
+    {
+      "id": "swap_debt",
+      "artifact_exports": [
+        {"contract": "controller", "export": "swap_debt"},
+        {"contract": "pool", "export": "create_strategy"},
+        {"contract": "pool", "export": "repay"},
+        {"contract": "price_aggregator", "export": "prices"}
+      ],
+      "aeneas": {
+        "status": "reviewed_source_math_only",
+        "theorem_sets": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+            "sha256": "59d07d8a36e2e657a900b98c3e5cece894854c395aeada586176130b30fde3f1",
+            "declarations": ["PoolAeneas.Proofs.swap_debt_accounting_conserves_both_assets"]
+          }
+        ],
+        "opaque_assumptions": [
+          {"id": "router_swap_and_measured_receipt", "status": "open"},
+          {"id": "pool_strategy_and_repay_effects", "status": "open"},
+          {"id": "controller_position_and_risk_persistence", "status": "open"}
+        ]
+      },
+      "additional_soroban_obligations": ["full_and_partial_repayment", "signed_settlement", "minimum_output", "post_swap_solvency"],
+      "soroban_obligation_evidence": {},
+      "final_linked_theorem": {"target_declaration": "LendingVerification.EndpointRefinement.swap_debt_refines", "evidence": null},
+      "branch_inventory_review": null,
+      "enforcing_replay": null,
+      "endpoint_credit": false,
+      "production_correspondence": {"status": "not_established", "evidence": null}
+    },
+    {
+      "id": "swap_collateral",
+      "artifact_exports": [
+        {"contract": "controller", "export": "swap_collateral"},
+        {"contract": "pool", "export": "withdraw"},
+        {"contract": "pool", "export": "supply"},
+        {"contract": "price_aggregator", "export": "prices"}
+      ],
+      "aeneas": {
+        "status": "reviewed_source_math_only",
+        "theorem_sets": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+            "sha256": "59d07d8a36e2e657a900b98c3e5cece894854c395aeada586176130b30fde3f1",
+            "declarations": ["PoolAeneas.Proofs.swap_collateral_accounting_conserves_both_assets"]
+          }
+        ],
+        "opaque_assumptions": [
+          {"id": "router_swap_and_measured_receipt", "status": "open"},
+          {"id": "pool_withdraw_and_supply_effects", "status": "open"},
+          {"id": "controller_position_and_risk_persistence", "status": "open"}
+        ]
+      },
+      "additional_soroban_obligations": ["withdraw_swap_supply_sequence", "minimum_output", "signed_settlement", "post_swap_solvency"],
+      "soroban_obligation_evidence": {},
+      "final_linked_theorem": {"target_declaration": "LendingVerification.EndpointRefinement.swap_collateral_refines", "evidence": null},
+      "branch_inventory_review": null,
+      "enforcing_replay": null,
+      "endpoint_credit": false,
+      "production_correspondence": {"status": "not_established", "evidence": null}
+    },
+    {
+      "id": "repay_debt_with_collateral",
+      "artifact_exports": [
+        {"contract": "controller", "export": "repay_debt_with_collateral"},
+        {"contract": "pool", "export": "withdraw"},
+        {"contract": "pool", "export": "repay"},
+        {"contract": "pool", "export": "net_settle"},
+        {"contract": "price_aggregator", "export": "prices"}
+      ],
+      "aeneas": {
+        "status": "reviewed_source_math_only",
+        "theorem_sets": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+            "sha256": "59d07d8a36e2e657a900b98c3e5cece894854c395aeada586176130b30fde3f1",
+            "declarations": ["PoolAeneas.Proofs.collateral_repayment_accounting_conserves_both_assets"]
+          }
+        ],
+        "opaque_assumptions": [
+          {"id": "router_swap_and_measured_receipt", "status": "open"},
+          {"id": "pool_withdraw_repay_and_net_settlement_effects", "status": "open"},
+          {"id": "controller_position_and_risk_persistence", "status": "open"}
+        ]
+      },
+      "additional_soroban_obligations": ["collateral_withdraw_swap_repay", "partial_and_full_close", "minimum_output", "post_repay_solvency"],
+      "soroban_obligation_evidence": {},
+      "final_linked_theorem": {"target_declaration": "LendingVerification.EndpointRefinement.repay_debt_with_collateral_refines", "evidence": null},
+      "branch_inventory_review": null,
+      "enforcing_replay": null,
+      "endpoint_credit": false,
+      "production_correspondence": {"status": "not_established", "evidence": null}
+    },
+    {
+      "id": "migrate_from_blend",
+      "artifact_exports": [
+        {"contract": "controller", "export": "migrate_from_blend"},
+        {"contract": "pool", "export": "create_strategy"},
+        {"contract": "pool", "export": "supply"},
+        {"contract": "pool", "export": "repay"},
+        {"contract": "position_nft", "export": "mint"},
+        {"contract": "position_nft", "export": "burn"},
+        {"contract": "price_aggregator", "export": "prices"}
+      ],
+      "aeneas": {
+        "status": "missing_source_endpoint_theorem",
+        "theorem_sets": [],
+        "opaque_assumptions": [
+          {"id": "blend_pool_interface_and_prices", "status": "open"},
+          {"id": "blend_withdraw_and_position_import", "status": "open"},
+          {"id": "controller_account_mint_and_persistence", "status": "open"}
+        ]
+      },
+      "additional_soroban_obligations": ["approved_blend_pool", "exact_external_auth_tree", "imported_supply_and_debt_conservation", "new_account_owner_and_nft_mint"],
+      "soroban_obligation_evidence": {},
+      "final_linked_theorem": {"target_declaration": "LendingVerification.EndpointRefinement.migrate_from_blend_refines", "evidence": null},
+      "branch_inventory_review": null,
+      "enforcing_replay": null,
+      "endpoint_credit": false,
+      "production_correspondence": {"status": "not_established", "evidence": null}
+    }
+  ]
+}

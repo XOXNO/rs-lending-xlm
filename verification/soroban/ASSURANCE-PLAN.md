@@ -83,3 +83,11 @@ balances. Position authority follows actual NFT ownership and active delegation.
 The candidate gate is rerunnable from [run.sh](run.sh). The evidence inventory
 records the claim and boundary of each proof and replay. The
 [decision log](assurance-decisions.tsv) records the order and outcomes.
+
+The endpoint-first composition queue is recorded in
+[`inventory/aeneas-endpoint-plan.json`](inventory/aeneas-endpoint-plan.json).
+Its static gate rejects stale Aeneas theorem files, changed release hashes,
+missing prioritized flows, Aeneas-only or offset-only endpoint credit, and any
+production claim without separate metered correspondence evidence. The plan
+keeps source arithmetic, exact Wasm refinement, linked Host behavior, native
+replay, and production correspondence as distinct assurance layers.

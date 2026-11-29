@@ -154,3 +154,25 @@ This registry is deliberately separate from `endpoint-evidence.json`. Every
 entry must keep `whole_endpoint_credit` false and state its open composition
 boundary. Passing this check never completes an endpoint branch or export and
 never weakens `run.sh --release-gate`.
+
+## Aeneas-first endpoint plan
+
+`aeneas-endpoint-plan.json` inventories the reusable Aeneas source theorems
+for the twelve prioritized user flows. It records each theorem file at an
+exact hash, the opaque effects that remain outside the source model, the
+required Soroban Lean composition obligations, the pinned artifact exports,
+and the target final linked theorem.
+
+Run its fail-closed gate and negative controls with:
+
+```sh
+python3 -B verification/soroban/inventory/aeneas_endpoint_gate.py
+python3 -B verification/soroban/inventory/test_aeneas_endpoint_gate.py
+```
+
+This version of the planning gate unconditionally gives zero endpoint and
+production credit. It rejects evidence fields as well as Aeneas-only
+arithmetic, Wasm-offset seams, and fixtures. Completed branch inventories,
+linked theorem types, kernel audits and same-hash replays must move through
+the separate enforcing endpoint gate (or an explicitly reviewed schema
+version), while metered production correspondence remains a separate claim.

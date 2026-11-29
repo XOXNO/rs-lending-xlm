@@ -170,6 +170,7 @@ fi
 cmp lean-toolchain "$foundation/lean-toolchain"
 printf 'Pinned SorobanLean commit %s\n' "$revision"
 if "$release_gate"; then
+    python3 -B "$verification/inventory/aeneas_endpoint_gate.py"
     python3 -B "$verification/inventory/gate.py" --preflight "$artifacts" "$revision" "$proof_workspace"
 fi
 "${lakeproof[@]}" build "${targets[@]}"
