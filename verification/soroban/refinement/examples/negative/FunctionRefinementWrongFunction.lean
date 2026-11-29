@@ -32,17 +32,14 @@ def spec : FnSpec Unit Unit Trap Unit where
   failure := fun _ _ error _ => error = .unreachable
   pre_nonempty := ⟨(), (), trivial⟩
 
-def binding : Binding wrongReference Unit Unit Trap Unit Unit source spec where
+def binding : Binding wrongReference Unit Unit Trap Unit Unit where
   host := fun _ _ => host
   limits := fun _ _ => {}
   entry := fun _ _ state => state = machine
-  project := fun _ _ outcome =>
+  project := fun outcome =>
     match outcome with
     | .trapped wasmTrap final => some (.error wasmTrap final.host)
     | .returned _ => none
-  entry_total := by
-    intro input state _
-    exact ⟨machine, rfl⟩
   entry_shape := by
     intro input state entered atEntry
     subst entered
@@ -50,8 +47,10 @@ def binding : Binding wrongReference Unit Unit Trap Unit Unit source spec where
 
 /- Function index one is absent from the exact module. -/
 theorem wrong_function_refines : Refines wasm wrongReference source spec binding := by
-  constructor
+  refine ⟨?_, ?_, ?_⟩
   · exact ⟨by decide, rfl, rfl⟩
+  · intro input state _
+    exact ⟨machine, rfl⟩
   · intro input sourceState entered _ atEntry
     subst entered
     exact ⟨.trapped .unreachable machine, .trapped (.done rfl), rfl⟩

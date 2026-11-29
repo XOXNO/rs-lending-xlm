@@ -91,6 +91,30 @@ private partial def dependsOnAny (env : Environment) (pending : List Name)
         | some info =>
             dependsOnAny env (info.getUsedConstantsAsSet.toList ++ rest) targets visited
 
+private def auditBindingIndependence (site : Syntax) (bindingExpr : Expr)
+    (bindingName sourceName specName : Name) : CommandElabM Unit := do
+  let env ← getEnv
+  let roots := bindingExpr.getUsedConstantsAsSet.toList
+  if dependsOnAny env roots ({sourceName} : NameSet) then
+    throwErrorAt site
+      "{bindingName} must be representation-only; it depends on source model {sourceName}"
+  if dependsOnAny env roots ({specName} : NameSet) then
+    throwErrorAt site
+      "{bindingName} must be representation-only; it depends on function specification {specName}"
+
+/-- Audit a representation binding independently of an artifact theorem. This
+also follows transitive dependencies, so hiding the source model or
+specification behind a helper definition is rejected. -/
+elab "#audit_lending_refinement_binding " binding:ident " independent_of "
+    source:ident " against " spec:ident : command => do
+  let bindingName := binding.getId
+  let sourceName := source.getId
+  let specName := spec.getId
+  auditReviewedDefinition binding bindingName
+  auditReviewedDefinition source sourceName
+  auditReviewedDefinition spec specName
+  auditBindingIndependence binding (.const bindingName []) bindingName sourceName specName
+
 private def auditModelSourceRoots (site : Syntax) (sourceModel : Name)
     (roots : List Syntax) : CommandElabM Unit := do
   let env ← getEnv
@@ -129,6 +153,7 @@ private def auditFunctionRefinement (site : Syntax) (property : Expr) :
   auditReviewedDefinition site sourceName
   auditReviewedDefinition site specName
   auditReviewedDefinition site bindingName
+  auditBindingIndependence site binding bindingName sourceName specName
   return (sourceName, specName, bindingName)
 
 elab "#audit_lending_source_refinement_theorem " name:ident " for " artifact:ident

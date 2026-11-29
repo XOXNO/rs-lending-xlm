@@ -19,12 +19,11 @@ def spec : FnSpec Unit Unit Unit Unit where
   pre_nonempty := ⟨(), (), trivial⟩
 
 /- The binding cannot replace `spec.pre` with a narrower private domain. -/
-def narrowed : Binding reference Unit Unit Unit Unit Unit source spec where
+def narrowed : Binding reference Unit Unit Unit Unit Unit where
   domain := fun _ _ => False
   host := fun _ _ _ _ memory state =>
     { result := .error .unsupportedImport, memory, state }
   limits := fun _ _ => {}
   entry := fun _ _ _ => False
-  project := fun _ _ _ => none
-  entry_total := by simp [spec]
+  project := fun _ => none
   entry_shape := by simp

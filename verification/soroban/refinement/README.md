@@ -28,7 +28,9 @@ verification/soroban/refinement/run.sh /path/to/soroban-lean
 The audit commands require transparent named models, specs, bindings, requests,
 and endpoint specs. They reject unsupported axioms, stale artifact names,
 model/spec mismatches, indirect refinement propositions, and linked properties
-that do not execute the exact loaded registry.
+that do not execute the exact loaded registry. Refinement bindings are
+representation-only: the audit follows their transitive dependency graph and
+rejects any binding that depends on the reviewed source model or specification.
 
 This package does not itself verify a lending endpoint. Each flow must still
 provide its source theorem, exact-artifact refinement, linked endpoint theorem,

@@ -35,6 +35,20 @@ NEGATIVE = [
         ROOT / "examples" / "negative" / "FunctionRefinementWrongFunction.lean",
         "VM.functionType wasm wrongReference.index",
     ),
+    (
+        ROOT
+        / "examples"
+        / "negative"
+        / "FunctionRefinementSelfFulfillingProjection.lean",
+        "must be representation-only; it depends on source model",
+    ),
+    (
+        ROOT
+        / "examples"
+        / "negative"
+        / "FunctionRefinementSpecDependentBinding.lean",
+        "must be representation-only; it depends on function specification",
+    ),
 ]
 
 
