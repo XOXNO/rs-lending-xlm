@@ -16,10 +16,16 @@ through the native Stellar Asset Contract.
 
 ## Released Pool refund proofs
 
-`PoolRepayRefund.lean` checks the Pool artifact's SHA-256 and loads it under
-Protocol 28. It checks the shared owner-gate call and the refund call site in
-the released `repay` loop. The audited VM proofs cover these slices.
+`PoolRepayCheck.lean` checks the Pool artifact's SHA-256, loads it under
+Protocol 28, and checks the shared owner gate and refund call site in the
+released `repay` loop. `PoolRepayRefund.lean` contains the audited VM proofs.
 
+- `poolRepayRefundOperandsFromLoop` locates the refund call in the decoded
+  batch loop of `repay` (`f161`). Starting at the reached call site, it
+  loads the asset from market-record offset `528`, reads the payer from
+  parameter `0`, and reads the low and high refund limbs from locals `18`
+  and `19`. The VM reaches `f57` with the operands in Wasm stack order and
+  preserves the rest of the frame and host state.
 - A refund with zero in both amount limbs returns from the refund helper
   without a token call and preserves the VM instance and host state.
 - For nonzero, nonnegative limbs, `poolRepayPositiveRefundPassesCurrentPool`
