@@ -22,6 +22,9 @@ the released `repay` loop. The audited VM proofs cover these slices.
 
 - A refund with zero in both amount limbs returns from the refund helper
   without a token call and preserves the VM instance and host state.
+- The inner copy loop reads three eight-byte words at the source scratch
+  pointer and writes them in order to the vector's scratch range. It
+  completes with the same host state and caller stack.
 - After the copy loop, the released helper packs the scratch pointer and
   length and calls `v/g`. The three guest-memory words decode to the Pool
   sender, payer, and signed amount. The vector helper allocates a fresh
@@ -38,20 +41,15 @@ the released `repay` loop. The audited VM proofs cover these slices.
   theorem describes the host state and VM memory at the trap boundary,
   before any rollback by an enclosing invocation.
 
-`poolRepayRefundFromMemory` composes vector construction, token dispatch,
-and the wrapper return in one VM trace. It follows the actual child
-response. Connecting the earlier copy loop and signed amount encoder to
-the three scratch words remains open, along with the bridge to Pool
-accounting.
+`poolRepayRefundFromScratch` composes the copy loop, vector construction,
+token dispatch, and wrapper return in one VM trace. It follows the actual
+child response. The proof starts with the sender, payer, and encoded
+amount in the source scratch slots. The earlier writes, signed amount
+encoder wrapper, and bridge to Pool accounting remain open.
 
-Run the checker with Soroban Lean at
-`f62585d57df6cbf07199c68aa279d592192e7a92` and the checked artifact paths from
-the commands below.
-
-```sh
-(cd "$soroban_lean" && lake env lean -DwarningAsError=true --run \
-  "$lending_root/verification/soroban/repay/PoolRepayRefund.lean" "$wasm/pool.wasm")
-```
+Run the [shared verification runner](../README.md) to check the release
+hash, the linked proofs, and the replays using the pinned Soroban Lean
+revision.
 
 ## Run
 
