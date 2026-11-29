@@ -31,8 +31,8 @@ hypotheses and invariant IDs. To add or repair a proof, read
 crates, models and Aeneas workarounds are in
 [docs/extraction.md](docs/extraction.md).
 
-The [host arithmetic bridge](integration/README.md) checks that the Pool's
-signed `I256` multiplication model agrees with Soroban Lean. The
+The [host arithmetic bridge](integration/README.md) checks that five Pool
+`I256` operations agree with Soroban Lean. The
 [linked supply replay](../soroban/supply/README.md) checks the released Wasm
 and the cross-contract proof segments.
 

@@ -14,14 +14,13 @@ directory. Build `mock-oracle` with the same Stellar CLI and put
 `mock_oracle.wasm` in that directory. Run from the lending root.
 
 ```sh
-verification/soroban/supply/run.sh /path/to/soroban-lean /path/to/release-wasm v2.1.0
+verification/soroban/supply/run.sh --published /path/to/release-wasm v2.1.0
 ```
 
-The local SorobanLean checkout must contain the Git commit pinned in
-`lakefile.lean`. Lake fetches that commit into a fresh workspace, so the local
-branch and working-tree changes do not enter the proof. If you have a Git
-remote that serves the pinned commit, you can use the same runner with
-`--foundation-git <url>` in place of `/path/to/soroban-lean`.
+Lake fetches the public Soroban Lean revision pinned in `lakefile.lean` into
+a fresh workspace. For an offline run, replace `--published` with the path to
+a local Git checkout containing the pin. To use another remote serving the
+same commit, pass `--foundation-git <url>`.
 
 Install the Lean toolchain from `lean-toolchain` through Elan. The runner
 verifies the resolved Git revision and toolchain before replay. The release
@@ -82,6 +81,19 @@ party adding a leg, overflow, a late missing trustline, and a stale price.
   memory, build the singleton argument vector through `v/g`, and supply
   the operands for `balance(pool)` to `d/_`. The linked import theorem
   returns the SAC result as a signed `i128` value.
+- [`TransferRequest.lean`](TransferRequest.lean) checks the release's vector
+  and call operands. Given the three typed words in guest memory, the actual
+  vector helper executes `v/g` and produces the request
+  `transfer(payer, pool, amount)`. The linked wrapper executes the SAC call,
+  accepts Void on success, and terminates with the child rollback state on a
+  child trap. A separate theorem proves that a non-Void result traps at the
+  wrapper assertion.
+- [`PoolSupplyDispatch.lean`](PoolSupplyDispatch.lean) checks the Controller's
+  Pool call operands and proves that the argument vector decodes to the
+  structured supply request. A live Pool Wasm hash resolves to the pinned
+  artifact. The Controller wrapper carries a successful child result and
+  committed child state back to its continuation, given the successful Pool
+  execution and result encoding.
 - [`SupplyReceiptProof.lean`](SupplyReceiptProof.lean) links the successful SAC
   calls to the Controller's checked subtraction. Given the frame and balance
   words after the reads, the released code writes the exact transfer amount
@@ -112,13 +124,16 @@ the exact key. The vector writer stores the handle in its result slot, restores
 the scratch pointer, and returns to the caller. The release checks the helper
 and import signatures and the guest memory export used by this trace.
 
-The typed host proofs cover the read-only existence check, the owner address
-read, and the exact TTL update. Re-encoding the key for renewal preserves
+The checked Position NFT Wasm also executes the persistent `l/1` read. Given
+the canonical key in its local, it reads either an account or a contract
+owner, saves the returned address word, and reaches the TTL helper with the
+release thresholds. The typed host proofs cover the existence check and the
+exact TTL update. Re-encoding the key for renewal preserves
 earlier object handles. Renewal preserves the owner and every other
 contract-data slot. The successful read and renewal require the appropriate
-footprint, object-table capacity, and a live owner slot. The caller's derivation
-of the two encoded words and composition with the storage and TTL imports
-through the linked host remain open.
+footprint, object-table capacity, and a live owner slot. The Wasm traces still
+need to connect key construction, the persistent read, and completion of TTL
+renewal inside the Controller call.
 
 The snapshots include the selected lending contracts and SACs. Successful
 Lean replays allow writes to observed temporary, persistent, and classic keys.
@@ -130,10 +145,11 @@ projected native rows before and after each call.
 ## Remaining proof work
 
 1. Compose the balance helper segments through their calls and returns.
-   Prove transfer request construction and carry both decoded balance words
-   into the frame covered by the checked subtraction.
+   Prove the transfer scratch stores and amount encoding, connect the vector
+   helper return to the transfer wrapper, and carry both decoded balance
+   words into the frame covered by the checked subtraction.
 2. Carry the receipt from Controller memory through the full Pool action
-   serialization and dispatch. Connect the Pool's exported Wasm to the
+   serialization. Connect the dispatched Pool export's Wasm to the
    extracted Rust share and cash theorem.
 3. Compose the ownership and authorization checks into the exported supply
    proof. Prove that successful runs can only write ledger slots in the

@@ -1,0 +1,58 @@
+# Controller and Pool verification
+
+The goal is to prove every Controller and Pool export against its reviewed
+specification, including calls between the contracts and calls to tokens.
+The proofs use the published
+[Soroban Lean](https://github.com/mihaieremia/soroban-lean) package for the
+linked Wasm, Host, storage, and authorization semantics.
+
+## What counts as an end-to-end proof
+
+An end-to-end theorem starts at the exported function of a hash-pinned Wasm
+artifact. It quantifies over admitted input values and reachable starting
+states. The specification covers authorization and ownership, assertion
+failures, accounting, token transfers, and the committed return value,
+ledger changes, and events. A rejection theorem identifies its error and
+which effects the transaction rolls back.
+
+For cross-contract calls, the proof follows the encoded request into the
+callee at its pinned artifact or native handler. It carries the result and
+effects back to the calling frame. For a claim about production, a checked
+correspondence must relate the modeled execution to the enforcing, metered
+Host under the specified protocol.
+
+## Work order
+
+1. Pin release artifacts and enumerate the Controller and Pool exports.
+   Record relevant specifications, required callees, and proof obligations
+   for each export. Track release Wasm, Rust extraction, linked replays, and
+   production correspondence separately.
+2. Complete the released supply invocation first. Compose Controller
+   authorization and NFT ownership with token request construction, debit
+   and credit, Pool dispatch, share rounding, and the committed effects.
+   Check missing authorization and the rollback after a late error.
+3. Reuse those call, storage, and accounting proofs for withdraw, borrow,
+   repay, net settlement, liquidation, and the rest of the exported methods.
+   Prove initialization and preservation of the invariants each method
+   assumes.
+4. Bind the proofs to enforcing Host execution. Address authorization tree
+   admission, ledger footprints and TTL, budget exhaustion, and publication
+   at the outer transaction boundary.
+
+## Checked today
+
+The [release inventory](inventory/README.md) reconciles 74 Controller and 25
+Pool function exports with the embedded Soroban specs and the tagged Rust
+signatures in both `v2.0.0` and `v2.1.0`. It records which supply properties have
+proof or replay evidence and the boundary of each claim.
+
+The [supply proof and replay](supply/README.md) check parts of the released
+Controller, Pool, Position NFT, and token call path, with fixture executions
+through the native and Lean runtimes. The
+[Aeneas proofs](../aeneas/README.md) cover specified arithmetic and accounting
+functions. The [host arithmetic bridge](../aeneas/integration/README.md)
+relates the extracted Pool's checked addition, subtraction, multiplication,
+division, and Euclidean remainder to Soroban Lean.
+
+The proof of the entire exported supply path and the production Host
+correspondence are open.

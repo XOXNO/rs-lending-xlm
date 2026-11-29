@@ -230,6 +230,7 @@ def spec_changes(older, newer):
 def evidence_inventory(releases):
     declarations = {
         "source_theorem": r"^theorem\s+{name}(?=\s|[(:])",
+        "source_host_bridge": r"^theorem\s+{name}(?=\s|[(:])",
         "linked_model_segment": r"^theorem\s+{name}(?=\s|[(:])",
         "host_theorem": r"^theorem\s+{name}(?=\s|[(:])",
         "fixture_replay": r"^fn\s+{name}\(",

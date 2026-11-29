@@ -34,6 +34,21 @@
     ]
   },
   {
+    "id": "pool-i256-host-bridge",
+    "exports": ["pool.supply"],
+    "property": "accounting",
+    "scope": "source_host_bridge",
+    "release_scope": ["v2.1.0"],
+    "claim": "The extracted Pool's five checked I256 operations agree with Soroban Lean on signed results and arithmetic errors.",
+    "boundary": "Typed operands at the arithmetic layer. Connecting the Wasm accounting execution to the extracted model remains open.",
+    "references": [
+      {
+        "path": "verification/aeneas/integration/PoolHostI256.lean",
+        "symbols": ["pool_add_eq_host_add", "pool_sub_eq_host_sub", "pool_mul_eq_host_mul", "pool_div_eq_host_div", "pool_rem_eq_host_rem"]
+      }
+    ]
+  },
+  {
     "id": "sac-transfer-import",
     "exports": ["controller.supply"],
     "property": "token_execution",
@@ -44,7 +59,37 @@
     "references": [
       {
         "path": "verification/soroban/supply/SacSupply.lean",
-        "symbols": ["loaded_controller_sac_call", "linked_sac_supply_call_effect"]
+        "symbols": ["loaded_controller_sac_call", "loaded_controller_transfer_wrapper", "linked_sac_supply_call_effect"]
+      }
+    ]
+  },
+  {
+    "id": "controller-transfer-arguments",
+    "exports": ["controller.supply"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Controller helpers prepare the transfer operands, and the vector import turns the payer, Pool, and signed amount words into the exact SAC request.",
+    "boundary": "The transfer helper after its copy loop and the vector helper given typed words in guest memory. Caller scratch writes and helper returns remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/TransferRequest.lean",
+        "symbols": ["loaded_transfer_vector_operands", "loaded_transfer_vector_import"]
+      }
+    ]
+  },
+  {
+    "id": "controller-transfer-assertion",
+    "exports": ["controller.supply"],
+    "property": "assertions_and_authorization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The transfer wrapper traps on a returned word whose tag is not Void.",
+    "boundary": "The Wasm continuation immediately after the call returns, before any outer rollback.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/TransferRequest.lean",
+        "symbols": ["loaded_transfer_rejects_nonvoid"]
       }
     ]
   },
@@ -79,6 +124,36 @@
       {
         "path": "verification/soroban/supply/SacSupply.lean",
         "symbols": ["loaded_controller_passes_receipt_to_pool_encoder"]
+      }
+    ]
+  },
+  {
+    "id": "controller-pool-dispatch",
+    "exports": ["controller.supply", "pool.supply"],
+    "property": "composition",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The Controller prepares the Pool supply operands, the live Wasm hash resolves to the pinned Pool, and the linked wrapper propagates the successful child result and state.",
+    "boundary": "The operand and dispatch segments assume a typed supply vector, successful child execution, and successful encoding of its mutation vector.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/PoolSupplyDispatch.lean",
+        "symbols": ["loaded_supply_operand_prefix", "supply_vector_decodes_request", "resolve_pool_artifact", "loaded_controller_pool_dispatch"]
+      }
+    ]
+  },
+  {
+    "id": "position-nft-owner-read",
+    "exports": ["controller.supply"],
+    "property": "ownership",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released Position NFT reads the account or contract owner from persistent storage and reaches the TTL helper with the expected parameters.",
+    "boundary": "The Position NFT Wasm segment assumes the canonical owner key, with the slot accessible and live. The Controller caller and TTL completion require separate proof.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/OwnerOfEntry.lean",
+        "symbols": ["loaded_owner_read_reaches_ttl"]
       }
     ]
   },

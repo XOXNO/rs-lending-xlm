@@ -2,12 +2,16 @@
 set -euo pipefail
 
 git_source=false
+if [[ ${1:-} == --published ]]; then
+    shift
+    set -- --foundation-git https://github.com/mihaieremia/soroban-lean.git "$@"
+fi
 if [[ ${1:-} == --foundation-git ]]; then
     git_source=true
     shift
 fi
 if [[ $# -lt 1 || $# -gt 3 || (${3:-v2.1.0} != v2.1.0) ]]; then
-    printf 'Usage: %s {/path/to/soroban-lean | --foundation-git URL} [/path/to/deploy-wasm [v2.1.0]]\n' "$0" >&2
+    printf 'Usage: %s {--published | /path/to/soroban-lean | --foundation-git URL} [/path/to/deploy-wasm [v2.1.0]]\n' "$0" >&2
     exit 2
 fi
 
@@ -39,9 +43,10 @@ done
 
 proof_workspace="$scratch/lean"
 mkdir "$proof_workspace"
-cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,BalanceRequest.lean,SacSupply.lean,OwnerStorage.lean,OwnerOfEntry.lean} \
+cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,BalanceRequest.lean,TransferRequest.lean,SacSupply.lean,OwnerStorage.lean,OwnerOfEntry.lean} \
     "$proof_workspace/"
 cp "$here"/{SupplyReceiptProof.lean,OwnerProofAudit.lean} "$proof_workspace/"
+cp "$here/PoolSupplyDispatch.lean" "$proof_workspace/"
 cd "$proof_workspace"
 lakeproof=(elan run "$(cat lean-toolchain)" lake -K "sorobanLeanGit=$foundation_git")
 "${lakeproof[@]}" --keep-toolchain update soroban_lean
@@ -93,6 +98,7 @@ cd "$proof_workspace"
 "${lakeproof[@]}" env lean OwnerProofAudit.lean
 if [[ $# -eq 3 ]]; then
     "${lakeproof[@]}" env lean --run SacSupply.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean --run PoolSupplyDispatch.lean "$artifacts/controller.wasm" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean --run OwnerOfEntry.lean "$artifacts/position_nft.wasm"
 fi
 "${lakeproof[@]}" env lean --run "$scratch/Basic.lean" "${common[@]}"

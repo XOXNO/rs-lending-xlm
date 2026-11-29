@@ -1,7 +1,7 @@
 import SorobanLean.Host.LinkedLedger
 import Init.Data.String.Lemmas.Pattern.TakeDrop.String
 import ReceiptSubtraction
-import BalanceRequest
+import TransferRequest
 
 namespace LendingSupply
 
@@ -166,7 +166,7 @@ theorem sac_transfer_existing_pool_exact
 
 def sacSupplyRequest (token : Auth.ContractId) (payer : SacClassic.AccountId)
     (pool : Auth.ContractId) (amount : BitVec 128) : GuestCall.Request :=
-  ⟨token, "transfer", [.address payer, .contractAddress pool, .int128 .signed amount]⟩
+  TransferRequest.request token payer pool amount
 
 def sacContext (ctx : GuestLedger.Context) (token : Auth.ContractId) : GuestLedger.Context :=
   { ctx with storage := { ctx.storage with currentContract := token } }
@@ -180,10 +180,10 @@ private theorem sac_supply_args_encode (token : Auth.ContractId) (payer : SacCla
       .ok (argv, objects) := by
   by_cases small : -(2^55 : Int) ≤ amount.toInt ∧ amount.toInt < 2^55
   · change -36028797018963968 ≤ amount.toInt ∧ amount.toInt < 36028797018963968 at small
-    simp [sacSupplyRequest, GuestLedger.encodeArgs, GuestInt256.encode, GuestInt256.encode_int128_spec,
+    simp [sacSupplyRequest, TransferRequest.request, GuestLedger.encodeArgs, GuestInt256.encode, GuestInt256.encode_int128_spec,
       GuestObjects.encode, GuestObjects.alloc, small, ForIn.forIn, Bind.bind, Except.bind, Pure.pure, Except.pure]
   · change ¬(-36028797018963968 ≤ amount.toInt ∧ amount.toInt < 36028797018963968) at small
-    simp [sacSupplyRequest, GuestLedger.encodeArgs, GuestInt256.encode, GuestInt256.encode_int128_spec,
+    simp [sacSupplyRequest, TransferRequest.request, GuestLedger.encodeArgs, GuestInt256.encode, GuestInt256.encode_int128_spec,
       GuestObjects.encode, GuestObjects.alloc, small, ForIn.forIn, Bind.bind, Except.bind, Pure.pure, Except.pure]
 
 def sacBalanceRequest (token pool : Auth.ContractId) : GuestCall.Request :=
@@ -836,6 +836,85 @@ theorem loaded_controller_sac_call
     (LinkedLedger.enterChild state.host (sacSupplyRequest token payer pool amount) objects)
     (.account payer) (.contract pool) none amount.toInt <;> rfl
 
+/-- The released wrapper executes the linked SAC transfer and consumes its Void
+reply. A child trap terminates the wrapper with the child rollback state. -/
+theorem loaded_controller_transfer_wrapper
+    {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
+    (wrapperChecked : TransferRequest.transferHelpersChecked artifact.core = true)
+    (importChecked : controllerSacImportChecked artifact.core = true)
+    (registry : LinkedLedger.Registry protocol) (ctx : GuestLedger.Context) (fuel depth : Nat)
+    (limits : VM.LimitsConfig) (state : VM.State GuestLedger.State)
+    (token : Auth.ContractId) (payer : SacClassic.AccountId) (pool : Auth.ContractId)
+    (amount : BitVec 128) (tokenWire vectorWire : BitVec 64)
+    (available : sacAlreadyOnStack state.host token = false)
+    (resolved : LinkedLedger.resolve registry (sacContext ctx token) state.host = .ok .stellarAsset)
+    (sourceAuth : state.host.signedAuthorization = none)
+    (decoded : GuestCall.decodeRequest state.host.objects
+      [.i64 tokenWire, .i64 TransferRequest.transferSymbol, .i64 vectorWire] =
+        .ok (sacSupplyRequest token payer pool amount)) :
+    let guestHost := invokeSupplyChild registry ctx fuel depth
+    let locals : Array Value := #[.i64 tokenWire, .i64 TransferRequest.transferSymbol, .i64 vectorWire]
+    let reply := guestHost controllerCallImport locals state.inst.memory state.host
+    let updated := { state with «host» := reply.state, inst := { state.inst with memory := reply.memory } }
+    let before := ReceiptSubtraction.frame state locals TransferRequest.transferWrapperCode
+    let step := VM.step artifact.core guestHost limits
+    TransferRequest.helperBody artifact.core 177 = some TransferRequest.transferWrapperCode ∧
+      match reply.result with
+      | .error trap => VM.Terminates step before 4 (.error trap)
+          (ReceiptSubtraction.frame updated locals TransferRequest.transferResultCheck
+            [.i64 vectorWire, .i64 TransferRequest.transferSymbol, .i64 tokenWire])
+      | .ok value => value = some (.i64 SorobanLean.Host.Value.fromVoid) ∧
+          VM.Advances step before (ReceiptSubtraction.frame updated locals []) := by
+  dsimp only
+  let guestHost := invokeSupplyChild registry ctx fuel depth
+  let locals : Array Value := #[.i64 tokenWire, .i64 TransferRequest.transferSymbol, .i64 vectorWire]
+  let rest := TransferRequest.transferResultCheck
+  let atImport := ReceiptSubtraction.frame state locals (.call 10 :: rest)
+    [.i64 vectorWire, .i64 TransferRequest.transferSymbol, .i64 tokenWire]
+  let reply := guestHost controllerCallImport locals state.inst.memory state.host
+  let updated := { state with «host» := reply.state, inst := { state.inst with memory := reply.memory } }
+  let before := ReceiptSubtraction.frame state locals TransferRequest.transferWrapperCode
+  let step := VM.step artifact.core guestHost limits
+  obtain ⟨body, _⟩ := TransferRequest.loaded_transfer_call_operands artifact wrapperChecked
+    guestHost limits state tokenWire vectorWire
+  refine ⟨body, ?_⟩
+  change match reply.result with
+    | .error trap => VM.Terminates step before 4 (.error trap)
+        (ReceiptSubtraction.frame updated locals rest
+          [.i64 vectorWire, .i64 TransferRequest.transferSymbol, .i64 tokenWire])
+    | .ok value => value = some (.i64 SorobanLean.Host.Value.fromVoid) ∧
+        VM.Advances step before (ReceiptSubtraction.frame updated locals [])
+  have called := loaded_controller_sac_call artifact importChecked registry ctx fuel depth limits
+    atImport token payer pool amount tokenWire TransferRequest.transferSymbol vectorWire [] rest
+    rfl available resolved sourceAuth decoded
+  have dispatched : step atImport =
+      match reply.result with
+      | .error trap => .done (.error trap)
+          (ReceiptSubtraction.frame updated locals rest
+            [.i64 vectorWire, .i64 TransferRequest.transferSymbol, .i64 tokenWire])
+      | .ok value => .next (ReceiptSubtraction.frame updated locals rest value.toList) := by
+    simpa only [step, atImport, ReceiptSubtraction.frame, reply, updated, locals, guestHost,
+      List.append_nil] using called
+  obtain ⟨objects, delivered⟩ := linked_sac_supply_call_step registry ctx fuel depth 6 state.host
+    token payer pool amount locals state.inst.memory available resolved sourceAuth decoded
+  change reply = _ at delivered
+  cases outcome : reply.result with
+  | error trap =>
+    rw [outcome] at dispatched
+    exact .next rfl (.next rfl (.next rfl (.done dispatched)))
+  | ok value =>
+    have isVoid : value = some (.i64 SorobanLean.Host.Value.fromVoid) := by
+      rw [delivered] at outcome
+      cases moved : StellarAsset.transfer (sacContext ctx token)
+          (LinkedLedger.enterChild state.host (sacSupplyRequest token payer pool amount) objects)
+          (.account payer) (.contract pool) none amount.toInt <;> simp [moved] at outcome
+      exact outcome.symm
+    subst value
+    rw [outcome] at dispatched
+    refine ⟨rfl, .next rfl (.next rfl (.next rfl (.next dispatched ?_)))⟩
+    exact TransferRequest.transfer_accepts_void artifact.core guestHost limits
+      (ReceiptSubtraction.frame updated locals rest)
+
 
 /-- The Controller's d/_ call consumes the proved balance operand order
 and pushes the linked SAC's encoded i128 result above the scratch pointer. -/
@@ -1064,6 +1143,7 @@ end LendingSupply
 
 #audit_soroban_theorem LendingSupply.linked_sac_balance_call_success
 #audit_soroban_theorem LendingSupply.loaded_controller_balance_import
+#audit_soroban_theorem LendingSupply.loaded_controller_transfer_wrapper
 
 open SorobanLean.Wasm in
 def main (args : List String) : IO Unit := do
@@ -1077,6 +1157,8 @@ def main (args : List String) : IO Unit := do
   unless LendingSupply.BalanceRequest.controllerBalanceRequestsChecked artifact.core &&
       LendingSupply.BalanceRequest.controllerBalanceVectorImportChecked artifact.core do
     throw (IO.userError "Controller SAC balance request helpers differ from the checked instructions")
+  unless LendingSupply.TransferRequest.transferHelpersChecked artifact.core do
+    throw (IO.userError "Controller SAC transfer helpers differ from the checked instructions")
   unless LendingSupply.controllerReceiptArithmeticChecked artifact.core do
     throw (IO.userError "Controller receipt subtraction or writeback differs from the checked instructions")
   unless LendingSupply.controllerPoolAmountChecked artifact.core do

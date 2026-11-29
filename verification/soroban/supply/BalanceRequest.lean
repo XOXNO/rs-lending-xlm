@@ -125,8 +125,24 @@ private theorem packed_u32 (bits : BitVec 32) :
   rw [← Nat.shiftLeft_add_eq_or_of_lt (by decide : 4 < 2^32), Nat.shiftLeft_eq]
   omega
 
-/-- The release's singleton-vector helper presents the packed pointer and
-length to v/g, with the same host and memory it received at helper entry. -/
+/-- The release's vector helper packs the pointer and length for v/g. -/
+theorem loaded_vector_helper_count
+    {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
+    (checked : controllerBalanceRequestsChecked artifact.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ) (pointer count : BitVec 32) :
+    ∃ rest, helperBody artifact.core 95 = some (vectorCode ++ .call 39 :: rest) ∧
+      VM.Advances (VM.step artifact.core guestHost limits)
+        (frame state #[.i32 pointer, .i32 count] (vectorCode ++ .call 39 :: rest))
+        (frame state #[.i32 pointer, .i32 count] (.call 39 :: rest)
+          [.i64 (Value.fromU32 count), .i64 (Value.fromU32 pointer)]) := by
+  simp only [controllerBalanceRequestsChecked, Bool.and_eq_true] at checked
+  obtain ⟨rest, shape⟩ := body_prefix checked.1.1.2
+  refine ⟨rest, shape, ?_⟩
+  rw [← packed_u32 pointer, ← packed_u32 count]
+  exact .next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl
+    (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl .refl)))))))))))
+
+/-- The one-element call leaves the pointer and length ready for v/g. -/
 theorem loaded_vector_helper
     {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
     (checked : controllerBalanceRequestsChecked artifact.core = true)
@@ -135,13 +151,8 @@ theorem loaded_vector_helper
       VM.Advances (VM.step artifact.core guestHost limits)
         (frame state #[.i32 pointer, .i32 1] (vectorCode ++ .call 39 :: rest))
         (frame state #[.i32 pointer, .i32 1] (.call 39 :: rest)
-          [.i64 (Value.fromU32 1), .i64 (Value.fromU32 pointer)]) := by
-  simp only [controllerBalanceRequestsChecked, Bool.and_eq_true] at checked
-  obtain ⟨rest, shape⟩ := body_prefix checked.1.1.2
-  refine ⟨rest, shape, ?_⟩
-  rw [← packed_u32 pointer]
-  exact .next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl
-    (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl .refl)))))))))))
+          [.i64 (Value.fromU32 1), .i64 (Value.fromU32 pointer)]) :=
+  loaded_vector_helper_count artifact checked guestHost limits state pointer 1
 
 /-- In helper 225 the Controller forwards the same token word, symbol and
 vector to d/_. The scratch pointer remains underneath the host operands. -/
@@ -188,13 +199,43 @@ private theorem advance_trans {step : VM.State σ → VM.Step σ} {before middle
   | refl => exact suffix
   | next one _ ih => exact .next one (ih suffix)
 
-private def vectorImport : Import := ⟨"v", "g", 1⟩
+def vectorImport : Import := ⟨"v", "g", 1⟩
 
-private def vectorType : FuncType := ⟨#[.i64, .i64], some .i64⟩
+def vectorType : FuncType := ⟨#[.i64, .i64], some .i64⟩
 
 def controllerBalanceVectorImportChecked (wasm : Module) : Bool :=
   decide (39 < wasm.imports.size ∧ wasm.imports[39]? = some vectorImport ∧
     (VM.functionType wasm 39).toOption = some vectorType)
+
+/-- Execute the checked vector helper with an arbitrary length and a host
+reply that preserves guest memory. -/
+theorem loaded_vector_reply
+    {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
+    (checked : controllerBalanceRequestsChecked artifact.core = true)
+    (importChecked : controllerBalanceVectorImportChecked artifact.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ) (next : σ)
+    (pointer count : BitVec 32) (wire : Word)
+    (reply : guestHost vectorImport
+      #[.i64 (Value.fromU32 pointer), .i64 (Value.fromU32 count)] state.inst.memory state.host =
+        ⟨.ok (some (.i64 wire)), state.inst.memory, next⟩) :
+    ∃ rest,
+      helperBody artifact.core 95 = some (vectorCode ++ .call 39 :: rest) ∧
+      VM.Advances (VM.step artifact.core guestHost limits)
+        (frame state #[.i32 pointer, .i32 count] (vectorCode ++ .call 39 :: rest))
+        (frame {state with «host» := next} #[.i32 pointer, .i32 count] rest [.i64 wire]) := by
+  obtain ⟨isImport, found, ty⟩ := of_decide_eq_true importChecked
+  have sig : VM.functionType artifact.core 39 = .ok vectorType := by
+    cases h : VM.functionType artifact.core 39 <;> simp_all [Except.toOption]
+  obtain ⟨rest, code, advanced⟩ :=
+    loaded_vector_helper_count artifact checked guestHost limits state pointer count
+  let atImport := frame state #[.i32 pointer, .i32 count] (.call 39 :: rest)
+    [.i64 (Value.fromU32 count), .i64 (Value.fromU32 pointer)]
+  have imported : VM.step artifact.core guestHost limits atImport =
+      .next (frame {state with «host» := next} #[.i32 pointer, .i32 count] rest [.i64 wire]) := by
+    have trace := VM.call_import_step artifact.core guestHost limits
+      atImport rest 39 vectorType vectorImport isImport found sig
+    simpa [atImport, frame, vectorType, SorobanLean.Wasm.Value.type, reply] using trace
+  exact ⟨rest, code, advance_trans advanced (.next imported .refl)⟩
 
 /-- Starting at the release vector helper, the actual Wasm instructions pack
 the ABI words and execute v/g in the linked ledger model. The resulting
@@ -218,29 +259,18 @@ theorem loaded_balance_vector_import
       GuestCall.decodeRequest objects
         [.i64 (GuestObjects.reference tokenIndex 77), .i64 balanceSymbol, .i64 vectorWire] =
           .ok (balanceRequest token pool) := by
-  obtain ⟨isImport, found, ty⟩ := of_decide_eq_true importChecked
-  have sig : VM.functionType artifact.core 39 = .ok vectorType := by
-    cases h : VM.functionType artifact.core 39 <;> simp_all [Except.toOption]
-  obtain ⟨rest, code, advanced⟩ := loaded_vector_helper artifact checked
-    (GuestLedger.invoke ctx) limits state start
   obtain ⟨wire, objects, reply, decoded⟩ := balance_vector_decodes_request ctx state.host
     state.inst.memory 1 start token pool tokenIndex poolWire tokenPresent decodedPool room storedPool
-  let atImport := frame state #[.i32 start, .i32 1] (.call 39 :: rest)
-    [.i64 (Value.fromU32 1), .i64 (Value.fromU32 start)]
-  have replyAtImport : GuestLedger.invoke ctx ⟨"v", "g", 1⟩
-      #[.i64 (Value.fromU32 start), .i64 (Value.fromU32 (1#32))] state.inst.memory state.host = _ := reply
-  have imported : VM.step artifact.core (GuestLedger.invoke ctx) limits atImport =
-      .next (frame {state with «host» := {state.host with objects}} #[.i32 start, .i32 1] rest [.i64 wire]) := by
-    have trace := VM.call_import_step artifact.core (GuestLedger.invoke ctx) limits
-      atImport rest 39 vectorType vectorImport isImport found sig
-    simpa [atImport, frame, vectorImport, vectorType, SorobanLean.Wasm.Value.type, replyAtImport] using trace
-  exact ⟨rest, wire, objects, code, advance_trans advanced (.next imported .refl), decoded⟩
+  obtain ⟨rest, code, advanced⟩ := loaded_vector_reply artifact checked importChecked
+    (GuestLedger.invoke ctx) limits state {state.host with objects} start 1 wire reply
+  exact ⟨rest, wire, objects, code, advanced, decoded⟩
 
 end LendingSupply.BalanceRequest
 
 #audit_soroban_theorem LendingSupply.BalanceRequest.balance_vector_decodes_request
 
 #audit_soroban_theorem LendingSupply.BalanceRequest.loaded_vector_helper
+#audit_soroban_theorem LendingSupply.BalanceRequest.loaded_vector_reply
 #audit_soroban_theorem LendingSupply.BalanceRequest.loaded_balance_call_operands
 
 

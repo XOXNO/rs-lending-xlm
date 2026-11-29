@@ -1,10 +1,11 @@
 # Pool and Soroban host arithmetic
 
 [PoolHostI256.lean](PoolHostI256.lean) relates the Pool Aeneas model of checked
-signed multiplication to Soroban Lean's host arithmetic model. Decoding a
-successful host result gives the exact Pool result. The host arithmetic-domain
-error corresponds to the Pool overflow trap. The theorem starts with decoded
-operands at the arithmetic layer.
+signed addition, subtraction, multiplication, division, and Euclidean remainder
+to Soroban Lean's host arithmetic model. Decoding a successful host result
+gives the exact Pool result. The bridge maps host arithmetic-domain errors
+to the Pool model's overflow or division-by-zero errors. The theorems start
+with typed operands at the arithmetic layer.
 
 ## Replay
 
