@@ -292,7 +292,9 @@ private def writeDecodedAccount : List Instr :=
   [.localSet 1, .localGet 0, .localGet 3, .memory (.store .i64 8 3 0),
     .localGet 0, .localGet 1, .memory (.store .i64 8 3 8)]
 
-private def readAccountObject : List Instr := [.localGet 1, .call 59]
+private def accountObjectIndex : Nat := 59
+
+private def readAccountObject : List Instr := [.localGet 1, .call accountObjectIndex]
 
 private def inlineAccount : List Instr :=
   [.localGet 1, .const (.i64 8), .numeric (.bin .i64 .shrU), .br 1]
@@ -342,6 +344,34 @@ private def decoderFrame (ptr : BitVec 32) (account : BitVec 64) (tag : BitVec 3
     (code : List Instr) (stack : List Value := []) (labels : List VM.Label := []) : VM.Frame :=
   { result := none, locals := #[.i32 ptr, .i64 account, .i32 tag, .i64 0], code, stack, labels }
 
+private def decoderResultLabel : VM.Label := ⟨.block, some .i64, [], writeDecodedAccount⟩
+
+private def accountTagResultFrame (ptr : BitVec 32) (wire : BitVec 64) (tag : BitVec 32) : VM.Frame :=
+  decoderFrame ptr wire tag (.ite none (inlineAccountGuard ++ inlineAccount) [] :: readAccountObject)
+    [.i32 (Integer.evalRel .ne tag 64)] [decoderResultLabel]
+
+/-- Both encodings share the Wasm prefix that extracts the low-byte tag and
+    tests whether the account uses an object handle. -/
+private theorem reaches_account_tag_result
+    (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (ptr : BitVec 32) (wire : BitVec 64) (tag : BitVec 32)
+    (tagged : Integer.wrapI64 wire &&& 255 = tag) :
+    VM.Advances (VM.step wasm guestHost limits)
+      {state with frame := decoderFrame ptr wire 0 accountDecoderCode}
+      {state with frame := accountTagResultFrame ptr wire tag} := by
+  let step := VM.step wasm guestHost limits
+  let objectCheckRest := .localTee 2 :: .const (.i32 64) :: .numeric (.rel .i32 .ne) ::
+    .ite none (inlineAccountGuard ++ inlineAccount) [] :: readAccountObject
+  let inResult := fun tag code stack =>
+    {state with frame := decoderFrame ptr wire tag code stack [decoderResultLabel]}
+  have masked : step (inResult 0 (.numeric (.bin .i32 .and) :: objectCheckRest)
+      [.i32 255, .i32 (Integer.wrapI64 wire)]) =
+      .next (inResult 0 objectCheckRest [.i32 tag]) := by
+    change (.next (inResult 0 objectCheckRest [.i32 (Integer.wrapI64 wire &&& 255)]) : VM.Step σ) = _
+    rw [tagged]
+  exact .next rfl (.next rfl (.next rfl (.next rfl (.next masked
+    (.next rfl (.next rfl (.next rfl .refl)))))))
+
 private theorem selects_inline_account
     (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
     (ptr : BitVec 32) (wire : BitVec 64)
@@ -350,16 +380,7 @@ private theorem selects_inline_account
       {state with frame := decoderFrame ptr wire 0 accountDecoderCode}
       {state with frame := decoderFrame ptr wire 6 writeDecodedAccount [.i64 (wire >>> 8)]} := by
   let step := VM.step wasm guestHost limits
-  let resultLabel : VM.Label := ⟨.block, some .i64, [], writeDecodedAccount⟩
-  let objectCheckRest := .localTee 2 :: .const (.i32 64) :: .numeric (.rel .i32 .ne) ::
-    .ite none (inlineAccountGuard ++ inlineAccount) [] :: readAccountObject
-  let inResult := fun tag code stack =>
-    {state with frame := decoderFrame ptr wire tag code stack [resultLabel]}
-  have masked : step (inResult 0 (.numeric (.bin .i32 .and) :: objectCheckRest)
-      [.i32 255, .i32 (Integer.wrapI64 wire)]) =
-      .next (inResult 0 objectCheckRest [.i32 6]) := by
-    change (.next (inResult 0 objectCheckRest [.i32 (Integer.wrapI64 wire &&& 255)]) : VM.Step σ) = _
-    rw [inlineTag]
+  let resultLabel := decoderResultLabel
   let nonObjectLabel : VM.Label := ⟨.block, none, [], readAccountObject⟩
   let inSmallCheck := fun code stack =>
     {state with frame := decoderFrame ptr wire 6 code stack [nonObjectLabel, resultLabel]}
@@ -379,43 +400,42 @@ private theorem selects_inline_account
       {state with frame := decoderFrame ptr wire 6 writeDecodedAccount [.i64 (wire >>> 8)]} :=
     .next rfl (.next rfl (.next smallTest (.next takesSmall (.next doneCheck
       (.next rfl (.next rfl (.next decoded (.next leavesBlock .refl))))))))
-  exact .next rfl (.next rfl (.next rfl (.next rfl (.next masked
-    (.next rfl (.next rfl (.next rfl (.next rfl inlinePath))))))))
+  exact (reaches_account_tag_result wasm guestHost limits state ptr wire 6 inlineTag).trans
+    (.next rfl inlinePath)
 
-private theorem writes_inline_account
+private theorem writes_decoded_account
     (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
     (caller : VM.Frame) (outer : List VM.Frame) (memory : MemoryState)
-    (ptr : BitVec 32) (wire : BitVec 64) (flagBytes valueBytes : Memory.LinearMemory)
+    (ptr : BitVec 32) (wire decoded : BitVec 64) (tag : BitVec 32) (flagBytes valueBytes : Memory.LinearMemory)
     (visible : state.inst.memory = some memory)
     (flagStored : Memory.store memory.bytes ptr 0 8 (0#64) = .ok flagBytes)
-    (valueStored : Memory.store flagBytes ptr 8 8 (wire >>> 8) = .ok valueBytes) :
+    (valueStored : Memory.store flagBytes ptr 8 8 decoded = .ok valueBytes) :
     let active := {state with callers := caller :: outer}
     VM.Advances (VM.step wasm guestHost limits)
-      {active with frame := decoderFrame ptr wire 6 writeDecodedAccount [.i64 (wire >>> 8)]}
+      {active with frame := decoderFrame ptr wire tag writeDecodedAccount [.i64 decoded]}
       { state with
         frame := caller
         callers := outer
         inst := {state.inst with memory := some {memory with bytes := valueBytes}} } := by
   intro active
   let step := VM.step wasm guestHost limits
-  let decoded := wire >>> 8
   let flagMemory := {memory with bytes := flagBytes}
   let valueMemory := {memory with bytes := valueBytes}
   let afterFlag := {active with inst := {state.inst with memory := some flagMemory}}
   let afterValue := {active with inst := {state.inst with memory := some valueMemory}}
   let afterFlagCode : List Instr := [.localGet 0, .localGet 1, .memory (.store .i64 8 3 8)]
-  let beforeFlag := decoderFrame ptr decoded 6 (.memory (.store .i64 8 3 0) :: afterFlagCode)
+  let beforeFlag := decoderFrame ptr decoded tag (.memory (.store .i64 8 3 0) :: afterFlagCode)
     [.i64 0, .i32 ptr]
   have wroteFlag : step {active with frame := beforeFlag} =
-      .next {afterFlag with frame := decoderFrame ptr decoded 6 afterFlagCode} :=
+      .next {afterFlag with frame := decoderFrame ptr decoded tag afterFlagCode} :=
     ReceiptSubtraction.step_store_i64 wasm guestHost limits
-      {active with frame := decoderFrame ptr decoded 6 []} memory ptr 0 0 flagBytes afterFlagCode visible flagStored
-  let beforeValue := decoderFrame ptr decoded 6 [.memory (.store .i64 8 3 8)] [.i64 decoded, .i32 ptr]
+      {active with frame := decoderFrame ptr decoded tag []} memory ptr 0 0 flagBytes afterFlagCode visible flagStored
+  let beforeValue := decoderFrame ptr decoded tag [.memory (.store .i64 8 3 8)] [.i64 decoded, .i32 ptr]
   have wroteValue : step {afterFlag with frame := beforeValue} =
-      .next {afterValue with frame := decoderFrame ptr decoded 6 []} :=
+      .next {afterValue with frame := decoderFrame ptr decoded tag []} :=
     ReceiptSubtraction.step_store_i64 wasm guestHost limits
-      {afterFlag with frame := decoderFrame ptr decoded 6 []} flagMemory ptr 8 decoded valueBytes [] rfl valueStored
-  have returns : step {afterValue with frame := decoderFrame ptr decoded 6 []} =
+      {afterFlag with frame := decoderFrame ptr decoded tag []} flagMemory ptr 8 decoded valueBytes [] rfl valueStored
+  have returns : step {afterValue with frame := decoderFrame ptr decoded tag []} =
       .next {afterValue with frame := caller, callers := outer} := rfl
   exact .next rfl (.next rfl (.next rfl (.next wroteFlag
     (.next rfl (.next rfl (.next wroteValue (.next returns .refl)))))))
@@ -449,8 +469,138 @@ theorem inline_account_decoder_returns
     rw [exactCode]
     have chosen := selects_inline_account wasm guestHost limits
       {state with callers := caller :: outer} ptr wire inlineTag
-    exact chosen.trans (writes_inline_account wasm guestHost limits state caller outer memory
-      ptr wire flagBytes valueBytes visible flagStored valueStored)
+    exact chosen.trans (writes_decoded_account wasm guestHost limits state caller outer memory
+      ptr wire (wire >>> 8) 6 flagBytes valueBytes visible flagStored valueStored)
+
+private def accountObjectImport : Import := ⟨"i", "0", 0⟩
+private def accountObjectType : FuncType := ⟨#[.i64], some .i64⟩
+
+private def decoderMemoryExported (wasm : Module) : Bool :=
+  wasm.exports.any (fun entry => entry.name == "memory" && entry.kind == .memory && entry.index == 0)
+
+/-- Check the shared decoder, its object-to-U64 import and the linked Host's
+    memory visibility for this Controller artifact. -/
+def controllerSupplyObjectDecoderChecked (wasm : Module) : Bool :=
+  controllerSupplyInlineDecoderChecked wasm &&
+    decide (accountObjectIndex < wasm.imports.size ∧
+      wasm.imports[accountObjectIndex]? = some accountObjectImport ∧
+      (VM.functionType wasm accountObjectIndex).toOption = some accountObjectType) &&
+    decoderMemoryExported wasm
+
+private theorem object_tag_matches_wasm (wire : BitVec 64)
+    (tagged : SorobanLean.Host.Value.rawTag wire = 64) :
+    Integer.wrapI64 wire &&& 255 = 64 := by
+  have lowByte := congrArg BitVec.toNat tagged
+  change wire.toNat % 2^8 = 64 at lowByte
+  apply BitVec.eq_of_toNat_eq
+  simp only [Integer.wrapI64, BitVec.toNat_and, BitVec.toNat_setWidth]
+  change (wire.toNat % 2^32) &&& (2^8 - 1) = 64
+  rw [Nat.and_two_pow_sub_one_eq_mod, Nat.mod_mod_of_dvd _ (by decide : 2^8 ∣ 2^32)]
+  exact lowByte
+
+open SorobanLean.Host in
+private theorem linked_object_account_reply
+    (protocol : UInt32) (wasm : Module) (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested)
+    (state : GuestLedger.State) (memory : Option MemoryState) (wire decoded : BitVec 64)
+    (memoryExported : decoderMemoryExported wasm = true)
+    (tagged : SorobanLean.Host.Value.rawTag wire = 64)
+    (readValue : GuestObjects.readU64 state.objects wire = .ok decoded) :
+    LinkedLedger.contractFrameHost protocol wasm ctx runChild accountObjectImport #[.i64 wire] memory state =
+      ⟨.ok (some (.i64 decoded)), memory, state⟩ := by
+  have unsigned : state.signedAuthorization.bind (fun _ =>
+      GuestAuth.decodeRequest state.objects accountObjectImport #[.i64 wire]) = none := by
+    cases state.signedAuthorization <;> rfl
+  rw [LinkedLedger.contractFrameHost_ledger protocol wasm ctx runChild accountObjectImport #[.i64 wire]
+    memory state memoryExported rfl rfl (Or.inl (by change "i" ≠ "l"; decide)) rfl unsigned]
+  have routed : GuestLedger.route accountObjectImport = some .integer := rfl
+  have imported : GuestInt256.invoke accountObjectImport #[.i64 wire] memory state.objects =
+      ⟨.ok (some (.i64 decoded)), memory, state.objects⟩ := by
+    let read : Except Trap (BitVec 64) :=
+      if SorobanLean.Host.Value.rawTag wire = 64 then GuestObjects.readU64 state.objects wire
+      else .error GuestObjects.unexpectedType
+    change (match read.map (fun result => (result, state.objects)) with
+      | .error trap => (⟨.error trap, memory, state.objects⟩ : VM.HostReply GuestObjects.Table)
+      | .ok (result, objects) => ⟨.ok (some (.i64 result)), memory, objects⟩) = _
+    simp only [read, tagged, ite_true, readValue]
+    rfl
+  simp only [GuestLedger.invoke, routed, imported]
+
+open SorobanLean.Host in
+private theorem reads_object_account
+    (protocol : UInt32) (wasm : Module) (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested)
+    (limits : VM.LimitsConfig) (state : VM.State GuestLedger.State)
+    (ptr : BitVec 32) (wire decoded : BitVec 64)
+    (checked : controllerSupplyObjectDecoderChecked wasm = true)
+    (tagged : SorobanLean.Host.Value.rawTag wire = 64)
+    (readValue : GuestObjects.readU64 state.host.objects wire = .ok decoded) :
+    let callback := LinkedLedger.contractFrameHost protocol wasm ctx runChild
+    VM.Advances (VM.step wasm callback limits)
+      {state with frame := decoderFrame ptr wire 0 accountDecoderCode}
+      {state with frame := decoderFrame ptr wire 64 writeDecodedAccount [.i64 decoded]} := by
+  intro callback
+  have tests := (Bool.and_eq_true_iff.mp checked)
+  obtain ⟨imported, found, typed⟩ := of_decide_eq_true (Bool.and_eq_true_iff.mp tests.1).2
+  have importType := type_of_option typed
+  let step := VM.step wasm callback limits
+  let objectBlock : VM.Label := ⟨.block, none, [], readAccountObject⟩
+  let emptyElse := {state with frame := decoderFrame ptr wire 64 [] [] [objectBlock, decoderResultLabel]}
+  let atObjectRead := {state with frame := decoderFrame ptr wire 64 readAccountObject [] [decoderResultLabel]}
+  let importFrame := decoderFrame ptr wire 64 [.call accountObjectIndex] [.i64 wire] [decoderResultLabel]
+  let atImport := {state with frame := importFrame}
+  let afterImport := {state with frame := decoderFrame ptr wire 64 [] [.i64 decoded] [decoderResultLabel]}
+  have selection := reaches_account_tag_result wasm callback limits state ptr wire 64
+    (object_tag_matches_wasm wire tagged)
+  have skipInline : step {state with frame := accountTagResultFrame ptr wire 64} = .next emptyElse := rfl
+  have atRead : step emptyElse = .next atObjectRead := rfl
+  have reply := linked_object_account_reply protocol wasm ctx runChild state.host state.inst.memory
+    wire decoded tests.2 tagged readValue
+  have called : step atImport = .next afterImport := by
+    have effect := VM.call_import_step wasm callback limits atImport [] accountObjectIndex
+      accountObjectType accountObjectImport imported found importType
+    simpa [step, atImport, afterImport, importFrame, decoderFrame, accountObjectType, SorobanLean.Wasm.Value.type, callback, reply]
+      using effect
+  have exits : step afterImport =
+      .next {state with frame := decoderFrame ptr wire 64 writeDecodedAccount [.i64 decoded]} := by
+    have ended := VM.end_label_step wasm callback limits afterImport decoderResultLabel [] rfl
+    simpa [step, afterImport, decoderFrame, decoderResultLabel, SorobanLean.Wasm.Value.type] using ended
+  exact selection.trans (.next skipInline (.next atRead (.next rfl (.next called (.next exits .refl)))))
+
+open SorobanLean.Host in
+/-- The checked object-backed account decoder calls the linked object-to-U64
+    import and returns the exact bits of the validated invocation-local U64. -/
+theorem object_account_decoder_returns
+    (protocol : UInt32) (wasm : Module) (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested)
+    (limits : VM.LimitsConfig) (state : VM.State GuestLedger.State)
+    (caller : VM.Frame) (outer : List VM.Frame) (memory : MemoryState)
+    (ptr : BitVec 32) (wire decoded : BitVec 64) (flagBytes valueBytes : Memory.LinearMemory)
+    (checked : controllerSupplyObjectDecoderChecked wasm = true)
+    (tagged : SorobanLean.Host.Value.rawTag wire = 64)
+    (readValue : GuestObjects.readU64 state.host.objects wire = .ok decoded)
+    (visible : state.inst.memory = some memory)
+    (flagStored : Memory.store memory.bytes ptr 0 8 (0#64) = .ok flagBytes)
+    (valueStored : Memory.store flagBytes ptr 8 8 decoded = .ok valueBytes) :
+    let callback := LinkedLedger.contractFrameHost protocol wasm ctx runChild
+    ∃ code, accountDecoderBody wasm = some code ∧
+      VM.Advances (VM.step wasm callback limits)
+        {state with frame := decoderFrame ptr wire 0 code, callers := caller :: outer}
+        { state with
+          frame := caller
+          callers := outer
+          inst := {state.inst with memory := some {memory with bytes := valueBytes}} } := by
+  intro callback
+  have bodyChecked := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checked).1).1
+  cases found : accountDecoderBody wasm with
+  | none => simp [controllerSupplyInlineDecoderChecked, found] at bodyChecked
+  | some code =>
+    have accepted : accountDecoderCodeChecked code = true := by
+      simpa [controllerSupplyInlineDecoderChecked, found] using bodyChecked
+    have exactCode := account_decoder_code_shape accepted
+    refine ⟨code, rfl, ?_⟩
+    rw [exactCode]
+    have readObject := reads_object_account protocol wasm ctx runChild limits
+      {state with callers := caller :: outer} ptr wire decoded checked tagged readValue
+    exact readObject.trans (writes_decoded_account wasm callback limits state caller outer memory
+      ptr wire decoded 64 flagBytes valueBytes visible flagStored valueStored)
 
 private theorem store_account_word
     (bytes : Memory.LinearMemory) (ptr offset : BitVec 32) (word : BitVec 64)
@@ -462,6 +612,24 @@ private theorem store_account_word
     cases trap
     have outside := (Memory.store_trap_iff bytes ptr offset 8 word).mp stored
     exact False.elim (Nat.not_lt_of_ge withinMemory outside)
+
+private theorem store_account_result
+    (bytes : Memory.LinearMemory) (ptr : BitVec 32) (account : BitVec 64)
+    (bounds : ptr.toNat + 16 ≤ bytes.size) :
+    ∃ flagBytes valueBytes,
+      Memory.store bytes ptr 0 8 (0#64) = .ok flagBytes ∧
+      Memory.store flagBytes ptr 8 8 account = .ok valueBytes := by
+  have flagFits : Memory.effectiveAddress ptr 0 + 8 ≤ bytes.size := by
+    change ptr.toNat + 0 + 8 ≤ bytes.size
+    omega
+  obtain ⟨flagBytes, flagged⟩ := store_account_word bytes ptr 0 0 flagFits
+  have valueFits : Memory.effectiveAddress ptr 8 + 8 ≤ flagBytes.size := by
+    have sameSize : flagBytes.size = bytes.size := (Memory.store_spec flagged).1
+    rw [sameSize]
+    change ptr.toNat + 8 + 8 ≤ bytes.size
+    omega
+  obtain ⟨valueBytes, saved⟩ := store_account_word flagBytes ptr 8 account valueFits
+  exact ⟨flagBytes, valueBytes, flagged, saved⟩
 
 /-- The resumed Supply entry frame after the account decoder writes its result. -/
 def afterAccountDecoderState (inst : VM.Instance) (initial : σ) (args : Arguments) (sp : BitVec 32)
@@ -495,21 +663,53 @@ theorem loaded_supply_decodes_inline_account {bytes : ByteArray}
     loaded_supply_enters_account_decoder artifact entryChecked guestHost limits inst initial args sp fuel
       stackValue localsRoom callerTagged
   let scratch := sp - 320
-  have flagFits : Memory.effectiveAddress scratch 0 + 8 ≤ memory.bytes.size := by
-    change (sp - 320).toNat + 0 + 8 ≤ memory.bytes.size
-    omega
-  obtain ⟨flagBytes, flagged⟩ := store_account_word memory.bytes scratch 0 0 flagFits
-  have valueFits : Memory.effectiveAddress scratch 8 + 8 ≤ flagBytes.size := by
-    have sameSize : flagBytes.size = memory.bytes.size := (Memory.store_spec flagged).1
-    rw [sameSize]
-    change (sp - 320).toNat + 8 + 8 ≤ memory.bytes.size
-    omega
-  obtain ⟨valueBytes, saved⟩ := store_account_word flagBytes scratch 8 (args.account >>> 8) valueFits
+  obtain ⟨flagBytes, valueBytes, flagged, saved⟩ :=
+    store_account_result memory.bytes scratch (args.account >>> 8) bounds
   let entered := accountDecoderState inst initial args sp rest body
   have available : entered.inst.memory = some memory := visible
   obtain ⟨code, codeFound, decoded⟩ := inline_account_decoder_returns artifact.core guestHost limits
     entered (decoderCaller args scratch rest) [{ result := some .i64 }] memory scratch args.account
     flagBytes valueBytes decoderChecked inlineTag available flagged saved
+  have sameCode := Option.some.inj (codeFound.symm.trans bodyFound)
+  subst code
+  exact ⟨rest, flagBytes, valueBytes, fromExport, flagged, saved, reachesDecoder.trans decoded⟩
+
+open SorobanLean.Host in
+/-- Starting at the checked public Supply entry, read the account ID from
+    the linked Host's U64 object and resume the export with the exact ID in
+    scratch memory. The object table and all other Host state are preserved. -/
+theorem loaded_supply_decodes_object_account {bytes : ByteArray}
+    (artifact : Contract.Loaded bytes protocol)
+    (entryChecked : controllerSupplyEntryChecked artifact.core = true)
+    (decoderChecked : controllerSupplyObjectDecoderChecked artifact.core = true)
+    (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested)
+    (limits : VM.LimitsConfig) (inst : VM.Instance) (initial : GuestLedger.State)
+    (args : Arguments) (sp : BitVec 32) (fuel : Nat) (memory : MemoryState) (account : BitVec 64)
+    (stackValue : inst.globals[0]? = some (.i32 sp))
+    (localsRoom : 6 ≤ limits.locals) (callerTagged : args.caller &&& 255 = 77)
+    (objectTagged : SorobanLean.Host.Value.rawTag args.account = 64)
+    (readValue : GuestObjects.readU64 initial.objects args.account = .ok account)
+    (visible : inst.memory = some memory) (bounds : (sp - 320).toNat + 16 ≤ memory.bytes.size) :
+    let callback := LinkedLedger.contractFrameHost protocol artifact.core ctx runChild
+    ∃ rest flagBytes valueBytes,
+      VM.runExportOnInstance artifact.core inst callback initial "supply" args.words fuel limits =
+        (let (result, updated) := VM.run artifact.core callback limits fuel (entryState inst initial args rest)
+         (result, updated.host)) ∧
+      Memory.store memory.bytes (sp - 320) 0 8 (0#64) = .ok flagBytes ∧
+      Memory.store flagBytes (sp - 320) 8 8 account = .ok valueBytes ∧
+      VM.Advances (VM.step artifact.core callback limits) (entryState inst initial args rest)
+        (afterAccountDecoderState inst initial args sp rest {memory with bytes := valueBytes}) := by
+  intro callback
+  obtain ⟨rest, body, bodyFound, fromExport, reachesDecoder⟩ :=
+    loaded_supply_enters_account_decoder artifact entryChecked callback limits inst initial args sp fuel
+      stackValue localsRoom callerTagged
+  let scratch := sp - 320
+  obtain ⟨flagBytes, valueBytes, flagged, saved⟩ := store_account_result memory.bytes scratch account bounds
+  let entered := accountDecoderState inst initial args sp rest body
+  have available : entered.inst.memory = some memory := visible
+  obtain ⟨code, codeFound, decoded⟩ := object_account_decoder_returns protocol artifact.core ctx runChild limits
+    entered (decoderCaller args scratch rest) [{ result := some .i64 }] memory scratch args.account account
+    flagBytes valueBytes decoderChecked objectTagged readValue available flagged saved
   have sameCode := Option.some.inj (codeFound.symm.trans bodyFound)
   subst code
   exact ⟨rest, flagBytes, valueBytes, fromExport, flagged, saved, reachesDecoder.trans decoded⟩
@@ -634,3 +834,6 @@ end LendingSupply.SupplyExport
 
 #audit_soroban_theorem LendingSupply.SupplyExport.inline_account_decoder_returns
 #audit_soroban_theorem LendingSupply.SupplyExport.loaded_supply_decodes_inline_account
+
+#audit_soroban_theorem LendingSupply.SupplyExport.object_account_decoder_returns
+#audit_soroban_theorem LendingSupply.SupplyExport.loaded_supply_decodes_object_account
