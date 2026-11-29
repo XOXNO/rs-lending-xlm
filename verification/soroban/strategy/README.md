@@ -31,9 +31,17 @@ uses that actual extracted result to prove that the fee, measured input
 spend, and unused-input refund sum to the gross funding amount. The Pool
 cash debit equals the spend plus the refund, and the admitted output is the
 positive Controller balance increase. This theorem assumes one swap funded
-by this Pool leg and the stated before-and-after observations. The input balance after the calculated refund equals the pre-router
-balance less this invocation's funding. Establishing exact router and
-refund effects on chain remains open.
+by this Pool leg and the stated before-and-after observations. The input
+balance after the calculated refund equals the pre-router balance less
+this invocation's funding.
+
+The same file now composes the funding theorem with extracted repayment
+accounting for the distinct-token `swap_debt` path. When the old market
+receives the measured swap output in full, its cash increases by the
+amount kept. A full payoff burns all old debt shares and returns any
+excess. A partial repayment keeps the entire output and burns shares
+with the existing floor rule. Exact transfer effects, Controller position
+merges and final risk checks define the boundary for the linked proof.
 
 ### Compiled swap output guard
 
@@ -42,8 +50,28 @@ scratch loads and signed comparison after the balance-delta helper.
 The actual guard accepts a strictly positive measured output. A zero or
 negative output reaches `NoSwapOutput` (502) and preserves the current
 Host and Wasm state through the trap. The caller must establish the
-output balance reads and delta words. Full outer rollback after earlier
-strategy effects remains open.
+output balance reads and delta words. A second theorem follows the
+compiled input guard from the reached limb comparisons. An input balance
+increase reaches `RouterOverspend` (501).
+
+### Pinned `swap_debt` replay
+
+The full runner builds a test-only router and calls the pinned Controller
+`swap_debt` export. The same Wasm and fixture execute on the enforcing
+native Host and in Soroban Lean. The router transfers issued Stellar assets
+and reports an output amount different from the actual transfer.
+
+- Full refinance clears the old debt and refunds the excess output.
+- Partial refinance applies the entire measured output to the old debt.
+- Zero actual output returns `NoSwapOutput` (502) and rolls back the
+  earlier funding and swap effects, with no committed events.
+
+The success cases check the new debt, refunds, Controller reserves and
+both Pool cash changes. The Lean replay compares projected storage,
+lifetimes, trustlines and committed events against the native snapshots.
+These fixtures use the locally built router. The broader production claim
+also requires a whole-export theorem and correspondence with the deployed
+router and metered Host.
 
 ### Pool payout and same-market settlement
 

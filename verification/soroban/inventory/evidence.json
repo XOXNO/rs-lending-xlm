@@ -787,6 +787,21 @@
     ]
   },
   {
+    "id": "controller-strategy-swap-input-gain",
+    "exports": ["controller.multiply", "controller.swap_debt", "controller.swap_collateral", "controller.repay_debt_with_collateral"],
+    "property": "swap_input_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "At the released signed input comparison, an observed post-router input balance greater than the pre-router balance traps with contract error 501, preserving the current Host state and Wasm instance.",
+    "boundary": "Starts with the reached comparison operands and limb flags, and assumes the indicated branch label. Balance reads, the separate spend-limit guard, and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/strategy/SwapGuard.lean",
+        "symbols": ["checked_input_gain_site", "loaded_swap_rejects_input_gain"]
+      }
+    ]
+  },
+  {
     "id": "pool-strategy-linked-payout",
     "exports": ["pool.create_strategy"],
     "property": "token_execution",
@@ -828,6 +843,36 @@
       {
         "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
         "symbols": ["funded_strategy_swap_conserves_input"]
+      }
+    ]
+  },
+  {
+    "id": "strategy-swap-debt-accounting",
+    "exports": ["controller.swap_debt", "pool.create_strategy", "pool.repay"],
+    "property": "funding_swap_and_repayment_accounting",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "The composed Pool accounting preserves the funding asset through fee, measured spend, and input refund. The repayment asset splits into cash kept by the old market and any overpayment. Full repayment closes the old debt and partial repayment applies the floor share burn.",
+    "boundary": "Successful extracted Pool legs with admitted balances and exact receipt of measured swap output by the old market. Router and refund execution, Controller position writes and final solvency remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+        "symbols": ["swap_debt_accounting_conserves_both_assets"]
+      }
+    ]
+  },
+  {
+    "id": "strategy-swap-debt-linked-fixtures",
+    "exports": ["controller.swap_debt", "pool.create_strategy", "pool.repay"],
+    "property": "accounting_token_execution_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "Native and modeled execution replay full and partial refinancing using measured issued-asset output, with an unused-input refund and preserved Controller reserves. Zero actual output traps with exact code 502 and rolls back earlier funded swap effects.",
+    "boundary": "Concrete Protocol 28 fixture with source-account authorization, a test-only Wasm router and Wasm oracle. A universal refinement proof and correspondence with any deployed router remain open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/strategy_linked_wasm.rs",
+        "symbols": ["swap_debt_compiled_accounts_for_measured_output_and_refunds"]
       }
     ]
   },

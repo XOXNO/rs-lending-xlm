@@ -1,0 +1,43 @@
+private def refinanceRequest (newDebt paidOutput : Int) : GuestLedger.Request :=
+  let input := .contractAddress freshLegId
+  let output := .contractAddress alternateId
+  let route := ScValEncode.encode <| .vector
+    [input, output, supplyAmount 12345, supplyAmount paidOutput, supplyAmount 30000000]
+  let args := [.address sourceOwner, .u64 1, hubAsset alternateId, supplyAmount newDebt,
+    hubAsset freshLegId, .bytes route]
+  { functionName := "swap_debt", args, grants := [.node ⟨controllerId, "swap_debt", args⟩ []] }
+
+private def flashGuard : Storage.Slot Auth.ContractId RuntimeVal :=
+  ⟨controllerId, .temporary, .vector [.symbol "FlashLoanOngoing".toUTF8]⟩
+
+private def runRefinance (linked : LinkedLedger.Registry fixtureProtocol)
+    (reference : SupplyLedgerProjection) :=
+  let ctx := observedWriteContext (context sourceOwner) nativeInitial reference
+  -- The guard is written and removed within each successful swap. Its slot
+  -- is absent from both snapshots and still needs a read-write footprint.
+  let footprint slot := if slot = flashGuard then some .readWrite else ctx.storage.footprint slot
+  LinkedLedger.runExport linked { ctx with storage := { ctx.storage with footprint } } 400000 32
+
+private def checkRefinance (linked : LinkedLedger.Registry fixtureProtocol) (label : String)
+    (paidOutput : Int) (reference : SupplyLedgerProjection) (events : GuestEvents.Buffer) : IO Unit := do
+  let run := runRefinance linked reference
+  let (invocation, final) ← match run initial (refinanceRequest 500000 paidOutput) with
+    | .ok returned => pure returned
+    | .error trap => throw (IO.userError s!"{label} failed: {repr trap}")
+  check s!"{label} returned a value" (invocation.value = .void)
+  checkLedger label nativeInitial reference final
+  checkEvents label events invocation
+  check s!"{label} left the flash guard active" (final.store flashGuard = none)
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  checkRefinance linked "full refinance" 12000000 nativeFull nativeFullEvents
+  checkRefinance linked "partial refinance" 4000000 nativePartial nativePartialEvents
+  let run := runRefinance linked nativeFull
+  let (outcome, final) := Transaction.step run initial (refinanceRequest 500000 0)
+  let .error trap := outcome | throw (IO.userError "zero-output refinance unexpectedly succeeded")
+  unless trap = .hostError 0 502 do
+    throw (IO.userError s!"zero-output refinance returned the wrong trap: {repr trap}")
+  checkLedger "zero-output refinance rollback" nativeFull nativeNoOutput final
+  check "zero-output refinance committed a native event" nativeNoOutputEvents.isEmpty
+  check "zero-output refinance left the flash guard active" (final.store flashGuard = none)
+  IO.println "Lean swap_debt replay passed: full and partial repayment, and no-output rollback."

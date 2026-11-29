@@ -1235,6 +1235,31 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "Starts with the reached comparison operands and limb flags, and assumes the indicated branch label. Balance reads, the separate spend-limit guard, and outer rollback remain open.",
+        "claim": "At the released signed input comparison, an observed post-router input balance greater than the pre-router balance traps with contract error 501, preserving the current Host state and Wasm instance.",
+        "exports": [
+          "controller.multiply",
+          "controller.swap_debt",
+          "controller.swap_collateral",
+          "controller.repay_debt_with_collateral"
+        ],
+        "id": "controller-strategy-swap-input-gain",
+        "property": "swap_input_admission",
+        "references": [
+          {
+            "path": "verification/soroban/strategy/SwapGuard.lean",
+            "symbols": [
+              "checked_input_gain_site",
+              "loaded_swap_rejects_input_gain"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "Assumes the reached payout frame and funded issued-asset trustline conditions, memory, storage and TTL premises. Owner and accounting entry, subsequent fee events and outer commit remain open.",
         "claim": "The reached released Pool strategy payout sends the selected token, receiver and amount to the shared linked payout. An admitted issued-asset transfer produces the exact debit, credit, event and resumed fee-event guard.",
         "exports": [
@@ -1301,6 +1326,52 @@
         "scope": "source_theorem"
       },
       {
+        "boundary": "Successful extracted Pool legs with admitted balances and exact receipt of measured swap output by the old market. Router and refund execution, Controller position writes and final solvency remain separate obligations.",
+        "claim": "The composed Pool accounting preserves the funding asset through fee, measured spend, and input refund. The repayment asset splits into cash kept by the old market and any overpayment. Full repayment closes the old debt and partial repayment applies the floor share burn.",
+        "exports": [
+          "controller.swap_debt",
+          "pool.create_strategy",
+          "pool.repay"
+        ],
+        "id": "strategy-swap-debt-accounting",
+        "property": "funding_swap_and_repayment_accounting",
+        "references": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+            "symbols": [
+              "swap_debt_accounting_conserves_both_assets"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "source_theorem"
+      },
+      {
+        "boundary": "Concrete Protocol 28 fixture with source-account authorization, a test-only Wasm router and Wasm oracle. A universal refinement proof and correspondence with any deployed router remain open.",
+        "claim": "Native and modeled execution replay full and partial refinancing using measured issued-asset output, with an unused-input refund and preserved Controller reserves. Zero actual output traps with exact code 502 and rolls back earlier funded swap effects.",
+        "exports": [
+          "controller.swap_debt",
+          "pool.create_strategy",
+          "pool.repay"
+        ],
+        "id": "strategy-swap-debt-linked-fixtures",
+        "property": "accounting_token_execution_and_rollback",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/strategy_linked_wasm.rs",
+            "symbols": [
+              "swap_debt_compiled_accounts_for_measured_output_and_refunds"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
         "boundary": "Concrete Protocol 28 ledgers, source-account trees, issued Stellar Asset Contracts and a Wasm oracle fixture. The exercised existing receiver is owned by the liquidator. Other receiver authorization and rejection branches and general production correspondence remain open.",
         "claim": "The same starting ledger supports Transfer and Credit(0), with exact return values, token and share movements, fees, spoke usage, Position NFT state, and committed events. The existing receiver on the same spoke gains the exact shares while retaining ownership. An otherwise authorized different-spoke receiver returns error 310 with full rollback. Payment denial after a provisional mint also rolls back without committing an event.",
         "exports": [
@@ -1354,6 +1425,7 @@
       "tests/test-harness/tests/borrow_linked_wasm.rs": "bdcdbeee8f893a0a09471edbcd93ed862f7a303dba3f9fc5fd7f4213ec05558f",
       "tests/test-harness/tests/liquidation_linked_wasm.rs": "f7536687572f59abb038528bebcfbe1f45842aca703629a101fdefdc3e16a12b",
       "tests/test-harness/tests/repay_linked_wasm.rs": "90ef7780a402a041b9d27b78c85871913f1e6606009818c8a9cdff276ac1688e",
+      "tests/test-harness/tests/strategy_linked_wasm.rs": "dea5be0ad6ef29854b0838c3ab1ef1a08a2fe6b8e9caf3563f2be5fc4f52c8bf",
       "tests/test-harness/tests/supply_linked_wasm.rs": "76bbb099b73269baf7320157b2e5da69cc3405b8e5886291c5c7aedfff3e74c3",
       "tests/test-harness/tests/withdraw_linked_wasm.rs": "9b92ea7ef82013aecab207a89fedac299b17d310f683236ae6e6ca73f32f0412",
       "verification/aeneas/integration/PoolHostI256.lean": "f0e8c70dfb067bcab227222de983f4188455cfb479ee6c181af485a3c9575ba6",
@@ -1362,7 +1434,7 @@
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean": "2c38b5d89fb9ff99a86da674c2079a9314227432fd1a111ca06629a3aa1dab30",
       "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean": "a8cd3f385ab13412339f8d14b047a56801029cd0ac5ec2a5837e56f0684d1e7d",
-      "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean": "d0ce4780ef2e35b46ca799600196063ba523509b5ea8c951d86870edf6f565f6",
+      "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean": "deb713d189ccc72f6b42c751690fce233a6d46abb5fdef0a6497c77a300d8d0e",
       "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean": "b29457fe090ac2975b237fb8fc561244cd559a50ece2fb7b8649e3293e064c62",
       "verification/aeneas/lean/PoolAeneas/Proofs/ValueCeiling.lean": "45ea886754da6f2516e0dfcc0378de89107384685e2359832af11920981de1f2",
       "verification/soroban/SacPayout.lean": "05561364ba45e60febbb23c2d0914071d66c743ff1b4d637977a57cdeae172e6",
@@ -1385,7 +1457,7 @@
       "verification/soroban/shared/PoolPayout.lean": "64e5963dd1a3a2c3a3468a54c2277bafce07d5d7ca97e8202ce96d18af982d8d",
       "verification/soroban/shared/PoolPayoutAmount.lean": "bc038f95fe121c98c4da379cf310fc985e8c3cd6edb8c5d23a88c0e6cec0d0ae",
       "verification/soroban/strategy/PoolStrategy.lean": "c4750f801d52d37ce10b0911073aebe88f88b236a73f76ad948ef0a065d059bb",
-      "verification/soroban/strategy/SwapGuard.lean": "2ab4d5e6a0c4af7efd6e298714647b58bfc4b3213be608bc1b9ccb6cf64db1f5",
+      "verification/soroban/strategy/SwapGuard.lean": "75f94cf72883895bb764fe5c3b9c35d798e809d993fdfa0b61c3c2fd0288466a",
       "verification/soroban/supply/OwnerOfEntry.lean": "b18bddd577dd81cc986e70ec8f6f8dba9b71a8949464fe44b7897cf6359409bf",
       "verification/soroban/supply/OwnerStorage.lean": "e3d015d68af575d5e91d254048b7855c8aaa70391bc0c7f5ab4f500b14fcb014",
       "verification/soroban/supply/PoolSupplyDispatch.lean": "8556a88d7b1f6aeb3cb10d9ce26466d0e90b887d80f1955ce7d8d290bb5c7b68",
@@ -3938,7 +4010,10 @@
   "working_source": {
     "abi_reference": "v2.1.0",
     "changed_production_paths": [
-      "Cargo.lock"
+      "Cargo.lock",
+      "Cargo.toml",
+      "mock/strategy-replay-router/Cargo.toml",
+      "mock/strategy-replay-router/src/lib.rs"
     ],
     "entrypoints": {
       "controller": {

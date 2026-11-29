@@ -17,8 +17,9 @@ verification/soroban/run.sh --published /path/to/release-wasm v2.1.0
 
 Use the [artifact setup](supply/README.md#run-against-v210) to prepare the
 release Wasm and mock oracle. This command checks hashes, builds the pinned
-Soroban Lean package, runs native fixtures, checks symbolic proof segments,
-and compares the Lean replays with the resulting ledgers and events.
+Soroban Lean package and test-only strategy router, runs native fixtures,
+checks symbolic proof segments, and compares the Lean replays with the
+resulting ledgers and events. The router build uses the Stellar CLI.
 
 ## What counts as an end-to-end proof
 
@@ -97,8 +98,10 @@ an earlier leg. Preserve the available exits after freeze or delisting.
 
 The [strategy verification plan](strategy/README.md) tracks the Controller
 composition of lending operations, external swaps and callbacks, and the
-shared Pool funding and settlement entrypoints. Their whole-export proofs
-and native strategy replays remain open.
+shared Pool funding and settlement entrypoints. Native and Lean `swap_debt`
+replays check full and partial repayment from measured swap output and
+zero-output rollback. Whole-export strategy proofs are tracked in the
+endpoint inventory.
 
 ## Configuration and accounting
 

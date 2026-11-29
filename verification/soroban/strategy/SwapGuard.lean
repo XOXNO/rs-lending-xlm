@@ -1,4 +1,5 @@
 import ContractError
+import I128Order
 
 namespace LendingStrategy.SwapGuard
 
@@ -268,15 +269,205 @@ theorem loaded_swap_rejects_nonpositive_output
   obtain ⟨steps, terminated⟩ := trace.thenTerminates (.next skip (.next close trap))
   exact ⟨steps, final, terminated, sameHost, sameInstance⟩
 
+private def firstInputTest : List Instr :=
+  [.localGet 7, .memory (.load .i64 8 false 3 0), .localTee 13, .localGet 14, .numeric (.rel .i64 .gtU),
+    .localGet 7, .memory (.load .i64 8 false 3 8), .localTee 6, .localGet 10, .numeric (.rel .i64 .gtS)]
+
+private def inputGainPrefix : List Instr := [.localGet 6, .localGet 10, .numeric (.rel .i64 .eq)]
+
+private def inputGainCode (rest : List Instr) : List Instr :=
+  firstInputTest ++ inputGainPrefix ++ .select :: .brIf 6 :: rest
+
+private def overspend : List Instr := ContractError.rejectCode ContractError.controllerSite 18832 501
+
+private def routeLoopBody : List Instr → Option (List Instr)
+  | .loop none (.localGet 8 :: .const (.i32 count) :: .numeric (.rel .i32 .eq) :: .ite none yes _ :: _) :: tail =>
+    if count = 24 then some yes else routeLoopBody tail
+  | _ :: tail => routeLoopBody tail
+  | [] => none
+
+private def postRouterRead : List Instr → Option (List Instr)
+  | .localGet 7 :: .localGet 2 :: .localGet 11 :: .call 76 :: tail => some tail
+  | _ :: tail => postRouterRead tail
+  | [] => none
+
+private def inputSite (wasm : Module) : Option (List Instr × List Instr) := do
+  guard (wasm.imports.size ≤ 222)
+  let fn ← wasm.functions[222 - wasm.imports.size]?
+  let .block none (.block none (.block none (.block none route :: _) :: _) :: _) :: reject := fn.body.drop 8 |
+    none
+  let .ite none authorized [] :: _ := route.drop 4 | none
+  let loop ← routeLoopBody authorized
+  let afterBalance ← postRouterRead loop
+  pure (afterBalance, reject)
+
+private def inputBodyChecked (code : List Instr) : Bool :=
+  let tests := firstInputTest ++ inputGainPrefix
+  ReceiptSubtraction.checksPrefix tests code &&
+    match code.drop tests.length with
+    | .select :: .brIf 6 :: _ => true
+    | _ => false
+
+def controllerSwapInputGainChecked (wasm : Module) : Bool :=
+  ContractError.failWrapperChecked ContractError.controllerSite wasm &&
+    (inputSite wasm).any fun (code, reject) => inputBodyChecked code &&
+      ContractError.rejectCodeChecked ContractError.controllerSite 18832 501 reject
+
+private theorem checked_input_body {code : List Instr} (checked : inputBodyChecked code = true) :
+    ∃ rest, code = inputGainCode rest := by
+  obtain ⟨head, last⟩ := Bool.and_eq_true_iff.mp checked
+  obtain ⟨tail, rfl⟩ := ReceiptSubtraction.checked_has_prefix head
+  rw [List.drop_left] at last
+  split at last
+  · exact ⟨_, rfl⟩
+  · contradiction
+
+theorem checked_input_gain_site {wasm : Module} (checked : controllerSwapInputGainChecked wasm = true) :
+    ∃ rest, inputSite wasm = some (inputGainCode rest, overspend) := by
+  have shape := (Bool.and_eq_true_iff.mp checked).2
+  cases chosen : inputSite wasm with
+  | none => simp [chosen] at shape
+  | some found =>
+    obtain ⟨body, reject⟩ := found
+    obtain ⟨input, error⟩ := Bool.and_eq_true_iff.mp (by simpa [chosen] using shape :
+      inputBodyChecked body && ContractError.rejectCodeChecked ContractError.controllerSite 18832 501 reject = true)
+    obtain ⟨rest, rfl⟩ := checked_input_body input
+    rw [ContractError.checked_reject_code error]
+    exact ⟨rest, rfl⟩
+
+private def inputGainFlag (postHi postLo preHi preLo : Word) : BitVec 32 :=
+  if Integer.evalRel .eq postHi preHi = 0#32 then Integer.evalRel .gtS postHi preHi
+  else Integer.evalRel .gtU postLo preLo
+
+private theorem complement_rel (test : Bool) : (BitVec.ofBool (!test)).setWidth 32 =
+    if (BitVec.ofBool test).setWidth 32 = 0#32 then 1 else 0 := by
+  cases test <;> decide
+
+private theorem input_gain_flag (postHi postLo preHi preLo : Word) :
+    inputGainFlag postHi postLo preHi preLo =
+      if (preHi ++ preLo).toInt < (postHi ++ postLo).toInt then 1 else 0 := by
+  have signed : Integer.evalRel .gtS postHi preHi =
+      if Integer.evalRel .leS postHi preHi = 0#32 then 1 else 0 := by
+    unfold Integer.evalRel
+    have complement : preHi.slt postHi = !(postHi.sle preHi) := by
+      have order : preHi.toInt < postHi.toInt ↔ ¬ postHi.toInt ≤ preHi.toInt := by omega
+      simp only [BitVec.slt, BitVec.sle, order, decide_not]
+    rw [complement]
+    exact complement_rel _
+  have unsigned : Integer.evalRel .gtU postLo preLo =
+      if Integer.evalRel .leU postLo preLo = 0#32 then 1 else 0 := by
+    unfold Integer.evalRel
+    have complement : preLo.ult postLo = !(postLo.ule preLo) := by
+      have order : preLo.toNat < postLo.toNat ↔ ¬ postLo.toNat ≤ preLo.toNat := by omega
+      simp only [BitVec.ult, BitVec.ule, order, decide_not]
+    rw [complement]
+    exact complement_rel _
+  have complement : inputGainFlag postHi postLo preHi preLo =
+      if (if Integer.evalRel .eq postHi preHi = 0#32 then Integer.evalRel .leS postHi preHi
+        else Integer.evalRel .leU postLo preLo) = 0#32 then 1 else 0 := by
+    unfold inputGainFlag
+    split <;> assumption
+  have order := LendingVerification.I128Order.wasm_signed_le postHi postLo preHi preLo
+  change (if Integer.evalRel .eq postHi preHi = 0#32 then Integer.evalRel .leS postHi preHi
+      else Integer.evalRel .leU postLo preLo) = _ at order
+  rw [complement, order]
+  by_cases accepted : (postHi ++ postLo).toInt ≤ (preHi ++ preLo).toInt
+  · rw [ite_eq_left accepted, ite_eq_right (by omega : ¬ (preHi ++ preLo).toInt < (postHi ++ postLo).toInt)]
+    rfl
+  · rw [ite_eq_right accepted, ite_eq_left (by omega : (preHi ++ preLo).toInt < (postHi ++ postLo).toInt)]
+    rfl
+
+private def inputGainTail (rest : List Instr) : List Instr := inputGainPrefix ++ .select :: .brIf 6 :: rest
+
+private theorem combine_input_gain (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (postHi postLo preHi preLo : Word) (rest : List Instr)
+    (postLocal : state.frame.locals[6]? = some (.i64 postHi))
+    (preLocal : state.frame.locals[10]? = some (.i64 preHi)) :
+    VM.Advances (VM.step wasm guestHost limits)
+      (frame state state.frame.locals (inputGainTail rest)
+        [.i32 (Integer.evalRel .gtS postHi preHi), .i32 (Integer.evalRel .gtU postLo preLo)])
+      (frame state state.frame.locals (.brIf 6 :: rest) [.i32 (inputGainFlag postHi postLo preHi preLo)]) := by
+  let step := VM.step wasm guestHost limits
+  let locals := state.frame.locals
+  let branch := Instr.brIf 6 :: rest
+  let same := Integer.evalRel .eq postHi preHi
+  let high := Value.i32 (Integer.evalRel .gtS postHi preHi)
+  let low := Value.i32 (Integer.evalRel .gtU postLo preLo)
+  have choose : step (frame state locals (.select :: branch) [.i32 same, high, low]) =
+      .next (frame state locals branch [.i32 (inputGainFlag postHi postLo preHi preLo)]) := by
+    have selected := VM.select_step wasm guestHost limits (frame state locals [] []) branch same low high rfl
+    have value : (if same = 0#32 then high else low) = .i32 (inputGainFlag postHi postLo preHi preLo) := by
+      change (if same = 0#32 then high else low) = .i32
+        (if same = 0#32 then Integer.evalRel .gtS postHi preHi else Integer.evalRel .gtU postLo preLo)
+      split <;> rfl
+    change step (frame state locals (.select :: branch) [.i32 same, high, low]) =
+      .next (frame state locals branch [if same = 0#32 then high else low]) at selected
+    rwa [value] at selected
+  exact .next (getLocal wasm guestHost limits state locals 6 (.i64 postHi) [high, low] _ postLocal)
+    (.next (getLocal wasm guestHost limits state locals 10 (.i64 preHi) [.i64 postHi, high, low] _ preLocal)
+      (.next rfl (.next choose .refl)))
+
+/-- With the two limb-comparison flags already on the stack, the checked
+input guard selects the signed i128 comparison. A positive change takes the
+outer rejection branch and traps with `RouterOverspend` (501). -/
+theorem loaded_swap_rejects_input_gain
+    {bytes : ByteArray} (controller : Contract.Loaded bytes protocol)
+    (checked : controllerSwapInputGainChecked controller.core = true)
+    (ctx : Host.GuestLedger.Context) (child : Host.LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State Host.GuestLedger.State) (postHi postLo preHi preLo : Word)
+    (memory : MemoryState) (byte : BitVec 32) (outer : List VM.Label)
+    (postLocal : state.frame.locals[6]? = some (.i64 postHi))
+    (preLocal : state.frame.locals[10]? = some (.i64 preHi))
+    (selected : state.frame.labels.drop 6 = ⟨.block, none, [], overspend⟩ :: outer)
+    (gain : (preHi ++ preLo).toInt < (postHi ++ postLo).toInt)
+    (visible : state.inst.memory = some memory)
+    (diagnostic : Memory.loadU 32 1 memory.bytes 18832 0 = .ok byte)
+    (capacity : 1 ≤ limits.locals) :
+    let dispatch := Host.LinkedLedger.contractFrameHost protocol controller.core ctx child
+    ∃ rest steps final, inputSite controller.core = some (inputGainCode rest, overspend) ∧
+      VM.Terminates (VM.step controller.core dispatch limits)
+        (frame state state.frame.locals (inputGainTail rest)
+          [.i32 (Integer.evalRel .gtS postHi preHi), .i32 (Integer.evalRel .gtU postLo preLo)])
+        steps (.error (.hostError 0 501)) final ∧ final.host = state.host ∧ final.inst = state.inst := by
+  dsimp only
+  obtain ⟨rest, site⟩ := checked_input_gain_site checked
+  let dispatch := Host.LinkedLedger.contractFrameHost protocol controller.core ctx child
+  let step := VM.step controller.core dispatch limits
+  let target : VM.Label := ⟨.block, none, [], overspend⟩
+  let branchState := frame state state.frame.locals rest []
+  let failed := { (frame state state.frame.locals overspend []) with
+    frame := { (frame state state.frame.locals overspend []).frame with labels := outer } }
+  have trace := combine_input_gain controller.core dispatch limits state postHi postLo preHi preLo rest
+    postLocal preLocal
+  rw [input_gain_flag, ite_eq_left gain] at trace
+  have jump : step (frame state state.frame.locals (.brIf 6 :: rest) [.i32 1]) = .next failed := by
+    have taken := VM.branch_to_block controller.core dispatch limits branchState 6 rest target outer selected rfl
+    have condition := VM.branch_if_step controller.core dispatch limits
+      (frame state state.frame.locals rest [.i32 1]) 6 rest
+    have nonzero : (1 : BitVec 32) ≠ 0 := by decide
+    simp only [branchState, target, ReceiptSubtraction.frame] at taken
+    simp only [ReceiptSubtraction.frame, nonzero, ↓reduceIte] at condition
+    rw [taken] at condition
+    exact condition
+  obtain ⟨final, trapped, sameHost, sameInstance⟩ := ContractError.loaded_contract_error_traps controller
+    ContractError.controllerSite (Bool.and_eq_true_iff.mp checked).1 ctx child limits failed 18832 501
+    memory byte rfl rfl visible diagnostic capacity
+  obtain ⟨steps, result⟩ := trace.thenTerminates (.next jump trapped)
+  exact ⟨rest, steps, final, site, result, sameHost, sameInstance⟩
+
 def checkSwapGuardFile (path : System.FilePath) : IO Unit := do
   let bytes ← IO.FS.readBinFile path
   let .ok controller := Contract.load bytes 28 | throw (IO.userError "invalid Controller Wasm")
   unless controllerSwapOutputChecked controller.core do
     throw (IO.userError "Controller swap output guard differs from the checked release shape")
-  IO.println "Controller swap output guard and error wrapper match."
+  unless controllerSwapInputGainChecked controller.core do
+    throw (IO.userError "Controller swap input gain guard differs from the checked release shape")
+  IO.println "Controller swap output and input gain guards and error wrapper match."
 
 end LendingStrategy.SwapGuard
 
 #audit_soroban_theorem LendingStrategy.SwapGuard.checked_output_site
 #audit_soroban_theorem LendingStrategy.SwapGuard.loaded_swap_tests_output
 #audit_soroban_theorem LendingStrategy.SwapGuard.loaded_swap_rejects_nonpositive_output
+#audit_soroban_theorem LendingStrategy.SwapGuard.checked_input_gain_site
+#audit_soroban_theorem LendingStrategy.SwapGuard.loaded_swap_rejects_input_gain

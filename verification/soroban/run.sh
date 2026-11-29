@@ -145,14 +145,16 @@ generate_replay "$scratch/Price.lean" "$scratch/price.json" "$here/PriceReplay.l
     --after nativeSupplied "$scratch/price-supplied.json"
 
 if [[ $scope == all ]]; then
+    stellar contract build --locked --package strategy-replay-router --optimize=false --out-dir "$artifacts"
     export LENDING_PROOF_WASM_DIR="$artifacts" POOL_WASM_PATH="$artifacts/pool.wasm"
     export LENDING_WITHDRAW_SNAPSHOT_DIR="$scratch"
     export LENDING_BORROW_SNAPSHOTS="$scratch"
     export LENDING_REPAY_SNAPSHOT_DIR="$scratch"
     export LENDING_LIQUIDATION_SNAPSHOT_DIR="$scratch"
+    export LENDING_STRATEGY_SNAPSHOT_DIR="$scratch"
     cargo test --locked -p test-harness \
         --test withdraw_linked_wasm --test borrow_linked_wasm --test repay_linked_wasm \
-        --test liquidation_linked_wasm -- --ignored
+        --test liquidation_linked_wasm --test strategy_linked_wasm -- --ignored
 
     generate_replay "$scratch/WithdrawClose.lean" "$scratch/basic-created.json" \
         "$verification/withdraw/Replay.lean.in" --after nativeWithdraw "$scratch/withdraw-full-close.json"
@@ -176,6 +178,11 @@ if [[ $scope == all ]]; then
         "$scratch/LiquidationExisting.lean.in" mock_oracle \
         --after nativeExisting "$scratch/liquidation-credit-existing.json" \
         --after nativeWrongSpoke "$scratch/liquidation-credit-spoke-rejected.json"
+    generate_replay "$scratch/SwapDebt.lean" "$scratch/strategy-initial.json" \
+        "$verification/strategy/SwapDebtReplay.lean.in" mock_oracle strategy_replay_router \
+        --after nativeFull "$scratch/strategy-refinance-full.json" \
+        --after nativePartial "$scratch/strategy-refinance-partial.json" \
+        --after nativeNoOutput "$scratch/strategy-refinance-no-output.json"
 fi
 
 cd "$proof_workspace"
@@ -232,6 +239,8 @@ if [[ $scope == all ]]; then
         "$scratch/Liquidation.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$scratch/LiquidationExisting.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        "$scratch/SwapDebt.lean" "${common[@]}" "$artifacts/mock_oracle.wasm" "$artifacts/strategy_replay_router.wasm"
 fi
 
 if "$release_gate"; then

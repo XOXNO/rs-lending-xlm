@@ -19,6 +19,7 @@ members = [
     "mock/mock-oracle",
     "mock/mock-blend-backstop",
     "mock/mock-redstone",
+    "mock/strategy-replay-router",
     "mock/flash-loan-receiver",
     "mock/flash-position-receiver",
     "mock/script-runner",
