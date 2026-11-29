@@ -26,9 +26,9 @@ res.settled_amount`, `ns`, `nd` the returned positions:
 * `0 ≤ ns ≤ ss`, `0 ≤ nd ≤ ds`; `g > 0` burns on both sides (`ns < ss`,
   `nd < ds`, `NetSettleRoundsToZeroShares`, INV-ACCT-05); `g = 0` leaves both
   positions unchanged — exactly `net_settle_summary`;
-* the settlement closes a side fully when it exhausts that side; partial burns
-  favour the protocol (supply burn worth at least `g`, debt burn clears at
-  most `g`, ADR-0003);
+* the settlement closes a side fully when it exhausts that side. A partial
+  supply burn is exactly rounded up and a partial debt burn is exactly
+  rounded down (ADR-0003);
 * the committed cache is `c` with `supplied -= ss − ns` and `borrowed -= ds
   − nd` only (INV-ACCT-10; no cash moves, INV-ACCT-02), `PoolInv` holds, and
   not `supplied = 0 ∧ borrowed ≠ 0` (INV-ACCT-09); the returned indexes are
@@ -53,10 +53,10 @@ theorem net_settle_apply_spec (env : Env) (entry : types.pool.PoolNetSettleEntry
     (∀ F D : Int, IsFloor (ss * c.supply_index.val) (10^27 * 10^(27 - c.params.asset_decimals.val)) F →
       IsCeil (ds * c.borrow_index.val) (10^27 * 10^(27 - c.params.asset_decimals.val)) D →
       (0 < g → g ≤ F ∧ g ≤ D) ∧ (0 < g → g = F → ns = 0) ∧ (0 < g → g = D → nd = 0) ∧
-      (0 < g → g < F → g * 10^(27 - c.params.asset_decimals.val) * 10^27 ≤
-        (ss - ns) * c.supply_index.val) ∧
-      (0 < g → g < D → (ds - nd) * c.borrow_index.val ≤
-        g * 10^(27 - c.params.asset_decimals.val) * 10^27) ∧
+      (0 < g → g < F →
+        IsCeil (g * 10^(27 - c.params.asset_decimals.val) * 10^27) c.supply_index.val (ss - ns)) ∧
+      (0 < g → g < D →
+        IsFloor (g * 10^(27 - c.params.asset_decimals.val) * 10^27) c.borrow_index.val (ds - nd)) ∧
       g = max 0 (min (min entry.amount.val F) D)) ∧
     r.1.market_index = indexOf c ∧
     ∃ c' : market_cache.Cache, r.2 = snapOf c' ∧ PoolInv c' ∧

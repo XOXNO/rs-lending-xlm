@@ -153,11 +153,9 @@ claim, `unscale_supply_floor`) and `D = ⌈ds*bi/P⌉` (ceiling-valued debt,
 * a side is burned entirely exactly when the settlement exhausts it
   (`settled = F` gives `burned_supply = ss`, `settled = D` gives
   `burned_debt = ds`);
-* partial burns are directed in the protocol's favour (ADR-0003): a partial
-  supply burn is worth at least the settled amount
-  (`settled*10^k*RAY ≤ burned_supply*si`, ceiling), and a partial debt burn
-  clears at most the settled amount (`burned_debt*bi ≤ settled*10^k*RAY`,
-  floor). The `min(_, position)` caps in the code are never binding.
+* a partial supply burn is the exact ceiling of `settled*10^k*RAY / si`,
+  and a partial debt burn is the exact floor of `settled*10^k*RAY / bi`
+  (ADR-0003). The `min(_, position)` caps preserve those rounded values.
 
 Hypotheses: `decimals < 27` (listed assets ≤ `MAX_ASSET_DECIMALS = 18`);
 `0 < si`, `0 < bi` (indexes ≥ `SUPPLY_INDEX_FLOOR_RAW`, ≥ RAY; INV-IDX-01/02);
@@ -180,9 +178,9 @@ theorem resolve_net_settle_spec (env : Env) (amount ss ds si bi : Std.I128) (dec
       (0 < p.2.2.val → p.2.2.val = F → p.1 = ss) ∧
       (0 < p.2.2.val → p.2.2.val = D → p.2.1 = ds) ∧
       (0 < p.2.2.val → p.2.2.val < F →
-        p.2.2.val * 10^(27 - dec.val) * 10^27 ≤ p.1.val * si.val) ∧
+        IsCeil (p.2.2.val * 10^(27 - dec.val) * 10^27) si.val p.1.val) ∧
       (0 < p.2.2.val → p.2.2.val < D →
-        p.2.1.val * bi.val ≤ p.2.2.val * 10^(27 - dec.val) * 10^27) ∧
+        IsFloor (p.2.2.val * 10^(27 - dec.val) * 10^27) bi.val p.2.1.val) ∧
       p.2.2.val = max 0 (min (min amount.val F) D) ⦄ := by
   have hk := pow_pos (show (0:Int) < 10 by norm_num) (27 - dec.val)
   have hP : (0:Int) < 10^27 * 10^(27 - dec.val) := by positivity
@@ -242,7 +240,8 @@ theorem resolve_net_settle_spec (env : Env) (amount ss ds si bi : Std.I128) (dec
           ok (bs, burned_debt, st)) ⦃ p => p.1 = bs ∧ p.2.2 = st ∧
             0 ≤ p.2.1.val ∧ p.2.1.val ≤ ds.val ∧
             (st.val = D0.val → p.2.1 = ds) ∧
-            (st.val < D0.val → p.2.1.val * bi.val ≤ st.val * 10^(27 - dec.val) * 10^27) ⦄ := by
+            (st.val < D0.val →
+              IsFloor (st.val * 10^(27 - dec.val) * 10^27) bi.val p.2.1.val) ⦄ := by
       intro bs
       by_cases he : st = D0
       · simp only [he, ↓reduceIte, WP.spec_ok]
@@ -279,7 +278,7 @@ theorem resolve_net_settle_spec (env : Env) (amount ss ds si bi : Std.I128) (dec
         step with ray_min_spec r ds as ⟨m, hm⟩
         have hmv : m.val = b := by rw [hm, hrb]; omega
         refine ⟨by omega, by omega, fun h => absurd h (by omega), fun _ => ?_⟩
-        rw [hmv]; exact hbc.1
+        rw [hmv]; exact hb
     by_cases heF : st = F0
     · simp only [heF, ↓reduceIte, bind_ok]
       subst heF
@@ -338,6 +337,6 @@ theorem resolve_net_settle_spec (env : Env) (amount ss ds si bi : Std.I128) (dec
       refine ⟨by omega, by omega, h3, h4, by omega, fun _ => ⟨hstA, hstF, hstD⟩,
         fun h => absurd h (by omega), fun _ h => absurd h (by omega), fun _ h => h5 h,
         fun _ _ => ?_, fun _ h => h6 h, by omega⟩
-      rw [hmv]; exact hcc.1
+      rw [hmv]; exact hc
 
 end PoolAeneas.Proofs

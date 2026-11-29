@@ -822,9 +822,13 @@
     "property": "same_market_accounting",
     "scope": "source_theorem",
     "release_scope": ["v2.1.0"],
-    "claim": "The extracted same-market settlement computes the exact clamped amount, bounds rounded share burns on each side, and changes only aggregate supply and debt shares in the synced Pool cache.",
+    "claim": "The extracted same-market settlement computes the exact clamped amount, burns the full share balance when a side is exhausted, rounds partial supply burns up and partial debt burns down exactly, and changes only aggregate supply and debt shares in the synced Pool cache.",
     "boundary": "The extracted Pool operation and its valid synced market premises. The Controller dispatch, compiled Pool execution, and committed ledger remain open.",
     "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/FloorCeilResolve.lean",
+        "symbols": ["resolve_net_settle_spec"]
+      },
       {
         "path": "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean",
         "symbols": ["net_settle_apply_spec"]

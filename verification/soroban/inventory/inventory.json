@@ -1283,7 +1283,7 @@
       },
       {
         "boundary": "The extracted Pool operation and its valid synced market premises. The Controller dispatch, compiled Pool execution, and committed ledger remain open.",
-        "claim": "The extracted same-market settlement computes the exact clamped amount, bounds rounded share burns on each side, and changes only aggregate supply and debt shares in the synced Pool cache.",
+        "claim": "The extracted same-market settlement computes the exact clamped amount, burns the full share balance when a side is exhausted, rounds partial supply burns up and partial debt burns down exactly, and changes only aggregate supply and debt shares in the synced Pool cache.",
         "exports": [
           "pool.net_settle",
           "controller.repay_debt_with_collateral"
@@ -1291,6 +1291,12 @@
         "id": "pool-strategy-same-market-settlement",
         "property": "same_market_accounting",
         "references": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/FloorCeilResolve.lean",
+            "symbols": [
+              "resolve_net_settle_spec"
+            ]
+          },
           {
             "path": "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean",
             "symbols": [
@@ -2368,8 +2374,9 @@
       "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean": "27f76da1b9697d44669c1e50c4b60547bdcc3fb9284e0d37841ac0b48a3e12ca",
       "verification/aeneas/lean/ControllerAeneas/Proofs/Totals.lean": "162d2227cc4537adbe06645ff345c719a09fd7789d9f561080f3813fab88a6a8",
       "verification/aeneas/lean/PoolAeneas/Proofs/Flash.lean": "81ae2cc2bcc07e8483bc9e9072682615cb5584806e0fc4502bab951a8b3689c0",
+      "verification/aeneas/lean/PoolAeneas/Proofs/FloorCeilResolve.lean": "3f9987ab8f917ed42f67ecf5b8ccef389be33e3706be81efb6479af5d0a9d340",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
-      "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean": "2c38b5d89fb9ff99a86da674c2079a9314227432fd1a111ca06629a3aa1dab30",
+      "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean": "02d8296ac04f8d91388de51f3889ffb068de275f324f649f2e80316d0e673044",
       "verification/aeneas/lean/PoolAeneas/Proofs/NetSettlementReconciliation.lean": "2e37db9969921b35050172306ce40a9549ea9a42f1583cba5e4d1a7bcdc0d286",
       "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean": "a8cd3f385ab13412339f8d14b047a56801029cd0ac5ec2a5837e56f0684d1e7d",
       "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean": "59d07d8a36e2e657a900b98c3e5cece894854c395aeada586176130b30fde3f1",
