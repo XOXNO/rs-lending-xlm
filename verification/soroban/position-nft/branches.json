@@ -89,6 +89,22 @@
           }
         ],
         "description": "Context.InvalidAction. An ordinary invocation of the reserved constructor fails before the guest ABI or authorization is evaluated and leaves the ledger and committed events unchanged."
+      },
+      {
+        "id": "deployment_no_deployer_grant",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 56
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/lifecycle.rs",
+            "line": 215,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Auth.InvalidAction. Address-based deployment from an account without an authorization grant fails before instance staging or constructor execution. No ledger changes or events are committed."
       }
     ],
     "approve": [

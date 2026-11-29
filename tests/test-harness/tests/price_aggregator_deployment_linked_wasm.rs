@@ -38,6 +38,10 @@ fn symbol(value: &str) -> xdr::ScVal {
 
 impl Deployment {
     fn new() -> Self {
+        Self::for_artifact("price_aggregator.wasm")
+    }
+
+    fn for_artifact(file: &str) -> Self {
         let source = account(72);
         let owner = xdr::ScVal::Address(xdr::ScAddress::Account(account(73)));
         let target = xdr::ScAddress::Contract(xdr::ContractId(xdr::Hash([
@@ -57,7 +61,7 @@ impl Deployment {
         };
         let setup = new_env();
         setup.ledger().set(ledger_info.clone());
-        let artifact = deploy_wasm("price_aggregator.wasm");
+        let artifact = deploy_wasm(file);
         let hash = setup
             .deployer()
             .upload_contract_wasm(Bytes::from_slice(&setup, &artifact));
@@ -88,6 +92,14 @@ impl Deployment {
     }
 
     fn create(&self, owner: xdr::ScVal, grant: bool) -> InvokeHostFunctionResult {
+        self.create_with_args(vec![owner], grant)
+    }
+
+    fn create_with_args(
+        &self,
+        constructor_args: Vec<xdr::ScVal>,
+        grant: bool,
+    ) -> InvokeHostFunctionResult {
         let args = xdr::CreateContractArgsV2 {
             contract_id_preimage: xdr::ContractIdPreimage::Address(
                 xdr::ContractIdPreimageFromAddress {
@@ -96,7 +108,7 @@ impl Deployment {
                 },
             ),
             executable: xdr::ContractExecutable::Wasm(self.code_hash.clone()),
-            constructor_args: vec![owner].try_into().unwrap(),
+            constructor_args: constructor_args.try_into().unwrap(),
         };
         let entries = grant
             .then(|| {
@@ -231,4 +243,43 @@ fn price_aggregator_deployment_commits_owner_event_and_ttl() {
             .unwrap()
         )))
     );
+}
+
+#[test]
+#[ignore = "requires pinned release Wasm and deployment replay runner"]
+fn lending_deployment_requires_exact_source_account_grant() {
+    let text =
+        |value: &str| xdr::ScVal::String(xdr::ScString(value.as_bytes().try_into().unwrap()));
+    for file in ["controller.wasm", "pool.wasm", "position_nft.wasm"] {
+        let fixture = Deployment::for_artifact(file);
+        let mut args = vec![fixture.owner.clone()];
+        if file == "position_nft.wasm" {
+            args.extend([
+                text("https://example.test/position"),
+                text("Position"),
+                text("POS"),
+            ]);
+        }
+
+        let rejected = fixture.create_with_args(args.clone(), false);
+        assert_eq!(
+            rejected.encoded_invoke_result.expect_err(file).error,
+            Error::from_type_and_code(xdr::ScErrorType::Auth, xdr::ScErrorCode::InvalidAction),
+        );
+        assert!(
+            rejected.ledger_changes.is_empty(),
+            "{file} changes after rejection"
+        );
+        assert!(
+            rejected.encoded_contract_events.is_empty(),
+            "{file} events after rejection"
+        );
+
+        let admitted = fixture.create_with_args(args, true);
+        let result = admitted.encoded_invoke_result.expect(file);
+        assert_eq!(
+            xdr::ScVal::from_xdr(result, Limits::none()).unwrap(),
+            xdr::ScVal::Address(fixture.target)
+        );
+    }
 }

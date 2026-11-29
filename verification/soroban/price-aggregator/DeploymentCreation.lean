@@ -60,21 +60,29 @@ private theorem stage_via_authority (ctx : GuestLedger.Context) (state : GuestLe
   generalize CreationAuth.authorize state.auth creation = verdict
   cases verdict <;> rfl
 
+theorem account_creation_without_grant (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context)
+    (fuel depth : Nat) (ledger : GuestLedger.LedgerState) (deployer : SourceAccountAuth.Account)
+    (salt : BitVec 256) (artifact : LinkedLedger.Artifact 28) (args : List RuntimeVal) :
+    Transaction.step (LinkedLedger.runHostFunction registry ctx fuel depth) ledger
+      (.createContractV2 ⟨.fromAddress (.account deployer) salt, .wasm artifact.hash, args⟩ []) =
+        (.error (.hostError 9 6), ledger) := by
+  apply Transaction.step_error
+  rw [public_create]
+  have denied : CreationAuth.authorize (initial ctx ledger []).auth
+      ⟨.fromAddress (.account deployer) salt, .wasm artifact.hash, args⟩ = .error (.hostError 9 6) := by
+    simp [CreationAuth.authorize, SourceAccountAuth.State.pushFrame, initial,
+      ContractCreation.Request.deployer, SourceAccountAuth.State.ofGrants,
+      SourceAccountAuth.authorize, SourceAccountAuth.consumeFirst, GuestAuth.authTrap,
+      Except.mapError]
+  simp [LinkedLedger.deploy, stage_via_authority, denied, finish, Bind.bind, Except.bind]
+
 theorem no_deployer_grant (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context)
     (fuel depth : Nat) (ledger : GuestLedger.LedgerState) (deployer : SourceAccountAuth.Account)
     (salt : BitVec 256) (artifact : LinkedLedger.Artifact 28) (owner : StrKey.Address) :
     Transaction.step (LinkedLedger.runHostFunction registry ctx fuel depth) ledger
       (.createContractV2 (request deployer salt artifact owner) []) =
-        (.error (.hostError 9 6), ledger) := by
-  apply Transaction.step_error
-  rw [public_create]
-  have denied : CreationAuth.authorize (initial ctx ledger []).auth
-      (request deployer salt artifact owner) = .error (.hostError 9 6) := by
-    simp [CreationAuth.authorize, SourceAccountAuth.State.pushFrame, initial, request,
-      ContractCreation.Request.deployer, SourceAccountAuth.State.ofGrants,
-      SourceAccountAuth.authorize, SourceAccountAuth.consumeFirst, GuestAuth.authTrap,
-      Except.mapError]
-  simp [LinkedLedger.deploy, stage_via_authority, denied, finish, Bind.bind, Except.bind]
+        (.error (.hostError 9 6), ledger) :=
+  account_creation_without_grant registry ctx fuel depth ledger deployer salt artifact [ownerValue owner]
 
 /-- A fresh source-account grant matches the complete creation frame, including
     the executable, salt, and the proposed owner's address. -/
@@ -211,6 +219,7 @@ theorem recoverable_constructor_failure_rolls_back (registry : LinkedLedger.Regi
 
 end LendingPriceAggregator.DeploymentCreation
 
+#audit_soroban_theorem LendingPriceAggregator.DeploymentCreation.account_creation_without_grant
 #audit_soroban_theorem LendingPriceAggregator.DeploymentCreation.no_deployer_grant
 
 #audit_soroban_theorem LendingPriceAggregator.DeploymentCreation.source_account_stage

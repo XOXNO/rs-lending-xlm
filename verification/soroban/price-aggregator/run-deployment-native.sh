@@ -18,12 +18,14 @@ for file in controller.wasm pool.wasm position_nft.wasm price_aggregator.wasm; d
 done
 (cd "$scratch" && shasum -a 256 -c "$supply/v2.1.0.sha256")
 
-test_name=price_aggregator_deployment_commits_owner_event_and_ttl
 cd "$lending"
-LENDING_PROOF_WASM_DIR="$scratch" cargo test --locked -p test-harness \
-    --test price_aggregator_deployment_linked_wasm \
-    -- --ignored --exact "$test_name" --format pretty | tee "$scratch/native.log"
-grep -Fxq "test $test_name ... ok" "$scratch/native.log" || {
-    printf '%s\n' 'The enforcing native deployment fixture did not run successfully' >&2
-    exit 1
-}
+for test_name in price_aggregator_deployment_commits_owner_event_and_ttl \
+    lending_deployment_requires_exact_source_account_grant; do
+    LENDING_PROOF_WASM_DIR="$scratch" cargo test --locked -p test-harness \
+        --test price_aggregator_deployment_linked_wasm \
+        -- --ignored --exact "$test_name" --format pretty | tee "$scratch/native.log"
+    grep -Fxq "test $test_name ... ok" "$scratch/native.log" || {
+        printf '%s\n' 'The enforcing native deployment fixture did not run successfully' >&2
+        exit 1
+    }
+done
