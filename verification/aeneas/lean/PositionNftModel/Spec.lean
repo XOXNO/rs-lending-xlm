@@ -119,8 +119,10 @@ theorem canonical_live_token_rules_out_burn_corruption (st : State)
       swapRemove? token st.globalTokens = some globalEnumeration) := by
   refine ⟨hinv.live_owner_balance_nonzero howner,
     hinv.live_owner_enumeration_removes howner, ?_, ?_⟩
-  · exact hinv.live_supply_nonzero (by simp [howner])
-  · exact hinv.live_global_enumeration_removes (by simp [howner])
+  · have hlive : (st.ownerOf token).isSome := by rw [howner]; rfl
+    exact hinv.live_supply_nonzero hlive
+  · have hlive : (st.ownerOf token).isSome := by rw [howner]; rfl
+    exact hinv.live_global_enumeration_removes hlive
 
 theorem burn_exact_effects (st st' : State) (token : TokenId) (owner : Address)
     (h : burn st token = .ok { state := st', event := .burn owner token }) :
@@ -341,7 +343,7 @@ theorem transferFrom_approved_delegates (st : State) (env : LedgerEnv)
   unfold transferFrom
   cases howner : st.ownerOf token with
   | none => simp [howner] at hexists
-  | some owner => simp [howner, happroval]
+  | some owner => simp [happroval]
 
 theorem transferFrom_approved_propagates_transfer_error
     (st : State) (env : LedgerEnv) (spender source recipient : Address)
@@ -357,7 +359,7 @@ theorem transferFrom_approved_propagates_transfer_error
 theorem approve_invalid_approver (st : State) (env : LedgerEnv)
     (owner approver approved : Address) (token : TokenId) (liveUntil : Ledger)
     (howner : st.ownerOf token = some owner)
-    (hinvalid : approver ≠ owner && !operatorLive st env owner approver) :
+    (hinvalid : approver ≠ owner ∧ operatorLive st env owner approver = false) :
     approve st env approver approved token liveUntil = .error .invalidApprover := by
   simp [approve, howner, hinvalid]
 
@@ -370,9 +372,9 @@ theorem approve_nonexistent (st : State) (env : LedgerEnv)
 theorem approve_invalid_expiry (st : State) (env : LedgerEnv)
     (owner approver approved : Address) (token : TokenId) (liveUntil : Ledger)
     (howner : st.ownerOf token = some owner)
-    (happrover : ¬ (approver ≠ owner && !operatorLive st env owner approver))
+    (happrover : ¬ (approver ≠ owner ∧ operatorLive st env owner approver = false))
     (hnonzero : liveUntil ≠ 0)
-    (hinvalid : env.maxLiveUntil < liveUntil || liveUntil < env.current) :
+    (hinvalid : env.maxLiveUntil < liveUntil ∨ liveUntil < env.current) :
     approve st env approver approved token liveUntil =
       .error .invalidLiveUntilLedger := by
   simp [approve, howner, happrover, hnonzero, hinvalid]
@@ -380,9 +382,9 @@ theorem approve_invalid_expiry (st : State) (env : LedgerEnv)
 theorem approve_grant_success (st : State) (env : LedgerEnv)
     (owner approver approved : Address) (token : TokenId) (liveUntil : Ledger)
     (howner : st.ownerOf token = some owner)
-    (happrover : ¬ (approver ≠ owner && !operatorLive st env owner approver))
+    (happrover : ¬ (approver ≠ owner ∧ operatorLive st env owner approver = false))
     (hnonzero : liveUntil ≠ 0)
-    (hvalid : ¬ (env.maxLiveUntil < liveUntil || liveUntil < env.current)) :
+    (hvalid : ¬ (env.maxLiveUntil < liveUntil ∨ liveUntil < env.current)) :
     approve st env approver approved token liveUntil = .ok {
       state := approvalState st token (some { approved, liveUntil })
       event := .approve approver approved token liveUntil } := by
@@ -415,7 +417,7 @@ theorem approveForAll_revocation_ignores_expiry (st : State) (env : LedgerEnv)
 theorem approveForAll_invalid_expiry (st : State) (env : LedgerEnv)
     (owner operator : Address) (liveUntil : Ledger)
     (hnonzero : liveUntil ≠ 0)
-    (hinvalid : env.maxLiveUntil < liveUntil || liveUntil < env.current) :
+    (hinvalid : env.maxLiveUntil < liveUntil ∨ liveUntil < env.current) :
     approveForAll st env owner operator liveUntil =
       .error .invalidLiveUntilLedger := by
   simp [approveForAll, hnonzero, hinvalid]
@@ -423,7 +425,7 @@ theorem approveForAll_invalid_expiry (st : State) (env : LedgerEnv)
 theorem approveForAll_grant_success (st : State) (env : LedgerEnv)
     (owner operator : Address) (liveUntil : Ledger)
     (hnonzero : liveUntil ≠ 0)
-    (hvalid : ¬ (env.maxLiveUntil < liveUntil || liveUntil < env.current)) :
+    (hvalid : ¬ (env.maxLiveUntil < liveUntil ∨ liveUntil < env.current)) :
     approveForAll st env owner operator liveUntil = .ok {
       state := operatorApprovalState st owner operator (some liveUntil)
       event := .approveForAll owner operator liveUntil } := by
@@ -440,7 +442,7 @@ theorem renew_success_frames_accounting (st : State) (token : TokenId)
   unfold renew
   cases howner : st.ownerOf token with
   | none => simp [howner] at hexists
-  | some owner => simp [howner]
+  | some owner => simp
 
 theorem renew_preserves_invariant (st : State) (token : TokenId)
     (hinv : Invariant st) (hexists : (st.ownerOf token).isSome) :
@@ -483,7 +485,7 @@ def pureExtractionPlan : List PureExtractionTarget := [
   .totalSupplyUpdate
 ]
 
-/-- Exhaustive branch inventory for the executable pure writer definitions. -/
+/-- Review inventory of the top-level pure writer decisions. -/
 inductive PureWriterBranch where
   | mintCounterDepleted
   | mintBalanceOverflow
@@ -550,7 +552,7 @@ def pureWriterBranches : List PureWriterBranch := [
   .renewSuccess
 ]
 
-theorem pure_writer_branch_inventory_complete :
+theorem pure_writer_branch_inventory_count :
     pureWriterBranches.length = 30 := by decide
 
 theorem pure_writer_branch_inventory_has_no_duplicates :

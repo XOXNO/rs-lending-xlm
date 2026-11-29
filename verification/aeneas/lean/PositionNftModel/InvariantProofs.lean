@@ -30,7 +30,8 @@ theorem swapRemove?_exists_of_mem {needle : TokenId} {xs : List TokenId}
         | nil => exact ⟨[], by simp [swapRemove?, hrev]⟩
         | cons last reversedInit =>
             exact ⟨last :: reversedInit.reverse, by simp [swapRemove?, hrev]⟩
-      · have htail : needle ∈ xs := by simpa [hx] using hmem
+      · have htail : needle ∈ xs :=
+          (List.mem_cons.mp hmem).resolve_left (Ne.symm hx)
         obtain ⟨ys, hys⟩ := ih htail
         exact ⟨x :: ys, by simp [swapRemove?, hx, hys]⟩
 
@@ -106,7 +107,7 @@ theorem Invariant.live_owner_balance_nonzero {st : State} (hinv : Invariant st)
   have hmem : token ∈ st.ownerTokens owner :=
     (hinv.ownerEnumeration token owner).mp howner
   rw [hinv.balanceExact owner]
-  exact Nat.ne_of_gt (List.length_pos.mpr hmem)
+  exact Nat.ne_of_gt (List.length_pos_of_mem hmem)
 
 theorem Invariant.live_owner_enumeration_removes {st : State}
     (hinv : Invariant st) {token : TokenId} {owner : Address}
@@ -120,7 +121,7 @@ theorem Invariant.live_supply_nonzero {st : State} (hinv : Invariant st)
     st.totalSupply ≠ 0 := by
   have hmem : token ∈ st.globalTokens := (hinv.globalEnumeration token).mpr hlive
   rw [hinv.supplyExact]
-  exact Nat.ne_of_gt (List.length_pos.mpr hmem)
+  exact Nat.ne_of_gt (List.length_pos_of_mem hmem)
 
 theorem Invariant.live_global_enumeration_removes {st : State}
     (hinv : Invariant st) {token : TokenId} (hlive : (st.ownerOf token).isSome) :
@@ -450,7 +451,7 @@ theorem transferState_diff_invariant {st : State} {source recipient : Address}
         swapRemove?_nodup (hinv.ownerNoDup source) hfromEnum
     · by_cases hrecipient : account = recipient
       · subst account
-        simp [transferDiffState, hdiff, hafterRecipient]
+        simp [transferDiffState, hafterRecipient]
         exact (hinv.ownerNoDup recipient).append (by simp)
           (List.disjoint_singleton.mpr hrecipientNotMem)
       · simpa [transferDiffState, hdiff, hsource, hrecipient] using
@@ -460,7 +461,7 @@ theorem transferState_diff_invariant {st : State} {source recipient : Address}
     · subst otherToken
       by_cases haccountRecipient : account = recipient
       · subst account
-        simp [transferDiffState, hdiff, hrecipientNotMem]
+        simp [transferDiffState]
       · by_cases haccountSource : account = source
         · subst account
           simp [transferDiffState, hdiff, Ne.symm hdiff, hfromMemIff token]
@@ -469,15 +470,15 @@ theorem transferState_diff_invariant {st : State} {source recipient : Address}
             have haccountOwner := (hinv.ownerEnumeration token account).mpr hmem
             rw [howner] at haccountOwner
             exact haccountSource (Option.some.inj haccountOwner).symm
-          simp [transferDiffState, hdiff, haccountRecipient, haccountSource, hnotMem,
-            Ne.symm haccountRecipient, Ne.symm haccountSource]
+          simp [transferDiffState, haccountRecipient, haccountSource, hnotMem,
+            Ne.symm haccountRecipient]
     · by_cases haccountSource : account = source
       · subst account
         simp [transferDiffState, hdiff, htoken, hfromMemIff otherToken,
           hinv.ownerEnumeration otherToken source]
       · by_cases haccountRecipient : account = recipient
         · subst account
-          simp [transferDiffState, hdiff, Ne.symm hdiff, htoken, hafterRecipient,
+          simp [transferDiffState, Ne.symm hdiff, htoken,
             hinv.ownerEnumeration otherToken recipient]
         · simpa [transferDiffState, hdiff, htoken, haccountSource, haccountRecipient,
             Ne.symm haccountSource, Ne.symm haccountRecipient] using
@@ -485,7 +486,7 @@ theorem transferState_diff_invariant {st : State} {source recipient : Address}
   · intro otherToken
     by_cases htoken : otherToken = token
     · subst otherToken
-      simp [transferDiffState, hdiff, howner,
+      simp [transferDiffState,
         (hinv.globalEnumeration token).mpr (by simp [howner])]
     · simpa [transferDiffState, hdiff, htoken] using hinv.globalEnumeration otherToken
   · intro account
@@ -496,12 +497,8 @@ theorem transferState_diff_invariant {st : State} {source recipient : Address}
       omega
     · by_cases hrecipient : account = recipient
       · subst account
-        have hafterBalanceRecipient :
-            Function.update st.balanceOf source (st.balanceOf source - 1) recipient =
-              st.balanceOf recipient := by
-          simp [Ne.symm hdiff]
         simp [transferDiffState, transferBalances, Ne.symm hdiff,
-          hinv.balanceExact recipient, hafterRecipient, hafterBalanceRecipient]
+          hinv.balanceExact recipient]
       · simpa [transferDiffState, transferBalances, hsource, hrecipient] using
           hinv.balanceExact account
   · simpa [transferDiffState] using hinv.supplyExact
@@ -543,8 +540,9 @@ theorem transferChecked_preserves_invariant {st st' : State}
               hoverflow] at h
           · by_cases hsame : source = recipient
             · subst recipient
-              simp [transferChecked, howner, hactual, hbalance, afterDebit,
-                hoverflow] at h
+              have hoverflow' : ¬ u32Max ≤ st.balanceOf source - 1 := by
+                simpa [afterDebit] using hoverflow
+              simp [transferChecked, howner, hactual, hbalance, hoverflow'] at h
               rcases h with ⟨hstate, _⟩
               subst st'
               exact transferState_same_invariant (st.ownerTokens source) hinv hbalance
@@ -559,7 +557,7 @@ theorem transferChecked_preserves_invariant {st st' : State}
                   subst st'
                   have hrecipientBalance : st.balanceOf recipient < u32Max := by
                     have hlt : afterDebit recipient < u32Max := Nat.lt_of_not_ge hoverflow
-                    simpa [afterDebit, hsame] using hlt
+                    simpa [afterDebit, Ne.symm hsame] using hlt
                   exact transferState_diff_invariant hinv (by simpa [hactual] using howner)
                     hsame henum hrecipientBalance
 
@@ -618,17 +616,18 @@ theorem approve_preserves_invariant {st st' : State} {env : LedgerEnv}
   cases howner : st.ownerOf token with
   | none => simp [approve, howner] at h
   | some owner =>
-      by_cases hinvalidApprover : approver ≠ owner && !operatorLive st env owner approver
-      · simp [approve, howner, hinvalidApprover] at h
-      · by_cases hrevoke : liveUntil = 0
-        · simp [approve, howner, hinvalidApprover, hrevoke] at h
+      unfold approve at h
+      simp only [howner] at h
+      split at h
+      · simp at h
+      · split at h
+        · simp at h
           rcases h with ⟨hstate, _⟩
           subst st'
           exact approvalState_invariant hinv (by simp [howner])
-        · by_cases hinvalidExpiry :
-              env.maxLiveUntil < liveUntil || liveUntil < env.current
-          · simp [approve, howner, hinvalidApprover, hrevoke, hinvalidExpiry] at h
-          · simp [approve, howner, hinvalidApprover, hrevoke, hinvalidExpiry] at h
+        · split at h
+          · simp at h
+          · simp at h
             rcases h with ⟨hstate, _⟩
             subst st'
             exact approvalState_invariant hinv (by simp [howner])
@@ -636,7 +635,21 @@ theorem approve_preserves_invariant {st st' : State} {env : LedgerEnv}
 theorem operatorApprovalState_invariant {st : State} {owner operator : Address}
     {value : Option Ledger} (hinv : Invariant st) :
     Invariant (operatorApprovalState st owner operator value) := by
-  simpa [operatorApprovalState] using hinv
+  constructor
+  · simpa [operatorApprovalState] using hinv.nextFits
+  · simpa [operatorApprovalState] using hinv.supplyFits
+  · simpa [operatorApprovalState] using hinv.balanceFits
+  · simpa [operatorApprovalState] using hinv.globalNoDup
+  · simpa [operatorApprovalState] using hinv.ownerNoDup
+  · simpa [operatorApprovalState] using hinv.ownerEnumeration
+  · simpa [operatorApprovalState] using hinv.globalEnumeration
+  · simpa [operatorApprovalState] using hinv.balanceExact
+  · simpa [operatorApprovalState] using hinv.supplyExact
+  · simpa [operatorApprovalState] using hinv.issuedNoDup
+  · simpa [operatorApprovalState] using hinv.issuedBeforeCounter
+  · simpa [operatorApprovalState] using hinv.nextUnissued
+  · simpa [operatorApprovalState] using hinv.liveTokenIssued
+  · simpa [operatorApprovalState] using hinv.approvalHasToken
 
 theorem approveForAll_preserves_invariant {st st' : State} {env : LedgerEnv}
     {owner operator : Address} {liveUntil : Ledger} {event : EventIntent}
