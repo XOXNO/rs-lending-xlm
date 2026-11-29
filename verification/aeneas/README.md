@@ -159,7 +159,8 @@ production code is compiled verbatim through `#[path]` includes.
   repayments are modelled, not proved.
 * "A position is at most its market total" (INV-ACCT-10). It is proved
   nowhere. The withdraw and repay theorems have versions that do not need it
-  (`NoFit.lean`). The net-settlement theorems still assume it.
+  (`NoFit.lean`). The net-settlement theorems derive both valuation bounds
+  from a successful return.
 * The repayment-plan and health-after theorems assume that the opaque
   `repays_every_debt_leg` returns for every list and context. The real
   function can abort on a market the context has not cached.

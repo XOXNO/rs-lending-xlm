@@ -141,7 +141,7 @@ claim, `unscale_supply_floor`) and `D = ⌈ds*bi/P⌉` (ceiling-valued debt,
 
 * `0 ≤ burned_supply ≤ ss` and `0 ≤ burned_debt ≤ ds`: never burns more
   shares than held on either side;
-* `settled ≥ 0`, and when positive, `settled ≤ amount`, `settled ≤ F`
+* `settled = max 0 (min (min amount F) D)`. When positive, `settled ≤ amount`, `settled ≤ F`
   (never pays more than the floor-valued claim) and `settled ≤ D`;
 * `settled = 0` burns nothing;
 * a side is burned entirely exactly when the settlement exhausts it
@@ -176,7 +176,8 @@ theorem resolve_net_settle_spec (env : Env) (amount ss ds si bi : Std.I128) (dec
       (0 < p.2.2.val → p.2.2.val < F →
         p.2.2.val * 10^(27 - dec.val) * 10^27 ≤ p.1.val * si.val) ∧
       (0 < p.2.2.val → p.2.2.val < D →
-        p.2.1.val * bi.val ≤ p.2.2.val * 10^(27 - dec.val) * 10^27) ⦄ := by
+        p.2.1.val * bi.val ≤ p.2.2.val * 10^(27 - dec.val) * 10^27) ∧
+      p.2.2.val = max 0 (min (min amount.val F) D) ⦄ := by
   have hk := pow_pos (show (0:Int) < 10 by norm_num) (27 - dec.val)
   have hP : (0:Int) < 10^27 * 10^(27 - dec.val) := by positivity
   have hssb := ss.hBounds
@@ -204,15 +205,19 @@ theorem resolve_net_settle_spec (env : Env) (amount ss ds si bi : Std.I128) (dec
   have hiv : i.val = min amount.val F0.val := by rw [← hi]; simp
   generalize hst : core.cmp.impls.OrdI128.min i D0 = st
   have hstv : st.val = min i.val D0.val := by rw [← hst]; simp
+  have hrest := fun F D (hF : IsFloor (ss.val * si.val) (10^27 * 10^(27 - dec.val)) F)
+      (hD : IsCeil (ds.val * bi.val) (10^27 * 10^(27 - dec.val)) D) =>
+    And.intro (IsFloor.unique (by omega) hF hF0) (IsCeil.unique (by omega) hD hD0)
   by_cases hle : st.val ≤ 0
   · have hle' : (st <= 0#i128) := by simp [IScalar.le_equiv]; omega
     simp only [hle', ↓reduceIte, WP.spec_ok]
-    intro F D _ _
+    intro F D hF hD
+    obtain ⟨rfl, rfl⟩ := hrest F D hF hD
     simp only [ray_zero_val]
     have h0 : (0#i128 : Std.I128).val = 0 := by simp
     rw [h0]
     exact ⟨le_refl _, hss, le_refl _, hds, le_refl _, by simp, by simp, by simp, by simp,
-      by simp, by simp⟩
+      by simp, by simp, by omega⟩
   · have hle' : ¬ (st <= 0#i128) := by simp [IScalar.le_equiv]; omega
     simp only [hle', ↓reduceIte]
     have hstF : st.val ≤ F0.val := by omega
@@ -269,9 +274,6 @@ theorem resolve_net_settle_spec (env : Env) (amount ss ds si bi : Std.I128) (dec
         have hmv : m.val = b := by rw [hm, hrb]; omega
         refine ⟨by omega, by omega, fun h => absurd h (by omega), fun _ => ?_⟩
         rw [hmv]; exact hbc.1
-    have hrest := fun F D (hF : IsFloor (ss.val * si.val) (10^27 * 10^(27 - dec.val)) F)
-        (hD : IsCeil (ds.val * bi.val) (10^27 * 10^(27 - dec.val)) D) =>
-      And.intro (IsFloor.unique (by omega) hF hF0) (IsCeil.unique (by omega) hD hD0)
     by_cases heF : st = F0
     · simp only [heF, ↓reduceIte, bind_ok]
       subst heF
@@ -283,7 +285,7 @@ theorem resolve_net_settle_spec (env : Env) (amount ss ds si bi : Std.I128) (dec
       obtain ⟨rfl, rfl⟩ := hrest F D hF hD
       exact ⟨hss, le_refl _, h3, h4, by omega, fun _ => ⟨hstA, le_refl _, hstD⟩,
         fun h => absurd h (by omega), fun _ _ => rfl, fun _ h => h5 h,
-        fun _ h => absurd h (lt_irrefl _), fun _ h => h6 h⟩
+        fun _ h => absurd h (lt_irrefl _), fun _ h => h6 h, by omega⟩
     · simp only [heF, ↓reduceIte]
       have hlt : st.val < F0.val := by
         rcases lt_or_eq_of_le hstF with h | h
@@ -329,7 +331,7 @@ theorem resolve_net_settle_spec (env : Env) (amount ss ds si bi : Std.I128) (dec
       obtain ⟨rfl, rfl⟩ := hrest F D hF hD
       refine ⟨by omega, by omega, h3, h4, by omega, fun _ => ⟨hstA, hstF, hstD⟩,
         fun h => absurd h (by omega), fun _ h => absurd h (by omega), fun _ h => h5 h,
-        fun _ _ => ?_, fun _ h => h6 h⟩
+        fun _ _ => ?_, fun _ h => h6 h, by omega⟩
       rw [hmv]; exact hcc.1
 
 /-! ## `protocol_fee_shares` -/

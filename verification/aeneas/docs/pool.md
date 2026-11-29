@@ -282,7 +282,7 @@ and `indexOf c` is the returned index pair.
 | `withhold_liquidation_fee_ok` | `withdraw::withhold_liquidation_fee` | No fee: `net = gross`, cache unchanged. Else `fee ≤ gross`, `net = gross − fee`, fee booked as `s ≥ 0` shares into `revenue` and `supplied`, `s·supply_index ≤ fee·10^k·RAY` | `SharesInv`, `si > 0`, `fee ≥ 0`, `dec < 27`, `gross·10^k < 2^127` | INV-ACCT-01 |
 | `gate_and_debit_ok` | `withdraw::gate_and_debit` | `0 ≤ net ≤ cash`. Exit utilization guard passed unless skipped. Not `supplied = 0 ∧ borrowed ≠ 0`. Only `cash -= net` | none | INV-ACCT-02/08/09 |
 | `withdraw_accounting_spec` | `ops::withdraw::accounting` | (below) | `PoolInv c`, `dec ≤ 18`, `hu(position·si, RAY)` fits (the exact abort condition of `resolve_withdrawal`) | INV-ACCT-01/02/05/09/10, ADR-0003 |
-| `net_settle_apply_spec` | `ops::net_settle::apply` | (below) | `PoolInv c`, `dec ≤ 18`, `⌊ss·si/RAY⌋`, `⌈ds·bi/RAY⌉` fit | INV-ACCT-01/02/05/09/10, ADR-0003 |
+| `net_settle_apply_spec` | `ops::net_settle::apply` | (below) | `PoolInv c`, `dec ≤ 18` | INV-ACCT-01/02/05/09/10, ADR-0003 |
 | `seize_apply_spec` | `ops::seize::apply` | Position `≥ 0`, cash unchanged, `PoolInv`. Deposit side: only `revenue += p`. Borrow side: only `borrowed -= p` and supply index written down (`≥ 10^24`, `≤ old`) | `PoolInv c`. Borrow side: `hu(supplied·si, RAY)` fits | INV-ACCT-01/10, INV-IDX-03 |
 | `backing_shortfall_nonneg` | `guards::backing_shortfall` | Returned ⇒ `≥ 0` | none | INV-ACCT-04 |
 | `recapitalize_accounting_spec` | `ops::recapitalize::accounting` | `amount ≥ 0`. `applied = min(amount, sf)`, shortfall `sf ≥ 0`. `refund = amount − applied`. Only `cash += applied`. `PoolInv` | `PoolInv c` | INV-ACCT-02/03/04 |
@@ -319,11 +319,12 @@ and `indexOf c` is the returned index pair.
   * Only `supplied := supplied − burn + s`, `revenue += s`, `cash -= net`.
     `s = 0` without fee, and always `s ≤ burn`.
   * `PoolInv`, and not `supplied = 0 ∧ borrowed ≠ 0` after.
-* **`net_settle_apply_spec`**: `0 ≤ settled ≤ amount` (and `≤ F`, `≤ D` when
-  positive). `0 ≤ ns ≤ ss`, `0 ≤ nd ≤ ds`. `settled > 0` burns both sides, and
-  `= 0` burns neither. A full close happens only when exhausted. Partial burns
-  favour the protocol. Only `supplied -= ss − ns` and `borrowed -= ds − nd`
+* **`net_settle_apply_spec`**: `settled = max 0 (min (min amount F) D)`.
+  `0 ≤ ns ≤ ss` and `0 ≤ nd ≤ ds`. Positive settlement burns both sides.
+  Zero settlement burns neither. Settlement closes a side when it exhausts it.
+  Partial burns favour the protocol. Only `supplied -= ss − ns` and `borrowed -= ds − nd`
   change (no cash). `PoolInv` holds, and not `supplied = 0 ∧ borrowed ≠ 0`.
+  Both intermediate RAY valuations fit `i128` on every successful return.
 * **`strategy_accounting_spec`**: `amount > 0`. The buffer guard passes on the
   gross amount. `0 ≤ fee ≤ amount`. It mints `m > 0` (ceiling). Position
   `+= m`. `actual_amount = amount`, `amount_received = amount − fee`. Only
@@ -373,7 +374,7 @@ Each `<leg>_keeps_ceiling` is about its leg theorem's function and gives
 | `supply_keeps_ceiling`, `borrow_keeps_ceiling`, `strategy_keeps_ceiling` | No ceiling hypothesis (INV-ACCT-11) | entry-ceiling guard passes |
 | `repay_keeps_ceiling` | | debt shares only fall |
 | `withdraw_keeps_ceiling` | With or without a liquidation fee | fee shares minted `≤` supply shares burned |
-| `net_settle_keeps_ceiling` | | supply and debt shares only fall |
+| `net_settle_keeps_ceiling` | On every successful net settlement | supply and debt shares only fall |
 | `seize_keeps_ceiling` | Both sides (also INV-IDX-03) | deposit side reclassifies shares. Borrow side burns debt, lowers supply index |
 | `recapitalize_keeps_ceiling` | | only cash changes |
 | `revenue_keeps_ceiling` | | revenue and supply shares only fall |
@@ -390,9 +391,9 @@ Each `<leg>_keeps_ceiling` is about its leg theorem's function and gives
 | `isFloor_le_halfUp`, `isCeil_le_halfUp_succ` | `⌊n/RAY⌋ ≤ hu(n/RAY)` and `⌈n/RAY⌉ ≤ hu(n/RAY) + 1` | |
 | `withdraw_keeps_ceiling_of_position_le` | `withdraw_keeps_ceiling` with `position ≤ supplied` replacing the fit hypothesis | |
 | `repay_keeps_ceiling_of_position_le` | `repay_keeps_ceiling` with `position ≤ borrowed` replacing it | |
-| `net_settle_keeps_ceiling_of_position_le` | `net_settle_keeps_ceiling` with `supply position ≤ supplied`, `debt position ≤ borrowed` replacing both | |
+| `net_settle_keeps_ceiling_of_position_le` | Specialization for callers that already track position-to-market bounds | |
 
-So the position fit hypotheses (withdraw, repay, net settlement) reduce to
+So the remaining position fit hypotheses (withdraw and repay) reduce to
 one condition: **the caller's position is at most its market's total**. With
 no per-account book the pool cannot prove this condition. The condition is the
 pool-side shape of INV-ACCT-10, which the controller maintains. Entry legs keep hypotheses on

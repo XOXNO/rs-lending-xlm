@@ -312,16 +312,12 @@ only fall; both indexes are unchanged. -/
 theorem net_settle_keeps_ceiling (env : Env) (entry : types.pool.PoolNetSettleEntry)
     (c : market_cache.Cache) (hsync : ops.synced_market env entry.hub_asset = ok c)
     (hinv : PoolInv c) (hdec : c.params.asset_decimals.val ≤ 18)
-    (hfitS : ∃ q : Int, IsFloor (entry.supply_position.scaled_amount.val * c.supply_index.val)
-      (10^27) q ∧ q < 2^127)
-    (hfitD : ∃ q : Int, IsCeil (entry.debt_position.scaled_amount.val * c.borrow_index.val)
-      (10^27) q ∧ q < 2^127)
     (hV : ValueCeil c)
     (r : types.pool.PoolNetSettleResult × types.pool.MarketStateSnapshot)
     (h : ops.net_settle.apply env entry = ok r) :
     ∃ c' : market_cache.Cache, r.2 = snapOf c' ∧ PoolInv c' ∧ ValueCeil c' := by
   obtain ⟨_, _, _, _, _, _, hns, _, hnd, _, _, _, _, c', hsnap, hinv', _, hsup, hbor, hce⟩ :=
-    net_settle_apply_spec env entry c hsync hinv hdec hfitS hfitD r h
+    net_settle_apply_spec env entry c hsync hinv hdec r h
   have hsi := hinv.si_lo
   have hbi := hinv.bi_lo
   refine ⟨c', hsnap, hinv', hV.of_le ?_ ?_⟩
@@ -463,19 +459,17 @@ theorem repay_keeps_ceiling_of_position_le (env : Env) (action : types.pool.Pool
   repay_keeps_ceiling env action c hsync hinv hdec
     (hV.2.fits_ceil (by have := hinv.bi_lo; omega) hpos) hV r h
 
-/-- **Net settlement, with "positions ≤ market totals" in place of the fit
-hypotheses.** -/
+/-- A form of `net_settle_keeps_ceiling` for callers that already track the
+position-to-market bounds. -/
 theorem net_settle_keeps_ceiling_of_position_le (env : Env)
     (entry : types.pool.PoolNetSettleEntry) (c : market_cache.Cache)
     (hsync : ops.synced_market env entry.hub_asset = ok c)
     (hinv : PoolInv c) (hdec : c.params.asset_decimals.val ≤ 18)
-    (hposS : entry.supply_position.scaled_amount.val ≤ c.supplied.val)
-    (hposD : entry.debt_position.scaled_amount.val ≤ c.borrowed.val) (hV : ValueCeil c)
+    (_hposS : entry.supply_position.scaled_amount.val ≤ c.supplied.val)
+    (_hposD : entry.debt_position.scaled_amount.val ≤ c.borrowed.val) (hV : ValueCeil c)
     (r : types.pool.PoolNetSettleResult × types.pool.MarketStateSnapshot)
     (h : ops.net_settle.apply env entry = ok r) :
     ∃ c' : market_cache.Cache, r.2 = snapOf c' ∧ PoolInv c' ∧ ValueCeil c' :=
-  net_settle_keeps_ceiling env entry c hsync hinv hdec
-    (hV.1.fits_floor (by have := hinv.si_lo; omega) hposS)
-    (hV.2.fits_ceil (by have := hinv.bi_lo; omega) hposD) hV r h
+  net_settle_keeps_ceiling env entry c hsync hinv hdec hV r h
 
 end PoolAeneas.Proofs

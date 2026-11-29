@@ -156,10 +156,6 @@ and the index pair in range. -/
 theorem net_settle_summary_holds (env : Env) (entry : types.pool.PoolNetSettleEntry)
     (c : market_cache.Cache) (hsync : ops.synced_market env entry.hub_asset = ok c)
     (hinv : PoolInv c) (hdec : c.params.asset_decimals.val ≤ 18)
-    (hfitS : ∃ q : Int, IsFloor (entry.supply_position.scaled_amount.val * c.supply_index.val)
-      (10^27) q ∧ q < 2^127)
-    (hfitD : ∃ q : Int, IsCeil (entry.debt_position.scaled_amount.val * c.borrow_index.val)
-      (10^27) q ∧ q < 2^127)
     (r : types.pool.PoolNetSettleResult × types.pool.MarketStateSnapshot)
     (h : ops.net_settle.apply env entry = ok r) :
     0 ≤ r.1.settled_amount.val ∧ r.1.settled_amount.val ≤ entry.amount.val ∧
@@ -175,7 +171,7 @@ theorem net_settle_summary_holds (env : Env) (entry : types.pool.PoolNetSettleEn
       r.1.debt_position.scaled_amount.val = entry.debt_position.scaled_amount.val) ∧
     IndexInRange r.1.market_index := by
   obtain ⟨_, _, _, hg0, hgle, hs0, hsle, hd0, hdle, hpos, hzero, _, hi, _⟩ :=
-    net_settle_apply_spec env entry c hsync hinv hdec hfitS hfitD r h
+    net_settle_apply_spec env entry c hsync hinv hdec r h
   exact ⟨hg0, hgle, hs0, hsle, hd0, hdle, hpos, fun hn => hzero (by omega),
     by rw [hi]; exact indexOf_inRange hinv⟩
 

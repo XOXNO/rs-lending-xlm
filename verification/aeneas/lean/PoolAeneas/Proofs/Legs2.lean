@@ -22,12 +22,11 @@ returns `(res, snapshot)` on a market synced to `c` with `PoolInv c`, with
 (floored claim), `D = ⌈ds·bi/(RAY·10^k)⌉` (ceiled debt), `g =
 res.settled_amount`, `ns`, `nd` the returned positions:
 
-* `amount, ss, ds ≥ 0` (validated); `0 ≤ g ≤ amount`, and when positive
-  `g ≤ F`, `g ≤ D`;
+* `amount, ss, ds ≥ 0` (validated), and `g = max 0 (min (min amount F) D)`;
 * `0 ≤ ns ≤ ss`, `0 ≤ nd ≤ ds`; `g > 0` burns on both sides (`ns < ss`,
   `nd < ds`, `NetSettleRoundsToZeroShares`, INV-ACCT-05); `g = 0` leaves both
   positions unchanged — exactly `net_settle_summary`;
-* a side closes fully only when the settlement exhausts it; partial burns
+* the settlement closes a side fully when it exhausts that side; partial burns
   favour the protocol (supply burn worth at least `g`, debt burn clears at
   most `g`, ADR-0003);
 * the committed cache is `c` with `supplied -= ss − ns` and `borrowed -= ds
@@ -35,15 +34,11 @@ res.settled_amount`, `ns`, `nd` the returned positions:
   not `supplied = 0 ∧ borrowed ≠ 0` (INV-ACCT-09); the returned indexes are
   the synced market's.
 
-Hypotheses: `PoolInv c`, `decimals ≤ 18`, and the RAY values `⌊ss·si/RAY⌋`,
-`⌈ds·bi/RAY⌉` fit `i128` (otherwise the unscale calls abort). -/
+The successful return establishes that both intermediate RAY values fit
+`i128`. The synced market satisfies `PoolInv` and `decimals ≤ 18`. -/
 theorem net_settle_apply_spec (env : Env) (entry : types.pool.PoolNetSettleEntry)
     (c : market_cache.Cache) (hsync : ops.synced_market env entry.hub_asset = ok c)
     (hinv : PoolInv c) (hdec : c.params.asset_decimals.val ≤ 18)
-    (hfitS : ∃ q : Int, IsFloor (entry.supply_position.scaled_amount.val * c.supply_index.val)
-      (10^27) q ∧ q < 2^127)
-    (hfitD : ∃ q : Int, IsCeil (entry.debt_position.scaled_amount.val * c.borrow_index.val)
-      (10^27) q ∧ q < 2^127)
     (r : types.pool.PoolNetSettleResult × types.pool.MarketStateSnapshot)
     (h : ops.net_settle.apply env entry = ok r) :
     let ss := entry.supply_position.scaled_amount.val
@@ -61,7 +56,8 @@ theorem net_settle_apply_spec (env : Env) (entry : types.pool.PoolNetSettleEntry
       (0 < g → g < F → g * 10^(27 - c.params.asset_decimals.val) * 10^27 ≤
         (ss - ns) * c.supply_index.val) ∧
       (0 < g → g < D → (ds - nd) * c.borrow_index.val ≤
-        g * 10^(27 - c.params.asset_decimals.val) * 10^27)) ∧
+        g * 10^(27 - c.params.asset_decimals.val) * 10^27) ∧
+      g = max 0 (min (min entry.amount.val F) D)) ∧
     r.1.market_index = indexOf c ∧
     ∃ c' : market_cache.Cache, r.2 = snapOf c' ∧ PoolInv c' ∧
       ¬ (c'.supplied.val = 0 ∧ c'.borrowed.val ≠ 0) ∧
@@ -94,26 +90,35 @@ theorem net_settle_apply_spec (env : Env) (entry : types.pool.PoolNetSettleEntry
   have hrsv := (ray_checked_sub_eq_ok _ _ _ _ hrs).2.2.2
   have hrdv := (ray_checked_sub_eq_ok _ _ _ _ hrd).2.2.2
   have hdec27 : c.params.asset_decimals.val < 27 := by omega
-  obtain ⟨qS, hqS, hqSlt⟩ := hfitS
-  obtain ⟨qD, hqD, hqDlt⟩ := hfitD
-  have hqS0 : 0 ≤ qS := IsFloor.nonneg (by norm_num) (by have := hinv.si_pos; positivity) hqS
-  have hqD0 : 0 ≤ qD := by
-    have hqc := hqD; unfold IsCeil at hqc; rw [ite_eq_left (by norm_num)] at hqc
-    have : 0 ≤ entry.debt_position.scaled_amount.val * c.borrow_index.val := by
-      have := hinv.bi_pos; positivity
-    nlinarith
   unfold market_cache.scale.Cache.resolve_net_settle at hrn
+  have hvaluations := hrn
+  unfold rates.scaling.resolve_net_settle at hvaluations
+  obtain ⟨_, hsupply, hvaluations⟩ := bind_eq_ok hvaluations
+  obtain ⟨_, hdebt, _⟩ := bind_eq_ok hvaluations
+  unfold rates.scaling.unscale_supply_floor math.fp.Ray.mul_floor at hsupply
+  unfold rates.scaling.unscale_borrow_ceil math.fp.Ray.mul_ceil at hdebt
+  obtain ⟨_, hfloor, _⟩ := bind_eq_ok hsupply
+  obtain ⟨_, hceil, _⟩ := bind_eq_ok hdebt
+  obtain ⟨qS, hfloor, _⟩ := bind_eq_ok hfloor
+  obtain ⟨qD, hceil, _⟩ := bind_eq_ok hceil
+  have hRAY : constants.shared.RAY.val ≠ 0 := by rw [ray_val]; norm_num
+  have hqS := mul_div_floor_eq_ok c.env _ _ _ qS hRAY hfloor
+  have hqD := mul_div_ceil_eq_ok c.env _ _ _ qD hRAY hceil
+  rw [ray_val] at hqS hqD
+  obtain ⟨hqSlo, hqShi⟩ := i128_bounds qS
+  obtain ⟨hqDlo, hqDhi⟩ := i128_bounds qD
   have hspec := spec_ok_eq (resolve_net_settle_spec c.env entry.amount
     entry.supply_position.scaled_amount entry.debt_position.scaled_amount c.supply_index
     c.borrow_index c.params.asset_decimals hdec27 hinv.si_pos hinv.bi_pos hss hds
-    ⟨qS, hqS, by omega, hqSlt⟩ ⟨qD, hqD, by omega, hqDlt⟩) hrn
+    ⟨qS.val, hqS, hqSlo, hqShi⟩ ⟨qD.val, hqD, hqDlo, hqDhi⟩) hrn
   simp only at hspec
   have hk := pow_pos (show (0:Int) < 10 by norm_num) (27 - c.params.asset_decimals.val)
   obtain ⟨F0, hF0⟩ := exists_isFloor (entry.supply_position.scaled_amount.val * c.supply_index.val)
     (10^27 * 10^(27 - c.params.asset_decimals.val)) (by positivity)
   obtain ⟨D0, hD0⟩ := exists_isCeil (entry.debt_position.scaled_amount.val * c.borrow_index.val)
     (10^27 * 10^(27 - c.params.asset_decimals.val)) (by positivity)
-  obtain ⟨⟨hbs0, hbsle⟩, ⟨hbd0, hbdle⟩, hg0, hgle, hgz, hgF, hgD, hpS, hpD⟩ := hspec F0 D0 hF0 hD0
+  obtain ⟨⟨hbs0, hbsle⟩, ⟨hbd0, hbdle⟩, hg0, hgle, hgz, hgF, hgD, hpS, hpD, hgExact⟩ :=
+    hspec F0 D0 hF0 hD0
   -- positive settlement burns both sides
   have hbpos : gr.val ≠ 0 → 0 < bs.val ∧ 0 < bd.val := by
     intro hn
@@ -144,7 +149,7 @@ theorem net_settle_apply_spec (env : Env) (entry : types.pool.PoolNetSettleEntry
     have e2 : D = D0 := IsCeil.unique (by positivity) hD hD0
     subst e1; subst e2
     refine ⟨fun hp => ⟨(hgle hp).2.1, (hgle hp).2.2⟩, fun hp he => ?_, fun hp he => ?_,
-      fun hp hl => ?_, fun hp hl => ?_⟩
+      fun hp hl => ?_, fun hp hl => ?_, hgExact⟩
     · rw [hrsv, hgF hp he]; omega
     · rw [hrdv, hgD hp he]; omega
     · rw [hrsv]; simpa using hpS hp hl
