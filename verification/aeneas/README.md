@@ -77,6 +77,9 @@ returns (does not panic) and its result satisfies `P`. "Never aborts" means
 
 **Pool accounting** (`PoolAeneas`, [pool accounting](docs/pool.md))
 
+The Aeneas-first Borrow slice and its exact Soroban boundary are recorded in
+[Borrow: Aeneas proof and Soroban boundary](docs/borrow-vertical.md).
+
 * `revenue ≤ supplied` holds after every operation (INV-ACCT-01).
 * Accrual never aborts, for any elapsed time and any market size. Interest
   stops at the value ceiling instead of overflowing (INV-IDX-06).
