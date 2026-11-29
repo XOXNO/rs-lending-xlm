@@ -98,6 +98,16 @@ def controllerSupplyPauseEntryChecked (wasm : Module) : Bool :=
       (VM.functionType wasm pauseIndex).toOption = some pauseType) &&
     (functionAt wasm pauseIndex).any (·.locals.isEmpty)
 
+-- The first instructions after the released public Supply caller-auth return.
+def afterSupplyAuthorization (wasm : Module) : Option (List Instr) := do
+  let fn ← functionAt wasm exportIndex
+  let [.block none body, .unreachable] := fn.body.drop allocation.length | none
+  let throughAuthorization :=
+    decoderEntryPrefix ++ spokeGuard ++ preparePause ++ [.call pauseIndex] ++ postPauseAuthorizationPrefix
+  if ReceiptSubtraction.checksPrefix throughAuthorization body then
+    some (body.drop throughAuthorization.length)
+  else none
+
 private theorem entry_body_shape {code : List Instr} (checked : entryBodyChecked code = true) :
     ∃ rest, code = entryBody rest := by
   obtain ⟨allocationMatches, branchMatches⟩ := Bool.and_eq_true_iff.mp checked
@@ -201,6 +211,11 @@ private theorem entry_shape {wasm : Module} (checked : controllerSupplyEntryChec
             indexEq.symm ▸ type_of_option typed, indexEq.symm ▸ exportDefined,
             indexEq.symm ▸ fnFound, localsEq, matched, stackFound, mutable, stackType,
             decoderDefined, decoderFound, type_of_option decoderTyped, decoderEq⟩
+
+theorem checked_supply_stack_global {wasm : Module} (checked : controllerSupplyEntryChecked wasm = true) :
+    ∃ stack, wasm.globals[0]? = some stack ∧ stack.mutable = true ∧ stack.init.type = .i32 := by
+  obtain ⟨_, _, _, stack, _, abi⟩ := entry_shape checked
+  exact ⟨stack, abi.stackGlobal, abi.stackMutable, abi.stackI32⟩
 
 /-- Raw Soroban value words received by the Wasm export. -/
 structure Arguments where

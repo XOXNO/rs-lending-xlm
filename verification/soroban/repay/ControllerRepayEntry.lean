@@ -718,8 +718,189 @@ theorem loaded_controller_repay_checks_batch
       obtain ⟨_, stops⟩ := rejected wrong
       exact decoderTrace.thenTerminates stops⟩
 
+private def requireAuthImport : Import := ⟨"a", "0", 0⟩
+private def requireAuthType : FuncType := ⟨#[.i64], some .i64⟩
+private def callerAuthType : FuncType := ⟨#[.i64], none⟩
+private def callerAuthBody : List Instr := [.localGet 0, .call 18, .drop, .call 227]
+
+private def callerAuthBodyChecked : List Instr → Bool
+  | [.localGet 0, .call 18, .drop, .call 227] => true
+  | _ => false
+
+private theorem callerAuthBodyShape {code : List Instr} (checked : callerAuthBodyChecked code = true) :
+    code = callerAuthBody := by
+  unfold callerAuthBodyChecked at checked
+  split at checked
+  · rfl
+  · contradiction
+
+/-- Bind the shared Controller caller-auth helper and its actual Soroban import. -/
+def controllerRepayAuthorizationChecked (wasm : Module) : Bool :=
+  functionChecked wasm 226 callerAuthType #[] callerAuthBodyChecked &&
+  decide (18 < wasm.imports.size ∧ wasm.imports[18]? = some requireAuthImport ∧
+    (VM.functionType wasm 18).toOption = some requireAuthType) &&
+  wasm.exports.any (fun entry => entry.name == "memory" && entry.kind == .memory && entry.index == 0)
+
+private def callerAuthFrame (state : VM.State GuestLedger.State) (caller : Word)
+    (rest code : List Instr) (stack : List SorobanLean.Wasm.Value := []) : VM.State GuestLedger.State :=
+  { state with
+    frame := { result := none, locals := #[.i64 caller], code, stack }
+    callers := { state.frame with code := rest, stack := [] } :: state.callers }
+
+set_option maxHeartbeats 800000 in
+private theorem linkedCallerAuthorization
+    (wasm : Module) (protocol : UInt32) (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested)
+    (limits : VM.LimitsConfig) (state : VM.State GuestLedger.State) (caller : Word)
+    (account : GuestObjects.Account) (rest : List Instr)
+    (checked : controllerRepayAuthorizationChecked wasm = true)
+    (atCall : state.frame.code = .call 226 :: rest) (stack : state.frame.stack = [.i64 caller])
+    (decoded : GuestObjects.readAccount state.host.objects caller = .ok account)
+    (unsigned : state.host.signedAuthorization = none) (room : 1 ≤ limits.locals) :
+    let step := VM.step wasm (LinkedLedger.contractFrameHost protocol wasm ctx nested) limits
+    match SourceAccountAuth.authorize state.host.auth account .current with
+    | .ok auth =>
+      VM.Advances step state
+        (callerAuthFrame {state with «host» := {state.host with auth}} caller rest [.call 227])
+    | .error error =>
+      VM.Terminates step state 3 (.error (GuestAuth.authTrap error))
+        (callerAuthFrame state caller rest [.drop, .call 227] [.i64 caller]) := by
+  let guestHost := LinkedLedger.contractFrameHost protocol wasm ctx nested
+  let helper := callerAuthFrame state caller rest callerAuthBody
+  let pending := callerAuthFrame state caller rest [.call 18, .drop, .call 227] [.i64 caller]
+  simp only [controllerRepayAuthorizationChecked, Bool.and_eq_true] at checked
+  obtain ⟨⟨helperChecked, importChecked⟩, memoryExported⟩ := checked
+  obtain ⟨fn, defined, found, signature, declarations, body⟩ := checkedFunction helperChecked
+  obtain ⟨imported, foundImport, importType⟩ := of_decide_eq_true importChecked
+  have importSignature : VM.functionType wasm 18 = .ok requireAuthType := by
+    cases hint : VM.functionType wasm 18 <;> simp_all [Except.toOption]
+  have enters : VM.step wasm guestHost limits state = .next helper := by
+    have call := VM.call_defined_step wasm guestHost limits state rest 226 callerAuthType fn defined found signature
+    have before : {state with frame := {state.frame with code := .call 226 :: rest}} = state := by
+      rw [← atCall]
+    dsimp only at call
+    rw [before] at call
+    have fits : ¬ limits.locals < 1 := Nat.not_lt.mpr room
+    simpa [stack, callerAuthType, SorobanLean.Wasm.Value.type, declarations,
+      callerAuthBodyShape body, helper, callerAuthFrame, fits] using call
+  have pushes : VM.step wasm guestHost limits helper = .next pending := rfl
+  have routed := LinkedLedger.contractFrameHost_ledger protocol wasm ctx nested requireAuthImport
+    #[.i64 caller] state.inst.memory state.host memoryExported rfl rfl (Or.inl (by decide)) rfl
+    (by simp [unsigned])
+  have reply := GuestAuth.require_auth_wire ⟨state.host.auth, state.host.objects⟩
+    state.inst.memory caller account decoded
+  change GuestAuth.invoke requireAuthImport #[.i64 caller] state.inst.memory
+    ⟨state.host.auth, state.host.objects⟩ = _ at reply
+  have importStep := VM.call_import_step wasm guestHost limits pending [.drop, .call 227] 18 requireAuthType
+    requireAuthImport imported foundImport importSignature
+  have received :
+      VM.step wasm guestHost limits pending =
+        match SourceAccountAuth.authorize state.host.auth account .current with
+        | .ok auth =>
+          .next (callerAuthFrame {state with «host» := {state.host with auth}} caller rest
+            [.drop, .call 227] [.i64 Value.fromVoid])
+        | .error error =>
+          .done (.error (GuestAuth.authTrap error))
+            (callerAuthFrame state caller rest [.drop, .call 227] [.i64 caller]) := by
+    dsimp [pending, callerAuthFrame, requireAuthType] at importStep
+    dsimp [pending, callerAuthFrame]
+    rw [importStep]
+    have args : (List.take #[ValType.i64].size [SorobanLean.Wasm.Value.i64 caller]).reverse.toArray =
+        #[SorobanLean.Wasm.Value.i64 caller] := rfl
+    have types : #[SorobanLean.Wasm.Value.i64 caller].map SorobanLean.Wasm.Value.type = #[ValType.i64] := by
+      simp [SorobanLean.Wasm.Value.type]
+    simp only [args, types, not_true_eq_false, ite_false]
+    change guestHost requireAuthImport #[.i64 caller] state.inst.memory state.host = _ at routed
+    rw [routed]
+    simp only [GuestLedger.invoke, show GuestLedger.route requireAuthImport = some .authorization from rfl]
+    rw [reply]
+    cases SourceAccountAuth.authorize state.host.auth account .current <;> rfl
+  dsimp only
+  cases decision : SourceAccountAuth.authorize state.host.auth account .current with
+  | error error =>
+    rw [decision] at received
+    exact .next enters (.next pushes (.done received))
+  | ok auth =>
+    rw [decision] at received
+    exact .next enters (.next pushes (.next received (.next rfl .refl)))
+
+set_option maxHeartbeats 1500000 in
+/-- Execute the loaded Controller's public `repay` export through account-ID
+decoding, the Vec-tag check, and linked source-account authorization.
+Authorization success reaches the flash-loan guard with the decoded account ID
+in the suspended repay frame. Authorization failure traps with the original
+Host state. The premises describe a valid caller object, the decoder's input,
+and the Wasm frame resources. -/
+theorem loaded_controller_repay_authorizes_caller
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (entryChecked : controllerRepayEntryChecked controller.core = true)
+    (objectShape : objectChecked controller.core = true)
+    (authChecked : controllerRepayAuthorizationChecked controller.core = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (inst : VM.Instance) (initial : GuestLedger.State) (top : BitVec 32)
+    (caller wire repayments accountId : Word) (memory : MemoryState) (account : GuestObjects.Account)
+    (stackTop : inst.globals[0]? = some (.i32 top))
+    (callerTag : caller &&& 255 = 77) (batchTag : repayments &&& 255 = 75)
+    (room : 13 ≤ limits.locals) (visible : inst.memory = some memory)
+    (noWrap : (top - 304 : BitVec 32).toNat + 48 < 2^32)
+    (bounds : ((top - 304) + 48 : BitVec 32).toNat + 16 ≤ memory.bytes.size)
+    (decodedId : (Integer.wrapI64 wire &&& 255 = 6 ∧ accountId = wire >>> 8) ∨
+      (Value.rawTag wire = 64 ∧ GuestObjects.readU64 initial.objects wire = .ok accountId))
+    (decodedCaller : GuestObjects.readAccount initial.objects caller = .ok account)
+    (unsigned : initial.signedAuthorization = none) :
+    let guestHost := LinkedLedger.contractFrameHost controller.interfaceVersion.protocol controller.core ctx nested
+    let step := VM.step controller.core guestHost limits
+    ∃ start,
+      (∀ fuel, VM.runExportOnInstance controller.core inst guestHost initial "repay"
+          (args caller wire repayments) fuel limits =
+        let (result, updated) := VM.run controller.core guestHost limits fuel start
+        (result, updated.host)) ∧
+      match SourceAccountAuth.authorize initial.auth account .current with
+      | .ok auth =>
+        ∃ final, VM.Advances step start final ∧ final.host = {initial with auth} ∧
+          final.frame.code = [.call 227] ∧ final.frame.stack = [] ∧ final.frame.locals = #[.i64 caller] ∧
+          final.callers.head?.bind (fun repay => repay.locals[8]?) = some (.i64 accountId)
+      | .error error =>
+        ∃ count final, VM.Terminates step start count (.error (GuestAuth.authTrap error)) final ∧
+          final.host = initial := by
+  let guestHost := LinkedLedger.contractFrameHost controller.interfaceVersion.protocol controller.core ctx nested
+  let step := VM.step controller.core guestHost limits
+  have inlineShape : inlineChecked controller.core = true :=
+    (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp objectShape).1).1
+  have decoded := loaded_controller_repay_decodes_account controller entryChecked inlineShape objectShape
+    ctx nested limits inst initial top caller wire repayments accountId memory stackTop callerTag room visible
+    bounds decodedId
+  obtain ⟨body, rest, _, _, markerBytes, fromExport, _, _, _, advances, _⟩ :=
+    loaded_controller_repay_checks_batch controller guestHost limits inst initial top caller wire repayments
+      accountId memory decoded noWrap bounds
+  let start := entryState inst initial (locals caller wire repayments) body
+  let base := top - 304
+  let live := (decoderCaller caller wire repayments base rest).locals.setIfInBounds 8 (.i64 accountId)
+  let atAuth := entryState {scratch inst base with memory := some {memory with bytes := markerBytes}}
+    initial live (.call 226 :: rest) [entryLabel] [.i64 caller]
+  have arrived : VM.Advances step start atAuth := advances batchTag
+  have authorization := linkedCallerAuthorization controller.core controller.interfaceVersion.protocol ctx
+    nested limits atAuth caller account rest authChecked rfl rfl decodedCaller unsigned (by omega)
+  refine ⟨start, fromExport, ?_⟩
+  have originalAuth : atAuth.host.auth = initial.auth := rfl
+  simp only [originalAuth] at authorization
+  cases decision : SourceAccountAuth.authorize initial.auth account .current with
+  | error error =>
+    rw [decision] at authorization
+    obtain ⟨count, stopped⟩ := arrived.thenTerminates authorization
+    exact ⟨count, _, stopped, rfl⟩
+  | ok auth =>
+    rw [decision] at authorization
+    let final := callerAuthFrame {atAuth with «host» := {atAuth.host with auth}} caller rest [.call 227]
+    have accountAt : live[8]? = some (.i64 accountId) := by
+      apply Array.getElem?_setIfInBounds_self_of_lt
+      simp [decoderCaller, locals, args]
+    have preserved : final.callers.head?.bind (fun repay => repay.locals[8]?) = some (.i64 accountId) := by
+      simpa only [final, callerAuthFrame, atAuth, entryState, List.head?_cons, Option.bind_some] using accountAt
+    exact ⟨final, arrived.trans authorization, rfl, rfl, rfl, rfl, preserved⟩
+
 end LendingRepay.ControllerEntry
 
 #audit_soroban_theorem LendingRepay.ControllerEntry.loaded_controller_repay_enters_decoder
 #audit_soroban_theorem LendingRepay.ControllerEntry.loaded_controller_repay_decodes_account
 #audit_soroban_theorem LendingRepay.ControllerEntry.loaded_controller_repay_checks_batch
+#audit_soroban_theorem LendingRepay.ControllerEntry.loaded_controller_repay_authorizes_caller

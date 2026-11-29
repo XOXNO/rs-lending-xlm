@@ -1254,23 +1254,10 @@ private theorem valid_vector_tag_reaches_recipient_call
   exact .next first (.next rfl (.next rfl (.next rfl (.next tagStep
     (.next rfl (.next loadPointer (.next loadReceiver .refl)))))))
 
-set_option maxHeartbeats 4000000 in
-/-- A successful account decode feeds the actual f436 vector tag check.
-    A vector-tagged request reaches f359 with the receiver word and exact
-    scratch pointer, retaining the accepted account ID in the caller frame. -/
-theorem loaded_withdraw_export_enters_recipient_decoder
-    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
-    (accountChecked : controllerWithdrawAccountResultChecked controller.core = true)
-    (recipientChecked : controllerWithdrawRecipientEntryChecked controller.core = true)
-    (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
-    (inst : VM.Instance) (initial : σ) (top : BitVec 32)
-    (caller accountId withdrawals receiver account : Word) (memory : MemoryState)
-    (range : (top - 480).toNat + 320 < 2^32)
-    (fenceFits : (top - 480).toNat + 308 ≤ memory.bytes.size)
-    (localsRoom : 2 ≤ limits.locals)
-    (vectorTagged : withdrawals &&& 255 = 75)
-    (decoded : WithdrawAccountDecoded controller guestHost limits inst initial top
-      caller accountId withdrawals receiver account memory) :
+/-- The public Withdraw trace through f436's vector guard and entry into f359. -/
+def WithdrawRecipientDecoderEntered {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance) (initial : σ)
+    (top : BitVec 32) (caller accountId withdrawals receiver account : Word) (memory : MemoryState) : Prop :=
     ∃ exportBody resume middle outer tail decoderBody valueBytes fenceBytes,
       withdrawAccountResultContinuation controller.core = some resume ∧
       resume = accountResultPrefix ++ recipientEntryPrefix ++ tail ∧
@@ -1288,7 +1275,28 @@ theorem loaded_withdraw_export_enters_recipient_decoder
         let (result, updated) := VM.run controller.core guestHost limits fuel start
         (result, updated.host)) ∧
       Memory.store valueBytes base 304 4 (4#32) = .ok fenceBytes ∧
-      VM.Advances (VM.step controller.core guestHost limits) start entered := by
+      fenceBytes.size = memory.bytes.size ∧
+      VM.Advances (VM.step controller.core guestHost limits) start entered
+
+set_option maxHeartbeats 4000000 in
+/-- A successful account decode feeds the actual f436 vector tag check.
+    A vector-tagged request reaches f359 with the receiver word and exact
+    scratch pointer, retaining the accepted account ID in the caller frame. -/
+theorem loaded_withdraw_export_enters_recipient_decoder
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (accountChecked : controllerWithdrawAccountResultChecked controller.core = true)
+    (recipientChecked : controllerWithdrawRecipientEntryChecked controller.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
+    (inst : VM.Instance) (initial : σ) (top : BitVec 32)
+    (caller accountId withdrawals receiver account : Word) (memory : MemoryState)
+    (range : (top - 480).toNat + 320 < 2^32)
+    (fenceFits : (top - 480).toNat + 308 ≤ memory.bytes.size)
+    (localsRoom : 2 ≤ limits.locals)
+    (vectorTagged : withdrawals &&& 255 = 75)
+    (decoded : WithdrawAccountDecoded controller guestHost limits inst initial top
+      caller accountId withdrawals receiver account memory) :
+    WithdrawRecipientDecoderEntered controller guestHost limits inst initial top
+      caller accountId withdrawals receiver account memory := by
   obtain ⟨exportBody, resume, middle, outer, rest, flagBytes, valueBytes, located, afterDecode,
     fromExport, flagged, savedId, accepted⟩ :=
     loaded_withdraw_export_accepts_decoded_account controller accountChecked guestHost limits inst initial top
@@ -1342,7 +1350,127 @@ theorem loaded_withdraw_export_enters_recipient_decoder
       SorobanLean.Wasm.Value.type, room] using step
   exact ⟨exportBody, resume, middle, outer, tail, fn.body, valueBytes, fenceBytes, located,
     by rw [afterDecode, nextCode, List.append_assoc], helperBody, fromExport, wrote,
+    (Memory.store_spec wrote).1.trans sameSize,
     accepted.trans (fence.trans (vector.trans (.next call .refl)))⟩
+
+private def recipientVoidTest : List Instr :=
+  [.localGet 1, .const (.i64 Value.fromVoid), .numeric (.rel .i64 .ne)]
+
+private def recipientVoidWrites : List Instr :=
+  [.localGet 0, .const (.i64 0), .memory (.store .i64 8 3 0)]
+
+private def recipientVoidCode (present : List Instr) : List Instr :=
+  recipientVoidTest ++ .ite none present [] :: recipientVoidWrites
+
+private def recipientVoidBodyChecked (body : List Instr) : Bool :=
+  LendingSupply.ReceiptSubtraction.checksPrefix recipientVoidTest body &&
+    match body.drop recipientVoidTest.length with
+    | .ite none _ [] :: writes =>
+      (writes.length == recipientVoidWrites.length) &&
+        LendingSupply.ReceiptSubtraction.checksPrefix recipientVoidWrites writes
+    | _ => false
+
+def controllerWithdrawVoidRecipientChecked (wasm : Module) : Bool :=
+  (bodyAt wasm 359).any recipientVoidBodyChecked
+
+private theorem checked_recipient_void_code {body : List Instr} (checked : recipientVoidBodyChecked body = true) :
+    ∃ present, body = recipientVoidCode present := by
+  obtain ⟨test, arm⟩ := Bool.and_eq_true_iff.mp checked
+  obtain ⟨tail, rfl⟩ := LendingSupply.ReceiptSubtraction.checked_has_prefix test
+  rw [List.drop_left] at arm
+  split at arm
+  · rename_i present writes
+    obtain ⟨size, stored⟩ := Bool.and_eq_true_iff.mp arm
+    obtain ⟨rest, shape⟩ := LendingSupply.ReceiptSubtraction.checked_has_prefix stored
+    have length : rest.length = 0 := by
+      have size := beq_iff_eq.mp size
+      rw [shape, List.length_append] at size
+      omega
+    have empty := List.eq_nil_of_length_eq_zero length
+    exact ⟨present, by simp [shape, empty, recipientVoidCode]⟩
+  · contradiction
+
+private theorem withdraw_void_recipient_steps
+    (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (saved : VM.Frame) (ptr : BitVec 32) (memory : MemoryState) (bytes : Memory.LinearMemory)
+    (present : List Instr)
+    (visible : state.inst.memory = some memory)
+    (stored : Memory.store memory.bytes ptr 0 8 (0#64) = .ok bytes) :
+    VM.Advances (VM.step wasm guestHost limits)
+      { state with
+        frame := recipientDecoderFrame ptr Value.fromVoid (recipientVoidCode present)
+        callers := saved :: state.callers }
+      (withMemory {state with frame := saved} {memory with bytes}) := by
+  let active := {state with callers := saved :: state.callers}
+  let decoder := recipientDecoderFrame ptr Value.fromVoid
+  let updated := {memory with bytes}
+  let afterStore := withMemory {active with frame := decoder []} updated
+  have wrote := LendingSupply.ReceiptSubtraction.step_store_i64 wasm guestHost limits
+    {active with frame := decoder []} memory ptr 0 0 bytes [] visible stored
+  have finished : VM.step wasm guestHost limits afterStore =
+      .next (withMemory {state with frame := saved} updated) := rfl
+  exact .next rfl (.next rfl (.next rfl (.next rfl (.next rfl
+    (.next rfl (.next rfl (.next wrote (.next finished .refl))))))))
+
+set_option maxHeartbeats 2500000 in
+/-- The full-close fixture omits an explicit recipient. From the pinned
+    public Withdraw call, f359 accepts the Void word, stores status zero
+    and resumes the original f436 frame without changing the account ID
+    or any scratch bytes outside the recipient status word. -/
+theorem loaded_withdraw_export_decodes_void_recipient
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (checked : controllerWithdrawVoidRecipientChecked controller.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
+    (inst : VM.Instance) (initial : σ) (top : BitVec 32)
+    (caller accountId withdrawals account : Word) (memory : MemoryState)
+    (bounds : ((top - 480) + 304 : BitVec 32).toNat + 8 ≤ memory.bytes.size)
+    (reached : WithdrawRecipientDecoderEntered controller guestHost limits inst initial top
+      caller accountId withdrawals Value.fromVoid account memory) :
+    ∃ exportBody resume middle outer tail valueBytes fenceBytes recipientBytes,
+      withdrawAccountResultContinuation controller.core = some resume ∧
+      resume = accountResultPrefix ++ recipientEntryPrefix ++ tail ∧
+      let args := withdrawExportArgs caller accountId withdrawals Value.fromVoid
+      let start := withdrawExportStart inst initial caller accountId withdrawals Value.fromVoid exportBody
+      let base := top - 480
+      let ptr := base + 304
+      let saved := withdrawDecoderCaller caller accountId withdrawals Value.fromVoid base tail middle outer
+      let saved := {saved with locals := saved.locals.setIfInBounds 1 (.i64 account)}
+      (∀ fuel, VM.runExportOnInstance controller.core inst guestHost initial "withdraw" args fuel limits =
+        let (result, updated) := VM.run controller.core guestHost limits fuel start
+        (result, updated.host)) ∧
+      Memory.store valueBytes base 304 4 (4#32) = .ok fenceBytes ∧
+      Memory.store fenceBytes ptr 0 8 (0#64) = .ok recipientBytes ∧
+      (∀ i, i < ptr.toNat ∨ ptr.toNat + 8 ≤ i → recipientBytes[i]? = fenceBytes[i]?) ∧
+      VM.Advances (VM.step controller.core guestHost limits) start
+        (withdrawDecodedState start saved base {memory with bytes := recipientBytes}) := by
+  obtain ⟨exportBody, resume, middle, outer, tail, decoderBody, valueBytes, fenceBytes, located, shape,
+    decoderFound, fromExport, fenceStored, fenceSize, entered⟩ := reached
+  have decoderChecked : recipientVoidBodyChecked decoderBody = true := by
+    unfold controllerWithdrawVoidRecipientChecked bodyAt definedFunctionAt at checked
+    by_cases imported : 359 < controller.core.imports.size
+    · simp [imported] at checked
+    · rw [ite_eq_right imported, decoderFound] at checked
+      exact checked
+  obtain ⟨present, decoderShape⟩ := checked_recipient_void_code decoderChecked
+  let base := top - 480
+  let ptr := base + 304
+  let start := withdrawExportStart inst initial caller accountId withdrawals Value.fromVoid exportBody
+  let saved := withdrawDecoderCaller caller accountId withdrawals Value.fromVoid base tail middle outer
+  let saved := {saved with locals := saved.locals.setIfInBounds 1 (.i64 account)}
+  let current : MemoryState := {memory with bytes := fenceBytes}
+  let resumed := withdrawDecodedState start saved base current
+  have fits : Memory.effectiveAddress ptr 0 + 8 ≤ fenceBytes.size := by
+    rw [fenceSize]
+    exact bounds
+  obtain ⟨recipientBytes, stored, _⟩ := scratch_word_store fenceBytes ptr 0 0 fits
+  have returned := withdraw_void_recipient_steps controller.core guestHost limits resumed saved
+    ptr current recipientBytes present rfl stored
+  rw [decoderShape] at entered
+  have untouched : ∀ i, i < ptr.toNat ∨ ptr.toNat + 8 ≤ i → recipientBytes[i]? = fenceBytes[i]? := by
+    intro i outside
+    exact (Memory.store_spec stored).2.2 i (by simpa [Memory.effectiveAddress] using outside)
+  exact ⟨exportBody, resume, middle, outer, tail, valueBytes, fenceBytes, recipientBytes, located,
+    shape, fromExport, fenceStored, stored, untouched, entered.trans returned⟩
 
 end LendingWithdraw
 
@@ -1357,6 +1485,7 @@ end LendingWithdraw
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_decodes_object_account
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_accepts_decoded_account
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_enters_recipient_decoder
+#audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_decodes_void_recipient
 
 open SorobanLean.Wasm in
 def LendingWithdraw.checkPoolRequestFiles (controllerPath poolPath : System.FilePath) : IO Unit := do
@@ -1372,6 +1501,7 @@ def LendingWithdraw.checkPoolRequestFiles (controllerPath poolPath : System.File
   unless LendingWithdraw.controllerWithdrawEntryChecked controller.core &&
       LendingWithdraw.controllerWithdrawAccountResultChecked controller.core &&
       LendingWithdraw.controllerWithdrawRecipientEntryChecked controller.core &&
+      LendingWithdraw.controllerWithdrawVoidRecipientChecked controller.core &&
       LendingVerification.AccountIdDecoder.objectChecked controller.core &&
       LendingWithdraw.controllerWithdrawCallChecked controller.core &&
       LendingWithdraw.controllerWithdrawScratchCopyChecked controller.core &&

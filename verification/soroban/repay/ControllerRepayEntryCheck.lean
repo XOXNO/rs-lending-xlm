@@ -12,4 +12,6 @@ def main (args : List String) : IO Unit := do
       LendingRepay.ControllerEntry.controllerRepayEntryChecked controller.core &&
       LendingVerification.AccountIdDecoder.objectChecked controller.core do
     throw (IO.userError "Controller repay entry or shared account decoder differs from the checked release")
-  IO.println "Controller repay entry and both shared account decoder forms match."
+  unless LendingRepay.ControllerEntry.controllerRepayAuthorizationChecked controller.core do
+    throw (IO.userError "Controller repay authorization helper or import differs from the checked release")
+  IO.println "Controller repay entry, account decoder, and linked authorization shapes match."

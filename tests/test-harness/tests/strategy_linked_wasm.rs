@@ -1,9 +1,13 @@
 use std::path::PathBuf;
 
-use common::{oracle::providers::reflector::ReflectorAsset, types::OracleReadMode};
+use common::{
+    oracle::providers::reflector::ReflectorAsset,
+    types::{OracleReadMode, PoolPositionMutation},
+};
 use controller::ControllerClient;
 use soroban_sdk::{
-    testutils::MockAuthInvoke, token, xdr, xdr::ToXdr, Address, IntoVal, Symbol, TryIntoVal, Vec,
+    testutils::MockAuthInvoke, token, xdr, xdr::ToXdr, Address, Env, IntoVal, Symbol, TryIntoVal,
+    Vec,
 };
 use test_harness::{
     apply_flash_fee, env_from_ledger_snapshot, errors, hub_asset,
@@ -20,6 +24,33 @@ const OLD_DEBT: i128 = UNIT;
 const NEW_DEBT: i128 = 500_000;
 const INPUT_REFUND: i128 = 12_345;
 const CONTROLLER_RESERVE: i128 = 77;
+
+fn discarded_pool_repay(env: &Env, cursor: usize, pool: &Address) -> bool {
+    let xdr::ScAddress::Contract(pool_id) = xdr::ScAddress::from(pool) else {
+        panic!("expected a Pool contract");
+    };
+    let symbol = |name: &str| xdr::ScVal::Symbol(xdr::ScSymbol(name.try_into().unwrap()));
+    let repay_return = [symbol("fn_return"), symbol("repay")];
+    env.host().get_events().unwrap().0[cursor..]
+        .iter()
+        .any(|entry| {
+            let xdr::ContractEventBody::V0(body) = &entry.event.body;
+            if !entry.failed_call
+                || entry.event.type_ != xdr::ContractEventType::Diagnostic
+                || entry.event.contract_id.as_ref() != Some(&pool_id)
+                || body.topics.as_slice() != repay_return
+            {
+                return false;
+            }
+            let mutations: Result<Vec<PoolPositionMutation>, _> = body.data.try_into_val(env);
+            mutations.is_ok_and(|mutations| {
+                mutations.len() == 1
+                    && mutations.get(0).is_some_and(|mutation| {
+                        mutation.actual_amount == OLD_DEBT && mutation.position.scaled_amount == 0
+                    })
+            })
+        })
+}
 
 #[test]
 #[ignore = "requires the v2.1.0 deploy Wasm and strategy replay router"]
@@ -105,10 +136,21 @@ fn swap_debt_compiled_accounts_for_measured_output_and_refunds() {
             .unwrap();
     }
 
-    for (name, paid_output) in [
-        ("strategy-refinance-full", 12 * UNIT / 10),
-        ("strategy-refinance-partial", 4 * UNIT / 10),
-        ("strategy-refinance-no-output", 0),
+    for (name, new_debt, paid_output, error) in [
+        ("strategy-refinance-full", NEW_DEBT, 12 * UNIT / 10, None),
+        ("strategy-refinance-partial", NEW_DEBT, 4 * UNIT / 10, None),
+        (
+            "strategy-refinance-no-output",
+            NEW_DEBT,
+            0,
+            Some(errors::NO_SWAP_OUTPUT),
+        ),
+        (
+            "strategy-refinance-insolvent",
+            2_000_000,
+            12 * UNIT / 10,
+            Some(errors::INSUFFICIENT_COLLATERAL),
+        ),
     ] {
         let env = env_from_ledger_snapshot(initial.clone());
         env.cost_estimate().disable_resource_limits();
@@ -150,7 +192,7 @@ fn swap_debt_compiled_accounts_for_measured_output_and_refunds() {
                 owner.clone(),
                 position,
                 old_market.clone(),
-                NEW_DEBT,
+                new_debt,
                 new_market.clone(),
                 route,
             )
@@ -162,20 +204,25 @@ fn swap_debt_compiled_accounts_for_measured_output_and_refunds() {
         if let Some(dir) = &capture {
             capture_outcome(&env, dir, name, cursor);
         }
-        if paid_output == 0 {
+        if let Some(code) = error {
             assert_eq!(
                 result,
-                Err(soroban_sdk::Error::from_contract_error(
-                    errors::NO_SWAP_OUTPUT
-                ))
+                Err(soroban_sdk::Error::from_contract_error(code)),
+                "{name}"
             );
+            if code == errors::INSUFFICIENT_COLLATERAL {
+                assert!(
+                    discarded_pool_repay(&env, cursor, &pool),
+                    "Pool repayment did not return before rejection"
+                );
+            }
             assert_eq!(ledger(&env), before);
             assert!(committed_events(&env, cursor).0.is_empty());
             continue;
         }
 
         assert_eq!(result, Ok(xdr::ScVal::Void));
-        let funded = apply_flash_fee(NEW_DEBT);
+        let funded = apply_flash_fee(new_debt);
         let kept = paid_output.min(OLD_DEBT);
         let controller_client = ControllerClient::new(&env, &controller);
         assert_eq!(
@@ -184,7 +231,7 @@ fn swap_debt_compiled_accounts_for_measured_output_and_refunds() {
         );
         assert_eq!(
             controller_client.get_borrow_amount(&position, &new_market),
-            NEW_DEBT
+            new_debt
         );
         assert_eq!(old_token.balance(&owner) - old_wallet, paid_output - kept);
         assert_eq!(new_token.balance(&owner), INPUT_REFUND);

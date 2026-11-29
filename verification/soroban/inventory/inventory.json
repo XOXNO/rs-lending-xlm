@@ -1349,8 +1349,139 @@
         "scope": "source_theorem"
       },
       {
+        "boundary": "The proof assumes successful pause and caller checks have returned, a reached frame, and a valid invocation-local vector. Export-to-authorization composition and outer rollback remain separate obligations.",
+        "claim": "The released post-authorization continuation calls the linked vector-length import on the original assets vector. A nonempty vector reaches aggregation. An empty vector returns contract error 16, preserving Host and memory from the reached continuation.",
+        "exports": [
+          "controller.supply"
+        ],
+        "id": "supply-authorized-batch-guard",
+        "property": "batch_admission",
+        "references": [
+          {
+            "path": "verification/soroban/supply/SupplyAggregation.lean",
+            "symbols": [
+              "loaded_supply_nonempty_batch_reaches_aggregation",
+              "loaded_supply_empty_batch_rejects"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Assumes the decoded source-account caller, no signed authorization state, and valid frame resources. Batch contents, flash-loan admission, Pool accounting and outer rollback remain separate obligations.",
+        "claim": "The public Controller repay trace follows both accepted account-ID representations to the batch tag check and linked require_auth. If authorization succeeds, the tracker updates and execution reaches the flash-loan guard with the decoded ID preserved. A denied authorization traps with the original Host state.",
+        "exports": [
+          "controller.repay"
+        ],
+        "id": "repay-linked-caller-authorization",
+        "property": "source_account_authorization",
+        "references": [
+          {
+            "path": "verification/soroban/repay/ControllerRepayEntry.lean",
+            "symbols": [
+              "loaded_controller_repay_authorizes_caller"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "The extracted risk totals assume admitted prices, served positions and representable valuation sums. The result uses the LTV comparison as a premise. The Wasm guard and the provenance of its operands remain separate obligations.",
+        "claim": "If the rounded debt passes the post-Pool LTV comparison on the extracted risk totals, the exact indexed debt is covered by both exact LTV-weighted and liquidation-threshold-weighted collateral.",
+        "exports": [
+          "controller.borrow",
+          "controller.withdraw",
+          "controller.swap_debt"
+        ],
+        "id": "post-pool-valuation-exact-coverage",
+        "property": "post_pool_solvency",
+        "references": [
+          {
+            "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Totals.lean",
+            "symbols": [
+              "post_pool_ltv_implies_exact_coverage"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "source_theorem"
+      },
+      {
+        "boundary": "Requires the reached Borrow caller frame and accepted receiver scratch record. Formation of that record and the pause storage lookup remain open.",
+        "claim": "After the released receiver decoder returns an accepted flag and payload, Borrow reloads the decoded fields and enters the checked pause guard with the caller-authorization continuation saved. Host and memory are preserved across the handoff.",
+        "exports": [
+          "controller.borrow"
+        ],
+        "id": "borrow-recipient-into-pause",
+        "property": "recipient_decoding_and_pause_handoff",
+        "references": [
+          {
+            "path": "verification/soroban/borrow/BorrowAuthorization.lean",
+            "symbols": [
+              "controllerBorrowAcceptedReceiverEntersPauseGuard"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Requires the admitted entry conditions and writable recipient scratch status. Consumption of the returned status, authorization and payout remain separate obligations.",
+        "claim": "The released public Withdraw trace follows the absent-recipient decoder and returns to the saved Controller frame with the success status and decoded account ID preserved.",
+        "exports": [
+          "controller.withdraw"
+        ],
+        "id": "withdraw-absent-recipient-return",
+        "property": "recipient_decoding",
+        "references": [
+          {
+            "path": "verification/soroban/withdraw/PoolRequest.lean",
+            "symbols": [
+              "loaded_withdraw_export_decodes_void_recipient"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Successful extracted Pool legs and admitted balance observations, with exact receipt of the net withdrawal and measured output. The linked Controller and router execution, observed balances and final risk check remain separate obligations.",
+        "claim": "The composed withdrawal and supply legs account for the measured spend and refund, increase destination cash by the measured output, and mint positive floor-rounded destination shares. If the withdrawal reaches the full-close threshold, clearing the old shares funds the swap and refund at the old position's floor value.",
+        "exports": [
+          "controller.swap_collateral",
+          "pool.withdraw",
+          "pool.supply"
+        ],
+        "id": "strategy-swap-collateral-accounting",
+        "property": "withdrawal_swap_and_supply_accounting",
+        "references": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+            "symbols": [
+              "swap_collateral_accounting_conserves_both_assets"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "source_theorem"
+      },
+      {
         "boundary": "Concrete Protocol 28 fixture with source-account authorization, a test-only Wasm router and Wasm oracle. A universal refinement proof and correspondence with any deployed router remain open.",
-        "claim": "Native and modeled execution replay full and partial refinancing using measured issued-asset output, with an unused-input refund and preserved Controller reserves. Zero actual output traps with exact code 502 and rolls back earlier funded swap effects.",
+        "claim": "Native and modeled execution replay full and partial refinancing using measured issued-asset output, with an unused-input refund and preserved Controller reserves. Zero actual output traps with code 502. Insufficient collateral traps with code 100, and the native trace contains a discarded Pool result showing full repayment and zero remaining shares. Both rejections roll back earlier effects.",
         "exports": [
           "controller.swap_debt",
           "pool.create_strategy",
@@ -1425,20 +1556,21 @@
       "tests/test-harness/tests/borrow_linked_wasm.rs": "bdcdbeee8f893a0a09471edbcd93ed862f7a303dba3f9fc5fd7f4213ec05558f",
       "tests/test-harness/tests/liquidation_linked_wasm.rs": "f7536687572f59abb038528bebcfbe1f45842aca703629a101fdefdc3e16a12b",
       "tests/test-harness/tests/repay_linked_wasm.rs": "90ef7780a402a041b9d27b78c85871913f1e6606009818c8a9cdff276ac1688e",
-      "tests/test-harness/tests/strategy_linked_wasm.rs": "dea5be0ad6ef29854b0838c3ab1ef1a08a2fe6b8e9caf3563f2be5fc4f52c8bf",
+      "tests/test-harness/tests/strategy_linked_wasm.rs": "c19705e16db2a5caf04586e783f9880cbe00cfbe83520bea7f96aafc038b32d5",
       "tests/test-harness/tests/supply_linked_wasm.rs": "76bbb099b73269baf7320157b2e5da69cc3405b8e5886291c5c7aedfff3e74c3",
       "tests/test-harness/tests/withdraw_linked_wasm.rs": "9b92ea7ef82013aecab207a89fedac299b17d310f683236ae6e6ca73f32f0412",
       "verification/aeneas/integration/PoolHostI256.lean": "f0e8c70dfb067bcab227222de983f4188455cfb479ee6c181af485a3c9575ba6",
       "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean": "e16ccd80e7eca8a94ccd559e48a05321d26ad0f23e05c9cafec2e15f889a9217",
       "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean": "27f76da1b9697d44669c1e50c4b60547bdcc3fb9284e0d37841ac0b48a3e12ca",
+      "verification/aeneas/lean/ControllerAeneas/Proofs/Totals.lean": "162d2227cc4537adbe06645ff345c719a09fd7789d9f561080f3813fab88a6a8",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean": "2c38b5d89fb9ff99a86da674c2079a9314227432fd1a111ca06629a3aa1dab30",
       "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean": "a8cd3f385ab13412339f8d14b047a56801029cd0ac5ec2a5837e56f0684d1e7d",
-      "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean": "deb713d189ccc72f6b42c751690fce233a6d46abb5fdef0a6497c77a300d8d0e",
+      "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean": "9643c255520da2dfdd354c98ee7084652273ff9476fa5bcc99f71fc017b02158",
       "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean": "b29457fe090ac2975b237fb8fc561244cd559a50ece2fb7b8649e3293e064c62",
       "verification/aeneas/lean/PoolAeneas/Proofs/ValueCeiling.lean": "45ea886754da6f2516e0dfcc0378de89107384685e2359832af11920981de1f2",
       "verification/soroban/SacPayout.lean": "05561364ba45e60febbb23c2d0914071d66c743ff1b4d637977a57cdeae172e6",
-      "verification/soroban/borrow/BorrowAuthorization.lean": "d85f86bc46a6bf019cf709d7c41534225dfe3f312f8c27055b92714043ce8d56",
+      "verification/soroban/borrow/BorrowAuthorization.lean": "99280dbc0b37fe20ea28f29ddbe283b62859408f8e8ae80bd56aface9d9da824",
       "verification/soroban/borrow/PoolBorrowOwner.lean": "477088cb05d29bcc6fe082c1c7a6fc44478ba9b5ba26c9da1486d86a06642e46",
       "verification/soroban/config/LiquidationCurve.lean": "6e90b26d38339df8eef0d488182580c3e022412056cf57dae9b7f2052b2cc502",
       "verification/soroban/config/PoolRateSlope.lean": "efecee5219fdf3a0bc3d63f3528c62ffacea4111ea7f2d7dabdaf547c7928b4f",
@@ -1449,7 +1581,7 @@
       "verification/soroban/config/SpokeStorage.lean": "e5d907859252d30e4d190774c3c9856f6c582a0aaac9253fc804ed8ff46e5459",
       "verification/soroban/liquidation/CreditReceiver.lean": "a14274d52fe60df8d0452c33d23e99038197ca0d0d3cf6d071d07c4df8f53a16",
       "verification/soroban/liquidation/LiquidationEntry.lean": "224a947776385e4bee6387adb5c4ca7077402e617a62f458e770dae1fd9984fa",
-      "verification/soroban/repay/ControllerRepayEntry.lean": "fc3343eb6e0db8d9eb06176b4445ee1de4dc3dc72625b21a410dbd7d215e1d46",
+      "verification/soroban/repay/ControllerRepayEntry.lean": "af644382971512125a817084d973c6fca7e326fb60d6b68e7ea536cba6003609",
       "verification/soroban/repay/PoolRepayLoopPayout.lean": "2bbbefd26f06877f6d8a0f96c439cc96969db07a8591952eead0e464e34a9bd1",
       "verification/soroban/repay/PoolRepayRefund.lean": "26aa0e628f563c03cf9a25e6ef17700ecd7cb2015d88cae88dc0055f95b78e53",
       "verification/soroban/shared/AccountIdDecoder.lean": "64fab6c69b3b65d1a366081fa4f3227029c86ca1ce383221aa4b3f95795e8805",
@@ -1466,13 +1598,14 @@
       "verification/soroban/supply/SupplyActionAppend.lean": "87333d812efb461b68317e3d68f36caa1c8d737cba06adb01a036e376474ec00",
       "verification/soroban/supply/SupplyActionMap.lean": "5a1c126e61a01b23870fe8b609b9fd72dc25a2a7bbc578d4d45c9242d785223a",
       "verification/soroban/supply/SupplyActionReturn.lean": "95f25699a8feba4c220a5cbe0af5ad50035caba45491a46f6648658d9c813b70",
+      "verification/soroban/supply/SupplyAggregation.lean": "48f9a9d595e2aad87494063b0a7d731b4870f5b5079c9e1d3fbd4e82cad64ef8",
       "verification/soroban/supply/SupplyEntryVector.lean": "f4099c26d1e505e3d401cb650f4e85a3d815ddcfd896af2caf0571c56d0daa7d",
-      "verification/soroban/supply/SupplyExport.lean": "653abcc95a6749b55a7bb0b9f9f3e97b57773e107b0bb02120cfca5cd899aa2e",
+      "verification/soroban/supply/SupplyExport.lean": "aed49cf9d6633ef7974082df2a0ab2d265046032b60f0076cf9bea33feb01399",
       "verification/soroban/supply/SupplyReceiptComposition.lean": "40c83ba620e2006c4bf36ab1a0e49f457f3d8afe84a6dfdd2518f55919f975d6",
       "verification/soroban/supply/SupplyReceiptProof.lean": "66d44db07aea17bc5ddd0a87ae5861c66d448568d9cbd37841f236197706940a",
       "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691",
       "verification/soroban/withdraw/PoolDispatch.lean": "ab9d528d8a66f7ed0ee3b2ffc6f5f15a8fd594f5e6a41aa0b39c61b04811f526",
-      "verification/soroban/withdraw/PoolRequest.lean": "1d70a2f0f1e6460bcc194b220cf99c99920fef3a63edf1a5b9d65a66a95801e5",
+      "verification/soroban/withdraw/PoolRequest.lean": "f8505ec6b7e25f7a381f13c2a96265ebb6379b2f2bace553c788f57c7abda074",
       "verification/soroban/withdraw/PoolWithdrawPayout.lean": "05567545acc153af2a1d0462160eb05e07f62718bf9f8ede0a120dec885e82d8",
       "verification/soroban/withdraw/ResultGuard.lean": "8218efe976d2aee002f304fc1207c016536a9e14be9675cdcff525e71c27f216"
     }

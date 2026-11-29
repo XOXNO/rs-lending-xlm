@@ -29,15 +29,23 @@ private def checkRefinance (linked : LinkedLedger.Registry fixtureProtocol) (lab
   checkEvents label events invocation
   check s!"{label} left the flash guard active" (final.store flashGuard = none)
 
+private def checkRejectedRefinance (linked : LinkedLedger.Registry fixtureProtocol) (label : String)
+    (newDebt paidOutput : Int) (expected : Trap) (reference : SupplyLedgerProjection)
+    (events : GuestEvents.Buffer) : IO Unit := do
+  let run := runRefinance linked nativeFull
+  let (outcome, final) := Transaction.step run initial (refinanceRequest newDebt paidOutput)
+  let .error trap := outcome | throw (IO.userError s!"{label} unexpectedly succeeded")
+  unless trap = expected do
+    throw (IO.userError s!"{label} returned the wrong trap: {repr trap}")
+  checkLedger label nativeFull reference final
+  check s!"{label} committed a native event" events.isEmpty
+  check s!"{label} left the flash guard active" (final.store flashGuard = none)
+
 def main : List String → IO UInt32 := withRegistry fun linked => do
   checkRefinance linked "full refinance" 12000000 nativeFull nativeFullEvents
   checkRefinance linked "partial refinance" 4000000 nativePartial nativePartialEvents
-  let run := runRefinance linked nativeFull
-  let (outcome, final) := Transaction.step run initial (refinanceRequest 500000 0)
-  let .error trap := outcome | throw (IO.userError "zero-output refinance unexpectedly succeeded")
-  unless trap = .hostError 0 502 do
-    throw (IO.userError s!"zero-output refinance returned the wrong trap: {repr trap}")
-  checkLedger "zero-output refinance rollback" nativeFull nativeNoOutput final
-  check "zero-output refinance committed a native event" nativeNoOutputEvents.isEmpty
-  check "zero-output refinance left the flash guard active" (final.store flashGuard = none)
-  IO.println "Lean swap_debt replay passed: full and partial repayment, and no-output rollback."
+  checkRejectedRefinance linked "zero-output refinance rollback" 500000 0 (.hostError 0 502)
+    nativeNoOutput nativeNoOutputEvents
+  checkRejectedRefinance linked "insolvent refinance rollback" 2000000 12000000 (.hostError 0 100)
+    nativeInsolvent nativeInsolventEvents
+  IO.println "Lean swap_debt replay passed: full and partial repayment, no-output and final-solvency rollback."

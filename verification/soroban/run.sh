@@ -71,6 +71,7 @@ cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding
     "$here"/{SupplyActionMap.lean,SupplyActionMapCheck.lean,SupplyEntryVector.lean,SupplyEntryVectorCheck.lean} \
     "$here"/{SupplyActionReturn.lean,SupplyActionReturnCheck.lean} \
     "$here"/{SupplyActionAppend.lean,SupplyLoopExit.lean,SupplyExport.lean,ThreeWordCopy.lean,ContractError.lean} \
+    "$here"/{SupplyAggregation.lean,SupplyAggregationCheck.lean} \
     "$verification/shared"/{AccountIdDecoder.lean,I128Order.lean} "$verification/SacPayout.lean" \
     "$here"/{OwnerStorage.lean,OwnerOfEntry.lean,OwnerProofAudit.lean} "$proof_workspace/"
 targets=(SorobanLean LendingSupply)
@@ -182,7 +183,8 @@ if [[ $scope == all ]]; then
         "$verification/strategy/SwapDebtReplay.lean.in" mock_oracle strategy_replay_router \
         --after nativeFull "$scratch/strategy-refinance-full.json" \
         --after nativePartial "$scratch/strategy-refinance-partial.json" \
-        --after nativeNoOutput "$scratch/strategy-refinance-no-output.json"
+        --after nativeNoOutput "$scratch/strategy-refinance-no-output.json" \
+        --after nativeInsolvent "$scratch/strategy-refinance-insolvent.json"
 fi
 
 cd "$proof_workspace"
@@ -194,6 +196,7 @@ if [[ $# -eq 3 ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyActionMapCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyActionReturnCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyEntryVectorCheck.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyAggregationCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean --run PoolSupplyDispatch.lean "$artifacts/controller.wasm" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean --run OwnerOfEntry.lean "$artifacts/position_nft.wasm"
 fi

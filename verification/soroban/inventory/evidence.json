@@ -862,12 +862,102 @@
     ]
   },
   {
+    "id": "supply-authorized-batch-guard",
+    "exports": ["controller.supply"],
+    "property": "batch_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released post-authorization continuation calls the linked vector-length import on the original assets vector. A nonempty vector reaches aggregation. An empty vector returns contract error 16, preserving Host and memory from the reached continuation.",
+    "boundary": "The proof assumes successful pause and caller checks have returned, a reached frame, and a valid invocation-local vector. Export-to-authorization composition and outer rollback remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyAggregation.lean",
+        "symbols": ["loaded_supply_nonempty_batch_reaches_aggregation", "loaded_supply_empty_batch_rejects"]
+      }
+    ]
+  },
+  {
+    "id": "repay-linked-caller-authorization",
+    "exports": ["controller.repay"],
+    "property": "source_account_authorization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The public Controller repay trace follows both accepted account-ID representations to the batch tag check and linked require_auth. If authorization succeeds, the tracker updates and execution reaches the flash-loan guard with the decoded ID preserved. A denied authorization traps with the original Host state.",
+    "boundary": "Assumes the decoded source-account caller, no signed authorization state, and valid frame resources. Batch contents, flash-loan admission, Pool accounting and outer rollback remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/soroban/repay/ControllerRepayEntry.lean",
+        "symbols": ["loaded_controller_repay_authorizes_caller"]
+      }
+    ]
+  },
+  {
+    "id": "post-pool-valuation-exact-coverage",
+    "exports": ["controller.borrow", "controller.withdraw", "controller.swap_debt"],
+    "property": "post_pool_solvency",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "If the rounded debt passes the post-Pool LTV comparison on the extracted risk totals, the exact indexed debt is covered by both exact LTV-weighted and liquidation-threshold-weighted collateral.",
+    "boundary": "The extracted risk totals assume admitted prices, served positions and representable valuation sums. The result uses the LTV comparison as a premise. The Wasm guard and the provenance of its operands remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Totals.lean",
+        "symbols": ["post_pool_ltv_implies_exact_coverage"]
+      }
+    ]
+  },
+  {
+    "id": "borrow-recipient-into-pause",
+    "exports": ["controller.borrow"],
+    "property": "recipient_decoding_and_pause_handoff",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "After the released receiver decoder returns an accepted flag and payload, Borrow reloads the decoded fields and enters the checked pause guard with the caller-authorization continuation saved. Host and memory are preserved across the handoff.",
+    "boundary": "Requires the reached Borrow caller frame and accepted receiver scratch record. Formation of that record and the pause storage lookup remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/borrow/BorrowAuthorization.lean",
+        "symbols": ["controllerBorrowAcceptedReceiverEntersPauseGuard"]
+      }
+    ]
+  },
+  {
+    "id": "withdraw-absent-recipient-return",
+    "exports": ["controller.withdraw"],
+    "property": "recipient_decoding",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released public Withdraw trace follows the absent-recipient decoder and returns to the saved Controller frame with the success status and decoded account ID preserved.",
+    "boundary": "Requires the admitted entry conditions and writable recipient scratch status. Consumption of the returned status, authorization and payout remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/soroban/withdraw/PoolRequest.lean",
+        "symbols": ["loaded_withdraw_export_decodes_void_recipient"]
+      }
+    ]
+  },
+  {
+    "id": "strategy-swap-collateral-accounting",
+    "exports": ["controller.swap_collateral", "pool.withdraw", "pool.supply"],
+    "property": "withdrawal_swap_and_supply_accounting",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "The composed withdrawal and supply legs account for the measured spend and refund, increase destination cash by the measured output, and mint positive floor-rounded destination shares. If the withdrawal reaches the full-close threshold, clearing the old shares funds the swap and refund at the old position's floor value.",
+    "boundary": "Successful extracted Pool legs and admitted balance observations, with exact receipt of the net withdrawal and measured output. The linked Controller and router execution, observed balances and final risk check remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+        "symbols": ["swap_collateral_accounting_conserves_both_assets"]
+      }
+    ]
+  },
+  {
     "id": "strategy-swap-debt-linked-fixtures",
     "exports": ["controller.swap_debt", "pool.create_strategy", "pool.repay"],
     "property": "accounting_token_execution_and_rollback",
     "scope": "fixture_replay",
     "release_scope": ["v2.1.0"],
-    "claim": "Native and modeled execution replay full and partial refinancing using measured issued-asset output, with an unused-input refund and preserved Controller reserves. Zero actual output traps with exact code 502 and rolls back earlier funded swap effects.",
+    "claim": "Native and modeled execution replay full and partial refinancing using measured issued-asset output, with an unused-input refund and preserved Controller reserves. Zero actual output traps with code 502. Insufficient collateral traps with code 100, and the native trace contains a discarded Pool result showing full repayment and zero remaining shares. Both rejections roll back earlier effects.",
     "boundary": "Concrete Protocol 28 fixture with source-account authorization, a test-only Wasm router and Wasm oracle. A universal refinement proof and correspondence with any deployed router remain open.",
     "references": [
       {

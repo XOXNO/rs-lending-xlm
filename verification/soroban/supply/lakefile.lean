@@ -10,7 +10,8 @@ require soroban_lean from git
 lean_lib LendingSupply where
   roots := #[`ReceiptSubtraction, `BalanceRequest, `TransferRequest, `SacSupply,
     `ReceiptEncoding, `SupplyReceiptComposition, `SupplyActionMap, `SupplyActionReturn,
-    `SupplyEntryVector, `SupplyActionAppend, `SupplyLoopExit, `SupplyExport, `ThreeWordCopy, `ContractError,
+    `SupplyEntryVector, `SupplyActionAppend, `SupplyLoopExit, `SupplyExport, `SupplyAggregation,
+    `ThreeWordCopy, `ContractError,
     `I128Order, `SacPayout, `PoolSupplyDispatch, `OwnerStorage, `OwnerOfEntry]
 
 lean_lib LendingAccountIdDecoder where

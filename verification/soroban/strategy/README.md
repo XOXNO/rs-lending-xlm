@@ -43,6 +43,14 @@ excess. A partial repayment keeps the entire output and burns shares
 with the existing floor rule. Exact transfer effects, Controller position
 merges and final risk checks define the boundary for the linked proof.
 
+The distinct-token `swap_collateral` theorem composes a normal withdrawal
+with measured swap output and a destination supply. It proves that the old
+Pool's debit funds the spend and refund, the new Pool's cash increases by
+the measured output, and the deposit mints positive floor-rounded shares.
+At the withdrawal's full-close threshold, the old shares clear and the
+spend and refund sum to the floor value. This theorem assumes both token
+receipts match the corresponding accounting amounts.
+
 ### Compiled swap output guard
 
 The [Controller swap output proof](SwapGuard.lean) follows the released
@@ -65,6 +73,10 @@ and reports an output amount different from the actual transfer.
 - Partial refinance applies the entire measured output to the old debt.
 - Zero actual output returns `NoSwapOutput` (502) and rolls back the
   earlier funding and swap effects, with no committed events.
+- A refinance with insufficient collateral returns `InsufficientCollateral`
+  (100). The native trace shows a discarded Pool return with the full
+  repayment amount and zero remaining debt shares. The transaction rolls
+  back both Pool legs, the swap, and refunds.
 
 The success cases check the new debt, refunds, Controller reserves and
 both Pool cash changes. The Lean replay compares projected storage,

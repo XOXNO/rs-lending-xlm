@@ -100,8 +100,13 @@ The [strategy verification plan](strategy/README.md) tracks the Controller
 composition of lending operations, external swaps and callbacks, and the
 shared Pool funding and settlement entrypoints. Native and Lean `swap_debt`
 replays check full and partial repayment from measured swap output and
-zero-output rollback. Whole-export strategy proofs are tracked in the
-endpoint inventory.
+rollback on zero output and late insufficient collateral. The endpoint
+inventory tracks whole-export strategy proofs.
+
+See the [assurance plan addition](ASSURANCE-PLAN.md) for the remaining
+release proof, invariant, authorization, and metered Host obligations.
+The [Protocol 28 fuel counter proof](production/README.md) checks the
+native engine dependency used by this release.
 
 ## Configuration and accounting
 

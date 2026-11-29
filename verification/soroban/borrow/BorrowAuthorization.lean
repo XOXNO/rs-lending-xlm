@@ -17,16 +17,65 @@ private def bodyAt (wasm : Module) (index : Nat) : Option (List Instr) :=
   if index < wasm.imports.size then none
   else (wasm.functions[index - wasm.imports.size]?).map (·.body)
 
-private def afterCallerAuthorization : List Instr → Option (List Instr)
-  | .call 355 :: .localGet 0 :: .call 226 :: rest => some rest
-  | _ :: tail => afterCallerAuthorization tail
-  | [] => none
+private def receiverReadback : List Instr :=
+  [.localGet 4, .memory (.load .i64 8 false 3 32), .localTee 3,
+    .const (.i64 2), .numeric (.rel .i64 .eq), .brIf 0,
+    .localGet 4, .memory (.load .i64 8 false 3 40), .localSet 9]
 
-private def borrowSite (wasm : Module) : Option (List Instr) := do
+private def borrowReceiverPrefix : List Instr :=
+  [.localGet 5, .localGet 3, .call 359] ++ receiverReadback ++ [.call 355, .localGet 0, .call 226]
+
+private def borrowActionBlock (wasm : Module) : Option (List Instr) := do
   let body ← bodyAt wasm 358
   match body.drop 5 with
-  | .block none code :: _ => afterCallerAuthorization code
+  | .block none code :: _ => some code
   | _ => none
+
+private def borrowReceiverIndex (block : List Instr) : Option Nat :=
+  (List.range block.length).find? fun index =>
+    LendingSupply.ReceiptSubtraction.checksPrefix borrowReceiverPrefix (block.drop index)
+
+/-- The released Borrow block supplies both the return point after f359 and
+its continuation after the pause and caller authorization calls. -/
+def borrowReceiverMatch (wasm : Module) : Option (List Instr × List Instr) := do
+  let block ← borrowActionBlock wasm
+  let index ← borrowReceiverIndex block
+  let suffix := block.drop index
+  return (suffix.drop 3, suffix.drop borrowReceiverPrefix.length)
+
+private def borrowSite (wasm : Module) : Option (List Instr) :=
+  (borrowReceiverMatch wasm).map Prod.snd
+
+private theorem receiver_match_shape {wasm : Module} {readback rest : List Instr}
+    (located : borrowReceiverMatch wasm = some (readback, rest)) :
+    readback = receiverReadback ++ [.call 355, .localGet 0, .call 226] ++ rest := by
+  unfold borrowReceiverMatch at located
+  cases foundBlock : borrowActionBlock wasm with
+  | none => simp [foundBlock] at located
+  | some block =>
+    cases foundIndex : borrowReceiverIndex block with
+    | none => simp [foundBlock, foundIndex] at located
+    | some index =>
+      have chose : (List.range block.length).find? (fun n =>
+          LendingSupply.ReceiptSubtraction.checksPrefix borrowReceiverPrefix (block.drop n)) = some index :=
+        foundIndex
+      have checked := List.find?_some
+        (p := fun n : Nat => LendingSupply.ReceiptSubtraction.checksPrefix borrowReceiverPrefix (block.drop n)) chose
+      obtain ⟨tail, matched⟩ := LendingSupply.ReceiptSubtraction.checked_has_prefix checked
+      have pair : ((block.drop index).drop 3, (block.drop index).drop borrowReceiverPrefix.length) =
+          (readback, rest) := by
+        rw [foundBlock] at located
+        change (borrowReceiverIndex block).bind _ = _ at located
+        rw [foundIndex] at located
+        exact Option.some.inj located
+      have read : (block.drop index).drop 3 =
+          receiverReadback ++ [.call 355, .localGet 0, .call 226] ++ tail := by rw [matched]; rfl
+      have tailEq : (block.drop index).drop borrowReceiverPrefix.length = tail := by simp [matched]
+      have sameRest : tail = rest := tailEq.symm.trans (congrArg Prod.snd pair)
+      calc
+        readback = (block.drop index).drop 3 := (congrArg Prod.fst pair).symm
+        _ = receiverReadback ++ [.call 355, .localGet 0, .call 226] ++ tail := read
+        _ = _ := by rw [sameRest]
 
 private def callerHelperType : FuncType := ⟨#[.i64], none⟩
 
@@ -364,6 +413,110 @@ theorem controllerBorrowEntersPauseGuard
       (atBorrowCaller state rest).frame.code 355 pauseGuardType fn defined found signature
     simpa [beforePauseGuard, pauseGuardFrame, atBorrowCaller, pauseGuardType, empty, body] using call
 
+private abbrev receiverFrame := @LendingSupply.ReceiptSubtraction.frame
+
+private theorem receiver_readback_advances
+    (wasm : Module) (guestHost : VM.Host GuestLedger.State) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (rest : List Instr)
+    (memory : MemoryState) (base : BitVec 32) (flag value receiverArg oldReceiver : GuestObjects.Word)
+    (code : state.frame.code = receiverReadback ++ [.call 355, .localGet 0, .call 226] ++ rest)
+    (emptyStack : state.frame.stack = [])
+    (baseLocal : state.frame.locals[4]? = some (.i32 base))
+    (argument : state.frame.locals[3]? = some (.i64 receiverArg))
+    (receiverLocal : state.frame.locals[9]? = some (.i64 oldReceiver))
+    (visible : state.inst.memory = some memory)
+    (flagRead : Memory.loadU 64 8 memory.bytes base 32 = .ok flag)
+    (receiverRead : Memory.loadU 64 8 memory.bytes base 40 = .ok value)
+    (accepted : flag = 0 ∨ flag = 1) :
+    let updated := { state with frame := { state.frame with
+      locals := (state.frame.locals.setIfInBounds 3 (.i64 flag)).setIfInBounds 9 (.i64 value) } }
+    VM.Advances (VM.step wasm guestHost limits) state (beforePauseGuard updated rest) := by
+  intro updated
+  let step := VM.step wasm guestHost limits
+  let locals := state.frame.locals
+  let flagged := locals.setIfInBounds 3 (SorobanLean.Wasm.Value.i64 flag)
+  let tail := (beforePauseGuard updated rest).frame.code
+  let readValue := [.memory (.load .i64 8 false 3 40), .localSet 9] ++ tail
+  let branch := [.const (.i64 2), .numeric (.rel .i64 .eq), .brIf 0, .localGet 4] ++ readValue
+  let afterLoad := .localTee 3 :: branch
+  let loadFlag := .memory (.load .i64 8 false 3 32) :: afterLoad
+  have pushFlagPtr : step (receiverFrame state locals (.localGet 4 :: loadFlag)) =
+      .next (receiverFrame state locals loadFlag [.i32 base]) := by
+    have gets := VM.local_get_step wasm guestHost limits (receiverFrame state locals []) loadFlag 4
+    simpa only [step, receiverFrame, LendingSupply.ReceiptSubtraction.frame, locals, baseLocal] using gets
+  have readFlag := LendingSupply.ReceiptSubtraction.step_load_i64 wasm guestHost limits
+    (receiverFrame state locals []) memory base 32 flag [] afterLoad visible flagRead
+  have saveFlag : step (receiverFrame state locals afterLoad [.i64 flag]) =
+      .next (receiverFrame state flagged branch [.i64 flag]) := by
+    have stores := VM.local_write_step wasm guestHost limits
+      (receiverFrame state locals [] [.i64 flag]) branch 3 true
+    simpa [step, receiverFrame, LendingSupply.ReceiptSubtraction.frame, locals, flagged, afterLoad, argument,
+      SorobanLean.Wasm.Value.type] using stores
+  have result : Integer.evalRel .eq flag 2 = 0 := by rcases accepted with rfl | rfl <;> rfl
+  have skipBranch : VM.Advances step (receiverFrame state flagged branch [.i64 flag])
+      (receiverFrame state flagged (.localGet 4 :: readValue)) := by
+    have comparison : step (receiverFrame state flagged (branch.drop 1) [.i64 2, .i64 flag]) =
+        .next (receiverFrame state flagged (branch.drop 2) [.i32 0]) := by
+      rw [← result]
+      rfl
+    exact .next rfl (.next comparison (.next rfl .refl))
+  have newBase : flagged[4]? = some (.i32 base) := by
+    simpa only [flagged, locals, Array.getElem?_setIfInBounds_ne (by decide : 3 ≠ 4)] using baseLocal
+  have newReceiver : flagged[9]? = some (.i64 oldReceiver) := by
+    simpa only [flagged, locals, Array.getElem?_setIfInBounds_ne (by decide : 3 ≠ 9)] using receiverLocal
+  have pushValuePtr : step (receiverFrame state flagged (.localGet 4 :: readValue)) =
+      .next (receiverFrame state flagged readValue [.i32 base]) := by
+    have gets := VM.local_get_step wasm guestHost limits (receiverFrame state flagged []) readValue 4
+    simpa only [step, receiverFrame, LendingSupply.ReceiptSubtraction.frame, newBase] using gets
+  have readValueStep := LendingSupply.ReceiptSubtraction.step_load_i64 wasm guestHost limits
+    (receiverFrame state flagged []) memory base 40 value [] (.localSet 9 :: tail) visible receiverRead
+  have saveValue : step (receiverFrame state flagged (.localSet 9 :: tail) [.i64 value]) =
+      .next (beforePauseGuard updated rest) := by
+    have writes := VM.local_write_step wasm guestHost limits
+      (receiverFrame state flagged [] [.i64 value]) tail 9 false
+    simpa [step, receiverFrame, LendingSupply.ReceiptSubtraction.frame, newReceiver, updated, flagged,
+      locals, tail, beforePauseGuard, atBorrowCaller, emptyStack, SorobanLean.Wasm.Value.type] using writes
+  have start : receiverFrame state locals (.localGet 4 :: loadFlag) = state := by
+    have normalized : .localGet 4 :: loadFlag = state.frame.code := code.symm
+    simp only [receiverFrame, LendingSupply.ReceiptSubtraction.frame, locals, normalized, ← emptyStack]
+  rw [← start]
+  exact .next pushFlagPtr (.next readFlag (.next saveFlag
+    (skipBranch.trans (.next pushValuePtr (.next readValueStep (.next saveValue .refl))))))
+
+/-- From f359's accepted optional-receiver record, released Borrow stores the
+flag and payload in the exact locals and calls the checked pause helper. The
+same continuation leads into linked caller authorization after f355 returns. -/
+theorem controllerBorrowAcceptedReceiverEntersPauseGuard
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (authChecked : controllerBorrowAuthorizationChecked controller.core = true)
+    (guardChecked : controllerBorrowPauseGuardChecked controller.core = true)
+    (guestHost : VM.Host GuestLedger.State) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (rest : List Instr)
+    (memory : MemoryState) (base : BitVec 32) (flag value receiverArg oldReceiver : GuestObjects.Word)
+    (located : borrowReceiverMatch controller.core = some (state.frame.code, rest))
+    (emptyStack : state.frame.stack = [])
+    (baseLocal : state.frame.locals[4]? = some (.i32 base))
+    (argument : state.frame.locals[3]? = some (.i64 receiverArg))
+    (receiverLocal : state.frame.locals[9]? = some (.i64 oldReceiver))
+    (visible : state.inst.memory = some memory)
+    (flagRead : Memory.loadU 64 8 memory.bytes base 32 = .ok flag)
+    (receiverRead : Memory.loadU 64 8 memory.bytes base 40 = .ok value)
+    (accepted : flag = 0 ∨ flag = 1) :
+    let updated := { state with frame := { state.frame with
+      locals := (state.frame.locals.setIfInBounds 3 (.i64 flag)).setIfInBounds 9 (.i64 value) } }
+    VM.Advances (VM.step controller.core guestHost limits) state
+      (pauseGuardFrame updated rest pauseGuardBody) := by
+  intro updated
+  have continuation : borrowSite controller.core = some rest := by simp [borrowSite, located]
+  have acceptedRecord := receiver_readback_advances controller.core guestHost limits state rest memory
+    base flag value receiverArg oldReceiver (receiver_match_shape located) emptyStack baseLocal
+    argument receiverLocal visible flagRead receiverRead accepted
+  obtain ⟨returned, actual, enters⟩ := controllerBorrowEntersPauseGuard controller authChecked guardChecked
+    guestHost limits updated
+  have same := Option.some.inj (actual.symm.trans continuation)
+  subst returned
+  exact acceptedRecord.trans (.next enters .refl)
+
 private theorem pause_guard_returns
     (wasm : Module) (guestHost : VM.Host GuestLedger.State) (limits : VM.LimitsConfig)
     (state : VM.State GuestLedger.State) (rest : List Instr) :
@@ -442,6 +595,7 @@ theorem controllerBorrowPausedRejectsBeforeAuthorization
 
 end LendingBorrow
 
+#audit_soroban_theorem LendingBorrow.controllerBorrowAcceptedReceiverEntersPauseGuard
 #audit_soroban_theorem LendingBorrow.controllerBorrowEntersPauseGuard
 #audit_soroban_theorem LendingBorrow.controllerBorrowUnpausedReachesAuthorization
 #audit_soroban_theorem LendingBorrow.controllerBorrowPausedRejectsBeforeAuthorization
@@ -459,4 +613,4 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Controller borrow authorization differs from the checked release shape")
   unless LendingBorrow.controllerBorrowPauseGuardChecked controller.core do
     throw (IO.userError "Controller borrow pause guard differs from the checked release shape")
-  IO.println "Controller borrow pause guard and caller authorization match."
+  IO.println "Controller borrow receiver continuation, pause guard and caller authorization match."

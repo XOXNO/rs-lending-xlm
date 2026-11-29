@@ -1,7 +1,7 @@
 import PoolAeneas.Proofs.Legs2
 
 open Aeneas Aeneas.Std Result
-open FixedPoint.Spec
+open FixedPoint.Spec FixedPoint.HalfUpSpec
 open pool_aeneas
 
 namespace PoolAeneas.Proofs
@@ -22,6 +22,17 @@ def StrategySwapBalances.Admitted (balances : StrategySwapBalances) (funding : I
   balances.inputAfterRouter ≤ balances.inputBefore ∧
   balances.inputBefore - balances.inputAfterRouter ≤ funding ∧
   balances.outputBefore < balances.outputAtCheck
+
+private theorem StrategySwapBalances.Admitted.conservation {balances : StrategySwapBalances}
+    {funding : Int} (admitted : balances.Admitted funding) :
+    let spent := balances.inputBefore - balances.inputAfterRouter
+    let refund := funding - spent
+    let received := balances.outputAtCheck - balances.outputBefore
+    0 ≤ spent ∧ 0 ≤ refund ∧ 0 < received ∧ spent + refund = funding ∧
+      balances.inputAfterRouter - refund = balances.inputBefore - funding := by
+  obtain ⟨_, inputDecreased, withinFunding, outputIncreased⟩ := admitted
+  dsimp only
+  exact ⟨by omega, by omega, by omega, by omega, by omega⟩
 
 /-- A successful extracted Pool strategy leg and an admitted measured swap
 settle the original gross amount as fee, spend, and refund. The Pool cash
@@ -51,11 +62,9 @@ theorem funded_strategy_swap_conserves_input
       balances.inputBefore - outcome.mutation.amount_received.val := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, funded, _, _, _, _, _, cash, _⟩ :=
     strategy_accounting_spec env action charge cache synced invariant params scaledFits outcome accounted
-  obtain ⟨_, inputDecreased, withinFunding, outputIncreased⟩ := admitted
-  dsimp only
-  refine ⟨by omega, by omega, by omega, ?_, ?_, by omega⟩
-  · omega
-  · omega
+  obtain ⟨spent, refund, output, sum, reserve⟩ := admitted.conservation
+  dsimp only at spent refund output sum reserve ⊢
+  exact ⟨spent, refund, output, by omega, by omega, reserve⟩
 
 /-- On the distinct-token `swap_debt` path, the swap's measured output funds
 the old market's repayment. The exact-transfer premise is for token paths
@@ -109,5 +118,75 @@ theorem swap_debt_accounting_conserves_both_assets
   obtain ⟨allKept, burned⟩ := partialRepay (by omega)
   have kept := congrArg (fun n : Std.I128 => n.val) allKept
   exact ⟨by omega, by rwa [receivedInFull] at burned⟩
+
+/-- For the distinct-token collateral swap, a normal Pool withdrawal funds
+the router spend and caller refund. When the destination Pool receives the
+measured output in full, its cash increases by that amount and the position
+gains positive, floor-rounded supply shares. The balance premises require
+the Controller to receive the withdrawal's net transfer in full and supply
+the entire output. The compiled transfers and final risk checks are
+separate obligations. -/
+theorem swap_collateral_accounting_conserves_both_assets
+    (env : Env) (withdrawal : types.pool.PoolWithdrawEntry) (supply : types.pool.PoolSupplyEntry)
+    (oldMarket newMarket : market_cache.Cache)
+    (syncedOld : ops.synced_market env withdrawal.action.hub_asset = ok oldMarket)
+    (syncedNew : ops.synced_market env supply.action.hub_asset = ok newMarket)
+    (oldInv : PoolInv oldMarket) (newInv : PoolInv newMarket)
+    (oldDecimals : oldMarket.params.asset_decimals.val ≤ 18)
+    (newDecimals : newMarket.params.asset_decimals.val ≤ 18)
+    (oldFits : ∃ q : Int,
+      IsHalfUp (withdrawal.action.position.scaled_amount.val * oldMarket.supply_index.val) (10^27) q ∧
+      q < 2^127)
+    (withdrawn : ops.withdraw.WithdrawOutcome)
+    (supplied : types.pool.PoolPositionMutation × types.pool.MarketStateSnapshot)
+    (withdrawalOK : ops.withdraw.accounting env false withdrawal = ok withdrawn)
+    (supplyOK : ops.supply.apply env supply = ok supplied)
+    (balances : StrategySwapBalances) (admitted : balances.Admitted withdrawn.net_transfer.val)
+    (receivedInFull : supply.action.amount.val = balances.outputAtCheck - balances.outputBefore) :
+    let spent := balances.inputBefore - balances.inputAfterRouter
+    let refund := withdrawn.net_transfer.val - spent
+    let output := balances.outputAtCheck - balances.outputBefore
+    0 ≤ spent ∧ 0 ≤ refund ∧ 0 < output ∧
+    spent + refund = withdrawn.mutation.actual_amount.val ∧
+    withdrawn.cache.cash.val + spent + refund = oldMarket.cash.val ∧
+    balances.inputAfterRouter - refund = balances.inputBefore - withdrawn.net_transfer.val ∧
+    (∀ indexed rounded floor : Int,
+      IsHalfUp (withdrawal.action.position.scaled_amount.val * oldMarket.supply_index.val)
+        (10^27) indexed →
+      IsHalfUp indexed (10^(27 - oldMarket.params.asset_decimals.val)) rounded →
+      IsFloor (withdrawal.action.position.scaled_amount.val * oldMarket.supply_index.val)
+        (10^27 * 10^(27 - oldMarket.params.asset_decimals.val)) floor →
+      rounded ≤ withdrawal.action.amount.val →
+      withdrawn.mutation.position.scaled_amount.val = 0 ∧ spent + refund = floor) ∧
+    ∃ minted : Int, ∃ next : market_cache.Cache,
+      IsFloor (output * 10^(27 - newMarket.params.asset_decimals.val) * 10^27)
+        newMarket.supply_index.val minted ∧
+      0 < minted ∧ supplied.1.position.scaled_amount.val = supply.action.position.scaled_amount.val + minted ∧
+      supplied.1.actual_amount.val = output ∧ supplied.2 = snapOf next ∧
+      next.supplied.val = newMarket.supplied.val + minted ∧
+      next.cash.val = newMarket.cash.val + output ∧ PoolInv withdrawn.cache ∧ PoolInv next := by
+  obtain ⟨spent, refund, output, sum, reserve⟩ := admitted.conservation
+  obtain ⟨_, _, _, _, _, _, _, withdrawalCases, _, _, _, net, _, _, _, _, _, _, oldInvAfter, _, _, oldCash, _⟩ :=
+    withdraw_accounting_spec env false withdrawal oldMarket syncedOld oldInv oldDecimals
+      oldFits withdrawn withdrawalOK
+  obtain ⟨_, _, minted, next, floor, _, positiveShares, _, newPosition, deposited, _, _, snapshot,
+    newInvAfter, suppliedShares, newCash, _, _⟩ :=
+    supply_apply_spec env supply newMarket syncedNew newInv newDecimals supplied supplyOK
+  have netEqualsGross := net (by simp)
+  have amount := congrArg (fun n : Std.I128 => n.val) deposited
+  dsimp only at spent refund output sum reserve ⊢
+  have inputGross : balances.inputBefore - balances.inputAfterRouter +
+      (withdrawn.net_transfer.val - (balances.inputBefore - balances.inputAfterRouter)) =
+      withdrawn.mutation.actual_amount.val := sum.trans netEqualsGross
+  have fullClose := fun indexed rounded floor hi hr hf enough =>
+    (withdrawalCases indexed rounded floor hi hr hf).2.1 enough
+  rw [receivedInFull] at floor
+  refine ⟨spent, refund, output, inputGross, by omega, reserve, ?_,
+    minted, next, floor, positiveShares (by omega), newPosition, by omega, snapshot,
+    suppliedShares, by omega, oldInvAfter, newInvAfter⟩
+  intro indexed rounded payout indexedRound amountRound payoutRound sufficient
+  obtain ⟨cleared, paid⟩ :=
+    fullClose indexed rounded payout indexedRound amountRound payoutRound sufficient
+  exact ⟨cleared, inputGross.trans paid⟩
 
 end PoolAeneas.Proofs
