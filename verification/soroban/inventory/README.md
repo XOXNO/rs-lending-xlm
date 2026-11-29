@@ -56,6 +56,30 @@ build](../../aeneas/README.md) for the extracted contracts and arithmetic.
 Each operation guide lists its remaining export-to-commit obligations.
 
 
+## Funds scope
+
+The [funds scope](funds-scope.json) records 33 financial endpoints across the
+Controller and Pool. `create_liquidity_pool` establishes market accounting,
+and `upgrade_liquidity_pool_params` accrues current claims before replacing
+the rate model. Both belong in the financial scope. The inventory also lists
+authority, lifecycle, configuration, and input dependencies, and identifies
+view exports that need a storage or TTL frame proof.
+
+```sh
+python3 verification/soroban/inventory/funds_scope.py /path/to/v2.1.0
+```
+
+Add `--json` for each export, recorded branch and linked evidence entry.
+The reporter checks scope against all pinned Wasm exports and reconciles the
+branch inventory and evidence registrations. The release gate audits the
+theorem types, axioms and enforcing replays. Full funds assurance also requires
+branch exhaustiveness, checked invariant preservation, reviewed external
+boundaries, and metered Protocol 28 correspondence.
+
+At proof commit `9524b980`, the financial scope had five audited branch
+theorems out of 494 recorded branches. Complete endpoint and production
+correspondence proofs remain open. The wider gate still covers all 128 exports.
+
 ## Whole-endpoint gate
 
 `run.sh --release-gate` runs the existing linked checks and replays before

@@ -70,6 +70,16 @@ own lending policy. Soroban Lean owns reusable Host, VM and SDK semantics.
    Bind the native budgets, request decoding, and committed effects to the
    modeled invocation before making a production claim.
 
+The [funds scope](inventory/funds-scope.json) tracks the Controller and Pool
+financial transitions and their dependency obligations. The first vertical
+slice is Supply, from request and authorization through payment aggregation,
+measured token receipt, Pool shares and cash, Controller account and spoke
+reconciliation, and outer commit. Its late rejection must establish rollback
+after a successful earlier effect. Pool proofs state the raw owner-authorized
+ABI and compose with Controller prefunding to establish custody. The custody
+relation accounts for all markets that share a token and for unallocated
+balances. Position authority follows actual NFT ownership and active delegation.
+
 The candidate gate is rerunnable from [run.sh](run.sh). The evidence inventory
 records the claim and boundary of each proof and replay. The
 [decision log](assurance-decisions.tsv) records the order and outcomes.
