@@ -516,6 +516,55 @@ theorem loaded_withdraw_prepared_pool_rejects
   obtain ⟨steps, composed⟩ := entered.thenTerminates terminal
   exact ⟨rest, steps, _, copyPath, composed, rfl, rfl⟩
 
+private def copiedPoolState (state : VM.State GuestLedger.State) (tail : List Instr)
+    (written : MemoryState) : VM.State GuestLedger.State :=
+  { state with
+    inst := { state.inst with memory := some written }
+    frame := { state.frame with
+      code := tail
+      locals := state.frame.locals.setIfInBounds 2 (.i32 24) } }
+
+private theorem copied_frame_matches_continuation
+    (wasm : Module) (state : VM.State GuestLedger.State) (rest : List Instr)
+    (copyPath : withdrawAfterCopy wasm = some state.frame.code)
+    (preparedPath : withdrawAfterCopy wasm = some (withdrawPreparedCode rest))
+    (emptyStack : state.frame.stack = []) :
+    frame state state.frame.locals (withdrawPreparedCode rest) = state := by
+  have sameCode := Option.some.inj (preparedPath.symm.trans copyPath)
+  simp only [frame, sameCode, ← emptyStack]
+
+private theorem loaded_withdraw_prepares_copied_pool
+    {bytes poolBytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (poolCode : Contract.Loaded poolBytes 28)
+    (copyChecked : controllerWithdrawScratchCopyChecked controller.core = true)
+    (ctx : GuestLedger.Context) (fuel depth : Nat) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (input : WithdrawWireArguments state)
+    (memory : MemoryState)
+    (located : withdrawCopySegment controller.core = some state.frame.code)
+    (emptyStack : state.frame.stack = [])
+    (cursor : state.frame.locals[2]? = some (.i32 0))
+    (visible : state.inst.memory = some memory)
+    (bounds : input.base.toNat + 48 ≤ memory.bytes.size) (range : input.base.toNat + 48 < 2^32)
+    (source : GuestValueMemory.readWords (some memory) input.base.toNat 3 =
+      .ok [input.recipientWire, SorobanLean.Host.Value.fromBool false, input.entriesWire]) :
+    ∃ (tail : List Instr) (written : MemoryState) (prepared : PreparedWithdraw (copiedPoolState state tail written)),
+      withdrawAfterCopy controller.core = some tail ∧
+      prepared.request = input.request ∧ prepared.argumentState = input.argumentState ∧
+      GuestValueMemory.readWords (some written) (input.base + 24).toNat 3 =
+        .ok [input.recipientWire, SorobanLean.Host.Value.fromBool false, input.entriesWire] ∧
+      VM.Advances (VM.step controller.core (withdrawHost controller poolCode ctx fuel depth) limits)
+        state (copiedPoolState state tail written) := by
+  obtain ⟨tail, written, afterCopy, words, copied⟩ :=
+    loaded_withdraw_copies_scratch controller copyChecked
+      (withdrawHost controller poolCode ctx fuel depth) limits state memory input.base
+      input.recipientWire input.entriesWire located emptyStack cursor input.baseLocal visible bounds range source
+  let prepared : PreparedWithdraw (copiedPoolState state tail written) := {
+    toWithdrawWireArguments := input.inState
+      ((Array.getElem?_setIfInBounds_ne (by decide : 2 ≠ 4)).trans input.baseLocal)
+      ((Array.getElem?_setIfInBounds_ne (by decide : 2 ≠ 0)).trans input.targetLocal) rfl
+    stored := words }
+  exact ⟨tail, written, prepared, afterCopy, rfl, rfl, words, copied⟩
+
 /-- The checked copy loop feeds the same Controller call and continuation.
 The source buffer and the linked child's result still come from adjacent proofs. -/
 theorem loaded_withdraw_copy_pool_returns
@@ -552,30 +601,58 @@ theorem loaded_withdraw_copy_pool_returns
             locals := state.frame.locals.setIfInBounds 2 (.i32 24)
             code := rest
             stack := [.i64 resultWire] } } := by
-  let guestHost := withdrawHost controller poolCode ctx fuel depth
-  obtain ⟨tail, written, afterCopy, words, copied⟩ :=
-    loaded_withdraw_copies_scratch controller copyChecked guestHost limits state memory input.base
-      input.recipientWire input.entriesWire located emptyStack cursor input.baseLocal visible bounds range source
-  let copiedState : VM.State GuestLedger.State := {
-    state with
-    inst := { state.inst with memory := some written }
-    frame := { state.frame with
-      code := tail
-      locals := state.frame.locals.setIfInBounds 2 (.i32 24) } }
-  let prepared : PreparedWithdraw copiedState := {
-    toWithdrawWireArguments := input.inState
-      ((Array.getElem?_setIfInBounds_ne (by decide : 2 ≠ 4)).trans input.baseLocal)
-      ((Array.getElem?_setIfInBounds_ne (by decide : 2 ≠ 0)).trans input.targetLocal) rfl
-    stored := words }
-  obtain ⟨rest, preparedCode, ran⟩ :=
+  obtain ⟨tail, written, prepared, copyPath, request, argumentState, _, copied⟩ :=
+    loaded_withdraw_prepares_copied_pool controller poolCode copyChecked ctx fuel depth limits
+      state input memory located emptyStack cursor visible bounds range source
+  rw [← request, ← argumentState] at returned
+  rw [← argumentState] at encoded
+  obtain ⟨rest, preparedPath, resumed⟩ :=
     loaded_withdraw_prepared_pool_returns controller poolCode checked framesChecked ctx fuel depth limits
-      localRoom copiedState prepared mutations after resultWire objects returned encoded
-  have code := Option.some.inj (afterCopy.symm.trans preparedCode)
-  rw [← code] at ran
-  have sameFrame : frame copiedState copiedState.frame.locals tail = copiedState := by
-    simp [frame, copiedState, emptyStack]
-  rw [sameFrame] at ran
-  exact ⟨rest, written, preparedCode, copied.trans ran⟩
+      localRoom (copiedPoolState state tail written) prepared mutations after resultWire objects returned encoded
+  rw [copied_frame_matches_continuation controller.core (copiedPoolState state tail written)
+    rest copyPath preparedPath emptyStack] at resumed
+  exact ⟨rest, written, preparedPath, copied.trans resumed⟩
+
+private theorem loaded_withdraw_prepares_scratch_pool
+    {bytes poolBytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (poolCode : Contract.Loaded poolBytes 28)
+    (sourceChecked : controllerWithdrawScratchSourceChecked controller.core = true)
+    (initChecked : controllerWithdrawScratchInitChecked controller.core = true)
+    (copyChecked : controllerWithdrawScratchCopyChecked controller.core = true)
+    (ctx : GuestLedger.Context) (fuel depth : Nat) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (input : WithdrawWireArguments state)
+    (memory : MemoryState)
+    (located : withdrawScratchSourceSegment controller.core = some state.frame.code)
+    (locals : state.frame.locals = scratchSourceLocals input.base
+      (GuestObjects.reference input.poolIndex 77) input.recipientWire input.entriesWire)
+    (emptyStack : state.frame.stack = []) (visible : state.inst.memory = some memory)
+    (bounds : input.base.toNat + 48 ≤ memory.bytes.size) (range : input.base.toNat + 48 < 2^32) :
+    ∃ copyTail outerTail tail written,
+      let inner := LendingSupply.ThreeWordCopy.innerCopyEntry state 2 4 (some .i64) copyTail outerTail written
+      let copied := copiedPoolState inner tail written
+      ∃ prepared : PreparedWithdraw copied,
+        withdrawAfterCopy controller.core = some tail ∧
+        prepared.request = input.request ∧ prepared.argumentState = input.argumentState ∧
+        GuestValueMemory.readWords (some written) (input.base + 24).toNat 3 =
+          .ok [input.recipientWire, SorobanLean.Host.Value.fromBool false, input.entriesWire] ∧
+        VM.Advances (VM.step controller.core (withdrawHost controller poolCode ctx fuel depth) limits) state copied := by
+  obtain ⟨copyTail, outerTail, initialized, copyLocated, sameSize, source, initializedTrace⟩ :=
+    loaded_withdraw_initializes_scratch controller sourceChecked initChecked
+      (withdrawHost controller poolCode ctx fuel depth) limits state memory input.base
+      (GuestObjects.reference input.poolIndex 77) input.recipientWire input.entriesWire
+      located locals emptyStack visible bounds range
+  let inner := LendingSupply.ThreeWordCopy.innerCopyEntry state 2 4 (some .i64) copyTail outerTail initialized
+  let innerInput : WithdrawWireArguments inner := input.inState input.baseLocal input.targetLocal rfl
+  have cursor : inner.frame.locals[2]? = some (.i32 0) := by
+    change state.frame.locals[2]? = _
+    rw [locals]
+    rfl
+  obtain ⟨tail, written, prepared, copyPath, request, argumentState, words, copied⟩ :=
+    loaded_withdraw_prepares_copied_pool controller poolCode copyChecked ctx fuel depth limits
+      inner innerInput initialized copyLocated emptyStack cursor rfl
+      (by change input.base.toNat + 48 ≤ initialized.bytes.size; rwa [sameSize]) range source
+  exact ⟨copyTail, outerTail, tail, written, prepared, copyPath, request, argumentState, words,
+    initializedTrace.trans copied⟩
 
 /-- From the released helper's source stores, one VM trace initializes and
 copies the scratch words, constructs the Pool arguments, then resumes the same
@@ -614,23 +691,64 @@ theorem loaded_withdraw_scratch_pool_returns
             locals := state.frame.locals.setIfInBounds 2 (.i32 24)
             code := rest
             stack := [.i64 resultWire] } } := by
-  obtain ⟨copyTail, outerTail, initialized, copyLocated, sameSize, source, prepared⟩ :=
-    loaded_withdraw_initializes_scratch controller sourceChecked initChecked
-      (withdrawHost controller poolCode ctx fuel depth) limits state memory input.base
-      (GuestObjects.reference input.poolIndex 77) input.recipientWire input.entriesWire
-      located locals emptyStack visible bounds range
-  let inner := LendingSupply.ThreeWordCopy.innerCopyEntry state 2 4 (some .i64) copyTail outerTail initialized
-  let innerInput : WithdrawWireArguments inner := input.inState input.baseLocal input.targetLocal rfl
-  have cursor : inner.frame.locals[2]? = some (.i32 0) := by
-    change state.frame.locals[2]? = _
-    rw [locals]
-    rfl
-  obtain ⟨rest, written, restLocated, resumed⟩ :=
-    loaded_withdraw_copy_pool_returns controller poolCode checked framesChecked copyChecked
-      ctx fuel depth limits localRoom inner innerInput initialized copyLocated emptyStack cursor rfl
-      (by change input.base.toNat + 48 ≤ initialized.bytes.size; rwa [sameSize]) range source
-      mutations after resultWire objects returned encoded
-  exact ⟨copyTail, outerTail, rest, written, restLocated, prepared.trans resumed⟩
+  obtain ⟨copyTail, outerTail, tail, written, prepared, copyPath, request, argumentState, _, copied⟩ :=
+    loaded_withdraw_prepares_scratch_pool controller poolCode sourceChecked initChecked copyChecked
+      ctx fuel depth limits state input memory located locals emptyStack visible bounds range
+  rw [← request, ← argumentState] at returned
+  rw [← argumentState] at encoded
+  obtain ⟨rest, preparedPath, resumed⟩ :=
+    loaded_withdraw_prepared_pool_returns controller poolCode checked framesChecked ctx fuel depth limits
+      localRoom _ prepared mutations after resultWire objects returned encoded
+  let inner := LendingSupply.ThreeWordCopy.innerCopyEntry state 2 4 (some .i64) copyTail outerTail written
+  rw [copied_frame_matches_continuation controller.core (copiedPoolState inner tail written)
+    rest copyPath preparedPath emptyStack] at resumed
+  exact ⟨copyTail, outerTail, rest, written, preparedPath, copied.trans resumed⟩
+
+/-- From the same checked source stores, a linked Pool rejection traps the
+Controller with the exact child-call rollback state. The caller's guest
+memory retains the prepared buffer. The enclosing invocation's ledger
+rollback is a separate transaction-boundary property. -/
+theorem loaded_withdraw_scratch_pool_rejects
+    {bytes poolBytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (poolCode : Contract.Loaded poolBytes 28)
+    (checked : controllerWithdrawDispatchChecked controller.core = true)
+    (framesChecked : controllerWithdrawFramesChecked controller.core = true)
+    (sourceChecked : controllerWithdrawScratchSourceChecked controller.core = true)
+    (initChecked : controllerWithdrawScratchInitChecked controller.core = true)
+    (copyChecked : controllerWithdrawScratchCopyChecked controller.core = true)
+    (ctx : GuestLedger.Context) (fuel depth : Nat) (limits : VM.LimitsConfig)
+    (localRoom : 3 ≤ limits.locals)
+    (state : VM.State GuestLedger.State) (input : WithdrawWireArguments state)
+    (memory : MemoryState)
+    (located : withdrawScratchSourceSegment controller.core = some state.frame.code)
+    (locals : state.frame.locals = scratchSourceLocals input.base
+      (GuestObjects.reference input.poolIndex 77) input.recipientWire input.entriesWire)
+    (emptyStack : state.frame.stack = []) (visible : state.inst.memory = some memory)
+    (bounds : input.base.toNat + 48 ≤ memory.bytes.size) (range : input.base.toNat + 48 < 2^32)
+    (trap : Trap) (rolledBack : GuestLedger.State)
+    (rejected : LinkedLedger.runChild [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
+      input.request input.argumentState = (.error trap, rolledBack)) :
+    ∃ rest written steps terminal,
+      withdrawAfterCopy controller.core = some (withdrawPreparedCode rest) ∧
+      VM.Terminates (VM.step controller.core (withdrawHost controller poolCode ctx fuel depth) limits)
+        state steps (.error trap) terminal ∧
+      terminal.host = rolledBack ∧ terminal.inst = { state.inst with memory := some written } ∧
+      GuestValueMemory.readWords terminal.inst.memory (input.base + 24).toNat 3 =
+        .ok [input.recipientWire, SorobanLean.Host.Value.fromBool false, input.entriesWire] := by
+  obtain ⟨copyTail, outerTail, tail, written, prepared, copyPath, request, argumentState, words, copied⟩ :=
+    loaded_withdraw_prepares_scratch_pool controller poolCode sourceChecked initChecked copyChecked
+      ctx fuel depth limits state input memory located locals emptyStack visible bounds range
+  rw [← request, ← argumentState] at rejected
+  obtain ⟨rest, _, terminal, preparedPath, trapped, exactHost, exactInst⟩ :=
+    loaded_withdraw_prepared_pool_rejects controller poolCode checked framesChecked ctx fuel depth limits
+      localRoom _ prepared trap rolledBack rejected
+  let inner := LendingSupply.ThreeWordCopy.innerCopyEntry state 2 4 (some .i64) copyTail outerTail written
+  rw [copied_frame_matches_continuation controller.core (copiedPoolState inner tail written)
+    rest copyPath preparedPath emptyStack] at trapped
+  obtain ⟨steps, composed⟩ := copied.thenTerminates trapped
+  refine ⟨rest, written, steps, terminal, preparedPath, composed, exactHost, exactInst, ?_⟩
+  rw [exactInst]
+  exact words
 
 def checkPoolDispatchFiles (controllerPath poolPath : System.FilePath) : IO Unit := do
   let controllerBytes ← IO.FS.readBinFile controllerPath
@@ -652,3 +770,4 @@ end LendingWithdraw
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_prepared_pool_rejects
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_copy_pool_returns
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_scratch_pool_returns
+#audit_soroban_theorem LendingWithdraw.loaded_withdraw_scratch_pool_rejects

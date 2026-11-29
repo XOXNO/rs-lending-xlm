@@ -66,9 +66,12 @@ those operations to the linked call in one VM trace. The compiled vector
 helper builds the request and the call wrapper dispatches it to the linked
 Pool. Given a successful child result and encoding, the compiled tag check
 passes and the same Controller frame resumes with the mutation vector and
-child effects. A separate proof starts from the prepared argument buffer
-and shows that a child trap carries the child rollback state and preserves
-guest memory. The
+child effects. `loaded_withdraw_scratch_pool_rejects` uses the same trace
+through request preparation and the linked call. A child error traps the
+Controller with the exact error and rollback state returned by Soroban
+Lean's child frame. The Controller retains the three prepared words in
+guest memory at the trap. The enclosing invocation's transaction rollback
+is a separate boundary. The
 [release checker](../README.md#run-the-release-checks) checks both proof modules
 against the same pinned artifacts.
 
