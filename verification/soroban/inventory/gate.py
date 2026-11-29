@@ -105,10 +105,12 @@ def validate_source(ref, label):
     require(line <= len(lines), f"{label}: source line exceeds locked file {path}")
 
 
-def branch_ids(contract, expected_exports, reviewed_digest):
+def branch_ids(contract, expected_exports, reviewed_digest, reviewed_exports=None):
+    reviewed_exports = reviewed_exports or {}
     path = HERE.parent / BRANCH_FILES[contract] / "branches.json"
     if not path.is_file():
-        require(reviewed_digest is None, f"{contract}: reviewed branch inventory is missing")
+        require(reviewed_digest is None and not reviewed_exports,
+                f"{contract}: reviewed branch inventory is missing")
         return {}
 
     pins = RELEASES[BASELINE]
@@ -120,11 +122,15 @@ def branch_ids(contract, expected_exports, reviewed_digest):
         require(sha256(path.read_bytes()) == reviewed_digest, f"{contract}: stale branch review")
     exports = inventory["exports"]
     require(exports.keys() <= expected_exports, f"{contract}: unknown branch inventory export")
+    require(reviewed_exports.keys() <= exports.keys(), f"{contract}: missing reviewed export branches")
     if reviewed_digest is not None:
         require(exports.keys() == expected_exports, f"{contract}: incomplete reviewed export inventory")
     obligations = {}
     for export, branches in exports.items():
         require(isinstance(branches, list) and branches, f"{contract}.{export}: empty branch inventory")
+        if export in reviewed_exports:
+            require(sha256(canonical_json(branches).encode()) == reviewed_exports[export],
+                    f"{contract}.{export}: stale export branch review")
         for branch in branches:
             branch_id = branch["id"]
             require(BRANCH_ID.fullmatch(branch_id), f"{contract}.{export}: invalid branch ID {branch_id}")
@@ -259,13 +265,25 @@ def gate(artifacts, revision, workspace, lake):
     require(reviewed.keys() <= BRANCH_FILES.keys(), "unknown reviewed branch inventory")
     require(all(isinstance(digest, str) and DIGEST.fullmatch(digest) for digest in reviewed.values()),
             "invalid branch review digest")
+    per_export = review.get("reviewed_export_sha256", {})
+    require(isinstance(per_export, dict) and per_export.keys() <= BRANCH_FILES.keys(),
+            "unknown contract in export reviews")
+    for contract, exports in per_export.items():
+        require(isinstance(exports, dict) and exports.keys() <= signatures[contract].keys(),
+                f"{contract}: unknown export review")
+        require(all(isinstance(digest, str) and DIGEST.fullmatch(digest) for digest in exports.values()),
+                f"{contract}: invalid export review digest")
+
     obligations = {}
-    pending_export_reviews = []
+    reviewed_export_keys = set()
+    pending_export_reviews = set()
     for contract in BRANCH_FILES:
-        obligations.update(branch_ids(contract, signatures[contract].keys(), reviewed.get(contract)))
-        if contract not in reviewed:
-            pending_export_reviews.extend(f"{contract}.{export}: reviewed branch inventory required"
-                                          for export in signatures[contract])
+        actual = signatures[contract].keys()
+        export_reviews = per_export.get(contract, {})
+        obligations.update(branch_ids(contract, actual, reviewed.get(contract), export_reviews))
+        approved = actual if contract in reviewed else export_reviews.keys()
+        reviewed_export_keys.update((contract, export) for export in approved)
+        pending_export_reviews.update((contract, export) for export in actual - approved)
     entries = []
     covered = set()
     declarations = set()
@@ -303,14 +321,15 @@ def gate(artifacts, revision, workspace, lake):
     for key in sorted(covered):
         print(f"{'.'.join(key)}: reviewed theorem and enforcing native replay passed.", flush=True)
     pending_branch_proofs = obligations.keys() - covered
-    for message in sorted(pending_export_reviews):
-        print(message, file=sys.stderr)
+    for key in sorted(pending_export_reviews):
+        print(f"{'.'.join(key)}: reviewed branch inventory required", file=sys.stderr)
     for key in sorted(pending_branch_proofs):
-        if key[0] in reviewed:
+        if key[:2] in reviewed_export_keys:
             print(f"{'.'.join(key)}: whole-endpoint theorem and enforcing native replay required", file=sys.stderr)
-    print(f"{len(covered)} audited branch proofs, {len(pending_branch_proofs)} recorded branches "
-          f"without full evidence, and {len(pending_export_reviews)} exports pending branch inventory review.",
-          file=sys.stderr)
+    complete_exports = reviewed_export_keys - {key[:2] for key in pending_branch_proofs}
+    print(f"{len(complete_exports)} complete exports, {len(covered)} audited branch proofs, "
+          f"{len(pending_branch_proofs)} recorded branches without full evidence, and "
+          f"{len(pending_export_reviews)} exports pending branch inventory review.", file=sys.stderr)
     return 3 if pending_export_reviews or pending_branch_proofs else 0
 
 

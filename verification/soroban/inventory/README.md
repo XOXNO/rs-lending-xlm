@@ -69,7 +69,12 @@ evidence fails the gate.
 the release. Review includes transitive guards, exact first-error precedence,
 authorization modes, and which constructor paths run at deployment. A branch
 file can record source-level work in progress before this review is complete.
-The gate checks cited source paths and line bounds in the tagged release
+Reviewers can also record an individual export in
+`reviewed_export_sha256[contract][export]` using the SHA-256 of its canonical
+branch list. The gate counts that export as complete once all of its
+branches have audited evidence. A contract-wide digest covers every export
+in its branch file. The gate checks cited source paths and line bounds in
+the tagged release
 tree. For registry dependencies it checks the cached `.crate` archive
 against the checksum in the tagged `Cargo.lock` before checking its source
 references. The locked native build populates the Cargo cache. The summary
