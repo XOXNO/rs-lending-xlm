@@ -1601,6 +1601,138 @@
           "sha256": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad"
         }
       ]
+    },
+    {
+      "contract": "position_nft",
+      "export": "total_supply",
+      "branch": "absent",
+      "branch_sha256": "ab00f27c75bed0139a1646142b91f63173ba673d92bd9f5e06607c451115816f",
+      "specification": {
+        "path": "verification/soroban/position-nft/TotalSupplyReleaseSpec.lean",
+        "sha256": "d36f25ee38b6261e50f30366f29c7369cb639fb8f83d967c3106ffac8171cba5",
+        "declaration": "LendingPositionNft.TotalSupplyReleaseSpec.absent_returns_zero"
+      },
+      "proof": {
+        "path": "verification/soroban/position-nft/TotalSupplyReleaseProof.lean",
+        "sha256": "fd76d1482683d7e20af1a4d057b1568a32035ea2be2168a48c6d66e6ac157ced",
+        "declaration": "LendingPositionNft.TotalSupplyReleaseProof.absent_returns_zero"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
+          "sha256": "5f44c54ccc0c6a95d06556e51b93140c5352cf1a7c304bf69e2fbca2b6b2edad"
+        },
+        {
+          "path": "verification/soroban/position-nft/TotalSupplyRelease.lean",
+          "sha256": "38c331855578fcdcea14e079894457780331cb4224e3ba86190847c9b8026d03"
+        }
+      ],
+      "artifact_check": {
+        "path": "verification/soroban/position-nft/TotalSupplyReleaseProbe.lean",
+        "sha256": "d1d6391cc40bb6a5c32facaf212ff3c8485bb3917e5958ca657b7a38568f9b46"
+      },
+      "native_replay": {
+        "path": "verification/soroban/position-nft/run-total-supply-native.sh",
+        "sha256": "c4c9fded94e1d7e89e536370b3c73212a6027b51b50a95e4710ae3c6002f62e3",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/position_nft_total_supply_metered.rs",
+            "sha256": "2c3a87fc38151e0241e01a0da59af36f0afd42090cecfaa639f915cf4e1d16f8"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "tests/test-harness/Cargo.toml",
+          "sha256": "6a729d6c074037287a0ed07b61ea062d26ec7e9e839acd6cd6e446324fc126f8"
+        },
+        {
+          "path": "tests/test-harness/src/test_env.rs",
+          "sha256": "04e4f5ffbe36ec29d4027a6d79a9b0f6d80d9abf523ac18dfbbb226d66c4e87f"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm/enforcing.rs",
+          "sha256": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad"
+        }
+      ]
+    },
+    {
+      "contract": "position_nft",
+      "export": "total_supply",
+      "branch": "present",
+      "branch_sha256": "6234a9040b2a82b458d8274a355e22545e20f7f1ec6a65e94a5163d87b9a55de",
+      "specification": {
+        "path": "verification/soroban/position-nft/TotalSupplyReleaseSpec.lean",
+        "sha256": "d36f25ee38b6261e50f30366f29c7369cb639fb8f83d967c3106ffac8171cba5",
+        "declaration": "LendingPositionNft.TotalSupplyReleaseSpec.present_returns_stored_supply"
+      },
+      "proof": {
+        "path": "verification/soroban/position-nft/TotalSupplyReleaseProof.lean",
+        "sha256": "fd76d1482683d7e20af1a4d057b1568a32035ea2be2168a48c6d66e6ac157ced",
+        "declaration": "LendingPositionNft.TotalSupplyReleaseProof.present_returns_stored_supply"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
+          "sha256": "5f44c54ccc0c6a95d06556e51b93140c5352cf1a7c304bf69e2fbca2b6b2edad"
+        },
+        {
+          "path": "verification/soroban/position-nft/TotalSupplyRelease.lean",
+          "sha256": "38c331855578fcdcea14e079894457780331cb4224e3ba86190847c9b8026d03"
+        }
+      ],
+      "artifact_check": {
+        "path": "verification/soroban/position-nft/TotalSupplyReleaseProbe.lean",
+        "sha256": "d1d6391cc40bb6a5c32facaf212ff3c8485bb3917e5958ca657b7a38568f9b46"
+      },
+      "native_replay": {
+        "path": "verification/soroban/position-nft/run-total-supply-native.sh",
+        "sha256": "c4c9fded94e1d7e89e536370b3c73212a6027b51b50a95e4710ae3c6002f62e3",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/position_nft_total_supply_metered.rs",
+            "sha256": "2c3a87fc38151e0241e01a0da59af36f0afd42090cecfaa639f915cf4e1d16f8"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "tests/test-harness/Cargo.toml",
+          "sha256": "6a729d6c074037287a0ed07b61ea062d26ec7e9e839acd6cd6e446324fc126f8"
+        },
+        {
+          "path": "tests/test-harness/src/test_env.rs",
+          "sha256": "04e4f5ffbe36ec29d4027a6d79a9b0f6d80d9abf523ac18dfbbb226d66c4e87f"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm/enforcing.rs",
+          "sha256": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad"
+        }
+      ]
     }
   ]
 }

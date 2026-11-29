@@ -1344,6 +1344,25 @@
     ]
   },
   {
+    "id": "nft-total-supply-public-outcomes",
+    "exports": ["position_nft.total_supply"],
+    "property": "checked_public_counter_read_and_model_fuel_rollback",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The exact linked getter constructs the TotalSupply key and returns zero for an absent slot or the exact stored U32. The reads emit no events and commit the precise executable-reference projection. Insufficient model fuel gives an exact rollback.",
+    "boundary": "The proof assumes readable direct instance and registered code entries and an absent or U32 TotalSupply slot. Other admitted executable representations, storage shapes, and quantitative production correspondence remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/position-nft/TotalSupplyRelease.lean",
+        "symbols": ["pinned_total_supply"]
+      },
+      {
+        "path": "verification/soroban/position-nft/TotalSupplyReleaseProof.lean",
+        "symbols": ["absent_returns_zero", "present_returns_stored_supply"]
+      }
+    ]
+  },
+  {
     "id": "nft-total-supply-metered-fixtures",
     "exports": ["position_nft.total_supply"],
     "property": "metered_native_success_and_projected_linked_effects",

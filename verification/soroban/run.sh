@@ -83,6 +83,7 @@ targets=(SorobanLean LendingSupply)
 if [[ $scope == all ]]; then
     cp "$verification/controller-endpoints"/{AppVersionRead.lean,AppVersionKey.lean,AppVersionEndpoint.lean,AppVersionRelease.lean,AppVersionReadCheck.lean,AppVersionReleaseProbe.lean} "$proof_workspace/"
     cp "$verification/shared/PublicExportArity.lean" "$proof_workspace/"
+    cp "$verification/position-nft"/{TotalSupplyReturn.lean,TotalSupplyReleaseProbe.lean} "$proof_workspace/"
     cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,PoolWithdrawPayout.lean,ResultGuard.lean,PoolCheck.lean} "$proof_workspace/"
     cp "$verification/liquidation"/{LiquidationEntry.lean,CreditReceiver.lean} "$proof_workspace/"
     cp "$verification/strategy"/{PoolStrategy.lean,SwapGuard.lean,SwapGuardCheck.lean} "$proof_workspace/"
@@ -95,7 +96,7 @@ if [[ $scope == all ]]; then
         "$verification/pool-endpoints"/{ReservesRead.lean,ReservesUnpack.lean,ReservesMarshal.lean,ReservesTypedUnpack.lean,CheckReservesDecode.lean} \
         "$verification/pool-endpoints"/{PoolU64Result.lean,PoolU64ResultCheck.lean} \
         "$proof_workspace/"
-    targets+=(LendingControllerViews LendingWithdraw LendingRepay LendingLiquidation LendingStrategy LendingConfig LendingPoolEndpoints)
+    targets+=(LendingControllerViews LendingPositionNft LendingWithdraw LendingRepay LendingLiquidation LendingStrategy LendingConfig LendingPoolEndpoints)
 fi
 cd "$proof_workspace"
 lakeproof=(elan run "$(cat lean-toolchain)" lake -K "sorobanLeanGit=$foundation_git")
@@ -346,8 +347,7 @@ if [[ $scope == all ]]; then
         "$verification/pool-endpoints/ReservesKeyVector.lean" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run CheckReservesDecode.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run "$scratch/PoolReserves.lean" "${common[@]}"
-    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
-        "$verification/position-nft/TotalSupplyReturn.lean" "$artifacts/position_nft.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run TotalSupplyReleaseProbe.lean "$artifacts/position_nft.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run "$scratch/PositionNft.lean" "${common[@]}"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$verification/price-aggregator/PublicEntry.lean" "$artifacts/price_aggregator.wasm"

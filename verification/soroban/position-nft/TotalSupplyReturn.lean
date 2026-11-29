@@ -183,7 +183,7 @@ theorem loaded_total_supply_missing_returns_zero {bytes : ByteArray} {protocol :
 
 open SorobanLean.Host
 
-private def supplyKey : RuntimeVal := .vector [.symbol "TotalSupply".toUTF8]
+def supplyKey : RuntimeVal := .vector [.symbol "TotalSupply".toUTF8]
 
 private def storageHasImport : Import := ⟨"l", "0", 1⟩
 
@@ -904,6 +904,17 @@ private def selectionAfterZero : List Instr → Option (List Instr)
       then some rest else none
   | _ => none
 
+private def keyContinuations (wasm : Module) : Option (List (List Instr)) := do
+  let fn ← wasm.functions[59 - wasm.imports.size]?
+  let afterAlloc ← selectorAfterAlloc fn.body
+  (unwrapKeyBlocks 7 afterAlloc).map Prod.fst
+
+private def totalSupplyBranchLookup (wasm : Module) : Option (List Instr) := do
+  let fn ← wasm.functions[59 - wasm.imports.size]?
+  let afterAlloc ← selectorAfterAlloc fn.body
+  let (_, leaf) ← unwrapKeyBlocks 7 afterAlloc
+  selectionAfterZero leaf
+
 private def keyFunctionSignature : FuncType := ⟨#[.i32], some .i64⟩
 
 def totalSupplyKeyDispatchChecked (wasm : Module) : Bool :=
@@ -940,7 +951,8 @@ private theorem checked_key_dispatch {wasm : Module} (checked : totalSupplyKeyDi
     wasm.imports.size ≤ 59 ∧ VM.functionType wasm 59 = .ok keyFunctionSignature ∧
     ∃ fn continuations tail, wasm.functions[59 - wasm.imports.size]? = some fn ∧
       fn.locals = #[(1, .i32), (2, .i64)] ∧ continuations.length = 7 ∧
-      fn.body = stackAlloc ++ wrapKeyBlocks continuations (keyLeaf tail) := by
+      fn.body = stackAlloc ++ wrapKeyBlocks continuations (keyLeaf tail) ∧
+      keyContinuations wasm = some continuations ∧ totalSupplyBranchLookup wasm = some tail := by
   obtain ⟨abi, body⟩ := Bool.and_eq_true_iff.mp checked
   obtain ⟨defined, signature⟩ := of_decide_eq_true abi
   refine ⟨defined, found_function_type signature, ?_⟩
@@ -961,8 +973,10 @@ private theorem checked_key_dispatch {wasm : Module} (checked : totalSupplyKeyDi
         | none => simp [selected] at shape
         | some tail =>
           obtain ⟨wrapped, depth⟩ := unwrap_sound selector
-          exact ⟨fn, continuations, tail, rfl, locals, depth,
-            (allocator_sound allocation).trans (by rw [wrapped, selection_sound selected])⟩
+          refine ⟨fn, continuations, tail, rfl, locals, depth,
+            (allocator_sound allocation).trans (by rw [wrapped, selection_sound selected]), ?_, ?_⟩
+          · simp [keyContinuations, Bind.bind, Option.bind, found, allocation, selector]
+          · simp [totalSupplyBranchLookup, Bind.bind, Option.bind, found, allocation, selector, selected]
 
 private def keyLabels (base : List VM.Label) (continuations : List (List Instr)) : List VM.Label :=
   continuations.foldl (fun labels tail => ⟨.block, none, [], tail⟩ :: labels) base
@@ -1017,7 +1031,7 @@ private def symbolCallFrame (inst : VM.Instance) (initial : σ)
       stack := [.i32 11, .i32 16732, .i32 16368]
       labels := keyLabels [] continuations }
     callers := { before.frame with
-      code := [.localTee 0, .const (.i64 2), .call 24] ++ totalSupplyLookup
+      code := [Instr.localTee 0, .const (.i64 2), .call 24] ++ totalSupplyLookup
       stack := [] } :: before.callers
     inst := { inst with globals := inst.globals.setIfInBounds 0 (.i32 16368) } }
 
@@ -1033,10 +1047,12 @@ theorem loaded_total_supply_selects_key_symbol {bytes : ByteArray} {protocol : U
     (globalValue : inst.globals[0]? = some (.i32 16384))
     (localsRoom : 4 ≤ limits.locals) :
     ∃ continuations tail,
+      keyContinuations artifact.core = some continuations ∧
+      totalSupplyBranchLookup artifact.core = some tail ∧
       VM.Advances (VM.step artifact.core hostFn limits) (awaitingKey inst initial)
         (symbolCallFrame inst initial continuations tail) := by
   let wasm := artifact.core
-  obtain ⟨defined, signature, fn, continuations, tail, code, locals, _, shape⟩ :=
+  obtain ⟨defined, signature, fn, continuations, tail, code, locals, _, shape, joinsShape, leafShape⟩ :=
     checked_key_dispatch dispatchChecked
   obtain ⟨memory, decl, memoryPresent, globalFound, mutable, globalType, discriminant, _⟩ :=
     loaded_total_supply_initial_memory artifact layoutChecked inst instantiated
@@ -1086,7 +1102,7 @@ theorem loaded_total_supply_selects_key_symbol {bytes : ByteArray} {protocol : U
     simpa [step, selected, matched, remainder, keyFrame, atReturn, keySelector] using loaded
   have chooseSymbol : VM.Advances step matched (symbolCallFrame inst initial continuations tail) :=
     .next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl .refl)))))
-  exact ⟨continuations, tail, .next callKey (.next getStack
+  exact ⟨continuations, tail, joinsShape, leafShape, .next callKey (.next getStack
     (reserve.trans (.next setStack (blocksTrace.trans (beforeSelection.trans (.next selectZero chooseSymbol))))))⟩
 
 private def longSymbolGuard : List Instr :=
@@ -1183,6 +1199,10 @@ private def symbolWrapperTail : List Instr → Option (List Instr)
     if alloc = 16 then some tail else none
   | _ => none
 
+private def wrapperCopyCode (wasm : Module) : Option (List Instr) := do
+  let fn ← wasm.functions[28 - wasm.imports.size]?
+  symbolWrapperTail fn.body
+
 def totalSupplySymbolWrapperChecked (wasm : Module) : Bool :=
   decide (wasm.imports.size ≤ 28 ∧
     (VM.functionType wasm 28).toOption = some symbolFnSignature ∧
@@ -1249,10 +1269,17 @@ theorem loaded_total_supply_enters_symbol_import {bytes : ByteArray} {protocol :
     (instantiated : VM.instantiate artifact.core = .ok inst)
     (hasStackGlobal : 0 < inst.globals.size) (localsRoom : 7 ≤ limits.locals)
     (continuations : List (List Instr)) (tail : List Instr) :
-    ∃ ready rest,
+    ∃ ready rest short suffix,
       VM.Advances (VM.step artifact.core hostFn limits) (symbolCallFrame inst initial continuations tail)
         (longSymbolImport ready 16352 rest) ∧
-      ready.host = initial ∧ ready.inst.memory = inst.memory := by
+      ready.host = initial ∧ ready.inst.memory = inst.memory ∧
+      ready.inst.globals.size = inst.globals.size ∧
+      symbolFunctionBody artifact.core = some (symbolMaker short rest) ∧
+      wrapperCopyCode artifact.core = some suffix ∧
+      ready.callers =
+        { result := none, locals := #[.i32 16368, .i32 16732, .i32 11, .i32 16352], code := suffix } ::
+        { (symbolCallFrame inst initial continuations tail).frame with stack := [], code := tail } ::
+        (symbolCallFrame inst initial continuations tail).callers := by
   let wasm := artifact.core
   obtain ⟨defined, wrapperType, makerType, wrapper, maker, suffix, short, finish, wrapperFound,
     makerFound, wrapperLocals, makerLocals, wrapperBody, makerBody⟩ :=
@@ -1313,8 +1340,22 @@ theorem loaded_total_supply_enters_symbol_import {bytes : ByteArray} {protocol :
       makerBody, Value.type, ValType.zero, Nat.not_lt.mpr localsRoom, makerShape] using entered
   have makerPath : VM.Advances step (longSymbolEntry ready 16352 short finish)
       (longSymbolImport ready 16352 finish) := advanceStraight_sound (count := 18) rfl
-  exact ⟨ready, finish, .next wrap (.next getGlobal (allocation.trans
-    (.next setGlobal (prepareMaker.trans (.next enterMaker makerPath))))), rfl, rfl⟩
+  have makerDefined : ¬ 45 < wasm.imports.size :=
+    Nat.not_lt.mpr (Nat.le_trans defined (by decide))
+  have makerResult : symbolFunctionBody wasm = some (symbolMaker short finish) := by
+    have makerInWasm : wasm.functions[45 - wasm.imports.size]? = some maker := makerFound
+    simp [symbolFunctionBody, makerDefined, makerInWasm, makerBody]
+  have wrapperResult : wrapperCopyCode wasm = some suffix := by
+    have wrapperInWasm : wasm.functions[28 - wasm.imports.size]? = some wrapper := wrapperFound
+    unfold wrapperCopyCode
+    rw [wrapperInWasm]
+    change symbolWrapperTail wrapper.body = some suffix
+    rw [wrapperBody]
+    rfl
+  exact ⟨ready, finish, short, suffix, .next wrap (.next getGlobal (allocation.trans
+    (.next setGlobal (prepareMaker.trans (.next enterMaker makerPath))))),
+    rfl, rfl, by simp [ready, preCall, reserved, setSymbolStack, allocated, wrapped, before,
+      atReturn, symbolCallFrame], makerResult, wrapperResult, rfl⟩
 
 private def writeWord (offset : BitVec 32) : Instr := .memory (.store .i64 8 3 offset)
 
@@ -1400,8 +1441,8 @@ theorem loaded_total_supply_writes_symbol_result {bytes : ByteArray} {protocol :
       Memory.store statusBytes 16352 8 8 (supplySymbolWire state.host) = .ok written ∧
       VM.Advances (VM.step artifact.core (LinkedLedger.contractFrameHost protocol artifact.core ctx nested) limits)
         (longSymbolImport state 16352 symbolResultCode) final ∧
-      final.frame.code = [] ∧ final.frame.stack = [] ∧ final.frame.labels = [] ∧
-      final.inst.memory = some { memory with bytes := written } ∧
+      final.frame.result = none ∧ final.frame.code = [] ∧ final.frame.stack = [] ∧ final.frame.labels = [] ∧
+      final.inst.memory = some { memory with bytes := written } ∧ final.inst.globals = state.inst.globals ∧
       final.callers = state.callers ∧ final.host = afterSupplySymbol state.host := by
   let wasm := artifact.core
   let hostFn := LinkedLedger.contractFrameHost protocol wasm ctx nested
@@ -1463,7 +1504,7 @@ theorem loaded_total_supply_writes_symbol_result {bytes : ByteArray} {protocol :
     have ran := take_i64_store wasm hostFn limits withStatus [] 16352 8 symbol
       { memory with bytes := status } written present symbolStored
     simpa only [step, symbolWrite, final] using ran
-  refine ⟨status, written, final, statusStored, symbolStored, ?_, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  refine ⟨status, written, final, statusStored, symbolStored, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   exact .next called (.next ended (writeStatusArgs.trans (.next writeStatus
     (writeSymbolArgs.trans (.next writeSymbol .refl)))))
 
@@ -1538,10 +1579,6 @@ private def copySymbolFinish : List Instr :=
 private def copySymbol : List Instr :=
   [.localGet 0, .localGet 3, readSymbolStatus, .ite (some .i64) [.const (.i64 1)] copySymbolSuccess] ++
     copySymbolFinish
-
-private def wrapperCopyCode (wasm : Module) : Option (List Instr) := do
-  let fn ← wasm.functions[28 - wasm.imports.size]?
-  symbolWrapperTail fn.body
 
 def totalSupplyReadbackChecked (wasm : Module) : Bool :=
   (wrapperCopyCode wasm).any fun words => match words with
@@ -1646,6 +1683,1222 @@ theorem loaded_total_supply_reads_symbol_for_copy {bytes : ByteArray} {protocol 
       [.i32 16368, .i32 16368] written present (by decide) wire symbolWord
   exact statusArgs.trans (.next getStatus (choose.trans (.next getSymbol .refl)))
 
+private theorem take_store_on_stack (wasm : Module) (hostFn : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (rest : List Instr) (pointer offset : BitVec 32)
+    (word : Wire) (stack : List Value) (memory : MemoryState) (written : Memory.LinearMemory)
+    (present : state.inst.memory = some memory)
+    (stored : Memory.store memory.bytes pointer offset 8 word = .ok written) :
+    VM.step wasm hostFn limits (atReturn state (writeWord offset :: rest)
+      (.i64 word :: .i32 pointer :: stack)) =
+      .next { (atReturn state rest stack) with
+        inst := { state.inst with memory := some { memory with bytes := written } } } := by
+  apply take_memory_step
+  rw [present]
+  have useStore := Operands.store_step memory pointer offset .i64 8 3 word stack (by decide)
+  simp only [Operands.pack] at useStore
+  rw [useStore]
+  change (Except.map _ ((Memory.store memory.bytes pointer offset 8 word).mapError Trap.memory)) = _
+  rw [stored]
+  rfl
+
+set_option maxHeartbeats 600000 in
+/-- The wrapper copies the symbol and success status into f59's result
+    buffer, then restores the stack global. It leaves the host state intact. -/
+theorem loaded_total_supply_copies_symbol {bytes : ByteArray} {protocol : UInt32}
+    (artifact : Contract.Loaded bytes protocol)
+    (checked : totalSupplyReadbackChecked artifact.core = true)
+    (hostFn : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (memory : MemoryState) (wire : Wire) (mem : state.inst.memory = some memory)
+    (fits : 16384 ≤ memory.bytes.size)
+    (global : Global) (globalFound : artifact.core.globals[0]? = some global)
+    (mutable : global.mutable = true) (globalType : global.init.type = .i32) :
+    wrapperCopyCode artifact.core = some copySymbol ∧
+    ∃ symbolBytes copied final,
+      Memory.store memory.bytes 16368 8 8 wire = .ok symbolBytes ∧
+      Memory.store symbolBytes 16368 0 8 (0#64) = .ok copied ∧
+      VM.Advances (VM.step artifact.core hostFn limits) (wrapperBeforeCopy state wire) final ∧
+      final.frame.result = none ∧ final.frame.code = [] ∧ final.frame.stack = [] ∧ final.frame.labels = [] ∧
+      final.inst.memory = some { memory with bytes := copied } ∧
+      final.inst.globals = state.inst.globals.setIfInBounds 0 (.i32 16368) ∧
+      final.host = state.host ∧ final.callers = state.callers := by
+  refine ⟨checked_readback checked, ?_⟩
+  let wasm := artifact.core
+  let step := VM.step wasm hostFn limits
+  let before := wrapperBeforeCopy state wire
+  obtain ⟨symbolBytes, wroteSymbol⟩ := bounded_i64_store memory.bytes 16368 8 wire fits
+  let afterSymbol := { (atReturn before [.const (.i64 0)] [.i32 16368]) with
+    inst := { state.inst with memory := some { memory with bytes := symbolBytes } } }
+  have writeSymbol : step before = .next afterSymbol := by
+    have ran := take_store_on_stack wasm hostFn limits before [.const (.i64 0)] 16368 8
+      wire [.i32 16368] memory symbolBytes mem wroteSymbol
+    exact ran
+  let beforeJoin := atReturn afterSymbol [] [.i64 0, .i32 16368]
+  have pushed : step afterSymbol = .next beforeJoin := rfl
+  let ready := { (atReturn beforeJoin copySymbolFinish [.i64 0, .i32 16368]) with
+    frame := { (atReturn beforeJoin copySymbolFinish [.i64 0, .i32 16368]).frame with labels := [] } }
+  have joined : step beforeJoin = .next ready := by
+    have ran := VM.end_label_step wasm hostFn limits beforeJoin
+      ⟨.block, some .i64, [.i32 16368], copySymbolFinish⟩ [] rfl
+    simpa [step, beforeJoin, ready, atReturn, afterSymbol, before, wrapperBeforeCopy, Value.type] using ran
+  have symbolSize := (Memory.store_spec wroteSymbol).1
+  have statusFits : Memory.effectiveAddress 16368 0 + 8 ≤ symbolBytes.size := by
+    change 16376 ≤ symbolBytes.size
+    omega
+  obtain ⟨copied, wroteStatus⟩ := bounded_i64_store symbolBytes 16368 0 0 statusFits
+  let afterStatus := { (atReturn ready (copySymbolFinish.drop 1) []) with
+    inst := { state.inst with memory := some { memory with bytes := copied } } }
+  have writeStatus : step ready = .next afterStatus := by
+    have present : ready.inst.memory = some { memory with bytes := symbolBytes } := rfl
+    have ran := take_i64_store wasm hostFn limits ready (copySymbolFinish.drop 1) 16368 0
+      0 { memory with bytes := symbolBytes } copied present wroteStatus
+    exact ran
+  let beforeRelease := atReturn afterStatus [.globalSet 0] [.i32 16368]
+  have restoreArgs : VM.Advances step afterStatus beforeRelease := advanceStraight_sound (count := 3) rfl
+  let final := { (atReturn afterStatus [] []) with inst := {
+    afterStatus.inst with globals := state.inst.globals.setIfInBounds 0 (.i32 16368) } }
+  have released : step beforeRelease = .next final := by
+    have ran := VM.global_set_step wasm hostFn limits beforeRelease [] 0
+    have beforeGlobals : afterStatus.inst.globals = state.inst.globals := rfl
+    cases actual : global.init with
+    | i32 tag =>
+      simpa [step, wasm, beforeRelease, final, atReturn, globalFound, mutable, actual, Value.type,
+        beforeGlobals] using ran
+    | i64 tag => simp [actual, Value.type] at globalType
+  have ran : VM.Advances step before final :=
+    .next writeSymbol (.next pushed (.next joined (.next writeStatus (restoreArgs.trans (.next released .refl)))))
+  exact ⟨symbolBytes, copied, final, wroteSymbol, wroteStatus, ran, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+private theorem read_from_word_store (original written : Memory.LinearMemory)
+    (pointer offset : BitVec 32) (word : Wire)
+    (stored : Memory.store original pointer offset 8 word = .ok written)
+    (fits : Memory.effectiveAddress pointer offset + 8 ≤ original.size) :
+    Memory.loadU 64 8 written pointer offset = .ok word := by
+  have roundtrip := Memory.store_load_roundtrip original pointer offset 8 word
+  rw [stored, ite_eq_left fits] at roundtrip
+  change (Memory.load written pointer offset 8).map BitVec.toNat = .ok (word.toNat % 256^8)
+    at roundtrip
+  rw [Nat.mod_eq_of_lt (show word.toNat < 256^8 from word.isLt)] at roundtrip
+  have raw := (Memory.loadU_spec written pointer offset 64 8 (by decide)).trans roundtrip
+  cases decoded : Memory.loadU 64 8 written pointer offset with
+  | error trap =>
+    rw [decoded] at raw
+    change Except.error trap = Except.ok word.toNat at raw
+    cases raw
+  | ok read =>
+    rw [decoded] at raw
+    change Except.ok read.toNat = Except.ok word.toNat at raw
+    exact congrArg Except.ok (BitVec.eq_of_toNat_eq (Except.ok.inj raw))
+
+private theorem preserve_byte_window (before after : Memory.LinearMemory)
+    (start count : Nat) (beforeFits : start + count ≤ before.size)
+    (afterFits : start + count ≤ after.size)
+    (same : ∀ n, n < count → before[start + n]? = after[start + n]?) :
+    Memory.readBytes before start count = Memory.readBytes after start count := by
+  apply List.ext_getElem?
+  intro i
+  by_cases inside : i < count
+  · rw [Memory.readBytes_get beforeFits inside, Memory.readBytes_get afterFits inside, same _ inside]
+  · rw [List.getElem?_eq_none (by rw [Memory.readBytes_length beforeFits]; omega),
+        List.getElem?_eq_none (by rw [Memory.readBytes_length afterFits]; omega)]
+
+private theorem store_zero_prefix (before written : Memory.LinearMemory) (pointer : BitVec 32)
+    (stored : Memory.store before pointer 0 8 (0#64) = .ok written)
+    (fits : pointer.toNat + 8 ≤ before.size) :
+    Memory.loadU 32 4 written pointer 0 = .ok 0 := by
+  obtain ⟨size, bytes, _⟩ := Memory.store_spec stored
+  have loadFits : pointer.toNat + 4 ≤ written.size := by omega
+  have copiedZeros : Memory.readBytes written pointer.toNat 4 = [0#8, 0#8, 0#8, 0#8] := by
+    apply List.ext_getElem?
+    intro i
+    by_cases inside : i < 4
+    · rw [Memory.readBytes_get loadFits inside]
+      have value := bytes i (by omega)
+      have atStart : Memory.effectiveAddress pointer 0 = pointer.toNat := by simp [Memory.effectiveAddress]
+      rw [atStart, BitVec.toNat_zero, Nat.zero_div] at value
+      rw [value, List.getElem?_eq_getElem (by simpa using inside)]
+      have choices : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by omega
+      rcases choices with rfl | rfl | rfl | rfl <;> rfl
+    · rw [List.getElem?_eq_none (by rw [Memory.readBytes_length loadFits]; omega),
+          List.getElem?_eq_none (by simpa using Nat.le_of_not_gt inside)]
+  unfold Memory.loadU Memory.load
+  have atStart : Memory.effectiveAddress pointer 0 = pointer.toNat := by simp [Memory.effectiveAddress]
+  rw [atStart, ite_eq_left loadFits, copiedZeros]
+  rfl
+
+/-- A word and then a disjoint zero status are readable in the widths used
+    by the key builder. These are the two stores performed by the wrapper. -/
+theorem reads_total_supply_copied_symbol (original symbolBytes copied : Memory.LinearMemory)
+    (wire : Wire) (wordStore : Memory.store original 16368 8 8 wire = .ok symbolBytes)
+    (statusStore : Memory.store symbolBytes 16368 0 8 (0#64) = .ok copied)
+    (fits : 16384 ≤ original.size) :
+    Memory.loadU 32 4 copied 16368 0 = .ok 0 ∧
+      Memory.loadU 64 8 copied 16368 8 = .ok wire := by
+  obtain ⟨symbolSize, _, _⟩ := Memory.store_spec wordStore
+  obtain ⟨copiedSize, _, untouched⟩ := Memory.store_spec statusStore
+  have symbolFits : 16376 + 8 ≤ symbolBytes.size := by omega
+  have copiedFits : 16376 + 8 ≤ copied.size := by omega
+  have statusFits : (16368#32).toNat + 8 ≤ symbolBytes.size := by
+    change 16376 ≤ symbolBytes.size
+    omega
+  refine ⟨store_zero_prefix symbolBytes copied 16368 statusStore statusFits, ?_⟩
+  have wordAfter := read_from_word_store original symbolBytes 16368 8 wire wordStore fits
+  have same : Memory.readBytes symbolBytes 16376 8 = Memory.readBytes copied 16376 8 :=
+    preserve_byte_window symbolBytes copied 16376 8 symbolFits copiedFits (by
+      intro j _
+      symm
+      apply untouched
+      right
+      change 16376 ≤ 16376 + j
+      omega)
+  have start : Memory.effectiveAddress 16368 8 = 16376 := rfl
+  simpa only [Memory.loadU, Memory.load, start, ite_eq_left symbolFits, ite_eq_left copiedFits, same] using wordAfter
+
+private def vectorBranchAfterSymbol : List Instr :=
+  [.localGet 1, readSymbolStatus, .brIf 5, .localGet 1, .localGet 1, readSymbolWord, .call 29, .br 4]
+
+private def checkVectorBranch : List Instr → Bool
+  | [.localGet 1, .memory (.load .i32 4 false 2 status), .brIf 5, .localGet 1, .localGet 1,
+      .memory (.load .i64 8 false 3 word), .call 29, .br 4] => decide (status = 0 ∧ word = 8)
+  | _ => false
+
+def totalSupplyVectorBranchChecked (wasm : Module) : Bool :=
+  (totalSupplyBranchLookup wasm).any checkVectorBranch
+
+private theorem checked_vector_branch {wasm : Module} (checked : totalSupplyVectorBranchChecked wasm = true) :
+    totalSupplyBranchLookup wasm = some vectorBranchAfterSymbol := by
+  unfold totalSupplyVectorBranchChecked at checked
+  cases found : totalSupplyBranchLookup wasm with
+  | none => simp [found] at checked
+  | some code =>
+    simp only [found, Option.any_some, checkVectorBranch] at checked
+    split at checked
+    · obtain ⟨rfl, rfl⟩ := of_decide_eq_true checked
+      rfl
+    · contradiction
+
+private def vectorBranchEntry (state : VM.State σ) : VM.State σ :=
+  { state with frame := { state.frame with
+    result := some .i64
+    locals := #[.i32 16552, .i32 16368, .i64 0, .i64 0]
+    code := vectorBranchAfterSymbol
+    stack := [] } }
+
+/-- With the result bytes written by f28 in place, f59 skips the failure
+    branch and calls f29 with the checked symbol handle and output pointer. -/
+theorem loaded_total_supply_selects_vector {bytes : ByteArray} {protocol : UInt32}
+    (artifact : Contract.Loaded bytes protocol)
+    (checked : totalSupplyVectorBranchChecked artifact.core = true)
+    (hostFn : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (original symbolBytes : Memory.LinearMemory) (copied : MemoryState) (wire : Wire)
+    (mem : state.inst.memory = some copied)
+    (wordStore : Memory.store original 16368 8 8 wire = .ok symbolBytes)
+    (statusStore : Memory.store symbolBytes 16368 0 8 (0#64) = .ok copied.bytes)
+    (fits : 16384 ≤ original.size) :
+    totalSupplyBranchLookup artifact.core = some vectorBranchAfterSymbol ∧
+      VM.Advances (VM.step artifact.core hostFn limits) (vectorBranchEntry state)
+        (atReturn (vectorBranchEntry state) [.call 29, .br 4] [.i64 wire, .i32 16368]) := by
+  refine ⟨checked_vector_branch checked, ?_⟩
+  obtain ⟨statusWord, symbolWord⟩ :=
+    reads_total_supply_copied_symbol original symbolBytes copied.bytes wire wordStore statusStore fits
+  let wasm := artifact.core
+  let step := VM.step wasm hostFn limits
+  let entry := vectorBranchEntry state
+  let tail := vectorBranchAfterSymbol.drop 2
+  let readyStatus := atReturn entry (readSymbolStatus :: tail) [.i32 16368]
+  have args : step entry = .next readyStatus := rfl
+  let afterStatus := atReturn entry tail [.i32 0]
+  have checkedStatus : step readyStatus = .next afterStatus :=
+    checked_memory_load_step wasm hostFn limits entry .i32 4 2 0 16368 tail []
+      copied mem (by decide) 0 statusWord
+  let readyWord := atReturn entry [readSymbolWord, .call 29, .br 4] [.i32 16368, .i32 16368]
+  have skipped : VM.Advances step afterStatus readyWord := advanceStraight_sound (count := 3) rfl
+  have checkedWord : step readyWord = .next (atReturn entry [.call 29, .br 4] [.i64 wire, .i32 16368]) :=
+    checked_memory_load_step wasm hostFn limits entry .i64 8 3 8 16368 [.call 29, .br 4]
+      [.i32 16368] copied mem (by decide) wire symbolWord
+  exact .next args (.next checkedStatus (skipped.trans (.next checkedWord .refl)))
+
+private def vectorWriterAbi : FuncType := ⟨#[.i32, .i64], none⟩
+private def vectorEncoderAbi : FuncType := ⟨#[.i32, .i32], some .i64⟩
+
+private def vectorReserve : List Instr :=
+  [.globalGet 0, .const (.i32 16), .numeric (.bin .i32 .sub), .localTee 2, .globalSet 0]
+
+private def vectorWriterBody : List Instr :=
+  vectorReserve ++ [.localGet 2, .localGet 1, writeWord 8, .localGet 2, .const (.i32 8),
+    .numeric (.bin .i32 .add), .const (.i32 1), .call 80, .localSet 1, .localGet 0,
+    .const (.i64 0), writeWord 0, .localGet 0, .localGet 1, writeWord 8, .localGet 2,
+    .const (.i32 16), .numeric (.bin .i32 .add), .globalSet 0]
+
+private def vectorEncoderBody : List Instr :=
+  [.localGet 0] ++ totalSupplyReturn ++ [.localGet 1] ++ totalSupplyReturn ++ [.call 11]
+
+private def vectorWriterCheck : List Instr → Bool
+  | [.globalGet 0, .const (.i32 stackBytes), .numeric (.bin .i32 .sub), .localTee 2, .globalSet 0,
+      .localGet 2, .localGet 1, .memory (.store .i64 8 3 inputOffset), .localGet 2,
+      .const (.i32 pointerOffset), .numeric (.bin .i32 .add), .const (.i32 count), .call 80,
+      .localSet 1, .localGet 0, .const (.i64 status), .memory (.store .i64 8 3 statusOffset),
+      .localGet 0, .localGet 1, .memory (.store .i64 8 3 outputOffset), .localGet 2,
+      .const (.i32 free), .numeric (.bin .i32 .add), .globalSet 0] =>
+    decide (stackBytes = 16 ∧ inputOffset = 8 ∧ pointerOffset = 8 ∧ count = 1 ∧ status = 0 ∧
+      statusOffset = 0 ∧ outputOffset = 8 ∧ free = 16)
+  | _ => false
+
+private def vectorEncoderCheck : List Instr → Bool
+  | [.localGet 0, .numeric (.extendI32 false), .const (.i64 ptrShift), .numeric (.bin .i64 .shl),
+      .const (.i64 ptrTag), .numeric (.bin .i64 .or),
+      .localGet 1, .numeric (.extendI32 false), .const (.i64 countShift), .numeric (.bin .i64 .shl),
+      .const (.i64 countTag), .numeric (.bin .i64 .or), .call 11] =>
+    decide (ptrShift = 32 ∧ ptrTag = 4 ∧ countShift = 32 ∧ countTag = 4)
+  | _ => false
+
+def totalSupplyVectorCodeChecked (wasm : Module) : Bool :=
+  decide (wasm.imports.size ≤ 29 ∧
+    (VM.functionType wasm 29).toOption = some vectorWriterAbi ∧
+    (VM.functionType wasm 80).toOption = some vectorEncoderAbi) &&
+  (wasm.functions[29 - wasm.imports.size]?).any
+    (fun fn => decide (fn.locals = #[(1, .i32)]) && vectorWriterCheck fn.body) &&
+  (wasm.functions[80 - wasm.imports.size]?).any
+    (fun fn => decide (fn.locals = #[]) && vectorEncoderCheck fn.body)
+
+private theorem checked_vector_writer {code : List Instr} (checked : vectorWriterCheck code = true) :
+    code = vectorWriterBody := by
+  unfold vectorWriterCheck at checked
+  split at checked
+  · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := of_decide_eq_true checked
+    rfl
+  · contradiction
+
+private theorem checked_vector_encoder {code : List Instr} (checked : vectorEncoderCheck code = true) :
+    code = vectorEncoderBody := by
+  unfold vectorEncoderCheck at checked
+  split at checked
+  · obtain ⟨rfl, rfl, rfl, rfl⟩ := of_decide_eq_true checked
+    rfl
+  · contradiction
+
+private theorem checked_vector_code {wasm : Module} (checked : totalSupplyVectorCodeChecked wasm = true) :
+    wasm.imports.size ≤ 29 ∧ VM.functionType wasm 29 = .ok vectorWriterAbi ∧
+    VM.functionType wasm 80 = .ok vectorEncoderAbi ∧
+    ∃ writer encoder, wasm.functions[29 - wasm.imports.size]? = some writer ∧
+      wasm.functions[80 - wasm.imports.size]? = some encoder ∧
+      writer.locals = #[(1, .i32)] ∧ encoder.locals = #[] ∧
+      writer.body = vectorWriterBody ∧ encoder.body = vectorEncoderBody := by
+  obtain ⟨first, encode⟩ := Bool.and_eq_true_iff.mp checked
+  obtain ⟨layout, write⟩ := Bool.and_eq_true_iff.mp first
+  obtain ⟨defined, writerType, encoderType⟩ := of_decide_eq_true layout
+  refine ⟨defined, found_function_type writerType, found_function_type encoderType, ?_⟩
+  cases writerFound : wasm.functions[29 - wasm.imports.size]? with
+  | none => simp [writerFound] at write
+  | some writer =>
+    cases encoderFound : wasm.functions[80 - wasm.imports.size]? with
+    | none => simp [encoderFound] at encode
+    | some encoder =>
+      simp only [writerFound, Option.any_some, Bool.and_eq_true, decide_eq_true_eq] at write
+      simp only [encoderFound, Option.any_some, Bool.and_eq_true, decide_eq_true_eq] at encode
+      exact ⟨writer, encoder, rfl, rfl, write.1, encode.1, checked_vector_writer write.2,
+        checked_vector_encoder encode.2⟩
+
+set_option maxRecDepth 6000 in
+private theorem vector_word_after_store (before : MemoryState) (written : Memory.LinearMemory) (word : Wire)
+    (stored : Memory.store before.bytes 16352 8 8 word = .ok written)
+    (fits : 16368 ≤ before.bytes.size) :
+    GuestValueMemory.readWords (some { before with bytes := written }) 16360 1 = .ok [word] := by
+  have size := (Memory.store_spec stored).1
+  have rangeFits : 16368 ≤ written.size := by omega
+  have loaded := read_from_word_store before.bytes written 16352 8 word stored fits
+  have exactWord : BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes written 16360 8)) = word := by
+    change (Except.map (BitVec.setWidth 64)
+      (if 16360 + 8 ≤ written.size then
+        .ok (BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes written 16360 8)))
+      else .error Memory.Trap.outOfBounds)) = .ok word at loaded
+    rw [ite_eq_left (show 16360 + 8 ≤ written.size from rangeFits)] at loaded
+    change Except.ok (BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes written 16360 8))) = _ at loaded
+    exact Except.ok.inj loaded
+  change (do
+    let available ← GuestValueMemory.checkRange (some { before with bytes := written }) 16360 1
+    return [BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes available.bytes 16360 8))]) = _
+  have loadedRange :
+      GuestValueMemory.checkRange (some { before with bytes := written }) 16360 1 =
+        .ok { before with bytes := written } := by
+    unfold GuestValueMemory.checkRange
+    rw [ite_eq_right (by decide : ¬ 2^32 ≤ 16360 + 8 * 1)]
+    change (if written.size < 16368 then _ else _) = _
+    rw [ite_eq_right (Nat.not_lt.mpr rangeFits)]
+  rw [loadedRange]
+  change Except.ok [BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes written 16360 8))] = _
+  rw [exactWord]
+
+private def vectorCall (state : VM.State σ) (wire : Wire) : VM.State σ :=
+  atReturn (vectorBranchEntry state) [.call 29, .br 4] [.i64 wire, .i32 16368]
+
+private def writerLocals (wire : Wire) : Array Value := #[.i32 16368, .i64 wire, .i32 16352]
+
+private def vectorAllocate (state : VM.State σ) (symbol : Wire) (memory : MemoryState) : VM.State σ :=
+  let source := vectorCall state symbol
+  { source with
+    inst := { state.inst with
+      globals := state.inst.globals.setIfInBounds 0 (.i32 16352)
+      memory := some memory }
+    frame := {
+      result := some .i64
+      locals := #[.i32 16360, .i32 1]
+      stack := [.i64 (SorobanLean.Host.Value.fromU32 1), .i64 (SorobanLean.Host.Value.fromU32 16360)]
+      code := [.call 11] }
+    callers := { result := none, locals := writerLocals symbol, code := vectorWriterBody.drop 13 } ::
+      { source.frame with code := [.br 4], stack := [] } :: source.callers }
+
+private theorem checked_restore_i32 (wasm : Module) (hostFn : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (rest : List Instr) (value : BitVec 32)
+    (global : Global) (found : wasm.globals[0]? = some global)
+    (mutable : global.mutable = true) (type : global.init.type = .i32) :
+    VM.step wasm hostFn limits (atReturn state (.globalSet 0 :: rest) [.i32 value]) =
+      .next { (atReturn state rest []) with inst := { state.inst with
+        globals := state.inst.globals.setIfInBounds 0 (.i32 value) } } := by
+  let base := atReturn state [] [.i32 value]
+  have ran := VM.global_set_step wasm hostFn limits base rest 0
+  cases declaration : global.init with
+  | i32 init => simpa [base, atReturn, found, mutable, declaration, Value.type] using ran
+  | i64 init => simp [declaration, Value.type] at type
+
+set_option maxHeartbeats 700000 in
+/-- The checked vector writer reserves its stack, writes the symbol once,
+    and passes the exact one-word buffer to the linked vector import. -/
+theorem loaded_total_supply_vector_prepares_import {bytes : ByteArray} {protocol : UInt32}
+    (artifact : Contract.Loaded bytes protocol)
+    (checked : totalSupplyVectorCodeChecked artifact.core = true)
+    (hostFn : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (memory : MemoryState) (mem : state.inst.memory = some memory)
+    (global : Global) (found : artifact.core.globals[0]? = some global)
+    (mutable : global.mutable = true) (type : global.init.type = .i32)
+    (initialStack : state.inst.globals[0]? = some (.i32 16368))
+    (localsRoom : 3 ≤ limits.locals) (fits : 16368 ≤ memory.bytes.size) (symbol : Wire) :
+    ∃ written,
+      Memory.store memory.bytes 16352 8 8 symbol = .ok written ∧
+      GuestValueMemory.readWords (some { memory with bytes := written }) 16360 1 = .ok [symbol] ∧
+      VM.Advances (VM.step artifact.core hostFn limits) (vectorCall state symbol)
+        (vectorAllocate state symbol { memory with bytes := written }) := by
+  let wasm := artifact.core
+  let step := VM.step wasm hostFn limits
+  obtain ⟨defined, writerType, encoderType, writer, encoder, writerFound, encoderFound,
+    savedWriter, savedEncoder, codeWriter, codeEncoder⟩ := checked_vector_code checked
+  let before := vectorCall state symbol
+  let entered := { before with
+    frame := {
+      result := none
+      locals := (#[.i32 16368, .i64 symbol] : Array Value).push (.i32 0)
+      code := vectorWriterBody }
+    callers := { before.frame with stack := [], code := [.br 4] } :: before.callers }
+  have called : step before = .next entered := by
+    have ran := VM.call_defined_step wasm hostFn limits before [.br 4] 29
+      vectorWriterAbi writer defined writerFound writerType
+    simpa [step, before, vectorCall, atReturn, vectorWriterAbi, savedWriter, codeWriter,
+      ValType.zero, Value.type, entered, Nat.not_lt.mpr localsRoom] using ran
+  let afterGet := atReturn entered (vectorWriterBody.drop 1) [.i32 16368]
+  have got : step entered = .next afterGet := by
+    have read := VM.global_get_step wasm hostFn limits entered (vectorWriterBody.drop 1) 0
+    simpa [step, afterGet, atReturn, entered, before, vectorCall, vectorBranchEntry,
+      vectorWriterBody, vectorReserve, initialStack] using read
+  let stackState := { entered with frame := { entered.frame with locals := writerLocals symbol } }
+  let beforeSet := atReturn stackState (vectorWriterBody.drop 4) [.i32 16352]
+  have reserve := advanceStraight_sound (count := 3)
+    (show advanceStraight step 3 afterGet = some beforeSet from rfl)
+  let reserved := { (atReturn stackState (vectorWriterBody.drop 5) []) with inst := {
+    entered.inst with globals := state.inst.globals.setIfInBounds 0 (.i32 16352) } }
+  have setStack : step beforeSet = .next reserved :=
+    checked_restore_i32 wasm hostFn limits stackState (vectorWriterBody.drop 5) 16352
+      global found mutable type
+  let toWrite := atReturn reserved (vectorWriterBody.drop 7) [.i64 symbol, .i32 16352]
+  have writeArgs := advanceStraight_sound (count := 2)
+    (show advanceStraight step 2 reserved = some toWrite from rfl)
+  obtain ⟨written, stored⟩ := bounded_i64_store memory.bytes 16352 8 symbol fits
+  let bufferedMem := { memory with bytes := written }
+  let buffered := { (atReturn reserved (vectorWriterBody.drop 8) []) with inst := {
+    reserved.inst with memory := some bufferedMem } }
+  have wrote : step toWrite = .next buffered :=
+    take_i64_store wasm hostFn limits reserved (vectorWriterBody.drop 8) 16352 8 symbol
+      memory written mem stored
+  let beforeEncoder := atReturn buffered (vectorWriterBody.drop 12) [.i32 1, .i32 16360]
+  have encoderArgs := advanceStraight_sound (count := 4)
+    (show advanceStraight step 4 buffered = some beforeEncoder from rfl)
+  let endWrapper := { buffered.frame with stack := [], code := vectorWriterBody.drop 13 }
+  let encoderEntry := { buffered with
+    frame := { result := some .i64, locals := #[.i32 16360, .i32 1], code := vectorEncoderBody }
+    callers := endWrapper :: buffered.callers }
+  have encoderCalled : step beforeEncoder = .next encoderEntry := by
+    have encoderDefined : wasm.imports.size ≤ 80 := Nat.le_trans defined (by decide)
+    have depth : 2 ≤ limits.locals := by omega
+    have ran := VM.call_defined_step wasm hostFn limits beforeEncoder (vectorWriterBody.drop 13) 80
+      vectorEncoderAbi encoder encoderDefined encoderFound encoderType
+    simpa [step, beforeEncoder, atReturn, encoderEntry, endWrapper, vectorEncoderAbi,
+      savedEncoder, codeEncoder, Value.type, Nat.not_lt.mpr depth, vectorWriterBody, vectorReserve]
+      using ran
+  have marshal := advanceStraight_sound (count := 12)
+    (show advanceStraight step 12 encoderEntry = some (vectorAllocate state symbol bufferedMem) from rfl)
+  refine ⟨written, stored, vector_word_after_store memory written symbol stored fits, ?_⟩
+  exact .next called (.next got (reserve.trans (.next setStack (writeArgs.trans (.next wrote
+    (encoderArgs.trans (.next encoderCalled marshal)))))))
+
+private def supplyKeyWire (state : GuestLedger.State) : Wire :=
+  GuestObjects.reference (afterSupplySymbol state).objects.size 75
+
+private def afterSupplyKey (state : GuestLedger.State) : GuestLedger.State :=
+  { state with objects := (afterSupplySymbol state).objects.push (.vector [supplySymbolEntry state]) }
+
+set_option maxHeartbeats 700000 in
+/-- The linked vector call reads the fresh symbol, creates the exact key,
+    returns through f80, and f29 serializes the key and restores the stack. -/
+theorem loaded_total_supply_writes_key_result {bytes : ByteArray} {protocol : UInt32}
+    (artifact : Contract.Loaded bytes protocol)
+    (codeChecked : totalSupplyVectorCodeChecked artifact.core = true)
+    (importsChecked : totalSupplyKeyImportsChecked artifact.core = true)
+    (memoryExported : hasVisibleMemory artifact.core = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (initial : GuestLedger.State)
+    (hostAtSymbol : state.host = afterSupplySymbol initial)
+    (choice : MemoryState)
+    (suppliedSymbol : GuestValueMemory.readWords (some choice) 16360 1 = .ok [supplySymbolWire initial])
+    (room : initial.objects.size + 1 < 2^31) (fits : 16384 ≤ choice.bytes.size)
+    (global : Global) (found : artifact.core.globals[0]? = some global)
+    (mutable : global.mutable = true) (type : global.init.type = .i32) :
+    ∃ statusBytes written final,
+      Memory.store choice.bytes 16368 0 8 (0#64) = .ok statusBytes ∧
+      Memory.store statusBytes 16368 8 8 (supplyKeyWire initial) = .ok written ∧
+      VM.Advances (VM.step artifact.core (LinkedLedger.contractFrameHost protocol artifact.core ctx nested) limits)
+        (vectorAllocate state (supplySymbolWire initial) choice) final ∧
+      final.frame.result = none ∧ final.frame.code = [] ∧ final.frame.stack = [] ∧ final.frame.labels = [] ∧
+      final.inst.memory = some { choice with bytes := written } ∧
+      final.inst.globals =
+        (state.inst.globals.setIfInBounds 0 (.i32 16352)).setIfInBounds 0 (.i32 16368) ∧
+      final.host = afterSupplyKey initial ∧
+      final.callers = { (vectorCall state (supplySymbolWire initial)).frame with code := [.br 4], stack := [] }
+        :: state.callers ∧
+      GuestInt256.decode final.host.objects (supplyKeyWire initial) = .ok supplyKey := by
+  let wasm := artifact.core
+  let callback := LinkedLedger.contractFrameHost protocol wasm ctx nested
+  let step := VM.step wasm callback limits
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _⟩ := checked_vector_code codeChecked
+  obtain ⟨imported, importType, response, keyDecoded⟩ :=
+    loaded_total_supply_vector_from_memory artifact importsChecked memoryExported ctx nested
+      initial (some choice) 16360 suppliedSymbol room
+  have inside : 11 < wasm.imports.size := by
+    by_cases known : 11 < wasm.imports.size
+    · exact known
+    · rw [Array.getElem?_eq_none (Nat.le_of_not_gt known)] at imported
+      contradiction
+  let key := supplyKeyWire initial
+  let before := vectorAllocate state (supplySymbolWire initial) choice
+  let called := atReturn { before with «host» := afterSupplyKey initial } [] [.i64 key]
+  have created : step before = .next called := by
+    have ran := VM.call_import_step wasm callback limits before [] 11 storageReadAbi storageVectorImport
+      inside imported importType
+    have delivered : callback storageVectorImport
+        #[.i64 (SorobanLean.Host.Value.fromU32 16360#32), .i64 (SorobanLean.Host.Value.fromU32 1#32)]
+        (some choice) (afterSupplySymbol initial) = ⟨.ok (some (.i64 key)), some choice, afterSupplyKey initial⟩ :=
+      response
+    simp [before, vectorAllocate, storageReadAbi, Value.type, vectorCall, vectorBranchEntry, atReturn] at ran
+    rw [hostAtSymbol, delivered, ← hostAtSymbol] at ran
+    simpa [step, before, called, vectorAllocate, vectorCall, vectorBranchEntry, atReturn, Value.type]
+      using ran
+  let resultFrame : VM.Frame := {
+    result := none
+    locals := writerLocals (supplySymbolWire initial)
+    code := vectorWriterBody.drop 13
+    stack := [.i64 key] }
+  let returned := { called with frame := resultFrame, callers := called.callers.drop 1 }
+  have toWriter : step called = .next returned := by
+    have ran := VM.end_function_step wasm callback limits called rfl
+    simpa [step, returned, resultFrame, called, before, vectorAllocate, atReturn, Value.type] using ran
+  let afterKey := { returned with frame := { returned.frame with locals := writerLocals key } }
+  let statusTail := vectorWriterBody.drop 17
+  let toStatus := atReturn afterKey (writeWord 0 :: statusTail) [.i64 0, .i32 16368]
+  have statusArgs := advanceStraight_sound (count := 3)
+    (show advanceStraight step 3 returned = some toStatus from rfl)
+  have statusFits : Memory.effectiveAddress 16368 0 + 8 ≤ choice.bytes.size := by
+    change 16376 ≤ choice.bytes.size
+    omega
+  obtain ⟨status, storedStatus⟩ := bounded_i64_store choice.bytes 16368 0 0 statusFits
+  let withStatus := { (atReturn afterKey statusTail []) with
+    inst := { afterKey.inst with memory := some { choice with bytes := status } } }
+  have wroteStatus : step toStatus = .next withStatus :=
+    take_i64_store wasm callback limits afterKey statusTail 16368 0 0 choice status rfl storedStatus
+  have statusSize := (Memory.store_spec storedStatus).1
+  have valueFits : Memory.effectiveAddress 16368 8 + 8 ≤ status.size := by
+    change 16384 ≤ status.size
+    omega
+  obtain ⟨written, storedKey⟩ := bounded_i64_store status 16368 8 key valueFits
+  let valueTail := vectorWriterBody.drop 20
+  let toValue := atReturn withStatus (writeWord 8 :: valueTail) [.i64 key, .i32 16368]
+  have valueArgs := advanceStraight_sound (count := 2)
+    (show advanceStraight step 2 withStatus = some toValue from rfl)
+  let withValue := { (atReturn withStatus valueTail []) with
+    inst := { withStatus.inst with memory := some { choice with bytes := written } } }
+  have wroteValue : step toValue = .next withValue :=
+    take_i64_store wasm callback limits withStatus valueTail 16368 8 key
+      { choice with bytes := status } written rfl storedKey
+  let toRestore := atReturn withValue [.globalSet 0] [.i32 16368]
+  have restoreArgs := advanceStraight_sound (count := 3)
+    (show advanceStraight step 3 withValue = some toRestore from rfl)
+  let final := { (atReturn withValue [] []) with inst := { withValue.inst with
+    globals := withValue.inst.globals.setIfInBounds 0 (.i32 16368) } }
+  have restored : step toRestore = .next final :=
+    checked_restore_i32 wasm callback limits withValue [] 16368 global found mutable type
+  have ran : VM.Advances step before final := .next created (.next toWriter
+    (statusArgs.trans (.next wroteStatus (valueArgs.trans (.next wroteValue
+      (restoreArgs.trans (.next restored .refl)))))))
+  exact ⟨status, written, final, storedStatus, storedKey, ran, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
+    rfl, keyDecoded⟩
+
+private def keyReadValue : Instr := .memory (.load .i64 8 false 3 8)
+private def keyReadStatus : Instr := .memory (.load .i64 8 false 3 0)
+private def keyUnpack : List Instr :=
+  [.localGet 1, keyReadValue, .localSet 2, .localGet 1, keyReadStatus, .numeric (.eqz .i64), .brIf 1]
+private def keyEpilogue : List Instr :=
+  [.localGet 1, .const (.i32 16), .numeric (.bin .i32 .add), .globalSet 0, .localGet 2]
+
+private def checkKeyContinuations : List (List Instr) → Bool
+  | [[.localGet 1, .const (.i32 free), .numeric (.bin .i32 .add), .globalSet 0, .localGet 2],
+      [.unreachable],
+      [.localGet 1, .memory (.load .i64 8 false 3 word), .localSet 2, .localGet 1,
+        .memory (.load .i64 8 false 3 flag), .numeric (.eqz .i64), .brIf 1],
+      _, _, _, _] => decide (free = 16 ∧ word = 8 ∧ flag = 0)
+  | _ => false
+
+def totalSupplyKeyReturnChecked (wasm : Module) : Bool :=
+  (keyContinuations wasm).any checkKeyContinuations
+
+private theorem key_continuations_ok {wasm : Module} (checked : totalSupplyKeyReturnChecked wasm = true)
+    {continuations : List (List Instr)} (found : keyContinuations wasm = some continuations) :
+    ∃ branch3 branch4 branch5 branch6,
+      continuations = [keyEpilogue, [.unreachable], keyUnpack, branch3, branch4, branch5, branch6] := by
+  unfold totalSupplyKeyReturnChecked at checked
+  simp only [found, Option.any_some, checkKeyContinuations] at checked
+  split at checked
+  · obtain ⟨rfl, rfl, rfl⟩ := of_decide_eq_true checked
+    exact ⟨_, _, _, _, rfl⟩
+  · contradiction
+
+private theorem reads_written_key (initial status written : Memory.LinearMemory) (key : Wire)
+    (statusStore : Memory.store initial 16368 0 8 (0#64) = .ok status)
+    (keyStore : Memory.store status 16368 8 8 key = .ok written)
+    (fits : 16384 ≤ initial.size) :
+    Memory.loadU 64 8 written 16368 0 = .ok 0 ∧ Memory.loadU 64 8 written 16368 8 = .ok key := by
+  obtain ⟨statusSize, _, _⟩ := Memory.store_spec statusStore
+  obtain ⟨writtenSize, _, unchanged⟩ := Memory.store_spec keyStore
+  have fitsFlag : 16368 + 8 ≤ initial.size := by omega
+  have a : 16368 + 8 ≤ status.size := by omega
+  have b : 16368 + 8 ≤ written.size := by omega
+  have fitsData : 16376 + 8 ≤ status.size := by omega
+  have flag := read_from_word_store initial status 16368 0 0 statusStore fitsFlag
+  have value := read_from_word_store status written 16368 8 key keyStore fitsData
+  refine ⟨?_, value⟩
+  have same : Memory.readBytes status 16368 8 = Memory.readBytes written 16368 8 :=
+    preserve_byte_window status written 16368 8 a b (by
+      intro j inside
+      symm
+      apply unchanged
+      left
+      change 16368 + j < 16376
+      omega)
+  have start : Memory.effectiveAddress 16368 0 = 16368 := rfl
+  simpa only [Memory.loadU, Memory.load, start, ite_eq_left a, ite_eq_left b, same] using flag
+
+private def keyAfterVector (state : VM.State σ) (continuations : List (List Instr)) : VM.State σ :=
+  let lookup := awaitingKey state.inst state.host
+  { lookup with
+    frame := {
+      result := some .i64
+      locals := #[.i32 16552, .i32 16368, .i64 0, .i64 0]
+      code := [.br 4]
+      labels := keyLabels [] continuations }
+    callers := { lookup.frame with
+      code := [Instr.localTee 0, .const (.i64 2), .call 24] ++ totalSupplyLookup
+      stack := [] } :: lookup.callers }
+
+set_option maxHeartbeats 700000 in
+/-- The checked key helper branches out of variant selection, reads the
+    written key and its successful status, restores the Wasm stack, and
+    hands the unchanged handle to the instance-storage lookup. -/
+theorem loaded_total_supply_returns_key_to_lookup {bytes : ByteArray} {protocol : UInt32}
+    (artifact : Contract.Loaded bytes protocol)
+    (checked : totalSupplyKeyReturnChecked artifact.core = true)
+    (continuations : List (List Instr)) (shape : keyContinuations artifact.core = some continuations)
+    (hostFn : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (initial status : Memory.LinearMemory) (written : MemoryState) (key : Wire)
+    (memoryPresent : state.inst.memory = some written)
+    (statusStore : Memory.store initial 16368 0 8 (0#64) = .ok status)
+    (keyStore : Memory.store status 16368 8 8 key = .ok written.bytes)
+    (fits : 16384 ≤ initial.size)
+    (global : Global) (found : artifact.core.globals[0]? = some global)
+    (mutable : global.mutable = true) (type : global.init.type = .i32) :
+    let released := { state with inst := { state.inst with globals := state.inst.globals.setIfInBounds 0 (.i32 16384) } }
+    VM.Advances (VM.step artifact.core hostFn limits) (keyAfterVector state continuations)
+      (lookupHasCallReady released key) := by
+  intro released
+  obtain ⟨third, fourth, fifth, sixth, layout⟩ := key_continuations_ok checked shape
+  subst continuations
+  obtain ⟨flag, wire⟩ := reads_written_key initial status written.bytes key statusStore keyStore fits
+  let wasm := artifact.core
+  let step := VM.step wasm hostFn limits
+  let before := keyAfterVector state [keyEpilogue, [.unreachable], keyUnpack, third, fourth, fifth, sixth]
+  let outerLabels : List VM.Label := [⟨.block, none, [], [.unreachable]⟩, ⟨.block, none, [], keyEpilogue⟩]
+  let readFrame := keyFrame before keyUnpack outerLabels
+  have joins : step before = .next readFrame := rfl
+  let restValue := keyUnpack.drop 2
+  let toValue := atReturn readFrame (keyReadValue :: restValue) [.i32 16368]
+  have valueAddr : step readFrame = .next toValue := rfl
+  let gotValue := atReturn readFrame restValue [.i64 key]
+  have readsValue : step toValue = .next gotValue :=
+    checked_memory_load_step wasm hostFn limits readFrame .i64 8 3 8 16368 restValue [] written
+      memoryPresent (by decide) key wire
+  let marked := { readFrame with frame := { readFrame.frame with locals := #[.i32 16552, .i32 16368, .i64 key, .i64 0] } }
+  let restFlag := keyUnpack.drop 5
+  let toFlag := atReturn marked (keyReadStatus :: restFlag) [.i32 16368]
+  have saveValue := advanceStraight_sound (count := 2)
+    (show advanceStraight step 2 gotValue = some toFlag from rfl)
+  let gotFlag := atReturn marked restFlag [.i64 0]
+  have readsFlag : step toFlag = .next gotFlag :=
+    checked_memory_load_step wasm hostFn limits marked .i64 8 3 0 16368 restFlag [] written
+      memoryPresent (by decide) 0 flag
+  let beforeRelease := keyFrame marked (keyEpilogue.drop 3) [] [.i32 16384]
+  have success := advanceStraight_sound (count := 5)
+    (show advanceStraight step 5 gotFlag = some beforeRelease from rfl)
+  let atRelease := keyFrame marked [] []
+  let done := { (atReturn atRelease [.localGet 2] []) with inst := released.inst }
+  have restores : step beforeRelease = .next done :=
+    checked_restore_i32 wasm hostFn limits atRelease [.localGet 2] 16384 global found mutable type
+  let result := atReturn done [] [.i64 key]
+  have loaded : step done = .next result := rfl
+  let lookup := awaitingKey state.inst state.host
+  let resumed := { released with
+    frame := { lookup.frame with
+      code := [Instr.localTee 0, .const (.i64 2), .call 24] ++ totalSupplyLookup
+      stack := [.i64 key] }
+    callers := lookup.callers }
+  have finishes : step result = .next resumed := by
+    have ran := VM.end_function_step wasm hostFn limits result rfl
+    simpa [step, result, done, atRelease, marked, readFrame, before, keyAfterVector,
+      keyFrame, atReturn, resumed, lookup, awaitingKey, released, Value.type] using ran
+  let afterTee : VM.State σ := atReturn
+    { resumed with frame := { resumed.frame with locals := #[.i64 key] } }
+    ([Instr.const (.i64 2), .call 24] ++ totalSupplyLookup) [.i64 key]
+  have tee : step resumed = .next afterTee := rfl
+  have pushes : step afterTee = .next (lookupHasCallReady released key) := rfl
+  have outward : VM.Advances step resumed (lookupHasCallReady released key) :=
+    .next tee (.next pushes .refl)
+  exact .next joins (.next valueAddr (.next readsValue (saveValue.trans
+    (.next readsFlag (success.trans (.next restores (.next loaded (.next finishes outward))))))))
+
+
+/-- Every structurally checked guest segment used by the total_supply proof. -/
+structure TotalSupplyChecks (wasm : Module) : Prop where
+  entry : totalSupplyEntryChecked wasm = true
+  returnU32 : totalSupplyReturnChecked wasm = true
+  lookup : totalSupplyHelperChecked wasm = true
+  has : totalSupplyHasChecked wasm = true
+  get : totalSupplyGetChecked wasm = true
+  imports : totalSupplyKeyImportsChecked wasm = true
+  initialMemory : totalSupplyLayoutChecked wasm = true
+  dispatch : totalSupplyKeyDispatchChecked wasm = true
+  symbolMaker : totalSupplyLongSymbolChecked wasm = true
+  symbolWrapper : totalSupplySymbolWrapperChecked wasm = true
+  symbolResult : totalSupplySymbolResultChecked wasm = true
+  readback : totalSupplyReadbackChecked wasm = true
+  vectorBranch : totalSupplyVectorBranchChecked wasm = true
+  vectorCode : totalSupplyVectorCodeChecked wasm = true
+  keyReturn : totalSupplyKeyReturnChecked wasm = true
+
+private theorem resume_void (wasm : Module) (hostFn : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (caller : VM.Frame) (rest : List VM.Frame)
+    (result : state.frame.result = none) (code : state.frame.code = [])
+    (stack : state.frame.stack = []) (labels : state.frame.labels = [])
+    (saved : state.callers = caller :: rest) :
+    VM.step wasm hostFn limits state = .next { state with frame := caller, callers := rest } := by
+  cases state with
+  | mk current others inst hostState =>
+    cases current with
+    | mk outcome operands locals instructions blocks =>
+      simp only at result code stack labels saved
+      subst outcome operands instructions blocks others
+      let before : VM.State σ := {
+        frame := { result := none, locals }
+        callers := caller :: rest
+        inst := inst
+        «host» := hostState }
+      have ran := VM.end_function_step wasm hostFn limits before rfl
+      simpa [before] using ran
+
+private def symbolCopyCaller (code : List Instr) : VM.Frame :=
+  { result := none, locals := #[.i32 16368, .i32 16732, .i32 11, .i32 16352], code }
+
+set_option maxHeartbeats 1200000 in
+/-- Runs the checked guest key builder from the start of the public Wasm
+    export to its instance-storage lookup. The only Host changes are the
+    two checked object allocations for the symbol and its vector. -/
+theorem loaded_total_supply_builds_key {bytes : ByteArray} {protocol : UInt32}
+    (artifact : Contract.Loaded bytes protocol) (checks : TotalSupplyChecks artifact.core)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (inst : VM.Instance) (initial : GuestLedger.State)
+    (instantiated : VM.instantiate artifact.core = .ok inst)
+    (initialStack : inst.globals[0]? = some (.i32 16384))
+    (memory : MemoryState) (mem : inst.memory = some memory) (fits : 16384 ≤ memory.bytes.size)
+    (localsRoom : 7 ≤ limits.locals) (objectRoom : initial.objects.size + 1 < 2^31) :
+    let step := VM.step artifact.core (LinkedLedger.contractFrameHost protocol artifact.core ctx nested) limits
+    ∃ final,
+      VM.Advances step (supplyStart inst initial) (lookupHasCallReady final (supplyKeyWire initial)) ∧
+      final.host = afterSupplyKey initial ∧
+      GuestInt256.decode final.host.objects (supplyKeyWire initial) = .ok supplyKey := by
+  intro step
+  let wasm := artifact.core
+  let hostFn := LinkedLedger.contractFrameHost protocol wasm ctx nested
+  have n1 : 1 ≤ limits.locals := by omega
+  have n3 : 3 ≤ limits.locals := by omega
+  have n4 : 4 ≤ limits.locals := by omega
+  have nGlobal : 0 < inst.globals.size := by
+    by_cases room : 0 < inst.globals.size
+    · exact room
+    · rw [Array.getElem?_eq_none (Nat.le_of_not_gt room)] at initialStack
+      contradiction
+  obtain ⟨_, _, _, _, _, _, _, _, publicEntry⟩ :=
+    loaded_total_supply_enters_key_builder artifact checks.entry checks.returnU32 checks.lookup hostFn
+      limits initial inst n1
+  obtain ⟨continuations, tail, joinCode, tailCode, selectSymbol⟩ :=
+    loaded_total_supply_selects_key_symbol artifact checks.dispatch checks.initialMemory hostFn limits
+      initial inst instantiated initialStack n4
+  obtain ⟨atSymbol, makerTail, shortCode, copyTail, symbolEntry, initialHost, initialMem, symbolGlobalsSize, makerShape,
+    copyShape, savedCallers⟩ :=
+    loaded_total_supply_enters_symbol_import artifact checks.symbolWrapper checks.symbolMaker checks.initialMemory
+      hostFn limits initial inst instantiated nGlobal localsRoom continuations tail
+  obtain ⟨_, _, _, _, _, _, memoryExported⟩ := checked_has_abi checks.has
+  obtain ⟨pinnedMemory, global, pinnedMem, globalFound, mutable, init, _, label⟩ :=
+    loaded_total_supply_initial_memory artifact checks.initialMemory inst instantiated
+  have globalType : global.init.type = .i32 := by simp [init, Value.type]
+  have sameMemory : pinnedMemory = memory := Option.some.inj (pinnedMem.symm.trans mem)
+  subst pinnedMemory
+  have makerTailEq := checked_symbol_result checks.symbolResult makerShape
+  have copyTailEq := Option.some.inj (copyShape.symm.trans (checked_readback checks.readback))
+  have tailEq := Option.some.inj (tailCode.symm.trans (checked_vector_branch checks.vectorBranch))
+  subst makerTail
+  subst copyTail
+  subst tail
+  have symbolMem : atSymbol.inst.memory = some memory := initialMem.trans mem
+  have symbolRoom : atSymbol.host.objects.size < 2^31 := by
+    rw [initialHost]
+    omega
+  obtain ⟨innerStatus, innerWritten, endMaker, innerFlag, innerSymbol, symbolRun, resultMaker,
+    codeMaker, stackMaker, labelsMaker, memMaker, globalsMaker, callsMaker, hostMaker⟩ :=
+    loaded_total_supply_writes_symbol_result artifact checks.symbolMaker checks.symbolResult checks.imports
+      memoryExported ctx nested limits atSymbol memory symbolMem label symbolRoom (by omega)
+  let baseKey := symbolCallFrame inst initial continuations vectorBranchAfterSymbol
+  let savedKey : VM.Frame := { baseKey.frame with code := vectorBranchAfterSymbol, stack := [] }
+  let savedCopy := symbolCopyCaller copySymbol
+  have makerCallers : endMaker.callers = savedCopy :: savedKey :: baseKey.callers :=
+    callsMaker.trans savedCallers
+  have toCopy : step endMaker = .next (wrapperReadback { endMaker with callers := savedKey :: baseKey.callers }) :=
+    resume_void wasm hostFn limits endMaker savedCopy _ resultMaker codeMaker stackMaker labelsMaker makerCallers
+  let copyBase := { endMaker with callers := savedKey :: baseKey.callers }
+  let firstSymbol := supplySymbolWire atSymbol.host
+  let makerMemory := { memory with bytes := innerWritten }
+  obtain ⟨_, readSymbol⟩ :=
+    loaded_total_supply_reads_symbol_for_copy artifact checks.readback hostFn limits copyBase
+      memory.bytes innerStatus makerMemory firstSymbol memMaker innerFlag innerSymbol (by omega)
+  have firstSize := (Memory.store_spec innerFlag).1
+  have symbolSize := (Memory.store_spec innerSymbol).1
+  have copiedFits : 16384 ≤ makerMemory.bytes.size := by
+    change 16384 ≤ innerWritten.size
+    omega
+  obtain ⟨outerSymbol, copied, copyDone, wroteSymbol, wroteStatus, copyRun, resultCopy,
+    codeCopy, stackCopy, labelsCopy, memCopied, globalsCopy, hostCopy, callsCopy⟩ :=
+    (loaded_total_supply_copies_symbol artifact checks.readback hostFn limits copyBase
+      makerMemory firstSymbol memMaker copiedFits global globalFound mutable globalType).2
+  let beforeVector := keyAfterVector copyDone continuations
+  have backToKey : step copyDone = .next (vectorBranchEntry beforeVector) := by
+    have recordedCalls : copyDone.callers = savedKey :: baseKey.callers := callsCopy
+    exact resume_void wasm hostFn limits copyDone savedKey baseKey.callers resultCopy codeCopy
+      stackCopy labelsCopy recordedCalls
+  let copiedMem := { makerMemory with bytes := copied }
+  obtain ⟨_, selectVector⟩ :=
+    loaded_total_supply_selects_vector artifact checks.vectorBranch hostFn limits beforeVector
+      makerMemory.bytes outerSymbol copiedMem firstSymbol memCopied wroteSymbol wroteStatus copiedFits
+  have stackGlobalSize : 0 < copyBase.inst.globals.size := by
+    change 0 < endMaker.inst.globals.size
+    rw [globalsMaker, symbolGlobalsSize]
+    exact nGlobal
+  have stackForVector : beforeVector.inst.globals[0]? = some (.i32 16368) := by
+    change copyDone.inst.globals[0]? = _
+    rw [globalsCopy]
+    exact Array.getElem?_setIfInBounds_self_of_lt stackGlobalSize
+  obtain ⟨vectorBuffer, wroteVectorSymbol, vectorWord, prepareVector⟩ :=
+    loaded_total_supply_vector_prepares_import artifact checks.vectorCode hostFn limits beforeVector
+      copiedMem memCopied global globalFound mutable globalType stackForVector n3 (by
+        have high := (Memory.store_spec wroteSymbol).1
+        have low := (Memory.store_spec wroteStatus).1
+        change 16368 ≤ copied.size
+        omega) firstSymbol
+  have hostVector : beforeVector.host = afterSupplySymbol initial := by
+    change copyDone.host = _
+    exact hostCopy.trans (hostMaker.trans (congrArg afterSupplySymbol initialHost))
+  have symbolIdentity : firstSymbol = supplySymbolWire initial := congrArg supplySymbolWire initialHost
+  let packed := { copiedMem with bytes := vectorBuffer }
+  have packedFits : 16384 ≤ packed.bytes.size := by
+    have high := (Memory.store_spec wroteSymbol).1
+    have low := (Memory.store_spec wroteStatus).1
+    have arg := (Memory.store_spec wroteVectorSymbol).1
+    change 16384 ≤ vectorBuffer.size
+    change outerSymbol.size = innerWritten.size at high
+    change vectorBuffer.size = copied.size at arg
+    omega
+  rw [symbolIdentity] at vectorWord prepareVector selectVector
+  obtain ⟨keyStatus, out, vectorDone, markedStatus, storedKey, vectorRun, resultVector,
+    codeVector, stackVector, labelsVector, memVector, _, hostKey, callsVector, keyDecoded⟩ :=
+    loaded_total_supply_writes_key_result artifact checks.vectorCode checks.imports memoryExported
+      ctx nested limits beforeVector initial hostVector packed vectorWord objectRoom packedFits
+      global globalFound mutable globalType
+  let afterVector := keyAfterVector vectorDone continuations
+  have resumeKey : step vectorDone = .next afterVector := by
+    exact resume_void wasm hostFn limits vectorDone _ _ resultVector codeVector stackVector labelsVector callsVector
+  have keyHandoff :=
+    loaded_total_supply_returns_key_to_lookup artifact checks.keyReturn continuations joinCode hostFn limits
+      vectorDone packed.bytes keyStatus { packed with bytes := out } (supplyKeyWire initial) memVector
+      markedStatus storedKey packedFits global globalFound mutable globalType
+  let endKey := { vectorDone with inst := { vectorDone.inst with
+    globals := vectorDone.inst.globals.setIfInBounds 0 (.i32 16384) } }
+  have first : VM.Advances step (supplyStart inst initial) (longSymbolImport atSymbol 16352 symbolResultCode) :=
+    publicEntry.trans (selectSymbol.trans symbolEntry)
+  have second : VM.Advances step (longSymbolImport atSymbol 16352 symbolResultCode) (vectorBranchEntry beforeVector) :=
+    symbolRun.trans (.next toCopy (readSymbol.trans (copyRun.trans (.next backToKey .refl))))
+  have third : VM.Advances step (vectorBranchEntry beforeVector) afterVector :=
+    selectVector.trans (prepareVector.trans (vectorRun.trans (.next resumeKey .refl)))
+  exact ⟨endKey, first.trans (second.trans (third.trans keyHandoff)), hostKey, keyDecoded⟩
+
+private def totalSupplyEntryAt
+    (value : Option (BitVec 32 × Option UInt32)) : Option (Storage.Entry GuestObjects.VectorEntry) :=
+  value.map fun (word, deadline) => ⟨⟨.u32 word, none⟩, deadline⟩
+
+private def totalSupplyValue (value : Option (BitVec 32 × Option UInt32)) : BitVec 32 :=
+  (value.map Prod.fst).getD 0
+
+private def totalSupplyReadState
+    (initial : GuestLedger.State) (value : Option (BitVec 32 × Option UInt32)) : GuestLedger.State :=
+  let first := projectedReadHostState (afterSupplyKey initial)
+  if value.isSome then projectedReadHostState first else first
+
+set_option maxHeartbeats 600000 in
+/-- The public Wasm frame reaches the exact terminal value for either
+    ordinary instance-slot case. This proves the complete finite trace in
+    the linked frame interpreter, separately from its fuel bound. -/
+theorem loaded_total_supply_terminates {bytes : ByteArray} {protocol : UInt32}
+    (artifact : Contract.Loaded bytes protocol) (checks : TotalSupplyChecks artifact.core)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (inst : VM.Instance) (initial : GuestLedger.State)
+    (instantiated : VM.instantiate artifact.core = .ok inst)
+    (initialStack : inst.globals[0]? = some (.i32 16384))
+    (memory : MemoryState) (mem : inst.memory = some memory) (fits : 16384 ≤ memory.bytes.size)
+    (localsRoom : 7 ≤ limits.locals) (objectRoom : initial.objects.size + 1 < 2^31)
+    (entry : Option (BitVec 32 × Option UInt32))
+    (entryFound : initial.store (ctx.storage.slot .instance supplyKey) = totalSupplyEntryAt entry) :
+    let step := VM.step artifact.core (LinkedLedger.contractFrameHost protocol artifact.core ctx nested) limits
+    ∃ count final,
+      VM.Terminates step (supplyStart inst initial) count
+        (.ok (some (.i64 (SorobanLean.Host.Value.fromU32 (totalSupplyValue entry))))) final ∧
+      final.host = totalSupplyReadState initial entry := by
+  intro step
+  obtain ⟨starting, toLookup, hostUpdated, key⟩ :=
+    loaded_total_supply_builds_key artifact checks ctx nested limits inst initial instantiated
+      initialStack memory mem fits localsRoom objectRoom
+  have sameEntry : starting.host.store (ctx.storage.slot .instance supplyKey) = totalSupplyEntryAt entry := by
+    rw [hostUpdated]
+    exact entryFound
+  have room : 2 ≤ limits.locals := by omega
+  cases entry with
+  | none =>
+    obtain ⟨_, final, absent, hostAbsent, _⟩ :=
+      loaded_total_supply_absent_after_key artifact checks.returnU32 checks.lookup checks.has
+        ctx nested limits starting (supplyKeyWire initial) key sameEntry room
+    obtain ⟨count, whole⟩ := toLookup.thenTerminates absent
+    have hostResult : final.host = totalSupplyReadState initial none := by
+      rw [hostAbsent, hostUpdated]
+      rfl
+    exact ⟨count, final, whole, hostResult⟩
+  | some pair =>
+    obtain ⟨supply, deadline⟩ := pair
+    obtain ⟨_, _, _, final, present, hostPresent, _⟩ :=
+      loaded_total_supply_present_after_key artifact checks.returnU32 checks.lookup checks.has checks.get
+        ctx nested limits starting (supplyKeyWire initial) key supply deadline sameEntry room
+    obtain ⟨count, whole⟩ := toLookup.thenTerminates present
+    have hostResult : final.host = totalSupplyReadState initial (some (supply, deadline)) := by
+      rw [hostPresent, hostUpdated]
+      rfl
+    exact ⟨count, final, whole, hostResult⟩
+
+private def supplyQuery (grants : List (Auth.Tree RuntimeVal)) : GuestLedger.Request :=
+  { functionName := "total_supply", args := [], grants := grants }
+
+def supplyInitial (ctx : GuestLedger.Context) (ledger : GuestLedger.LedgerState)
+    (grants : List (Auth.Tree RuntimeVal)) : GuestLedger.State :=
+  { store := GuestLedger.startStorageFrame ledger.store
+    auth := SourceAccountAuth.State.start ctx.source ⟨ctx.contractId, "total_supply", []⟩ grants
+    objects := #[]
+    contractTtl := ledger.contractTtl
+    events := #[]
+    prngBase := ctx.initialPrng
+    prngFrame := none
+    classic := ledger.classic }
+
+private theorem decode_query_u32 (objects : GuestObjects.Table) (word : BitVec 32) :
+    GuestInt256.decode objects (SorobanLean.Host.Value.fromU32 word) = .ok (.u32 word) := by
+  unfold GuestInt256.decode
+  rw [SorobanLean.Host.Value.fromU32, SorobanLean.Host.Value.rawTag_packFields]
+  change (GuestInt256.readU32 (SorobanLean.Host.Value.fromU32 word)).map RuntimeVal.u32 = _
+  simp [GuestInt256.readU32, GuestObjects.readU32, SorobanLean.Host.Value.fromU32,
+    SorobanLean.Host.Value.tryU32, Except.map]
+  rfl
+
+private theorem finish_query_u32 (state : GuestLedger.State) (word : BitVec 32)
+    (admissible : state.inadmissibleInstanceKeys = []) :
+    GuestLedger.finishInvocation (some (.i64 (SorobanLean.Host.Value.fromU32 word))) state =
+      .ok (⟨.u32 word, state.events⟩,
+        ⟨GuestLedger.commitStorageFrame state.store, state.contractTtl, state.classic⟩) := by
+  simp [GuestLedger.finishInvocation, decode_query_u32, GuestError.checkReturn, admissible,
+    Bind.bind, Except.bind, Pure.pure, Except.pure]
+
+private def supplyObservation (ctx : GuestLedger.Context) (ledger : GuestLedger.LedgerState)
+    (grants : List (Auth.Tree RuntimeVal)) (entry : Option (BitVec 32 × Option UInt32)) :
+    GuestLedger.Invocation × GuestLedger.LedgerState :=
+  let final := totalSupplyReadState (supplyInitial ctx ledger grants) entry
+  (⟨.u32 (totalSupplyValue entry), #[]⟩,
+    ⟨GuestLedger.commitStorageFrame final.store, final.contractTtl, final.classic⟩)
+
+private theorem run_before_trace_end {m : Module} {«host» : VM.Host σ} {limits : VM.LimitsConfig}
+    (execution : VM.Terminates (VM.step m «host» limits) initial count result final)
+    (short : fuel < count) : (VM.run m «host» limits fuel initial).1 = .error .outOfFuel := by
+  induction execution generalizing fuel with
+  | done stopped =>
+    have zero : fuel = 0 := by omega
+    rw [zero, VM.run]
+  | next advanced rest ih =>
+    cases fuel with
+    | zero => rfl
+    | succ fuel =>
+      rw [VM.run, advanced]
+      exact ih (by omega)
+
+set_option maxHeartbeats 850000 in
+/-- From an admitted request on the pinned linked module, the public
+    transaction returns the exact instance U32 or the absent default. It
+    emits no events and commits precisely the ledger read projection.
+    The finite trace witnesses how much model fuel is needed. Its count
+    does not include production CPU or memory costs. -/
+theorem linked_total_supply_public
+    {protocol : UInt32} (registry : LinkedLedger.Registry protocol)
+    (artifact : LinkedLedger.Artifact protocol) (checks : TotalSupplyChecks artifact.loaded.core)
+    (ctx : GuestLedger.Context) (ledger : GuestLedger.LedgerState)
+    (grants : List (Auth.Tree RuntimeVal)) (fuel childDepth : Nat)
+    (inst : VM.Instance) (memory : MemoryState)
+    (resolved : LinkedLedger.resolve registry ctx (supplyInitial ctx ledger grants) = .ok (.wasm artifact))
+    (linked : LinkedLedger.link artifact.loaded.core = .ok ())
+    (checked : LinkedLedger.checkExport artifact.loaded.core "total_supply" 0 = .ok ())
+    (instantiated : VM.instantiate artifact.loaded.core = .ok inst)
+    (initialStack : inst.globals[0]? = some (.i32 16384))
+    (mem : inst.memory = some memory) (fits : 16384 ≤ memory.bytes.size)
+    (entry : Option (BitVec 32 × Option UInt32))
+    (entryFound : (supplyInitial ctx ledger grants).store (ctx.storage.slot .instance supplyKey) =
+      totalSupplyEntryAt entry) :
+    let hostFn := LinkedLedger.contractFrameHost protocol artifact.loaded.core ctx
+      (LinkedLedger.runChild registry ctx fuel childDepth)
+    let exactOutcome := supplyObservation ctx ledger grants entry
+    ∃ count final,
+      VM.Terminates (VM.step artifact.loaded.core hostFn {}) (supplyStart inst (supplyInitial ctx ledger grants))
+        count (.ok (some (.i64 (SorobanLean.Host.Value.fromU32 (totalSupplyValue entry))))) final ∧
+      final.host = totalSupplyReadState (supplyInitial ctx ledger grants) entry ∧
+      (count ≤ fuel →
+        LinkedLedger.runExport registry ctx fuel childDepth ledger (supplyQuery grants) = .ok exactOutcome ∧
+        Transaction.step (LinkedLedger.runExport registry ctx fuel childDepth) ledger (supplyQuery grants) =
+          (.ok exactOutcome.1, exactOutcome.2)) ∧
+      (fuel < count →
+        LinkedLedger.runExport registry ctx fuel childDepth ledger (supplyQuery grants) = .error .outOfFuel ∧
+        Transaction.step (LinkedLedger.runExport registry ctx fuel childDepth) ledger (supplyQuery grants) =
+          (.error .outOfFuel, ledger)) := by
+  intro hostFn exactOutcome
+  let initial := supplyInitial ctx ledger grants
+  let request := supplyQuery grants
+  let argv : Array Value := #[]
+  have prepared : GuestLedger.prepare ctx ledger.store request ledger.contractTtl ledger.classic =
+      .ok (argv, initial) := rfl
+  obtain ⟨exported, fn, foundExport, signature, defined, foundFn, locals, code, _⟩ :=
+    loaded_total_supply_enters_key_builder artifact.loaded checks.entry checks.returnU32 checks.lookup
+      hostFn {} initial inst (by decide)
+  obtain ⟨count, final, termination, resultState⟩ :=
+    loaded_total_supply_terminates artifact.loaded checks ctx (LinkedLedger.runChild registry ctx fuel childDepth)
+      {} inst initial instantiated initialStack memory mem fits (by decide)
+      (by change 0 + 1 < 2^31; decide) entry entryFound
+  have publicName : request.functionName.startsWith "__" = false := by
+    change "total_supply".startsWith "__" = false
+    rw [String.startsWith_string_eq_false_iff]
+    decide
+  have nameValid : SymbolCodec.validateObject request.functionName.toUTF8 = .ok "total_supply".toUTF8 := rfl
+  have exportFound :
+      (artifact.loaded.core.exports.find? fun item => item.name = request.functionName && item.kind = .func) =
+        some exported := foundExport
+  have checkExport : LinkedLedger.checkExport artifact.loaded.core request.functionName argv.size = .ok () :=
+    checked
+  have capacity : fn.locals.foldl (fun n (length, _) => n + length) argv.size ≤ ({} : VM.LimitsConfig).locals := by
+    rw [locals]
+    decide
+  have publicTrace :
+      VM.Terminates (VM.step artifact.loaded.core hostFn {})
+        { frame := {
+            result := supplySignature.result
+            locals := fn.locals.foldl (fun acc (length, kind) => acc ++ Array.replicate length kind.zero) argv
+            code := fn.body }
+          callers := [{ result := supplySignature.result }]
+          inst := inst
+          «host» := initial }
+        count (.ok (some (.i64 (SorobanLean.Host.Value.fromU32 (totalSupplyValue entry))))) final := by
+    simpa [locals, code, argv, supplyStart, supplySignature, resultFrame] using termination
+  have parameterTypes : argv.map Value.type = supplySignature.params := by
+    simp [argv, supplySignature]
+  refine ⟨count, final, termination, resultState, ?_, ?_⟩
+  · intro enough
+    obtain ⟨exportRun, tx⟩ := LinkedLedger.runExport_terminates registry ctx fuel childDepth ledger request
+      artifact argv initial inst "total_supply".toUTF8 exported supplySignature fn count
+      (.ok (some (.i64 (SorobanLean.Host.Value.fromU32 (totalSupplyValue entry))))) final
+      nameValid publicName prepared resolved linked instantiated checkExport exportFound signature parameterTypes defined
+      foundFn capacity publicTrace enough
+    have keyList : final.host.inadmissibleInstanceKeys = [] := by
+      rw [resultState]
+      cases entry <;> rfl
+    have finished := finish_query_u32 final.host (totalSupplyValue entry) keyList
+    have projected : (⟨.u32 (totalSupplyValue entry), final.host.events⟩,
+        ⟨GuestLedger.commitStorageFrame final.host.store, final.host.contractTtl, final.host.classic⟩) =
+          exactOutcome := by
+      rw [resultState]
+      cases entry <;> rfl
+    rw [projected] at finished
+    dsimp only [Except.mapError, Except.bind] at exportRun tx
+    rw [finished] at exportRun tx
+    exact ⟨exportRun, tx⟩
+  · intro short
+    have vmRun := VM.runExportOnInstance_defined artifact.loaded.core hostFn initial
+      request.functionName argv fuel {} exported supplySignature fn inst exportFound signature
+      parameterTypes defined foundFn capacity
+    dsimp only at vmRun
+    have failure := LinkedLedger.runExport_resolvedWasm registry ctx fuel childDepth ledger request
+      artifact argv initial inst "total_supply".toUTF8 nameValid publicName prepared resolved linked instantiated checkExport
+    dsimp only at failure
+    rw [vmRun, run_before_trace_end publicTrace short] at failure
+    exact ⟨failure, Transaction.step_error _ _ _ _ failure⟩
+
+/-- The frame and executable-reference views of the same admitted ledger
+    agree before the query. This holds when the embedder has already
+    normalized its shared executable-reference storage. -/
+def TotalSupplyCoherentReferences (ledger : GuestLedger.LedgerState) : Prop :=
+  let view := GuestLedger.startStorageFrame ledger.store
+  GuestExecutableStorage.projectStorage ledger.contractTtl view = view ∧
+  GuestExecutableStorage.projectReferences view ledger.contractTtl = ledger.contractTtl
+
+private theorem supply_projection_coherent (ctx : GuestLedger.Context)
+    (ledger : GuestLedger.LedgerState) (grants : List (Auth.Tree RuntimeVal))
+    (coherent : TotalSupplyCoherentReferences ledger) :
+    projectedReadHostState (afterSupplyKey (supplyInitial ctx ledger grants)) =
+      afterSupplyKey (supplyInitial ctx ledger grants) := by
+  obtain ⟨view, refs⟩ := coherent
+  simp [projectedReadHostState, afterSupplyKey, afterSupplySymbol, supplyInitial, view, refs]
+
+/-- In a coherent ledger, the public query's exact committed observation is
+    a U32 response, no events, and the original ledger. -/
+theorem total_supply_observation_preserves_ledger (ctx : GuestLedger.Context)
+    (ledger : GuestLedger.LedgerState) (grants : List (Auth.Tree RuntimeVal))
+    (entry : Option (BitVec 32 × Option UInt32)) (coherent : TotalSupplyCoherentReferences ledger) :
+    supplyObservation ctx ledger grants entry = (⟨.u32 (totalSupplyValue entry), #[]⟩, ledger) := by
+  have stable := supply_projection_coherent ctx ledger grants coherent
+  have normalized :
+      totalSupplyReadState (supplyInitial ctx ledger grants) entry =
+        afterSupplyKey (supplyInitial ctx ledger grants) := by
+    cases entry <;> simp [totalSupplyReadState, stable]
+  unfold supplyObservation
+  rw [normalized]
+  cases ledger
+  simp [afterSupplyKey, supplyInitial, GuestLedger.commit_untouched_storage]
+
+set_option maxHeartbeats 800000 in
+/-- The full public query preserves a coherent input ledger. No account
+    authorization grant is required by the NFT export. The actual trace count remains the
+    condition for sufficiency of the model's interpreter fuel. -/
+theorem linked_total_supply_preserves_ledger
+    {protocol : UInt32} (registry : LinkedLedger.Registry protocol)
+    (artifact : LinkedLedger.Artifact protocol) (checks : TotalSupplyChecks artifact.loaded.core)
+    (ctx : GuestLedger.Context) (ledger : GuestLedger.LedgerState)
+    (grants : List (Auth.Tree RuntimeVal)) (fuel childDepth : Nat)
+    (inst : VM.Instance) (memory : MemoryState)
+    (resolved : LinkedLedger.resolve registry ctx (supplyInitial ctx ledger grants) = .ok (.wasm artifact))
+    (linked : LinkedLedger.link artifact.loaded.core = .ok ())
+    (checked : LinkedLedger.checkExport artifact.loaded.core "total_supply" 0 = .ok ())
+    (instantiated : VM.instantiate artifact.loaded.core = .ok inst)
+    (initialStack : inst.globals[0]? = some (.i32 16384))
+    (mem : inst.memory = some memory) (fits : 16384 ≤ memory.bytes.size)
+    (entry : Option (BitVec 32 × Option UInt32))
+    (entryFound : (supplyInitial ctx ledger grants).store (ctx.storage.slot .instance supplyKey) =
+      totalSupplyEntryAt entry)
+    (coherent : TotalSupplyCoherentReferences ledger) :
+    let hostFn := LinkedLedger.contractFrameHost protocol artifact.loaded.core ctx
+      (LinkedLedger.runChild registry ctx fuel childDepth)
+    ∃ count final,
+      VM.Terminates (VM.step artifact.loaded.core hostFn {}) (supplyStart inst (supplyInitial ctx ledger grants))
+        count (.ok (some (.i64 (SorobanLean.Host.Value.fromU32 (totalSupplyValue entry))))) final ∧
+      (count ≤ fuel →
+        LinkedLedger.runExport registry ctx fuel childDepth ledger (supplyQuery grants) =
+          .ok (⟨.u32 (totalSupplyValue entry), #[]⟩, ledger) ∧
+        Transaction.step (LinkedLedger.runExport registry ctx fuel childDepth) ledger (supplyQuery grants) =
+          (.ok ⟨.u32 (totalSupplyValue entry), #[]⟩, ledger)) := by
+  intro hostFn
+  obtain ⟨count, final, trace, _, run, _⟩ :=
+    linked_total_supply_public registry artifact checks ctx ledger grants fuel childDepth inst memory
+      resolved linked checked instantiated initialStack mem fits entry entryFound
+  exact ⟨count, final, trace, fun enough => by
+    simpa [total_supply_observation_preserves_ledger ctx ledger grants entry coherent] using run enough⟩
+
+
+set_option maxHeartbeats 700000 in
+/-- The prepared query's exact public observation, stated on committed ledger rows. -/
+theorem linked_total_supply_cases
+    {protocol : UInt32} (registry : LinkedLedger.Registry protocol)
+    (artifact : LinkedLedger.Artifact protocol) (checks : TotalSupplyChecks artifact.loaded.core)
+    (ctx : GuestLedger.Context) (ledger : GuestLedger.LedgerState)
+    (grants : List (Auth.Tree RuntimeVal)) (fuel childDepth : Nat)
+    (inst : VM.Instance) (memory : MemoryState)
+    (resolve : LinkedLedger.resolve registry ctx (supplyInitial ctx ledger grants) = .ok (.wasm artifact))
+    (linked : LinkedLedger.link artifact.loaded.core = .ok ())
+    (checked : LinkedLedger.checkExport artifact.loaded.core "total_supply" 0 = .ok ())
+    (instantiated : VM.instantiate artifact.loaded.core = .ok inst)
+    (initialStack : inst.globals[0]? = some (.i32 16384))
+    (mem : inst.memory = some memory) (fits : 16384 ≤ memory.bytes.size)
+    (value : Option (BitVec 32 × Option UInt32))
+    (stored : ledger.store (ctx.storage.slot .instance supplyKey) =
+      value.map (fun (word, deadline) => ⟨.u32 word, deadline⟩)) :
+    let request : GuestLedger.Request := ⟨"total_supply", [], grants⟩
+    let result : GuestLedger.Invocation := ⟨.u32 ((value.map Prod.fst).getD 0), #[]⟩
+    let firstData := GuestExecutableStorage.projectStorage ledger.contractTtl (GuestLedger.startStorageFrame ledger.store)
+    let firstReferences := GuestExecutableStorage.projectReferences firstData ledger.contractTtl
+    let data := if value.isSome then GuestExecutableStorage.projectStorage firstReferences firstData else firstData
+    let references := if value.isSome then GuestExecutableStorage.projectReferences data firstReferences else firstReferences
+    let next : GuestLedger.LedgerState := ⟨GuestLedger.commitStorageFrame data, references, ledger.classic⟩
+    ∃ count,
+      (count ≤ fuel → LinkedLedger.runExport registry ctx fuel childDepth ledger request = .ok (result, next) ∧
+        Transaction.step (LinkedLedger.runExport registry ctx fuel childDepth) ledger request = (.ok result, next)) ∧
+      (fuel < count → LinkedLedger.runExport registry ctx fuel childDepth ledger request = .error .outOfFuel ∧
+        Transaction.step (LinkedLedger.runExport registry ctx fuel childDepth) ledger request =
+          (.error .outOfFuel, ledger)) := by
+  have found : (supplyInitial ctx ledger grants).store (ctx.storage.slot .instance supplyKey) =
+      totalSupplyEntryAt value := by
+    change (GuestLedger.startStorageFrame ledger.store) (ctx.storage.slot .instance supplyKey) = _
+    unfold GuestLedger.startStorageFrame
+    rw [stored]
+    cases value <;> rfl
+  obtain ⟨count, _, _, _, run, short⟩ :=
+    linked_total_supply_public registry artifact checks ctx ledger grants fuel childDepth inst memory
+      resolve linked checked instantiated initialStack mem fits value found
+  cases value <;> exact ⟨count, run, short⟩
+
 end LendingPositionNft
 
 #audit_soroban_theorem LendingPositionNft.loaded_total_supply_returns_u32
@@ -1662,35 +2915,90 @@ end LendingPositionNft
 #audit_soroban_theorem LendingPositionNft.loaded_total_supply_writes_symbol_result
 #audit_soroban_theorem LendingPositionNft.reads_total_supply_symbol_result
 #audit_soroban_theorem LendingPositionNft.loaded_total_supply_reads_symbol_for_copy
+#audit_soroban_theorem LendingPositionNft.loaded_total_supply_copies_symbol
+#audit_soroban_theorem LendingPositionNft.loaded_total_supply_selects_vector
+#audit_soroban_theorem LendingPositionNft.loaded_total_supply_vector_prepares_import
+#audit_soroban_theorem LendingPositionNft.loaded_total_supply_writes_key_result
+#audit_soroban_theorem LendingPositionNft.loaded_total_supply_returns_key_to_lookup
+#audit_soroban_theorem LendingPositionNft.loaded_total_supply_builds_key
+#audit_soroban_theorem LendingPositionNft.loaded_total_supply_terminates
+#audit_soroban_theorem LendingPositionNft.linked_total_supply_public
+#audit_soroban_theorem LendingPositionNft.total_supply_observation_preserves_ledger
+#audit_soroban_theorem LendingPositionNft.linked_total_supply_preserves_ledger
 
 open SorobanLean.Wasm in
-def main (args : List String) : IO Unit := do
-  let [path] := args | throw (IO.userError "expected the Position NFT Wasm path")
-  let bytes ← IO.FS.readBinFile (System.FilePath.mk path)
-  let .ok artifact := Contract.load bytes 28
-    | throw (IO.userError "Position NFT Wasm failed to load as Protocol 28")
-  unless LendingPositionNft.totalSupplyReturnChecked artifact.core do
-    throw (IO.userError "Position NFT total_supply return differs from the checked proof")
-  unless LendingPositionNft.totalSupplyHelperChecked artifact.core do
-    throw (IO.userError "Position NFT total_supply lookup differs from the checked proof")
-  unless LendingPositionNft.totalSupplyHasChecked artifact.core do
-    throw (IO.userError "Position NFT total_supply storage-presence call differs from the checked proof")
-  unless LendingPositionNft.totalSupplyGetChecked artifact.core do
-    throw (IO.userError "Position NFT total_supply storage-read import differs from the checked proof")
-  unless LendingPositionNft.totalSupplyEntryChecked artifact.core do
-    throw (IO.userError "Position NFT total_supply public entry differs from the checked proof")
-  unless LendingPositionNft.totalSupplyKeyImportsChecked artifact.core do
-    throw (IO.userError "Position NFT total_supply key imports differ from the checked proofs")
-  unless LendingPositionNft.totalSupplyLayoutChecked artifact.core do
-    throw (IO.userError "Position NFT total_supply initial memory differs from the checked proof")
-  unless LendingPositionNft.totalSupplyKeyDispatchChecked artifact.core do
-    throw (IO.userError "Position NFT total_supply key dispatch differs from the checked proof")
-  unless LendingPositionNft.totalSupplyLongSymbolChecked artifact.core do
-    throw (IO.userError "Position NFT total_supply long-symbol branch differs from the checked proof")
-  unless LendingPositionNft.totalSupplySymbolWrapperChecked artifact.core do
-    throw (IO.userError "Position NFT total_supply symbol wrapper differs from the checked proof")
-  unless LendingPositionNft.totalSupplySymbolResultChecked artifact.core do
-    throw (IO.userError "Position NFT total_supply symbol result differs from the checked proof")
-  unless LendingPositionNft.totalSupplyReadbackChecked artifact.core do
-    throw (IO.userError "Position NFT total_supply symbol readback differs from the checked proof")
-  IO.println "Position NFT total_supply lookup and result encoding match the checked proofs."
+#audit_soroban_theorem LendingPositionNft.linked_total_supply_cases
+
+namespace LendingPositionNft.TotalSupplyRelease
+
+open SorobanLean.Wasm hiding Value
+open SorobanLean.Host
+
+def releaseHash : ContractTtl.Hash :=
+  0x74ff76ca61f8e62de42fc3fdf5fd68fe969b6974fa362081ae1f4ffef5e2cffb
+
+private def shapeChecked (wasm : Module) : Bool :=
+  totalSupplyEntryChecked wasm && totalSupplyReturnChecked wasm && totalSupplyHelperChecked wasm &&
+  totalSupplyHasChecked wasm && totalSupplyGetChecked wasm && totalSupplyKeyImportsChecked wasm &&
+  totalSupplyLayoutChecked wasm && totalSupplyKeyDispatchChecked wasm && totalSupplyLongSymbolChecked wasm &&
+  totalSupplySymbolWrapperChecked wasm && totalSupplySymbolResultChecked wasm && totalSupplyReadbackChecked wasm &&
+  totalSupplyVectorBranchChecked wasm && totalSupplyVectorCodeChecked wasm && totalSupplyKeyReturnChecked wasm
+
+private def initializedChecked (wasm : Module) : Bool :=
+  match VM.instantiate wasm with
+  | .error _ => false
+  | .ok inst =>
+    decide (inst.globals[0]? = some (.i32 16384)) &&
+      inst.memory.any (fun memory => decide (16384 ≤ memory.bytes.size))
+
+def artifactChecked (artifact : LinkedLedger.Artifact 28) : Bool :=
+  artifact.hash == releaseHash && shapeChecked artifact.loaded.core &&
+    (LinkedLedger.link artifact.loaded.core).toOption.isSome &&
+    (LinkedLedger.checkExport artifact.loaded.core "total_supply" 0).toOption.isSome &&
+    initializedChecked artifact.loaded.core
+
+def registryChecked (registry : LinkedLedger.Registry 28) : Bool :=
+  match registry with
+  | controller :: pool :: nft :: _ =>
+    controller.hash != releaseHash && pool.hash != releaseHash && artifactChecked nft
+  | _ => false
+
+theorem checked_release_hash (artifact : LinkedLedger.Artifact 28)
+    (checked : artifactChecked artifact = true) : artifact.hash = releaseHash := by
+  simp only [artifactChecked, Bool.and_eq_true] at checked
+  exact beq_iff_eq.mp checked.1.1.1.1
+
+theorem checked_shape {wasm : Module} (checked : shapeChecked wasm = true) :
+    TotalSupplyChecks wasm := by
+  simp only [shapeChecked, Bool.and_eq_true] at checked
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨entry, returnU32⟩, lookup⟩, has⟩, get⟩, imports⟩, initialMemory⟩,
+    dispatch⟩, symbolMaker⟩, symbolWrapper⟩, symbolResult⟩, readback⟩, vectorBranch⟩,
+    vectorCode⟩, keyReturn⟩ := checked
+  exact ⟨entry, returnU32, lookup, has, get, imports, initialMemory, dispatch, symbolMaker,
+    symbolWrapper, symbolResult, readback, vectorBranch, vectorCode, keyReturn⟩
+
+theorem checked_initialized {wasm : Module} (checked : initializedChecked wasm = true) :
+    ∃ inst, VM.instantiate wasm = .ok inst ∧ inst.globals[0]? = some (.i32 16384) ∧
+      ∃ memory, inst.memory = some memory ∧ 16384 ≤ memory.bytes.size := by
+  unfold initializedChecked at checked
+  cases init : VM.instantiate wasm with
+  | error err => simp [init] at checked
+  | ok inst =>
+    rw [init] at checked
+    obtain ⟨stack, visible⟩ := Bool.and_eq_true_iff.mp checked
+    refine ⟨inst, rfl, of_decide_eq_true stack, ?_⟩
+    cases memory : inst.memory with
+    | none => simp [memory] at visible
+    | some state =>
+      simp only [memory, Option.any_some] at visible
+      exact ⟨state, rfl, of_decide_eq_true visible⟩
+
+theorem ok_unit_of_some {result : Except ε Unit} (ok : result.toOption.isSome = true) :
+    result = .ok () := by
+  cases result with
+  | error err => simp [Except.toOption] at ok
+  | ok value => cases value; rfl
+
+end LendingPositionNft.TotalSupplyRelease
+
+#audit_soroban_theorem LendingPositionNft.TotalSupplyRelease.checked_release_hash

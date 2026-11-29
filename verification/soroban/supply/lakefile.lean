@@ -20,6 +20,9 @@ lean_lib LendingSupply where
 lean_lib LendingControllerViews where
   roots := #[`PublicExportArity, `AppVersionRead, `AppVersionKey, `AppVersionEndpoint, `AppVersionRelease]
 
+lean_lib LendingPositionNft where
+  roots := #[`TotalSupplyReturn]
+
 lean_lib LendingAccountIdDecoder where
   roots := #[`AccountIdDecoder]
 

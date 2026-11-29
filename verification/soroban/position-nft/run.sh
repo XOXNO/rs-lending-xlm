@@ -52,7 +52,12 @@ if [[ "$(git -C "$pinned_checkout" rev-parse HEAD)" != "$pin" ||
 fi
 cmp lean-toolchain "$pinned_checkout/lean-toolchain"
 "${lakeproof[@]}" build SorobanLean
+lean_lib="$proof_workspace/.lake/build/lib/lean"
+mkdir -p "$lean_lib"
+cp "$here/TotalSupplyReturn.lean" "$proof_workspace/"
+"${lakeproof[@]}" env lean -DwarningAsError=true -o "$lean_lib/TotalSupplyReturn.olean" \
+    "$proof_workspace/TotalSupplyReturn.lean"
 "${lakeproof[@]}" env lean -DwarningAsError=true --run \
-    "$here/TotalSupplyReturn.lean" "$artifacts/position_nft.wasm"
+    "$here/TotalSupplyReleaseProbe.lean" "$artifacts/position_nft.wasm"
 "${lakeproof[@]}" env lean -DwarningAsError=true --run "$scratch/NftReplay.lean" \
     "$artifacts"/{controller,pool,position_nft,price_aggregator}.wasm
