@@ -73,6 +73,15 @@ vector and child effects. The
 [release checker](../README.md#run-the-release-checks) checks both proof modules
 against the same pinned artifacts.
 
+## Mutation cardinality check
+
+After the Pool returns its mutation vector, the Controller reads the mutation
+and original request lengths through the vector length import. The compiled
+condition is true exactly when the lengths match. A mismatch skips the
+mutation-processing block and reaches the continuation for
+`GenericError::InternalError`. The proof starts with the valid vector handles
+and ends before the error wrapper or the actual position updates execute.
+
 ## Proof boundary
 
 The harness uses native test storage and unlimited native metering. These
