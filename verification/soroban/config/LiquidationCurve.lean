@@ -1,4 +1,5 @@
 import ReceiptSubtraction
+import ContractError
 import SorobanLean.ProofAudit
 
 namespace LendingConfig
@@ -413,47 +414,13 @@ theorem loaded_curve_bonus_guard
     rw [← curve_bonus_guard_condition]
     exact .next rfl (.next rfl (.next rfl (.next rfl .refl)))
 
-private def errorRead : MemoryOp := .load .i32 1 false 0 0
-
-private def curveErrorWord : BitVec 64 := 575525617667
-
 private def rejectCode : List Instr :=
-  [.const (.i32 19042), .memory errorRead, .drop, .const (.i64 curveErrorWord),
-    .call 78, .unreachable]
-
-private def failBody : List Instr := [.localGet 0, .call 58, .drop]
-private def failImport : Import := ⟨"x", "5", 0⟩
-private def failType : FuncType := ⟨#[.i64], some .i64⟩
-private def wrapperType : FuncType := ⟨#[.i64], none⟩
-
-private def matchesCode (expected actual : List Instr) : Bool :=
-  (actual.length == expected.length) && ReceiptSubtraction.checksPrefix expected actual
-
-private theorem matches_code {expected actual : List Instr}
-    (checked : matchesCode expected actual = true) : actual = expected := by
-  have ⟨length, shapeChecked⟩ := Bool.and_eq_true_iff.mp checked
-  obtain ⟨suffix, rfl⟩ := ReceiptSubtraction.checked_has_prefix shapeChecked
-  have empty : suffix = [] := by
-    have count := beq_iff_eq.mp length
-    simp [List.length_append] at count
-    exact count
-  simp [empty]
+  ContractError.rejectCode ContractError.controllerSite 19042 134
 
 def curveRejectionChecked (wasm : Module) : Bool :=
-  (liquidationCurveSite wasm).any (fun site => matchesCode rejectCode site.2) &&
-    ((wasm.functions[78 - wasm.imports.size]?).any fun fn =>
-      fn.locals.isEmpty && matchesCode failBody fn.body) &&
-    decide (wasm.exports.any (fun entry => entry.name == "memory" &&
-        entry.kind == .memory && entry.index == 0) = true ∧
-      58 < wasm.imports.size ∧ wasm.imports.size ≤ 78 ∧
-      wasm.imports[58]? = some failImport ∧
-      (VM.functionType wasm 58).toOption = some failType ∧
-      (VM.functionType wasm 78).toOption = some wrapperType)
-
-private theorem type_of_option {wasm : Module} {index : Nat} {ty : FuncType}
-    (found : (VM.functionType wasm index).toOption = some ty) :
-    VM.functionType wasm index = .ok ty := by
-  cases code : VM.functionType wasm index <;> simp_all [Except.toOption]
+  (liquidationCurveSite wasm).any
+    (fun site => ContractError.rejectCodeChecked ContractError.controllerSite 19042 134 site.2) &&
+    ContractError.failWrapperChecked ContractError.controllerSite wasm
 
 /-- A taken parameter-rejection branch exits the two checked validation blocks,
     enters the released fail wrapper, and traps with InvalidLiquidationCurve.
@@ -475,28 +442,16 @@ theorem loaded_curve_rejects_parameters
         8 (.error (.hostError 0 134)) final ∧ final.host = state.host := by
   open SorobanLean.Host in
   dsimp only
-  have ⟨sitesAndWrapper, importsChecked⟩ := Bool.and_eq_true_iff.mp checked
-  have ⟨siteChecked, wrapperChecked⟩ := Bool.and_eq_true_iff.mp sitesAndWrapper
-  obtain ⟨memoryExported, isImport, isDefined, foundImport, importType, fnType⟩ :=
-    of_decide_eq_true importsChecked
+  have ⟨siteChecked, wrapperChecked⟩ := Bool.and_eq_true_iff.mp checked
   have site : ∃ innerCode, liquidationCurveSite controller.core = some (innerCode, rejectCode) := by
     cases found : liquidationCurveSite controller.core with
     | none => simp [found] at siteChecked
     | some pair =>
       obtain ⟨innerCode, tail⟩ := pair
-      have exactTail := matches_code (by simpa [found] using siteChecked)
-      exact ⟨innerCode, by rw [exactTail]⟩
+      have accepted : ContractError.rejectCodeChecked ContractError.controllerSite 19042 134 tail = true := by
+        simpa [found] using siteChecked
+      exact ⟨innerCode, by rw [ContractError.checked_reject_code accepted]; rfl⟩
   obtain ⟨innerCode, foundSite⟩ := site
-  have wrapper : ∃ fn, controller.core.functions[78 - controller.core.imports.size]? = some fn ∧
-      fn.locals = #[] ∧ fn.body = failBody := by
-    cases found : controller.core.functions[78 - controller.core.imports.size]? with
-    | none => simp [found] at wrapperChecked
-    | some fn =>
-      have accepted : fn.locals.isEmpty && matchesCode failBody fn.body = true := by
-        simpa [found] using wrapperChecked
-      have ⟨empty, body⟩ := Bool.and_eq_true_iff.mp accepted
-      exact ⟨fn, rfl, Array.isEmpty_iff.mp empty, matches_code body⟩
-  obtain ⟨fn, foundFunction, empty, body⟩ := wrapper
   let dispatch := LinkedLedger.contractFrameHost protocol controller.core ctx child
   let step := VM.step controller.core dispatch limits
   let branchState := ReceiptSubtraction.frame state state.frame.locals remaining
@@ -517,35 +472,10 @@ theorem loaded_curve_rejects_parameters
     simp only [ReceiptSubtraction.frame, nonzero, ↓reduceIte] at condition
     rw [taken] at condition
     exact condition
-  let callState := ReceiptSubtraction.frame atTail state.frame.locals [.call 78, .unreachable] [.i64 curveErrorWord]
-  let startWrapper : VM.State GuestLedger.State := { callState with
-    frame := { result := none, locals := #[.i64 curveErrorWord], code := failBody }
-    callers := {callState.frame with code := [.unreachable], stack := []} :: callState.callers }
-  have entered : step callState = .next startWrapper := by
-    have enter := VM.call_defined_step controller.core dispatch limits callState [.unreachable]
-      78 wrapperType fn isDefined foundFunction (type_of_option fnType)
-    simpa [step, callState, startWrapper, ReceiptSubtraction.frame, wrapperType, empty, body,
-      Value.type, Nat.not_lt.mpr capacity] using enter
-  let atError := ReceiptSubtraction.frame startWrapper startWrapper.frame.locals
-    [.call 58, .drop] [.i64 curveErrorWord]
-  let final := ReceiptSubtraction.frame startWrapper startWrapper.frame.locals [.drop] [.i64 curveErrorWord]
-  have signedRequest : state.host.signedAuthorization.bind (fun _ =>
-      GuestAuth.decodeRequest state.host.objects failImport #[.i64 curveErrorWord]) = none := by
-    cases state.host.signedAuthorization <;> rfl
-  have routed := LinkedLedger.contractFrameHost_ledger protocol controller.core ctx child
-    failImport #[.i64 curveErrorWord] state.inst.memory state.host memoryExported rfl rfl
-    (.inl (by decide)) rfl signedRequest
-  have reply : dispatch failImport #[.i64 curveErrorWord] state.inst.memory state.host =
-      ⟨.error (.hostError 0 134), state.inst.memory, state.host⟩ :=
-    routed.trans (GuestError.fail_wire curveErrorWord ⟨0, 134⟩ state.inst.memory state.host rfl)
-  have trapped : step atError = .done (.error (.hostError 0 134)) final := by
-    have call := VM.call_import_step controller.core dispatch limits atError [.drop]
-      58 failType failImport isImport foundImport (type_of_option importType)
-    simpa [step, atError, final, startWrapper, callState, atTail, ReceiptSubtraction.frame,
-      failType, Value.type, reply] using call
-  exact ⟨innerCode, final, foundSite, .next branched (.next rfl
-    (.next (ReceiptSubtraction.step_load_i32 _ _ _ atTail memory 19042 0 1 0 byte [] _ (by decide) visible read)
-      (.next rfl (.next rfl (.next entered (.next rfl (.done trapped))))))), rfl⟩
+  obtain ⟨final, traps, sameHost, _⟩ := ContractError.loaded_contract_error_traps controller
+    ContractError.controllerSite wrapperChecked ctx child limits atTail 19042 134 memory byte
+    rfl rfl visible read capacity
+  exact ⟨innerCode, final, foundSite, .next branched traps, sameHost⟩
 
 private def factorLocals (unchanged : Fin 7 → Value) (high low : BitVec 64) (i : Fin 8) : Value :=
   (#[unchanged 0, .i64 high, .i64 low, unchanged 1, unchanged 2, unchanged 3,

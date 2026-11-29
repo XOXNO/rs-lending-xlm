@@ -68,16 +68,18 @@ proof or replay evidence and the boundary of each claim.
 
 | Operation | Checked linked Wasm segment |
 | --- | --- |
-| [Supply](supply/README.md) | Controller receipt encoding, a continuous action-to-entry vector trace, and linked Pool dispatch. |
-| [Withdraw](withdraw/README.md) | Controller request construction through linked Pool return or trap, and the mutation-vector length guard. The full-close replay checks the owner payout and committed effects. |
+| [Supply](supply/README.md) | Controller receipt encoding, a continuous action-to-entry vector trace, and handoff of the exhausted accumulator to linked Pool dispatch. |
+| [Withdraw](withdraw/README.md) | Controller request construction through linked Pool return or trap, and the exact error on a mutation-vector length mismatch. The full-close replay checks the owner payout and committed effects. |
 | [Borrow](borrow/README.md) | Controller caller authorization and Pool owner lookup, presence check, and authorization through the Borrow continuation. |
-| [Repay](repay/README.md) | A continuous Pool refund trace through signed encoding, scratch initialization and copy, token dispatch, Void assertion, and return or trap. The Controller and Pool share the signed amount encoder proof. |
+| [Repay](repay/README.md) | A continuous Pool refund trace through the current-Pool lookup, signed encoding, argument construction, token dispatch, Void assertion, and return or trap. |
 
 The [liquidation curve checks](config/LiquidationCurve.lean) cover the decoded
 target health factor interval `(1, 10]`, the positive max-bonus health factor
 below that target, and the bonus factor interval `[1, 10000]` in basis points.
 An invalid decoded parameter reaches `InvalidLiquidationCurve` and leaves the
 modeled Host frame unchanged.
+The [spoke initialization proof](config/SpokeInit.lean) checks that
+`add_spoke` builds a valid default curve and reaches the real setter.
 The [Spoke storage proof](config/SpokeStorage.lean) checks the persistent write
 of a prepared configuration and proves that it preserves other ordinary
 storage slots using Soroban Lean's validated typed storage theorem.
@@ -90,6 +92,12 @@ field decoding. A second checked guard rejects a computed bonus-adjusted
 threshold above 10,000. The ceiling calculation that feeds the second guard,
 fee validation, and successful writes remain open.
 
+The [spoke cap proof](config/SpokeCap.lean) follows a computed scaled total
+above its computed cap to the exact supply or borrow error. The Aeneas
+arithmetic theorem shows that the shared saturating cap conversion preserves
+the exact comparison. Linking the compiled cap conversion and checked usage
+addition remains open.
+
 The [Aeneas proofs](../aeneas/README.md) cover specified arithmetic and accounting
 functions. The [host arithmetic bridge](../aeneas/integration/README.md)
 relates the extracted Pool's checked addition, subtraction, multiplication,
@@ -100,6 +108,12 @@ The [Pool Wasm check](config/PoolRateSlope.lean) identifies both kink call
 sites and proves the comparator's exact signed result from the quotient limbs.
 Connecting those limbs to the extracted kernel and proving the write remain
 open.
+
+The [Stellar Asset payout proof](SacPayout.lean) covers a positive payment
+from a contract balance to an authorized nonissuer trustline. It proves
+the exact debit, credit, and transfer event from explicit balance, footprint,
+TTL, and limit hypotheses. Linking the receipt to the native token registry
+and both endpoint call sites remains open.
 
 The runner checks the current evidence. The release gate requires both passing
 native replays on the candidate Wasm and complete linked success and rejection

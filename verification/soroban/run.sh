@@ -60,14 +60,15 @@ cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding
     "$here"/{BalanceRequest.lean,TransferRequest.lean,SacSupply.lean,SupplyReceiptProof.lean,SupplyReceiptComposition.lean,PoolSupplyDispatch.lean} \
     "$here"/{SupplyActionMap.lean,SupplyActionMapCheck.lean,SupplyEntryVector.lean,SupplyEntryVectorCheck.lean} \
     "$here"/{SupplyActionReturn.lean,SupplyActionReturnCheck.lean} \
-    "$here"/{SupplyActionAppend.lean,ThreeWordCopy.lean} \
+    "$here"/{SupplyActionAppend.lean,SupplyLoopExit.lean,ThreeWordCopy.lean,ContractError.lean} \
+    "$verification/shared/I128Order.lean" "$verification/SacPayout.lean" \
     "$here"/{OwnerStorage.lean,OwnerOfEntry.lean,OwnerProofAudit.lean} "$proof_workspace/"
 targets=(SorobanLean LendingSupply)
 if [[ $scope == all ]]; then
     cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,ResultGuard.lean,PoolCheck.lean} "$proof_workspace/"
     cp "$verification/borrow"/{BorrowAuthorization.lean,PoolBorrowOwner.lean} \
         "$verification/repay"/{PoolRepayRefund.lean,PoolRepayAmount.lean} \
-        "$verification/config"/{LiquidationCurve.lean,SpokeAssetRisk.lean,SpokeStorage.lean,PoolRateSlope.lean} \
+        "$verification/config"/{LiquidationCurve.lean,SpokeAssetRisk.lean,SpokeStorage.lean,SpokeInit.lean,SpokeCap.lean,PoolRateSlope.lean} \
         "$proof_workspace/"
     targets+=(LendingWithdraw LendingRepay)
 fi
@@ -104,6 +105,7 @@ if [[ $scope == all ]]; then
 import SorobanLean.ProofAudit
 
 #audit_soroban_theorem SorobanLean.Host.LinkedLedger.runExport_terminates
+#audit_soroban_theorem SorobanLean.Host.LinkedLedger.runChild_resolvedStellarAsset
 #audit_soroban_theorem SorobanLean.Host.GuestStorage.validated_typed_put_wire_ok
 LEAN
 fi
@@ -178,6 +180,10 @@ if [[ $scope == all ]]; then
         SpokeAssetRisk.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         SpokeStorage.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        SpokeInit.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        SpokeCap.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         PoolRateSlope.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean --run "$scratch/WithdrawClose.lean" close "${common[@]}"

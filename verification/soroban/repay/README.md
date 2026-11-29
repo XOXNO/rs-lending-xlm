@@ -124,4 +124,4 @@ extracted arithmetic. The link
 between that theorem and the full released Wasm invocation remains open, as
 does production correspondence with enforcing, metered execution.
 
-[foundation]: https://github.com/mihaieremia/soroban-lean/tree/278bb0702438c400408e475e6376660e25638867
+[foundation]: https://github.com/mihaieremia/soroban-lean/tree/681b149eb63acc88f7688628dc5cf112d15c0900

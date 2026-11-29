@@ -80,9 +80,9 @@ against the same pinned artifacts.
 After the Pool returns its mutation vector, the Controller reads the mutation
 and original request lengths through the vector length import. The compiled
 condition is true exactly when the lengths match. A mismatch skips the
-mutation-processing block and reaches the continuation for
-`GenericError::InternalError`. The proof starts with the valid vector handles
-and ends before the error wrapper or the actual position updates execute.
+mutation-processing block and follows the shared checked error wrapper into
+`GenericError::InternalError`. The proof starts with valid vector handles
+and preserves the current Host state and Wasm instance through the trap.
 
 ## Proof boundary
 

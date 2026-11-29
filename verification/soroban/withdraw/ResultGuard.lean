@@ -1,4 +1,5 @@
 import PoolRequest
+import ContractError
 
 namespace LendingWithdraw
 
@@ -24,16 +25,14 @@ private def lengthOperands : List Instr :=
   [.call 5, .localGet 5, .call 5, .numeric (.bin .i64 .xor),
     .const (.i64 4294967296), .numeric (.rel .i64 .ltU)]
 
-private def errorWire : Word := 146028888067
+private def errorWire : Word := GuestError.word ⟨0, 34⟩
 
 private def rejectedLengths : List Instr :=
-  [.const (.i32 19000), .memory (.load .i32 1 false 0 0), .drop,
-    .const (.i64 errorWire), .call 78, .unreachable]
+  LendingSupply.ContractError.rejectCode LendingSupply.ContractError.controllerSite 19000 34
 
 private def branchChecked : List Instr → Bool
-  | [.ite none _ [], .const (.i32 marker), .memory (.load .i32 1 false 0 0), .drop,
-      .const (.i64 reason), .call 78, .unreachable] =>
-    marker == 19000 && reason == errorWire
+  | .ite none _ [] :: tail =>
+    LendingSupply.ContractError.rejectCodeChecked LendingSupply.ContractError.controllerSite 19000 34 tail
   | _ => false
 
 private def importsVectorLength (wasm : Module) : Bool :=
@@ -52,9 +51,7 @@ private theorem checked_branch {code : List Instr} (checked : branchChecked code
     ∃ accepted, code = .ite none accepted [] :: rejectedLengths := by
   unfold branchChecked at checked
   split at checked
-  · simp only [Bool.and_eq_true, beq_iff_eq] at checked
-    rcases checked with ⟨rfl, rfl⟩
-    exact ⟨_, rfl⟩
+  · exact ⟨_, by rw [LendingSupply.ContractError.checked_reject_code checked]; rfl⟩
   · contradiction
 
 private theorem checked_length_guard {wasm : Module}
@@ -266,14 +263,53 @@ theorem loaded_withdraw_mismatched_results_reaches_error
     simpa [step, skipped, frame, label] using left
   exact ⟨accepted, found, readLengths.trans (.next skippedBlock (.next closed .refl)), rfl⟩
 
+/-- The released mismatch path terminates in the exact contract error while
+    preserving the Controller frame's host state and Wasm instance. -/
+theorem loaded_withdraw_mismatched_results_traps
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (checked : controllerWithdrawResultChecked controller.core = true)
+    (wrapper : LendingSupply.ContractError.failWrapperChecked
+      LendingSupply.ContractError.controllerSite controller.core = true)
+    (ctx : GuestLedger.Context) (child : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (resultWire entriesWire : Word)
+    (entries results : List GuestObjects.VectorEntry)
+    (entriesLocal : state.frame.locals[5]? = some (.i64 entriesWire))
+    (decodedEntries : GuestObjects.vectorEntries state.host.objects entriesWire = .ok entries)
+    (decodedResults : GuestObjects.vectorEntries state.host.objects resultWire = .ok results)
+    (fitsEntries : entries.length < 2^32) (fitsResults : results.length < 2^32)
+    (mismatch : results.length ≠ entries.length)
+    (memory : MemoryState) (byte : BitVec 32) (visible : state.inst.memory = some memory)
+    (diagnostic : Memory.loadU 32 1 memory.bytes 19000 0 = .ok byte) (capacity : 1 ≤ limits.locals) :
+    let step := VM.step controller.core
+      (LinkedLedger.contractFrameHost 28 controller.core ctx child) limits
+    ∃ accepted steps final,
+      resultGuardSuffix controller.core =
+        some (lengthOperands ++ .ite none accepted [] :: rejectedLengths) ∧
+      VM.Terminates step
+        (frame state (lengthOperands ++ .ite none accepted [] :: rejectedLengths) [.i64 resultWire])
+        steps (.error (.hostError 0 34)) final ∧ final.host = state.host ∧ final.inst = state.inst := by
+  dsimp only
+  obtain ⟨accepted, found, reached, _⟩ := loaded_withdraw_mismatched_results_reaches_error
+    controller checked ctx child limits state resultWire entriesWire entries results entriesLocal
+    decodedEntries decodedResults fitsEntries fitsResults mismatch
+  obtain ⟨final, terminal, sameHost, sameInstance⟩ :=
+    LendingSupply.ContractError.loaded_contract_error_traps controller
+      LendingSupply.ContractError.controllerSite wrapper ctx child limits
+      (frame state rejectedLengths []) 19000 34 memory byte rfl rfl visible diagnostic capacity
+  obtain ⟨steps, execution⟩ := reached.thenTerminates terminal
+  exact ⟨accepted, steps, final, found, execution, sameHost, sameInstance⟩
+
 def checkResultGuardFile (path : System.FilePath) : IO Unit := do
   let bytes ← IO.FS.readBinFile path
   let .ok artifact := Contract.load bytes 28 | throw (IO.userError "invalid Controller Wasm")
   unless controllerWithdrawResultChecked artifact.core do
     throw (IO.userError "withdraw result cardinality guard differs from the checked release shape")
+  unless LendingSupply.ContractError.failWrapperChecked LendingSupply.ContractError.controllerSite artifact.core do
+    throw (IO.userError "withdraw InternalError wrapper differs from the checked release shape")
   IO.println "Controller withdraw Pool result cardinality guard matches."
 
 end LendingWithdraw
 
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_result_cardinality
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_mismatched_results_reaches_error
+#audit_soroban_theorem LendingWithdraw.loaded_withdraw_mismatched_results_traps

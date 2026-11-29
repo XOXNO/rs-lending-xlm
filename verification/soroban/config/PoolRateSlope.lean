@@ -1,4 +1,5 @@
 import ReceiptSubtraction
+import I128Order
 import SorobanLean.ProofAudit
 
 namespace LendingConfig.PoolRateSlope
@@ -48,23 +49,6 @@ def checked (wasm : Module) : Bool :=
     (comparisonTail wasm).any fun body =>
       body.length == slopeCode.length && checksPrefix slopeCode body
 
-private def signedLe (leftHi leftLo rightHi rightLo : BitVec 64) : Bool :=
-  if leftHi = rightHi then leftLo.ule rightLo else leftHi.sle rightHi
-
-theorem signed_comparison (leftHi leftLo rightHi rightLo : BitVec 64) :
-    signedLe leftHi leftLo rightHi rightLo = true ↔
-      (leftHi ++ leftLo).toInt ≤ (rightHi ++ rightLo).toInt := by
-  simp only [signedLe, BitVec.toInt_append,
-    show ((64 : Nat) == 0) = false by decide, Bool.false_eq_true, ↓reduceIte]
-  have leftBound := leftLo.isLt
-  have rightBound := rightLo.isLt
-  by_cases same : leftHi = rightHi
-  · rw [ite_eq_left same, BitVec.ule_iff_toNat_le, same]
-    omega
-  · rw [ite_eq_right same, BitVec.sle_iff_toInt_le]
-    have separate : leftHi.toInt ≠ rightHi.toInt := fun equal => same (BitVec.eq_of_toInt_eq equal)
-    omega
-
 private def locals (leftHi leftLo rightHi rightLo : BitVec 64) (others : Fin 5 → Value) :
     Array Value :=
   #[.i64 leftLo, .i64 leftHi, .i64 rightHi, .i64 rightLo,
@@ -100,25 +84,7 @@ theorem loaded_slope_comparison {bytes : ByteArray} (pool : Contract.Loaded byte
   let low := Integer.evalRel .leU leftLo rightLo
   let high := Integer.evalRel .leS leftHi rightHi
   let same := Integer.evalRel .eq leftHi rightHi
-  have result : (if same = 0 then high else low) =
-      if (leftHi ++ leftLo).toInt ≤ (rightHi ++ rightLo).toInt then 1 else 0 := by
-    have comparison :
-        (if same = 0 then high else low) =
-          (BitVec.ofBool (signedLe leftHi leftLo rightHi rightLo)).setWidth 32 := by
-      by_cases equal : leftHi = rightHi
-      · subst rightHi
-        simp [same, signedLe, Integer.evalRel, low]
-      · have bit : (leftHi == rightHi) = false :=
-          Bool.eq_false_iff.mpr (fun yes => equal (beq_iff_eq.mp yes))
-        simp [same, high, signedLe, Integer.evalRel, equal, bit]
-    rw [comparison]
-    by_cases valid : (leftHi ++ leftLo).toInt ≤ (rightHi ++ rightLo).toInt
-    · rw [(signed_comparison leftHi leftLo rightHi rightLo).mpr valid, ite_eq_left valid]
-      rfl
-    · have invalid : signedLe leftHi leftLo rightHi rightLo = false :=
-        Bool.eq_false_iff.mpr (fun yes => valid ((signed_comparison leftHi leftLo rightHi rightLo).mp yes))
-      rw [invalid, ite_eq_right valid]
-      rfl
+  have result := LendingVerification.I128Order.wasm_signed_le leftHi leftLo rightHi rightLo
   have selected : VM.step pool.core dispatch limits
       (frame state values [.select] [.i32 same, .i32 high, .i32 low]) =
     .next (frame state values []
@@ -136,7 +102,6 @@ theorem loaded_slope_comparison {bytes : ByteArray} (pool : Contract.Loaded byte
 
 end LendingConfig.PoolRateSlope
 
-#audit_soroban_theorem LendingConfig.PoolRateSlope.signed_comparison
 #audit_soroban_theorem LendingConfig.PoolRateSlope.loaded_slope_comparison
 
 open SorobanLean.Wasm in

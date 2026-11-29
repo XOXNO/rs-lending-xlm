@@ -152,12 +152,12 @@
     "property": "composition",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The checked Controller stores the encoded entries, builds the argument vector, follows the linked Pool import, checks the mutation result, and resumes the calling frame.",
-    "boundary": "The trace starts with encoded entries. Pool artifact resolution is checked separately. Successful child execution and encoding of its mutation vector are stated premises.",
+    "claim": "From the exhausted iterator, the checked Controller preserves the exact accumulated entries, builds the argument vector, follows the linked Pool import, checks the mutation result, and resumes the calling frame.",
+    "boundary": "The exhausted status and accumulated vector are prepared. Pool artifact resolution is checked separately. Successful child execution and encoding of its mutation vector are explicit premises.",
     "references": [
       {
         "path": "verification/soroban/supply/PoolSupplyDispatch.lean",
-        "symbols": ["loaded_supply_operand_prefix", "supply_vector_decodes_request", "resolve_pool_artifact", "loaded_controller_pool_dispatch", "loaded_supply_calls_linked_pool"]
+        "symbols": ["loaded_supply_operand_prefix", "supply_vector_decodes_request", "resolve_pool_artifact", "loaded_controller_pool_dispatch", "loaded_supply_calls_linked_pool", "loaded_exhausted_supply_calls_linked_pool"]
       }
     ]
   },
@@ -212,7 +212,7 @@
     "property": "assertions_and_authorization",
     "scope": "fixture_replay",
     "release_scope": ["v2.1.0"],
-    "claim": "Rejection scenarios include a missing SAC authorization, a third party adding a leg, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events.",
+    "claim": "Rejection scenarios include a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events.",
     "boundary": "The configured source-account invocation trees and ledger states for the named Protocol 28 fixtures.",
     "references": [
       {
@@ -260,6 +260,21 @@
       {
         "path": "verification/soroban/config/LiquidationCurve.lean",
         "symbols": ["curve_target_condition", "loaded_curve_target_guard", "curve_max_bonus_condition", "loaded_curve_max_bonus_guard", "curve_bonus_guard_condition", "loaded_curve_bonus_guard", "loaded_curve_rejects_parameters", "loaded_curve_rejects_health_factors", "loaded_curve_rejects_bonus"]
+      }
+    ]
+  },
+  {
+    "id": "controller-spoke-default-initialization",
+    "exports": ["controller.add_spoke"],
+    "property": "initialization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released add_spoke code stores the exact default liquidation configuration, proves it meets the numerical curve bounds, and enters the defined storage helper with that scratch record.",
+    "boundary": "The next spoke ID and scratch frame are prepared. The earlier counter operation and authorization, serialization, and commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/config/SpokeInit.lean",
+        "symbols": ["default_curve_accepted", "loaded_add_spoke_enters_setter"]
       }
     ]
   },
@@ -324,6 +339,25 @@
     ]
   },
   {
+    "id": "controller-spoke-cap-rejection",
+    "exports": ["controller.supply", "controller.borrow"],
+    "property": "parameter_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The shared Controller usage helper compares the signed i128 total against the signed cap. A total above the cap reaches the exact side-specific contract error with the current Host state and Wasm instance intact.",
+    "boundary": "The trace starts after the cap and usage computations populate scratch memory. Export reachability, operand provenance, and enclosing rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/config/SpokeCap.lean",
+        "symbols": ["loaded_spoke_cap_comparison", "loaded_spoke_cap_rejects"]
+      },
+      {
+        "path": "verification/soroban/shared/I128Order.lean",
+        "symbols": ["wasm_signed_le"]
+      }
+    ]
+  },
+  {
     "id": "pool-rate-slope-comparator",
     "exports": ["pool.update_params"],
     "property": "parameter_admission",
@@ -334,7 +368,7 @@
     "references": [
       {
         "path": "verification/soroban/config/PoolRateSlope.lean",
-        "symbols": ["signed_comparison", "loaded_slope_comparison"]
+        "symbols": ["loaded_slope_comparison"]
       }
     ]
   },
@@ -374,16 +408,16 @@
     "property": "composition",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The checked Controller stores the receiver, false liquidation flag, and entries in the source buffer. From the inner copy loop, a continuous trace builds and dispatches the normal Pool request and returns the checked mutation vector. The prepared-request theorem propagates the child trap.",
-    "boundary": "The outer destination initialization and cursor reset remain between the source stores and the inner copy. Registry resolution, export reachability, and the Pool child accounting and response encoding remain open.",
+    "claim": "One continuous released Controller trace stores the receiver, false liquidation flag, and entries, initializes and copies scratch, builds and dispatches the Pool request, and returns the checked mutation vector. The rejecting trace uses the same preparation and propagates the exact child trap and rollback state.",
+    "boundary": "The traces begin at the scratch stores. Pool success and encoding or child failure are explicit hypotheses. Registry resolution, export reachability, Pool accounting, and enclosing rollback remain open.",
     "references": [
       {
         "path": "verification/soroban/withdraw/PoolRequest.lean",
-        "symbols": ["loaded_withdraw_vector_operands", "loaded_withdraw_builds_pool_request", "loaded_withdraw_writes_scratch_source", "loaded_withdraw_copies_scratch"]
+        "symbols": ["loaded_withdraw_vector_operands", "loaded_withdraw_builds_pool_request", "loaded_withdraw_writes_scratch_source", "loaded_withdraw_initializes_scratch", "loaded_withdraw_copies_scratch"]
       },
       {
         "path": "verification/soroban/withdraw/PoolDispatch.lean",
-        "symbols": ["loaded_withdraw_pool_call", "loaded_withdraw_pool_child_rejects", "loaded_withdraw_pool_vector_returns", "loaded_withdraw_enters_pool_wrapper", "loaded_withdraw_prepared_pool_returns", "loaded_withdraw_prepared_pool_rejects", "loaded_withdraw_copy_pool_returns"]
+        "symbols": ["loaded_withdraw_pool_call", "loaded_withdraw_pool_child_rejects", "loaded_withdraw_pool_vector_returns", "loaded_withdraw_enters_pool_wrapper", "loaded_withdraw_prepared_pool_returns", "loaded_withdraw_prepared_pool_rejects", "loaded_withdraw_copy_pool_returns", "loaded_withdraw_scratch_pool_returns", "loaded_withdraw_scratch_pool_rejects"]
       }
     ]
   },
@@ -393,12 +427,12 @@
     "property": "assertions",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The checked Controller reads the request and mutation vector lengths through linked imports. The gate accepts equal lengths and otherwise enters the InternalError continuation.",
-    "boundary": "The inputs are two live vector words in the caller. Mutation encoding, execution of the error wrapper, and final position writes remain open.",
+    "claim": "The checked Controller reads the request and mutation vector lengths through linked imports. The gate accepts equal lengths and otherwise traps with InternalError while preserving the current Host state and Wasm instance.",
+    "boundary": "The inputs are two live vector words in the caller. Mutation encoding, enclosing rollback, and final position writes remain open.",
     "references": [
       {
         "path": "verification/soroban/withdraw/ResultGuard.lean",
-        "symbols": ["loaded_withdraw_result_cardinality", "loaded_withdraw_mismatched_results_reaches_error"]
+        "symbols": ["loaded_withdraw_result_cardinality", "loaded_withdraw_mismatched_results_reaches_error", "loaded_withdraw_mismatched_results_traps"]
       }
     ]
   },
@@ -408,12 +442,12 @@
     "property": "token_execution",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The released helper skips zero refunds. A continuous nonzero path encodes the signed amount, prepares and copies three scratch words, and dispatches the typed transfer. It checks the Void tag and resumes the refund frame or propagates the trap.",
-    "boundary": "The nonzero trace starts at the refund helper call with the amount limbs. Amount calculation, restoration and return of the outer refund helper, and enclosing rollback remain open.",
+    "claim": "The released helper skips zero refunds. The positive path resolves the current Pool address, encodes the signed amount, prepares the arguments, dispatches the typed transfer, and returns to the original caller after checking Void or propagates the exact trap.",
+    "boundary": "The positive trace starts at the refund helper call with prepared amount limbs and handles. Amount calculation, the containing repayment loop, token registry resolution, and enclosing rollback remain open.",
     "references": [
       {
         "path": "verification/soroban/repay/PoolRepayRefund.lean",
-        "symbols": ["poolRepayZeroRefundSkipsToken", "poolRepayRefundDispatch", "poolRepayRefundReturnsToCaller", "poolRepayBuildsRefundVector", "poolRepayRefundFromMemory", "poolRepayCopiesRefundWords", "poolRepayRefundFromScratch", "poolRepayRefundFromCall"]
+        "symbols": ["poolRepayZeroRefundSkipsToken", "poolRepayRefundDispatch", "poolRepayRefundReturnsToCaller", "poolRepayBuildsRefundVector", "poolRepayRefundFromMemory", "poolRepayCopiesRefundWords", "poolRepayRefundFromScratch", "poolRepayRefundFromCall", "poolRepayPositiveRefundPassesCurrentPool", "poolRepayPositiveRefundFromCall"]
       }
     ]
   },
@@ -429,6 +463,21 @@
       {
         "path": "verification/soroban/repay/PoolRepayAmount.lean",
         "symbols": ["poolRepayAmountCall", "poolRepayAmountStatusOneTraps", "poolRepayWritesRefundSources"]
+      }
+    ]
+  },
+  {
+    "id": "sac-payout-effects",
+    "exports": ["controller.withdraw", "pool.withdraw", "controller.repay", "pool.repay"],
+    "property": "token_execution",
+    "scope": "host_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "The native Stellar Asset model for a positive payment debits the contract balance and credits the existing nonissuer trustline by the same exact amount, emits the transfer event, and preserves other ordinary storage slots.",
+    "boundary": "The theorem assumes explicit sender authorization, sufficient funding, balance and trustline limits, writable entries, and executable and balance TTL premises. Registry resolution, endpoint operand provenance, and production correspondence remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/SacPayout.lean",
+        "symbols": ["issued_asset_payout"]
       }
     ]
   },
