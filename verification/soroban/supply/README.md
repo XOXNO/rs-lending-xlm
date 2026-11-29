@@ -45,7 +45,8 @@ The rejection fixtures assert the precise host or contract error and compare
 the complete native fixture ledger, including entry expiries, before and after
 the call. They also check that no events commit. The cases cover an empty batch,
 zero and negative payments, a missing NFT, missing SAC authorization, a third
-party adding a leg, overflow, a late missing trustline, and a stale price.
+party adding a leg, exceeding the spoke supply cap, an asset missing from the
+spoke, overflow, a late missing trustline, and a stale price.
 
 ## Symbolic proofs
 
