@@ -520,6 +520,63 @@ theorem strategy_propagates_fee_failure_after_renewal (env : Env)
     omega
   simp [amountAccepted, positionAccepted, massert, renewed, feeFailed]
 
+/-- Fee-free strategy funding does not consult fee parameters and returns an
+exact zero fee for every cache and amount. -/
+theorem strategy_compute_fee_free_exact (env : Env) (cache : market_cache.Cache)
+    (amount : Std.I128) :
+    ops.strategy.compute_fee env cache amount false = ok 0#i128 := by
+  rfl
+
+/-- Once validation, renewal, fee computation and position conversion succeed,
+debt-mint failure is propagated unchanged before every later financial effect. -/
+theorem strategy_propagates_mint_failure (env : Env)
+    (action : types.pool.PoolAction) (charge : Bool)
+    (cache : market_cache.Cache) (fee : Std.I128) (position : math.fp.Ray)
+    (error : Error)
+    (amountNonnegative : 0 ≤ action.amount.val)
+    (positionNonnegative : 0 ≤ action.position.scaled_amount.val)
+    (renewed : ops.renewed_market env action.hub_asset = ok cache)
+    (feeComputed : ops.strategy.compute_fee env cache action.amount charge = ok fee)
+    (positionConverted :
+      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        action.position.scaled_amount = ok position)
+    (mintFailed :
+      ops.borrow.mint_debt env cache position action.amount = fail error) :
+    ops.strategy.accounting env action charge = fail error := by
+  unfold ops.strategy.accounting validation.require_nonneg_amount
+  have amountAccepted : action.amount >= 0#i128 := by
+    simp [IScalar.le_equiv]
+    omega
+  have positionAccepted : action.position.scaled_amount >= 0#i128 := by
+    simp [IScalar.le_equiv]
+    omega
+  simp [amountAccepted, positionAccepted, renewed, feeComputed,
+    positionConverted, mintFailed, massert]
+
+/-- On the fee-free path, zero that has passed both nonnegative checks and
+market renewal is rejected by debt minting before any later effect. -/
+theorem strategy_fee_free_rejects_zero_after_sync (env : Env)
+    (action : types.pool.PoolAction) (cache : market_cache.Cache)
+    (zero : action.amount.val = 0)
+    (positionNonnegative : 0 ≤ action.position.scaled_amount.val)
+    (synced : ops.renewed_market env action.hub_asset = ok cache) :
+    ops.strategy.accounting env action false = fail .assertionFailure := by
+  unfold ops.strategy.accounting validation.require_nonneg_amount
+  have amountAccepted : action.amount >= 0#i128 := by
+    simp [IScalar.le_equiv]
+    omega
+  have positionAccepted : action.position.scaled_amount >= 0#i128 := by
+    simp [IScalar.le_equiv]
+    omega
+  simp only [amountAccepted, positionAccepted, massert, bind_ok, synced,
+    strategy_compute_fee_free_exact]
+  unfold ops.borrow.mint_debt validation.require_positive_amount
+  have positiveRejected : ¬ (action.amount > 0#i128) := by
+    simp [IScalar.lt_equiv]
+    omega
+  simp [positiveRejected, massert, math.fp.Ray.from, core.convert.IntoFrom.into,
+    core.convert.FromSame.from]
+
 /-- Negative control: the strategy fee specification distinguishes half-up
 rounding from floor rounding at an exact half. -/
 theorem strategy_fee_rounding_negative_control :
