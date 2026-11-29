@@ -212,7 +212,7 @@ private theorem enters_batch_guard
   exact .next pushed (.next called (.next gotStack (.next rfl (.next rfl (.next rfl
     (.next setStack (.next rfl (.next calledGuard .refl))))))))
 
-private theorem length_reply
+theorem length_reply
     (protocol : UInt32) (wasm : Module) (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested)
     (state : GuestLedger.State) (memory : Option MemoryState) (wire : BitVec 64)
     (entries : List GuestObjects.VectorEntry)

@@ -1,4 +1,4 @@
-import SupplyAggregationInit
+import SupplyCursor
 
 open SorobanLean.Wasm in
 def main (args : List String) : IO Unit := do
@@ -7,4 +7,6 @@ def main (args : List String) : IO Unit := do
     | throw (IO.userError "failed to load pinned Controller")
   unless LendingSupply.SupplyAggregationInit.checked artifact.core do
     throw (IO.userError "Controller supply aggregation initializers differ from the checked proof")
-  IO.println "Controller supply aggregation vector and map initializers match."
+  unless LendingSupply.SupplyCursor.checked artifact.core do
+    throw (IO.userError "Controller Supply payment cursor or first-payment call differs from the checked proof")
+  IO.println "Controller Supply accumulator initializers and payment cursor match."

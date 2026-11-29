@@ -1,5 +1,5 @@
 import SupplyPublicUnpaused
-import SupplyAggregationInit
+import SupplyCursor
 import SorobanLean.ProofAudit
 
 namespace LendingController.SupplyPrepared
@@ -132,7 +132,8 @@ theorem prepare_supply (artifact : LinkedLedger.Artifact 28) (ctx : GuestLedger.
 
 /-- A prepared nonempty Supply from an authorized source account reaches the
     initialized accumulator in the loaded export with its exact original
-    payment entries. The admitted ledger includes the inactive guard states. -/
+    payment entries. The admitted ledger includes the inactive guard states.
+    The separate cursor check extends this trace to the first payment block. -/
 theorem public_supply_initializes_nonempty_aggregation
     (artifact : LinkedLedger.Artifact 28) (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested)
     (limits : VM.LimitsConfig) (ledger : GuestLedger.LedgerState) (inst : VM.Instance)
@@ -194,7 +195,22 @@ theorem public_supply_initializes_nonempty_aggregation
       ∃ vectorWire mapWire,
         final.frame.locals[5]? = some (.i64 vectorWire) ∧ final.frame.locals[6]? = some (.i64 mapWire) ∧
         GuestObjects.vectorEntries final.host.objects vectorWire = .ok [] ∧
-        GuestObjects.mapEntries final.host.objects mapWire = .ok [] := by
+        GuestObjects.mapEntries final.host.objects mapWire = .ok [] ∧
+      (SupplyCursor.checked artifact.loaded.core = true →
+        let base : BitVec 32 := 16384 - 320 - 112
+        ∃ cursor priorMemory cursorMemory, ∃ path : SupplyCursor.LoopPath,
+          VM.Advances (VM.step artifact.loaded.core callback limits) final cursor ∧
+          cursor.frame.code = path.body ∧ cursor.frame.stack = [] ∧
+          cursor.frame.labels = path.labels final.frame.labels ∧
+          cursor.callers = final.callers ∧ cursor.host = final.host ∧
+          final.inst.memory = some priorMemory ∧
+          cursor.inst = {final.inst with memory := some cursorMemory} ∧
+          cursorMemory.bytes.size = 65536 ∧
+          (∀ i, i < base.toNat + 48 ∨ base.toNat + 64 ≤ i → cursorMemory.bytes[i]? = priorMemory.bytes[i]?) ∧
+          cursor.frame.locals = final.frame.locals.setIfInBounds 4 (.i64 (Value.fromU32 (BitVec.ofNat 32 payments.length))) ∧
+          Memory.load cursorMemory.bytes base 48 8 = .ok args.assets ∧
+          Memory.load cursorMemory.bytes base 56 4 = .ok (0 : BitVec 32) ∧
+          Memory.load cursorMemory.bytes base 60 4 = .ok (BitVec.ofNat 32 payments.length)) := by
   intro call callback
   obtain ⟨args, objects, ready, callerTag, spokeTag, assetsTag, callerRead, decodable, _, entries, count⟩ :=
     prepare_supply artifact ctx ledger caller id spoke payments grants inlineDecoderChecked objectDecoderChecked paymentsValid
@@ -209,7 +225,7 @@ theorem public_supply_initializes_nonempty_aggregation
     simp only [GuestLedger.startStorageFrame, pauseStored]
     cases flag <;> rfl
   obtain ⟨entryTail, authorizationTail, account, afterGuards, tail, value, evaluates, throughGuards,
-      code, _, _, _, assetsLocal, empty, publicStack, _, appends, auth, _, events, classic⟩ :=
+      code, _, _, _, assetsLocal, empty, publicStack, publicMemory, appends, auth, _, events, classic⟩ :=
     SupplyPublicUnpaused.loaded_supply_unpaused_source_account_passes_flash_guard artifact.loaded
       entryChecked pauseChecked branchChecked readerChecked builderChecked balance vectorImport memoryExport
       ctx nested limits inst initial args fuel memory stack visible memorySize literal (by omega)
@@ -230,7 +246,7 @@ theorem public_supply_initializes_nonempty_aggregation
   have fitting : batch.length < 2^32 := by simpa [batch] using fits
   have positive : 0 < batch.length := by simpa [batch] using nonempty
   obtain ⟨publicRest, rest, final, shape, advances, resumed, stackEmpty, assetWord, scratchWord,
-      vector, map, callers, unchangedMemory, state⟩ :=
+      zeroLength, vector, map, callers, unchangedMemory, state⟩ :=
     SupplyAggregationInit.loaded_supply_nonempty_batch_initializes_accumulators artifact.loaded batchChecked accumulatorsChecked
       ctx nested limits afterGuards args.assets (16384 - 320) batch (by rw [code]; exact tail)
       assetsLocal empty publicStack localsRoom allocationRoom originalPayments fitting positive
@@ -238,13 +254,15 @@ theorem public_supply_initializes_nonempty_aggregation
       (SupplyAggregation.nonemptyContinuation artifact.loaded.core).map (·.drop 4) = some final.frame.code := by
     rw [shape, resumed]
     rfl
-  refine ⟨args, initial, entryTail, afterGuards, final, publicRest, ready, evaluates, throughGuards, advances,
-    checkedContinuation, stackEmpty, assetWord, scratchWord, callers, unchangedMemory, state,
-    state ▸ auth, state ▸ events, state ▸ classic, ?_, _, _, vector, map, ?_, ?_⟩
-  · rw [state]
+  have finalPayments : GuestObjects.vectorEntries final.host.objects args.assets =
+      .ok (payments.map fun value => ⟨value, none⟩) := by
+    rw [state]
     apply SupplyUnpaused.vector_survives_append
     apply SupplyUnpaused.vector_survives_append
     exact originalPayments
+  refine ⟨args, initial, entryTail, afterGuards, final, publicRest, ready, evaluates, throughGuards, advances,
+    checkedContinuation, stackEmpty, assetWord, scratchWord, callers, unchangedMemory, state,
+    state ▸ auth, state ▸ events, state ▸ classic, finalPayments, _, _, vector, map, ?_, ?_, ?_⟩
   · rw [state]
     have allocated : GuestObjects.lookup (afterGuards.host.objects.push (.vector []))
         (GuestObjects.reference afterGuards.host.objects.size 75) = .ok (.vector []) :=
@@ -260,6 +278,23 @@ theorem public_supply_initializes_nonempty_aggregation
     unfold GuestObjects.mapEntries
     rw [allocated]
     rfl
+
+  · intro cursorChecked
+    obtain ⟨cursorMemory, visible, size, _⟩ := publicMemory
+    have finalVisible := unchangedMemory.trans visible
+    have space : (16384 - 320 - 112 : BitVec 32).toNat + 64 ≤ cursorMemory.bytes.size := by
+      rw [size]
+      decide
+    obtain ⟨cursor, cursorBytes, path, trace, cursorCode, cursorStack, cursorLabels, cursorLocals,
+      cursorCallers, cursorHost, cursorInstance, vectorRead, indexRead, countRead, cursorSize, frame⟩ :=
+      SupplyCursor.loaded_supply_initializes_payment_cursor artifact.loaded cursorChecked ctx nested limits final
+        (16384 - 320 - 112) args.assets 0 batch cursorMemory checkedContinuation stackEmpty assetWord scratchWord
+        zeroLength finalVisible space finalPayments fitting
+    have sameLength : batch.length = payments.length := by simp [batch]
+    exact ⟨cursor, cursorMemory, _, path, trace, cursorCode, cursorStack, cursorLabels,
+      cursorCallers, cursorHost, finalVisible, cursorInstance, cursorSize.trans size, frame,
+      by simpa only [sameLength] using cursorLocals, vectorRead, indexRead,
+      by simpa only [sameLength] using countRead⟩
 
 end LendingController.SupplyPrepared
 

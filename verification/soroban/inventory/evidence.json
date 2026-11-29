@@ -917,7 +917,7 @@
     "property": "host_preparation_and_public_wasm_aggregation_prefix",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The actual Host preparation encodes the caller, both U64 account ID representations, the U32 spoke, and the exact payment vector. The checked public Wasm prefix reads inactive guards, consumes the admitted source grant, and initializes both accumulators while preserving the original payment entries.",
+    "claim": "The actual Host preparation encodes the caller, both U64 account ID representations, the U32 spoke, and the exact payment vector. The checked public Wasm prefix reads inactive guards, consumes the admitted source grant, initializes both accumulators, and enters the first-payment block with the original vector, zero index, exact length, and checked control labels.",
     "boundary": "The composition assumes checked Wasm shape and initialized instance memory, admitted payment values and grant, inactive guard states, a nonempty batch, and modeled resource bounds. The public Host resolution, payment fold, financial effects, and commit remain open.",
     "references": [
       {
@@ -927,6 +927,10 @@
       {
         "path": "verification/soroban/supply/SupplyAggregationInitCheck.lean",
         "symbols": []
+      },
+      {
+        "path": "verification/soroban/supply/SupplyCursor.lean",
+        "symbols": ["loaded_supply_initializes_payment_cursor"]
       }
     ]
   },

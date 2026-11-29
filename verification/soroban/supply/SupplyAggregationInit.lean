@@ -159,6 +159,7 @@ theorem loaded_supply_nonempty_batch_initializes_accumulators {bytes : ByteArray
       final.frame.code = rest ∧ final.frame.stack = [] ∧
       final.frame.locals[0]? = some (.i64 wire) ∧
       final.frame.locals[1]? = some (.i32 (sp - 112)) ∧
+      final.frame.locals[4]? = some (.i64 0) ∧
       final.frame.locals[5]? = some (.i64 vector) ∧ final.frame.locals[6]? = some (.i64 map) ∧
       final.callers = {state.frame with code := publicRest} :: state.callers ∧
       final.inst.memory = state.inst.memory ∧ final.host = {state.host with objects} := by
@@ -170,7 +171,8 @@ theorem loaded_supply_nonempty_batch_initializes_accumulators {bytes : ByteArray
     ctx nested limits state wire (sp - 112) publicRest room
   have same := Option.some.inj (tail.symm.trans code)
   rw [same] at throughGuard
-  exact ⟨publicRest, rest, _, code, throughGuard.trans initialized, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  exact ⟨publicRest, rest, _, code, throughGuard.trans initialized,
+    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end LendingSupply.SupplyAggregationInit
 
