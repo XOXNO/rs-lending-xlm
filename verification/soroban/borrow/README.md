@@ -8,15 +8,13 @@ on success and a trap with the original host state when the caller lacks
 source authorization. The theorem starts at the helper frame, where the
 caller account is already represented by an object handle.
 
-The Pool release check locates its `borrow` export and the exact call to
-the common owner helper. Three Lean theorems follow the Wasm steps after
-the owner getter returns. They check the presence flag and load the owner
-address word from linear memory. The linked frame accepts the Controller
-as a direct invoker when that address matches the owner, and traps if a
-different invoker has no matching owner grant. The theorems assume that
-the getter has written the owner record. Connecting the getter to the
-Pool's instance storage and proving the remaining return steps are still
-open.
+The Pool release check locates the `borrow` export, its owner check, and
+the exact continuation after that call. Lean follows the existing-owner
+branch from the linked instance storage read through the flag and address
+loads and the `a/0` import. A matching direct invoker resumes Borrow after
+the helper restores the scratch stack pointer. A different invoker without
+a matching grant traps before Borrow resumes. The trace starts with the
+`Owner` key decoded and the existing-owner branch selected.
 
 The native test runs the released Controller, Pool, Position NFT, and Price
 Aggregator in a fresh host using Stellar Asset Contracts and a Wasm oracle

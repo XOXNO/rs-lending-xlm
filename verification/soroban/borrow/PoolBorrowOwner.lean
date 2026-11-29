@@ -56,28 +56,38 @@ def poolOwnerGateChecked (wasm : Module) : Bool :=
   decide (41 < wasm.imports.size ∧ wasm.imports[41]? = some authorization ∧
     (VM.functionType wasm 41).toOption = some authorizationType)
 
-private def borrowUsesOwner : List Instr → Bool
-  | [.localGet 0, .const (.i64 receiverMask), .numeric (.bin .i64 .and),
-      .const (.i64 receiverTag), .numeric (.rel .i64 .ne), .brIf 0,
-      .localGet 3, .const (.i32 stamp), .memory (.store .i32 4 2 stampOffset),
-      .localGet 3, .memory (.load .i32 4 false 2 storedOffset), .drop,
-      .localGet 1, .const (.i64 entryMask), .numeric (.bin .i64 .and),
-      .const (.i64 entryTag), .numeric (.rel .i64 .ne), .brIf 0, .call 125, .call 68] =>
-      decide (receiverMask = 255 ∧ receiverTag = 77 ∧ stamp = 3 ∧ stampOffset = 48 ∧
-        storedOffset = 48 ∧ entryMask = 255 ∧ entryTag = 75)
-  | _ => false
+private def borrowResumeCode : List Instr → Option (List Instr)
+  | .localGet 0 :: .const (.i64 receiverMask) :: .numeric (.bin .i64 .and) ::
+    .const (.i64 receiverTag) :: .numeric (.rel .i64 .ne) :: .brIf 0 ::
+    .localGet 3 :: .const (.i32 stamp) :: .memory (.store .i32 4 2 stampOffset) ::
+    .localGet 3 :: .memory (.load .i32 4 false 2 storedOffset) :: .drop ::
+    .localGet 1 :: .const (.i64 entryMask) :: .numeric (.bin .i64 .and) ::
+    .const (.i64 entryTag) :: .numeric (.rel .i64 .ne) :: .brIf 0 ::
+    .call 125 :: .call 68 :: rest =>
+      if receiverMask = 255 ∧ receiverTag = 77 ∧ stamp = 3 ∧ stampOffset = 48 ∧
+          storedOffset = 48 ∧ entryMask = 255 ∧ entryTag = 75
+      then some (.call 68 :: rest)
+      else none
+  | _ => none
 
-private def borrowEntryHasOwnerCheck (body : List Instr) : Bool :=
+private def borrowResumeBody (body : List Instr) : Option (List Instr) :=
   match body.drop 5 with
-  | .block none (.block none instructions :: _) :: _ => borrowUsesOwner (instructions.take 20)
-  | _ => false
+  | .block none (.block none instructions :: _) :: _ => borrowResumeCode instructions
+  | _ => none
+
+private def borrowResumeAt (wasm : Module) : Option (List Instr) :=
+  (bodyAt wasm 124).bind borrowResumeBody
+
+private def ownerStackPointerChecked (wasm : Module) : Bool :=
+  wasm.globals[0]?.any (fun decl => decl.mutable && decl.init.type == .i32)
 
 def poolBorrowOwnerChecked (wasm : Module) : Bool :=
   (wasm.exports.find? (·.name == "borrow")).any (fun entry =>
     entry.kind == .func && entry.index == 124) &&
   (VM.functionType wasm 124).toOption == some ⟨#[.i64, .i64], some .i64⟩ &&
-  (bodyAt wasm 124).any borrowEntryHasOwnerCheck &&
-  poolOwnerGateChecked wasm
+  (borrowResumeAt wasm).isSome &&
+  poolOwnerGateChecked wasm &&
+  ownerStackPointerChecked wasm
 
 private theorem branch_of_checked (wasm : Module)
     (checked : (poolOwnerBranch wasm).any matchesPresentOwner = true) :
@@ -104,6 +114,19 @@ private def stepAt (pool : Module) (protocol : UInt32) (ctx : GuestLedger.Contex
 private def ownerFlagBranch (rest : List Instr) : List Instr :=
   [.localGet 0, load64 0, .const (.i64 1), .numeric (.rel .i64 .eq), .ite none presentOwnerBranch []] ++ rest
 
+private theorem owner_lookup_continuation (wasm : Module)
+    (checked : poolOwnerGateChecked wasm = true) :
+    ∃ rest, afterLookup wasm = some (presentOwnerBranch, rest) := by
+  have checkedBranch := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checked).1).1
+  have branch := branch_of_checked wasm checkedBranch
+  cases found : afterLookup wasm with
+  | none => simp [poolOwnerBranch, found] at branch
+  | some instructions =>
+    obtain ⟨body, rest⟩ := instructions
+    have shape : body = presentOwnerBranch := by simpa [poolOwnerBranch, found] using branch
+    subst body
+    exact ⟨rest, rfl⟩
+
 /-- Once the Pool owner getter stores a presence flag of 1, the checked owner
 helper follows its exact Wasm branch to the owner authorization instructions. -/
 theorem poolOwnerSelectsPresentBranch
@@ -118,20 +141,13 @@ theorem poolOwnerSelectsPresentBranch
         labels := ⟨.block, none, [], rest⟩ :: state.frame.labels } }
       VM.Advances (stepAt pool.core 28 ctx nested limits)
         (atCode state pointer (ownerFlagBranch rest)) (atCode entered pointer presentOwnerBranch) := by
-  have checkedBranch := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checked).1).1
-  have branch := branch_of_checked pool.core checkedBranch
-  cases found : afterLookup pool.core with
-  | none => simp [poolOwnerBranch, found] at branch
-  | some instructions =>
-    obtain ⟨body, rest⟩ := instructions
-    have shape : body = presentOwnerBranch := by simpa [poolOwnerBranch, found] using branch
-    subst body
-    let restCode := [.const (.i64 1), .numeric (.rel .i64 .eq), .ite none presentOwnerBranch []] ++ rest
-    have loaded := LendingSupply.ReceiptSubtraction.step_load_i64 pool.core
-      (LinkedLedger.contractFrameHost 28 pool.core ctx nested) limits
-      (atCode state pointer []) mem pointer 0 1 [] restCode visible present
-    refine ⟨rest, rfl, .next rfl (.next loaded (.next rfl (.next rfl (.next ?_ .refl))))⟩
-    rfl
+  obtain ⟨rest, continuation⟩ := owner_lookup_continuation pool.core checked
+  let restCode := [.const (.i64 1), .numeric (.rel .i64 .eq), .ite none presentOwnerBranch []] ++ rest
+  have loaded := LendingSupply.ReceiptSubtraction.step_load_i64 pool.core
+    (LinkedLedger.contractFrameHost 28 pool.core ctx nested) limits
+    (atCode state pointer []) mem pointer 0 1 [] restCode visible present
+  refine ⟨rest, continuation, .next rfl (.next loaded (.next rfl (.next rfl (.next ?_ .refl))))⟩
+  rfl
 
 private theorem ledger_authorization_reply (ctx : GuestLedger.Context)
     (state : GuestLedger.State) (memory : Option MemoryState) (owner : Word)
@@ -564,6 +580,7 @@ theorem poolOwnerReadWritesRecord
         (getterFrame state pointer keyWire getterSuccessBranch [.i32 pointer]) final ∧
       final.frame = caller ∧ final.callers = callers ∧
       final.host = ownerReadState state.host objects ∧ final.inst.memory = some written ∧
+      final.inst.globals = state.inst.globals ∧
       GuestObjects.readAddress final.host.objects wire = .ok (.contractAddress ownerId) ∧
       Memory.loadU 64 8 written.bytes pointer 0 = .ok 1 ∧
       Memory.loadU 64 8 written.bytes pointer 8 = .ok wire := by
@@ -587,11 +604,220 @@ theorem poolOwnerReadWritesRecord
     caller callers rfl noResult hasCaller
   exact ⟨wire, objects, written, _, getter_of_checked pool.core checked,
     readRun.trans (checkedTag.trans (stores.trans (.next returned .refl))),
-    rfl, rfl, rfl, rfl, decoded, flag, addressWord⟩
+    rfl, rfl, rfl, rfl, rfl, decoded, flag, addressWord⟩
+
+private theorem borrow_resume_checked {wasm : Module} (checked : poolBorrowOwnerChecked wasm = true) :
+    (∃ resume, borrowResumeAt wasm = some resume) ∧
+      poolOwnerGateChecked wasm = true ∧ ownerStackPointerChecked wasm = true := by
+  simp only [poolBorrowOwnerChecked, Bool.and_eq_true] at checked
+  obtain ⟨⟨⟨_, hasResume⟩, gate⟩, stack⟩ := checked
+  cases choice : borrowResumeAt wasm with
+  | none => simp [choice] at hasResume
+  | some resume => exact ⟨⟨resume, rfl⟩, gate, stack⟩
+
+private theorem returns_after_owner_auth
+    (wasm : Module) (checked : ownerStackPointerChecked wasm = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (pointer : BitVec 32)
+    (caller : VM.Frame) (callers : List VM.Frame)
+    (noResult : state.frame.result = none) (hasCaller : state.callers = caller :: callers) :
+    let nextGlobals := state.inst.globals.setIfInBounds 0 (.i32 (pointer + 16))
+    VM.Advances (stepAt wasm 28 ctx nested limits)
+      (atCode state pointer afterAuthorization [.i64 SorobanLean.Host.Value.fromVoid])
+      { state with frame := caller, callers, inst := { state.inst with globals := nextGlobals } } := by
+  intro nextGlobals
+  obtain ⟨decl, found, mutable, type⟩ : ∃ decl, wasm.globals[0]? = some decl ∧
+      decl.mutable = true ∧ decl.init.type = .i32 := by
+    cases result : wasm.globals[0]? with
+    | none => simp [ownerStackPointerChecked, result] at checked
+    | some decl =>
+      refine ⟨decl, rfl, ?_⟩
+      simpa [ownerStackPointerChecked, result, Bool.and_eq_true, beq_iff_eq] using checked
+  let restored := { state with inst := { state.inst with globals := nextGlobals } }
+  let guestHost := LinkedLedger.contractFrameHost 28 wasm ctx nested
+  have writesGlobal :
+      stepAt wasm 28 ctx nested limits (atCode state pointer [.globalSet 0, .ret] [.i32 (pointer + 16)]) =
+        .next (atCode restored pointer [.ret]) := by
+    have effect := VM.global_set_step wasm guestHost limits
+      (atCode state pointer [] [.i32 (pointer + 16)]) [.ret] 0
+    have sameType : decl.init.type = (SorobanLean.Wasm.Value.i32 (pointer + 16)).type := type
+    simpa [stepAt, guestHost, atCode, restored, nextGlobals, found, mutable, sameType] using effect
+  have resumed := getterReturns wasm ctx nested limits (atCode restored pointer [.ret])
+    caller callers rfl noResult hasCaller
+  exact .next rfl (.next rfl (.next rfl (.next rfl (.next writesGlobal (.next resumed .refl)))))
+
+private def ownerLookupFrame (pointer : BitVec 32) (rest : List Instr) : VM.Frame :=
+  { result := none, locals := #[.i32 pointer], code := ownerFlagBranch rest }
+
+private def ownerGetterStart (state : VM.State GuestLedger.State) (pointer : BitVec 32)
+    (keyWire : Word) (rest : List Instr) (caller : VM.Frame) (callers : List VM.Frame) :
+    VM.State GuestLedger.State :=
+  { state with
+    frame := {
+      result := none
+      stack := [.i32 pointer]
+      locals := #[.i32 pointer, .i64 keyWire]
+      code := getterSuccessBranch
+      labels := [
+        ⟨.block, some .i64, [.i32 pointer], getterStoreFlag⟩,
+        ⟨.block, none, [], [.unreachable]⟩] }
+    callers := ownerLookupFrame pointer rest :: caller :: callers }
+
+private theorem borrowOwnerReachesAuth
+    {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (getter : poolOwnerGetterChecked pool.core = true) (gate : poolOwnerGateChecked pool.core = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (pointer : BitVec 32) (keyWire : Word)
+    (ownerId : Auth.ContractId) (deadline : Option UInt32)
+    (key : GuestInt256.decode state.host.objects keyWire = .ok ownerKey)
+    (room : state.host.objects.size < 2^31)
+    (existsOwner : state.host.store (ctx.storage.slot .instance ownerKey) =
+      some ⟨⟨.contractAddress ownerId, none⟩, deadline⟩)
+    (unsigned : state.host.signedAuthorization = none)
+    (mem : MemoryState) (visible : state.inst.memory = some mem)
+    (bounds : pointer.toNat + 16 ≤ mem.bytes.size)
+    (caller : VM.Frame) (callers : List VM.Frame) :
+    ∃ rest ready wire objects written,
+      afterLookup pool.core = some (presentOwnerBranch, rest) ∧
+      VM.Advances (stepAt pool.core 28 ctx nested limits)
+        (ownerGetterStart state pointer keyWire rest caller callers)
+        (atCode ready pointer presentOwnerBranch) ∧
+      ready.frame.result = none ∧ ready.callers = caller :: callers ∧
+      ready.host = ownerReadState state.host objects ∧ ready.inst.memory = some written ∧
+      ready.inst.globals = state.inst.globals ∧
+      GuestObjects.readAddress ready.host.objects wire = .ok (.contractAddress ownerId) ∧
+      Memory.loadU 64 8 written.bytes pointer 8 = .ok wire := by
+  obtain ⟨rest, lookup⟩ := owner_lookup_continuation pool.core gate
+  let beginGetter := ownerGetterStart state pointer keyWire rest caller callers
+  obtain ⟨wire, objects, written, returned, _, getRun, returnFrame, returnCallers, returnHost,
+      returnMemory, returnGlobals, decoded, flag, ownerWord⟩ :=
+    poolOwnerReadWritesRecord pool getter ctx nested limits beginGetter pointer keyWire ownerId
+      deadline key room existsOwner unsigned mem visible bounds [⟨.block, none, [], [.unreachable]⟩]
+      rfl (ownerLookupFrame pointer rest) (caller :: callers) rfl rfl
+  obtain ⟨other, found, chose⟩ :=
+    poolOwnerSelectsPresentBranch pool gate ctx nested limits returned pointer written returnMemory flag
+  have actual : (presentOwnerBranch, rest) = (presentOwnerBranch, other) :=
+    Option.some.inj (lookup.symm.trans found)
+  have same : rest = other := congrArg Prod.snd actual
+  subst other
+  have beginsContinuation : atCode returned pointer (ownerFlagBranch rest) = returned := by
+    cases returned with
+    | mk frame scopes inst effects =>
+      have sameFrame : frame = ownerLookupFrame pointer rest := returnFrame
+      subst frame
+      rfl
+  rw [beginsContinuation] at chose
+  let ready := { returned with frame := { returned.frame with
+    labels := ⟨.block, none, [], rest⟩ :: returned.frame.labels } }
+  have voidHelper : ready.frame.result = none := by
+    change returned.frame.result = none
+    rw [returnFrame]
+    rfl
+  exact ⟨rest, ready, wire, objects, written, lookup, getRun.trans chose, voidHelper,
+    returnCallers, returnHost, returnMemory, returnGlobals, decoded, ownerWord⟩
+
+/-- The checked existing-owner path runs from the Pool instance read through
+linked host authorization and resumes the released borrow continuation.
+The proof starts after the getter has built its Owner key and found the slot. -/
+theorem poolBorrowOwnerResumesAuthorized
+    {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (borrow : poolBorrowOwnerChecked pool.core = true)
+    (getter : poolOwnerGetterChecked pool.core = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (pointer : BitVec 32) (keyWire : Word)
+    (deadline : Option UInt32)
+    (current invoker : Auth.Invocation RuntimeVal) (ancestors : List (Auth.Invocation RuntimeVal))
+    (frames : state.host.auth.frames = current :: invoker :: ancestors)
+    (contractFrame : invoker.isContractCall = true)
+    (key : GuestInt256.decode state.host.objects keyWire = .ok ownerKey)
+    (room : state.host.objects.size < 2^31)
+    (existsOwner : state.host.store (ctx.storage.slot .instance ownerKey) =
+      some ⟨⟨.contractAddress invoker.contract, none⟩, deadline⟩)
+    (unsigned : state.host.signedAuthorization = none)
+    (mem : MemoryState) (visible : state.inst.memory = some mem)
+    (bounds : pointer.toNat + 16 ≤ mem.bytes.size)
+    (borrowFrame : VM.Frame) (callers : List VM.Frame) :
+    ∃ resume rest objects written final,
+      borrowResumeAt pool.core = some resume ∧
+      afterLookup pool.core = some (presentOwnerBranch, rest) ∧
+      VM.Advances (stepAt pool.core 28 ctx nested limits)
+        (ownerGetterStart state pointer keyWire rest { borrowFrame with code := resume } callers) final ∧
+      final.frame = { borrowFrame with code := resume } ∧ final.callers = callers ∧
+      final.host = ownerReadState state.host objects ∧ final.inst.memory = some written ∧
+      final.inst.globals = state.inst.globals.setIfInBounds 0 (.i32 (pointer + 16)) := by
+  obtain ⟨⟨resume, actualResume⟩, gate, stack⟩ := borrow_resume_checked borrow
+  let caller := { borrowFrame with code := resume }
+  obtain ⟨rest, ready, wire, objects, written, lookup, dispatch, noResult, hasCaller,
+      authHost, newMem, newGlobals, decoded, ownerWord⟩ :=
+    borrowOwnerReachesAuth pool getter gate ctx nested limits state pointer keyWire invoker.contract
+      deadline key room existsOwner unsigned mem visible bounds caller callers
+  have readyUnsigned : ready.host.signedAuthorization = none := by rw [authHost]; exact unsigned
+  have readyFrames : ready.host.auth.frames = current :: invoker :: ancestors := by
+    rw [authHost]
+    exact frames
+  have authorized := (poolOwnerAllowsDirectInvoker pool gate ctx nested limits ready pointer wire written
+    newMem ownerWord readyUnsigned current invoker ancestors readyFrames contractFrame decoded).2
+  have continued := returns_after_owner_auth pool.core stack ctx nested limits ready pointer
+    caller callers noResult hasCaller
+  refine ⟨resume, rest, objects, written, _, actualResume, lookup,
+    dispatch.trans (authorized.trans continued), rfl, rfl, authHost, newMem, ?_⟩
+  change ready.inst.globals.setIfInBounds 0 (.i32 (pointer + 16)) = _
+  rw [newGlobals]
+
+/-- On the same checked lookup path, a different invoker without an owner
+grant traps at require_auth before the borrow continuation can run. -/
+theorem poolBorrowOwnerTrapsBeforeResume
+    {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (borrow : poolBorrowOwnerChecked pool.core = true)
+    (getter : poolOwnerGetterChecked pool.core = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (pointer : BitVec 32) (keyWire : Word)
+    (deadline : Option UInt32) (ownerId : Auth.ContractId)
+    (current invoker : Auth.Invocation RuntimeVal) (ancestors : List (Auth.Invocation RuntimeVal))
+    (frames : state.host.auth.frames = current :: invoker :: ancestors)
+    (different : invoker.contract ≠ ownerId)
+    (ungranted : InvokerAuth.consumeFirst current.contract ownerId .current
+      state.host.auth.invokerTrackers = none)
+    (key : GuestInt256.decode state.host.objects keyWire = .ok ownerKey)
+    (room : state.host.objects.size < 2^31)
+    (existsOwner : state.host.store (ctx.storage.slot .instance ownerKey) =
+      some ⟨⟨.contractAddress ownerId, none⟩, deadline⟩)
+    (unsigned : state.host.signedAuthorization = none)
+    (mem : MemoryState) (visible : state.inst.memory = some mem)
+    (bounds : pointer.toNat + 16 ≤ mem.bytes.size)
+    (borrowFrame : VM.Frame) (callers : List VM.Frame) :
+    ∃ resume rest steps objects written final,
+      borrowResumeAt pool.core = some resume ∧
+      afterLookup pool.core = some (presentOwnerBranch, rest) ∧
+      VM.Terminates (stepAt pool.core 28 ctx nested limits)
+        (ownerGetterStart state pointer keyWire rest { borrowFrame with code := resume } callers)
+        steps (.error (GuestAuth.authTrap .invalidAction)) final ∧
+      final.callers = { borrowFrame with code := resume } :: callers ∧
+      final.host = ownerReadState state.host objects ∧ final.inst.memory = some written ∧
+      final.inst.globals = state.inst.globals := by
+  obtain ⟨⟨resume, actualResume⟩, gate, _⟩ := borrow_resume_checked borrow
+  let caller := { borrowFrame with code := resume }
+  obtain ⟨rest, ready, wire, objects, written, lookup, dispatch, _, hasCaller,
+      authHost, newMem, newGlobals, decoded, ownerWord⟩ :=
+    borrowOwnerReachesAuth pool getter gate ctx nested limits state pointer keyWire ownerId
+      deadline key room existsOwner unsigned mem visible bounds caller callers
+  have readyUnsigned : ready.host.signedAuthorization = none := by rw [authHost]; exact unsigned
+  have readyFrames : ready.host.auth.frames = current :: invoker :: ancestors := by
+    rw [authHost]
+    exact frames
+  have readyUngranted : InvokerAuth.consumeFirst current.contract ownerId .current
+      ready.host.auth.invokerTrackers = none := by rw [authHost]; exact ungranted
+  have denied := (poolOwnerRejectsUngrantedInvoker pool gate ctx nested limits ready pointer wire written
+    newMem ownerWord readyUnsigned ownerId current invoker ancestors readyFrames decoded different readyUngranted).2
+  obtain ⟨count, terminated⟩ := dispatch.thenTerminates denied
+  exact ⟨resume, rest, count, objects, written, _, actualResume, lookup, terminated,
+    hasCaller, authHost, newMem, newGlobals⟩
 
 end LendingBorrow.PoolOwner
 
 #audit_soroban_theorem LendingBorrow.PoolOwner.poolOwnerReadWritesRecord
+#audit_soroban_theorem LendingBorrow.PoolOwner.poolBorrowOwnerResumesAuthorized
+#audit_soroban_theorem LendingBorrow.PoolOwner.poolBorrowOwnerTrapsBeforeResume
 #audit_soroban_theorem LendingBorrow.PoolOwner.poolOwnerSelectsPresentBranch
 #audit_soroban_theorem LendingBorrow.PoolOwner.poolOwnerAllowsDirectInvoker
 #audit_soroban_theorem LendingBorrow.PoolOwner.poolOwnerRejectsUngrantedInvoker
