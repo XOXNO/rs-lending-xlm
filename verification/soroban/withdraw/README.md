@@ -56,20 +56,19 @@ of three. The linked VM step at the vector import then returns a handle
 that decodes to `Pool.withdraw(recipient, false, entries)` for either kind
 of Soroban address.
 
-The checked source stores place the receiver, false flag, and encoded entries
-in the three source slots before the outer loop. The checked inner loop copies
-those words to the vector buffer and reaches the verified continuation
-with its cursor at 24. The source stores and inner loop are connected by
-the outer loop's destination initialization, which still needs a proof.
-The Pool's ledger effects, the serialization of individual entries, and
-reachability from the Controller export also remain separate obligations.
+The checked stores place the receiver, false flag, and encoded entries
+in the three source slots. The outer loop initializes three destination
+slots to Void. The inner loop copies the source words into those slots and
+reaches the argument builder with its cursor at 24.
 
-`PoolDispatch.lean` composes the inner copy loop with the linked call. It
-enters and returns from the compiled vector helper, enters the linked call
-wrapper with the vector it just built, and checks the resulting continuation. A child trap carries the child rollback state and leaves guest
-memory intact. Given a successful child result and encoding, the compiled
-tag check passes and the same Controller frame resumes with the mutation
-vector and child effects. The
+`loaded_withdraw_scratch_pool_returns` in `PoolDispatch.lean` connects
+those operations to the linked call in one VM trace. The compiled vector
+helper builds the request and the call wrapper dispatches it to the linked
+Pool. Given a successful child result and encoding, the compiled tag check
+passes and the same Controller frame resumes with the mutation vector and
+child effects. A separate proof starts from the prepared argument buffer
+and shows that a child trap carries the child rollback state and preserves
+guest memory. The
 [release checker](../README.md#run-the-release-checks) checks both proof modules
 against the same pinned artifacts.
 
@@ -85,10 +84,12 @@ and ends before the error wrapper or the actual position updates execute.
 ## Proof boundary
 
 The enforcing native Host and the Lean model replay these two fixture
-scenarios. The symbolic Lean proof still needs
-to connect the Wasm entrypoints to the existing Aeneas withdrawal accounting
-and the [dust-close theorem](../../aeneas/docs/pool.md). The
-Controller rejects literal zero withdrawal requests. A full close can pay
+scenarios. The symbolic proof still needs to connect the Controller export
+and individual entry serialization to the checked helper frame. It also
+needs to connect the Pool's Wasm execution to the Aeneas withdrawal accounting
+and the [dust-close theorem](../../aeneas/docs/pool.md).
+
+The Controller rejects literal zero withdrawal requests. A full close can pay
 zero when the held shares have zero floor value, and the Pool has a separate
 caught `try_transfer(0)` branch for that case. Production Host correspondence
 also remains open.
