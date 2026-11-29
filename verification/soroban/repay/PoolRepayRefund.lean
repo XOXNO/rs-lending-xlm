@@ -512,6 +512,45 @@ private theorem enter_refund_wrapper (pool : Module) (guestHost : VM.Host σ)
   simpa [SorobanLean.Wasm.Value.type, noLocals, body, bound, dropped, refundCaller, transferFrame]
     using step
 
+private def refundStops (step : VM.State GuestLedger.State → VM.Step GuestLedger.State)
+    (before resumed : VM.State GuestLedger.State) (trap : Trap) : Prop :=
+  ∃ count final, VM.Terminates step before count (.error trap) final ∧
+    final.inst = resumed.inst ∧ final.host = resumed.host
+
+private def refundOutcome (step : VM.State GuestLedger.State → VM.Step GuestLedger.State)
+    (before resumed : VM.State GuestLedger.State) (reply : VM.Result) : Prop :=
+  match reply with
+  | .error trap => refundStops step before resumed trap
+  | .ok (some (.i64 word)) =>
+    if word &&& 255 = 2 then VM.Advances step before resumed
+    else refundStops step before resumed .unreachable
+  | _ => False
+
+private theorem prependRefundOutcome
+    {step : VM.State GuestLedger.State → VM.Step GuestLedger.State}
+    {before middle resumed : VM.State GuestLedger.State} {reply : VM.Result}
+    (advanced : VM.Advances step before middle) (called : refundOutcome step middle resumed reply) :
+    refundOutcome step before resumed reply := by
+  have prependStop (trap : Trap) (stopped : refundStops step middle resumed trap) :
+      refundStops step before resumed trap := by
+    obtain ⟨_, final, tail, inst, state⟩ := stopped
+    obtain ⟨count, whole⟩ := advanced.thenTerminates tail
+    exact ⟨count, final, whole, inst, state⟩
+  cases reply with
+  | error trap => exact prependStop trap called
+  | ok result =>
+    cases result with
+    | none => exact called
+    | some value =>
+      cases value with
+      | i32 _ => exact called
+      | i64 word =>
+        by_cases valid : word &&& 255 = 2
+        · simp only [refundOutcome, ite_eq_left valid] at called ⊢
+          exact advanced.trans called
+        · simp only [refundOutcome, ite_eq_right valid] at called ⊢
+          exact prependStop .unreachable called
+
 /-- From the checked call instruction, the linked refund wrapper passes the
 child result through the real Void tag assertion. Void resumes the parent
 with its previous stack, code, and locals. A non-Void word traps with
@@ -542,14 +581,7 @@ theorem poolRepayRefundReturnsToCaller
     let reply := dispatchReply runChild (refundRequest assetId ctx.contractId payer amount)
       state.host state.inst.memory
     let resumed := applyRefundReply { state with frame := parent } reply
-    let stops := fun trap => ∃ count final,
-      VM.Terminates step before count (.error trap) final ∧
-        final.inst = resumed.inst ∧ final.host = resumed.host
-    match reply.result with
-    | .error trap => stops trap
-    | .ok (some (.i64 word)) =>
-      if word &&& 255 = 2 then VM.Advances step before resumed else stops .unreachable
-    | _ => False := by
+    refundOutcome step before resumed reply.result := by
   let parent := refundCaller state rest stack
   let activated := { state with
     frame := { result := none }
@@ -562,7 +594,7 @@ theorem poolRepayRefundReturnsToCaller
     state rest stack asset vector
   have execution := poolRepayRefundDispatch pool checked registry ctx fuel depth limits
     activated asset vector assetId payer amount target arguments
-  dsimp only at entered execution ⊢
+  dsimp only [refundOutcome] at entered execution ⊢
   obtain ⟨_, forwarded, invoked⟩ := execution
   have preCall := VM.Advances.next entered forwarded
   have replyResult : (dispatchReply runChild (refundRequest assetId ctx.contractId payer amount)
@@ -856,12 +888,59 @@ theorem poolRepayBuildsRefundVector
     (.call 138 :: rest) start asset vector next reply
   exact ⟨fn, rest, vector, next, found, copyTail, operands.trans built, target, arguments⟩
 
+
+/-- The checked continuation just after the refund copy loop constructs the
+argument vector, invokes the linked token transfer with the typed values,
+and executes the wrapper's Void assertion and return. The theorem follows
+the actual child result and also covers a trap after the vector allocation.
+
+The three independent scratch words and the asset handle are the inputs.
+The earlier copy and amount encoder are outside this trace. -/
+theorem poolRepayRefundFromMemory
+    {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (checked : poolRepayTransferChecked pool.core = true)
+    (vectorChecked : poolRepayVectorChecked pool.core = true)
+    (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context) (fuel depth : Nat)
+    (limits : VM.LimitsConfig) (enough : 3 ≤ limits.locals)
+    (state : VM.State GuestLedger.State) (base : BitVec 32)
+    (assetIndex : Nat) (assetId : Auth.ContractId) (payer : StellarAsset.Address)
+    (amount : BitVec 128) (senderWire payerWire amountWire : Word)
+    (baseLocal : state.frame.locals[6]? = some (.i32 base))
+    (assetLocal : state.frame.locals[0]? = some (.i64 (GuestObjects.reference assetIndex 77)))
+    (tokenPresent : state.host.objects[assetIndex]? = some (.contractAddress assetId))
+    (decodedSender : GuestInt256.decode state.host.objects senderWire = .ok (.contractAddress ctx.contractId))
+    (decodedPayer : GuestInt256.decode state.host.objects payerWire = .ok payer.value)
+    (decodedAmount : GuestInt256.decode state.host.objects amountWire = .ok (.int128 .signed amount))
+    (room : state.host.objects.size < 2^31)
+    (stored : GuestValueMemory.readWords state.inst.memory (base + 24).toNat 3 =
+      .ok [senderWire, payerWire, amountWire]) :
+    let runChild := LinkedLedger.runChild registry ctx fuel depth
+    let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
+    ∃ fn rest next, functionAt pool.core 58 = some fn ∧
+      refundCopyTail fn.body = some (refundVectorOperands ++ .call 75 :: .call 138 :: rest) ∧
+      let reply := dispatchReply runChild (refundRequest assetId ctx.contractId payer amount)
+        next state.inst.memory
+      let resumed := applyRefundReply { state with frame := refundCaller state rest [] } reply
+      refundOutcome (VM.step pool.core guestHost limits)
+        (vectorOperandFrame state (refundVectorOperands ++ .call 75 :: .call 138 :: rest))
+        resumed reply.result := by
+  have vectorLocals : 2 ≤ limits.locals := by omega
+  obtain ⟨fn, rest, vector, next, found, tail, built, target, arguments⟩ :=
+    poolRepayBuildsRefundVector pool checked vectorChecked registry ctx fuel depth limits
+      vectorLocals state base assetIndex assetId payer amount senderWire payerWire amountWire
+      baseLocal assetLocal tokenPresent decodedSender decodedPayer decodedAmount room stored
+  have called := poolRepayRefundReturnsToCaller pool checked registry ctx fuel depth limits
+    enough { state with «host» := next } rest []
+    (GuestObjects.reference assetIndex 77) vector assetId payer amount target arguments
+  exact ⟨fn, rest, next, found, tail, prependRefundOutcome built called⟩
+
 end LendingRepay
 
 #audit_soroban_theorem LendingRepay.poolRepayZeroRefundSkipsToken
 #audit_soroban_theorem LendingRepay.poolRepayRefundDispatch
 #audit_soroban_theorem LendingRepay.poolRepayRefundReturnsToCaller
 #audit_soroban_theorem LendingRepay.poolRepayBuildsRefundVector
+#audit_soroban_theorem LendingRepay.poolRepayRefundFromMemory
 
 open SorobanLean.Wasm SorobanLean.Host in
 def main (args : List String) : IO Unit := do

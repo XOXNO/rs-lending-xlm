@@ -38,8 +38,11 @@ the released `repay` loop. The audited VM proofs cover these slices.
   theorem describes the host state and VM memory at the trap boundary,
   before any rollback by an enclosing invocation.
 
-Connecting the earlier copy loop and signed amount encoder to the three
-scratch words remains open, along with the bridge to Pool accounting.
+`poolRepayRefundFromMemory` composes vector construction, token dispatch,
+and the wrapper return in one VM trace. It follows the actual child
+response. Connecting the earlier copy loop and signed amount encoder to
+the three scratch words remains open, along with the bridge to Pool
+accounting.
 
 Run the checker with Soroban Lean at
 `f62585d57df6cbf07199c68aa279d592192e7a92` and the checked artifact paths from
