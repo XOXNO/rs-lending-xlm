@@ -1,6 +1,7 @@
 import PoolAeneas.Proofs.StrategyOrigination
 import PoolAeneas.Proofs.StrategySwap
 import PoolAeneas.Proofs.NetSettlementReconciliation
+import PoolAeneas.Proofs.BorrowVertical
 
 /-!
 Typed financial summaries for user-facing strategy flows.
@@ -49,11 +50,11 @@ theorem borrow_conservation
     (env : Env) (entry : types.pool.PoolBorrowEntry) (market : market_cache.Cache)
     (synced : ops.synced_market env entry.action.hub_asset = ok market)
     (invariant : PoolInv market) (decimals : market.params.asset_decimals.val ≤ 18)
-    (scaledFits : entry.action.amount.val *
-      10^(27 - market.params.asset_decimals.val) < 2^127)
     (outcome : ops.borrow.BorrowOutcome)
     (accounted : ops.borrow.accounting env entry = ok outcome) :
     ∃ mintedDebtShares, BorrowConservation entry market outcome mintedDebtShares := by
+  have scaledFits := borrow_rescale_fits_of_ok env entry market synced invariant decimals
+    outcome accounted
   obtain ⟨amountPositive, positionNonnegative, reservesSufficient, _, minted,
     debtRounded, mintedPositive, positionDelta, actualAmount, _, _, snapshot,
     cacheInvariant, debtDelta, cashDelta, _, _, _⟩ :=
@@ -116,12 +117,13 @@ theorem strategy_open_conservation
     (env : Env) (action : types.pool.PoolAction) (market : market_cache.Cache)
     (synced : ops.synced_market env action.hub_asset = ok market)
     (invariant : PoolInv market) (params : ParamsOk market)
-    (scaledFits : action.amount.val * 10^(27 - market.params.asset_decimals.val) < 2^127)
     (outcome : ops.strategy.StrategyOutcome)
     (accounted : ops.strategy.accounting env action true = ok outcome) :
     ∃ feeRounded feeShareFloor bookedFeeShares mintedDebtShares,
       StrategyOpenConservation action market outcome
         feeRounded feeShareFloor bookedFeeShares mintedDebtShares := by
+  have scaledFits := strategy_success_amount_fits env action true market synced
+    (by have := params.1; omega) outcome accounted
   obtain ⟨positive, positionNonnegative, _, feeNonnegative, feeAtMostGross, _,
     minted, debtRounded, mintedPositive, positionDelta, actualGross, fundedAmount,
     _, _, cacheInvariant, debtDelta, _, cashDelta, _, _⟩ :=
@@ -194,8 +196,6 @@ theorem multiply_conservation
     (fundingMarket : market_cache.Cache)
     (fundingSynced : ops.synced_market env funding.hub_asset = ok fundingMarket)
     (fundingInvariant : PoolInv fundingMarket) (fundingParams : ParamsOk fundingMarket)
-    (fundingFits : funding.amount.val *
-      10^(27 - fundingMarket.params.asset_decimals.val) < 2^127)
     (funded : ops.strategy.StrategyOutcome)
     (fundingOK : ops.strategy.accounting env funding true = ok funded)
     (balances : StrategySwapBalances)
@@ -211,8 +211,10 @@ theorem multiply_conservation
     ∃ spent refund output mintedSupplyShares destinationCache,
       MultiplyConservation funding fundingMarket funded balances deposit depositMarket deposited
         spent refund output mintedSupplyShares destinationCache := by
+  have fundingFits := strategy_success_amount_fits env funding true fundingMarket fundingSynced
+    (by have := fundingParams.1; omega) funded fundingOK
   have opened := strategy_open_conservation env funding fundingMarket fundingSynced
-    fundingInvariant fundingParams fundingFits funded fundingOK
+    fundingInvariant fundingParams funded fundingOK
   obtain ⟨spentNonnegative, refundNonnegative, outputPositive, sourceGrossSplit,
     sourceCashConserved, controllerInputAfterRefund⟩ :=
     funded_strategy_swap_conserves_input env funding true fundingMarket fundingSynced
