@@ -189,4 +189,100 @@ theorem swap_collateral_accounting_conserves_both_assets
     fullClose indexed rounded payout indexedRound amountRound payoutRound sufficient
   exact ⟨cleared, inputGross.trans paid⟩
 
+/-- On the distinct-token collateral repayment path, the extracted withdrawal
+and repayment legs preserve both Pool invariants. The input leg settles the
+withdrawal as spend and refund. The output leg settles the observed receipt
+as net repayment and overpayment. Each partial leg uses its own exact
+rounding, and a full close returns the floor-valued collateral.
+
+The balance premises require exact token transfers and measured router
+output. This theorem ends before optional closing withdrawals and the
+Controller's final risk checks. -/
+theorem collateral_repayment_accounting_conserves_both_assets
+    (env : Env) (withdrawal : types.pool.PoolWithdrawEntry) (repayment : types.pool.PoolAction)
+    (collateralMarket debtMarket : market_cache.Cache)
+    (syncedCollateral : ops.synced_market env withdrawal.action.hub_asset = ok collateralMarket)
+    (syncedDebt : ops.synced_market env repayment.hub_asset = ok debtMarket)
+    (collateralInv : PoolInv collateralMarket) (debtInv : PoolInv debtMarket)
+    (collateralDecimals : collateralMarket.params.asset_decimals.val ≤ 18)
+    (debtDecimals : debtMarket.params.asset_decimals.val ≤ 18)
+    (collateralFits : ∃ q : Int,
+      IsHalfUp (withdrawal.action.position.scaled_amount.val * collateralMarket.supply_index.val)
+        (10^27) q ∧ q < 2^127)
+    (debtFits : ∃ q : Int, IsCeil (repayment.position.scaled_amount.val * debtMarket.borrow_index.val)
+      (10^27) q ∧ q < 2^127)
+    (withdrawn : ops.withdraw.WithdrawOutcome) (repaid : ops.repay.RepayOutcome)
+    (withdrawalOK : ops.withdraw.accounting env false withdrawal = ok withdrawn)
+    (repaymentOK : ops.repay.accounting env repayment = ok repaid)
+    (balances : StrategySwapBalances) (admitted : balances.Admitted withdrawn.net_transfer.val)
+    (receivedInFull : repayment.amount.val = balances.outputAtCheck - balances.outputBefore) :
+    let spent := balances.inputBefore - balances.inputAfterRouter
+    let refund := withdrawn.net_transfer.val - spent
+    let output := balances.outputAtCheck - balances.outputBefore
+    0 ≤ spent ∧ spent < 2^127 ∧ 0 ≤ refund ∧ refund < 2^127 ∧
+    0 < output ∧ output < 2^127 ∧
+    spent + refund = withdrawn.mutation.actual_amount.val ∧
+    withdrawn.cache.cash.val + spent + refund = collateralMarket.cash.val ∧
+    balances.inputAfterRouter - refund = balances.inputBefore - withdrawn.net_transfer.val ∧
+    0 ≤ repaid.overpayment.val ∧ repaid.mutation.actual_amount.val + repaid.overpayment.val = output ∧
+    repaid.cache.cash.val = debtMarket.cash.val + repaid.mutation.actual_amount.val ∧
+    PoolInv withdrawn.cache ∧ PoolInv repaid.cache ∧
+    withdrawn.cache.supplied.val = collateralMarket.supplied.val -
+      (withdrawal.action.position.scaled_amount.val - withdrawn.mutation.position.scaled_amount.val) ∧
+    withdrawn.cache.revenue.val = collateralMarket.revenue.val ∧
+    repaid.cache.borrowed.val = debtMarket.borrowed.val -
+      (repayment.position.scaled_amount.val - repaid.mutation.position.scaled_amount.val) ∧
+    (∀ indexed rounded floor : Int,
+      IsHalfUp (withdrawal.action.position.scaled_amount.val * collateralMarket.supply_index.val)
+        (10^27) indexed →
+      IsHalfUp indexed (10^(27 - collateralMarket.params.asset_decimals.val)) rounded →
+      IsFloor (withdrawal.action.position.scaled_amount.val * collateralMarket.supply_index.val)
+        (10^27 * 10^(27 - collateralMarket.params.asset_decimals.val)) floor →
+      (rounded ≤ withdrawal.action.amount.val →
+        withdrawn.mutation.position.scaled_amount.val = 0 ∧ spent + refund = floor) ∧
+      (withdrawal.action.amount.val < rounded →
+        spent + refund = withdrawal.action.amount.val ∧
+        IsCeil (withdrawal.action.amount.val * 10^(27 - collateralMarket.params.asset_decimals.val) * 10^27)
+          collateralMarket.supply_index.val
+          (withdrawal.action.position.scaled_amount.val -
+            withdrawn.mutation.position.scaled_amount.val))) ∧
+    (∀ debt : Int, IsCeil (repayment.position.scaled_amount.val * debtMarket.borrow_index.val)
+        (10^27 * 10^(27 - debtMarket.params.asset_decimals.val)) debt →
+      (debt ≤ output → repaid.mutation.position.scaled_amount.val = 0 ∧
+        repaid.mutation.actual_amount.val = debt) ∧
+      (output < debt → repaid.overpayment.val = 0 ∧
+        IsFloor (output * 10^(27 - debtMarket.params.asset_decimals.val) * 10^27)
+          debtMarket.borrow_index.val
+          (repayment.position.scaled_amount.val - repaid.mutation.position.scaled_amount.val))) := by
+  obtain ⟨spent, refund, output, noMissingInput, reserve⟩ := admitted.conservation
+  obtain ⟨_, _, _, _, _, _, _, withdrawalCases, _, _, _, net, _, _, _, _, _, _, collateralAfter,
+      _, reservedShares, collateralCash, _⟩ :=
+    withdraw_accounting_spec env false withdrawal collateralMarket syncedCollateral collateralInv
+      collateralDecimals collateralFits withdrawn withdrawalOK
+  obtain ⟨_, _, _, keptWithinBudget, overpayment, _, _, repaymentCases, _, _, _, _, _, debtAfter,
+      debtShares, debtCash, _⟩ :=
+    repay_accounting_spec env repayment debtMarket syncedDebt debtInv debtDecimals debtFits repaid repaymentOK
+  have netEqualsGross := net (by simp)
+  obtain ⟨feeShares, _, noFee, _, collateralShares, collateralRevenue⟩ := reservedShares
+  have noFeeShares : feeShares = 0 := noFee (by simp)
+  rw [noFeeShares, add_zero] at collateralShares collateralRevenue
+  have fundedRange := (i128_bounds withdrawn.net_transfer).2
+  have repaymentRange := (i128_bounds repayment.amount).2
+  dsimp only at spent refund output noMissingInput reserve ⊢
+  have gross := noMissingInput.trans netEqualsGross
+  refine ⟨spent, by omega, refund, by omega, output, by omega, gross, by omega, reserve,
+    by omega, by omega, debtCash, collateralAfter, debtAfter, collateralShares, collateralRevenue,
+    debtShares, ?_, ?_⟩
+  · intro indexed rounded floor hi hr hf
+    obtain ⟨_, fullClose, partialClose, _⟩ := withdrawalCases indexed rounded floor hi hr hf
+    exact ⟨fun enough => ⟨(fullClose enough).1, gross.trans (fullClose enough).2⟩,
+      fun short => ⟨gross.trans (partialClose short).1, (partialClose short).2⟩⟩
+  · intro debt rounded
+    obtain ⟨full, partialRepay⟩ := repaymentCases debt rounded
+    rw [receivedInFull] at full
+    refine ⟨full, fun short => ?_⟩
+    obtain ⟨allKept, burned⟩ := partialRepay (by omega)
+    have kept := congrArg (fun n : Std.I128 => n.val) allKept
+    exact ⟨by omega, by rwa [receivedInFull] at burned⟩
+
 end PoolAeneas.Proofs

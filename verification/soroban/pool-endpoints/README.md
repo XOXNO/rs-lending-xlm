@@ -23,11 +23,23 @@ commit no events. The linked Lean replay runs the same released artifacts and
 matches the cash return, projected ledger, and committed events.
 
 `MarketTtl.lean` proves the exact lifetime update for both live, admitted
-persistent market keys in the storage model. It checks that the Pool reserve
-export reaches the compiled renewal dispatcher, that the dispatcher has two
-extension helper calls, and that the helper calls the persistent-storage
-extension import with the proved threshold and bump operands. It audits both
-theorem declarations with the pinned Soroban Lean axiom checker. The remaining
-endpoint proof needs to derive the storage premises and compose argument
-decoding, the cash read, both Host calls, result encoding and rollback from
-the public request.
+persistent market keys in the storage model. The artifact check locates the
+reserve export's renewal dispatcher and both extension helper calls. It
+checks persistent durability, threshold, bump, the linked import signature,
+and the memory export.
+
+`ReservesHost.lean` proves the exact validated `l.7` import and VM step. It
+accounts for the storage outcome, return stack and continuation. A storage
+error maps to its exact Host trap and preserves the input Host frame.
+`MarketTtlLinked.lean` composes both renewals given the decoded keys and their
+admitted live entries. It proves the exact lifetime cap, value preservation
+at the two keys, frame conditions for other ordinary storage slots, and
+preservation of the authorization, object, classic, and event state.
+
+`ReservesResult.lean` checks the exact ending of the loaded export. From the
+frame holding both cash words, it proves signed i128 encoding, stack
+restoration, and the final VM return while retaining the ledger effects.
+The replay covers the public get_reserves call for the seeded fixtures. A
+whole-endpoint theorem still needs the Wasm prefix, including argument
+decoding, key construction, the successful cash read and rejection
+precedence, and the link from its frame effects to the public transaction.

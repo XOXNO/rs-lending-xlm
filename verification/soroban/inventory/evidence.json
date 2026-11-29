@@ -1226,5 +1226,113 @@
         ]
       }
     ]
+  },
+  {
+    "id": "controller-pause-reader-linked-segment",
+    "exports": [
+      "controller.supply"
+    ],
+    "property": "exact_pause_selection",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The checked pause reader defaults an absent instance flag to false and returns the canonical stored Boolean for each present flag.",
+    "boundary": "Starts after key construction has returned the decoded singleton Paused key. Resource premises and malformed storage remain separate.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/PauseReader.lean",
+        "symbols": [
+          "loaded_pause_reader_returns_effective_flag"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "controller-pause-vector-linked-segment",
+    "exports": [
+      "controller.supply"
+    ],
+    "property": "pause_key_construction",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The checked vector constructor loads the canonical small-symbol wire from guest memory and produces the singleton Paused key with the exact object allocation.",
+    "boundary": "Requires the caller to have written the symbol wire in memory. The separate structural check locates the initialized Paused bytes.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
+        "symbols": [
+          "loaded_pause_key_vector",
+          "checked_pause_literal"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pool-market-ttl-linked-segment",
+    "exports": [
+      "pool.get_reserves"
+    ],
+    "property": "market_ttl_renewal_effects",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The linked Host steps renew the two market lifetimes in order, preserve both values and all other ordinary slots, and preserve auth and events.",
+    "boundary": "Starts from decoded admitted live market keys and specified VM import arguments. Public key construction and cash retrieval remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/MarketTtlLinked.lean",
+        "symbols": [
+          "linked_market_renewal_exact"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pool-cash-encoding-linked-segment",
+    "exports": [
+      "pool.get_reserves"
+    ],
+    "property": "signed_cash_result",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The checked reserve result suffix encodes the two cash limbs as an exact signed i128 and restores the stack while preserving prior effects.",
+    "boundary": "Starts at the checked final frame with both cash words. The theorem does not derive the words from the market storage read.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/ReservesResult.lean",
+        "symbols": [
+          "loaded_reserves_result"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "strategy-collateral-repayment-accounting",
+    "exports": [
+      "controller.repay_debt_with_collateral",
+      "pool.withdraw",
+      "pool.repay"
+    ],
+    "property": "withdrawal_swap_and_repayment_accounting",
+    "scope": "source_theorem",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "Successful extracted withdrawal and repayment legs preserve both Pool invariants and reconcile their cash and share deltas. Spent, refunded and received amounts fit signed i128. The full withdrawal pays the floor value. Partial withdrawal burns ceiling-rounded supply shares, and partial repayment burns floor-rounded debt shares.",
+    "boundary": "Distinct-token path with admitted router observations, full transfer of measured output, and explicit intermediate range bounds. Compiled calls, same-market netting, optional final withdrawal, and Controller risk checks remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+        "symbols": [
+          "collateral_repayment_accounting_conserves_both_assets"
+        ]
+      }
+    ]
   }
 ]

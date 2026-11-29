@@ -12,7 +12,8 @@ lean_lib LendingSupply where
     `ReceiptEncoding, `SupplyReceiptComposition, `SupplyActionMap, `SupplyActionReturn,
     `SupplyEntryVector, `SupplyActionAppend, `SupplyLoopExit, `SupplyExport, `SupplyAggregation,
     `ThreeWordCopy, `ContractError,
-    `I128Order, `SacPayout, `PoolSupplyDispatch, `OwnerStorage, `OwnerOfEntry, `SupplyPause, `PauseStorage]
+    `I128Order, `SacPayout, `PoolSupplyDispatch, `OwnerStorage, `OwnerOfEntry, `SupplyPause, `PauseStorage,
+    `PauseReader, `PauseKeyVector]
 
 lean_lib LendingAccountIdDecoder where
   roots := #[`AccountIdDecoder]
@@ -34,3 +35,6 @@ lean_lib LendingStrategy where
 
 lean_lib LendingConfig where
   roots := #[`SpokeStorage, `SpokeMap]
+
+lean_lib LendingPoolEndpoints where
+  roots := #[`MarketTtl, `ReservesHost, `MarketTtlLinked, `ReservesResult]

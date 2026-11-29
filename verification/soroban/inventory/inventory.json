@@ -1779,6 +1779,114 @@
           "v2.1.0"
         ],
         "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Starts after key construction has returned the decoded singleton Paused key. Resource premises and malformed storage remain separate.",
+        "claim": "The checked pause reader defaults an absent instance flag to false and returns the canonical stored Boolean for each present flag.",
+        "exports": [
+          "controller.supply"
+        ],
+        "id": "controller-pause-reader-linked-segment",
+        "property": "exact_pause_selection",
+        "references": [
+          {
+            "path": "verification/soroban/controller-endpoints/PauseReader.lean",
+            "symbols": [
+              "loaded_pause_reader_returns_effective_flag"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Requires the caller to have written the symbol wire in memory. The separate structural check locates the initialized Paused bytes.",
+        "claim": "The checked vector constructor loads the canonical small-symbol wire from guest memory and produces the singleton Paused key with the exact object allocation.",
+        "exports": [
+          "controller.supply"
+        ],
+        "id": "controller-pause-vector-linked-segment",
+        "property": "pause_key_construction",
+        "references": [
+          {
+            "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
+            "symbols": [
+              "loaded_pause_key_vector",
+              "checked_pause_literal"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Starts from decoded admitted live market keys and specified VM import arguments. Public key construction and cash retrieval remain open.",
+        "claim": "The linked Host steps renew the two market lifetimes in order, preserve both values and all other ordinary slots, and preserve auth and events.",
+        "exports": [
+          "pool.get_reserves"
+        ],
+        "id": "pool-market-ttl-linked-segment",
+        "property": "market_ttl_renewal_effects",
+        "references": [
+          {
+            "path": "verification/soroban/pool-endpoints/MarketTtlLinked.lean",
+            "symbols": [
+              "linked_market_renewal_exact"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Starts at the checked final frame with both cash words. The theorem does not derive the words from the market storage read.",
+        "claim": "The checked reserve result suffix encodes the two cash limbs as an exact signed i128 and restores the stack while preserving prior effects.",
+        "exports": [
+          "pool.get_reserves"
+        ],
+        "id": "pool-cash-encoding-linked-segment",
+        "property": "signed_cash_result",
+        "references": [
+          {
+            "path": "verification/soroban/pool-endpoints/ReservesResult.lean",
+            "symbols": [
+              "loaded_reserves_result"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Distinct-token path with admitted router observations, full transfer of measured output, and explicit intermediate range bounds. Compiled calls, same-market netting, optional final withdrawal, and Controller risk checks remain open.",
+        "claim": "Successful extracted withdrawal and repayment legs preserve both Pool invariants and reconcile their cash and share deltas. Spent, refunded and received amounts fit signed i128. The full withdrawal pays the floor value. Partial withdrawal burns ceiling-rounded supply shares, and partial repayment burns floor-rounded debt shares.",
+        "exports": [
+          "controller.repay_debt_with_collateral",
+          "pool.withdraw",
+          "pool.repay"
+        ],
+        "id": "strategy-collateral-repayment-accounting",
+        "property": "withdrawal_swap_and_repayment_accounting",
+        "references": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+            "symbols": [
+              "collateral_repayment_accounting_conserves_both_assets"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "source_theorem"
       }
     ],
     "reference_sha256": {
@@ -1800,7 +1908,7 @@
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean": "2c38b5d89fb9ff99a86da674c2079a9314227432fd1a111ca06629a3aa1dab30",
       "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean": "a8cd3f385ab13412339f8d14b047a56801029cd0ac5ec2a5837e56f0684d1e7d",
-      "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean": "9643c255520da2dfdd354c98ee7084652273ff9476fa5bcc99f71fc017b02158",
+      "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean": "59d07d8a36e2e657a900b98c3e5cece894854c395aeada586176130b30fde3f1",
       "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean": "b29457fe090ac2975b237fb8fc561244cd559a50ece2fb7b8649e3293e064c62",
       "verification/aeneas/lean/PoolAeneas/Proofs/ValueCeiling.lean": "45ea886754da6f2516e0dfcc0378de89107384685e2359832af11920981de1f2",
       "verification/soroban/SacPayout.lean": "05561364ba45e60febbb23c2d0914071d66c743ff1b4d637977a57cdeae172e6",
@@ -1813,11 +1921,15 @@
       "verification/soroban/config/SpokeInit.lean": "c7a7cb2984c30cf7f922a6d2e803adc49530fbb099c40dd20771c631a1315c98",
       "verification/soroban/config/SpokeMap.lean": "4e1d74ed840a759fccef9821af725723533096823f05b07eb4ae9e7fc6fffff8",
       "verification/soroban/config/SpokeStorage.lean": "e5d907859252d30e4d190774c3c9856f6c582a0aaac9253fc804ed8ff46e5459",
+      "verification/soroban/controller-endpoints/PauseKeyVector.lean": "22c9758a14f83933f6bc7dadc6e6177632a0f34c2e5821529ffb77eb10899e42",
+      "verification/soroban/controller-endpoints/PauseReader.lean": "305a4ccaff4dd2cabedaf72dbcc2148ba62648087d19fae8b52d654add78b191",
       "verification/soroban/controller-endpoints/PauseStorage.lean": "f5d42a207aa1a31231d168ebf1e4cf2a6f2b7a798358e37e99ba27433bb5a434",
       "verification/soroban/controller-endpoints/SupplyPause.lean": "6557838df6cd413750b3237e9f7a82dbd5f8e11f4b1b5e52f9ab0b930f2b0625",
       "verification/soroban/liquidation/CreditReceiver.lean": "a14274d52fe60df8d0452c33d23e99038197ca0d0d3cf6d071d07c4df8f53a16",
       "verification/soroban/liquidation/LiquidationEntry.lean": "224a947776385e4bee6387adb5c4ca7077402e617a62f458e770dae1fd9984fa",
-      "verification/soroban/pool-endpoints/MarketTtl.lean": "b20936485fe906cd16d95b1c8a0050759ea92d0f79bed3429ad610246c676100",
+      "verification/soroban/pool-endpoints/MarketTtl.lean": "2dbf59062bf8d59b31b5a245d134e0f730f2b7ebe076e8b5c8f9470800d1ce0e",
+      "verification/soroban/pool-endpoints/MarketTtlLinked.lean": "f1f70fdb1479bbcc567585b0fdf0c00ea579c16163c1e9daac442e7ea3207514",
+      "verification/soroban/pool-endpoints/ReservesResult.lean": "07905ba00ccd146720bfee49382f07f20eebf4a09bd161179722485c387434a5",
       "verification/soroban/position-nft/TotalSupplyReturn.lean": "f339b9f5a2a9a95c424a88fca474a9542715f4f77d3713f025eb7a91628a6e03",
       "verification/soroban/price-aggregator/OwnerReturn.lean": "b237b244f1888a8cc0490a1cb251ee4220c8d1c2598e2f773a48acd44f70885f",
       "verification/soroban/price-aggregator/PublicEntry.lean": "3c1be0aef8c6dda3266070e3601209a332768262e2551158229288b5e2d55cfd",
