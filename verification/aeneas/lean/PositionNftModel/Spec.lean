@@ -1,6 +1,6 @@
 /- Reviewable theorem surface and the explicit refinement boundary. -/
 module
-public import PositionNftModel.Transitions
+public import PositionNftModel.InvariantProofs
 @[expose] public section
 
 namespace PositionNftModel
@@ -63,6 +63,50 @@ theorem burn_nonexistent (st : State) (token : TokenId)
     (h : st.ownerOf token = none) :
     burn st token = .error .nonExistentToken := by
   simp [burn, h]
+
+theorem burn_balance_underflow (st : State) (owner : Address) (token : TokenId)
+    (howner : st.ownerOf token = some owner)
+    (hbalance : st.balanceOf owner = 0) :
+    burn st token = .error .mathOverflow := by
+  simp [burn, howner, hbalance]
+
+theorem burn_missing_owner_enumeration (st : State) (owner : Address)
+    (token : TokenId) (howner : st.ownerOf token = some owner)
+    (hbalance : st.balanceOf owner ≠ 0)
+    (henum : swapRemove? token (st.ownerTokens owner) = none) :
+    burn st token = .error .tokenNotFoundInOwnerList := by
+  simp [burn, howner, hbalance, henum]
+
+theorem burn_supply_underflow (st : State) (owner : Address) (token : TokenId)
+    (ownerEnumeration : List TokenId)
+    (howner : st.ownerOf token = some owner)
+    (hbalance : st.balanceOf owner ≠ 0)
+    (hownerEnum : swapRemove? token (st.ownerTokens owner) = some ownerEnumeration)
+    (hsupply : st.totalSupply = 0) :
+    burn st token = .error .mathOverflow := by
+  simp [burn, howner, hbalance, hownerEnum, hsupply]
+
+theorem burn_missing_global_enumeration (st : State) (owner : Address)
+    (token : TokenId) (ownerEnumeration : List TokenId)
+    (howner : st.ownerOf token = some owner)
+    (hbalance : st.balanceOf owner ≠ 0)
+    (hownerEnum : swapRemove? token (st.ownerTokens owner) = some ownerEnumeration)
+    (hsupply : st.totalSupply ≠ 0)
+    (hglobalEnum : swapRemove? token st.globalTokens = none) :
+    burn st token = .error .tokenNotFoundInGlobalList := by
+  simp [burn, howner, hbalance, hownerEnum, hsupply, hglobalEnum]
+
+theorem burn_success (st : State) (owner : Address) (token : TokenId)
+    (ownerEnumeration globalEnumeration : List TokenId)
+    (howner : st.ownerOf token = some owner)
+    (hbalance : st.balanceOf owner ≠ 0)
+    (hownerEnum : swapRemove? token (st.ownerTokens owner) = some ownerEnumeration)
+    (hsupply : st.totalSupply ≠ 0)
+    (hglobalEnum : swapRemove? token st.globalTokens = some globalEnumeration) :
+    burn st token = .ok {
+      state := burnState st owner token ownerEnumeration globalEnumeration
+      event := .burn owner token } := by
+  simp [burn, howner, hbalance, hownerEnum, hsupply, hglobalEnum]
 
 theorem burn_exact_effects (st st' : State) (token : TokenId) (owner : Address)
     (h : burn st token = .ok { state := st', event := .burn owner token }) :
@@ -170,6 +214,64 @@ theorem transfer_clears_token_approval (st st' : State) (source recipient : Addr
                   subst st'
                   simp
 
+theorem transfer_wrong_owner (st : State) (source recipient actualOwner : Address)
+    (token : TokenId) (howner : st.ownerOf token = some actualOwner)
+    (hwrong : actualOwner ≠ source) :
+    transfer st source recipient token = .error .incorrectOwner := by
+  simp [transfer, transferChecked, howner, hwrong]
+
+theorem transfer_nonexistent (st : State) (source recipient : Address)
+    (token : TokenId) (howner : st.ownerOf token = none) :
+    transfer st source recipient token = .error .nonExistentToken := by
+  simp [transfer, transferChecked, howner]
+
+theorem transfer_source_balance_underflow (st : State) (source recipient : Address)
+    (token : TokenId) (howner : st.ownerOf token = some source)
+    (hbalance : st.balanceOf source = 0) :
+    transfer st source recipient token = .error .mathOverflow := by
+  simp [transfer, transferChecked, howner, hbalance]
+
+theorem transfer_recipient_overflow (st : State) (source recipient : Address)
+    (token : TokenId) (howner : st.ownerOf token = some source)
+    (hbalance : st.balanceOf source ≠ 0)
+    (hoverflow : u32Max ≤
+      (Function.update st.balanceOf source (st.balanceOf source - 1)) recipient) :
+    transfer st source recipient token = .error .mathOverflow := by
+  simp [transfer, transferChecked, howner, hbalance, hoverflow]
+
+theorem transfer_missing_owner_enumeration (st : State)
+    (source recipient : Address) (token : TokenId)
+    (howner : st.ownerOf token = some source)
+    (hbalance : st.balanceOf source ≠ 0)
+    (hoverflow : ¬ u32Max ≤
+      (Function.update st.balanceOf source (st.balanceOf source - 1)) recipient)
+    (hdiff : source ≠ recipient)
+    (henum : swapRemove? token (st.ownerTokens source) = none) :
+    transfer st source recipient token = .error .tokenNotFoundInOwnerList := by
+  simp [transfer, transferChecked, howner, hbalance, hoverflow, hdiff, henum]
+
+theorem transfer_success (st : State) (source recipient : Address)
+    (token : TokenId) (fromEnumeration : List TokenId)
+    (howner : st.ownerOf token = some source)
+    (hbalance : st.balanceOf source ≠ 0)
+    (hoverflow : ¬ u32Max ≤
+      (Function.update st.balanceOf source (st.balanceOf source - 1)) recipient)
+    (hdiff : source ≠ recipient)
+    (henum : swapRemove? token (st.ownerTokens source) = some fromEnumeration) :
+    transfer st source recipient token = .ok {
+      state := transferState st source recipient token fromEnumeration
+      event := .transfer source recipient token } := by
+  simp [transfer, transferChecked, howner, hbalance, hoverflow, hdiff, henum]
+
+theorem transfer_same_owner_success (st : State) (owner : Address)
+    (token : TokenId) (howner : st.ownerOf token = some owner)
+    (hbalance : st.balanceOf owner ≠ 0)
+    (hpostDebit : ¬ u32Max ≤ st.balanceOf owner - 1) :
+    transfer st owner owner token = .ok {
+      state := transferState st owner owner token (st.ownerTokens owner)
+      event := .transfer owner owner token } := by
+  simp [transfer, transferChecked, howner, hbalance, hpostDebit]
+
 theorem transferFrom_nonexistent_precedes_approval
     (st : State) (env : LedgerEnv) (spender source recipient : Address) (token : TokenId)
     (h : st.ownerOf token = none) :
@@ -186,6 +288,51 @@ theorem transferFrom_rejects_unapproved
   | none => simp [howner] at hexists
   | some owner => simp [happroval]
 
+theorem transferFrom_success (st : State) (env : LedgerEnv)
+    (spender source recipient : Address) (token : TokenId) (step : Step)
+    (hexists : (st.ownerOf token).isSome)
+    (happroval : spenderApproved st env spender source token = true)
+    (htransfer : transferChecked st source recipient token = .ok step) :
+    transferFrom st env spender source recipient token = .ok step := by
+  unfold transferFrom
+  cases howner : st.ownerOf token with
+  | none => simp [howner] at hexists
+  | some owner => simpa [happroval] using htransfer
+
+theorem approve_invalid_approver (st : State) (env : LedgerEnv)
+    (owner approver approved : Address) (token : TokenId) (liveUntil : Ledger)
+    (howner : st.ownerOf token = some owner)
+    (hinvalid : approver ≠ owner && !operatorLive st env owner approver) :
+    approve st env approver approved token liveUntil = .error .invalidApprover := by
+  simp [approve, howner, hinvalid]
+
+theorem approve_nonexistent (st : State) (env : LedgerEnv)
+    (approver approved : Address) (token : TokenId) (liveUntil : Ledger)
+    (howner : st.ownerOf token = none) :
+    approve st env approver approved token liveUntil = .error .nonExistentToken := by
+  simp [approve, howner]
+
+theorem approve_invalid_expiry (st : State) (env : LedgerEnv)
+    (owner approver approved : Address) (token : TokenId) (liveUntil : Ledger)
+    (howner : st.ownerOf token = some owner)
+    (happrover : ¬ (approver ≠ owner && !operatorLive st env owner approver))
+    (hnonzero : liveUntil ≠ 0)
+    (hinvalid : env.maxLiveUntil < liveUntil || liveUntil < env.current) :
+    approve st env approver approved token liveUntil =
+      .error .invalidLiveUntilLedger := by
+  simp [approve, howner, happrover, hnonzero, hinvalid]
+
+theorem approve_grant_success (st : State) (env : LedgerEnv)
+    (owner approver approved : Address) (token : TokenId) (liveUntil : Ledger)
+    (howner : st.ownerOf token = some owner)
+    (happrover : ¬ (approver ≠ owner && !operatorLive st env owner approver))
+    (hnonzero : liveUntil ≠ 0)
+    (hvalid : ¬ (env.maxLiveUntil < liveUntil || liveUntil < env.current)) :
+    approve st env approver approved token liveUntil = .ok {
+      state := approvalState st token (some { approved, liveUntil })
+      event := .approve approver approved token liveUntil } := by
+  simp [approve, howner, happrover, hnonzero, hvalid]
+
 theorem approve_revocation_ignores_expiry (st : State) (env : LedgerEnv)
     (owner approved : Address) (token : TokenId)
     (howner : st.ownerOf token = some owner) :
@@ -200,6 +347,45 @@ theorem approveForAll_revocation_ignores_expiry (st : State) (env : LedgerEnv)
       state := operatorApprovalState st owner operator none
       event := .approveForAll owner operator 0 } := by
   simp [approveForAll]
+
+theorem approveForAll_invalid_expiry (st : State) (env : LedgerEnv)
+    (owner operator : Address) (liveUntil : Ledger)
+    (hnonzero : liveUntil ≠ 0)
+    (hinvalid : env.maxLiveUntil < liveUntil || liveUntil < env.current) :
+    approveForAll st env owner operator liveUntil =
+      .error .invalidLiveUntilLedger := by
+  simp [approveForAll, hnonzero, hinvalid]
+
+theorem approveForAll_grant_success (st : State) (env : LedgerEnv)
+    (owner operator : Address) (liveUntil : Ledger)
+    (hnonzero : liveUntil ≠ 0)
+    (hvalid : ¬ (env.maxLiveUntil < liveUntil || liveUntil < env.current)) :
+    approveForAll st env owner operator liveUntil = .ok {
+      state := operatorApprovalState st owner operator (some liveUntil)
+      event := .approveForAll owner operator liveUntil } := by
+  simp [approveForAll, hnonzero, hvalid]
+
+theorem renew_nonexistent (st : State) (token : TokenId)
+    (howner : st.ownerOf token = none) :
+    renew st token = .error .nonExistentToken := by
+  simp [renew, howner]
+
+theorem renew_success_frames_accounting (st : State) (token : TokenId)
+    (hexists : (st.ownerOf token).isSome) :
+    renew st token = .ok st := by
+  unfold renew
+  cases howner : st.ownerOf token with
+  | none => simp [howner] at hexists
+  | some owner => simp [howner]
+
+theorem renew_preserves_invariant (st : State) (token : TokenId)
+    (hinv : Invariant st) (hexists : (st.ownerOf token).isSome) :
+    ∀ st', renew st token = .ok st' → Invariant st' := by
+  intro st' hrenew
+  rw [renew_success_frames_accounting st token hexists] at hrenew
+  injection hrenew with hstate
+  subst st'
+  exact hinv
 
 theorem failed_step_rolls_back (st : State) (err : Error) :
     committedState st (.error err) = st := rfl
@@ -248,6 +434,10 @@ inductive BoundaryObligation where
   | malformedReturnAndMemoryLimits
   | fuelAndChildDepth
   | productionMeteringCorrespondence
+  | enumerationIndexMapRefinement
+  | eagerApprovalReadRefinement
+  | sameOwnerWriteAndEventRefinement
+  | permissionlessRenewTtlRefinement
   deriving DecidableEq, Repr
 
 def sorobanBoundary : List BoundaryObligation := [
@@ -266,9 +456,13 @@ def sorobanBoundary : List BoundaryObligation := [
   .outerTransactionRollback,
   .malformedReturnAndMemoryLimits,
   .fuelAndChildDepth,
-  .productionMeteringCorrespondence
+  .productionMeteringCorrespondence,
+  .enumerationIndexMapRefinement,
+  .eagerApprovalReadRefinement,
+  .sameOwnerWriteAndEventRefinement,
+  .permissionlessRenewTtlRefinement
 ]
 
-theorem boundary_is_fail_closed : sorobanBoundary.length = 16 := by decide
+theorem boundary_is_fail_closed : sorobanBoundary.length = 20 := by decide
 
 end PositionNftModel

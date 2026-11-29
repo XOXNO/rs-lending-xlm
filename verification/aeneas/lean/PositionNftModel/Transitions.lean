@@ -32,6 +32,9 @@ structure Step where
 
 abbrev Result := Except Error Step
 
+/-- `renew` has no contract event; its pure effect is an existence check and a frame. -/
+abbrev RenewResult := Except Error State
+
 def setOperatorApproval (st : State) (owner operator : Address)
     (value : Option Ledger) : Address → Address → Option Ledger :=
   Function.update st.operatorApproval owner
@@ -209,6 +212,16 @@ def approveForAll (st : State) (env : LedgerEnv) (owner operator : Address)
     .ok {
       state := operatorApprovalState st owner operator (some liveUntil)
       event := .approveForAll owner operator liveUntil }
+
+/--
+Pure projection of permissionless `renew`: reject a missing token with the
+standard NFT error and preserve every accounting field on success. TTL writes,
+their order, and failure behavior remain linked-Host obligations.
+-/
+def renew (st : State) (token : TokenId) : RenewResult :=
+  match st.ownerOf token with
+  | none => .error .nonExistentToken
+  | some _ => .ok st
 
 /-- Atomic interpretation: failed pure steps expose no committed state. -/
 def committedState (before : State) : Result → State

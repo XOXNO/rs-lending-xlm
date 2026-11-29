@@ -24,8 +24,10 @@ material writers inherited by or implemented in the contract:
 The `Invariant` definition records the intended correspondence between owner
 records, both enumerations, balances, total supply, `u32` bounds, issued-id
 history and approvals. The initial state theorem proves the constructor state,
-and the transition theorems expose exact effects and conservation facts for
-review. `NegativeControls.lean` exercises depleted identifiers, nonexistent
+and preservation theorems cover mint, burn, direct/delegated transfer,
+per-token approval and approval-for-all. The pure transition claims are scoped
+to states satisfying this canonical invariant. They do not claim exact behavior
+for malformed OpenZeppelin index-map storage. `NegativeControls.lean` exercises depleted identifiers, nonexistent
 tokens, incorrect ownership, missing/expired authority, broken enumeration,
 balance and supply underflow, and recipient overflow.
 
@@ -63,6 +65,15 @@ fail-closed inventory that remains for linked Soroban Lean and native replay:
 - event topics, data, order and actual publication;
 - imported Host errors and exact first-error precedence;
 - linked Controller calls into the Position NFT;
+- refinement from dense owner/global lists to OpenZeppelin's
+  `OwnerTokensIndex` and `GlobalTokensIndex` maps, including malformed-map
+  failures;
+- eager token-approval and operator-approval Host reads performed by production
+  `transfer_from`, even when an earlier Boolean term already authorizes;
+- same-owner transfer writes and event publication, which remain observable
+  Host effects despite the pure accounting frame; and
+- permissionless `renew` existence checking plus exact owner, balance and
+  instance TTL extension order and failure behavior;
 - nested child commit/rollback and outer transaction rollback;
 - malformed returns, memory/local/fuel/depth limits; and
 - separate production metering correspondence.
