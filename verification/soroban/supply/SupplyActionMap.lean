@@ -204,19 +204,19 @@ private theorem packed_u32 (bits : BitVec 32) :
 
 private theorem map_frame_reply
     (protocol : UInt32) (wasm : Module) (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested)
-    (state : GuestLedger.State) (memory : MemoryState) (valuesAt : BitVec 32)
+    (state : GuestLedger.State) (memory : MemoryState) (keysAt valuesAt count : BitVec 32)
     (entries : GuestMap.Entries)
     (exportedMemory : wasm.exports.any (fun entry => entry.name == "memory" &&
       entry.kind == .memory && entry.index == 0) = true)
-    (read : GuestMap.fromMemory state.objects (some memory) 20300 valuesAt.toNat 3 false = .ok entries)
+    (read : GuestMap.fromMemory state.objects (some memory) keysAt.toNat valuesAt.toNat count.toNat false = .ok entries)
     (capacity : state.objects.size < 2^31) :
     LinkedLedger.contractFrameHost protocol wasm ctx runChild mapImport
-      #[.i64 (Value.fromU32 20300), .i64 (Value.fromU32 valuesAt), .i64 (Value.fromU32 3)]
+      #[.i64 (Value.fromU32 keysAt), .i64 (Value.fromU32 valuesAt), .i64 (Value.fromU32 count)]
       (some memory) state =
       ⟨.ok (some (.i64 (GuestObjects.reference state.objects.size 76))), some memory,
         {state with objects := state.objects.push (.map entries)}⟩ := by
   let args : Array SorobanLean.Wasm.Value :=
-    #[.i64 (Value.fromU32 20300), .i64 (Value.fromU32 valuesAt), .i64 (Value.fromU32 3)]
+    #[.i64 (Value.fromU32 keysAt), .i64 (Value.fromU32 valuesAt), .i64 (Value.fromU32 count)]
   have noAuth : state.signedAuthorization.bind (fun _ =>
       GuestAuth.decodeRequest state.objects mapImport args) = none := by
     cases state.signedAuthorization <;> rfl
@@ -224,40 +224,115 @@ private theorem map_frame_reply
     (some memory) state exportedMemory rfl rfl (Or.inl (by decide)) rfl noAuth]
   have route : GuestLedger.route mapImport = some .map := rfl
   have reply := GuestMap.new_from_memory_wire state.objects (some memory) false mapImport
-    20300 valuesAt 3 entries rfl read capacity
+    keysAt valuesAt count entries rfl read capacity
   simp only [GuestLedger.invoke, route]
   exact congrArg (fun reply : VM.HostReply Table =>
     (⟨reply.result, reply.memory, {state with objects := reply.state}⟩ :
       VM.HostReply GuestLedger.State)) reply
 
 private theorem packed_map_args (wasm : Module) (frameHost : VM.Host σ) (limits : VM.LimitsConfig)
-    (state : VM.State σ) (valuesAt : BitVec 32) :
-    let locals : Array SorobanLean.Wasm.Value := #[.i32 20300, .i32 3, .i32 valuesAt, .i32 3]
+    (state : VM.State σ) (keysAt valuesAt count : BitVec 32) :
+    let locals : Array SorobanLean.Wasm.Value := #[.i32 keysAt, .i32 count, .i32 valuesAt, .i32 count]
     VM.Advances (VM.step wasm frameHost limits)
       (frame state locals runMapImport)
       (frame state locals [.call 40]
-        [.i64 (Value.fromU32 3), .i64 (Value.fromU32 valuesAt), .i64 (Value.fromU32 20300)]) := by
+        [.i64 (Value.fromU32 count), .i64 (Value.fromU32 valuesAt), .i64 (Value.fromU32 keysAt)]) := by
   dsimp only
-  rw [← packed_u32 valuesAt]
+  rw [← packed_u32 count, ← packed_u32 valuesAt, ← packed_u32 keysAt]
   exact .next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl
     (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl
     (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl .refl)))))))))))))))))
 
 private theorem passes_count_guard (wasm : Module) (frameHost : VM.Host σ) (limits : VM.LimitsConfig)
-    (state : VM.State σ) (valuesAt : BitVec 32) :
-    let locals : Array SorobanLean.Wasm.Value := #[.i32 20300, .i32 3, .i32 valuesAt, .i32 3]
+    (state : VM.State σ) (keysAt valuesAt count : BitVec 32) :
+    let locals : Array SorobanLean.Wasm.Value := #[.i32 keysAt, .i32 count, .i32 valuesAt, .i32 count]
     VM.Advances (VM.step wasm frameHost limits)
       (frame state locals mapBody)
       (frame state locals runMapImport) := by
   dsimp only
-  let locals : Array SorobanLean.Wasm.Value := #[.i32 20300, .i32 3, .i32 valuesAt, .i32 3]
+  let locals : Array SorobanLean.Wasm.Value := #[.i32 keysAt, .i32 count, .i32 valuesAt, .i32 count]
   let label : VM.Label := ⟨.block, none, [], runMapImport⟩
   let inside := frame {state with frame := {state.frame with labels := label :: state.frame.labels}}
     locals []
   have close : VM.step wasm frameHost limits inside = .next (frame state locals runMapImport) := by
     have closed := VM.end_label_step wasm frameHost limits inside label state.frame.labels rfl
     simpa [inside, label, ReceiptSubtraction.frame] using closed
-  exact .next rfl (.next rfl (.next rfl (.next rfl (.next close .refl))))
+  let rest := [.ite none [.unreachable] []] ++ runMapImport
+  have compared : Integer.evalRel .ne count count = 0 := by simp [Integer.evalRel]
+  have evaluated : Operands.evalNumeric (.rel .i32 .ne) [.i32 count, .i32 count] = .ok [.i32 0] := by
+    change Except.ok [SorobanLean.Wasm.Value.i32 (Integer.evalRel .ne count count)] = _
+    rw [compared]
+  have step := VM.numeric_step wasm frameHost limits (frame state locals [])
+    (.rel .i32 .ne) [.i32 count, .i32 count] [.i32 0] rest evaluated
+  exact .next rfl (.next rfl (.next step (.next rfl (.next close .refl))))
+
+/-- Execute the released Controller's dense map helper when the equal counts,
+descriptor table and guest words have already been established. The result
+is a fresh map object and the parent frame receives its exact handle. -/
+theorem loaded_dense_map_call {bytes : ByteArray} (controller : Contract.Loaded bytes protocol)
+    (checked : controllerActionMapChecked controller.core = true)
+    (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (memory : MemoryState) (keysAt valuesAt count : BitVec 32)
+    (entries : GuestMap.Entries) (rest : List Instr) (tail : List SorobanLean.Wasm.Value)
+    (code : state.frame.code = .call 138 :: rest)
+    (stack : state.frame.stack = .i32 count :: .i32 valuesAt :: .i32 count :: .i32 keysAt :: tail)
+    (visible : state.inst.memory = some memory)
+    (mapRead : GuestMap.fromMemory state.host.objects (some memory) keysAt.toNat valuesAt.toNat
+      count.toNat false = .ok entries)
+    (localRoom : 4 ≤ limits.locals) (objectRoom : state.host.objects.size < 2^31) :
+    let frameHost := LinkedLedger.contractFrameHost protocol controller.core ctx runChild
+    let wire := GuestObjects.reference state.host.objects.size 76
+    let objects := state.host.objects.push (.map entries)
+    VM.Advances (VM.step controller.core frameHost limits) state
+      (frame {state with «host» := {state.host with objects}}
+        state.frame.locals rest (.i64 wire :: tail)) := by
+  dsimp only
+  let wasm := controller.core
+  let frameHost := LinkedLedger.contractFrameHost protocol wasm ctx runChild
+  let step := VM.step wasm frameHost limits
+  let before := frame state state.frame.locals (.call 138 :: rest)
+    (.i32 count :: .i32 valuesAt :: .i32 count :: .i32 keysAt :: tail)
+  let caller := {before.frame with code := rest, stack := tail}
+  let locals : Array SorobanLean.Wasm.Value := #[.i32 keysAt, .i32 count, .i32 valuesAt, .i32 count]
+  let entered : VM.State GuestLedger.State := {before with
+    frame := {result := some .i64, locals, code := mapBody}
+    callers := caller :: before.callers}
+  obtain ⟨fn, defined, type, function, noLocals, body, imported, importedAt, signature⟩ :=
+    checked_signatures checked
+  have enter : step before = .next entered := by
+    have call := VM.call_defined_step wasm frameHost limits before rest 138 helperType fn defined function type
+    have enough : ¬ 4 > limits.locals := Nat.not_lt.mpr localRoom
+    simpa [step, entered, before, caller, locals, helperType, ReceiptSubtraction.frame, noLocals, body,
+      SorobanLean.Wasm.Value.type, enough] using call
+  let atImport := frame entered locals [.call 40]
+    [.i64 (Value.fromU32 count), .i64 (Value.fromU32 valuesAt), .i64 (Value.fromU32 keysAt)]
+  let wire := GuestObjects.reference state.host.objects.size 76
+  let objects := state.host.objects.push (.map entries)
+  let done := frame {entered with «host» := {state.host with objects}} locals [] [.i64 wire]
+  have invoke : step atImport = .next done := by
+    have exported := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checked).1).2
+    have reply : frameHost mapImport
+        #[.i64 (Value.fromU32 keysAt), .i64 (Value.fromU32 valuesAt), .i64 (Value.fromU32 count)]
+        (some memory) state.host =
+          ⟨.ok (some (.i64 wire)), some memory, {state.host with objects}⟩ :=
+      map_frame_reply protocol wasm ctx runChild state.host memory keysAt valuesAt count entries exported mapRead objectRoom
+    have called := VM.call_import_step wasm frameHost limits atImport [] 40 importType mapImport
+      imported importedAt signature
+    have unchanged : {state.inst with memory := some memory} = state.inst := by
+      rw [← visible]
+    simpa [step, atImport, ReceiptSubtraction.frame, done, entered, before, locals, importType,
+      SorobanLean.Wasm.Value.type, wire, objects, visible, reply, unchanged] using called
+  let finished := frame {state with «host» := {state.host with objects}} state.frame.locals rest
+    (.i64 wire :: tail)
+  have leave : step done = .next finished := by
+    have returned := VM.end_function_step wasm frameHost limits done rfl
+    simpa [step, done, finished, entered, before, caller, ReceiptSubtraction.frame, SorobanLean.Wasm.Value.type]
+      using returned
+  have current : before = state := by
+    simp only [before, ReceiptSubtraction.frame, ← code, ← stack]
+  have run := (passes_count_guard wasm frameHost limits entered keysAt valuesAt count).trans
+    ((packed_map_args wasm frameHost limits entered keysAt valuesAt count).trans (.next invoke (.next leave .refl)))
+  exact current ▸ .next enter run
 
 /-- Starting at the Controller's call to helper 138 with the action descriptors
 and three field words, run the released instructions and the linked m/9 import.
@@ -287,55 +362,14 @@ theorem loaded_action_map_call {bytes : ByteArray} (controller : Contract.Loaded
         (frame {state with «host» := {state.host with objects}}
           state.frame.locals rest (.i64 wire :: tail)) := by
   dsimp only
-  let wasm := controller.core
-  let frameHost := LinkedLedger.contractFrameHost protocol wasm ctx runChild
-  let step := VM.step wasm frameHost limits
-  let before := frame state state.frame.locals (.call 138 :: rest)
-    (.i32 3 :: .i32 valuesAt :: .i32 3 :: .i32 20300 :: tail)
-  let caller := {before.frame with code := rest, stack := tail}
-  let locals : Array SorobanLean.Wasm.Value := #[.i32 20300, .i32 3, .i32 valuesAt, .i32 3]
-  let entered : VM.State GuestLedger.State := {before with
-    frame := {result := some .i64, locals, code := mapBody}
-    callers := caller :: before.callers}
-  obtain ⟨fn, defined, type, function, noLocals, body, imported, importedAt, signature⟩ :=
-    checked_signatures checked
-  have enter : step before = .next entered := by
-    have call := VM.call_defined_step wasm frameHost limits before rest 138 helperType fn defined function type
-    have enough : ¬ 4 > limits.locals := Nat.not_lt.mpr localRoom
-    simpa [step, entered, before, caller, locals, helperType, ReceiptSubtraction.frame, noLocals, body,
-      SorobanLean.Wasm.Value.type, enough] using call
-  let atImport := frame entered locals [.call 40]
-    [.i64 (Value.fromU32 3), .i64 (Value.fromU32 valuesAt), .i64 (Value.fromU32 20300)]
-  let wire := GuestObjects.reference state.host.objects.size 76
   let entries := actionFields receipt asset position amountWire assetWire positionWire
   let objects := state.host.objects.push (.map entries)
-  let done := frame {entered with «host» := {state.host with objects}} locals [] [.i64 wire]
-  have invoke : step atImport = .next done := by
-    have mapRead := from_action_memory state.host.objects memory valuesAt receipt asset position
-      amountWire assetWire positionWire keys loaded amount hub pos amountRef assetRef positionRef
-    have exported := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checked).1).2
-    have reply : frameHost mapImport
-        #[.i64 (Value.fromU32 20300#32), .i64 (Value.fromU32 valuesAt), .i64 (Value.fromU32 3#32)]
-        (some memory) state.host =
-          ⟨.ok (some (.i64 wire)), some memory, {state.host with objects}⟩ :=
-      map_frame_reply protocol wasm ctx runChild state.host memory valuesAt entries exported mapRead objectRoom
-    have called := VM.call_import_step wasm frameHost limits atImport [] 40 importType mapImport
-      imported importedAt signature
-    have unchanged : {state.inst with memory := some memory} = state.inst := by
-      rw [← visible]
-    simpa [step, atImport, ReceiptSubtraction.frame, done, entered, before, locals, importType,
-      SorobanLean.Wasm.Value.type, wire, objects, visible, reply, unchanged] using called
-  let finished := frame {state with «host» := {state.host with objects}} state.frame.locals rest
-    (.i64 wire :: tail)
-  have leave : step done = .next finished := by
-    have returned := VM.end_function_step wasm frameHost limits done rfl
-    simpa [step, done, finished, entered, before, caller, ReceiptSubtraction.frame, SorobanLean.Wasm.Value.type]
-      using returned
-  have current : before = state := by
-    simp only [before, ReceiptSubtraction.frame, ← code, ← stack]
-  have run := (passes_count_guard wasm frameHost limits entered valuesAt).trans
-    ((packed_map_args wasm frameHost limits entered valuesAt).trans (.next invoke (.next leave .refl)))
-  exact ⟨wire, objects, map_wire_decodes _ _ _ _ _ _ _ objectRoom, current ▸ .next enter run⟩
+  let wire := GuestObjects.reference state.host.objects.size 76
+  have mapRead := from_action_memory state.host.objects memory valuesAt receipt asset position
+    amountWire assetWire positionWire keys loaded amount hub pos amountRef assetRef positionRef
+  have ran := loaded_dense_map_call controller checked ctx runChild limits state memory
+    20300 valuesAt 3 entries rest tail code stack visible mapRead localRoom objectRoom
+  exact ⟨wire, objects, map_wire_decodes _ _ _ _ _ _ _ objectRoom, ran⟩
 
 private def mapCallSite : List Instr :=
   mapOperands ++ [.call 138, .memory (.store .i64 8 3 8)]
@@ -449,5 +483,6 @@ def controllerActionMapKeysChecked (wasm : Module) : Bool :=
 
 end LendingSupply.SupplyActionMap
 
+#audit_soroban_theorem LendingSupply.SupplyActionMap.loaded_dense_map_call
 #audit_soroban_theorem LendingSupply.SupplyActionMap.loaded_action_map_call
 #audit_soroban_theorem LendingSupply.SupplyActionMap.loaded_action_map_at_serializer
