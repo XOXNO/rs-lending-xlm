@@ -31,6 +31,26 @@ def SupplyLedgerProjection.toLedger (snapshot : SupplyLedgerProjection) : GuestL
       (fun st (asset, id, value) => st.putTrustline asset id value)
       (snapshot.accounts.foldl (fun st (id, value) => st.putAccount id value) {}) }
 
+/-- Give keys present in either native snapshot read-write footprint entries.
+    The default is read-only. The storage model applies that footprint to
+    temporary and persistent data. -/
+def observedWriteContext (ctx : GuestLedger.Context) (before after : SupplyLedgerProjection) :
+    GuestLedger.Context :=
+  let dataKeys := (before.storage ++ after.storage).map Prod.fst
+  let accounts := (before.accounts ++ after.accounts).map fun (id, _) => SacClassic.Key.account id
+  let trustlines := (before.trustlines ++ after.trustlines).map fun (asset, id, _) =>
+    SacClassic.Key.trustline asset id
+  let classicKeys := accounts ++ trustlines
+  { ctx with
+    storage := { ctx.storage with
+      footprint := fun slot => some (if dataKeys.contains slot then .readWrite else .readOnly) }
+    classic := ctx.classic.map fun original => { original with
+      footprint := fun key => some (if classicKeys.contains key then .readWrite else .readOnly) } }
+
+def runObservedWrites (registry : LinkedLedger.Registry protocol) (ctx : GuestLedger.Context)
+    (before after : SupplyLedgerProjection) :=
+  LinkedLedger.runExport registry (observedWriteContext ctx before after) 400000 32
+
 def observationsMatch {Key Value : Type} [DecidableEq Value] (keys : List Key)
     (expected actual : Key → Option Value) : Bool :=
   keys.all fun key => decide (actual key = expected key)

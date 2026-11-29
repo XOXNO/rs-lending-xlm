@@ -1,7 +1,9 @@
 def main : List String → IO UInt32 := withRegistry fun linked => do
   let request := supplyRequest sourceOwner 0 [(usdcId, 20), (usdcId, 30)] [(usdcId, 50)]
-  let .ok (first, next) := runSupply linked sourceOwner initial request
-    | throw (IO.userError "duplicate deposit failed")
+  let (first, next) ← match
+      runObservedWrites linked (context sourceOwner) nativeInitial nativeCreated initial request with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"duplicate deposit failed: {repr trap}")
   checkLedger "new account supply" nativeInitial nativeCreated next
   checkEvents "new account supply" nativeCreatedEvents first
   let .u64 id := first.value | throw (IO.userError "expected new account ID")
@@ -24,9 +26,10 @@ def main : List String → IO UInt32 := withRegistry fun linked => do
       ((next.store slot).bind (·.liveUntilLedger) = some userDeadline)
   let some (.int128 .signed cash) := poolField initial "cash" | throw (IO.userError "missing Pool cash")
   check "Pool credited 50" (poolField next "cash" = some (supplyAmount (cash.toInt + 50)))
-  let .ok (topUp, final) := runSupply linked sourceDonor next
-    (supplyRequest sourceDonor id [(usdcId, 7)] [(usdcId, 7)])
-    | throw (IO.userError "third-party top-up failed")
+  let (topUp, final) ← match runObservedWrites linked (context sourceDonor) nativeCreated nativeToppedUp next
+      (supplyRequest sourceDonor id [(usdcId, 7)] [(usdcId, 7)]) with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"third-party top-up failed: {repr trap}")
   checkLedger "third-party top-up" nativeCreated nativeToppedUp final
   checkEvents "third-party top-up" nativeToppedUpEvents topUp
   check "top-up kept account" (topUp.value = .u64 id)

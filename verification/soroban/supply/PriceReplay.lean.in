@@ -11,11 +11,13 @@ def main : List String → IO UInt32 := withRegistry fun linked => do
   let some info := ctx.ledgerInfo | throw (IO.userError "missing fixture ledger time")
   let feedArgs := [RuntimeVal.vector [.symbol "Stellar".toUTF8, .contractAddress freshLegId],
     supplyAmount (60000 * 10^18), .u64 info.timestamp]
-  let .ok (refresh, refreshed) := LinkedLedger.runExport linked ctx 400000 32 initial
-    ⟨"set_price_at", feedArgs, []⟩ | throw (IO.userError "fixture oracle update failed")
+  let (refresh, refreshed) ← match runObservedWrites linked ctx nativeInitial nativeRefreshed initial
+      ⟨"set_price_at", feedArgs, []⟩ with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"fixture oracle update failed: {repr trap}")
   checkLedger "oracle refresh" nativeInitial nativeRefreshed refreshed
   checkEvents "oracle refresh" nativeRefreshedEvents refresh
-  match runSupply linked sourceOwner refreshed request with
+  match runObservedWrites linked (context sourceOwner) nativeRefreshed nativeSupplied refreshed request with
   | .error trap => throw (IO.userError s!"fresh leg failed: {repr trap}")
   | .ok (returned, ledger) =>
     checkLedger "fresh leg" nativeRefreshed nativeSupplied ledger
