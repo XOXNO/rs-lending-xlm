@@ -636,6 +636,24 @@ private def accountDecodeOperands : List Instr :=
 private def accountDecodePrefix : List Instr :=
   withdrawCallerTagPrefix ++ accountDecodeOperands ++ [.call 249]
 
+private def accountResultInBody (body : List Instr) : Option (List Instr) :=
+  match body.drop withdrawExportPrologue.length with
+  | .block none (.block none inner :: _) :: _ => some (inner.drop accountDecodePrefix.length)
+  | _ => none
+
+/-- The continuation immediately after f436 returns from the account-ID decoder. -/
+def withdrawAccountResultContinuation (wasm : Module) : Option (List Instr) :=
+  (bodyAt wasm 436).bind accountResultInBody
+
+private def accountResultPrefix : List Instr :=
+  [.localGet 4, .memory (.load .i64 8 false 3 304),
+    .const (.i64 1), .numeric (.rel .i64 .eq), .brIf 0,
+    .localGet 4, .memory (.load .i64 8 false 3 312), .localSet 1]
+
+def controllerWithdrawAccountResultChecked (wasm : Module) : Bool :=
+  (withdrawAccountResultContinuation wasm).any
+    (LendingSupply.ReceiptSubtraction.checksPrefix accountResultPrefix)
+
 private def withdrawEntryBlocksChecked : List Instr → Bool
   | .block none (.block none inner :: _) :: _ =>
     LendingSupply.ReceiptSubtraction.checksPrefix accountDecodePrefix inner
@@ -703,6 +721,12 @@ private def withdrawDecoderCaller (caller accountId withdrawals receiver : Word)
     locals := (locals.setIfInBounds 4 (.i32 base)).setIfInBounds 5 (.i32 (base + 304))
     labels := [⟨.block, none, [], middle⟩, ⟨.block, none, [], outer⟩] }
 
+private def withdrawDecodedState (start : VM.State σ) (saved : VM.Frame) (base : BitVec 32)
+    (memory : MemoryState) : VM.State σ :=
+  { start with
+    frame := saved
+    inst := { (withdrawStackInstance start.inst base) with memory := some memory } }
+
 set_option maxHeartbeats 1200000 in
 /-- Resolve the released public Withdraw export and follow its actual VM
 prologue until it enters the account-id decoder. The caller word is assumed
@@ -719,6 +743,7 @@ theorem loaded_withdraw_export_enters_account_decoder
     ∃ exportBody decoderBody resume middle outer,
       controller.core.functions[436 - controller.core.imports.size]?.map (·.body) = some exportBody ∧
       accountDecoderBody controller.core = some decoderBody ∧
+      withdrawAccountResultContinuation controller.core = some resume ∧
       let args := withdrawExportArgs caller accountId withdrawals receiver
       let start := withdrawExportStart inst initial caller accountId withdrawals receiver exportBody
       let base := top - 480
@@ -752,7 +777,7 @@ theorem loaded_withdraw_export_enters_account_decoder
       have flags : global.mutable = true ∧ global.init.type = .i32 := by
         simpa [foundGlobal, Bool.and_eq_true] using globalOk
       exact ⟨global, rfl, flags⟩
-  refine ⟨fn.body, decoder.body, resume, middle, outer, ?_, ?_, ?_, ?_⟩
+  refine ⟨fn.body, decoder.body, resume, middle, outer, ?_, ?_, ?_, ?_, ?_⟩
   · change wasm.functions[436 - wasm.imports.size]?.map (·.body) = some fn.body
     rw [found]
     rfl
@@ -760,6 +785,17 @@ theorem loaded_withdraw_export_enters_account_decoder
       else none) = some decoder.body
     rw [ite_eq_left decoderDefined, decoderFound]
     rfl
+  · have selected : bodyAt wasm 436 = some fn.body := by
+      unfold bodyAt definedFunctionAt
+      rw [ite_eq_right (Nat.not_lt.mpr defined), found]
+      rfl
+    change (bodyAt wasm 436).bind accountResultInBody = some resume
+    rw [selected]
+    change accountResultInBody fn.body = _
+    unfold accountResultInBody
+    rw [codeShape, List.drop_left]
+    change some ((accountDecodePrefix ++ resume).drop accountDecodePrefix.length) = _
+    rw [List.drop_left]
   · intro fuel
     have argTypes : (withdrawExportArgs caller accountId withdrawals receiver).map SorobanLean.Wasm.Value.type =
         withdrawExportType.params := by
@@ -842,14 +878,13 @@ def WithdrawAccountDecoded {bytes : ByteArray} (controller : Contract.Loaded byt
     (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance) (initial : σ)
     (top : BitVec 32) (caller accountId withdrawals receiver account : Word) (memory : MemoryState) : Prop :=
     ∃ exportBody resume middle outer flagBytes valueBytes,
+      withdrawAccountResultContinuation controller.core = some resume ∧
       let args := withdrawExportArgs caller accountId withdrawals receiver
       let start := withdrawExportStart inst initial caller accountId withdrawals receiver exportBody
       let base := top - 480
       let ptr := base + 304
       let saved := withdrawDecoderCaller caller accountId withdrawals receiver base resume middle outer
-      let resumed := { start with
-        frame := saved
-        inst := { (withdrawStackInstance inst base) with memory := some {memory with bytes := valueBytes} } }
+      let resumed := withdrawDecodedState start saved base {memory with bytes := valueBytes}
       (∀ fuel, VM.runExportOnInstance controller.core inst guestHost initial "withdraw" args fuel limits =
         let (result, updated) := VM.run controller.core guestHost limits fuel start
         (result, updated.host)) ∧
@@ -882,7 +917,7 @@ private theorem loaded_withdraw_export_decodes_account
             inst := {state.inst with memory := some {memory with bytes := valueBytes}} }) :
     WithdrawAccountDecoded controller guestHost limits inst initial top caller accountId withdrawals receiver
       account memory := by
-  obtain ⟨exportBody, decoderBody, resume, middle, outer, _, bodyFound, fromExport, reachesDecoder⟩ :=
+  obtain ⟨exportBody, decoderBody, resume, middle, outer, _, bodyFound, resumeFound, fromExport, reachesDecoder⟩ :=
     loaded_withdraw_export_enters_account_decoder controller entryChecked guestHost limits inst initial top
       caller accountId withdrawals receiver stackTop callerTag localsRoom
   let base := top - 480
@@ -895,7 +930,7 @@ private theorem loaded_withdraw_export_decodes_account
     rfl visible flagStored valueStored
   have sameCode := Option.some.inj (codeFound.symm.trans bodyFound)
   subst code
-  exact ⟨exportBody, resume, middle, outer, flagBytes, valueBytes, fromExport, flagStored, valueStored,
+  exact ⟨exportBody, resume, middle, outer, flagBytes, valueBytes, resumeFound, fromExport, flagStored, valueStored,
     reachesDecoder.trans decoded⟩
 
 /-- Decode an inline U64 in the released public Withdraw export. -/
@@ -948,6 +983,146 @@ theorem loaded_withdraw_export_decodes_object_account
     state saved outerFrames memory ptr accountId account flagBytes valueBytes decoderChecked objectTag readAt
     memoryAvailable flagStored valueStored
 
+private theorem load_i64_from_bytes (bytes : Memory.LinearMemory) (base offset : BitVec 32) (word : Word)
+    (fits : Memory.effectiveAddress base offset + 8 ≤ bytes.size)
+    (stored : ∀ i, i < 8 → bytes[Memory.effectiveAddress base offset + i]? =
+      some (BitVec.ofNat 8 (word.toNat / 256^i))) :
+    Memory.loadU 64 8 bytes base offset = .ok word := by
+  rw [Memory.loadU, Memory.load, ite_eq_left fits]
+  change Except.ok ((BitVec.ofNat 64 (Memory.assembleLE
+    (Memory.readBytes bytes (Memory.effectiveAddress base offset) 8))).setWidth 64) = _
+  rw [BitVec.setWidth_eq, read_source_slot bytes _ word fits stored]
+
+private theorem load_decoded_account_words (memory : MemoryState) (base : BitVec 32)
+    (account : Word) (flagBytes valueBytes : Memory.LinearMemory)
+    (range : base.toNat + 320 < 2^32)
+    (flagStored : Memory.store memory.bytes (base + 304) 0 8 (0#64) = .ok flagBytes)
+    (valueStored : Memory.store flagBytes (base + 304) 8 8 account = .ok valueBytes) :
+    Memory.loadU 64 8 valueBytes base 304 = .ok 0 ∧
+    Memory.loadU 64 8 valueBytes base 312 = .ok account := by
+  have ptr : (base + 304).toNat = base.toNat + 304 := by
+    rw [BitVec.toNat_add]
+    exact Nat.mod_eq_of_lt (by change base.toNat + 304 < 2^32; omega)
+  have flagAddress : Memory.effectiveAddress (base + 304) 0 = Memory.effectiveAddress base 304 := by
+    unfold Memory.effectiveAddress
+    rw [ptr]
+    rfl
+  have valueAddress : Memory.effectiveAddress (base + 304) 8 = Memory.effectiveAddress base 312 := by
+    unfold Memory.effectiveAddress
+    rw [ptr]
+    rfl
+  have valueFits : Memory.effectiveAddress (base + 304) 8 + 8 ≤ flagBytes.size := by
+    simp only [Memory.store] at valueStored
+    split at valueStored
+    · assumption
+    · contradiction
+  have flagSpec := Memory.store_spec flagStored
+  have valueSpec := Memory.store_spec valueStored
+  dsimp only at flagSpec valueSpec
+  rw [flagAddress] at flagSpec
+  rw [valueAddress] at valueSpec valueFits
+  have idFits : Memory.effectiveAddress base 312 + 8 ≤ valueBytes.size := by rwa [valueSpec.1]
+  have flagFits : Memory.effectiveAddress base 304 + 8 ≤ valueBytes.size := by
+    change base.toNat + 312 + 8 ≤ valueBytes.size at idFits
+    change base.toNat + 304 + 8 ≤ valueBytes.size
+    omega
+  constructor
+  · apply load_i64_from_bytes valueBytes base 304 0 flagFits
+    intro i within
+    rw [valueSpec.2.2 _ (.inl (by
+      change base.toNat + 304 + i < base.toNat + 312
+      omega))]
+    exact flagSpec.2.1 i within
+  · exact load_i64_from_bytes valueBytes base 312 account idFits valueSpec.2.1
+
+private theorem withdraw_account_result_steps
+    (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (memory : MemoryState) (base : BitVec 32) (wire account : Word) (rest : List Instr)
+    (code : state.frame.code = accountResultPrefix ++ rest) (emptyStack : state.frame.stack = [])
+    (baseLocal : state.frame.locals[4]? = some (.i32 base))
+    (wireLocal : state.frame.locals[1]? = some (.i64 wire))
+    (visible : state.inst.memory = some memory)
+    (flagRead : Memory.loadU 64 8 memory.bytes base 304 = .ok 0)
+    (idRead : Memory.loadU 64 8 memory.bytes base 312 = .ok account) :
+    VM.Advances (VM.step wasm guestHost limits) state
+      { state with frame := {state.frame with
+        code := rest, locals := state.frame.locals.setIfInBounds 1 (.i64 account)} } := by
+  let step := VM.step wasm guestHost limits
+  let locals := state.frame.locals
+  let loadId : List Instr := [.memory (.load .i64 8 false 3 312), .localSet 1] ++ rest
+  let afterFlag : List Instr := [.const (.i64 1), .numeric (.rel .i64 .eq), .brIf 0, .localGet 4] ++ loadId
+  let loadFlag := .memory (.load .i64 8 false 3 304) :: afterFlag
+  have first : step (frame state locals (.localGet 4 :: loadFlag)) =
+      .next (frame state locals loadFlag [.i32 base]) := by
+    have read := VM.local_get_step wasm guestHost limits (frame state locals []) loadFlag 4
+    simpa only [step, frame, locals, baseLocal] using read
+  have loadedFlag := LendingSupply.ReceiptSubtraction.step_load_i64 wasm guestHost limits
+    (frame state locals []) memory base 304 0 [] afterFlag visible flagRead
+  have pointer : step (frame state locals (.localGet 4 :: loadId)) =
+      .next (frame state locals loadId [.i32 base]) := by
+    have read := VM.local_get_step wasm guestHost limits (frame state locals []) loadId 4
+    simpa only [step, frame, locals, baseLocal] using read
+  have loadedId := LendingSupply.ReceiptSubtraction.step_load_i64 wasm guestHost limits
+    (frame state locals []) memory base 312 account [] (.localSet 1 :: rest) visible idRead
+  have finish : step (frame state locals (.localSet 1 :: rest) [.i64 account]) =
+      .next (frame state (locals.setIfInBounds 1 (.i64 account)) rest) := by
+    have write := VM.local_write_step wasm guestHost limits
+      (frame state locals [] [.i64 account]) rest 1 false
+    simpa [step, frame, locals, wireLocal, SorobanLean.Wasm.Value.type] using write
+  have trace : VM.Advances step (frame state locals (accountResultPrefix ++ rest))
+      (frame state (locals.setIfInBounds 1 (.i64 account)) rest) :=
+    .next first (.next loadedFlag (.next rfl (.next rfl (.next rfl
+      (.next pointer (.next loadedId (.next finish .refl)))))))
+  have original : frame state locals (accountResultPrefix ++ rest) = state := by
+    simp only [frame, locals, ← code, ← emptyStack]
+  rw [original] at trace
+  exact (by simpa only [frame, locals, ← emptyStack] using trace)
+
+set_option maxHeartbeats 1200000 in
+/-- Continue either successful f249 decoder proof through f436's actual
+    status check and account load. The export puts the exact decoded ID in
+    local 1 and reaches the next validation instructions. -/
+theorem loaded_withdraw_export_accepts_decoded_account
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (checked : controllerWithdrawAccountResultChecked controller.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
+    (inst : VM.Instance) (initial : σ) (top : BitVec 32)
+    (caller accountId withdrawals receiver account : Word) (memory : MemoryState)
+    (range : (top - 480).toNat + 320 < 2^32)
+    (decoded : WithdrawAccountDecoded controller guestHost limits inst initial top
+      caller accountId withdrawals receiver account memory) :
+    ∃ exportBody resume middle outer rest flagBytes valueBytes,
+      withdrawAccountResultContinuation controller.core = some resume ∧
+      resume = accountResultPrefix ++ rest ∧
+      let args := withdrawExportArgs caller accountId withdrawals receiver
+      let start := withdrawExportStart inst initial caller accountId withdrawals receiver exportBody
+      let base := top - 480
+      let ptr := base + 304
+      let saved := withdrawDecoderCaller caller accountId withdrawals receiver base resume middle outer
+      let resumed := withdrawDecodedState start saved base {memory with bytes := valueBytes}
+      (∀ fuel, VM.runExportOnInstance controller.core inst guestHost initial "withdraw" args fuel limits =
+        let (result, updated) := VM.run controller.core guestHost limits fuel start
+        (result, updated.host)) ∧
+      Memory.store memory.bytes ptr 0 8 (0#64) = .ok flagBytes ∧
+      Memory.store flagBytes ptr 8 8 account = .ok valueBytes ∧
+      VM.Advances (VM.step controller.core guestHost limits) start
+        { resumed with frame := {saved with code := rest, locals := saved.locals.setIfInBounds 1 (.i64 account)} } := by
+  obtain ⟨exportBody, resume, middle, outer, flagBytes, valueBytes, located, fromExport, flagged, savedId, reaches⟩ :=
+    decoded
+  have accepted : LendingSupply.ReceiptSubtraction.checksPrefix accountResultPrefix resume = true := by
+    simpa [controllerWithdrawAccountResultChecked, located] using checked
+  obtain ⟨rest, shape⟩ := LendingSupply.ReceiptSubtraction.checked_has_prefix accepted
+  let base := top - 480
+  let start := withdrawExportStart inst initial caller accountId withdrawals receiver exportBody
+  let saved := withdrawDecoderCaller caller accountId withdrawals receiver base resume middle outer
+  let current : MemoryState := {memory with bytes := valueBytes}
+  let resumed := withdrawDecodedState start saved base current
+  obtain ⟨flagRead, idRead⟩ := load_decoded_account_words memory base account flagBytes valueBytes range flagged savedId
+  have taken := withdraw_account_result_steps controller.core guestHost limits resumed current base accountId account
+    rest shape rfl rfl rfl rfl flagRead idRead
+  exact ⟨exportBody, resume, middle, outer, rest, flagBytes, valueBytes, located, shape, fromExport,
+    flagged, savedId, reaches.trans taken⟩
+
 end LendingWithdraw
 
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_copies_scratch
@@ -959,6 +1134,7 @@ end LendingWithdraw
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_enters_account_decoder
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_decodes_inline_account
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_decodes_object_account
+#audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_accepts_decoded_account
 
 open SorobanLean.Wasm in
 def LendingWithdraw.checkPoolRequestFiles (controllerPath poolPath : System.FilePath) : IO Unit := do
@@ -972,6 +1148,7 @@ def LendingWithdraw.checkPoolRequestFiles (controllerPath poolPath : System.File
   let .ok controller := Contract.load controllerBytes 28 | throw (IO.userError "invalid Controller Wasm")
   let .ok pool := Contract.load poolBytes 28 | throw (IO.userError "invalid Pool Wasm")
   unless LendingWithdraw.controllerWithdrawEntryChecked controller.core &&
+      LendingWithdraw.controllerWithdrawAccountResultChecked controller.core &&
       LendingVerification.AccountIdDecoder.objectChecked controller.core &&
       LendingWithdraw.controllerWithdrawCallChecked controller.core &&
       LendingWithdraw.controllerWithdrawScratchCopyChecked controller.core &&

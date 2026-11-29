@@ -8,7 +8,7 @@ entries use explicit source-account invocation trees.
 
 ## Run against v2.1.0
 
-To check all four lending operations in one run, use the
+To check the full lending replay suite in one run, use the
 [release checker](../README.md#run-the-release-checks).
 
 Put `controller.wasm`, `pool.wasm`, `position_nft.wasm`, and
@@ -108,6 +108,10 @@ account ID above the inline U64 range.
   malformed caller tag yields `WasmVm::InvalidAction` with the entire input
   ledger preserved at 13 or more modeled Wasm steps. The following admission
   and authorization checks remain open.
+- The malformed-spoke theorem follows the released entry and either U64
+  decoder into the real spoke-tag guard. It proves the same whole-ledger
+  rollback, returning `WasmVm::InvalidAction` when the trace fits the
+  modeled fuel and an out-of-fuel trap otherwise.
 - [`SupplyLoopExit.lean`](SupplyLoopExit.lean) proves that the Controller's
   exhausted-iterator branch leaves the deposit loop and copies the exact
   accumulated vector from local 12 to the dispatch operand in local 3.

@@ -294,30 +294,45 @@ fn supply_compiled_contracts_with_atomic_rejections() {
         assert!(committed_events(&rejection, cursor).0.is_empty());
     }
 
-    let before = ledger(&env);
-    let cursor = event_cursor(&env);
-    let invalid_caller: xdr::SorobanAuthorizedInvocation = (&MockAuthInvoke {
-        contract: &controller,
-        fn_name: "supply",
-        args: (
-            0u32,
-            id,
-            HARNESS_SPOKE,
-            Vec::<(HubAssetKey, i128)>::new(&env),
-        )
-            .into_val(&env),
-        sub_invokes: &[],
-    })
-        .into();
-    assert_eq!(
-        invoke_source_account(&env, &donor, invalid_caller),
-        Err(soroban_sdk::Error::from_type_and_code(
-            xdr::ScErrorType::WasmVm,
-            xdr::ScErrorCode::InvalidAction,
-        )),
-    );
-    assert_eq!(ledger(&env), before);
-    assert!(committed_events(&env, cursor).0.is_empty());
+    let payments = Vec::<(HubAssetKey, i128)>::new(&env);
+    let donor_address = address(&env, &donor);
+    for (label, args) in [
+        (
+            "caller tag",
+            (0u32, id, HARNESS_SPOKE, payments.clone()).into_val(&env),
+        ),
+        (
+            "spoke tag with inline ID",
+            (donor_address.clone(), id, 0u64, payments.clone()).into_val(&env),
+        ),
+        (
+            "spoke tag with object ID",
+            (donor_address, (1u64 << 56) + 123, 0u64, payments).into_val(&env),
+        ),
+    ] {
+        let before = ledger(&env);
+        let cursor = event_cursor(&env);
+        let invocation: xdr::SorobanAuthorizedInvocation = (&MockAuthInvoke {
+            contract: &controller,
+            fn_name: "supply",
+            args,
+            sub_invokes: &[],
+        })
+            .into();
+        assert_eq!(
+            invoke_source_account(&env, &donor, invocation),
+            Err(soroban_sdk::Error::from_type_and_code(
+                xdr::ScErrorType::WasmVm,
+                xdr::ScErrorCode::InvalidAction,
+            )),
+            "{label}"
+        );
+        assert_eq!(ledger(&env), before, "{label} changed the ledger");
+        assert!(
+            committed_events(&env, cursor).0.is_empty(),
+            "{label} committed events"
+        );
+    }
 
     // New account creation and the first transfer happen before this unfunded second leg.
     let before = ledger(&env);

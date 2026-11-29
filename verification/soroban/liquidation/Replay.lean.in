@@ -1,0 +1,36 @@
+private def liquidator : SacClassic.AccountId :=
+  0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c
+
+private def liquidationRequest (mode : RuntimeVal) (grantPayment : Bool) : GuestLedger.Request :=
+  let amount := supplyAmount 10_000_000
+  let args := [.address liquidator, .u64 1, .vector [.vector [hubAsset alternateId, amount]], mode]
+  let payment := Auth.Tree.node
+    ⟨alternateId, "transfer", [.address liquidator, .contractAddress poolId, amount]⟩ []
+  let grants := if grantPayment then [payment] else []
+  { functionName := "liquidate", args, grants := [.node ⟨controllerId, "liquidate", args⟩ grants] }
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let transfer := RuntimeVal.vector [.symbol "Transfer".toUTF8]
+  let credit := RuntimeVal.vector [.symbol "Credit".toUTF8, .u64 0]
+  for (label, mode, after, events, receiver) in [
+    ("underlying collateral transfer", transfer, nativeTransfer, nativeTransferEvents, 0),
+    ("new collateral share receiver", credit, nativeCredit, nativeCreditEvents, 2)
+  ] do
+    let request := liquidationRequest mode true
+    let runner := runObservedWrites linked (context liquidator) nativeInitial after
+    let (invocation, final) ← match runner initial request with
+      | .ok returned => pure returned
+      | .error trap => throw (IO.userError s!"{label} failed: {repr trap}")
+    check s!"{label} returned the wrong receiver" (invocation.value = .u64 receiver)
+    checkLedger label nativeInitial after final
+    checkEvents label events invocation
+
+  -- The successful Credit snapshot exposes the writable rows for the provisional
+  -- account. They must also be writable before the payment is denied.
+  let run := runObservedWrites linked (context liquidator) nativeInitial nativeCredit
+  let (outcome, final) := Transaction.step run initial (liquidationRequest credit false)
+  let .error trap := outcome | throw (IO.userError "liquidation unexpectedly authorized payment")
+  check "liquidation authorization returned the wrong trap" (trap = .hostError 9 6)
+  checkLedger "liquidation authorization rollback" nativeCredit nativeRejected final
+  check "native rollback committed an event" nativeRejectedEvents.isEmpty
+  IO.println "Lean liquidation replay passed: underlying transfer, share credit, and payment denial rollback."

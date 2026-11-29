@@ -263,13 +263,20 @@ def evidence_inventory(releases):
 def report_endpoint_requirements(tag):
     """List release obligations until their reviewed Lean types can be audited."""
     recorded = json.loads((HERE / "inventory.json").read_text())
-    for contract in CONTRACTS:
-        for operation in LENDING_OPERATIONS:
-            require(operation in recorded["release_function_signatures"][contract],
-                    f"unknown release export {contract}.{operation}")
-            for outcome in ("success", "rejection"):
-                print(f"{tag} {contract}.{operation} {outcome}: whole-endpoint proof required",
-                      file=sys.stderr)
+    targets = [(contract, operation, "") for contract in CONTRACTS for operation in LENDING_OPERATIONS]
+    targets.extend([
+        ("controller", "liquidate", "Transfer"),
+        ("controller", "liquidate", "Credit"),
+        ("pool", "withdraw", "liquidation"),
+        ("pool", "seize_positions", ""),
+    ])
+    for contract, operation, mode in targets:
+        export = f"{contract}.{operation}"
+        require(operation in recorded["release_function_signatures"][contract],
+                f"unknown release export {export}")
+        operation_label = f"{export} [{mode}]" if mode else export
+        for outcome in ("success", "rejection"):
+            print(f"{tag} {operation_label} {outcome}: whole-endpoint proof required", file=sys.stderr)
     return 3
 
 

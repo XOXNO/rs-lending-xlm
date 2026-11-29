@@ -58,7 +58,10 @@ two active block labels and the original arguments.
 The inline and object-backed U64 proofs reuse the
 [shared account decoder](../shared/AccountIdDecoder.lean). Both write the
 success status and exact account ID before resuming the Withdraw frame with
-unchanged Host state. Validation and entry serialization remain open.
+unchanged Host state. The checked continuation loads both scratch words,
+passes the success guard, and sets the account-ID local to the decoded
+value. Withdrawal vector and recipient validation and entry serialization
+remain open.
 
 The Controller's `withdraw` export passes the normal-withdrawal flag to
 its batch helper. The argument builder's checked operand instructions

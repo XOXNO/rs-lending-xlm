@@ -23,7 +23,10 @@ lean_lib LendingPoolPayout where
   roots := #[`PoolPayoutAmount, `PoolPayout]
 
 lean_lib LendingRepay where
-  roots := #[`PoolRepayRefund, `PoolRepayLoopPayout]
+  roots := #[`ControllerRepayEntry, `PoolRepayRefund, `PoolRepayLoopPayout]
+
+lean_lib LendingLiquidation where
+  roots := #[`LiquidationEntry]
 
 lean_lib LendingConfig where
   roots := #[`SpokeStorage, `SpokeMap]

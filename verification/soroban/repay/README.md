@@ -9,10 +9,26 @@ through the native Stellar Asset Contract.
   spoke usage by the same amount. The Pool credits accounting cash and
   receives the same number of tokens.
 - An overpayment clears the market debt and refunds the excess to the payer.
-  It preserves the other debt, the collateral, and Position NFT ownership.
+  An exact payoff then clears the remaining debt. Both preserve collateral
+  and Position NFT ownership.
+- A bulk repayment folds two payments for one market into the authorized
+  transfer total while repaying a second market in the same invocation.
+  The native test checks the debt-share burn, Pool market totals and cash,
+  spoke usage, and token balances for both markets.
+- Empty, zero, negative, overflowing, and wrong-market payments return their
+  exact errors and preserve the ledger, TTLs, and committed events.
 - A rejected two-market repayment runs the first token transfer before the
   host denies the second for missing authorization. The rejected invocation
   preserves ledger entries and TTLs and commits no events.
+
+## Released Controller entry
+
+`ControllerRepayEntry.lean` follows the public export through the shared
+account decoder. It checks inline and object-backed U64 IDs and the exact
+scratch result in the resumed Controller frame. The proof assumes an
+Address-tagged caller and sufficient scratch space. The checked entry
+traps on a malformed caller tag before invoking the decoder. Payment vector
+validation, authorization, and subsequent accounting remain open.
 
 ## Released Pool refund proofs
 

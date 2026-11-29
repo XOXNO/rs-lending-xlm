@@ -137,7 +137,7 @@ for name, ident in ids.items():
     print(f"def {name}Id : Auth.ContractId := {ident}")
 print(f"def usdcId : Auth.ContractId := {asset_ids[9]}")
 print(f"def alternateId : Auth.ContractId := {asset_ids[10]}")
-if "mock_oracle" in ids:
+if "mock_oracle" in ids and 11 in asset_ids:
     print(f"def freshLegId : Auth.ContractId := {asset_ids[11]}")
 
 print_projection("nativeInitial", initial_entries)

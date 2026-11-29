@@ -23,7 +23,7 @@ if [[ ${1:-} == --foundation-git ]]; then
     shift
 fi
 if "$release_gate" && [[ $scope != all ]]; then
-    printf '%s\n' '--release-gate requires all four lending operations' >&2
+    printf '%s\n' '--release-gate requires the full replay suite' >&2
     exit 2
 fi
 if [[ $# -lt 1 || $# -gt 3 || (${3:-v2.1.0} != v2.1.0) ]] ||
@@ -76,12 +76,13 @@ cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding
 targets=(SorobanLean LendingSupply)
 if [[ $scope == all ]]; then
     cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,PoolWithdrawPayout.lean,ResultGuard.lean,PoolCheck.lean} "$proof_workspace/"
+    cp "$verification/liquidation/LiquidationEntry.lean" "$proof_workspace/"
     cp "$verification/borrow"/{BorrowAuthorization.lean,PoolBorrowOwner.lean} \
         "$verification/shared"/{PoolPayoutAmount.lean,PoolPayout.lean} \
-        "$verification/repay"/{PoolRepayRefund.lean,PoolRepayLoopPayout.lean,PoolRepayCheck.lean} \
+        "$verification/repay"/{ControllerRepayEntry.lean,ControllerRepayEntryCheck.lean,PoolRepayRefund.lean,PoolRepayLoopPayout.lean,PoolRepayCheck.lean} \
         "$verification/config"/{LiquidationCurve.lean,SpokeAssetRisk.lean,SpokeStorage.lean,SpokeMap.lean,SpokeCheck.lean,SpokeInit.lean,SpokeCap.lean,PoolRateSlope.lean} \
         "$proof_workspace/"
-    targets+=(LendingWithdraw LendingRepay LendingConfig)
+    targets+=(LendingWithdraw LendingRepay LendingLiquidation LendingConfig)
 fi
 cd "$proof_workspace"
 lakeproof=(elan run "$(cat lean-toolchain)" lake -K "sorobanLeanGit=$foundation_git")
@@ -147,8 +148,10 @@ if [[ $scope == all ]]; then
     export LENDING_WITHDRAW_SNAPSHOT_DIR="$scratch"
     export LENDING_BORROW_SNAPSHOTS="$scratch"
     export LENDING_REPAY_SNAPSHOT_DIR="$scratch"
+    export LENDING_LIQUIDATION_SNAPSHOT_DIR="$scratch"
     cargo test --locked -p test-harness \
-        --test withdraw_linked_wasm --test borrow_linked_wasm --test repay_linked_wasm -- --ignored
+        --test withdraw_linked_wasm --test borrow_linked_wasm --test repay_linked_wasm \
+        --test liquidation_linked_wasm -- --ignored
 
     generate_replay "$scratch/WithdrawClose.lean" "$scratch/basic-created.json" \
         "$verification/withdraw/Replay.lean.in" --after nativeWithdraw "$scratch/withdraw-full-close.json"
@@ -158,7 +161,13 @@ if [[ $scope == all ]]; then
     generate_replay "$scratch/Borrow.lean" "$scratch/borrow-before.json" \
         "$verification/borrow/BorrowReplay.lean.in" mock_oracle --after nativeBorrowed "$scratch/borrow-at-cap.json"
     generate_replay "$scratch/Repay.lean" "$scratch/repay-initial.json" "$verification/repay/Replay.lean.in" \
-        --after nativePartial "$scratch/repay-partial.json" --after nativeRefunded "$scratch/repay-refunded.json"
+        --after nativePartial "$scratch/repay-partial.json" --after nativeRefunded "$scratch/repay-refunded.json" \
+        --after nativeExact "$scratch/repay-exact.json" --after nativeBulk "$scratch/repay-bulk.json"
+    generate_replay "$scratch/Liquidation.lean" "$scratch/liquidation-initial.json" \
+        "$verification/liquidation/Replay.lean.in" mock_oracle \
+        --after nativeTransfer "$scratch/liquidation-transfer.json" \
+        --after nativeCredit "$scratch/liquidation-credit.json" \
+        --after nativeRejected "$scratch/liquidation-authorization-rejected.json"
 fi
 
 cd "$proof_workspace"
@@ -186,6 +195,10 @@ if [[ $scope == all ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         PoolRepayCheck.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        ControllerRepayEntryCheck.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        LiquidationEntry.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         LiquidationCurve.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         SpokeAssetRisk.lean "$artifacts/controller.wasm"
@@ -201,6 +214,8 @@ if [[ $scope == all ]]; then
     "${lakeproof[@]}" env lean --run "$scratch/WithdrawRisk.lean" risk "${common[@]}" "$artifacts/mock_oracle.wasm"
     "${lakeproof[@]}" env lean --run "$scratch/Borrow.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"
     "${lakeproof[@]}" env lean --run "$scratch/Repay.lean" "${common[@]}"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        "$scratch/Liquidation.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"
 fi
 
 if "$release_gate"; then

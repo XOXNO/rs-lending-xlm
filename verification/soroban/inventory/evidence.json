@@ -212,7 +212,7 @@
     "property": "assertions_and_authorization",
     "scope": "fixture_replay",
     "release_scope": ["v2.1.0"],
-    "claim": "Rejection scenarios include a malformed caller tag, a nonexistent object-backed account ID, a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events. The cap fixture observes the discarded Pool market update before rollback.",
+    "claim": "Rejection scenarios include malformed caller and spoke tags, a nonexistent object-backed account ID, a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events. The cap fixture observes the discarded Pool market update before rollback.",
     "boundary": "The configured source-account invocation trees and ledger states for the named Protocol 28 fixtures.",
     "references": [
       {
@@ -288,7 +288,7 @@
     "property": "abi_entry",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The released Supply and Withdraw entries use the same decoder for inline and object-backed account IDs. It stores the exact u64 and success status, then resumes each original export frame with unchanged Host state.",
+    "claim": "The released Supply and Withdraw entries use the same decoder for inline and object-backed account IDs. It stores the exact u64 and success status, then resumes each original export frame with unchanged Host state. Withdraw reads the result, passes the success guard, and puts the same ID into its local.",
     "boundary": "The caller has the Address tag and scratch memory is writable. For the object representation, the invocation-local U64 lookup must succeed. Later checks and accounting remain open.",
     "references": [
       {
@@ -301,7 +301,22 @@
       },
       {
         "path": "verification/soroban/withdraw/PoolRequest.lean",
-        "symbols": ["loaded_withdraw_export_decodes_inline_account", "loaded_withdraw_export_decodes_object_account"]
+        "symbols": ["loaded_withdraw_export_decodes_inline_account", "loaded_withdraw_export_decodes_object_account", "loaded_withdraw_export_accepts_decoded_account"]
+      }
+    ]
+  },
+  {
+    "id": "controller-supply-invalid-spoke-wire",
+    "exports": ["controller.supply"],
+    "property": "assertions_and_rollback",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "After either admitted account-ID encoding, the linked supply export rejects a malformed spoke tag with WasmVm InvalidAction when the trace fits the modeled fuel, or outOfFuel otherwise. Both outcomes preserve the input ledger.",
+    "boundary": "The caller word has an Address tag, account decoding succeeds, and linked preparation, resolution, ABI and scratch checks pass. The proof covers ABI validation before pause, authorization, and spoke membership.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyExport.lean",
+        "symbols": ["loaded_supply_rejects_malformed_spoke", "linked_supply_rejects_malformed_spoke"]
       }
     ]
   },
@@ -450,12 +465,12 @@
     "property": "authorization",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The checked Controller helper invokes caller authorization and rejects a mismatched source account under the stated frame and authorization premises.",
-    "boundary": "The released helper and its modeled source-account authorization state. The earlier execution from the Controller export and the Pool owner's authorization are separate.",
+    "claim": "The checked Borrow call site passes the caller to the linked authorization helper. It reaches the flash-loan check on success and terminates with the exact mismatch trap on denial.",
+    "boundary": "The reached call site has a decoded source-account address, room for the helper local, and no signed authorization context. The public-entry prefix and flash-loan check remain open.",
     "references": [
       {
         "path": "verification/soroban/borrow/BorrowAuthorization.lean",
-        "symbols": ["controllerBorrowCallerAuthorization", "controllerBorrowRejectsWrongSource"]
+        "symbols": ["controllerBorrowCallerAuthorization", "controllerBorrowRejectsWrongSource", "controllerBorrowLinkedCallerAuthorization", "controllerBorrowLinkedRejectsWrongSource"]
       }
     ]
   },
@@ -539,6 +554,21 @@
     ]
   },
   {
+    "id": "controller-repay-public-entry",
+    "exports": ["controller.repay"],
+    "property": "abi_entry",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released Controller repay entry checks the caller tag and decodes an inline or valid object-backed U64 account ID. An invalid caller tag traps before the account decoder with the same Host state.",
+    "boundary": "The proof starts at the instantiated public export with admitted ABI, initial stack global, and sufficient scratch space. It ends at the decoder return or the VM trap. Outer rollback and later checks remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/repay/ControllerRepayEntry.lean",
+        "symbols": ["loaded_controller_repay_enters_decoder", "loaded_controller_repay_decodes_account"]
+      }
+    ]
+  },
+  {
     "id": "pool-repay-refund-operands",
     "exports": ["pool.repay"],
     "property": "token_execution",
@@ -604,7 +634,7 @@
   },
   {
     "id": "lending-enforcing-native-replays",
-    "exports": ["controller.supply", "controller.withdraw", "controller.borrow", "controller.repay", "pool.supply", "pool.withdraw", "pool.borrow", "pool.repay"],
+    "exports": ["controller.supply", "controller.withdraw", "controller.borrow", "controller.repay", "controller.liquidate", "pool.supply", "pool.withdraw", "pool.borrow", "pool.repay", "pool.seize_positions"],
     "property": "authorization_and_committed_effects",
     "scope": "fixture_replay",
     "release_scope": ["v2.1.0"],
@@ -652,12 +682,42 @@
     ]
   },
   {
+    "id": "controller-liquidation-public-entry",
+    "exports": ["controller.liquidate"],
+    "property": "abi_entry",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released liquidate export stores the original seizure-mode word, enters the actual shared decoder, and resumes the Controller frame with the exact account ID and success flag in both U64 forms.",
+    "boundary": "Requires valid caller and account wire representations, room for the declared locals, and scratch bounds. Mode admission, authorization and accounting remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/liquidation/LiquidationEntry.lean",
+        "symbols": ["loaded_liquidation_enters_account_decoder", "loaded_liquidation_decodes_inline_account", "loaded_liquidation_decodes_object_account"]
+      }
+    ]
+  },
+  {
+    "id": "liquidation-linked-fixtures",
+    "exports": ["controller.liquidate", "pool.withdraw", "pool.seize_positions", "pool.repay"],
+    "property": "accounting_token_execution_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "The same starting ledger supports Transfer and Credit(0), with exact return values, token and share movements, fees, spoke usage, Position NFT state, and committed events. Payment denial after a provisional mint rolls back without committing an event.",
+    "boundary": "Concrete Protocol 28 ledgers, source-account trees, issued Stellar Asset Contracts and a Wasm oracle fixture. Existing receivers, other rejection branches and general production correspondence remain open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/liquidation_linked_wasm.rs",
+        "symbols": ["liquidate_compiled_transfer_credit_and_auth_rollback"]
+      }
+    ]
+  },
+  {
     "id": "repay-linked-fixtures",
     "exports": ["controller.repay", "pool.repay"],
     "property": "accounting_and_rejection",
     "scope": "fixture_replay",
     "release_scope": ["v2.1.0"],
-    "claim": "Native and modeled replays compare partial third-party repayment, excess refund, and rollback after a late authorization rejection.",
+    "claim": "Native and modeled replays compare partial third-party repayment, exact payoff, excess refund, and a bulk batch with duplicate aggregation. Empty, zero, negative, overflowing, wrong-market, and late authorization failures return their exact errors and roll back.",
     "boundary": "Concrete Protocol 28 ledgers and source-account trees with independently checked enforcing replay.",
     "references": [
       {

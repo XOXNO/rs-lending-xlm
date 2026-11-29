@@ -1,12 +1,14 @@
 # Borrow proof and replay
 
 The release check reads Controller v2.1.0 at Protocol 28. It locates the
-`borrow` export, its caller authorization helper, and the Soroban
-`a/0` import. The Lean theorem connects the helper's Wasm steps to the
-source-account authorization model. It covers both the authorization update
-on success and a trap with the original host state when the caller lacks
-source authorization. The theorem starts at the helper frame, where the
-caller account is already represented by an object handle.
+`borrow` export, its caller authorization call site, and the Soroban
+`a/0` import. Lean follows the checked call site from the original caller
+parameter local into the helper and linked source-account authorization.
+On success it reaches the subsequent flash-loan check with the updated
+authorization tracker. A wrong source account traps before that check,
+preserving the host state and Wasm instance. This segment assumes unsigned
+source-account authorization and starts after the preceding guard returns,
+with the caller account already represented by an object handle.
 
 The Pool release check locates the `borrow` export, its owner check, and
 the exact continuation after that call. Given a decoded `Owner` key and
@@ -48,7 +50,7 @@ supply guard. Its premises include a synchronized Pool cache, valid market
 accounting, asset decimals at most 18, and representable RAY scaling.
 
 The replay covers these fixture inputs. Full symbolic coverage still needs
-to connect the exported wrapper to the helper and establish the contract's
-ownership, spoke, Pool, token, risk, and rollback steps for all admitted
-states. Production correspondence for enforcing, metered host execution
-is a separate open obligation.
+to connect export entry and argument decoding to this call site and establish
+the contract's ownership, spoke, Pool, token, risk, and rollback steps for
+all admitted states. Production correspondence for enforcing, metered host
+execution is a separate open obligation.

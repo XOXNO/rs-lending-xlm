@@ -8,7 +8,7 @@ use soroban_sdk::{
     token, xdr, Address, Env, IntoVal, TryIntoVal, Vec,
 };
 use test_harness::{
-    env_from_ledger_snapshot, hub_asset,
+    env_from_ledger_snapshot, errors, hub_asset,
     wasm::linked_wasm::{
         account, address, capture_outcome, committed_events, event_cursor, invoke_source_account,
         ledger, pool_state, replace_executable, seed_trustline,
@@ -80,7 +80,7 @@ fn repay_compiled_contracts_refund_third_party_and_rollback_late_denial() {
         &owner,
         &0,
         &HARNESS_SPOKE,
-        &Vec::from_array(setup, [(hub_asset(usdc), 10_000 * UNIT)]),
+        &Vec::from_array(setup, [(hub_asset(usdc.clone()), 10_000 * UNIT)]),
     );
     controller.borrow(
         &owner,
@@ -115,6 +115,7 @@ fn repay_compiled_contracts_refund_third_party_and_rollback_late_denial() {
     let nft = rebind(&fixture.position_nft);
     let owner = address(&env, &owner_id);
     let payer = address(&env, &payer_id);
+    let usdc_market = hub_asset(rebind(&usdc));
     let eth = rebind(&eth);
     let wbtc = rebind(&wbtc);
     let eth_market = hub_asset(eth.clone());
@@ -124,6 +125,48 @@ fn repay_compiled_contracts_refund_third_party_and_rollback_late_denial() {
         env.to_ledger_snapshot()
             .write_file(directory.join("repay-initial.json"))
             .unwrap();
+    }
+
+    let initial_snapshot = env.to_ledger_snapshot();
+    for (label, payments, expected) in [
+        ("empty", vec![], errors::INVALID_PAYMENTS),
+        (
+            "zero",
+            vec![(eth_market.clone(), 0)],
+            errors::AMOUNT_MUST_BE_POSITIVE,
+        ),
+        (
+            "negative",
+            vec![(eth_market.clone(), -1)],
+            errors::AMOUNT_MUST_BE_POSITIVE,
+        ),
+        (
+            "overflow",
+            vec![(eth_market.clone(), i128::MAX), (eth_market.clone(), 1)],
+            errors::MATH_OVERFLOW,
+        ),
+        (
+            "wrong market",
+            vec![(usdc_market, 1)],
+            errors::DEBT_POSITION_NOT_FOUND,
+        ),
+    ] {
+        let before = ledger(&env);
+        let cursor = event_cursor(&env);
+        assert_eq!(
+            repay(&env, &controller, &pool, &payer_id, id, &payments, &[]),
+            Err(soroban_sdk::Error::from_contract_error(expected)),
+            "{label}"
+        );
+        assert_eq!(
+            ledger(&env),
+            before,
+            "{label} changed ledger entries or TTLs"
+        );
+        assert!(
+            committed_events(&env, cursor).0.is_empty(),
+            "{label} committed events"
+        );
     }
 
     // An authorized first leg precedes a second leg whose token invocation is absent
@@ -246,5 +289,98 @@ fn repay_compiled_contracts_refund_third_party_and_rollback_late_denial() {
             capture_outcome(&env, directory, stage, cursor);
         }
         assert_repaid(expected_net);
+    }
+
+    let cursor = event_cursor(&env);
+    assert_eq!(
+        repay(
+            &env,
+            &controller,
+            &pool,
+            &payer_id,
+            id,
+            &[(wbtc_market.clone(), WBTC_BORROW)],
+            &[(&wbtc, WBTC_BORROW)]
+        ),
+        Ok(xdr::ScVal::Void)
+    );
+    if let Some(directory) = &snapshot_dir {
+        capture_outcome(&env, directory, "repay-exact", cursor);
+    }
+    assert!(client.get_account_positions(&id).1.is_empty());
+    assert_eq!(wbtc_token.balance(&payer), wbtc_payer_before - WBTC_BORROW);
+    assert_eq!(wbtc_token.balance(&pool), wbtc_pool_before + WBTC_BORROW);
+    assert_eq!(nft.owner_of(&id.try_into().unwrap()), owner);
+
+    let bulk = env_from_ledger_snapshot(initial_snapshot);
+    let rebind =
+        |value: &Address| -> Address { xdr::ScAddress::from(value).try_into_val(&bulk).unwrap() };
+    let (controller, pool, eth, wbtc) = (
+        rebind(&controller),
+        rebind(&pool),
+        rebind(&eth),
+        rebind(&wbtc),
+    );
+    let payer = address(&bulk, &payer_id);
+    let client = ControllerClient::new(&bulk, &controller);
+    let eth_market = hub_asset(eth.clone());
+    let wbtc_market = hub_asset(wbtc.clone());
+    let legs = [
+        (&eth, &eth_market, PARTIAL_ETH),
+        (&wbtc, &wbtc_market, WBTC_BORROW),
+    ];
+    let before = legs.map(|(asset, market, _)| {
+        let token = token::Client::new(&bulk, asset);
+        (
+            pool_state(&bulk, &pool, market),
+            client.get_spoke_usage(&HARNESS_SPOKE, market),
+            token.balance(&payer),
+            token.balance(&pool),
+        )
+    });
+    let (collateral, original_debt) = client.get_account_positions(&id);
+    let cursor = event_cursor(&bulk);
+    assert_eq!(
+        repay(
+            &bulk,
+            &controller,
+            &pool,
+            &payer_id,
+            id,
+            &[
+                (eth_market.clone(), PARTIAL_ETH / 2),
+                (wbtc_market.clone(), WBTC_BORROW),
+                (eth_market.clone(), PARTIAL_ETH / 2)
+            ],
+            &[(&eth, PARTIAL_ETH), (&wbtc, WBTC_BORROW)]
+        ),
+        Ok(xdr::ScVal::Void)
+    );
+    if let Some(directory) = &snapshot_dir {
+        capture_outcome(&bulk, directory, "repay-bulk", cursor);
+    }
+    let (supply, debt) = client.get_account_positions(&id);
+    assert_eq!(supply, collateral);
+    for ((asset, market, paid), (pool_before, usage_before, payer_before, token_before)) in
+        legs.into_iter().zip(before)
+    {
+        let token = token::Client::new(&bulk, asset);
+        let pool_after = pool_state(&bulk, &pool, market);
+        let usage = client.get_spoke_usage(&HARNESS_SPOKE, market);
+        let burn = paid * (RAY / UNIT);
+        let expected_shares = original_debt.get(market.clone()).unwrap().scaled_amount - burn;
+        assert_eq!(
+            debt.get(market.clone())
+                .map(|position| position.scaled_amount),
+            (expected_shares > 0).then_some(expected_shares)
+        );
+        assert_eq!(pool_after.borrowed, pool_before.borrowed - burn);
+        assert_eq!(pool_after.cash, pool_before.cash + paid);
+        assert_eq!(
+            usage.borrowed_scaled_ray,
+            usage_before.borrowed_scaled_ray - burn
+        );
+        assert_eq!(token.balance(&payer), payer_before - paid);
+        assert_eq!(token.balance(&pool), token_before + paid);
     }
 }

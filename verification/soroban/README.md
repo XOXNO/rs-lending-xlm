@@ -8,8 +8,8 @@ linked Wasm, Host, storage, and authorization semantics.
 
 ## Run the release checks
 
-From the lending root, run the native and Lean replays for all four
-operations against the same `v2.1.0` artifacts.
+From the lending root, run the native and Lean replays for the full endpoint
+suite against the same `v2.1.0` artifacts.
 
 ```sh
 verification/soroban/run.sh --published /path/to/release-wasm v2.1.0
@@ -46,15 +46,15 @@ ledger on failure. The runner audits this shared theorem before the replays.
    Record relevant specifications, required callees, and proof obligations
    for each export. Track release Wasm, Rust extraction, linked replays, and
    production correspondence separately.
-2. Develop supply, withdraw, borrow, and repay in parallel. Reuse the linked
-   frame dispatcher, authorization, storage, and call-effect lemmas. For
+2. Develop supply, withdraw, borrow, repay, and liquidation in parallel.
+   Reuse the linked frame dispatcher, authorization, storage, and call-effect lemmas. For
    each operation, connect the export to the linked child execution,
    accounting, and committed effects. Check exact errors and rollback after
    an earlier transfer or state change.
 3. Prove that configuration setters enforce the rate and risk assumptions,
    and that initialization and the covered operations establish and
-   preserve the ledger invariants. Extend those proofs through net
-   settlement, liquidation, and the remaining exports.
+   preserve the ledger invariants. Extend those proofs through both
+   liquidation paths, net settlement, and the remaining exports.
 4. Bind the proofs to enforcing Host execution. Address authorization tree
    admission, ledger footprints and TTL, budget exhaustion, and publication
    at the outer transaction boundary.
@@ -68,10 +68,32 @@ proof or replay evidence and the boundary of each claim.
 
 | Operation | Checked linked Wasm segment |
 | --- | --- |
-| [Supply](supply/README.md) | Public entry through both U64 account ID encodings, exact malformed-caller rejection and outer rollback, receipt encoding, action-to-entry vector creation, and handoff of the exhausted accumulator to linked Pool dispatch. |
-| [Withdraw](withdraw/README.md) | Public entry through both U64 account ID encodings, request construction through linked Pool return or trap, the mutation-vector length error, and an exact linked Stellar Asset payout from the positive Pool arm. The full-close replay checks the owner payout. |
-| [Borrow](borrow/README.md) | Controller caller authorization and Pool owner lookup, presence check, and authorization through the Borrow continuation. Extracted accounting proves the post-borrow utilization bound. |
-| [Repay](repay/README.md) | The reached Pool repay loop enters the shared payout helper and resumes the actual continuation after the exact debit, trustline credit, and transfer event. |
+| [Supply](supply/README.md) | Public entry through both U64 account ID encodings, exact malformed caller and spoke-tag rejection with outer rollback, receipt encoding, action-to-entry vector creation, and handoff of the exhausted accumulator to linked Pool dispatch. |
+| [Withdraw](withdraw/README.md) | Public entry through consumption of both U64 account ID encodings, request construction through linked Pool return or trap, the mutation-vector length error, and an exact linked Stellar Asset payout from the positive Pool arm. The full-close replay checks the owner payout. |
+| [Borrow](borrow/README.md) | Linked Controller caller authorization through entry to its flash-loan check, and Pool owner lookup, presence check, and authorization through the Borrow continuation. Extracted accounting proves the post-borrow utilization bound. |
+| [Repay](repay/README.md) | The public Controller export decodes both U64 account ID forms. The reached Pool repay loop enters the shared payout helper and resumes the actual continuation after the exact debit, trustline credit, and transfer event. |
+| [Liquidate](liquidation/README.md) | The public export preserves the mode word through account ID decoding. Enforcing native and Lean replays cover underlying transfer, new share credit, and late payment denial. |
+
+## Liquidation and repayment obligations
+
+The Controller liquidation proof must cover both `SeizeMode` values with
+the linked Pool and token calls. `Transfer` pays net underlying collateral
+through the Pool liquidation withdrawal and returns zero. `Credit(id)`
+moves net supply shares through Pool `seize_positions` and returns the
+receiver ID. Prove credit to an authorized existing Normal-mode account
+on the same spoke and to a new account created by `Credit(0)`. The two
+modes share debt repayment, measured-receipt sizing, price and health
+checks, fee bounds, and dust and bad-debt handling. Both need exact
+rejection and outer rollback proofs.
+
+Repayment coverage includes a third-party payer, duplicate market
+aggregation in a bulk batch, partial repayment, exact payoff, and
+overpayment with a refund. Rejection obligations include empty, zero
+or negative payments, aggregate overflow, a market without active
+debt, and a later leg or refund that fails after the payer has funded
+an earlier leg. Preserve the available exits after freeze or delisting.
+
+## Configuration and accounting
 
 The [liquidation curve checks](config/LiquidationCurve.lean) cover the decoded
 target health factor interval `(1, 10]`, the positive max-bonus health factor
@@ -132,8 +154,8 @@ verification/soroban/run.sh --release-gate --published /path/to/release-wasm v2.
 ```
 
 After the checks pass, strict mode lists the outstanding whole-endpoint
-success and rejection obligations for the four Controller and four Pool
-exports and exits with status 3. All 16 are open. Turning this gate green
+success and rejection obligations for the Controller and Pool exports,
+including both liquidation modes, and exits with status 3. All 24 are open. Turning this gate green
 requires kernel-checked theorems bound to the exact Wasm and reviewed endpoint
 statements, alongside these replay results.
 
