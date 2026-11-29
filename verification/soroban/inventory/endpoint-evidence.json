@@ -99,6 +99,108 @@
           "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
         }
       ]
+    },
+    {
+      "contract": "controller",
+      "export": "supply",
+      "branch": "controller_paused",
+      "branch_sha256": "2e930d05fd522ffb1b72d394eb7943b4167317d4969b31161ea2e8a4c0251870",
+      "specification": {
+        "path": "verification/soroban/controller-endpoints/SupplyPausedSpec.lean",
+        "sha256": "539c0cd629fe21586c2c2d14fb0a5606d563fdd1f7b426b05ae64c8eed2a3b63",
+        "declaration": "LendingController.SupplyPausedSpec.controller_paused"
+      },
+      "proof": {
+        "path": "verification/soroban/controller-endpoints/SupplyPausedProof.lean",
+        "sha256": "018707c0bb519c486f4c99ac0dd66f0da67e931531312de1320d6110f1a41210",
+        "declaration": "LendingController.SupplyPausedProof.controller_paused"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/supply/ReceiptSubtraction.lean",
+          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+        },
+        {
+          "path": "verification/soroban/shared/AccountIdDecoder.lean",
+          "sha256": "64fab6c69b3b65d1a366081fa4f3227029c86ca1ce383221aa4b3f95795e8805"
+        },
+        {
+          "path": "verification/soroban/supply/BalanceRequest.lean",
+          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+        },
+        {
+          "path": "verification/soroban/supply/ContractError.lean",
+          "sha256": "8e011c9a8089f2ab86be033db875542ca2ddc2067392318203e33f320ecc6b93"
+        },
+        {
+          "path": "verification/soroban/supply/SupplyExport.lean",
+          "sha256": "aed49cf9d6633ef7974082df2a0ab2d265046032b60f0076cf9bea33feb01399"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyPause.lean",
+          "sha256": "6557838df6cd413750b3237e9f7a82dbd5f8e11f4b1b5e52f9ab0b930f2b0625"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseStorage.lean",
+          "sha256": "f5d42a207aa1a31231d168ebf1e4cf2a6f2b7a798358e37e99ba27433bb5a434"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseReader.lean",
+          "sha256": "305a4ccaff4dd2cabedaf72dbcc2148ba62648087d19fae8b52d654add78b191"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
+          "sha256": "22c9758a14f83933f6bc7dadc6e6177632a0f34c2e5821529ffb77eb10899e42"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
+          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
+          "sha256": "fead1f0f61a5b2cc3b2d68bae0fe1eb5da8ae3c5ec11728003b0c33c04eb5519"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyPaused.lean",
+          "sha256": "04426f6b3a506e36475323688eee69fc30a265b3b88976392905f7870eaa4236"
+        }
+      ],
+      "artifact_check": {
+        "path": "verification/soroban/controller-endpoints/SupplyPausedCheck.lean",
+        "sha256": "7badee02da1e53790f9bbe5f1881238895496756bb6ebad3807d4a733d122fec"
+      },
+      "native_replay": {
+        "path": "verification/soroban/controller-endpoints/run-supply-paused-native.sh",
+        "sha256": "b59d5ffce35fd118cd83d5857e8b59570ee102487be83379a5f05bfe8a870ba4",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/supply_linked_wasm.rs",
+            "sha256": "e1179f33c1e1f4bb15be112ed0ca91fd3b23b5279261dfd912b58ed78c6e80b3"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "tests/test-harness/src/test_env.rs",
+          "sha256": "04e4f5ffbe36ec29d4027a6d79a9b0f6d80d9abf523ac18dfbbb226d66c4e87f"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm/enforcing.rs",
+          "sha256": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad"
+        }
+      ]
     }
   ]
 }

@@ -68,6 +68,7 @@ proof_workspace="$scratch/lean"
 mkdir "$proof_workspace"
 cp "$verification/controller-endpoints"/{SupplyPause.lean,SupplyPauseCheck.lean,PauseStorage.lean,PauseStorageCheck.lean} \
     "$verification/controller-endpoints"/{PauseReader.lean,PauseReaderCheck.lean,PauseKeyVector.lean} \
+    "$verification/controller-endpoints"/{PauseSymbol.lean,PauseKeyBuilder.lean,SupplyPaused.lean,SupplyPausedCheck.lean} \
     "$proof_workspace/"
 cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding.lean,ReceiptEncodingCheck.lean} \
     "$here"/{BalanceRequest.lean,TransferRequest.lean,SacSupply.lean,SupplyReceiptProof.lean,SupplyReceiptComposition.lean,PoolSupplyDispatch.lean} \
@@ -88,6 +89,7 @@ if [[ $scope == all ]]; then
         "$verification/config"/{LiquidationCurve.lean,SpokeAssetRisk.lean,SpokeStorage.lean,SpokeMap.lean,SpokeCheck.lean,SpokeInit.lean,SpokeCap.lean,PoolRateSlope.lean} \
         "$proof_workspace/"
     cp "$verification/pool-endpoints"/{MarketTtl.lean,ReservesHost.lean,MarketTtlLinked.lean,ReservesResult.lean} \
+        "$verification/pool-endpoints"/{ReservesRead.lean,ReservesUnpack.lean,ReservesMarshal.lean,ReservesTypedUnpack.lean,CheckReservesDecode.lean} \
         "$proof_workspace/"
     targets+=(LendingWithdraw LendingRepay LendingLiquidation LendingStrategy LendingConfig LendingPoolEndpoints)
 fi
@@ -239,6 +241,7 @@ if [[ $# -eq 3 ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyPauseCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run PauseStorageCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run PauseReaderCheck.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyPausedCheck.lean "$artifacts/controller.wasm"
 fi
 "${lakeproof[@]}" env lean --run "$scratch/Basic.lean" "${common[@]}"
 "${lakeproof[@]}" env lean --run "$scratch/Price.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"
@@ -291,8 +294,7 @@ if [[ $scope == all ]]; then
         "$verification/pool-endpoints/ReservesMissing.lean" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$verification/pool-endpoints/ReservesKeyVector.lean" "$artifacts/pool.wasm"
-    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
-        "$verification/pool-endpoints/ReservesRead.lean" "$artifacts/pool.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run CheckReservesDecode.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run "$scratch/PoolReserves.lean" "${common[@]}"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$verification/position-nft/TotalSupplyReturn.lean" "$artifacts/position_nft.wasm"
@@ -305,6 +307,8 @@ if [[ $scope == all ]]; then
         "$verification/price-aggregator/OwnerRenewal.lean" "$artifacts/price_aggregator.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run "$scratch/PriceAggregator.lean" "${common[@]}"
     "$verification/price-aggregator/run-deployment.sh" "$foundation" "$artifacts"
+    "$verification/price-aggregator/run-resolution.sh" "$foundation" "$artifacts"
+    "${lakeproof[@]}" env lean -DwarningAsError=true "$verification/shared/ResolvedWasmChild.lean"
 fi
 
 if "$release_gate"; then

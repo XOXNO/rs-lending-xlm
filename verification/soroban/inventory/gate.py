@@ -2,6 +2,7 @@
 """Audit whole-endpoint evidence for the pinned v2.1.0 Wasm."""
 
 import argparse
+from dataclasses import dataclass
 from functools import lru_cache
 import json
 from pathlib import Path
@@ -31,6 +32,15 @@ ARTIFACT_DECLARATIONS = {
 LEAN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 BRANCH_ID = re.compile(r"[a-z][a-z0-9_]*")
 DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
+@dataclass(frozen=True)
+class EndpointEvidence:
+    proof: tuple[Path, str]
+    specification: tuple[Path, str]
+    lean_support: list[Path]
+    artifact_check: tuple[Path, Path] | None
+    native_replay: Path
 
 
 def unique_object(pairs):
@@ -159,11 +169,13 @@ def pinned_checks(artifacts, workspace, lake, entries):
             require(compiled[module] == source, f"conflicting Lean modules named {module}")
         else:
             target = output / f"{module}.olean"
-            require(not target.exists(), f"proof module would replace an existing module: {module}")
             staged = workspace / source.name
             if source != staged:
-                require(not staged.exists(), f"proof source would replace an existing source: {module}")
-                shutil.copyfile(source, staged)
+                if staged.exists():
+                    require(staged.read_bytes() == source.read_bytes(),
+                            f"existing staged source differs from reviewed module: {module}")
+                else:
+                    shutil.copyfile(source, staged)
             subprocess.run([*lake, "env", "lean", "-DwarningAsError=true", "-o", target, staged],
                            cwd=workspace, check=True)
             compiled[module] = source
@@ -172,16 +184,21 @@ def pinned_checks(artifacts, workspace, lake, entries):
     compile_module(write_artifact_module(workspace, artifacts))
     checks = []
     replays = set()
+    artifact_checks = set()
     pins = " ".join(ARTIFACT_DECLARATIONS.values())
-    for proof_path, proof_name, spec_path, spec_name, replay, support in entries:
-        for source in support:
+    for entry in entries:
+        proof_path, proof_name = entry.proof
+        spec_path, spec_name = entry.specification
+        for source in entry.lean_support:
             compile_module(source)
         compile_module(spec_path)
         compile_module(proof_path)
         checks.append(f"#audit_soroban_theorem {proof_name}")
         checks.append(f"#audit_lending_endpoint {proof_name} from {proof_path.stem} "
                       f"against {spec_name} from {spec_path.stem} for {pins}")
-        replays.add(replay)
+        if entry.artifact_check is not None:
+            artifact_checks.add(entry.artifact_check)
+        replays.add(entry.native_replay)
     script = workspace / "AuditPinnedEndpoints.lean"
     with script.open("w") as handle:
         for module in compiled:
@@ -198,6 +215,9 @@ def pinned_checks(artifacts, workspace, lake, entries):
         handle.write('    | throw (IO.userError "the pinned artifacts do not form a valid linked registry")\n')
     subprocess.run([*lake, "env", "lean", "-DwarningAsError=true", "--run", script, artifacts],
                    cwd=workspace, check=True)
+    for source, artifact in sorted(artifact_checks):
+        subprocess.run([*lake, "env", "lean", "-DwarningAsError=true", "--run", source, artifacts / artifact],
+                       cwd=workspace, check=True)
     for replay in sorted(replays):
         subprocess.run(["bash", replay, artifacts], cwd=ROOT, check=True)
 
@@ -245,9 +265,12 @@ def gate(artifacts, revision, workspace, lake):
         support = [reviewed_file(source, ".lean") for source in row.get("lean_support", [])]
         require(proof_path not in support and spec_path not in support,
                 f"{'.'.join(key)}: the proof and specification cannot be support modules")
+        checker = row.get("artifact_check")
+        artifact_check = (reviewed_file(checker, ".lean"), Path(f"{key[0]}.wasm")) if checker else None
         covered.add(key)
         declarations.update((proof_name, spec_name))
-        entries.append((proof_path, proof_name, spec_path, spec_name, replay, support))
+        entries.append(EndpointEvidence((proof_path, proof_name), (spec_path, spec_name), support,
+                                        artifact_check, replay))
 
     if entries:
         require(workspace is not None and lake, "whole-endpoint audit requires the pinned Lean workspace")

@@ -35,9 +35,14 @@
           {
             "path": "contracts/controller/src/lib.rs",
             "line": 92
+          },
+          {
+            "path": "stellar-contract-utils-0.8.0/src/pausable/storage.rs",
+            "line": 110,
+            "crate": "stellar-contract-utils"
           }
         ],
-        "description": "After successful ABI decoding, reject at the Stellar Pausable entry guard with contract error 1000 when the Controller is paused."
+        "description": "After successful public preparation, resolution, linking, instantiation and ABI checks, supply with an admitted address, inline or valid object-backed U64 account ID, U32 spoke and vector arguments raises contract error 1000 when the instance Paused slot contains canonical true and the trace fits the modeled VM budget. The pause check precedes caller authorization and payment validation. The invocation consumes no authorization and preserves prior events and classic state. The enclosing transaction rolls back the complete ledger."
       },
       {
         "id": "caller_authorization",

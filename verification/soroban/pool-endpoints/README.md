@@ -42,7 +42,26 @@ restoration, and the final VM return while retaining the ledger effects.
 The additional checked segments cover allocation of the exact encoded market
 key from two guest-memory words, the typed read of a present market row, and
 the missing-market error from an admitted absent slot. The public replay
-covers both branches for seeded fixtures. A whole-endpoint theorem still needs
-to derive the encoded key and admission from public arguments, link the typed
-cash value to the return frame, and connect the execution to the public
-transaction.
+covers both branches for seeded fixtures. The typed unpack proof links the
+seven-field map and the cash wire after guest-memory marshalling.
+`ReservesAmountDecode.lean` starts from a runtime-decoded signed i128 and
+executes the loaded amount helper through its return. The inline and boxed
+representations write the exact two limbs and zero success status, preserve
+Host state, and resume the caller. Other tags write the exact value-error
+wire and status one. A rejected signed-object reference propagates the Host
+error from the high-limb import before any memory writes. The market-state
+reader’s checked cash window loads the wire, calls the decoder, and moves
+the two resulting limbs into its original cash registers.
+
+The public prefix allocates its scratch frame, stores the argument unchanged,
+and calls the wrapper. The composed proof reaches the decoder instruction
+with the original argument, the exact output pointer, and the public
+continuation. The decoder prologue reserves 16 bytes and initializes both
+unpack destinations to Void. A non-map tag returns status one before any
+Host call and restores the Wasm stack pointer and caller frame. The linked
+guest frame then returns from the wrapper and takes the public
+`unreachable` trap with its Host state intact. The proof starts after
+public frame creation, with explicit guest stack and memory bounds.
+Whole-endpoint verification still needs to connect the guest frame to the
+public transaction and cover typed map handling and subsequent market
+operations.

@@ -22,13 +22,14 @@ it reads through `l/1`, checks the tag, and returns that Boolean to the
 saved caller. The storage proofs cover canonical values from snapshot
 projection and previous modeled writes.
 
-`PauseKeyVector.lean` checks that the initialized memory at address 22,016
-contains the six bytes of `Paused`. The actual vector helper turns the
-canonical inline symbol written to scratch into the instance key. The
-public result still requires `PausedReaderTrace`. Its remaining handoff
-is the Wasm symbol builder between the initialized bytes and the vector
-helper. The resource bounds and non-Boolean storage rejection also need
-proofs.
+The symbol and key-builder proofs connect the initialized `Paused` bytes to
+the exact singleton instance key and restore their scratch frames.
+`SupplyPaused.lean` composes those steps through the public `supply` entry.
+For an admitted request and a canonical true pause slot, the compiled
+trace returns contract error 1000 before consuming authorization or
+changing prior events. With sufficient modeled fuel, the public
+transaction rolls back the entire ledger. Malformed storage and other
+resource outcomes remain separate branches.
 
 The enforcing native Host and linked Lean replay the exact paused release
 Wasm with an empty payment batch and a source account different from the

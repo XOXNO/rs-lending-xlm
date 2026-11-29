@@ -80,7 +80,10 @@ as its first argument and must fail if any required fixture is skipped or
 differs from its expected result, state, authorization or events. List shared
 proof and replay inputs with their paths and SHA-256 in the evidence entry's
 `inputs` array. Declare additional Lean modules with their paths and SHA-256 in
-`lean_support` in import order. A reviewed branch can pass before review of its contract's
+`lean_support` in import order. If the theorem assumes a bytecode shape
+predicate or other executable artifact check, record the reviewed Lean
+checker and its hash in `artifact_check`. The gate runs it against the
+contract's release Wasm before replay. A reviewed branch can pass before review of its contract's
 complete inventory. The outstanding export review still blocks the release.
 
 The gate compiles the registered Lean sources from scratch in the pinned
