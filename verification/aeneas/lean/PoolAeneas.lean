@@ -44,6 +44,7 @@ import PoolAeneas.Proofs.StrategyOrigination
 import PoolAeneas.Proofs.StrategyVertical
 import PoolAeneas.Proofs.FlashPositionFunding
 import PoolAeneas.Proofs.FlashPositionComposition
+import PoolAeneas.Proofs.StrategyVertical
 import PoolAeneas.Proofs.NetSettlementReconciliation
 import PoolAeneas.Proofs.StrategyUserFlows
 import PoolAeneas.Proofs.Summaries
