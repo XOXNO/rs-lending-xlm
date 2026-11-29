@@ -49,7 +49,7 @@ lean_lib LendingConfig where
 lean_lib LendingPoolEndpoints where
   roots := #[`MarketTtl, `ReservesHost, `MarketTtlLinked, `ReservesResult,
     `ReservesRead, `ReservesUnpack, `ReservesMarshal, `ReservesTypedUnpack, `PoolU64Result,
-    `PoolSupplyShares, `PoolSupplyCash, `PoolSupplyTypedRefinement, `PoolSupplyCeiling, `PoolHalfUpArithmetic, `PoolHalfUpValuation,
+    `PoolSupplyShares, `PoolSupplyCash, `PoolSupplyPartialSeams, `PoolSupplyCeiling, `PoolHalfUpArithmetic, `PoolHalfUpValuation,
     `PoolHalfUpExecution, `PoolHalfUpHost, `PoolMarketCommit, `PoolFlashMinimum]
 
 /-- Generated only by `run.sh --draft-all`; imports every statically clean draft module. -/

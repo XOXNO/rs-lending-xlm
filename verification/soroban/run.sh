@@ -118,7 +118,7 @@ if [[ $scope == all ]]; then
     cp "$verification/pool-endpoints"/{MarketTtl.lean,ReservesHost.lean,MarketTtlLinked.lean,ReservesResult.lean} \
         "$verification/pool-endpoints"/{ReservesRead.lean,ReservesUnpack.lean,ReservesMarshal.lean,ReservesTypedUnpack.lean,CheckReservesDecode.lean} \
         "$verification/pool-endpoints"/{PoolU64Result.lean,PoolU64ResultCheck.lean} \
-        "$verification/pool-endpoints"/{PoolSupplyShares.lean,PoolSupplyCash.lean,PoolSupplyTypedRefinement.lean,PoolSupplyAccountingCheck.lean,PoolSupplyCeiling.lean,PoolSupplyCeilingCheck.lean} \
+        "$verification/pool-endpoints"/{PoolSupplyShares.lean,PoolSupplyCash.lean,PoolSupplyPartialSeams.lean,PoolSupplyAccountingCheck.lean,PoolSupplyCeiling.lean,PoolSupplyCeilingCheck.lean} \
         "$proof_workspace/"
     cp "$verification/pool-endpoints"/{PoolHalfUpArithmetic.lean,PoolHalfUpExecution.lean,PoolHalfUpHost.lean,PoolHalfUpValuation.lean,PoolHalfUpValuationCheck.lean,PoolHalfUpReplay.lean} \
         "$verification/pool-endpoints"/{PoolMarketCommit.lean,PoolMarketCommitCheck.lean,PoolFlashMinimum.lean,PoolFlashMinimumCheck.lean} "$proof_workspace/"

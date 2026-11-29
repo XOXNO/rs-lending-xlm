@@ -2,11 +2,14 @@ import PoolAeneas.Proofs.Legs
 import SupplyRefinement
 
 /-!
-The first source-to-artifact vertical slice for `ops::supply::apply`.
+The extracted source summary and the value interface used by partial backend
+seams for `ops::supply::apply`.
 
 `supply_apply_spec` remains the semantic source of truth.  This module gives
-that theorem a typed, reviewable result and states the exact interface which
-the linked Pool Wasm evidence must satisfy.  Controller authorization, token
+that theorem a typed, reviewable result.  The linked Pool Wasm facts currently
+cover independent internal continuations only; they do not constitute a
+whole-function execution and earn zero refinement or endpoint credit.
+Controller authorization, token
 receipt measurement, ABI handoff, durable storage, events, and transaction
 rollback are intentionally not smuggled into this Pool-local theorem; they
 are enumerated as mandatory boundary obligations below.
@@ -104,25 +107,27 @@ theorem supply_apply_refines_typed_summary
     onlySupplyAndCashChanged
     entryCeilingAccepted }⟩
 
-/-- Agreement between the extracted source result and artifact-backed,
-domain-typed accounting evidence. -/
-structure SupplyApplyCoreRefinement {env entry before result minted committed}
+/-- Equation-level agreement between the source result and independently
+witnessed partial backend seams.  This is deliberately not named or usable as
+function-refinement evidence. -/
+structure SupplyApplyPartialBackendAgreement {env entry before result minted committed}
     (summary : SupplyApplySummary env entry before result minted committed)
-    (wasm : WasmSupplyAccountingEvidence summary.shareView summary.cashView) : Prop where
+    (seams : PartialAccountingSeams summary.shareView summary.cashView) : Prop where
   sourceShares : ExactShareDelta summary.shareView
   sourceCash : ExactCashDelta summary.cashView
-  wasmShares : ExactShareDelta summary.shareView
-  wasmCash : ExactCashDelta summary.cashView
+  partialShareSeam : ExactShareDelta summary.shareView
+  partialCashSeam : ExactCashDelta summary.cashView
 
-/-- Compose source semantics with exact linked-Wasm evidence for the same
-domain values.  The evidence cannot be discharged by an unrelated execution:
-its indices are definitionally the source summary's share and cash views. -/
-theorem compose_supply_apply_core_refinement {env entry before result minted committed}
+/-- Compare source equations with the two partial backend seams at the same
+domain values.  The seams remain independent; this theorem proves no common
+VM execution, Host effects, return projection, resource bound, or rollback. -/
+theorem source_summary_agrees_with_partial_backend_seams
+    {env entry before result minted committed}
     (summary : SupplyApplySummary env entry before result minted committed)
-    (wasm : WasmSupplyAccountingEvidence summary.shareView summary.cashView) :
-    SupplyApplyCoreRefinement summary wasm :=
+    (seams : PartialAccountingSeams summary.shareView summary.cashView) :
+    SupplyApplyPartialBackendAgreement summary seams :=
   ⟨summary.exactShareDelta, summary.exactCashDelta,
-    wasm.shareEvidence.exact, wasm.cashEvidence.exact⟩
+    seams.shareSeam.exact, seams.cashSeam.exact⟩
 
 /-- Controller-to-Pool obligations not discharged by the Pool-local slice. -/
 inductive ControllerBoundaryObligation where
@@ -145,50 +150,10 @@ def remainingControllerBoundaryObligations : List ControllerBoundaryObligation :
 theorem remaining_controller_boundary_obligation_count :
     remainingControllerBoundaryObligations.length = 6 := rfl
 
-/-- Propositions which a complete Controller-to-Pool supply proof must bind
-to its concrete authorization tree, Host calls, writes, events, and errors. -/
-structure ControllerBoundaryClaims where
-  payerAndSourceAuthorization : Prop
-  measuredTokenReceipt : Prop
-  poolArgumentAndResultCodec : Prop
-  accountAndMarketStorage : Prop
-  eventPayloadAndOrder : Prop
-  rollbackOnEveryLateFailure : Prop
-
-/-- Fail-closed discharge: every boundary claim requires a proof field. -/
-structure ControllerBoundaryEvidence (claims : ControllerBoundaryClaims) : Prop where
-  payerAndSourceAuthorization : claims.payerAndSourceAuthorization
-  measuredTokenReceipt : claims.measuredTokenReceipt
-  poolArgumentAndResultCodec : claims.poolArgumentAndResultCodec
-  accountAndMarketStorage : claims.accountAndMarketStorage
-  eventPayloadAndOrder : claims.eventPayloadAndOrder
-  rollbackOnEveryLateFailure : claims.rollbackOnEveryLateFailure
-
-/-- Pool-Wasm obligations beyond the already composed share/cash writers.
-These are separate so the accounting adapter cannot be mistaken for the
-entire Wasm endpoint. -/
-structure PoolWasmCompletionClaims where
-  entryCeilingAdmission : Prop
-  mutationReturnCodec : Prop
-  snapshotCommitAndReturn : Prop
-  firstErrorAndRollback : Prop
-
-/-- Fail-closed discharge for the remaining Pool-Wasm endpoint surface. -/
-structure PoolWasmCompletionEvidence (claims : PoolWasmCompletionClaims) : Prop where
-  entryCeilingAdmission : claims.entryCeilingAdmission
-  mutationReturnCodec : claims.mutationReturnCodec
-  snapshotCommitAndReturn : claims.snapshotCommitAndReturn
-  firstErrorAndRollback : claims.firstErrorAndRollback
-
-/-- A full Controller-to-Pool claim is unavailable until all six boundary
-proofs are supplied in addition to the Pool source/Wasm refinement. -/
-structure FullControllerSupplyRefinement {env entry before result minted committed}
-    (summary : SupplyApplySummary env entry before result minted committed)
-    (wasm : WasmSupplyAccountingEvidence summary.shareView summary.cashView)
-    (poolClaims : PoolWasmCompletionClaims)
-    (claims : ControllerBoundaryClaims) : Prop where
-  poolCore : SupplyApplyCoreRefinement summary wasm
-  poolWasmCompletion : PoolWasmCompletionEvidence poolClaims
-  controllerBoundary : ControllerBoundaryEvidence claims
+/-!
+No caller-selected `Prop` bundle represents completion.  Future credit must be
+earned by a direct `WasmFunction.RefinesWithoutResource` theorem for an exact
+defined function and a direct linked `EndpointSpec.Satisfies` theorem.
+-/
 
 end PoolAeneas.Proofs.SupplyWasmRefinement

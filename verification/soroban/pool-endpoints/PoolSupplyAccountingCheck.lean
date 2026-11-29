@@ -1,4 +1,4 @@
-import PoolSupplyTypedRefinement
+import PoolSupplyPartialSeams
 
 open SorobanLean.Host SorobanLean.Wasm
 
@@ -15,4 +15,4 @@ def main (args : List String) : IO Unit := do
       LendingVerification.PoolSupplyCash.helpersChecked pool.core &&
       LendingVerification.PoolSupplyCash.cashSiteChecked pool.core do
     throw (IO.userError "Pool Supply accounting instructions differ from checked release")
-  IO.println "Checked both Pool Supply share writes, the receipt and cash call sites, and the cash helper."
+  IO.println "Checked partial Pool Supply share/cash backend seams (zero refinement and endpoint credit)."

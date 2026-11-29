@@ -1,7 +1,7 @@
 /-!
-Domain-level interfaces used to join the extracted Pool proof to the linked
-Wasm proof.  This file deliberately contains no Wasm program counters,
-function indices, local numbers, or linear-memory offsets.
+Domain-level value equations shared by the extracted Pool proof and partial
+linked-Wasm backend seams.  These records do not assert that the seams belong
+to one execution and earn zero function-refinement or endpoint credit.
 -/
 
 namespace LendingVerification.SupplyRefinement
@@ -31,18 +31,26 @@ def ExactShareDelta (delta : SupplyShareDelta) : Prop :=
 def ExactCashDelta (delta : SupplyCashDelta) : Prop :=
   delta.cashAfter = delta.cashBefore + delta.receipt
 
-/-- Artifact-backed share evidence, stated only in protocol values. -/
-structure WasmShareEvidence (delta : SupplyShareDelta) : Prop where
+/-- One partial backend seam for the two share writes. -/
+structure PartialShareSeam (delta : SupplyShareDelta) : Prop where
   exact : ExactShareDelta delta
 
-/-- Artifact-backed cash evidence, stated only in protocol values. -/
-structure WasmCashEvidence (delta : SupplyCashDelta) : Prop where
+/-- One independent partial backend seam for the cash write. -/
+structure PartialCashSeam (delta : SupplyCashDelta) : Prop where
   exact : ExactCashDelta delta
 
-/-- The linked Wasm accounting evidence needed by the source refinement. -/
-structure WasmSupplyAccountingEvidence
+/-- A pair of independently witnessed backend seams.  This is not a Wasm
+function execution, a `RefinesWithoutResource` proof, or linked endpoint
+evidence. -/
+structure PartialAccountingSeams
     (shares : SupplyShareDelta) (cash : SupplyCashDelta) : Prop where
-  shareEvidence : WasmShareEvidence shares
-  cashEvidence : WasmCashEvidence cash
+  shareSeam : PartialShareSeam shares
+  cashSeam : PartialCashSeam cash
+
+def refinementCredit : Nat := 0
+def endpointCredit : Nat := 0
+
+theorem partial_seams_have_zero_credit :
+    refinementCredit = 0 ∧ endpointCredit = 0 := ⟨rfl, rfl⟩
 
 end LendingVerification.SupplyRefinement

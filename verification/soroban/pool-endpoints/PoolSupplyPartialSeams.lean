@@ -3,14 +3,15 @@ import PoolSupplyCash
 import SupplyRefinement
 
 /-!
-Typed adapters for the exact linked-Wasm Pool Supply evidence.
+Typed adapters for partial linked-Wasm Pool Supply backend seams.
 
-The raw VM witnesses remain inside `PinnedSupplyShareRun` and
-`PinnedSupplyCashRun`.  Public refinement theorems expose only protocol
-values and the shared accounting evidence consumed by the Aeneas proof.
+The raw VM witnesses remain inside the seam premises.  The share and cash
+facts begin at different internal continuations and do not prove one common
+function execution.  Every declaration in this module earns zero function-
+refinement and zero endpoint credit.
 -/
 
-namespace LendingVerification.PoolSupplyTypedRefinement
+namespace LendingVerification.PoolSupplyPartialSeams
 
 open SorobanLean.Host
 open SorobanLean.Wasm hiding Value
@@ -18,9 +19,9 @@ open LendingSupply
 open LendingVerification.SupplyRefinement
 
 private abbrev Word := PoolSupplyShares.Word
-/-- An exact released-Pool share execution, existentially hiding all VM
-layout details from the public refinement theorem. -/
-def PinnedSupplyShareRun {bytes : ByteArray} (artifact : Contract.Loaded bytes 28)
+/-- Premises for one exact released-Pool share seam, existentially hiding
+layout details from the public seam theorem. -/
+def ShareSeamPremises {bytes : ByteArray} (artifact : Contract.Loaded bytes 28)
     (delta : SupplyShareDelta) : Prop :=
   ∃ (_ctx : GuestLedger.Context) (_nested : LinkedLedger.Nested)
     (limits : VM.LimitsConfig) (state : VM.State GuestLedger.State)
@@ -47,7 +48,7 @@ def PinnedSupplyShareRun {bytes : ByteArray} (artifact : Contract.Loaded bytes 2
       suppliedAfter := ((totalHigh ++ totalLow) + (mintedHigh ++ mintedLow)).toInt }
 
 /-- An exact released-Pool cash execution, likewise hiding its VM layout. -/
-def PinnedSupplyCashRun {bytes : ByteArray} (artifact : Contract.Loaded bytes 28)
+def CashSeamPremises {bytes : ByteArray} (artifact : Contract.Loaded bytes 28)
     (delta : SupplyCashDelta) : Prop :=
   ∃ (_ctx : GuestLedger.Context) (_nested : LinkedLedger.Nested)
     (limits : VM.LimitsConfig) (state : VM.State GuestLedger.State)
@@ -71,9 +72,9 @@ def PinnedSupplyCashRun {bytes : ByteArray} (artifact : Contract.Loaded bytes 28
       cashAfter := ((cashHigh ++ cashLow) + (amountHigh ++ amountLow)).toInt }
 
 /-- The hidden released-Pool share run implies the domain share equations. -/
-theorem pinned_supply_share_run_exact {bytes : ByteArray}
+theorem partial_share_seam_exact {bytes : ByteArray}
     (artifact : Contract.Loaded bytes 28) (delta : SupplyShareDelta)
-    (run : PinnedSupplyShareRun artifact delta) : WasmShareEvidence delta := by
+    (run : ShareSeamPremises artifact delta) : PartialShareSeam delta := by
   obtain ⟨ctx, nested, limits, state, base, positionHigh, positionLow, totalHigh,
     totalLow, mintedHigh, mintedLow, memory, saved, adder, sites, inputs, visible,
     memoryBounds, pointerBounds, totalReadLow, totalReadHigh, capacity, positionFits,
@@ -86,9 +87,9 @@ theorem pinned_supply_share_run_exact {bytes : ByteArray}
   exact ⟨⟨positionExact, totalExact⟩⟩
 
 /-- The hidden released-Pool cash run implies the domain cash equation. -/
-theorem pinned_supply_cash_run_exact {bytes : ByteArray}
+theorem partial_cash_seam_exact {bytes : ByteArray}
     (artifact : Contract.Loaded bytes 28) (delta : SupplyCashDelta)
-    (run : PinnedSupplyCashRun artifact delta) : WasmCashEvidence delta := by
+    (run : CashSeamPremises artifact delta) : PartialCashSeam delta := by
   obtain ⟨ctx, nested, limits, state, ptr, cashHigh, cashLow, amountHigh, amountLow,
     memory, saved, helpers, site, cashPointer, receiptLow, receiptHigh, capacity,
     visible, bounds, readLo, readHi, nonnegative, fits, rfl⟩ := run
@@ -98,20 +99,24 @@ theorem pinned_supply_cash_run_exact {bytes : ByteArray}
       capacity memory visible bounds readLo readHi nonnegative fits
   exact ⟨deltaExact⟩
 
-/-- Compose the two independently checked Pool writers at their shared
-domain interface.  Binding these views to the extracted source operands is
-the ABI/operand-decoding boundary obligation, not an assumption hidden here. -/
-theorem pinned_supply_accounting_exact {bytes : ByteArray}
+/-- Package the two independently witnessed equations without claiming a
+common VM execution.  In particular this is not refinement evidence. -/
+theorem independent_partial_accounting_seams {bytes : ByteArray}
     (artifact : Contract.Loaded bytes 28)
     (shares : SupplyShareDelta) (cash : SupplyCashDelta)
-    (shareRun : PinnedSupplyShareRun artifact shares)
-    (cashRun : PinnedSupplyCashRun artifact cash) :
-    WasmSupplyAccountingEvidence shares cash :=
-  ⟨pinned_supply_share_run_exact artifact shares shareRun,
-    pinned_supply_cash_run_exact artifact cash cashRun⟩
+    (shareRun : ShareSeamPremises artifact shares)
+    (cashRun : CashSeamPremises artifact cash) :
+    PartialAccountingSeams shares cash :=
+  ⟨partial_share_seam_exact artifact shares shareRun,
+    partial_cash_seam_exact artifact cash cashRun⟩
 
-end LendingVerification.PoolSupplyTypedRefinement
+theorem zero_refinement_and_endpoint_credit :
+    refinementCredit = 0 ∧ endpointCredit = 0 :=
+  partial_seams_have_zero_credit
 
-#audit_soroban_theorem LendingVerification.PoolSupplyTypedRefinement.pinned_supply_share_run_exact
-#audit_soroban_theorem LendingVerification.PoolSupplyTypedRefinement.pinned_supply_cash_run_exact
-#audit_soroban_theorem LendingVerification.PoolSupplyTypedRefinement.pinned_supply_accounting_exact
+end LendingVerification.PoolSupplyPartialSeams
+
+#audit_soroban_theorem LendingVerification.PoolSupplyPartialSeams.partial_share_seam_exact
+#audit_soroban_theorem LendingVerification.PoolSupplyPartialSeams.partial_cash_seam_exact
+#audit_soroban_theorem LendingVerification.PoolSupplyPartialSeams.independent_partial_accounting_seams
+#audit_soroban_theorem LendingVerification.PoolSupplyPartialSeams.zero_refinement_and_endpoint_credit
