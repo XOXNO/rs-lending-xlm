@@ -879,6 +879,8 @@ def main (args : List String) : IO Unit := do
   let .ok pool := Contract.load poolBytes 28 | throw (IO.userError "invalid Pool Wasm")
   unless LendingSupply.SupplyExport.controllerSupplyEntryChecked controller.core do
     throw (IO.userError "Controller supply export and account decoder ABI differ from the checked release shape")
+  unless LendingSupply.SupplyExport.controllerSupplyInlineDecoderChecked controller.core do
+    throw (IO.userError "Controller inline account decoder differs from the checked release shape")
   unless LendingSupply.PoolSupplyDispatch.controllerSupplyDispatchChecked controller.core do
     throw (IO.userError "Controller supply call site differs from the checked release shape")
   unless controller.core.exports.any (fun entry => entry.name == "memory" &&
@@ -892,4 +894,4 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Controller iterator exit differs from the checked release shape")
   unless LendingSupply.PoolSupplyDispatch.poolSupplyExportChecked pool.core do
     throw (IO.userError "Pool supply export differs from the checked release shape")
-  IO.println "Controller supply export, decoder ABI, iterator exit, call frames, and linked Pool export match."
+  IO.println "Controller supply export, inline account decoder, iterator exit, call frames, and linked Pool export match."
