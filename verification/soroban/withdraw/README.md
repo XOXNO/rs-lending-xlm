@@ -84,8 +84,8 @@ and ends before the error wrapper or the actual position updates execute.
 
 ## Proof boundary
 
-The harness uses native test storage and unlimited native metering. These
-concrete replays check two scenarios. The symbolic Lean proof still needs
+The enforcing native Host and the Lean model replay these two fixture
+scenarios. The symbolic Lean proof still needs
 to connect the Wasm entrypoints to the existing Aeneas withdrawal accounting
 and the [dust-close theorem](../../aeneas/docs/pool.md). The
 Controller rejects literal zero withdrawal requests. A full close can pay

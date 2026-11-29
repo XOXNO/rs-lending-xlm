@@ -107,9 +107,10 @@ cat "$supply/Supply.lean.in" "$repay/Replay.lean.in" >> "$replay_dir/Repay.lean"
 The Lean replay compares the projected ledger entries and TTLs, including
 deleted rows, and the committed events for both successful calls. It also
 checks the denied authorization error and the restored projected ledger.
-The native fixture uses test storage and unlimited metering. The existing
-Aeneas `repay_accounting_spec` proves the extracted arithmetic. The link
+The native harness also checks each invocation with an enforcing footprint
+and the Host's default budget. The Aeneas `repay_accounting_spec` proves the
+extracted arithmetic. The link
 between that theorem and the full released Wasm invocation remains open, as
 does production correspondence with enforcing, metered execution.
 
-[foundation]: https://github.com/mihaieremia/soroban-lean/tree/ea92e51df52c69f62843b8eb7db30478891b2ab5
+[foundation]: https://github.com/mihaieremia/soroban-lean/tree/278bb0702438c400408e475e6376660e25638867

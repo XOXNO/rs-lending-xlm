@@ -4,7 +4,7 @@ open Lake DSL
 package lending_supply
 
 require soroban_lean from git
-  (get_config? sorobanLeanGit |>.getD "") @ "42216e6299e73025fd02d7e89123e7f4e747f3d9"
+  (get_config? sorobanLeanGit |>.getD "") @ "278bb0702438c400408e475e6376660e25638867"
 
 @[default_target]
 lean_lib LendingSupply where
@@ -14,4 +14,7 @@ lean_lib LendingSupply where
     `OwnerOfEntry]
 
 lean_lib LendingWithdraw where
-  roots := #[`PoolRequest, `PoolDispatch]
+  roots := #[`PoolRequest, `PoolDispatch, `ResultGuard]
+
+lean_lib LendingRepay where
+  roots := #[`PoolRepayAmount]

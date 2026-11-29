@@ -233,7 +233,7 @@ def evidence_inventory(releases):
         "source_host_bridge": r"^theorem\s+{name}(?=\s|[(:])",
         "linked_model_segment": r"^theorem\s+{name}(?=\s|[(:])",
         "host_theorem": r"^theorem\s+{name}(?=\s|[(:])",
-        "fixture_replay": r"^fn\s+{name}\(",
+        "fixture_replay": r"^(?:pub(?:\([^)]*\))?\s+)?fn\s+{name}\(",
     }
     evidence = json.loads((HERE / "evidence.json").read_text())
     files = {}

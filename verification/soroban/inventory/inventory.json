@@ -292,7 +292,7 @@
         "scope": "host_theorem"
       },
       {
-        "boundary": "Concrete Protocol 28 scenarios with an oracle fixture, native test storage, and unlimited native metering. The supply runner checks the additional Position NFT and Price Aggregator artifacts.",
+        "boundary": "Concrete Protocol 28 scenarios with an oracle fixture and an independently checked enforcing replay. The supply runner checks the Position NFT and Price Aggregator artifacts.",
         "claim": "The native host and the Lean linked model compare projected ledgers, TTLs, and committed events for representative supply paths.",
         "exports": [
           "controller.supply",
@@ -408,6 +408,27 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "The write starts with prepared encoded operands and a writable slot. The later explicit TTL extension, event and outer commit remain open.",
+        "claim": "The released helper sends the typed SpokeConfig to the persistent [Spoke, id] slot, preserves or initializes its TTL, and leaves all other ordinary data slots unchanged.",
+        "exports": [
+          "controller.set_spoke_liquidation_curve"
+        ],
+        "id": "controller-spoke-config-write",
+        "property": "storage_preservation",
+        "references": [
+          {
+            "path": "verification/soroban/config/SpokeStorage.lean",
+            "symbols": [
+              "loaded_spoke_write"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "The first trace starts at the LTV and LLTV memory reads. The second reads the result of the ceiling division. Argument decoding, linking the ceiling calculation, fee validation, storage writes, and outer rollback remain open.",
         "claim": "The two released Controller exports use the same upsert helper. Its first risk gate admits exactly the decoded pairs with LTV below LLTV and LLTV at most 10000 basis points. Its second guard rejects a computed bonus-adjusted threshold above 10000.",
         "exports": [
@@ -446,6 +467,28 @@
             "path": "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean",
             "symbols": [
               "steepness_kernel_exact"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "source_theorem"
+      },
+      {
+        "boundary": "The shared extracted arithmetic for a positive market index and an in-domain asset-unit conversion. The Controller Wasm check, checked addition, usage storage, and outer effects remain open.",
+        "claim": "Comparing a nonnegative proposed scaled total with the extracted saturating floor cap is exactly equivalent to comparing the cross-products. Equality admits the total.",
+        "exports": [
+          "controller.supply",
+          "controller.borrow"
+        ],
+        "id": "spoke-scaled-cap-arithmetic",
+        "property": "parameter_admission",
+        "references": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean",
+            "symbols": [
+              "scaled_cap_comparison_exact"
             ]
           }
         ],
@@ -563,8 +606,30 @@
         "scope": "linked_model_segment"
       },
       {
-        "boundary": "The nonzero trace starts with the source scratch words. The signed amount calculation and encoding, initial writes, and outer rollback remain open.",
-        "claim": "The released helper skips zero refunds. The nonzero path copies three scratch words, builds and dispatches the typed transfer with the exact signed amount, checks the Void tag, and resumes the caller or propagates the trap.",
+        "boundary": "The inputs are two live vector words in the caller. Mutation encoding, execution of the error wrapper, and final position writes remain open.",
+        "claim": "The checked Controller reads the request and mutation vector lengths through linked imports. The gate accepts equal lengths and otherwise enters the InternalError continuation.",
+        "exports": [
+          "controller.withdraw"
+        ],
+        "id": "controller-withdraw-result-cardinality",
+        "property": "assertions",
+        "references": [
+          {
+            "path": "verification/soroban/withdraw/ResultGuard.lean",
+            "symbols": [
+              "loaded_withdraw_result_cardinality",
+              "loaded_withdraw_mismatched_results_reaches_error"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "The nonzero trace starts at the refund helper call with the amount limbs. Amount calculation, restoration and return of the outer refund helper, and enclosing rollback remain open.",
+        "claim": "The released helper skips zero refunds. A continuous nonzero path encodes the signed amount, prepares and copies three scratch words, and dispatches the typed transfer. It checks the Void tag and resumes the refund frame or propagates the trap.",
         "exports": [
           "pool.repay"
         ],
@@ -580,7 +645,8 @@
               "poolRepayBuildsRefundVector",
               "poolRepayRefundFromMemory",
               "poolRepayCopiesRefundWords",
-              "poolRepayRefundFromScratch"
+              "poolRepayRefundFromScratch",
+              "poolRepayRefundFromCall"
             ]
           }
         ],
@@ -590,8 +656,8 @@
         "scope": "linked_model_segment"
       },
       {
-        "boundary": "The helper starts with the signed amount limbs. Linking the amount arithmetic and subsequent scratch writes remains open.",
-        "claim": "The Pool wrapper forwards both amount limbs to the shared signed encoder, returns their exact wire representation, and restores its stack pointer. The checked continuation traps on status one.",
+        "boundary": "The helper starts with the signed amount limbs. The upstream amount arithmetic remains open.",
+        "claim": "The Pool wrapper forwards both amount limbs to the shared signed encoder, returns their exact wire representation, and restores its stack pointer. The refund path writes the amount, recipient, and sender to the three source slots.",
         "exports": [
           "pool.repay"
         ],
@@ -602,7 +668,8 @@
             "path": "verification/soroban/repay/PoolRepayAmount.lean",
             "symbols": [
               "poolRepayAmountCall",
-              "poolRepayAmountStatusOneTraps"
+              "poolRepayAmountStatusOneTraps",
+              "poolRepayWritesRefundSources"
             ]
           }
         ],
@@ -612,7 +679,41 @@
         "scope": "linked_model_segment"
       },
       {
-        "boundary": "Concrete Protocol 28 ledgers and source-account trees with test storage and unlimited native metering.",
+        "boundary": "Concrete Protocol 28 snapshots and explicit source-account trees. Native replay establishes agreement for these cases. General metered execution correspondence remains open.",
+        "claim": "The native enforcing Host, with a recorded footprint and its default budget, agrees with each SDK fixture call on return or exact error, committed events, and the complete resulting ledger including TTLs.",
+        "exports": [
+          "controller.supply",
+          "controller.withdraw",
+          "controller.borrow",
+          "controller.repay",
+          "pool.supply",
+          "pool.withdraw",
+          "pool.borrow",
+          "pool.repay"
+        ],
+        "id": "lending-enforcing-native-replays",
+        "property": "authorization_and_committed_effects",
+        "references": [
+          {
+            "path": "tests/test-harness/src/wasm/linked_wasm/enforcing.rs",
+            "symbols": [
+              "replay"
+            ]
+          },
+          {
+            "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+            "symbols": [
+              "invoke_source_account"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Concrete Protocol 28 ledgers and source-account trees with independently checked enforcing replay.",
         "claim": "Native and modeled replays compare an exactly-at-cap borrow and rejections for a missing spoke listing, a cap excess, inadequate collateral, a wrong source account, and an authenticated non-owner.",
         "exports": [
           "controller.borrow",
@@ -634,7 +735,7 @@
         "scope": "fixture_replay"
       },
       {
-        "boundary": "Concrete Protocol 28 ledgers and source-account trees with test storage and unlimited native metering.",
+        "boundary": "Concrete Protocol 28 ledgers and source-account trees with independently checked enforcing replay.",
         "claim": "Native and modeled replays compare a full close and a late price rejection. The native fixture witnesses the outgoing transfer before rollback.",
         "exports": [
           "controller.withdraw",
@@ -657,7 +758,7 @@
         "scope": "fixture_replay"
       },
       {
-        "boundary": "Concrete Protocol 28 ledgers and source-account trees with test storage and unlimited native metering.",
+        "boundary": "Concrete Protocol 28 ledgers and source-account trees with independently checked enforcing replay.",
         "claim": "Native and modeled replays compare partial third-party repayment, excess refund, and rollback after a late authorization rejection.",
         "exports": [
           "controller.repay",
@@ -680,6 +781,8 @@
       }
     ],
     "reference_sha256": {
+      "tests/test-harness/src/wasm/linked_wasm.rs": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336",
+      "tests/test-harness/src/wasm/linked_wasm/enforcing.rs": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad",
       "tests/test-harness/tests/borrow_linked_wasm.rs": "bdcdbeee8f893a0a09471edbcd93ed862f7a303dba3f9fc5fd7f4213ec05558f",
       "tests/test-harness/tests/repay_linked_wasm.rs": "e63f0c7768bcb74b542649b9106a8d293809a9bc1f2fc96a7ce57250a05c89a7",
       "tests/test-harness/tests/supply_linked_wasm.rs": "8af62872e058203ec652c92ddaa7b080fefedf948d482e98b228620bdf1df82c",
@@ -687,15 +790,16 @@
       "verification/aeneas/integration/PoolHostI256.lean": "f0e8c70dfb067bcab227222de983f4188455cfb479ee6c181af485a3c9575ba6",
       "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean": "27f76da1b9697d44669c1e50c4b60547bdcc3fb9284e0d37841ac0b48a3e12ca",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean": "edb1e5e6a2cb071e7d0b1cb1b4fac5cb7301219f938e5afafa6126144a704a60",
-      "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean": "dff94a221fe3b0355259204131c47a0dc800f8f9cbc7f01411e2db6f38527dbf",
+      "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean": "a8cd3f385ab13412339f8d14b047a56801029cd0ac5ec2a5837e56f0684d1e7d",
       "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean": "b29457fe090ac2975b237fb8fc561244cd559a50ece2fb7b8649e3293e064c62",
       "verification/soroban/borrow/BorrowAuthorization.lean": "360b42087223239ad0664cb03e1ad78d1ea5ee8a8cbfe9fcced5677c4ce517cd",
       "verification/soroban/borrow/PoolBorrowOwner.lean": "477088cb05d29bcc6fe082c1c7a6fc44478ba9b5ba26c9da1486d86a06642e46",
       "verification/soroban/config/LiquidationCurve.lean": "c61b771ecac6264d8e1dc7f58842207708ef5cb6093fc9309423c602778cab26",
       "verification/soroban/config/PoolRateSlope.lean": "b9fd8511ba8052edbb6a9870329ffbc110e8416e486ee3725e29ace0df327505",
       "verification/soroban/config/SpokeAssetRisk.lean": "1850959b44a96f85b9659ed132be5cc4bf74794c991460908b1888a6225230bd",
-      "verification/soroban/repay/PoolRepayAmount.lean": "e51812bf113dfea0fa43c867e2c5729d67aa492120f213cc5d964a6d2ce8fb8b",
-      "verification/soroban/repay/PoolRepayRefund.lean": "02dbf5d31cf8b5a689bf96ee638fd6f9a5e51b65dce58fc8faa4e81361cccbd7",
+      "verification/soroban/config/SpokeStorage.lean": "afcae8ba3d2b75d5283176764c065df37928ffad7310bff48862e785c3b0b391",
+      "verification/soroban/repay/PoolRepayAmount.lean": "beeaae56f7951b9654629d097813bbf9363c52d2e37e4fcb639da1d251a0acf5",
+      "verification/soroban/repay/PoolRepayRefund.lean": "e0c1b1a46d0ec8b91132c2d963d7e41f63bec16a2013d0d4e58b2bdd58d3cb22",
       "verification/soroban/supply/OwnerOfEntry.lean": "b18bddd577dd81cc986e70ec8f6f8dba9b71a8949464fe44b7897cf6359409bf",
       "verification/soroban/supply/OwnerStorage.lean": "e3d015d68af575d5e91d254048b7855c8aaa70391bc0c7f5ab4f500b14fcb014",
       "verification/soroban/supply/PoolSupplyDispatch.lean": "d4f6b97352f2c6f3f18228ff9c3483f1a9abc2baa4cb79db351e6ceabc9a0a48",
@@ -709,7 +813,8 @@
       "verification/soroban/supply/SupplyReceiptProof.lean": "66d44db07aea17bc5ddd0a87ae5861c66d448568d9cbd37841f236197706940a",
       "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691",
       "verification/soroban/withdraw/PoolDispatch.lean": "b4710f6c10d07db49827614accc5ee03161877226d4c7492202a202576dfbf78",
-      "verification/soroban/withdraw/PoolRequest.lean": "58b9958894f584f7976161d77a81ab5abac181cd6aadd1df150ada0bcc61c27d"
+      "verification/soroban/withdraw/PoolRequest.lean": "58b9958894f584f7976161d77a81ab5abac181cd6aadd1df150ada0bcc61c27d",
+      "verification/soroban/withdraw/ResultGuard.lean": "423f7a65913eeb084d80ba5ac2b22b64c4c69ef81fcb1ef9cffb73935990e3b0"
     }
   },
   "release_function_signatures": {
@@ -3244,7 +3349,9 @@
   },
   "working_source": {
     "abi_reference": "v2.1.0",
-    "changed_production_paths": [],
+    "changed_production_paths": [
+      "Cargo.lock"
+    ],
     "entrypoints": {
       "controller": {
         "path": "contracts/controller/src/lib.rs",

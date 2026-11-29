@@ -145,9 +145,10 @@ renewal inside the Controller call.
 The snapshots include the selected lending contracts and SACs. Successful
 Lean replays allow writes to observed temporary, persistent, and classic keys.
 Other keys in those categories have read-only access. Instance storage and
-lifecycle TTLs use their own access rules. The native fixture uses test
-storage and unlimited metering. The comparison domain is the union of the
-projected native rows before and after each call.
+lifecycle TTLs use their own access rules. The SDK fixture provides the
+snapshots and the enforcing native Host checks its full ledger and events.
+The Lean comparison domain is the union of the projected native rows before
+and after each call.
 
 ## Remaining proof work
 

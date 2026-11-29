@@ -55,17 +55,6 @@ private def visibleStore (state : GuestLedger.State) : GuestLedger.FrameStore :=
 private def slotOf (ctx : GuestLedger.Context) (id : BitVec 32) :=
   ctx.storage.slot .persistent (spokeKey id)
 
--- The pinned adapter exposes its validated dispatch but keeps the operation helpers private.
--- Resolve their Lean names here to unfold the same definitions during proof elaboration.
-open Lean in
-local macro "unfoldPut" : tactic => do
-  let privateStorage := fun name =>
-    mkIdent (((Name.num `_private.SorobanLean.Host.GuestStorage 0).append
-      `SorobanLean.Host.GuestStorage).append name)
-  `(tactic| unfold GuestStorage.invokeStorageValidated $(privateStorage `operation):ident
-      $(privateStorage `invokeOperation):ident $(privateStorage `execute):ident
-      $(privateStorage `validateLedgerKey):ident $(privateStorage `update):ident)
-
 /-- The prepared, typed ordinary-key write runs through the same storage
     callback as the linked Controller. The executable-reference view may
     project reference entries, so the frame compares against that view. -/
@@ -103,12 +92,9 @@ private theorem put_spoke (ctx : GuestLedger.Context) (state : GuestLedger.State
       GuestLedger.returnStoredValue GuestLedger.admissibleStorageKey validation putImport
       #[.i64 keyWire, .i64 valueWire, .i64 1#64] memory wireState =
         ⟨.ok (some (.i64 Value.fromVoid)), memory, {wireState with store := newStore}⟩ := by
-    unfoldPut
-    have valid : validation.put .persistent (spokeKey id) stored = .ok () := rfl
-    have allowed : GuestLedger.admissibleStorageKey (spokeKey id) = true := rfl
-    have persist : GuestStorage.decodeDurability 1#64 = .ok .persistent := rfl
-    simp [putImport, wireState, keyDecoded, decoded, persist, valid, allowed,
-      write, Bind.bind, Except.bind, Except.mapError, Except.map]
+    exact GuestStorage.validated_typed_put_wire_ok ctx.storage ctx.time GuestInt256.decode
+      GuestVector.readEntry GuestLedger.returnStoredValue GuestLedger.admissibleStorageKey
+      validation wireState memory .persistent 6 keyDecoded decoded rfl rfl write
   let next := {state with
     store := newStore
     contractTtl := GuestExecutableStorage.projectReferences newStore state.contractTtl}

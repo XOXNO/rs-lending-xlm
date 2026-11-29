@@ -64,11 +64,12 @@ cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding
     "$here"/{OwnerStorage.lean,OwnerOfEntry.lean,OwnerProofAudit.lean} "$proof_workspace/"
 targets=(SorobanLean LendingSupply)
 if [[ $scope == all ]]; then
-    cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,PoolCheck.lean} "$proof_workspace/"
+    cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,ResultGuard.lean,PoolCheck.lean} "$proof_workspace/"
     cp "$verification/borrow"/{BorrowAuthorization.lean,PoolBorrowOwner.lean} \
         "$verification/repay"/{PoolRepayRefund.lean,PoolRepayAmount.lean} \
-        "$verification/config"/{LiquidationCurve.lean,SpokeAssetRisk.lean,PoolRateSlope.lean} "$proof_workspace/"
-    targets+=(LendingWithdraw)
+        "$verification/config"/{LiquidationCurve.lean,SpokeAssetRisk.lean,SpokeStorage.lean,PoolRateSlope.lean} \
+        "$proof_workspace/"
+    targets+=(LendingWithdraw LendingRepay)
 fi
 cd "$proof_workspace"
 lakeproof=(elan run "$(cat lean-toolchain)" lake -K "sorobanLeanGit=$foundation_git")
@@ -103,6 +104,7 @@ if [[ $scope == all ]]; then
 import SorobanLean.ProofAudit
 
 #audit_soroban_theorem SorobanLean.Host.LinkedLedger.runExport_terminates
+#audit_soroban_theorem SorobanLean.Host.GuestStorage.validated_typed_put_wire_ok
 LEAN
 fi
 
@@ -171,11 +173,11 @@ if [[ $scope == all ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         PoolRepayRefund.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
-        PoolRepayAmount.lean "$artifacts/pool.wasm"
-    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         LiquidationCurve.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         SpokeAssetRisk.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        SpokeStorage.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         PoolRateSlope.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean --run "$scratch/WithdrawClose.lean" close "${common[@]}"
