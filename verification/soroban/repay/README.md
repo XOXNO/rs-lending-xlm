@@ -14,6 +14,34 @@ through the native Stellar Asset Contract.
   host denies the second for missing authorization. The rejected invocation
   preserves ledger entries and TTLs and commits no events.
 
+## Released Pool refund proofs
+
+`PoolRepayRefund.lean` checks the Pool artifact's SHA-256 and loads it under
+Protocol 28. It checks the shared owner-gate call and the refund call site in
+the released `repay` loop. Two audited theorems cover VM slices.
+
+- A refund with zero in both amount limbs returns from the refund helper
+  without a token call and preserves the VM instance and host state.
+- Once the token address and refund argument vector are encoded, the
+  forwarding wrapper dispatches exactly
+  `transfer(pool, payer, amount)` through the Soroban Lean linked host. The
+  VM result follows the actual child evaluator, including its trap or the
+  encoded returned value and state.
+
+The call-site check does not yet connect the refund amount, payer word, and
+asset address loaded by the repay loop to the typed wrapper inputs. The
+proof also leaves Pool accounting and the final Void tag assertion outside
+these slices.
+
+Run the checker with Soroban Lean at
+`fe3adafc05e488480b75301739e9157120ee400a` and the checked artifact paths from
+the commands below.
+
+```sh
+(cd "$soroban_lean" && lake env lean -DwarningAsError=true --run \
+  "$lending_root/verification/soroban/repay/PoolRepayRefund.lean" "$wasm/pool.wasm")
+```
+
 ## Run
 
 Supply an absolute path to the `v2.1.0` Wasm directory and run from the
