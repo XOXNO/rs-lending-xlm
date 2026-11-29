@@ -1,127 +1,21 @@
-use std::{collections::BTreeMap, path::PathBuf, rc::Rc};
+use std::path::PathBuf;
 
-use common::types::{HubAssetKey, PoolKey, PoolStateRaw};
+use common::types::HubAssetKey;
 use controller::ControllerClient;
 use position_nft::PositionNftClient;
-use soroban_sdk::{
-    testutils::{EventsSnapshot, MockAuthInvoke},
-    token, xdr, Address, Bytes, ContractExecutable, Env, IntoVal, TryIntoVal, Vec,
-};
+use soroban_sdk::{testutils::MockAuthInvoke, token, xdr, Address, Env, IntoVal, TryIntoVal, Vec};
 use test_harness::{
-    assert_contract_error, env_from_ledger_snapshot, errors, hub_asset, LendingTest, HARNESS_SPOKE,
+    assert_contract_error, env_from_ledger_snapshot, errors, hub_asset,
+    wasm::linked_wasm::{
+        self, account, address, committed_events, deploy_wasm, event_cursor, invoke_source_account,
+        ledger, pool_state, replace_executable, seed_trustline,
+    },
+    LendingTest, HARNESS_SPOKE,
 };
-
-fn deploy_wasm(name: &str) -> std::vec::Vec<u8> {
-    let directory = std::env::var_os("LENDING_PROOF_WASM_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../artifacts/wasm/deploy")
-        });
-    let path = directory.join(name);
-    std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
-}
-
-fn replace_executable(env: &Env, address: &Address, name: &str) {
-    let bytes = deploy_wasm(name);
-    let hash = env
-        .deployer()
-        .upload_contract_wasm(Bytes::from_slice(env, &bytes));
-    env.as_contract(address, || {
-        env.deployer()
-            .update_current_contract(ContractExecutable::Wasm(hash));
-    });
-}
-
-fn account(id: u8) -> xdr::AccountId {
-    xdr::AccountId(xdr::PublicKey::PublicKeyTypeEd25519(xdr::Uint256([id; 32])))
-}
-
-fn address(env: &Env, id: &xdr::AccountId) -> Address {
-    xdr::ScAddress::Account(id.clone())
-        .try_into_val(env)
-        .unwrap()
-}
-
-fn seed_trustline(env: &Env, token: &Address, account: &xdr::AccountId, balance: i64) {
-    let name = token::Client::new(env, token).name().to_string();
-    let (code, issuer) = name.split_once(':').unwrap();
-    let xdr::ScAddress::Account(issuer) = xdr::ScAddress::from(&Address::from_str(env, issuer))
-    else {
-        panic!("expected a classic asset issuer");
-    };
-    let mut asset_code = [0; 4];
-    asset_code[..code.len()].copy_from_slice(code.as_bytes());
-    let asset = xdr::TrustLineAsset::CreditAlphanum4(xdr::AlphaNum4 {
-        asset_code: xdr::AssetCode4(asset_code),
-        issuer,
-    });
-    let key = xdr::LedgerKey::Trustline(xdr::LedgerKeyTrustLine {
-        account_id: account.clone(),
-        asset: asset.clone(),
-    });
-    let entry = xdr::LedgerEntry {
-        last_modified_ledger_seq: 0,
-        data: xdr::LedgerEntryData::Trustline(xdr::TrustLineEntry {
-            account_id: account.clone(),
-            asset,
-            balance,
-            limit: i64::MAX,
-            flags: 1,
-            ext: xdr::TrustLineEntryExt::V0,
-        }),
-        ext: xdr::LedgerEntryExt::V0,
-    };
-    env.host()
-        .add_ledger_entry(&Rc::new(key), &Rc::new(entry), None)
-        .unwrap();
-}
-
-fn pool_state(env: &Env, pool: &Address, market: &HubAssetKey) -> PoolStateRaw {
-    env.as_contract(pool, || {
-        env.storage()
-            .persistent()
-            .get(&PoolKey::State(market.clone()))
-            .unwrap()
-    })
-}
-
-fn ledger(env: &Env) -> BTreeMap<xdr::LedgerKey, (xdr::LedgerEntry, Option<u32>)> {
-    env.to_ledger_snapshot()
-        .ledger_entries
-        .into_iter()
-        .map(|(key, (value, expiry))| (*key, (*value, expiry)))
-        .collect()
-}
-
-fn event_cursor(env: &Env) -> usize {
-    env.host().get_events().unwrap().0.len()
-}
-
-fn committed_events(env: &Env, cursor: usize) -> EventsSnapshot {
-    EventsSnapshot(
-        env.host()
-            .get_events()
-            .unwrap()
-            .0
-            .into_iter()
-            .skip(cursor)
-            .filter(|event| {
-                !event.failed_call && event.event.type_ != xdr::ContractEventType::Diagnostic
-            })
-            .map(Into::into)
-            .collect(),
-    )
-}
 
 fn capture_outcome(env: &Env, stage: &str, cursor: usize) {
     if let Some(directory) = std::env::var_os("LENDING_SUPPLY_AFTER_DIR") {
-        let directory = PathBuf::from(directory);
-        env.to_ledger_snapshot()
-            .write_file(directory.join(format!("{stage}.json")))
-            .unwrap();
-        committed_events(env, cursor)
-            .write_file(directory.join(format!("{stage}.events.json")))
-            .unwrap();
+        linked_wasm::capture_outcome(env, &PathBuf::from(directory), stage, cursor);
     }
 }
 
@@ -152,20 +46,9 @@ fn supply(
         sub_invokes: &transfers,
     })
         .into();
-    let xdr::SorobanAuthorizedFunction::ContractFn(invoke) = &root.function else {
-        unreachable!("supply authorization is a contract invocation");
-    };
-    let function = xdr::HostFunction::InvokeContract(invoke.clone());
-    env.host().set_source_account(source.clone()).unwrap();
-    env.set_auths(&[xdr::SorobanAuthorizationEntry {
-        credentials: xdr::SorobanCredentials::SourceAccount,
-        root_invocation: root,
-    }]);
-    // Invoke the host directly so SDK try_call does not normalize host errors.
-    match env.host().invoke_function(function) {
-        Ok(xdr::ScVal::U64(id)) => Ok(id),
-        Ok(value) => panic!("unexpected supply result: {value:?}"),
-        Err(error) => Err(error.error),
+    match invoke_source_account(env, source, root)? {
+        xdr::ScVal::U64(id) => Ok(id),
+        value => panic!("unexpected supply result: {value:?}"),
     }
 }
 

@@ -1,3 +1,5 @@
+pub mod linked_wasm;
+
 use std::path::{Path, PathBuf};
 
 /// Reads a test WASM fixture from an explicit path or the workspace build output.
