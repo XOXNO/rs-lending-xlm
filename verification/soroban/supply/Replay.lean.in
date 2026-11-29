@@ -51,7 +51,12 @@ def main : List String → IO UInt32 := withRegistry fun linked => do
   check "Pool and account shares reconcile"
     (netShares next = some (before + shares.toInt) ∧
       netShares final = some (before + topUpShares.toInt))
+  let invalidCallerArgs : List RuntimeVal := [.u32 0, .u64 id, .u32 1, .vector []]
+  let invalidCaller : GuestLedger.Request :=
+    { functionName := "supply", args := invalidCallerArgs
+      grants := [.node ⟨controllerId, "supply", invalidCallerArgs⟩ []] }
   for (label, request, expectedTrap) in [
+    ("invalid caller tag", invalidCaller, .hostError 1 6),
     ("empty batch", supplyRequest sourceDonor id [] [], .hostError 0 16),
     ("zero payment", supplyRequest sourceDonor id [(usdcId, 0)] [], .hostError 0 14),
     ("negative duplicate", supplyRequest sourceDonor id [(usdcId, 3), (usdcId, -1)] [], .hostError 0 14),
@@ -72,4 +77,4 @@ def main : List String → IO UInt32 := withRegistry fun linked => do
     checkLedger label nativeToppedUp nativeToppedUp reverted
     check s!"{label}: cash changed" (poolField reverted "cash" = poolField final "cash")
     check s!"{label}: donor balance changed" (tokenBalance reverted sourceDonor = some 93)
-  IO.println "Lean supply replay passed: creation, top-up, and ten atomic rejections."
+  IO.println "Lean supply replay passed: creation, top-up, and eleven atomic rejections."

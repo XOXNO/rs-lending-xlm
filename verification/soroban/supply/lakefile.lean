@@ -14,7 +14,7 @@ lean_lib LendingSupply where
     `I128Order, `SacPayout, `PoolSupplyDispatch, `OwnerStorage, `OwnerOfEntry]
 
 lean_lib LendingWithdraw where
-  roots := #[`PoolRequest, `PoolDispatch, `ResultGuard]
+  roots := #[`PoolRequest, `PoolDispatch, `PoolWithdrawPayout, `ResultGuard]
 
 lean_lib LendingRepay where
   roots := #[`PoolRepayAmount, `PoolRepayRefund]

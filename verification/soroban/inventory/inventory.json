@@ -317,7 +317,7 @@
       },
       {
         "boundary": "The configured source-account invocation trees and ledger states for the named Protocol 28 fixtures.",
-        "claim": "Rejection scenarios include a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events.",
+        "claim": "Rejection scenarios include a malformed caller tag, a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events.",
         "exports": [
           "controller.supply",
           "pool.supply"
@@ -429,6 +429,27 @@
             "path": "verification/soroban/withdraw/PoolRequest.lean",
             "symbols": [
               "loaded_withdraw_export_enters_account_decoder"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "The invocation passes preparation, resolution, linking, instantiation, and ABI checks. The modeled VM has at least 13 steps of fuel.",
+        "claim": "The linked Controller export returns WasmVm InvalidAction and preserves the entire input ledger when the caller word has the wrong tag.",
+        "exports": [
+          "controller.supply"
+        ],
+        "id": "controller-supply-invalid-caller",
+        "property": "assertions_and_rollback",
+        "references": [
+          {
+            "path": "verification/soroban/supply/SupplyExport.lean",
+            "symbols": [
+              "linked_supply_rejects_caller_tag"
             ]
           }
         ],
@@ -735,6 +756,28 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "Execution starts in the reached positive payout arm with prepared operands and the issued-asset transfer preconditions. Withdrawal amount calculation, the zero payout branch, and the enclosing commit remain open.",
+        "claim": "The positive Pool payout arm reads the asset and passes the ordered operands to the shared transfer helper. A resolved Stellar Asset payout to an authorized nonissuer trustline yields the exact debit, credit, event, and Pool continuation.",
+        "exports": [
+          "pool.withdraw"
+        ],
+        "id": "pool-withdraw-trustline-payout",
+        "property": "token_execution",
+        "references": [
+          {
+            "path": "verification/soroban/withdraw/PoolWithdrawPayout.lean",
+            "symbols": [
+              "poolWithdrawPayoutOperands",
+              "poolWithdrawPositivePayoutPaysTrustline"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "The trace starts at the refund helper call with prepared amount limbs and handles. Amount calculation, the containing repayment loop, and enclosing rollback remain open.",
         "claim": "The released helper skips zero refunds. The positive path calls the token with the correct Pool address, recipient and signed amount. For a resolved issued asset and authorized trustline, the helper returns after the exact debit, credit, and transfer event. The generic call trace also propagates the child trap.",
         "exports": [
@@ -920,7 +963,7 @@
       "tests/test-harness/src/wasm/linked_wasm/enforcing.rs": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad",
       "tests/test-harness/tests/borrow_linked_wasm.rs": "bdcdbeee8f893a0a09471edbcd93ed862f7a303dba3f9fc5fd7f4213ec05558f",
       "tests/test-harness/tests/repay_linked_wasm.rs": "e63f0c7768bcb74b542649b9106a8d293809a9bc1f2fc96a7ce57250a05c89a7",
-      "tests/test-harness/tests/supply_linked_wasm.rs": "2c4d22f2d472c8278ac899ba91a27c830a74ebb3d1e2515d504b3201c79d4593",
+      "tests/test-harness/tests/supply_linked_wasm.rs": "e7bcb171db51d322bcddabc3d44c34c1fdaf7f6fca2c2f2bbbc590de9b2b5746",
       "tests/test-harness/tests/withdraw_linked_wasm.rs": "9b92ea7ef82013aecab207a89fedac299b17d310f683236ae6e6ca73f32f0412",
       "verification/aeneas/integration/PoolHostI256.lean": "f0e8c70dfb067bcab227222de983f4188455cfb479ee6c181af485a3c9575ba6",
       "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean": "27f76da1b9697d44669c1e50c4b60547bdcc3fb9284e0d37841ac0b48a3e12ca",
@@ -949,12 +992,13 @@
       "verification/soroban/supply/SupplyActionMap.lean": "5a1c126e61a01b23870fe8b609b9fd72dc25a2a7bbc578d4d45c9242d785223a",
       "verification/soroban/supply/SupplyActionReturn.lean": "95f25699a8feba4c220a5cbe0af5ad50035caba45491a46f6648658d9c813b70",
       "verification/soroban/supply/SupplyEntryVector.lean": "f4099c26d1e505e3d401cb650f4e85a3d815ddcfd896af2caf0571c56d0daa7d",
-      "verification/soroban/supply/SupplyExport.lean": "1b010428dafb5f595c823494c511f5f804cd1e6bc819f3bc5c235c8bc3839b67",
+      "verification/soroban/supply/SupplyExport.lean": "fdd102a0c7267327f2707d650eb52e3452439fd03a8015509debf5067374d8de",
       "verification/soroban/supply/SupplyReceiptComposition.lean": "40c83ba620e2006c4bf36ab1a0e49f457f3d8afe84a6dfdd2518f55919f975d6",
       "verification/soroban/supply/SupplyReceiptProof.lean": "66d44db07aea17bc5ddd0a87ae5861c66d448568d9cbd37841f236197706940a",
       "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691",
       "verification/soroban/withdraw/PoolDispatch.lean": "ab9d528d8a66f7ed0ee3b2ffc6f5f15a8fd594f5e6a41aa0b39c61b04811f526",
       "verification/soroban/withdraw/PoolRequest.lean": "5b22265b350ce6deda21f02c79d27c97605559f709b2c4ff867cdd5f480cef41",
+      "verification/soroban/withdraw/PoolWithdrawPayout.lean": "f85a00f9942789a5ab2508bf2c8bade5d136dd4a5c557d01ca3830b7b6bf50f1",
       "verification/soroban/withdraw/ResultGuard.lean": "8218efe976d2aee002f304fc1207c016536a9e14be9675cdcff525e71c27f216"
     }
   },

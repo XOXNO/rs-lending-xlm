@@ -93,6 +93,16 @@ mutation-processing block and follows the shared checked error wrapper into
 `GenericError::InternalError`. The proof starts with valid vector handles
 and preserves the current Host state and Wasm instance through the trap.
 
+## Positive Pool payout
+
+`PoolWithdrawPayout.lean` follows the released positive payout arm into the
+same transfer helper used for repayment refunds. With the asset and receiver
+operands established, it proves the exact Pool debit, authorized nonissuer
+trustline credit, emitted transfer event, and resumed Pool frame. The proof
+starts after the Pool selects the positive payout arm and assumes the shared
+Stellar Asset transfer preconditions. The accounting calculation and outer
+transaction commit remain separate obligations.
+
 ## Proof boundary
 
 The enforcing native Host and the Lean model replay these two fixture

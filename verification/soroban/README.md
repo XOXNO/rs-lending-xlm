@@ -68,8 +68,8 @@ proof or replay evidence and the boundary of each claim.
 
 | Operation | Checked linked Wasm segment |
 | --- | --- |
-| [Supply](supply/README.md) | Public entry through the account decoder call, receipt encoding, action-to-entry vector creation, and handoff of the exhausted accumulator to linked Pool dispatch. |
-| [Withdraw](withdraw/README.md) | Public entry through the account decoder call, request construction through linked Pool return or trap, and the mutation-vector length error. The full-close replay checks the owner payout. |
+| [Supply](supply/README.md) | Public entry through the account decoder call, exact malformed-caller rejection and outer rollback, receipt encoding, action-to-entry vector creation, and handoff of the exhausted accumulator to linked Pool dispatch. |
+| [Withdraw](withdraw/README.md) | Public entry through the account decoder call, request construction through linked Pool return or trap, the mutation-vector length error, and an exact linked Stellar Asset payout from the positive Pool arm. The full-close replay checks the owner payout. |
 | [Borrow](borrow/README.md) | Controller caller authorization and Pool owner lookup, presence check, and authorization through the Borrow continuation. |
 | [Repay](repay/README.md) | The Pool refund helper links an ordinary issued-asset payout to the exact debit, credit, event, and Wasm caller return under stated conditions. |
 

@@ -212,7 +212,7 @@
     "property": "assertions_and_authorization",
     "scope": "fixture_replay",
     "release_scope": ["v2.1.0"],
-    "claim": "Rejection scenarios include a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events.",
+    "claim": "Rejection scenarios include a malformed caller tag, a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events.",
     "boundary": "The configured source-account invocation trees and ledger states for the named Protocol 28 fixtures.",
     "references": [
       {
@@ -279,6 +279,21 @@
       {
         "path": "verification/soroban/withdraw/PoolRequest.lean",
         "symbols": ["loaded_withdraw_export_enters_account_decoder"]
+      }
+    ]
+  },
+  {
+    "id": "controller-supply-invalid-caller",
+    "exports": ["controller.supply"],
+    "property": "assertions_and_rollback",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The linked Controller export returns WasmVm InvalidAction and preserves the entire input ledger when the caller word has the wrong tag.",
+    "boundary": "The invocation passes preparation, resolution, linking, instantiation, and ABI checks. The modeled VM has at least 13 steps of fuel.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyExport.lean",
+        "symbols": ["linked_supply_rejects_caller_tag"]
       }
     ]
   },
@@ -467,6 +482,21 @@
       {
         "path": "verification/soroban/withdraw/ResultGuard.lean",
         "symbols": ["loaded_withdraw_result_cardinality", "loaded_withdraw_mismatched_results_reaches_error", "loaded_withdraw_mismatched_results_traps"]
+      }
+    ]
+  },
+  {
+    "id": "pool-withdraw-trustline-payout",
+    "exports": ["pool.withdraw"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The positive Pool payout arm reads the asset and passes the ordered operands to the shared transfer helper. A resolved Stellar Asset payout to an authorized nonissuer trustline yields the exact debit, credit, event, and Pool continuation.",
+    "boundary": "Execution starts in the reached positive payout arm with prepared operands and the issued-asset transfer preconditions. Withdrawal amount calculation, the zero payout branch, and the enclosing commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/withdraw/PoolWithdrawPayout.lean",
+        "symbols": ["poolWithdrawPayoutOperands", "poolWithdrawPositivePayoutPaysTrustline"]
       }
     ]
   },
