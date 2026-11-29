@@ -954,6 +954,37 @@
     ]
   },
   {
+    "id": "controller-repay-linked-sac-balance-and-transfer",
+    "exports": ["controller.repay"],
+    "property": "existing_native_asset_balance_and_authorized_transfer_effects",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "Both balance sites use the same checked helper. The exact linked call reads the existing Pool balance from a resolved Stellar Asset Contract and returns signed I128 limbs to the caller. From the reached transfer helper with a successful modeled transfer, payer authorization, exact trustline debit and Pool credit, and unrelated committed data slots are verified. The actual measurement orchestration places the two reads around the transfer and reaches receipt serialization when its three helper continuations return.",
+    "boundary": "Balance success uses explicit readable existing state, resolution, nonreentry and TTL premises. The transfer starts inside its checked helper and assumes successful modeled dispatch. Transfer entry and complete caller composition, exact event and authorization evolution, TTL effects, and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/repay/RepaySacBalanceImport.lean",
+        "symbols": ["linked_repay_existing_balance_succeeds"]
+      },
+      {
+        "path": "verification/soroban/repay/RepaySacBalanceFinish.lean",
+        "symbols": ["loaded_repay_balance_reads_existing_balance"]
+      },
+      {
+        "path": "verification/soroban/repay/RepaySacTransfer.lean",
+        "symbols": ["loaded_repay_transfer_wrapper_returns_with_effects"]
+      },
+      {
+        "path": "verification/soroban/repay/RepaySacCalls.lean",
+        "symbols": ["loaded_repay_measurement_calls_and_serialization"]
+      },
+      {
+        "path": "verification/soroban/repay/RepaySacBalanceProbe.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
     "id": "flash-loan-exact-fee-terms-and-booking",
     "exports": ["pool.flash_loan"],
     "property": "half_up_fee_minimum_ordered_overflow_and_final_share_floor",

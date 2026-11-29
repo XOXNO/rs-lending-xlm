@@ -33,7 +33,8 @@ lean_lib LendingPoolPayout where
   roots := #[`PoolPayoutAmount, `PoolPayout]
 
 lean_lib LendingRepay where
-  roots := #[`ControllerRepayEntry, `RepayMeasuredHandoff, `PoolRepayRefund, `PoolRepayLoopPayout]
+  roots := #[`ControllerRepayEntry, `RepayMeasuredHandoff, `PoolRepayRefund, `PoolRepayLoopPayout,
+    `RepaySacBalanceFinish, `RepaySacTransfer]
 
 lean_lib LendingLiquidation where
   roots := #[`LiquidationEntry, `CreditReceiver]
