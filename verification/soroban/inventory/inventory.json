@@ -1577,6 +1577,100 @@
         "scope": "source_theorem"
       },
       {
+        "boundary": "The Wasm prefix stops at f181. The arithmetic proof starts with admitted decoded operands and object capacity. The four exact-artifact Lean replays exercise helper cases. Full Wasm narrow and wide execution, the adapter return, the enclosing endpoint, and enforcing native correspondence remain open.",
+        "claim": "The checked Pool entry valuation wrapper passes the exact count and index limbs and the RAY divisor. The signed widening helper returns the exact I256 object. The linked I256 multiply, add and divide compute the mathematical half-up result without intermediate overflow, preserving memory and all non-object Host fields. Representability and narrowing are characterized exactly.",
+        "exports": [
+          "pool.supply"
+        ],
+        "id": "pool-entry-valuation-half-up",
+        "property": "exact_ray_operands_and_linked_i256_half_up_arithmetic",
+        "references": [
+          {
+            "path": "verification/soroban/pool-endpoints/PoolHalfUpValuation.lean",
+            "symbols": [
+              "loaded_entry_guard_reaches_half_up",
+              "loaded_valuation_calls_half_up"
+            ]
+          },
+          {
+            "path": "verification/soroban/pool-endpoints/PoolHalfUpHost.lean",
+            "symbols": [
+              "loaded_pool_widens_signed_i128",
+              "linked_half_up_arithmetic"
+            ]
+          },
+          {
+            "path": "verification/soroban/pool-endpoints/PoolHalfUpArithmetic.lean",
+            "symbols": [
+              "host_half_up_narrows_exactly",
+              "ray_rounding_bracket"
+            ]
+          },
+          {
+            "path": "verification/soroban/pool-endpoints/PoolHalfUpValuationCheck.lean",
+            "symbols": []
+          },
+          {
+            "path": "verification/soroban/pool-endpoints/PoolHalfUpReplay.lean",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Starts at a reached f52 frame with decoded key and value and admitted write footprint. Cache serialization, restoration and return, endpoint publication, and outer rollback remain open.",
+        "claim": "The checked f52 suffix writes the exact prepared market record to the persistent State slot. It preserves the existing entry TTL or uses the new-entry minimum, and frames unrelated ordinary storage, guest memory, object table, source authorization, events and classic state.",
+        "exports": [
+          "pool.withdraw"
+        ],
+        "id": "pool-persistent-market-record-write",
+        "property": "linked_market_record_store_and_entry_ttl",
+        "references": [
+          {
+            "path": "verification/soroban/pool-endpoints/PoolMarketCommit.lean",
+            "symbols": [
+              "loaded_market_commit_writes_persistent_state"
+            ]
+          },
+          {
+            "path": "verification/soroban/pool-endpoints/PoolMarketCommitCheck.lean",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Starts after the rounding helper has written the two limbs. The arithmetic producer, return, token collection and booking, and endpoint rollback remain open.",
+        "claim": "The loaded fee wrapper writes one unit exactly when the rate is nonzero and both rounded limbs are zero. Otherwise it preserves the rounded fee. The checked suffix frames Host state and memory outside the result pair.",
+        "exports": [
+          "pool.flash_loan"
+        ],
+        "id": "pool-flash-fee-wasm-minimum",
+        "property": "nonzero_rate_and_zero_rounded_fee_minimum",
+        "references": [
+          {
+            "path": "verification/soroban/pool-endpoints/PoolFlashMinimum.lean",
+            "symbols": [
+              "loaded_pool_flash_minimum_after_rounding"
+            ]
+          },
+          {
+            "path": "verification/soroban/pool-endpoints/PoolFlashMinimumCheck.lean",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "Starts in the checked withdrawal or debit continuation with reached amount and cache operands. Fee and share provenance, storage commit, token transfer and outer rollback remain open.",
         "claim": "The loaded Pool withdraw debits the exact net amount from cash and reaches persistent commit with the exact snapshot and cache pointers. Insufficient cash at the first reserve check traps with error 112 before utilization, solvency, debit, or commit. The debit helper rejects a negative amount with error 14 before cash reads and a nonnegative amount above cash with error 112 before writes.",
         "exports": [
@@ -3065,6 +3159,15 @@
       "verification/soroban/pool-endpoints/ElapsedTime.lean": "4e67bffd3e552116b869786f53bee5c9da88295260b9a8bb98bb5b69fe4398c2",
       "verification/soroban/pool-endpoints/MarketTtl.lean": "2dbf59062bf8d59b31b5a245d134e0f730f2b7ebe076e8b5c8f9470800d1ce0e",
       "verification/soroban/pool-endpoints/MarketTtlLinked.lean": "f1f70fdb1479bbcc567585b0fdf0c00ea579c16163c1e9daac442e7ea3207514",
+      "verification/soroban/pool-endpoints/PoolFlashMinimum.lean": "68c8ef6b5ee6babeaffb6b195753787604e56aa5768c3691e4995fba0436756e",
+      "verification/soroban/pool-endpoints/PoolFlashMinimumCheck.lean": "97f81cd0750064a17006a1368a27f57e3aa0ff70f0041decf9b0740f3c7ced5f",
+      "verification/soroban/pool-endpoints/PoolHalfUpArithmetic.lean": "da854405535d9a7915eb4b300953a1aa4b869bafda5ba581bce4e0313839341b",
+      "verification/soroban/pool-endpoints/PoolHalfUpHost.lean": "b530a587a8b68d56ac0c4077c63ef06c209d889357e4e99ae23ab0ede57fe26c",
+      "verification/soroban/pool-endpoints/PoolHalfUpReplay.lean": "d842908b86d7f7a99334c3ba7213b33dcb0e45c2e9e6d9854ca897577fc30acd",
+      "verification/soroban/pool-endpoints/PoolHalfUpValuation.lean": "9d54509c6b57528f24a0032d50882afd09bc207a2a587b7da3a805873629cdfa",
+      "verification/soroban/pool-endpoints/PoolHalfUpValuationCheck.lean": "a3f14effda87efdbf54ee1dec39c36b8a7cac3eacad81c0360dcecd08504e1a6",
+      "verification/soroban/pool-endpoints/PoolMarketCommit.lean": "d16e40ad12dee68ad21619f7507266140010bd9f093521276cd514667e8c5518",
+      "verification/soroban/pool-endpoints/PoolMarketCommitCheck.lean": "8a294036b097d85a9ca378c5fc66405141a97225e02976aacbe7b1a471454d7a",
       "verification/soroban/pool-endpoints/PoolSupplyAccountingCheck.lean": "4af071e0a622398db8d04c27084ff0b186082ed6b08dc31a721580b640fff69a",
       "verification/soroban/pool-endpoints/PoolSupplyCash.lean": "f875b3a45a47b5ee6793942e04aaa6c1854801c02070d149fb5866c19dfb6794",
       "verification/soroban/pool-endpoints/PoolSupplyCeiling.lean": "d90140d5b81522858a2fcb6ecb7984225ada8d5887652736243c8ebf859168ca",

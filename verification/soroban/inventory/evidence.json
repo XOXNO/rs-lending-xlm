@@ -1015,6 +1015,75 @@
     ]
   },
   {
+    "id": "pool-entry-valuation-half-up",
+    "exports": ["pool.supply"],
+    "property": "exact_ray_operands_and_linked_i256_half_up_arithmetic",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Pool entry valuation wrapper passes the exact count and index limbs and the RAY divisor. The signed widening helper returns the exact I256 object. The linked I256 multiply, add and divide compute the mathematical half-up result without intermediate overflow, preserving memory and all non-object Host fields. Representability and narrowing are characterized exactly.",
+    "boundary": "The Wasm prefix stops at f181. The arithmetic proof starts with admitted decoded operands and object capacity. The four exact-artifact Lean replays exercise helper cases. Full Wasm narrow and wide execution, the adapter return, the enclosing endpoint, and enforcing native correspondence remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/PoolHalfUpValuation.lean",
+        "symbols": ["loaded_entry_guard_reaches_half_up", "loaded_valuation_calls_half_up"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolHalfUpHost.lean",
+        "symbols": ["loaded_pool_widens_signed_i128", "linked_half_up_arithmetic"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolHalfUpArithmetic.lean",
+        "symbols": ["host_half_up_narrows_exactly", "ray_rounding_bracket"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolHalfUpValuationCheck.lean",
+        "symbols": []
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolHalfUpReplay.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "pool-persistent-market-record-write",
+    "exports": ["pool.withdraw"],
+    "property": "linked_market_record_store_and_entry_ttl",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked f52 suffix writes the exact prepared market record to the persistent State slot. It preserves the existing entry TTL or uses the new-entry minimum, and frames unrelated ordinary storage, guest memory, object table, source authorization, events and classic state.",
+    "boundary": "Starts at a reached f52 frame with decoded key and value and admitted write footprint. Cache serialization, restoration and return, endpoint publication, and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/PoolMarketCommit.lean",
+        "symbols": ["loaded_market_commit_writes_persistent_state"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolMarketCommitCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "pool-flash-fee-wasm-minimum",
+    "exports": ["pool.flash_loan"],
+    "property": "nonzero_rate_and_zero_rounded_fee_minimum",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The loaded fee wrapper writes one unit exactly when the rate is nonzero and both rounded limbs are zero. Otherwise it preserves the rounded fee. The checked suffix frames Host state and memory outside the result pair.",
+    "boundary": "Starts after the rounding helper has written the two limbs. The arithmetic producer, return, token collection and booking, and endpoint rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/PoolFlashMinimum.lean",
+        "symbols": ["loaded_pool_flash_minimum_after_rounding"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolFlashMinimumCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
     "id": "pool-withdraw-exact-cash-debit",
     "exports": ["pool.withdraw"],
     "property": "signed_cash_debit_and_exact_reserve_rejection",
