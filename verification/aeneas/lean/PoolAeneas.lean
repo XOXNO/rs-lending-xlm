@@ -43,6 +43,7 @@ import PoolAeneas.Proofs.StrategySwap
 import PoolAeneas.Proofs.StrategyOrigination
 import PoolAeneas.Proofs.StrategyVertical
 import PoolAeneas.Proofs.NetSettlementReconciliation
+import PoolAeneas.Proofs.StrategyUserFlows
 import PoolAeneas.Proofs.Summaries
 import PoolAeneas.Proofs.SupplyVertical
 import PoolAeneas.Proofs.NoFit
