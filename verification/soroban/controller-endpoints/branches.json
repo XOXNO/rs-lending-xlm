@@ -1116,6 +1116,28 @@
         "description": "Socializes insolvent debt into the supply index and removes the account when remaining collateral is at or below the dust cap. Any caller may call it. It requires caller authorization."
       },
       {
+        "id": "malformed_caller_tag",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 163
+          }
+        ],
+        "description": "A caller value whose public ABI tag is not Address rejects with WasmVm.InvalidAction before account decoding or authorization. The outer invocation preserves ledger entries and expirations and commits no events."
+      },
+      {
+        "id": "malformed_account_id",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 163
+          }
+        ],
+        "description": "An account-id value rejected by the checked decoder raises WasmVm.InvalidAction before caller authorization. The outer invocation preserves ledger entries and expirations and commits no events."
+      },
+      {
         "id": "flash_in_progress",
         "outcome": "rejection",
         "sources": [
@@ -5293,6 +5315,17 @@
           }
         ],
         "description": "Socializes insolvent debt into the supply index and removes the account. It bypasses the permissionless collateral dust cap. Requires owner authorization."
+      },
+      {
+        "id": "malformed_account_id",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 783
+          }
+        ],
+        "description": "An account-id value rejected by the checked decoder raises WasmVm.InvalidAction before the owner lookup or authorization gate. The outer invocation preserves ledger entries and expirations and commits no events."
       },
       {
         "id": "owner_unset",

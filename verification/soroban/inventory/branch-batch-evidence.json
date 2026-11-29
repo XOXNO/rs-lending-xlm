@@ -589,6 +589,166 @@
         "whole endpoint",
         "metered production correspondence"
       ]
+    },
+    {
+      "id": "controller-clean-bad-debt-malformed-narrow",
+      "status": "reviewed_passing",
+      "source_commit": "b2c67560e9d5779910daf19dd95876ac9f10a226",
+      "contract": "controller",
+      "export": "clean_bad_debt",
+      "related_endpoint_branches": [
+        "malformed_caller_tag",
+        "malformed_account_id"
+      ],
+      "coverage_boundary": "Exact checked local f362 rejection traces for a non-Address caller tag and for a decoder error flag, plus native public-export replay showing WasmVm.InvalidAction, unchanged ledger entries and expirations, and zero committed events. Public dispatch into the modeled frames and decoder error generation remain open.",
+      "whole_endpoint_credit": false,
+      "arithmetic_formula_credit": false,
+      "production_correspondence": false,
+      "replay_credit": true,
+      "theorem": {
+        "sources": [
+          {
+            "path": "verification/soroban/controller-endpoints/BadDebtGate.lean",
+            "sha256": "b5da1268b2d01bc5b97bcf6b95d049d32646049babc1eb6bb90dc991cd2e677b"
+          },
+          {
+            "path": "verification/soroban/controller-endpoints/BadDebtPublicMalformed.lean",
+            "sha256": "70561f6fb76278a73a3cb402cdd64fb31a82dfbd851d412a3828ba225ba59238"
+          }
+        ],
+        "exact_type_declarations": [
+          "LendingVerification.BadDebtGate.controller_bad_debt_entry_and_gate_order",
+          "LendingVerification.BadDebtGate.dust_zero_high_admits_iff",
+          "LendingVerification.BadDebtPublicMalformed.clean_wrong_caller_tag_traps_before_account_decode",
+          "LendingVerification.BadDebtPublicMalformed.clean_decoder_error_flag_traps_before_authorization",
+          "LendingVerification.BadDebtPublicMalformed.malformed_public_bad_debt_rolls_back"
+        ]
+      },
+      "artifact_binding": {
+        "artifact": "controller.wasm",
+        "sha256": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
+        "checker": {
+          "path": "verification/soroban/controller-endpoints/BadDebtGateCheck.lean",
+          "sha256": "84443a59172bd1f41a0eaabff183bf62208890107417bef1fa7a8b18d83b8cb4"
+        },
+        "release_manifest": {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        }
+      },
+      "axiom_audit": {
+        "audited_declarations": 7,
+        "custom_axioms": [],
+        "transcript": {
+          "path": "verification/soroban/inventory/reviews/controller-bad-debt-malformed-narrow.transcript.txt",
+          "sha256": "ef6713c30fbbf8baf11b883ef717dc9db7a1eaeea1b835c5bd81680f8a28998e"
+        }
+      },
+      "enforcing_replay": {
+        "test": {
+          "path": "tests/test-harness/tests/bad_debt_malformed_linked_wasm.rs",
+          "sha256": "ca8d1bda417de7b657f3e7fac2e257425e9f4b47977caa967ffc0d7175b68ac0"
+        },
+        "test_name": "malformed_bad_debt_public_calls_trap_first_and_roll_back",
+        "artifact_sha256": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
+        "result": "1 passed; 0 failed"
+      },
+      "independent_review": {
+        "reviewer": "/root/funds_liq_review",
+        "decision": "approved",
+        "report": {
+          "path": "verification/soroban/inventory/reviews/controller-bad-debt-malformed-narrow.md",
+          "sha256": "4577fcb6183c0ea32f6c10475b9389e2d530ed5debd10ddf520e20a9453a315d"
+        }
+      },
+      "excluded": [
+        "symbolic public dispatch into f362",
+        "f249 decoder error generation",
+        "public trap adaptation and generic rollback composition",
+        "authorization success and account ownership",
+        "socialize_bad_debt settlement arithmetic and effects",
+        "whole endpoint",
+        "metered production correspondence"
+      ]
+    },
+    {
+      "id": "controller-force-socialize-bad-debt-malformed-narrow",
+      "status": "reviewed_passing",
+      "source_commit": "b2c67560e9d5779910daf19dd95876ac9f10a226",
+      "contract": "controller",
+      "export": "force_socialize_bad_debt",
+      "related_endpoint_branches": [
+        "malformed_account_id"
+      ],
+      "coverage_boundary": "Exact checked local f374 rejection trace for a decoder error flag, plus native public-export replay showing WasmVm.InvalidAction before the owner gate, unchanged ledger entries and expirations, and zero committed events. Public dispatch into the modeled frame and decoder error generation remain open.",
+      "whole_endpoint_credit": false,
+      "arithmetic_formula_credit": false,
+      "production_correspondence": false,
+      "replay_credit": true,
+      "theorem": {
+        "sources": [
+          {
+            "path": "verification/soroban/controller-endpoints/BadDebtGate.lean",
+            "sha256": "b5da1268b2d01bc5b97bcf6b95d049d32646049babc1eb6bb90dc991cd2e677b"
+          },
+          {
+            "path": "verification/soroban/controller-endpoints/BadDebtPublicMalformed.lean",
+            "sha256": "70561f6fb76278a73a3cb402cdd64fb31a82dfbd851d412a3828ba225ba59238"
+          }
+        ],
+        "exact_type_declarations": [
+          "LendingVerification.BadDebtGate.controller_bad_debt_entry_and_gate_order",
+          "LendingVerification.BadDebtGate.force_zero_high_admits_iff",
+          "LendingVerification.BadDebtPublicMalformed.force_decoder_error_flag_traps_before_owner_gate",
+          "LendingVerification.BadDebtPublicMalformed.malformed_public_bad_debt_rolls_back"
+        ]
+      },
+      "artifact_binding": {
+        "artifact": "controller.wasm",
+        "sha256": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
+        "checker": {
+          "path": "verification/soroban/controller-endpoints/BadDebtGateCheck.lean",
+          "sha256": "84443a59172bd1f41a0eaabff183bf62208890107417bef1fa7a8b18d83b8cb4"
+        },
+        "release_manifest": {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        }
+      },
+      "axiom_audit": {
+        "audited_declarations": 7,
+        "custom_axioms": [],
+        "transcript": {
+          "path": "verification/soroban/inventory/reviews/controller-bad-debt-malformed-narrow.transcript.txt",
+          "sha256": "ef6713c30fbbf8baf11b883ef717dc9db7a1eaeea1b835c5bd81680f8a28998e"
+        }
+      },
+      "enforcing_replay": {
+        "test": {
+          "path": "tests/test-harness/tests/bad_debt_malformed_linked_wasm.rs",
+          "sha256": "ca8d1bda417de7b657f3e7fac2e257425e9f4b47977caa967ffc0d7175b68ac0"
+        },
+        "test_name": "malformed_bad_debt_public_calls_trap_first_and_roll_back",
+        "artifact_sha256": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
+        "result": "1 passed; 0 failed"
+      },
+      "independent_review": {
+        "reviewer": "/root/funds_liq_review",
+        "decision": "approved",
+        "report": {
+          "path": "verification/soroban/inventory/reviews/controller-bad-debt-malformed-narrow.md",
+          "sha256": "4577fcb6183c0ea32f6c10475b9389e2d530ed5debd10ddf520e20a9453a315d"
+        }
+      },
+      "excluded": [
+        "symbolic public dispatch into f374",
+        "f249 decoder error generation",
+        "public trap adaptation and generic rollback composition",
+        "owner lookup, authorization success and account ownership",
+        "socialize_bad_debt settlement arithmetic and effects",
+        "whole endpoint",
+        "metered production correspondence"
+      ]
     }
   ]
 }
