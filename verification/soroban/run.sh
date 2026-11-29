@@ -2,10 +2,20 @@
 set -euo pipefail
 
 release_gate=false
-if [[ ${1:-} == --release-gate ]]; then
-    release_gate=true
-    shift
-fi
+draft_all=false
+while true; do
+    case ${1:-} in
+        --release-gate)
+            release_gate=true
+            shift
+            ;;
+        --draft-all)
+            draft_all=true
+            shift
+            ;;
+        *) break ;;
+    esac
+done
 
 scope=all
 if [[ ${1:-} == --supply-only ]]; then
@@ -26,13 +36,21 @@ if "$release_gate" && [[ $scope != all ]]; then
     printf '%s\n' '--release-gate requires the full replay suite' >&2
     exit 2
 fi
+if "$draft_all" && [[ $scope != all ]]; then
+    printf '%s\n' '--draft-all requires the full proof workspace' >&2
+    exit 2
+fi
+if "$draft_all" && "$release_gate"; then
+    printf '%s\n' '--draft-all is a build-only draft pass; run --release-gate separately' >&2
+    exit 2
+fi
 if [[ $# -lt 1 || $# -gt 3 || (${3:-v2.1.0} != v2.1.0) ]] ||
    [[ $scope == all && $# -ne 3 ]]; then
     usage_args='/path/to/release-wasm v2.1.0'
     if [[ $scope == supply ]]; then
         usage_args='[/path/to/deploy-wasm [v2.1.0]]'
     fi
-    printf 'Usage: %s [--release-gate] {--published | /path/to/soroban-lean | --foundation-git URL} %s\n' \
+    printf 'Usage: %s [--release-gate | --draft-all] {--published | /path/to/soroban-lean | --foundation-git URL} %s\n' \
         "$0" "$usage_args" >&2
     exit 2
 fi
@@ -69,14 +87,14 @@ mkdir "$proof_workspace"
 cp "$verification/controller-endpoints"/{SupplyPause.lean,SupplyPauseCheck.lean,PauseStorage.lean,PauseStorageCheck.lean} \
     "$verification/controller-endpoints"/{PauseReader.lean,PauseReaderCheck.lean,PauseKeyVector.lean} \
     "$verification/controller-endpoints"/{PauseSymbol.lean,PauseKeyBuilder.lean,SupplyPaused.lean,SupplyPausedCheck.lean} \
-    "$verification/controller-endpoints"/{SupplyUnpaused.lean,SupplyAuthorization.lean,SupplyFlashSymbol.lean,SupplyFlashVector.lean,SupplyFlashRecord.lean,SupplyFlashBuilder.lean,SupplyFlashRead.lean,SupplyPublicUnpaused.lean,SupplyPublicBatch.lean,SupplyPrepared.lean,CheckSupplyAuthorization.lean} \
+    "$verification/controller-endpoints"/{SupplyUnpaused.lean,SupplyAuthorization.lean,SupplyFlashSymbol.lean,SupplyFlashVector.lean,SupplyFlashRecord.lean,SupplyFlashBuilder.lean,SupplyFlashRead.lean,SupplyPublicUnpaused.lean,SupplyPublicBatch.lean,SupplyPrepared.lean,SupplyWrongPaymentArity.lean,CheckSupplyAuthorization.lean} \
     "$proof_workspace/"
 cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding.lean,ReceiptEncodingCheck.lean} \
     "$here"/{BalanceRequest.lean,TransferRequest.lean,SacSupply.lean,SupplyReceiptProof.lean,SupplyReceiptComposition.lean,PoolSupplyDispatch.lean} \
     "$here"/{SupplyActionMap.lean,SupplyActionMapCheck.lean,SupplyEntryVector.lean,SupplyEntryVectorCheck.lean} \
     "$here"/{SupplyActionReturn.lean,SupplyActionReturnCheck.lean} \
     "$here"/{SupplyActionAppend.lean,SupplyLoopExit.lean,SupplyExport.lean,ThreeWordCopy.lean,ContractError.lean} \
-    "$here"/{SupplyAggregation.lean,SupplyAggregationCheck.lean,SupplyAggregationInit.lean,SupplyCursor.lean,SupplyPaymentIterator.lean,SupplyPaymentTuple.lean,SupplyAggregationInitCheck.lean} \
+    "$here"/{SupplyAggregation.lean,SupplyAggregationCheck.lean,SupplyAggregationInit.lean,SupplyCursor.lean,SupplyPaymentIterator.lean,SupplyPaymentTuple.lean,SupplyPaymentDecoder.lean,SupplyPaymentDecoderCheck.lean,SupplyAggregationInitCheck.lean} \
     "$verification/shared"/{AccountIdDecoder.lean,I128Order.lean} "$verification/SacPayout.lean" \
     "$here"/{OwnerStorage.lean,OwnerOfEntry.lean,OwnerProofAudit.lean} "$proof_workspace/"
 targets=(SorobanLean LendingSupply)
@@ -101,6 +119,29 @@ if [[ $scope == all ]]; then
     cp "$verification/pool-endpoints"/{PoolHalfUpArithmetic.lean,PoolHalfUpExecution.lean,PoolHalfUpHost.lean,PoolHalfUpValuation.lean,PoolHalfUpValuationCheck.lean,PoolHalfUpReplay.lean} \
         "$verification/pool-endpoints"/{PoolMarketCommit.lean,PoolMarketCommitCheck.lean,PoolFlashMinimum.lean,PoolFlashMinimumCheck.lean} "$proof_workspace/"
     targets+=(LendingControllerViews LendingPositionNft LendingWithdraw LendingRepay LendingLiquidation LendingStrategy LendingConfig LendingPoolEndpoints)
+    if "$draft_all"; then
+        python3 -B "$verification/tools/check_lean_module_graph.py"
+        python3 -B "$verification/tools/check_lean_module_graph.py" \
+            --copy-to "$proof_workspace"
+        python3 -B "$verification/tools/check_lean_module_graph.py" \
+            --emit-lake-roots --include-generated-roots \
+            --output "$proof_workspace/LendingDraftAll.roots"
+        python3 -B "$verification/tools/stage_draft_lakefile.py" \
+            "$proof_workspace/lakefile.lean" "$proof_workspace/LendingDraftAll.roots"
+        python3 -B - "$verification/inventory" "$artifacts" "$proof_workspace" <<'PY'
+from pathlib import Path
+import sys
+
+sys.path.insert(0, sys.argv[1])
+import gate
+
+artifacts = Path(sys.argv[2])
+workspace = Path(sys.argv[3])
+gate.check_candidate(artifacts)
+gate.write_artifact_module(workspace, artifacts)
+PY
+        targets+=(LendingDraftAll)
+    fi
 fi
 cd "$proof_workspace"
 lakeproof=(elan run "$(cat lean-toolchain)" lake -K "sorobanLeanGit=$foundation_git")
@@ -132,6 +173,11 @@ if "$release_gate"; then
     python3 -B "$verification/inventory/gate.py" --preflight "$artifacts" "$revision" "$proof_workspace"
 fi
 "${lakeproof[@]}" build "${targets[@]}"
+
+if "$draft_all"; then
+    printf '%s\n' 'Draft-all Lean build passed; release evidence and replay gates remain closed.'
+    exit 0
+fi
 
 if [[ $scope == all ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --stdin <<'LEAN'
@@ -279,6 +325,7 @@ if [[ $# -eq 3 ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyEntryVectorCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyAggregationCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyAggregationInitCheck.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyPaymentDecoderCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean --run PoolSupplyDispatch.lean "$artifacts/controller.wasm" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean --run OwnerOfEntry.lean "$artifacts/position_nft.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyPauseCheck.lean "$artifacts/controller.wasm"
