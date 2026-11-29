@@ -1183,12 +1183,31 @@
     "property": "exact_saturating_elapsed_milliseconds",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The loaded arithmetic passes the exact nonnegative difference between the two timestamp words to the Pool U64 encoder. The segment preserves the Host and the VM instance.",
-    "boundary": "Starts after loading the timestamps from the market cache. Cache loading, conversion overflow, encoding, and outer commit remain separate.",
+    "claim": "The loaded arithmetic passes the exact truncated difference between the timestamp words to the Pool U64 encoder. The caller resumes with zero status and the canonical inline value or the exact U64 object reference.",
+    "boundary": "Starts after loading the timestamps from the market cache. Cache loading, conversion overflow, public result readback and outer commit remain separate.",
     "references": [
       {
         "path": "verification/soroban/pool-endpoints/ElapsedTime.lean",
-        "symbols": ["chosen_is_saturating", "loaded_delta_time_reaches_encoder"]
+        "symbols": ["chosen_is_saturating", "loaded_delta_time_reaches_encoder", "loaded_delta_time_encodes_elapsed"]
+      }
+    ]
+  },
+  {
+    "id": "pool-canonical-u64-result-encoder",
+    "exports": ["pool.get_delta_time"],
+    "property": "exact_inline_and_object_encoding_and_caller_effects",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The loaded Pool helper encodes any admitted U64, writes a zero status and the canonical value into the result buffer, and resumes the caller. At and above the inline boundary the linked Host allocates exactly one U64 object.",
+    "boundary": "The checked internal call with sufficient result memory, local capacity and object capacity when boxing. The calling export supplies those premises.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/PoolU64Result.lean",
+        "symbols": ["loaded_pool_encoder_inline_u64", "loaded_pool_encoder_object_u64", "loaded_u64_encoder_call"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolU64ResultCheck.lean",
+        "symbols": []
       }
     ]
   },

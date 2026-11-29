@@ -92,6 +92,7 @@ if [[ $scope == all ]]; then
         "$proof_workspace/"
     cp "$verification/pool-endpoints"/{MarketTtl.lean,ReservesHost.lean,MarketTtlLinked.lean,ReservesResult.lean} \
         "$verification/pool-endpoints"/{ReservesRead.lean,ReservesUnpack.lean,ReservesMarshal.lean,ReservesTypedUnpack.lean,CheckReservesDecode.lean} \
+        "$verification/pool-endpoints"/{PoolU64Result.lean,PoolU64ResultCheck.lean} \
         "$proof_workspace/"
     targets+=(LendingControllerViews LendingWithdraw LendingRepay LendingLiquidation LendingStrategy LendingConfig LendingPoolEndpoints)
 fi
@@ -333,6 +334,7 @@ if [[ $scope == all ]]; then
         "$scratch/FlashPosition.lean" "${common[@]}" "$artifacts/mock_oracle.wasm" "$artifacts/flash_position_receiver.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run AppVersionReadCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run MarketTtl.lean "$artifacts/pool.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run PoolU64ResultCheck.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$verification/pool-endpoints/ElapsedTime.lean" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run ReservesResult.lean "$artifacts/pool.wasm"

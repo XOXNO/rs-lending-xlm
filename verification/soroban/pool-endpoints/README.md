@@ -67,8 +67,10 @@ public transaction and cover typed map handling and subsequent market
 operations.
 
 The [elapsed-time proof](ElapsedTime.lean) follows the pinned
-`get_delta_time` arithmetic from the two loaded timestamps to the U64 encoder.
-The unsigned comparison detects wrapped subtraction and replaces it with zero.
+`get_delta_time` arithmetic from the two loaded timestamps through the U64
+encoder. The unsigned comparison detects wrapped subtraction and replaces it
+with zero. The checked helper writes the status and canonical U64 value, then
+resumes the caller. The same helper supports other checked Pool call sites.
 The enforcing and linked replays check equal, earlier, and later ledger
 timestamps, both U64 encodings, and the last convertible second. The next
 second returns the exact overflow error. The storage load and final public return still need composition.

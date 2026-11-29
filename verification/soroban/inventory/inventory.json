@@ -1763,8 +1763,8 @@
         "scope": "fixture_replay"
       },
       {
-        "boundary": "Starts after loading the timestamps from the market cache. Cache loading, conversion overflow, encoding, and outer commit remain separate.",
-        "claim": "The loaded arithmetic passes the exact nonnegative difference between the two timestamp words to the Pool U64 encoder. The segment preserves the Host and the VM instance.",
+        "boundary": "Starts after loading the timestamps from the market cache. Cache loading, conversion overflow, public result readback and outer commit remain separate.",
+        "claim": "The loaded arithmetic passes the exact truncated difference between the timestamp words to the Pool U64 encoder. The caller resumes with zero status and the canonical inline value or the exact U64 object reference.",
         "exports": [
           "pool.get_delta_time"
         ],
@@ -1775,8 +1775,36 @@
             "path": "verification/soroban/pool-endpoints/ElapsedTime.lean",
             "symbols": [
               "chosen_is_saturating",
-              "loaded_delta_time_reaches_encoder"
+              "loaded_delta_time_reaches_encoder",
+              "loaded_delta_time_encodes_elapsed"
             ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "The checked internal call with sufficient result memory, local capacity and object capacity when boxing. The calling export supplies those premises.",
+        "claim": "The loaded Pool helper encodes any admitted U64, writes a zero status and the canonical value into the result buffer, and resumes the caller. At and above the inline boundary the linked Host allocates exactly one U64 object.",
+        "exports": [
+          "pool.get_delta_time"
+        ],
+        "id": "pool-canonical-u64-result-encoder",
+        "property": "exact_inline_and_object_encoding_and_caller_effects",
+        "references": [
+          {
+            "path": "verification/soroban/pool-endpoints/PoolU64Result.lean",
+            "symbols": [
+              "loaded_pool_encoder_inline_u64",
+              "loaded_pool_encoder_object_u64",
+              "loaded_u64_encoder_call"
+            ]
+          },
+          {
+            "path": "verification/soroban/pool-endpoints/PoolU64ResultCheck.lean",
+            "symbols": []
           }
         ],
         "release_scope": [
@@ -2675,9 +2703,11 @@
       "verification/soroban/controller-endpoints/SupplyPublicBatch.lean": "a3cb3c7d60a46ba17d40af7cf511f3e78cba18d2c3a1b5df594e2e731939eea8",
       "verification/soroban/liquidation/CreditReceiver.lean": "a14274d52fe60df8d0452c33d23e99038197ca0d0d3cf6d071d07c4df8f53a16",
       "verification/soroban/liquidation/LiquidationEntry.lean": "224a947776385e4bee6387adb5c4ca7077402e617a62f458e770dae1fd9984fa",
-      "verification/soroban/pool-endpoints/ElapsedTime.lean": "29c739dc3bd4542d8f7eea98e135418acd3d864bda7dfe19c89a36daf238ec02",
+      "verification/soroban/pool-endpoints/ElapsedTime.lean": "479304298fa3ab18aba9b1de25463d8223f6b05282c43177a85e979399137b42",
       "verification/soroban/pool-endpoints/MarketTtl.lean": "2dbf59062bf8d59b31b5a245d134e0f730f2b7ebe076e8b5c8f9470800d1ce0e",
       "verification/soroban/pool-endpoints/MarketTtlLinked.lean": "f1f70fdb1479bbcc567585b0fdf0c00ea579c16163c1e9daac442e7ea3207514",
+      "verification/soroban/pool-endpoints/PoolU64Result.lean": "f6f49b85e0ae15a3ed5a1fad72cb22c97fbbb1cfda3db927c9fb440c86b237ec",
+      "verification/soroban/pool-endpoints/PoolU64ResultCheck.lean": "b371b9c3abd8efdb1d2cccd894c5308da0d2871f45db2f6694c2bd943b2c0395",
       "verification/soroban/pool-endpoints/ReservesKeyVector.lean": "4c8915f2367ab4548350fdd32d124c51a388077f13ef3379cf443311b42708ed",
       "verification/soroban/pool-endpoints/ReservesMissing.lean": "973a060124f258b6b47062d6259039e251119802467267d3a33389e53b7fd04a",
       "verification/soroban/pool-endpoints/ReservesRead.lean": "aaf988059fe84aaa6f11db99fe345f61fffe429e93f04f6f1361d60a4a172f50",

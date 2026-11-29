@@ -1,4 +1,4 @@
-import ReceiptSubtraction
+import PoolU64Result
 import SorobanLean.ProofAudit
 
 namespace LendingVerification.PoolElapsedTime
@@ -126,9 +126,57 @@ theorem loaded_delta_time_reaches_encoder {bytes : ByteArray} (pool : Contract.L
   exact ⟨tail, body, chosen_is_saturating current last ▸
     arithmetic_steps _ _ _ state current last local1 local2 output local3 tail⟩
 
+/-- From the already loaded cache timestamps through the actual encoder
+    call, the loaded export resumes with a zero status word and the canonical
+    U64 value of the saturated elapsed time in the guest result buffer. -/
+theorem loaded_delta_time_encodes_elapsed {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (shape : checked pool.core = true)
+    (encoderShape : PoolU64Result.checked pool.core = true)
+    (encoderImport : PoolU64Result.objectChecked pool.core = true)
+    (encoderCaller : PoolU64Result.callerChecked pool.core = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (memory : MemoryState)
+    (current last : BitVec 64) (local1 local2 : Value) (output : BitVec 32) (local3 : BitVec 64)
+    (visible : state.inst.memory = some memory) (bounds : output.toNat + 16 ≤ memory.bytes.size)
+    (localsRoom : 2 ≤ limits.locals)
+    (room : 2^56 ≤ current.toNat - last.toNat → state.host.objects.size < 2^31) :
+    let elapsed := BitVec.ofNat 64 (current.toNat - last.toNat)
+    let step := VM.step pool.core (LinkedLedger.contractFrameHost 28 pool.core ctx nested) limits
+    ∃ tail word written objects,
+      arithmeticTail pool.core = some (arithmetic ++ .call 86 :: tail) ∧
+      GuestInt256.decode objects word = .ok (.u64 elapsed) ∧
+      Memory.loadU 64 8 written output 0 = .ok 0 ∧
+      Memory.loadU 64 8 written output 8 = .ok word ∧
+      objects = (if elapsed.toNat < 2^56 then state.host.objects
+        else state.host.objects.push (.scalar (.u64 elapsed))) ∧
+      VM.Advances step (ready state current last local1 local2 (.i32 output) local3 tail)
+        (LendingSupply.ReceiptSubtraction.frame
+          { state with
+            «host» := { state.host with objects }
+            inst := { state.inst with memory := some {memory with bytes := written} } }
+          #[.i64 current, local1, local2, .i64 (current - last)] tail []) := by
+  dsimp only
+  let elapsed := BitVec.ofNat 64 (current.toNat - last.toNat)
+  have exactNat : elapsed.toNat = current.toNat - last.toNat := by
+    have currentFits := current.isLt
+    simp [elapsed, Nat.mod_eq_of_lt (by omega : current.toNat - last.toNat < 2^64)]
+  obtain ⟨tail, pinned, subtraction⟩ := loaded_delta_time_reaches_encoder pool shape ctx nested limits
+    state current last local1 local2 (.i32 output) local3
+  let afterSubtraction := encoderReady state current last elapsed local1 local2 (.i32 output) tail
+  have capacity : 2^56 ≤ elapsed.toNat → afterSubtraction.host.objects.size < 2^31 := by
+    rw [exactNat]
+    exact room
+  obtain ⟨word, written, objects, decoded, status, value, structureCheck, encoded⟩ :=
+    PoolU64Result.loaded_u64_encoder_call pool encoderShape encoderImport encoderCaller
+      ctx nested limits afterSubtraction memory output elapsed [] tail rfl rfl visible bounds
+      localsRoom capacity
+  exact ⟨tail, word, written, objects, pinned, decoded, status, value, structureCheck,
+    subtraction.trans encoded⟩
+
 end LendingVerification.PoolElapsedTime
 
 #audit_soroban_theorem LendingVerification.PoolElapsedTime.loaded_delta_time_reaches_encoder
+#audit_soroban_theorem LendingVerification.PoolElapsedTime.loaded_delta_time_encodes_elapsed
 
 open SorobanLean.Wasm in
 def main (args : List String) : IO Unit := do
