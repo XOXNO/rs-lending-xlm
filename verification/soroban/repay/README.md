@@ -75,7 +75,10 @@ corresponding VM trap.
 positive-amount guards, current Pool address lookup, and the full `f58`
 trace. A successful call restores the stack global and returns to the
 caller of `f57`. The trap cases preserve the child response at the VM trap
-boundary. The caller's accounting and enclosing rollback remain open.
+boundary. The token call starts with the caller's ledger and authorization
+state. Its object table also contains the Pool address, the amount object
+when one is needed, and the refund argument vector. The caller's accounting
+and enclosing rollback remain open.
 
 Run the [shared verification runner](../README.md) to check the release
 hash, the linked proofs, and the replays using the pinned Soroban Lean

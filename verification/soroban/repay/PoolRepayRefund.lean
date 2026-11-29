@@ -715,6 +715,15 @@ private def encodedRefundArguments (pool : Auth.ContractId) (payer : StellarAsse
   [⟨.contractAddress pool, some senderWire⟩, ⟨payer.value, some payerWire⟩,
     ⟨.int128 .signed amount, some amountWire⟩]
 
+private def refundVectorInput (state : GuestLedger.State) (objects : GuestObjects.Table) (pool : Auth.ContractId)
+    (payer : StellarAsset.Address) (amount : BitVec 128) (senderWire payerWire amountWire : Word) :
+    GuestLedger.State :=
+  {state with objects := objects.push (.vector (encodedRefundArguments pool payer amount senderWire payerWire amountWire))}
+
+private def refundAmountObjects (objects : GuestObjects.Table) (high low : Word) : GuestObjects.Table :=
+  if LendingSupply.ReceiptEncoding.needsObject high low = 0#32 then objects
+  else objects.push (.int128 .signed (high ++ low))
+
 private theorem allocateRefundVector (ctx : GuestLedger.Context) (state : GuestLedger.State)
     (memory : Option MemoryState) (start : BitVec 32) (assetIndex : Nat) (assetId : Auth.ContractId)
     (payer : StellarAsset.Address) (amount : BitVec 128) (senderWire payerWire amountWire : Word)
@@ -868,6 +877,8 @@ theorem poolRepayBuildsRefundVector
     let asset := GuestObjects.reference assetIndex 77
     ∃ fn rest vector next, functionAt pool.core 58 = some fn ∧
       refundCopyTail fn.body = some (refundVectorOperands ++ .call 75 :: .call 138 :: rest) ∧
+      next = refundVectorInput state.host state.host.objects ctx.contractId
+        payer amount senderWire payerWire amountWire ∧
       VM.Advances (VM.step pool.core guestHost limits)
         (vectorOperandFrame state (refundVectorOperands ++ .call 75 :: .call 138 :: rest))
         (vectorOperandFrame { state with «host» := next } (.call 138 :: rest)
@@ -886,8 +897,7 @@ theorem poolRepayBuildsRefundVector
   let argv : Array SorobanLean.Wasm.Value := #[.i64 (Value.fromU32 start), .i64 (Value.fromU32 (3#32))]
   let asset := GuestObjects.reference assetIndex 77
   let vector := GuestObjects.reference state.host.objects.size 75
-  let entries := encodedRefundArguments ctx.contractId payer amount senderWire payerWire amountWire
-  let next : GuestLedger.State := { state.host with objects := state.host.objects.push (.vector entries) }
+  let next : GuestLedger.State := refundVectorInput state.host state.host.objects ctx.contractId payer amount senderWire payerWire amountWire
   obtain ⟨allocated, target, arguments⟩ := allocateRefundVector ctx state.host state.inst.memory
     start assetIndex assetId payer amount senderWire payerWire amountWire
     tokenPresent decodedSender decodedPayer decodedAmount room stored
@@ -903,7 +913,7 @@ theorem poolRepayBuildsRefundVector
     (.call 75 :: .call 138 :: rest) asset base assetLocal baseLocal
   have built := runRefundVectorHelper pool.core guestHost vectorChecked limits enough state
     (.call 138 :: rest) start asset vector next reply
-  exact ⟨fn, rest, vector, next, found, copyTail, operands.trans built, target, arguments⟩
+  exact ⟨fn, rest, vector, next, found, copyTail, rfl, operands.trans built, target, arguments⟩
 
 
 /-- The checked continuation just after the refund copy loop constructs the
@@ -935,6 +945,8 @@ theorem poolRepayRefundFromMemory
     let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
     ∃ fn rest next, functionAt pool.core 58 = some fn ∧
       refundCopyTail fn.body = some (refundVectorOperands ++ .call 75 :: .call 138 :: rest) ∧
+      next = refundVectorInput state.host state.host.objects ctx.contractId
+        payer amount senderWire payerWire amountWire ∧
       let reply := dispatchReply runChild (refundRequest assetId ctx.contractId payer amount)
         next state.inst.memory
       let resumed := applyRefundReply { state with frame := refundCaller state rest [] } reply
@@ -942,14 +954,14 @@ theorem poolRepayRefundFromMemory
         (vectorOperandFrame state (refundVectorOperands ++ .call 75 :: .call 138 :: rest))
         resumed reply.result := by
   have vectorLocals : 2 ≤ limits.locals := by omega
-  obtain ⟨fn, rest, vector, next, found, tail, built, target, arguments⟩ :=
+  obtain ⟨fn, rest, vector, next, found, tail, vectorObjects, built, target, arguments⟩ :=
     poolRepayBuildsRefundVector pool checked vectorChecked registry ctx fuel depth limits
       vectorLocals state base assetIndex assetId payer amount senderWire payerWire amountWire
       baseLocal assetLocal tokenPresent decodedSender decodedPayer decodedAmount room stored
   have called := poolRepayRefundReturnsToCaller pool checked registry ctx fuel depth limits
     enough { state with «host» := next } rest []
     (GuestObjects.reference assetIndex 77) vector assetId payer amount target arguments
-  exact ⟨fn, rest, next, found, tail, prependRefundOutcome built called⟩
+  exact ⟨fn, rest, next, found, tail, vectorObjects, prependRefundOutcome built called⟩
 
 
 private abbrev refundCopyLoop : Instr := LendingSupply.ThreeWordCopy.loopInstr 5 6
@@ -1058,6 +1070,8 @@ theorem poolRepayRefundFromScratch
     ∃ fn rest written next, functionAt pool.core 58 = some fn ∧
       let tail := refundVectorOperands ++ .call 75 :: .call 138 :: rest
       refundCopySegment fn.body = some (refundCopyLoop :: tail) ∧
+      next = refundVectorInput state.host state.host.objects ctx.contractId
+        payer (inputs.high ++ inputs.low) inputs.sender inputs.payer amountWire ∧
       let copied := copyFrame { state with inst := { state.inst with memory := some written } }
         inputs 24 [] [] state.frame.labels
       let reply := dispatchReply runChild
@@ -1077,7 +1091,7 @@ theorem poolRepayRefundFromScratch
   have assetLocal : after.frame.locals[0]? = some (.i64 (GuestObjects.reference assetIndex 77)) := by
     change some (SorobanLean.Wasm.Value.i64 inputs.asset) = _
     rw [assetWire]
-  obtain ⟨same, rest, next, function, suffix, called⟩ :=
+  obtain ⟨same, rest, next, function, suffix, vectorObjects, called⟩ :=
     poolRepayRefundFromMemory pool checked vectorChecked registry ctx fuel depth limits enough after
       inputs.base assetIndex assetId payer (inputs.high ++ inputs.low) inputs.sender inputs.payer amountWire
       baseLocal assetLocal tokenPresent decodedSender decodedPayer decodedAmount room actualWords
@@ -1087,7 +1101,7 @@ theorem poolRepayRefundFromScratch
   rw [loopBody] at suffix
   have sameTail : tail = refundVectorOperands ++ .call 75 :: .call 138 :: rest := Option.some.inj suffix
   subst tail
-  exact ⟨fn, rest, written, next, found, loopBody, prependRefundOutcome copied called⟩
+  exact ⟨fn, rest, written, next, found, loopBody, vectorObjects, prependRefundOutcome copied called⟩
 
 private theorem storedScratchWord (memory : MemoryState) (base offset : BitVec 32) (wire : Word)
     (bytes : Memory.LinearMemory)
@@ -1251,11 +1265,14 @@ theorem poolRepayRefundFromCall
     let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
     let base := old - 48
     ∃ (fn : Function) (outerTail rest : List Instr) (source initialized written : MemoryState)
-      (objects : GuestObjects.Table) (next : GuestLedger.State),
+      (objects : GuestObjects.Table) (amountWire : Word) (next : GuestLedger.State),
       functionAt pool.core 58 = some fn ∧
       let copyTail := refundVectorOperands ++ .call 75 :: .call 138 :: rest
       let continuation := initLoopInstr 5 6 none copyTail :: outerTail
       fn.body = Amount.refundSourceCode ++ continuation ∧
+      next = refundVectorInput state.host
+        (refundAmountObjects state.host.objects args.high args.low) ctx.contractId
+        payer (args.high ++ args.low) args.sender args.payer amountWire ∧
       let start := args.afterStores state base callRest tail continuation objects source
       let inner := innerCopyEntry start 5 6 none copyTail outerTail initialized
       let inputs : RefundCopyInputs := ⟨args.asset, args.sender, args.payer, args.low, args.high, base⟩
@@ -1324,7 +1341,7 @@ theorem poolRepayRefundFromCall
     rw [allocated]
     split <;> simp <;> omega
   let inputs : RefundCopyInputs := ⟨args.asset, args.sender, args.payer, args.low, args.high, base⟩
-  obtain ⟨same, rest, written, next, found, tailShape, called⟩ :=
+  obtain ⟨same, rest, written, next, found, tailShape, vectorObjects, called⟩ :=
     poolRepayRefundFromScratch pool copyChecked checked vectorChecked registry ctx fuel depth limits (by omega)
       inner inputs initialized assetIndex assetId payer wire assetWire stillAsset
       (stillAddress _ _ senderTag decodedSender) (stillAddress _ _ payerTag decodedPayer)
@@ -1374,8 +1391,15 @@ theorem poolRepayRefundFromCall
   have completed : VM.Advances step resumed returned := by
     rw [← callerRestored]
     exact released.trans (.next endedIf (.next endedLoop (.next endedFunction .refl)))
-  refine ⟨fn, [], refundRelease, source, initialized, written, objects, next, function,
-    body.trans (congrArg (Amount.refundSourceCode ++ ·) continuationShape), wrapperTrace, ?_⟩
+  have tokenObjects : next = refundVectorInput state.host
+      (refundAmountObjects state.host.objects args.high args.low) ctx.contractId
+      payer (args.high ++ args.low) args.sender args.payer wire := by
+    change next = refundVectorInput state.host objects ctx.contractId
+      payer (args.high ++ args.low) args.sender args.payer wire at vectorObjects
+    rw [allocated] at vectorObjects
+    exact vectorObjects
+  refine ⟨fn, [], refundRelease, source, initialized, written, objects, wire, next, function,
+    body.trans (congrArg (Amount.refundSourceCode ++ ·) continuationShape), tokenObjects, wrapperTrace, ?_⟩
   intro word wordResult accepted
   have returnedFromWrapper := acceptedRefund wrapperTrace wordResult accepted
   exact returnedFromWrapper.trans completed
@@ -1554,7 +1578,8 @@ set_option maxHeartbeats 1300000 in
 /-- Execute the checked f57 call for a positive refund, including the host
 lookup of the Pool sender and the complete f58 token transfer. A Void result
 returns to the original caller. A failed child call or wrong tag traps with
-the child response effects at the f58 trap boundary. -/
+the child response effects at the f58 trap boundary. Entering the token
+call changes only the object table in the caller's host state. -/
 theorem poolRepayPositiveRefundFromCall
     {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
     (protocol : pool.interfaceVersion.protocol = 28)
@@ -1584,7 +1609,12 @@ theorem poolRepayPositiveRefundFromCall
     (decodedPayer : GuestInt256.decode state.host.objects payer = .ok recipient.value) :
     let runChild := LinkedLedger.runChild registry ctx fuel depth
     let step := VM.step pool.core (LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild) limits
-    ∃ (childInput : GuestLedger.State) (childMemory : Option MemoryState) (resumed : VM.State GuestLedger.State),
+    ∃ (childInput : GuestLedger.State) (amountWire : Word) (childMemory : Option MemoryState)
+      (resumed : VM.State GuestLedger.State),
+      let sender := GuestObjects.reference state.host.objects.size 77
+      let withSender := state.host.objects.push (.contractAddress ctx.contractId)
+      childInput = refundVectorInput state.host (refundAmountObjects withSender high low)
+        ctx.contractId recipient (high ++ low) sender payer amountWire ∧
       let reply := dispatchReply runChild (refundRequest assetId ctx.contractId recipient (high ++ low))
         childInput childMemory
       let returned := applyRefundReply {state with frame := refundCaller state rest tail} reply
@@ -1627,7 +1657,8 @@ theorem poolRepayPositiveRefundFromCall
     change withSender.size + 1 < _
     simp [withSender]
     omega
-  obtain ⟨_, outerTail, tokenRest, source, initialized, written, objects, childInput, _, _, outcome, completed⟩ :=
+  obtain ⟨_, outerTail, tokenRest, source, initialized, written, objects, amountWire, childInput, _, _,
+      tokenObjects, outcome, completed⟩ :=
     poolRepayRefundFromCall pool protocol amountChecked sourceChecked outerChecked returnChecked transferChecked vectorChecked
       registry ctx fuel depth limits localsRoom atRefund args memory old [] [] rfl rfl pointer visible bounds range
       amountBounds remainingRoom assetIndex assetId recipient assetWire assetRetained (by simp [args, sender])
@@ -1646,7 +1677,8 @@ theorem poolRepayPositiveRefundFromCall
   let returned := applyRefundReply {state with frame := caller} reply
   have returnedFromBranch : step afterRefund = .next endBranch := rfl
   have returnedFromHelper : step endBranch = .next returned := rfl
-  refine ⟨childInput, copied.inst.memory, resumed, rfl, rfl, prependRefundOutcome enteredRefund outcome, ?_⟩
+  refine ⟨childInput, amountWire, copied.inst.memory, resumed, tokenObjects, rfl, rfl,
+    prependRefundOutcome enteredRefund outcome, ?_⟩
   intro word response tag
   exact enteredRefund.trans ((completed word response tag).trans
     (.next returnedFromBranch (.next returnedFromHelper .refl)))
