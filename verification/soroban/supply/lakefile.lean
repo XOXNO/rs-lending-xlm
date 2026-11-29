@@ -27,7 +27,7 @@ lean_lib LendingAccountIdDecoder where
   roots := #[`AccountIdDecoder]
 
 lean_lib LendingWithdraw where
-  roots := #[`PoolRequest, `PoolDispatch, `PoolWithdrawPayout, `ResultGuard]
+  roots := #[`PoolRequest, `PoolDispatch, `PoolWithdrawPayout, `ResultGuard, `PoolWithdrawDebit]
 
 lean_lib LendingPoolPayout where
   roots := #[`PoolPayoutAmount, `PoolPayout]

@@ -954,6 +954,25 @@
     ]
   },
   {
+    "id": "pool-withdraw-exact-cash-debit",
+    "exports": ["pool.withdraw"],
+    "property": "signed_cash_debit_and_exact_reserve_rejection",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The loaded Pool withdraw debits the exact net amount from cash and reaches persistent commit with the exact snapshot and cache pointers. Insufficient cash at the first reserve check traps with error 112 before utilization, solvency, debit, or commit. The debit helper rejects a negative amount with error 14 before cash reads and a nonnegative amount above cash with error 112 before writes.",
+    "boundary": "Starts in the checked withdrawal or debit continuation with reached amount and cache operands. Fee and share provenance, storage commit, token transfer and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/withdraw/PoolWithdrawDebit.lean",
+        "symbols": ["loaded_withdraw_debits_cash_before_cache_commit", "loaded_withdraw_rejects_insufficient_reserves_before_debit", "loaded_pool_debit_rejects_negative", "loaded_pool_debit_rejects_insufficient_reserves"]
+      },
+      {
+        "path": "verification/soroban/withdraw/PoolWithdrawDebitCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
     "id": "pool-supply-share-count-ceiling",
     "exports": ["pool.supply"],
     "property": "updated_share_count_guard_and_exact_rejection",

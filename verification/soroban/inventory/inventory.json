@@ -1486,6 +1486,34 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "Starts in the checked withdrawal or debit continuation with reached amount and cache operands. Fee and share provenance, storage commit, token transfer and outer rollback remain open.",
+        "claim": "The loaded Pool withdraw debits the exact net amount from cash and reaches persistent commit with the exact snapshot and cache pointers. Insufficient cash at the first reserve check traps with error 112 before utilization, solvency, debit, or commit. The debit helper rejects a negative amount with error 14 before cash reads and a nonnegative amount above cash with error 112 before writes.",
+        "exports": [
+          "pool.withdraw"
+        ],
+        "id": "pool-withdraw-exact-cash-debit",
+        "property": "signed_cash_debit_and_exact_reserve_rejection",
+        "references": [
+          {
+            "path": "verification/soroban/withdraw/PoolWithdrawDebit.lean",
+            "symbols": [
+              "loaded_withdraw_debits_cash_before_cache_commit",
+              "loaded_withdraw_rejects_insufficient_reserves_before_debit",
+              "loaded_pool_debit_rejects_negative",
+              "loaded_pool_debit_rejects_insufficient_reserves"
+            ]
+          },
+          {
+            "path": "verification/soroban/withdraw/PoolWithdrawDebitCheck.lean",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "Starts at the checked share write site with reachable operand and memory provenance still to establish. The supplied valuation result is a premise of the consumer theorem. Valuation execution, whole-export error precedence and outer rollback remain open.",
         "claim": "After both share writes in the loaded Supply loop, the market guard reads the newly updated total supply shares. An oversized count traps with Pool error 136 before valuation, debt reads, or cash credit and preserves the Host state from the reached frame. A count within bounds reaches the valuation call with the exact operands. The valuation consumer checks the presence tag and exact inclusive signed ceiling.",
         "exports": [
@@ -3007,6 +3035,8 @@
       "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691",
       "verification/soroban/withdraw/PoolDispatch.lean": "ab9d528d8a66f7ed0ee3b2ffc6f5f15a8fd594f5e6a41aa0b39c61b04811f526",
       "verification/soroban/withdraw/PoolRequest.lean": "f8505ec6b7e25f7a381f13c2a96265ebb6379b2f2bace553c788f57c7abda074",
+      "verification/soroban/withdraw/PoolWithdrawDebit.lean": "5640f16aae3ac759b546097a72eee9dd9dfed196c1e0a6ecc5b3eded8cb36e4a",
+      "verification/soroban/withdraw/PoolWithdrawDebitCheck.lean": "12ade9693765f898d951a0aafd5891a01e735ca5d60575d1dfbc17dd362b5de8",
       "verification/soroban/withdraw/PoolWithdrawPayout.lean": "05567545acc153af2a1d0462160eb05e07f62718bf9f8ede0a120dec885e82d8",
       "verification/soroban/withdraw/ResultGuard.lean": "8218efe976d2aee002f304fc1207c016536a9e14be9675cdcff525e71c27f216"
     }

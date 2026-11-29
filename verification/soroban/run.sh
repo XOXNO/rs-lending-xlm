@@ -84,7 +84,7 @@ if [[ $scope == all ]]; then
     cp "$verification/controller-endpoints"/{AppVersionRead.lean,AppVersionKey.lean,AppVersionEndpoint.lean,AppVersionRelease.lean,AppVersionReadCheck.lean,AppVersionReleaseProbe.lean} "$proof_workspace/"
     cp "$verification/shared"/{PublicExportArity.lean,ResolvePinnedWasm.lean} "$proof_workspace/"
     cp "$verification/position-nft"/{TotalSupplyReturn.lean,TotalSupplyReleaseProbe.lean} "$proof_workspace/"
-    cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,PoolWithdrawPayout.lean,ResultGuard.lean,PoolCheck.lean} "$proof_workspace/"
+    cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,PoolWithdrawPayout.lean,ResultGuard.lean,PoolCheck.lean,PoolWithdrawDebit.lean,PoolWithdrawDebitCheck.lean} "$proof_workspace/"
     cp "$verification/liquidation"/{LiquidationEntry.lean,CreditReceiver.lean} "$proof_workspace/"
     cp "$verification/strategy"/{PoolStrategy.lean,SwapGuard.lean,SwapGuardCheck.lean} "$proof_workspace/"
     cp "$verification/borrow"/{BorrowAuthorization.lean,PoolBorrowOwner.lean} \
@@ -295,6 +295,7 @@ if [[ $scope == all ]]; then
         PoolBorrowOwner.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         PoolCheck.lean "$artifacts/controller.wasm" "$artifacts/pool.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run PoolWithdrawDebitCheck.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         PoolRepayCheck.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
