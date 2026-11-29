@@ -912,6 +912,25 @@
     ]
   },
   {
+    "id": "supply-preparation-to-initialized-aggregation",
+    "exports": ["controller.supply"],
+    "property": "host_preparation_and_public_wasm_aggregation_prefix",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The actual Host preparation encodes the caller, both U64 account ID representations, the U32 spoke, and the exact payment vector. The checked public Wasm prefix reads inactive guards, consumes the admitted source grant, and initializes both accumulators while preserving the original payment entries.",
+    "boundary": "The composition assumes checked Wasm shape and initialized instance memory, admitted payment values and grant, inactive guard states, a nonempty batch, and modeled resource bounds. The public Host resolution, payment fold, financial effects, and commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/SupplyPrepared.lean",
+        "symbols": ["prepare_supply", "public_supply_initializes_nonempty_aggregation"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyAggregationInitCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
     "id": "pool-supply-checked-share-and-cash-writes",
     "exports": ["pool.supply"],
     "property": "signed_i128_share_and_cash_writes_in_loaded_supply_loop",
