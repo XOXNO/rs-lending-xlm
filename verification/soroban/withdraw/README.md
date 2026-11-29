@@ -49,6 +49,15 @@ The replay checks that all three slots remain absent.
 
 `PoolRequest.lean` checks the hashes of the Controller and Pool v2.1.0
 artifacts, loads them under Protocol 28, and checks the compiled call sites.
+`loaded_withdraw_export_enters_account_decoder` identifies the VM frame
+used by the public `withdraw` export. Given a caller word with the
+expected Address tag, it proves that the compiled prologue allocates the
+scratch frame and enters the account-ID decoder with the original ID word
+and the exact destination pointer. The suspended export frame retains the
+two active block labels and the original arguments. The remaining export
+path runs the decoder, validates the inputs, and serializes the entries
+before reaching the checked scratch frame.
+
 The Controller's `withdraw` export passes the normal-withdrawal flag to
 its batch helper. The argument builder's checked operand instructions
 supply the target, the `withdraw` symbol, and a scratch pointer with a count

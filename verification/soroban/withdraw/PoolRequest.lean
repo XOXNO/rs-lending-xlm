@@ -24,9 +24,12 @@ private def vectorImportChecked (wasm : Module) : Bool :=
   decide (39 < wasm.imports.size ∧ wasm.imports[39]? = some vectorImport ∧
     (VM.functionType wasm 39).toOption = some vectorType ∧ exportsMemory wasm = true)
 
-private def bodyAt (wasm : Module) (index : Nat) : Option (List Instr) :=
+private def definedFunctionAt (wasm : Module) (index : Nat) : Option Function :=
   if index < wasm.imports.size then none
-  else (wasm.functions[index - wasm.imports.size]?).map (·.body)
+  else wasm.functions[index - wasm.imports.size]?
+
+private def bodyAt (wasm : Module) (index : Nat) : Option (List Instr) :=
+  (definedFunctionAt wasm index).map (·.body)
 
 private def normalBatchSite : List Instr → Bool
   | .localGet 4 :: .localGet 3 :: .const (.i32 mode) :: .const (.i32 _) ::
@@ -587,6 +590,236 @@ theorem loaded_withdraw_initializes_scratch
   exact ⟨copyTail, outerTail, written, copyLocated, sameSize.trans sourceSize, words,
     stores.trans (sameInner ▸ initialized)⟩
 
+private def withdrawExportType : FuncType := ⟨#[.i64, .i64, .i64, .i64], some .i64⟩
+
+private def accountDecoderType : FuncType := ⟨#[.i32, .i64], none⟩
+
+private def withdrawExportLocalDecls : Array (Nat × ValType) := #[(4, .i32), (3, .i64)]
+
+private def accountDecoderLocalDecls : Array (Nat × ValType) := #[(1, .i32), (1, .i64)]
+
+private def checkedFunction (wasm : Module) (index : Nat) (signature : FuncType)
+    (locals : Array (Nat × ValType)) (checkBody : List Instr → Bool := fun _ => true) : Bool :=
+  (VM.functionType wasm index).toOption == some signature &&
+    (definedFunctionAt wasm index).any (fun fn => decide (fn.locals = locals) && checkBody fn.body)
+
+private theorem checked_function {wasm : Module} {index : Nat} {signature : FuncType}
+    {locals : Array (Nat × ValType)} {checkBody : List Instr → Bool}
+    (checked : checkedFunction wasm index signature locals checkBody = true) :
+    ∃ fn, wasm.imports.size ≤ index ∧ wasm.functions[index - wasm.imports.size]? = some fn ∧
+      VM.functionType wasm index = .ok signature ∧ fn.locals = locals ∧ checkBody fn.body = true := by
+  obtain ⟨signatureOk, accepted⟩ := Bool.and_eq_true_iff.mp checked
+  have exactType : VM.functionType wasm index = .ok signature := by
+    cases found : VM.functionType wasm index <;> simp_all [Except.toOption]
+  by_cases imported : index < wasm.imports.size
+  · simp [definedFunctionAt, imported] at accepted
+  · cases found : wasm.functions[index - wasm.imports.size]? with
+    | none => simp [definedFunctionAt, imported, found] at accepted
+    | some fn =>
+      have exactBody : fn.locals = locals ∧ checkBody fn.body = true := by
+        simpa [definedFunctionAt, imported, found, Bool.and_eq_true] using accepted
+      exact ⟨fn, Nat.le_of_not_gt imported, rfl, exactType, exactBody⟩
+
+private def withdrawExportPrologue : List Instr :=
+  [.globalGet 0, .const (.i32 480), .numeric (.bin .i32 .sub), .localTee 4, .globalSet 0]
+
+private def withdrawCallerTagPrefix : List Instr :=
+  [.localGet 0, .const (.i64 255), .numeric (.bin .i64 .and),
+    .const (.i64 77), .numeric (.rel .i64 .ne), .brIf 0]
+
+private def accountDecodeOperands : List Instr :=
+  [.localGet 4, .const (.i32 304), .numeric (.bin .i32 .add), .localTee 5, .localGet 1]
+
+private def accountDecodePrefix : List Instr :=
+  withdrawCallerTagPrefix ++ accountDecodeOperands ++ [.call 249]
+
+private def withdrawEntryBlocksChecked : List Instr → Bool
+  | .block none (.block none inner :: _) :: _ =>
+    LendingSupply.ReceiptSubtraction.checksPrefix accountDecodePrefix inner
+  | _ => false
+
+private def withdrawEntryCodeChecked (body : List Instr) : Bool :=
+  LendingSupply.ReceiptSubtraction.checksPrefix withdrawExportPrologue body &&
+    withdrawEntryBlocksChecked (body.drop withdrawExportPrologue.length)
+
+private theorem checked_withdraw_entry_code {body : List Instr}
+    (checked : withdrawEntryCodeChecked body = true) :
+    ∃ resume middle outer, body = withdrawExportPrologue ++
+      .block none (.block none (accountDecodePrefix ++ resume) :: middle) :: outer := by
+  obtain ⟨prefixed, blocks⟩ := Bool.and_eq_true_iff.mp checked
+  obtain ⟨tail, rfl⟩ := LendingSupply.ReceiptSubtraction.checked_has_prefix prefixed
+  rw [List.drop_left] at blocks
+  unfold withdrawEntryBlocksChecked at blocks
+  split at blocks
+  · rename_i inner middle outer
+    obtain ⟨resume, rfl⟩ := LendingSupply.ReceiptSubtraction.checked_has_prefix blocks
+    exact ⟨resume, middle, outer, rfl⟩
+  · contradiction
+
+private def withdrawExportLookup (wasm : Module) : Option Export :=
+  wasm.exports.find? fun item => item.name = "withdraw" && item.kind = .func
+
+def controllerWithdrawEntryChecked (wasm : Module) : Bool :=
+  (withdrawExportLookup wasm).any (·.index == 436) &&
+    checkedFunction wasm 436 withdrawExportType withdrawExportLocalDecls withdrawEntryCodeChecked &&
+    checkedFunction wasm 249 accountDecoderType accountDecoderLocalDecls &&
+    (wasm.globals[0]?).any (fun decl => decl.mutable && decide (decl.init.type = .i32))
+
+private def withdrawExportArgs (caller accountId withdrawals receiver : Word) :
+    Array SorobanLean.Wasm.Value :=
+  #[.i64 caller, .i64 accountId, .i64 withdrawals, .i64 receiver]
+
+private def withdrawEntryState (inst : VM.Instance) (initial : σ)
+    (locals : Array SorobanLean.Wasm.Value) (code : List Instr)
+    (labels : List VM.Label := []) (stack : List SorobanLean.Wasm.Value := []) : VM.State σ :=
+  { inst
+    «host» := initial
+    frame := { result := some .i64, locals, code, labels, stack }
+    callers := [{ result := some .i64 }] }
+
+private def withdrawEntryLocals (caller accountId withdrawals receiver : Word) :
+    Array SorobanLean.Wasm.Value :=
+  withdrawExportArgs caller accountId withdrawals receiver ++
+    #[.i32 0, .i32 0, .i32 0, .i32 0, .i64 0, .i64 0, .i64 0]
+
+private def accountDecodeFrame (ptr : BitVec 32) (accountId : Word) (body : List Instr) : VM.Frame :=
+  { result := none, locals := #[.i32 ptr, .i64 accountId, .i32 0, .i64 0], code := body }
+
+set_option maxHeartbeats 1200000 in
+/-- Resolve the released public Withdraw export and follow its actual VM
+prologue until it enters the account-id decoder. The caller word is assumed
+to satisfy the compiled Address tag check. Object validity and authorizing
+the caller have their own checks later in the path. -/
+theorem loaded_withdraw_export_enters_account_decoder
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (checked : controllerWithdrawEntryChecked controller.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
+    (inst : VM.Instance) (initial : σ) (top : BitVec 32)
+    (caller accountId withdrawals receiver : Word)
+    (stackTop : inst.globals[0]? = some (.i32 top))
+    (callerTag : caller &&& 255 = 77) (localsRoom : 11 ≤ limits.locals) :
+    ∃ exportBody decoderBody resume middle outer,
+      controller.core.functions[436 - controller.core.imports.size]?.map (·.body) = some exportBody ∧
+      controller.core.functions[249 - controller.core.imports.size]?.map (·.body) = some decoderBody ∧
+      let args := withdrawExportArgs caller accountId withdrawals receiver
+      let start := withdrawEntryState inst initial (withdrawEntryLocals caller accountId withdrawals receiver) exportBody
+      let base := top - 480
+      let staged := { inst with globals := inst.globals.setIfInBounds 0 (.i32 base) }
+      let locals := (start.frame.locals.setIfInBounds 4 (.i32 base)).setIfInBounds 5 (.i32 (base + 304))
+      let saved := (withdrawEntryState staged initial locals resume
+        [⟨.block, none, [], middle⟩, ⟨.block, none, [], outer⟩]).frame
+      let entered := { start with
+        inst := staged
+        frame := accountDecodeFrame (base + 304) accountId decoderBody
+        callers := saved :: start.callers }
+      (∀ fuel, VM.runExportOnInstance controller.core inst guestHost initial "withdraw" args fuel limits =
+        let (result, updated) := VM.run controller.core guestHost limits fuel start
+        (result, updated.host)) ∧
+      VM.Advances (VM.step controller.core guestHost limits) start entered := by
+  let wasm := controller.core
+  obtain ⟨⟨⟨exportOk, codeOk⟩, decoderOk⟩, globalOk⟩ := by
+    simpa [controllerWithdrawEntryChecked, Bool.and_eq_true] using checked
+  obtain ⟨fn, defined, found, signature, declared, checkedCode⟩ := checked_function codeOk
+  obtain ⟨decoder, decoderDefined, decoderFound, decoderSignature, decoderDeclared, _⟩ :=
+    checked_function decoderOk
+  obtain ⟨resume, middle, outer, codeShape⟩ := checked_withdraw_entry_code checkedCode
+  obtain ⟨entry, foundExport, entryIndex⟩ : ∃ entry, withdrawExportLookup wasm = some entry ∧ entry.index = 436 := by
+    change (withdrawExportLookup wasm).any (·.index == 436) = true at exportOk
+    cases foundEntry : withdrawExportLookup wasm with
+    | none => simp [foundEntry] at exportOk
+    | some entry => exact ⟨entry, rfl, by simpa [foundEntry] using exportOk⟩
+  obtain ⟨global, globalFound, mutable, globalType⟩ : ∃ global,
+      wasm.globals[0]? = some global ∧ global.mutable = true ∧ global.init.type = .i32 := by
+    change (wasm.globals[0]?).any (fun decl => decl.mutable && decide (decl.init.type = .i32)) = true at globalOk
+    cases foundGlobal : wasm.globals[0]? with
+    | none => simp [foundGlobal] at globalOk
+    | some global =>
+      have flags : global.mutable = true ∧ global.init.type = .i32 := by
+        simpa [foundGlobal, Bool.and_eq_true] using globalOk
+      exact ⟨global, rfl, flags⟩
+  refine ⟨fn.body, decoder.body, resume, middle, outer, ?_, ?_, ?_, ?_⟩
+  · change wasm.functions[436 - wasm.imports.size]?.map (·.body) = some fn.body
+    rw [found]
+    rfl
+  · change wasm.functions[249 - wasm.imports.size]?.map (·.body) = some decoder.body
+    rw [decoderFound]
+    rfl
+  · intro fuel
+    have argTypes : (withdrawExportArgs caller accountId withdrawals receiver).map SorobanLean.Wasm.Value.type =
+        withdrawExportType.params := by
+      simp [withdrawExportArgs, withdrawExportType, SorobanLean.Wasm.Value.type]
+    have exactRun := VM.runExportOnInstance_defined wasm guestHost initial "withdraw"
+      (withdrawExportArgs caller accountId withdrawals receiver) fuel limits entry withdrawExportType fn inst
+      foundExport (entryIndex.symm ▸ signature) argTypes (entryIndex.symm ▸ defined)
+      (entryIndex.symm ▸ found) (by rw [declared]; exact localsRoom)
+    dsimp only at exactRun
+    rw [declared] at exactRun
+    have zeroedLocals :
+        Array.replicate 4 (SorobanLean.Wasm.Value.i32 0#32) ++
+          Array.replicate 3 (SorobanLean.Wasm.Value.i64 0#64) =
+          #[.i32 0, .i32 0, .i32 0, .i32 0, .i64 0, .i64 0, .i64 0] := by decide
+    simp [withdrawExportLocalDecls, withdrawExportType, ValType.zero, Array.append_assoc] at exactRun
+    rw [zeroedLocals] at exactRun
+    exact exactRun
+  · let step := VM.step wasm guestHost limits
+    let locals := withdrawEntryLocals caller accountId withdrawals receiver
+    let base := top - 480
+    let pointer := base + 304
+    let withBase := locals.setIfInBounds 4 (.i32 base)
+    let withPointer := withBase.setIfInBounds 5 (.i32 pointer)
+    let staged := { inst with globals := inst.globals.setIfInBounds 0 (.i32 base) }
+    let labels : List VM.Label := [⟨.block, none, [], middle⟩, ⟨.block, none, [], outer⟩]
+    let inner := accountDecodePrefix ++ resume
+    let body := .block none (.block none inner :: middle) :: outer
+    let afterGlobal := [.const (.i32 480), .numeric (.bin .i32 .sub), .localTee 4, .globalSet 0] ++ body
+    let first := withdrawEntryState inst initial locals (withdrawExportPrologue ++ body)
+    let allocated := withdrawEntryState staged initial withBase body
+    let beforeCall := withdrawEntryState staged initial withPointer (.call 249 :: resume) labels
+      [.i64 accountId, .i32 pointer]
+    have begin : step first =
+        .next (withdrawEntryState inst initial locals afterGlobal [] [.i32 top]) := by
+      have transition := VM.global_get_step wasm guestHost limits
+        (withdrawEntryState inst initial locals []) afterGlobal 0
+      simpa only [step, first, afterGlobal, withdrawExportPrologue, withdrawEntryState, stackTop,
+        List.cons_append, List.nil_append] using transition
+    have setGlobal : step (withdrawEntryState inst initial withBase (.globalSet 0 :: body) [] [.i32 base]) =
+        .next allocated := by
+      have transition := VM.global_set_step wasm guestHost limits
+        (withdrawEntryState inst initial withBase [] [] [.i32 base]) body 0
+      have sameType : global.init.type = (SorobanLean.Wasm.Value.i32 base).type := globalType
+      simpa only [step, allocated, staged, withdrawEntryState, globalFound, mutable, sameType,
+        ite_true] using transition
+    have prologueTrace : VM.Advances step first allocated :=
+      .next begin (.next rfl (.next rfl (.next rfl (.next setGlobal .refl))))
+    have tagCheck : step (withdrawEntryState staged initial withBase
+        (.numeric (.rel .i64 .ne) :: .brIf 0 :: accountDecodeOperands ++ .call 249 :: resume)
+        labels [.i64 77, .i64 (caller &&& 255)]) =
+        .next (withdrawEntryState staged initial withBase
+          (.brIf 0 :: accountDecodeOperands ++ .call 249 :: resume) labels [.i32 0]) := by
+      rw [callerTag]
+      rfl
+    have argTrace : VM.Advances step allocated
+        (withdrawEntryState staged initial withPointer (.call 249 :: resume) labels
+          [.i64 accountId, .i32 pointer]) :=
+      .next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl
+        (.next tagCheck (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl .refl))))))))))))
+    have call : step (withdrawEntryState staged initial withPointer (.call 249 :: resume) labels
+        [.i64 accountId, .i32 pointer]) =
+        .next { beforeCall with
+          frame := accountDecodeFrame pointer accountId decoder.body
+          callers := (withdrawEntryState staged initial withPointer resume labels).frame :: beforeCall.callers } := by
+      have enough : ¬ 4 > limits.locals := by omega
+      have transition := VM.call_defined_step wasm guestHost limits
+        (withdrawEntryState staged initial withPointer [] labels [.i64 accountId, .i32 pointer])
+        resume 249 accountDecoderType decoder decoderDefined decoderFound decoderSignature
+      dsimp only at transition
+      rw [decoderDeclared] at transition
+      simpa [step, beforeCall, accountDecodeFrame, withdrawEntryState, accountDecoderType,
+        accountDecoderLocalDecls, SorobanLean.Wasm.Value.type, ValType.zero, enough] using transition
+    have original : withdrawEntryState inst initial locals fn.body = first := by
+      rw [codeShape]
+    exact original ▸ prologueTrace.trans (argTrace.trans (.next call .refl))
+
 end LendingWithdraw
 
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_copies_scratch
@@ -595,6 +828,7 @@ end LendingWithdraw
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_builds_pool_request
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_writes_scratch_source
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_initializes_scratch
+#audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_enters_account_decoder
 
 open SorobanLean.Wasm in
 def LendingWithdraw.checkPoolRequestFiles (controllerPath poolPath : System.FilePath) : IO Unit := do
@@ -607,10 +841,11 @@ def LendingWithdraw.checkPoolRequestFiles (controllerPath poolPath : System.File
     throw (IO.userError "withdraw release artifact hash mismatch")
   let .ok controller := Contract.load controllerBytes 28 | throw (IO.userError "invalid Controller Wasm")
   let .ok pool := Contract.load poolBytes 28 | throw (IO.userError "invalid Pool Wasm")
-  unless LendingWithdraw.controllerWithdrawCallChecked controller.core &&
+  unless LendingWithdraw.controllerWithdrawEntryChecked controller.core &&
+      LendingWithdraw.controllerWithdrawCallChecked controller.core &&
       LendingWithdraw.controllerWithdrawScratchCopyChecked controller.core &&
       LendingWithdraw.controllerWithdrawScratchSourceChecked controller.core &&
       LendingWithdraw.controllerWithdrawScratchInitChecked controller.core &&
       LendingWithdraw.poolWithdrawExportChecked pool.core do
     throw (IO.userError "withdraw call path differs from the checked release shape")
-  IO.println "Controller withdraw scratch stores, initializer, copy loop, argument builder and Pool export match."
+  IO.println "Controller withdraw entry, scratch stores, initializer, copy loop, argument builder and Pool export match."
