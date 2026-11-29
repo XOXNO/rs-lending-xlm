@@ -1384,10 +1384,32 @@ private def currentPoolImport : Import := ⟨"x", "7", 11⟩
 
 private def currentPoolType : FuncType := ⟨#[], some .i64⟩
 
+private def positiveRefundType : FuncType := ⟨#[.i64, .i64, .i64, .i64], none⟩
+
 /-- Check the f57 branch and its current-contract-address import. -/
 def poolRepayPositiveRefundChecked (wasm : Module) : Bool :=
   poolRepayZeroRefundChecked wasm && decide (1 < wasm.imports.size ∧
-    wasm.imports[1]? = some currentPoolImport ∧ (VM.functionType wasm 1).toOption = some currentPoolType)
+    wasm.imports[1]? = some currentPoolImport ∧ (VM.functionType wasm 1).toOption = some currentPoolType) &&
+  (VM.functionType wasm 57).toOption == some positiveRefundType &&
+  (functionAt wasm 57).any (·.locals.isEmpty)
+
+private theorem checkedPositiveRefundEntry (wasm : Module)
+    (checked : poolRepayPositiveRefundChecked wasm = true) :
+    ∃ fn, wasm.imports.size ≤ 57 ∧ wasm.functions[57 - wasm.imports.size]? = some fn ∧
+      VM.functionType wasm 57 = .ok positiveRefundType ∧ fn.locals = #[] ∧ fn.body = refundHelper := by
+  simp only [poolRepayPositiveRefundChecked, Bool.and_eq_true, beq_iff_eq] at checked
+  obtain ⟨⟨⟨zeroChecked, _⟩, typed⟩, locals⟩ := checked
+  have body := refundBody_of_checked wasm (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp zeroChecked).1).1
+  have declared : VM.functionType wasm 57 = .ok positiveRefundType := by
+    cases type : VM.functionType wasm 57 <;> simp_all [Except.toOption]
+  by_cases imported : 57 < wasm.imports.size
+  · simp [functionAt, imported] at body
+  · cases found : wasm.functions[57 - wasm.imports.size]? with
+    | none => simp [functionAt, imported, found] at body
+    | some fn =>
+      have empty : fn.locals.isEmpty = true := by simpa [functionAt, imported, found] using locals
+      have instructions : fn.body = refundHelper := by simpa [functionAt, imported, found] using body
+      exact ⟨fn, Nat.le_of_not_gt imported, rfl, declared, Array.empty_of_isEmpty empty, instructions⟩
 
 private def positiveRefundFrame (state : VM.State σ) (asset payer low high : Word)
     (code : List Instr) (stack : List SorobanLean.Wasm.Value := []) (labels : List VM.Label := []) : VM.State σ :=
@@ -1491,7 +1513,8 @@ theorem poolRepayPositiveRefundPassesCurrentPool
   let branch := positiveRefundFrame state asset payer low high transferIfNonzero [] [positiveRefundLabel]
   let atAddress := positiveRefundFrame state asset payer low high (.call 1 :: rest) [.i64 asset] [positiveRefundLabel]
   let afterAddress := positiveRefundFrame next asset payer low high rest [.i64 sender, .i64 asset] [positiveRefundLabel]
-  obtain ⟨zeroChecked, importCheck⟩ := Bool.and_eq_true_iff.mp checked
+  have assertions := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checked).1).1
+  obtain ⟨zeroChecked, importCheck⟩ := Bool.and_eq_true_iff.mp assertions
   obtain ⟨imported, found, typed⟩ := of_decide_eq_true importCheck
   have declaration : VM.functionType wasm 1 = .ok currentPoolType := by
     cases declared : VM.functionType wasm 1 <;> simp_all [Except.toOption, wasm]
@@ -1527,6 +1550,107 @@ theorem poolRepayPositiveRefundPassesCurrentPool
   exact .next (show step branch = .next atAddress from rfl)
     (.next addressStep (.next rfl (.next rfl (.next rfl .refl))))
 
+set_option maxHeartbeats 1300000 in
+/-- Execute the checked f57 call for a positive refund, including the host
+lookup of the Pool sender and the complete f58 token transfer. A Void result
+returns to the original caller. A failed child call or wrong tag traps with
+the child response effects at the f58 trap boundary. -/
+theorem poolRepayPositiveRefundFromCall
+    {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (protocol : pool.interfaceVersion.protocol = 28)
+    (entryChecked : poolRepayPositiveRefundChecked pool.core = true)
+    (amountChecked : Amount.poolRepayAmountChecked pool.core = true)
+    (sourceChecked : Amount.poolRepaySourcesChecked pool.core = true)
+    (outerChecked : poolRepayOuterCopyChecked pool.core = true)
+    (returnChecked : poolRepayReturnChecked pool.core = true)
+    (transferChecked : poolRepayTransferChecked pool.core = true)
+    (vectorChecked : poolRepayVectorChecked pool.core = true)
+    (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context) (fuel depth : Nat)
+    (limits : VM.LimitsConfig) (localsRoom : 7 ≤ limits.locals)
+    (state : VM.State GuestLedger.State) (memory : MemoryState) (old : BitVec 32)
+    (asset payer low high : Word) (tail : List SorobanLean.Wasm.Value) (rest : List Instr)
+    (code : state.frame.code = .call 57 :: rest)
+    (stack : state.frame.stack = .i64 high :: .i64 low :: .i64 payer :: .i64 asset :: tail)
+    (pointer : state.inst.globals[0]? = some (.i32 old)) (visible : state.inst.memory = some memory)
+    (bounds : (old - 48).toNat + 48 ≤ memory.bytes.size)
+    (range : (old - 48).toNat + 48 < 2^32)
+    (amountBounds : (old - 48 - 16).toNat + 16 ≤ memory.bytes.size)
+    (nonnegative : 0 ≤ high.toInt) (nonzero : low ||| high ≠ 0)
+    (room : state.host.objects.size + 2 < 2^31)
+    (assetIndex : Nat) (assetId : Auth.ContractId) (recipient : StellarAsset.Address)
+    (assetWire : asset = GuestObjects.reference assetIndex 77)
+    (assetPresent : state.host.objects[assetIndex]? = some (.contractAddress assetId))
+    (payerTag : Value.rawTag payer = 77)
+    (decodedPayer : GuestInt256.decode state.host.objects payer = .ok recipient.value) :
+    let runChild := LinkedLedger.runChild registry ctx fuel depth
+    let step := VM.step pool.core (LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild) limits
+    ∃ (childInput : GuestLedger.State) (childMemory : Option MemoryState) (resumed : VM.State GuestLedger.State),
+      let reply := dispatchReply runChild (refundRequest assetId ctx.contractId recipient (high ++ low))
+        childInput childMemory
+      let returned := applyRefundReply {state with frame := refundCaller state rest tail} reply
+      resumed.inst = { (Amount.setStackPointer state (old - 48)).inst with memory := reply.memory } ∧
+      resumed.host = reply.state ∧ refundOutcome step state resumed reply.result ∧
+      (∀ word, reply.result = .ok (some (.i64 word)) → word &&& 255 = 2 →
+        VM.Advances step state returned) := by
+  dsimp only
+  let runChild := LinkedLedger.runChild registry ctx fuel depth
+  let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
+  let step := VM.step pool.core guestHost limits
+  let caller := refundCaller state rest tail
+  let before := {state with frame := {caller with
+    code := .call 57 :: rest, stack := .i64 high :: .i64 low :: .i64 payer :: .i64 asset :: tail}}
+  let entered := positiveRefundFrame {state with callers := caller :: state.callers}
+    asset payer low high refundHelper
+  obtain ⟨fn, defined, found, typed, locals, body⟩ := checkedPositiveRefundEntry pool.core entryChecked
+  have begins : step before = .next entered := by
+    have actualCall := VM.call_defined_step pool.core guestHost limits before rest 57 positiveRefundType fn
+      defined found typed
+    have capacity : ¬ 4 > limits.locals := by omega
+    simpa [step, before, entered, caller, refundCaller, positiveRefundFrame, positiveRefundType,
+      locals, body, SorobanLean.Wasm.Value.type, capacity] using actualCall
+  have original : before = state := by simp only [before, caller, refundCaller, ← code, ← stack]
+  let sender := GuestObjects.reference state.host.objects.size 77
+  let args : Amount.RefundSourceArgs := ⟨asset, sender, payer, low, high⟩
+  let withSender := state.host.objects.push (.contractAddress ctx.contractId)
+  let atRefund := positiveRefundFrame {entered with «host» := {state.host with objects := withSender}}
+    asset payer low high [.call 58] (args.operands []) [positiveRefundLabel]
+  obtain ⟨_, decodedSender, prefixToRefund⟩ := poolRepayPositiveRefundPassesCurrentPool pool entryChecked transferChecked
+    ctx runChild limits (by omega) entered asset payer low high nonnegative nonzero (by change state.host.objects.size < _; omega)
+  have enteredRefund : VM.Advances step state atRefund := original ▸ .next begins prefixToRefund
+  have assetRetained : withSender[assetIndex]? = some (.contractAddress assetId) := by
+    obtain ⟨inside, current⟩ := Array.getElem?_eq_some_iff.mp assetPresent
+    change (state.host.objects.push (.contractAddress ctx.contractId))[assetIndex]? = _
+    rw [Array.getElem?_push_lt inside, current]
+  have payerRetained := preservesAddressDecode state.host.objects (.contractAddress ctx.contractId)
+    payer recipient.value payerTag decodedPayer
+  have remainingRoom : atRefund.host.objects.size + 1 < 2^31 := by
+    change withSender.size + 1 < _
+    simp [withSender]
+    omega
+  obtain ⟨_, outerTail, tokenRest, source, initialized, written, objects, childInput, _, _, outcome, completed⟩ :=
+    poolRepayRefundFromCall pool protocol amountChecked sourceChecked outerChecked returnChecked transferChecked vectorChecked
+      registry ctx fuel depth limits localsRoom atRefund args memory old [] [] rfl rfl pointer visible bounds range
+      amountBounds remainingRoom assetIndex assetId recipient assetWire assetRetained (by simp [args, sender])
+      payerTag decodedSender payerRetained
+  let copyTail := refundVectorOperands ++ .call 75 :: .call 138 :: tokenRest
+  let continuation := LendingSupply.ThreeWordCopy.initLoopInstr 5 6 none copyTail :: outerTail
+  let initializedFrame := LendingSupply.ThreeWordCopy.innerCopyEntry
+    (args.afterStores atRefund (old - 48) [] [] continuation objects source) 5 6 none copyTail outerTail initialized
+  let input : RefundCopyInputs := ⟨asset, sender, payer, low, high, old - 48⟩
+  let copied := copyFrame {initializedFrame with inst := {initializedFrame.inst with memory := some written}}
+    input 24 [] [] initializedFrame.frame.labels
+  let reply := dispatchReply runChild (refundRequest assetId ctx.contractId recipient (high ++ low)) childInput copied.inst.memory
+  let resumed := applyRefundReply {copied with frame := refundCaller copied tokenRest []} reply
+  let afterRefund := applyRefundReply {atRefund with frame := refundCaller atRefund [] []} reply
+  let endBranch := {afterRefund with frame := {afterRefund.frame with labels := []}}
+  let returned := applyRefundReply {state with frame := caller} reply
+  have returnedFromBranch : step afterRefund = .next endBranch := rfl
+  have returnedFromHelper : step endBranch = .next returned := rfl
+  refine ⟨childInput, copied.inst.memory, resumed, rfl, rfl, prependRefundOutcome enteredRefund outcome, ?_⟩
+  intro word response tag
+  exact enteredRefund.trans ((completed word response tag).trans
+    (.next returnedFromBranch (.next returnedFromHelper .refl)))
+
 end LendingRepay
 
 #audit_soroban_theorem LendingRepay.poolRepayZeroRefundSkipsToken
@@ -1538,6 +1662,7 @@ end LendingRepay
 #audit_soroban_theorem LendingRepay.poolRepayRefundFromScratch
 #audit_soroban_theorem LendingRepay.poolRepayRefundFromCall
 #audit_soroban_theorem LendingRepay.poolRepayPositiveRefundPassesCurrentPool
+#audit_soroban_theorem LendingRepay.poolRepayPositiveRefundFromCall
 
 open SorobanLean.Wasm SorobanLean.Host in
 def main (args : List String) : IO Unit := do

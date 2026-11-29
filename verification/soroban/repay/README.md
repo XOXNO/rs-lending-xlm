@@ -69,8 +69,13 @@ continues through the inner copy, argument-vector construction, and linked
 token call. On an accepted Void return, `f58` restores the original stack
 global and returns control to its caller with the original remaining
 operands. On child rejection or a wrong return tag, the trace ends at the
-corresponding VM trap. The caller's accounting and enclosing rollback
-remain outside this proof.
+corresponding VM trap.
+
+`poolRepayPositiveRefundFromCall` connects the actual `f57` call through the
+positive-amount guards, current Pool address lookup, and the full `f58`
+trace. A successful call restores the stack global and returns to the
+caller of `f57`. The trap cases preserve the child response at the VM trap
+boundary. The caller's accounting and enclosing rollback remain open.
 
 Run the [shared verification runner](../README.md) to check the release
 hash, the linked proofs, and the replays using the pinned Soroban Lean
