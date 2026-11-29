@@ -47,4 +47,4 @@ lean_lib LendingConfig where
 lean_lib LendingPoolEndpoints where
   roots := #[`MarketTtl, `ReservesHost, `MarketTtlLinked, `ReservesResult,
     `ReservesRead, `ReservesUnpack, `ReservesMarshal, `ReservesTypedUnpack, `PoolU64Result,
-    `PoolSupplyShares, `PoolSupplyCash]
+    `PoolSupplyShares, `PoolSupplyCash, `PoolSupplyCeiling]

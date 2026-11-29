@@ -95,7 +95,7 @@ if [[ $scope == all ]]; then
     cp "$verification/pool-endpoints"/{MarketTtl.lean,ReservesHost.lean,MarketTtlLinked.lean,ReservesResult.lean} \
         "$verification/pool-endpoints"/{ReservesRead.lean,ReservesUnpack.lean,ReservesMarshal.lean,ReservesTypedUnpack.lean,CheckReservesDecode.lean} \
         "$verification/pool-endpoints"/{PoolU64Result.lean,PoolU64ResultCheck.lean} \
-        "$verification/pool-endpoints"/{PoolSupplyShares.lean,PoolSupplyCash.lean,PoolSupplyAccountingCheck.lean} \
+        "$verification/pool-endpoints"/{PoolSupplyShares.lean,PoolSupplyCash.lean,PoolSupplyAccountingCheck.lean,PoolSupplyCeiling.lean,PoolSupplyCeilingCheck.lean} \
         "$proof_workspace/"
     targets+=(LendingControllerViews LendingPositionNft LendingWithdraw LendingRepay LendingLiquidation LendingStrategy LendingConfig LendingPoolEndpoints)
 fi
@@ -343,6 +343,7 @@ if [[ $scope == all ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run MarketTtl.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run PoolU64ResultCheck.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run PoolSupplyAccountingCheck.lean "$artifacts/pool.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run PoolSupplyCeilingCheck.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$verification/pool-endpoints/ElapsedTime.lean" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run ReservesResult.lean "$artifacts/pool.wasm"

@@ -1455,6 +1455,33 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "Starts at the checked share write site with reachable operand and memory provenance still to establish. The supplied valuation result is a premise of the consumer theorem. Valuation execution, whole-export error precedence and outer rollback remain open.",
+        "claim": "After both share writes in the loaded Supply loop, the market guard reads the newly updated total supply shares. An oversized count traps with Pool error 136 before valuation, debt reads, or cash credit and preserves the Host state from the reached frame. A count within bounds reaches the valuation call with the exact operands. The valuation consumer checks the presence tag and exact inclusive signed ceiling.",
+        "exports": [
+          "pool.supply"
+        ],
+        "id": "pool-supply-share-count-ceiling",
+        "property": "updated_share_count_guard_and_exact_rejection",
+        "references": [
+          {
+            "path": "verification/soroban/pool-endpoints/PoolSupplyCeiling.lean",
+            "symbols": [
+              "loaded_supply_share_updates_reach_count_ceiling",
+              "loaded_pool_count_within_ceiling_calls_valuation",
+              "loaded_pool_ceiling_consumes_valuation"
+            ]
+          },
+          {
+            "path": "verification/soroban/pool-endpoints/PoolSupplyCeilingCheck.lean",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "The proofs start from reached Supply loop continuations with admitted limbs and sufficient resources. Share rounding, operand provenance, the intervening ceiling check, persistent writes, Controller prefunding and outer commit remain open.",
         "claim": "The pinned Pool trace applies the same checked signed I128 delta to the position and market supply share words. A separate trace credits the exact nonnegative receipt to the cash words after the entry-ceiling check. The traces frame the rest of guest memory and the Host, and the signed share-add helper reaches the exact overflow error.",
         "exports": [
@@ -2889,6 +2916,8 @@
       "verification/soroban/pool-endpoints/MarketTtlLinked.lean": "f1f70fdb1479bbcc567585b0fdf0c00ea579c16163c1e9daac442e7ea3207514",
       "verification/soroban/pool-endpoints/PoolSupplyAccountingCheck.lean": "4af071e0a622398db8d04c27084ff0b186082ed6b08dc31a721580b640fff69a",
       "verification/soroban/pool-endpoints/PoolSupplyCash.lean": "f875b3a45a47b5ee6793942e04aaa6c1854801c02070d149fb5866c19dfb6794",
+      "verification/soroban/pool-endpoints/PoolSupplyCeiling.lean": "d90140d5b81522858a2fcb6ecb7984225ada8d5887652736243c8ebf859168ca",
+      "verification/soroban/pool-endpoints/PoolSupplyCeilingCheck.lean": "e125534e0deb6d8185bc6b49607c1510be71137e6d4a515f2d8d23be271b5272",
       "verification/soroban/pool-endpoints/PoolSupplyShares.lean": "98c50f5382d0a2ea38ba4cbf56f3c7e6cc0a6966d7a1b2cb1dbebfcde5f5afea",
       "verification/soroban/pool-endpoints/PoolU64Result.lean": "f6f49b85e0ae15a3ed5a1fad72cb22c97fbbb1cfda3db927c9fb440c86b237ec",
       "verification/soroban/pool-endpoints/PoolU64ResultCheck.lean": "b371b9c3abd8efdb1d2cccd894c5308da0d2871f45db2f6694c2bd943b2c0395",

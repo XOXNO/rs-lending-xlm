@@ -935,6 +935,25 @@
     ]
   },
   {
+    "id": "pool-supply-share-count-ceiling",
+    "exports": ["pool.supply"],
+    "property": "updated_share_count_guard_and_exact_rejection",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "After both share writes in the loaded Supply loop, the market guard reads the newly updated total supply shares. An oversized count traps with Pool error 136 before valuation, debt reads, or cash credit and preserves the Host state from the reached frame. A count within bounds reaches the valuation call with the exact operands. The valuation consumer checks the presence tag and exact inclusive signed ceiling.",
+    "boundary": "Starts at the checked share write site with reachable operand and memory provenance still to establish. The supplied valuation result is a premise of the consumer theorem. Valuation execution, whole-export error precedence and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/PoolSupplyCeiling.lean",
+        "symbols": ["loaded_supply_share_updates_reach_count_ceiling", "loaded_pool_count_within_ceiling_calls_valuation", "loaded_pool_ceiling_consumes_valuation"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolSupplyCeilingCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
     "id": "pool-supply-checked-share-and-cash-writes",
     "exports": ["pool.supply"],
     "property": "signed_i128_share_and_cash_writes_in_loaded_supply_loop",
