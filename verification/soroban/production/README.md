@@ -27,3 +27,12 @@ external-model provenance. The native counter proof assumes the reviewed
 Aeneas foreign models and the CPU budget projection passed into refill.
 Production correspondence still requires relating the reached Wasmi code
 and live Host budget to the linked Lean execution and committed effects.
+
+
+## Metered native replay
+
+The [Price Aggregator constructor fixture](price-constructor-metering.md)
+replays a reserved public call with the locked enforcing Host and exact
+release artifact. It checks XDR admission, CPU and memory boundary behavior,
+the exact rejection, and the absence of guest execution and committed
+effects. General native-to-Lean correspondence remains open.
