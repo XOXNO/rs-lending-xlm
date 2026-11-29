@@ -1279,6 +1279,29 @@
     ]
   },
   {
+    "id": "nft-total-supply-key-builder-entry-and-symbol",
+    "exports": ["position_nft.total_supply"],
+    "property": "checked_key_builder_entry_symbol_and_vector_imports",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked export reaches the key builder and selects the exact TotalSupply symbol. Linked Host execution allocates the symbol and the checked guest suffix reads the exact handle from its result buffer. The vector import separately decodes a prepared one-element buffer to the TotalSupply key.",
+    "boundary": "Requires the audited initialized memory and modeled local, memory and object capacity at the stated handoffs. Intermediate copies, complete key return and outer commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
+        "symbols": [
+          "loaded_total_supply_enters_key_builder",
+          "loaded_total_supply_initial_memory",
+          "loaded_total_supply_selects_key_symbol",
+          "loaded_total_supply_enters_symbol_import",
+          "loaded_total_supply_writes_symbol_result",
+          "loaded_total_supply_reads_symbol_for_copy",
+          "loaded_total_supply_vector_from_memory"
+        ]
+      }
+    ]
+  },
+  {
     "id": "nft-total-supply-metered-fixtures",
     "exports": ["position_nft.total_supply"],
     "property": "metered_native_success_and_projected_linked_effects",
@@ -1323,7 +1346,7 @@
     "release_scope": [
       "v2.1.0"
     ],
-    "claim": "Enforcing native and linked Lean replays compare exact query returns, ownership and enumeration changes, approval and transfer events, and exact failures with rollback.",
+    "claim": "Enforcing native and linked Lean replays compare exact query returns, including supply before and after minting, ownership and enumeration changes, approval and transfer events, and exact failures with rollback.",
     "boundary": "Concrete Protocol 28 ledgers and source-account grants.",
     "references": [
       {

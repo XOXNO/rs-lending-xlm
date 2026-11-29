@@ -64,12 +64,6 @@ fn position_nft_compiled_queries_and_approvals() {
     let setup = &fixture.env;
     let pool = fixture.ctrl_client().get_pool_address();
     let (owner, operator, stranger) = (account(72), account(73), account(74));
-    let client = PositionNftClient::new(setup, &fixture.position_nft);
-    setup.set_auths(&[]);
-    setup.as_contract(&fixture.controller, || {
-        assert_eq!(client.mint(&address(setup, &owner)), 1);
-        assert_eq!(client.mint(&address(setup, &owner)), 2);
-    });
     for (contract, file) in [
         (&fixture.controller, "controller.wasm"),
         (&pool, "pool.wasm"),
@@ -79,15 +73,40 @@ fn position_nft_compiled_queries_and_approvals() {
         replace_executable(setup, contract, file);
     }
 
-    let env = env_from_ledger_snapshot(setup.to_ledger_snapshot());
-    env.cost_estimate().disable_resource_limits();
-    env.cost_estimate().budget().reset_unlimited();
-    let nft = xdr::ScAddress::from(&fixture.position_nft)
-        .try_into_val(&env)
-        .unwrap();
     let directory = std::env::var_os("LENDING_POSITION_NFT_SNAPSHOTS")
         .map(PathBuf::from)
         .expect("Position NFT replay output directory");
+    let collection_id = xdr::ScAddress::from(&fixture.position_nft);
+    let empty_env = env_from_ledger_snapshot(setup.to_ledger_snapshot());
+    capture_outcome(
+        &empty_env,
+        &directory,
+        "nft_empty_collection",
+        event_cursor(&empty_env),
+    );
+    let mut empty = NftReplay {
+        nft: collection_id.try_into_val(&empty_env).unwrap(),
+        argument_env: empty_env.clone(),
+        ledger_env: empty_env,
+        directory: directory.clone(),
+    };
+    empty.run(
+        "nft_supply_absent",
+        &stranger,
+        "total_supply",
+        (),
+        Ok(xdr::ScVal::U32(0)),
+        0,
+    );
+
+    let client = PositionNftClient::new(setup, &fixture.position_nft);
+    setup.set_auths(&[]);
+    setup.as_contract(&fixture.controller, || {
+        assert_eq!(client.mint(&address(setup, &owner)), 1);
+        assert_eq!(client.mint(&address(setup, &owner)), 2);
+    });
+    let env = env_from_ledger_snapshot(setup.to_ledger_snapshot());
+    let nft = collection_id.try_into_val(&env).unwrap();
     env.to_ledger_snapshot()
         .write_file(directory.join("position-nft-initial.json"))
         .unwrap();

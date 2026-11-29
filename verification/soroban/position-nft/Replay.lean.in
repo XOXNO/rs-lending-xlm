@@ -119,8 +119,16 @@ def main (artifacts : List String) : IO Unit := do
   let bytes ← artifacts.mapM (IO.FS.readBinFile ∘ System.FilePath.mk)
   let .ok registry := LinkedArtifact.loadRegistry bytes fixtureProtocol
     | throw (IO.userError "could not load Position NFT fixture registry")
+  let counter : Storage.Slot Auth.ContractId RuntimeVal :=
+    ⟨position_nftId, .instance, .vector [.symbol "TotalSupply".toUTF8]⟩
+  unless Storage.valueAt nft_empty_collection.toLedger.store counter = none do
+    throw (IO.userError "empty NFT fixture already has a TotalSupply slot")
+  unless Storage.valueAt nativeInitial.toLedger.store counter = some (.u32 2) do
+    throw (IO.userError "populated NFT fixture has an unexpected TotalSupply slot")
+  let _ ← runCase registry nft_empty_collection
+    ⟨"total_supply", [], .ok (.u32 0), nft_supply_absent, nft_supply_absentEvents⟩ outsiderId
   let afterReads ← readCases.foldlM (fun before scenario => runCase registry before scenario outsiderId)
     nativeInitial
   let _ ← authorizationCases.foldlM (fun before (source, scenario) =>
     runCase registry before scenario source) afterReads
-  IO.println s!"Position NFT native/Lean agreement on {readCases.length + authorizationCases.length} invocations."
+  IO.println s!"Position NFT native/Lean agreement on {1 + readCases.length + authorizationCases.length} invocations."
