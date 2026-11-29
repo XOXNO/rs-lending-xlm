@@ -4,9 +4,9 @@ budget of `math.rs::calculate_seized_collateral`:
 
 * `apply_liquidation_repayments` credits only measured receipts: each leg's
   credited USD is its planned value when the pool received at least the
-  planned amount, else `⌊usd · received / amount⌋`; the debt repaid on the
-  pool is the received amount (INV-LIQ-03, connected below to
-  `scale_seizures_to_received`).
+  planned amount. A short receipt credits `⌊usd · received / amount⌋`.
+  The Pool action forwards the measured amount. The shared path then applies
+  `scale_seizures_to_received` (INV-LIQ-03).
 * `credited_shares` is the liquidator part of `split_seized_shares`.
 * `check_bad_debt_after_liquidation` invokes bad-debt socialization exactly
   when debt remains and `coll < debt ∧ coll ≤ 5 WAD` (INV-LIQ-04).
@@ -18,6 +18,7 @@ import ControllerAeneas.Proofs.Repayment
 import ControllerAeneas.Proofs.Shares
 import ControllerAeneas.Proofs.Curve
 import ControllerAeneas.Proofs.Seizure
+import ControllerAeneas.Proofs.Sum
 
 open Aeneas Aeneas.Std Result
 open FixedPoint.Spec FixedPoint.HalfUpSpec
@@ -120,10 +121,101 @@ theorem check_bad_debt_after_liquidation_eq (env : Env) (ctx : context.Context) 
 
 /-! ## `apply_liquidation_repayments`: credit only measured receipts -/
 
+/-- An offered payment matches both the hub and the asset handle. -/
+private def sameOfferKey (left right : types.HubAssetKey) : Bool :=
+  decide (left.hub_id = right.hub_id) && decide (left.asset = right.asset)
+
+private theorem offerIteratorFind (key : types.HubAssetKey)
+    (offers : List (types.HubAssetKey × Std.I128)) :
+    ∃ rest, core.iter.traits.iterator.Iterator.find.default
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+        (types.HubAssetKey × Std.I128))
+      positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnMutTupleShared2PairHubAssetKeyI128Bool
+      offers key = ok (offers.find? (fun entry => sameOfferKey entry.1 key), rest) := by
+  induction offers with
+  | nil =>
+    refine ⟨[], ?_⟩
+    unfold core.iter.traits.iterator.Iterator.find.default
+    rw [loop]
+    simp [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+  | cons first rest ih =>
+    obtain ⟨firstKey, firstAmount⟩ := first
+    obtain ⟨remaining, found⟩ := ih
+    unfold core.iter.traits.iterator.Iterator.find.default at found ⊢
+    rw [loop]
+    have compare :
+        positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnMutTupleShared2PairHubAssetKeyI128Bool.call_mut
+          key (firstKey, firstAmount) = ok (sameOfferKey firstKey key, key) := by
+      by_cases hub : firstKey.hub_id = key.hub_id <;>
+        simp [positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnMutTupleShared2PairHubAssetKeyI128Bool.call_mut,
+          types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq,
+          aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress.eq, sameOfferKey, hub]
+    cases decision : sameOfferKey firstKey key
+    · refine ⟨remaining, ?_⟩
+      simpa [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator,
+        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, compare,
+        List.find?, decision] using found
+    · refine ⟨rest, ?_⟩
+      simp [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, compare, List.find?, decision]
+
+/-- The full-close path selects the first offered amount with the exact hub and
+    asset. A missing planned key takes the invariant failure. -/
+theorem offered_amount_exact (env : Env) (offers : List (types.HubAssetKey × Std.I128))
+    (key : types.HubAssetKey) :
+    positions.liquidation.apply.offered_amount env offers key =
+      match offers.find? (fun entry => sameOfferKey entry.1 key) with
+      | some entry => ok entry.2
+      | none => fail .panic := by
+  obtain ⟨remaining, found⟩ := offerIteratorFind key offers
+  unfold positions.liquidation.apply.offered_amount
+  simp only [aeneas_soroban_shim.Vec.iter, bind_ok, found]
+  cases offers.find? (fun entry => sameOfferKey entry.1 key) with
+  | none =>
+    simp [validation.expect_invariant, core.option.Option.unwrap_or_else,
+      validation.expect_invariant.closure.Insts.CoreOpsFunctionFnOnceTupleT.call_once]
+  | some entry =>
+    cases entry
+    simp [validation.expect_invariant, core.option.Option.unwrap_or_else]
+
+/-- The requested transfer amount for a planned action. Full-close plans use
+    the amount offered for the exact hub and asset, including any excess. -/
+def selectedRepayPull (offered : Option (List (types.HubAssetKey × Std.I128)))
+    (entry : types.RepayEntry) : Option Std.I128 :=
+  match offered with
+  | none => some entry.amount
+  | some offers => (offers.find? fun payment => sameOfferKey payment.1 entry.hub_asset).map Prod.snd
+
+private theorem selectedRepayPull_exact (env : Env)
+    (offered : Option (List (types.HubAssetKey × Std.I128)))
+    (entry : types.RepayEntry) (pull : Std.I128)
+    (chosen : selectedRepayPull offered entry = some pull) :
+    core.option.Option.map_or
+      positions.liquidation.apply.apply_liquidation_repayments.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecPairHubAssetKeyI128I128
+      offered entry.amount (env, entry.hub_asset) = ok pull := by
+  cases offered with
+  | none =>
+    simp [selectedRepayPull] at chosen
+    simp [core.option.Option.map_or, chosen]
+  | some offers =>
+    simp only [selectedRepayPull] at chosen
+    simp only [core.option.Option.map_or]
+    change positions.liquidation.apply.offered_amount env offers entry.hub_asset = _
+    rw [offered_amount_exact]
+    cases found : offers.find? (fun payment => sameOfferKey payment.1 entry.hub_asset) with
+    | none => simp [found] at chosen
+    | some payment =>
+      have exactAmount : payment.2 = pull := Option.some.inj (by simpa [found] using chosen)
+      exact congrArg ok exactAmount
+
+/-- The measurement mock stands for observed balance change for this pull. -/
+noncomputable def receiptForPull (liq : aeneas_soroban_shim.Address)
+    (entry : types.RepayEntry) (pull : Std.I128) : Std.I128 :=
+  transferReceived entry.hub_asset.asset liq poolAddress pull
+
 /-- Receipt measured for a repayment leg when the liquidator transfers the
 planned amount to the pool (partial-close plans, `offered = None`). -/
 noncomputable def rcvOf (liq : aeneas_soroban_shim.Address) (e : types.RepayEntry) : Std.I128 :=
-  transferReceived e.hub_asset.asset liq poolAddress e.amount
+  receiptForPull liq e e.amount
 
 /-- Credited USD of a leg: the planned value if at least the planned amount
 arrived, else `⌊usd · received / amount⌋`. -/
@@ -140,6 +232,31 @@ def ApplyLegOK (acc : types.Account) (liq : aeneas_soroban_shim.Address) (e : ty
   spokeFlagsAllow acc.spoke_id e.hub_asset .AllowOnExit = true ∧ 0 < e.amount.val ∧
   0 ≤ e.usd_wad.val ∧ 0 ≤ (rcvOf liq e).val ∧
   ∃ d, mapLookup acc.borrow_positions e.hub_asset = some d
+
+/-- The measured credit uses the planned denominator even when the requested
+    pull is the larger full-close offer. -/
+noncomputable def creditForPull (liq : aeneas_soroban_shim.Address)
+    (entry : types.RepayEntry) (pull : Std.I128) : Int :=
+  recvLeg entry.usd_wad.val entry.amount.val (receiptForPull liq entry pull).val
+
+/-- Conditions on the shared repayment loop, including exact offer lookup.
+    The receipt is constrained separately from the amount requested. -/
+structure ApplyLegWithPullOK (acc : types.Account) (liq : aeneas_soroban_shim.Address)
+    (offered : Option (List (types.HubAssetKey × Std.I128)))
+    (pull : types.RepayEntry → Std.I128) (entry : types.RepayEntry) : Prop where
+  selection : selectedRepayPull offered entry = some (pull entry)
+  pullPositive : 0 < (pull entry).val
+  flagsPermit : spokeFlagsAllow acc.spoke_id entry.hub_asset .AllowOnExit = true
+  plannedPositive : 0 < entry.amount.val
+  usdNonnegative : 0 ≤ entry.usd_wad.val
+  receiptNonnegative : 0 ≤ (receiptForPull liq entry (pull entry)).val
+  position : ∃ debt, mapLookup acc.borrow_positions entry.hub_asset = some debt
+
+private theorem applyLegacyLeg (acc : types.Account) (liq : aeneas_soroban_shim.Address)
+    (entry : types.RepayEntry) (leg : ApplyLegOK acc liq entry) :
+    ApplyLegWithPullOK acc liq none types.RepayEntry.amount entry := by
+  obtain ⟨flags, positive, usdNonnegative, receiptNonnegative, position⟩ := leg
+  exact ⟨rfl, positive, flags, positive, usdNonnegative, receiptNonnegative, position⟩
 
 /-- The credited value is between 0 and the planned value, and proportional
 with the floor in the protocol's favour: `credited · amount ≤ usd · received`
@@ -161,17 +278,159 @@ hub asset with the received amount. -/
 def ActionOf (liq : aeneas_soroban_shim.Address) (e : types.RepayEntry) (a : types.PoolAction) : Prop :=
   a.hub_asset = e.hub_asset ∧ a.amount = rcvOf liq e
 
-theorem apply_repay_loop_nil (env : Env) (liq : aeneas_soroban_shim.Address) (acc : types.Account)
+/-- The pool action records the selected leg and credits its exact receipt. -/
+def ActionFromPull (liq : aeneas_soroban_shim.Address) (pull : types.RepayEntry → Std.I128)
+    (entry : types.RepayEntry) (action : types.PoolAction) : Prop :=
+  action.hub_asset = entry.hub_asset ∧ action.amount = receiptForPull liq entry (pull entry)
+
+private theorem apply_repay_loop_nil_with_offers (env : Env) (liq : aeneas_soroban_shim.Address) (acc : types.Account)
     (ctx : context.Context) (pool : aeneas_soroban_shim.Address) (acts : List types.PoolAction)
-    (u : math.fp.Wad) :
-    positions.liquidation.apply.apply_liquidation_repayments_loop [] env liq acc none ctx pool acts u =
+    (offered : Option (List (types.HubAssetKey × Std.I128))) (u : math.fp.Wad) :
+    positions.liquidation.apply.apply_liquidation_repayments_loop [] env liq acc offered ctx pool acts u =
       ok (acc, ctx, acts, u) := by
   unfold positions.liquidation.apply.apply_liquidation_repayments_loop; rw [loop]
   simp [positions.liquidation.apply.apply_liquidation_repayments_loop.body,
     aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
 
+/-- The shared partial- and full-close repayment loop: returns the account and context
+unchanged in the extraction model. The receipt stand-in supplies the
+measured amount for each pull. The model invokes one Pool
+action per leg carrying the received amount, and the credited USD
+`u + Σ legRecv`. -/
+theorem apply_repay_loop_with_offers_spec (env : Env)
+    (liq : aeneas_soroban_shim.Address) (acc : types.Account) (ctx : context.Context) (offered : Option (List (types.HubAssetKey × Std.I128)))
+    (pull : types.RepayEntry → Std.I128) :
+    ∀ (L : List types.RepayEntry) (acts : List types.PoolAction) (u : math.fp.Wad),
+      (∀ e ∈ L, ApplyLegWithPullOK acc liq offered pull e) → 0 ≤ u.val →
+      u.val + lsum (fun e : types.RepayEntry => e.usd_wad.val) L < 2^127 →
+      positions.liquidation.apply.apply_liquidation_repayments_loop L env liq acc offered ctx poolAddress acts u
+        ⦃ r => r.1 = acc ∧ r.2.1 = ctx ∧
+          r.2.2.2.val = u.val + lsum (fun entry => creditForPull liq entry (pull entry)) L ∧
+          ∃ xs, r.2.2.1 = acts ++ xs ∧ List.Forall₂ (ActionFromPull liq pull) L xs ⦄ := by
+  intro L
+  induction L with
+  | nil => intro acts u _ _ _; rw [apply_repay_loop_nil_with_offers]; simp
+  | cons e L ih =>
+    intro acts u hok hu hfit
+    obtain ⟨selection, hpull, hflag, ha, hus, hrcv, ⟨d, hd⟩⟩ := hok e (by simp)
+    have hrest : ∀ x ∈ L, ApplyLegWithPullOK acc liq offered pull x := fun x hx => hok x (by simp [hx])
+    have hsum0 : 0 ≤ lsum (fun e : types.RepayEntry => e.usd_wad.val) L := by
+      unfold lsum; apply List.sum_nonneg
+      intro x hx
+      obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
+      exact (hrest y hy).usdNonnegative
+    rw [lsum_cons] at hfit
+    obtain ⟨lb0, lbu, lbp⟩ := recvLeg_bounds e.usd_wad.val e.amount.val (receiptForPull liq e (pull e)).val hus ha hrcv
+    have lb0' : 0 ≤ creditForPull liq e (pull e) := lb0
+    have lbu' : creditForPull liq e (pull e) ≤ e.usd_wad.val := lbu
+    unfold positions.liquidation.apply.apply_liquidation_repayments_loop
+    rw [loop]
+    dsimp only
+    rw [positions.liquidation.apply.apply_liquidation_repayments_loop.body]
+    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, bind_ok]
+    have selected := selectedRepayPull_exact env offered e (pull e) selection
+    simp [positions.enforce_spoke_asset_flags, hflag, selected,
+      payment_legs.transfer_amount_measured, hpull, wad_from_same]
+    have receipt : transferReceived e.hub_asset.asset liq poolAddress (pull e) =
+        receiptForPull liq e (pull e) := rfl
+    rw [receipt]
+    have hpush : ∀ (u1 : math.fp.Wad), u1.val = u.val + creditForPull liq e (pull e) →
+        (do
+          let x_1 ← types.HubAssetKey.Insts.CoreCloneClone.clone e.hub_asset
+          let x_2 ← aeneas_soroban_shim.Map.get acc.borrow_positions x_1
+          let x_3 ← validation.expect_invariant env x_2
+          let x_4 ← types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from x_3
+          let x_5 ← positions.make_pool_action
+            (core.convert.IntoFrom types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition) x_4
+            (receiptForPull liq e (pull e)) e.hub_asset
+          let x_6 ← aeneas_soroban_shim.Vec.push_back acts x_5
+          loop
+            (fun x => positions.liquidation.apply.apply_liquidation_repayments_loop.body env liq acc offered
+              poolAddress x.1 x.2.1 x.2.2.1 x.2.2.2)
+            (L, ctx, x_6, u1)) ⦃ r =>
+          r.1 = acc ∧ r.2.1 = ctx ∧ r.2.2.2.val = u.val + (creditForPull liq e (pull e) + lsum (fun entry => creditForPull liq entry (pull entry)) L) ∧
+          ∃ xs, r.2.2.1 = acts ++ xs ∧ List.Forall₂ (ActionFromPull liq pull) (e :: L) xs ⦄ := by
+      intro u1 hu1
+      simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift, core.clone.impls.CloneU32.clone,
+        aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone, map_get_eq, hd,
+        validation.expect_invariant, core.option.Option.unwrap_or_else,
+        types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from, positions.make_pool_action,
+        core.convert.IntoFrom.into, types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from,
+        math.fp.Ray.raw, aeneas_soroban_shim.Vec.push_back]
+      let pa : types.PoolAction :=
+        { position := { scaled_amount := d.scaled_amount }, amount := receiptForPull liq e (pull e), hub_asset := e.hub_asset }
+      have := ih (acts ++ [pa]) u1 hrest (by rw [hu1]; omega) (by rw [hu1]; omega)
+      unfold positions.liquidation.apply.apply_liquidation_repayments_loop at this
+      dsimp only at this
+      apply WP.spec_mono this
+      rintro ⟨a1, c1, xs1, r1⟩ ⟨h1, h2, h3, ⟨xs, hxs, hf⟩⟩
+      refine ⟨h1, h2, by rw [h3, hu1]; ring, ⟨pa :: xs, by rw [hxs]; simp, ?_⟩⟩
+      exact List.Forall₂.cons ⟨rfl, rfl⟩ hf
+    by_cases hge : e.amount.val ≤ (receiptForPull liq e (pull e)).val
+    · simp only [hge, ↓reduceIte, bind_ok, math.fp.Wad.checked_add]
+      have hL : creditForPull liq e (pull e) = e.usd_wad.val := by simp [creditForPull, recvLeg, hge]
+      step with checked_add_raw_spec env u e.usd_wad (by constructor <;> omega) as ⟨u1, hu1⟩
+      exact hpush u1 (by rw [hu1, hL])
+    · simp only [hge, ↓reduceIte, math.fp.Wad.checked_add, math.fp.Wad.mul_ratio_floor]
+      have hL : creditForPull liq e (pull e) = e.usd_wad.val * (receiptForPull liq e (pull e)).val / e.amount.val := by
+        simp [creditForPull, recvLeg, hge]
+      have hfl : IsFloor (e.usd_wad.val * (receiptForPull liq e (pull e)).val) e.amount.val (creditForPull liq e (pull e)) := by
+        rw [hL, isFloor_pos ha]
+        exact ⟨Int.ediv_mul_le _ (by omega), by
+          have := Int.lt_ediv_add_one_mul_self (e.usd_wad.val * (receiptForPull liq e (pull e)).val) ha; linarith⟩
+      step with mul_div_floor_spec env e.usd_wad (receiptForPull liq e (pull e)) e.amount (by omega)
+        ⟨creditForPull liq e (pull e), hfl, by omega, by omega⟩ as ⟨w, hw⟩
+      have hwv : w.val = creditForPull liq e (pull e) := IsFloor.unique (by omega) hw hfl
+      step with checked_add_raw_spec env u w (by rw [hwv]; constructor <;> omega) as ⟨u1, hu1⟩
+      exact hpush u1 (by rw [hu1, hwv])
+
+/-- For legs satisfying the exact pull, eligibility, and measurement premises
+whose recorded values sum below `2^127`, the function is exactly: build one
+pool action per leg repaying that leg's debt position with the *received*
+amount, then run the (external) batch repay; it returns the credited USD
+`u = Σ legRecv`, where each leg contributes its planned `usd_wad` if the pool
+received at least the planned amount and `⌊usd_wad · received / amount⌋`
+otherwise. Consequently `0 ≤ u ≤ Σ usd_wad` (`legRecv_le_planned`). -/
+theorem apply_liquidation_repayments_with_offers_eq (env : Env) (liq : aeneas_soroban_shim.Address)
+    (acc : types.Account) (repaid : List types.RepayEntry) (ctx : context.Context)
+    (offered : Option (List (types.HubAssetKey × Std.I128))) (pull : types.RepayEntry → Std.I128)
+    (hok : ∀ e ∈ repaid, ApplyLegWithPullOK acc liq offered pull e)
+    (hfit : usdSum repaid < 2^127) :
+    ∃ (u : math.fp.Wad) (acts : List types.PoolAction),
+      u.val = lsum (fun entry => creditForPull liq entry (pull entry)) repaid ∧
+      List.Forall₂ (ActionFromPull liq pull) repaid acts ∧
+      positions.liquidation.apply.apply_liquidation_repayments env liq acc repaid offered ctx =
+        (do
+          let (_, acc2, ctx2) ← positions.apply_repay_batch env acc liq events.PositionAction.LiqRepay acts ctx
+          ok (u, acc2, ctx2)) := by
+  have h0 : (math.fp.Wad.ZERO : Std.I128).val = 0 := by unfold math.fp.Wad.ZERO; rfl
+  have hs := apply_repay_loop_with_offers_spec env liq acc ctx offered pull repaid [] math.fp.Wad.ZERO hok (by omega)
+    (by rw [h0, zero_add]; exact hfit)
+  obtain ⟨r, hr, hP⟩ : ∃ r, positions.liquidation.apply.apply_liquidation_repayments_loop repaid env liq
+      acc offered ctx poolAddress [] math.fp.Wad.ZERO = ok r ∧ _ := by
+    cases hm : positions.liquidation.apply.apply_liquidation_repayments_loop repaid env liq acc offered ctx
+        poolAddress [] math.fp.Wad.ZERO with
+    | ret x => rw [hm] at hs; exact ⟨x, rfl, (WP.spec_ok x).mp hs⟩
+    | vis e k => rw [hm] at hs; simp at hs
+    | div => rw [hm] at hs; simp at hs
+  obtain ⟨ha, hc, hu, ⟨xs, hxs, hf⟩⟩ := hP
+  obtain ⟨a1, c1, acts1, u1⟩ := r
+  simp only at ha hc hu hxs
+  refine ⟨u1, xs, by rw [hu, h0, zero_add], hf, ?_⟩
+  unfold positions.liquidation.apply.apply_liquidation_repayments
+  simp [context.Context.cached_pool_address, aeneas_soroban_shim.Vec.new,
+    aeneas_soroban_shim.Vec.iter, hr, ha, hc, hxs]
+
+theorem apply_repay_loop_nil (env : Env) (liq : aeneas_soroban_shim.Address) (acc : types.Account)
+    (ctx : context.Context) (pool : aeneas_soroban_shim.Address) (acts : List types.PoolAction)
+    (u : math.fp.Wad) :
+    positions.liquidation.apply.apply_liquidation_repayments_loop [] env liq acc none ctx pool acts u =
+      ok (acc, ctx, acts, u) :=
+  apply_repay_loop_nil_with_offers env liq acc ctx pool acts none u
+
 /-- The repayment loop (partial-close plan): returns the account and context
-unchanged (all effects happen in the batch call after the loop), one pool
+unchanged in the extraction model. The receipt stand-in supplies the
+measured amount for each pull. The model invokes one Pool
 action per leg carrying the received amount, and the credited USD
 `u + Σ legRecv`. -/
 theorem apply_repay_loop_spec (env : Env) (liq : aeneas_soroban_shim.Address) (acc : types.Account)
@@ -182,80 +441,10 @@ theorem apply_repay_loop_spec (env : Env) (liq : aeneas_soroban_shim.Address) (a
       positions.liquidation.apply.apply_liquidation_repayments_loop L env liq acc none ctx poolAddress acts u
         ⦃ r => r.1 = acc ∧ r.2.1 = ctx ∧ r.2.2.2.val = u.val + lsum (legRecv liq) L ∧
           ∃ xs, r.2.2.1 = acts ++ xs ∧ List.Forall₂ (ActionOf liq) L xs ⦄ := by
-  intro L
-  induction L with
-  | nil => intro acts u _ _ _; rw [apply_repay_loop_nil]; simp
-  | cons e L ih =>
-    intro acts u hok hu hfit
-    obtain ⟨hflag, ha, hus, hrcv, ⟨d, hd⟩⟩ := hok e (by simp)
-    have hrest : ∀ x ∈ L, ApplyLegOK acc liq x := fun x hx => hok x (by simp [hx])
-    have hsum0 : 0 ≤ lsum (fun e : types.RepayEntry => e.usd_wad.val) L := by
-      unfold lsum; apply List.sum_nonneg
-      intro x hx
-      obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
-      exact (hrest y hy).2.2.1
-    rw [lsum_cons] at hfit
-    obtain ⟨lb0, lbu, lbp⟩ := recvLeg_bounds e.usd_wad.val e.amount.val (rcvOf liq e).val hus ha hrcv
-    have lb0' : 0 ≤ legRecv liq e := lb0
-    have lbu' : legRecv liq e ≤ e.usd_wad.val := lbu
-    unfold positions.liquidation.apply.apply_liquidation_repayments_loop
-    rw [loop]
-    dsimp only
-    rw [positions.liquidation.apply.apply_liquidation_repayments_loop.body]
-    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, bind_ok]
-    simp [positions.enforce_spoke_asset_flags, hflag, core.option.Option.map_or,
-      payment_legs.transfer_amount_measured, ha, wad_from_same]
-    have hR : transferReceived e.hub_asset.asset liq poolAddress e.amount = rcvOf liq e := rfl
-    rw [hR]
-    have hpush : ∀ (u1 : math.fp.Wad), u1.val = u.val + legRecv liq e →
-        (do
-          let x_1 ← types.HubAssetKey.Insts.CoreCloneClone.clone e.hub_asset
-          let x_2 ← aeneas_soroban_shim.Map.get acc.borrow_positions x_1
-          let x_3 ← validation.expect_invariant env x_2
-          let x_4 ← types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from x_3
-          let x_5 ← positions.make_pool_action
-            (core.convert.IntoFrom types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition) x_4
-            (rcvOf liq e) e.hub_asset
-          let x_6 ← aeneas_soroban_shim.Vec.push_back acts x_5
-          loop
-            (fun x => positions.liquidation.apply.apply_liquidation_repayments_loop.body env liq acc none
-              poolAddress x.1 x.2.1 x.2.2.1 x.2.2.2)
-            (L, ctx, x_6, u1)) ⦃ r =>
-          r.1 = acc ∧ r.2.1 = ctx ∧ r.2.2.2.val = u.val + (legRecv liq e + lsum (legRecv liq) L) ∧
-          ∃ xs, r.2.2.1 = acts ++ xs ∧ List.Forall₂ (ActionOf liq) (e :: L) xs ⦄ := by
-      intro u1 hu1
-      simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift, core.clone.impls.CloneU32.clone,
-        aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone, map_get_eq, hd,
-        validation.expect_invariant, core.option.Option.unwrap_or_else,
-        types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from, positions.make_pool_action,
-        core.convert.IntoFrom.into, types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from,
-        math.fp.Ray.raw, aeneas_soroban_shim.Vec.push_back]
-      let pa : types.PoolAction :=
-        { position := { scaled_amount := d.scaled_amount }, amount := rcvOf liq e, hub_asset := e.hub_asset }
-      have := ih (acts ++ [pa]) u1 hrest (by rw [hu1]; omega) (by rw [hu1]; omega)
-      unfold positions.liquidation.apply.apply_liquidation_repayments_loop at this
-      dsimp only at this
-      apply WP.spec_mono this
-      rintro ⟨a1, c1, xs1, r1⟩ ⟨h1, h2, h3, ⟨xs, hxs, hf⟩⟩
-      refine ⟨h1, h2, by rw [h3, hu1]; ring, ⟨pa :: xs, by rw [hxs]; simp, ?_⟩⟩
-      exact List.Forall₂.cons ⟨rfl, rfl⟩ hf
-    by_cases hge : e.amount.val ≤ (rcvOf liq e).val
-    · simp only [hge, ↓reduceIte, bind_ok, math.fp.Wad.checked_add]
-      have hL : legRecv liq e = e.usd_wad.val := by simp [legRecv, recvLeg, hge]
-      step with checked_add_raw_spec env u e.usd_wad (by constructor <;> omega) as ⟨u1, hu1⟩
-      exact hpush u1 (by rw [hu1, hL])
-    · simp only [hge, ↓reduceIte, bind_ok, math.fp.Wad.checked_add, math.fp.Wad.mul_ratio_floor]
-      have hL : legRecv liq e = e.usd_wad.val * (rcvOf liq e).val / e.amount.val := by
-        simp [legRecv, recvLeg, hge]
-      have hfl : IsFloor (e.usd_wad.val * (rcvOf liq e).val) e.amount.val (legRecv liq e) := by
-        rw [hL, isFloor_pos ha]
-        exact ⟨Int.ediv_mul_le _ (by omega), by
-          have := Int.lt_ediv_add_one_mul_self (e.usd_wad.val * (rcvOf liq e).val) ha; linarith⟩
-      step with mul_div_floor_spec env e.usd_wad (rcvOf liq e) e.amount (by omega)
-        ⟨legRecv liq e, hfl, by omega, by omega⟩ as ⟨w, hw⟩
-      have hwv : w.val = legRecv liq e := IsFloor.unique (by omega) hw hfl
-      step with checked_add_raw_spec env u w (by rw [hwv]; constructor <;> omega) as ⟨u1, hu1⟩
-      exact hpush u1 (by rw [hu1, hwv])
+  intro entries actions credited admissible nonnegative fits
+  exact apply_repay_loop_with_offers_spec env liq acc ctx none types.RepayEntry.amount
+    entries actions credited (fun entry mem => applyLegacyLeg acc liq entry (admissible entry mem))
+    nonnegative fits
 
 /-- **`apply_liquidation_repayments` credits only measured receipts
 (partial-close plan, `offered = None`).** For legs satisfying `ApplyLegOK`
@@ -274,40 +463,124 @@ theorem apply_liquidation_repayments_eq (env : Env) (liq : aeneas_soroban_shim.A
       positions.liquidation.apply.apply_liquidation_repayments env liq acc repaid none ctx =
         (do
           let (_, acc2, ctx2) ← positions.apply_repay_batch env acc liq events.PositionAction.LiqRepay acts ctx
-          ok (u, acc2, ctx2)) := by
-  have h0 : (math.fp.Wad.ZERO : Std.I128).val = 0 := by unfold math.fp.Wad.ZERO; rfl
-  have hs := apply_repay_loop_spec env liq acc ctx repaid [] math.fp.Wad.ZERO hok (by omega)
-    (by rw [h0]; omega)
-  obtain ⟨r, hr, hP⟩ : ∃ r, positions.liquidation.apply.apply_liquidation_repayments_loop repaid env liq
-      acc none ctx poolAddress [] math.fp.Wad.ZERO = ok r ∧ _ := by
-    cases hm : positions.liquidation.apply.apply_liquidation_repayments_loop repaid env liq acc none ctx
-        poolAddress [] math.fp.Wad.ZERO with
-    | ret x => rw [hm] at hs; exact ⟨x, rfl, (WP.spec_ok x).mp hs⟩
-    | vis e k => rw [hm] at hs; simp at hs
-    | div => rw [hm] at hs; simp at hs
-  obtain ⟨ha, hc, hu, ⟨xs, hxs, hf⟩⟩ := hP
-  obtain ⟨a1, c1, acts1, u1⟩ := r
-  simp only at ha hc hu hxs
-  refine ⟨u1, xs, by rw [hu, h0, zero_add], hf, ?_⟩
-  unfold positions.liquidation.apply.apply_liquidation_repayments
-  simp [context.Context.cached_pool_address, aeneas_soroban_shim.Vec.new,
-    aeneas_soroban_shim.Vec.iter, hr, ha, hc, hxs]
+          ok (u, acc2, ctx2)) :=
+  apply_liquidation_repayments_with_offers_eq env liq acc repaid ctx none types.RepayEntry.amount
+    (fun entry mem => applyLegacyLeg acc liq entry (hok entry mem)) hfit
+
+private theorem measuredCreditsBounded (liq : aeneas_soroban_shim.Address)
+    (acc : types.Account) (offered : Option (List (types.HubAssetKey × Std.I128)))
+    (pull : types.RepayEntry → Std.I128) (repaid : List types.RepayEntry)
+    (admitted : ∀ entry ∈ repaid, ApplyLegWithPullOK acc liq offered pull entry) :
+    0 ≤ lsum (fun entry => creditForPull liq entry (pull entry)) repaid ∧
+    lsum (fun entry => creditForPull liq entry (pull entry)) repaid ≤ usdSum repaid := by
+  induction repaid with
+  | nil => simp [usdSum]
+  | cons entry remaining ih =>
+    obtain ⟨_, _, _, positive, usdNonnegative, receiptNonnegative, _⟩ := admitted entry (by simp)
+    have head := recvLeg_bounds entry.usd_wad.val entry.amount.val (receiptForPull liq entry (pull entry)).val
+      usdNonnegative positive receiptNonnegative
+    have tail := ih (fun leg member => admitted leg (by simp [member]))
+    change 0 ≤ creditForPull liq entry (pull entry) ∧ creditForPull liq entry (pull entry) ≤ entry.usd_wad.val ∧ _ at head
+    simp only [lsum_cons, usdSum_cons]
+    omega
 
 /-- The credited USD is at most the planned USD, leg by leg and in total. -/
 theorem legRecv_le_planned (liq : aeneas_soroban_shim.Address) (acc : types.Account)
     (repaid : List types.RepayEntry) (hok : ∀ e ∈ repaid, ApplyLegOK acc liq e) :
     0 ≤ lsum (legRecv liq) repaid ∧
-    lsum (legRecv liq) repaid ≤ lsum (fun e : types.RepayEntry => e.usd_wad.val) repaid := by
-  induction repaid with
-  | nil => simp
-  | cons e L ih =>
-    obtain ⟨-, ha, hus, hrcv, -⟩ := hok e (by simp)
-    obtain ⟨b0, bu, -⟩ := recvLeg_bounds e.usd_wad.val e.amount.val (rcvOf liq e).val hus ha hrcv
-    have := ih (fun x hx => hok x (by simp [hx]))
-    simp only [lsum_cons]
-    have b0' : 0 ≤ legRecv liq e := b0
-    have bu' : legRecv liq e ≤ e.usd_wad.val := bu
-    omega
+    lsum (legRecv liq) repaid ≤ lsum (fun e : types.RepayEntry => e.usd_wad.val) repaid :=
+  measuredCreditsBounded liq acc none types.RepayEntry.amount repaid
+    (fun entry mem => applyLegacyLeg acc liq entry (hok entry mem))
+
+private theorem returnedFromSpec {α : Type} (computation : Result α) (predicate : α → Prop)
+    (verified : computation ⦃ result => predicate result ⦄) :
+    ∃ result, computation = ok result ∧ predicate result := by
+  cases returned : computation with
+  | ret value => exact ⟨value, rfl, (WP.spec_ok value).mp (returned ▸ verified)⟩
+  | vis effect continuation => rw [returned] at verified; simp at verified
+  | div => rw [returned] at verified; simp at verified
+
+/-- The common Controller path before either liquidation mode consumes the
+    seizure list. The batch must succeed before the scaled collateral is
+    returned. Its actions use actual measured receipts even for a full-close
+    offer, while the credited USD is capped at the planned amount per leg. -/
+theorem liquidation_measured_seizures_with_offers_eq (env : Env)
+    (liq : aeneas_soroban_shim.Address) (acc : types.Account) (ctx : context.Context)
+    (repaid : List types.RepayEntry) (seized : List types.SeizeEntry)
+    (offered : Option (List (types.HubAssetKey × Std.I128))) (pull : types.RepayEntry → Std.I128)
+    (admitted : ∀ entry ∈ repaid, ApplyLegWithPullOK acc liq offered pull entry)
+    (fits : usdSum repaid < 2^127)
+    (validSeizures : lsum (fun entry => creditForPull liq entry (pull entry)) repaid < usdSum repaid →
+      ∀ entry ∈ seized, SeizeEntryOk entry) :
+    ∃ (received : math.fp.Wad) (actions : List types.PoolAction) (permitted : List types.SeizeEntry),
+      received.val = lsum (fun entry => creditForPull liq entry (pull entry)) repaid ∧
+      0 ≤ received.val ∧ received.val ≤ usdSum repaid ∧
+      List.Forall₂ (ActionFromPull liq pull) repaid actions ∧
+      (received.val = usdSum repaid → permitted = seized) ∧
+      (received.val < usdSum repaid →
+        List.Forall₂ (ScaledEntry received.val (usdSum repaid)) seized permitted) ∧
+      (do
+        let (received', afterAccount, afterContext) ←
+          positions.liquidation.apply.apply_liquidation_repayments env liq acc repaid offered ctx
+        let planned ← positions.liquidation.math.sum_repaid_usd env repaid
+        let permitted' ← positions.liquidation.math.scale_seizures_to_received env seized received' planned
+        ok (received', afterAccount, afterContext, permitted')) =
+      (do
+        let (_, afterAccount, afterContext) ←
+          positions.apply_repay_batch env acc liq events.PositionAction.LiqRepay actions ctx
+        ok (received, afterAccount, afterContext, permitted)) := by
+  obtain ⟨received, actions, exactReceived, actionList, repayments⟩ :=
+    apply_liquidation_repayments_with_offers_eq env liq acc repaid ctx offered pull admitted fits
+  obtain ⟨nonnegative, capped⟩ := measuredCreditsBounded liq acc offered pull repaid admitted
+  rw [← exactReceived] at nonnegative capped
+  obtain ⟨planned, plannedReturns, plannedExact, _⟩ := returnedFromSpec _ _
+    (sum_repaid_usd_nonneg env repaid (fun entry mem => (admitted entry mem).usdNonnegative) fits)
+  have recognized : received.val < planned.val → ∀ entry ∈ seized, SeizeEntryOk entry := by
+    rw [plannedExact, exactReceived]
+    exact validSeizures
+  obtain ⟨permitted, scaledReturns, full, short⟩ := returnedFromSpec _ _
+    (scale_seizures_to_received_spec env seized received planned nonnegative recognized)
+  refine ⟨received, actions, permitted, exactReceived, nonnegative, capped, actionList, ?_, ?_, ?_⟩
+  · intro exactDelivery
+    exact full (.inr (by omega))
+  · rw [← plannedExact]
+    exact fun under => short ⟨by omega, under⟩
+  · rw [repayments, plannedReturns]
+    let batch := positions.apply_repay_batch env acc liq events.PositionAction.LiqRepay actions ctx
+    change Std.bind (Std.bind batch (fun result => ok (received, result.2.1, result.2.2))) _ =
+      Std.bind batch (fun result => ok (received, result.2.1, result.2.2, permitted))
+    rw [Std.bind_assoc]
+    simp only [bind_ok, scaledReturns, Std.bind_tc_ok]
+
+/-- After short-delivery scaling, the Credit path applies its ceiling to the
+    floored bonus shares. The fee stays within those shares and the receiver
+    receives the exact remainder of the scaled seizure. -/
+theorem scaled_entry_credit_fee_exact (env : Env) {received planned : Int}
+    {entry permitted : types.SeizeEntry} (scaled : ScaledEntry received planned entry permitted)
+    (receivedNonnegative : 0 ≤ received) (under : received < planned)
+    (amountNonnegative : 0 ≤ entry.amount.val)
+    (bonusNonnegative : 0 ≤ entry.bonus_scaled.val)
+    (bonusBounded : entry.bonus_scaled.val ≤ entry.scaled_amount.val)
+    (feeAdmitted : (entry.liquidation_fees.val : Int) < 10^4) :
+    ∃ fee credit : math.fp.Ray,
+      positions.liquidation.math.split_seized_shares env
+        permitted.scaled_amount permitted.bonus_scaled permitted.liquidation_fees = ok (fee, credit) ∧
+      IsCeil (permitted.bonus_scaled.val * entry.liquidation_fees.val) (10^4) fee.val ∧
+      fee.val + credit.val = permitted.scaled_amount.val ∧
+      0 ≤ fee.val ∧ fee.val ≤ permitted.bonus_scaled.val ∧
+      0 ≤ credit.val ∧ credit.val ≤ permitted.scaled_amount.val := by
+  have plannedPositive : 0 < planned := by omega
+  have ⟨_, _, _, _, _, keepsBonusBound⟩ :=
+    scaled.proportional receivedNonnegative under (by omega) amountNonnegative
+  have scaledBound := keepsBonusBound bonusBounded
+  obtain ⟨_, _, _, unchangedFeeRate, _, bonusFloor, _, _⟩ := scaled
+  have scaledNonnegative := IsFloor.nonneg_of plannedPositive bonusFloor
+    (mul_nonneg bonusNonnegative receivedNonnegative)
+  obtain ⟨result, returns, exactFee, conservation, feeLow, feeHigh, creditLow, creditHigh⟩ :=
+    returnedFromSpec _ _ (split_seized_shares_spec env permitted.scaled_amount permitted.bonus_scaled
+      permitted.liquidation_fees scaledNonnegative scaledBound (by rw [unchangedFeeRate]; exact feeAdmitted))
+  rw [unchangedFeeRate] at exactFee
+  exact ⟨result.1, result.2, returns, exactFee, conservation, feeLow, feeHigh, creditLow, creditHigh⟩
 
 /-- **INV-LIQ-03 end to end (under-delivery reduces seizure).** Let `u` be the
 USD that `apply_liquidation_repayments` credits (`apply_liquidation_repayments_eq`)

@@ -1486,6 +1486,54 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "Source extraction assumes admissible amounts, rate and market conditions. Native transfer, callback, storage, rollback and artifact composition remain open.",
+        "claim": "Extracted Pool flash terms compute the half-up fee and positive-rate minimum, with exact signed check order and successful balance expressions. Fee booking credits exact cash and equal revenue and supplied share deltas. Successful finalization and the market-entry ceiling imply the uncapped floor and bounded remainder.",
+        "exports": [
+          "pool.flash_loan"
+        ],
+        "id": "flash-loan-exact-fee-terms-and-booking",
+        "property": "half_up_fee_minimum_ordered_overflow_and_final_share_floor",
+        "references": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/FlashTermsOutcome.lean",
+            "symbols": [
+              "flash_fee_returns_exact",
+              "flash_terms_exact_or_overflow",
+              "flash_book_fee_exact_or_overflow",
+              "flash_finalize_from_terms_exact"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "source_theorem"
+      },
+      {
+        "boundary": "Assumes a valid plan, explicit leg and seizure invariants, a measured-receipt stand-in and the external Pool batch. Actual token movement, refunds, authorization, dispatch and outer rollback remain open.",
+        "claim": "The extracted repayment loop selects the first full-close offer matching the hub and asset, or the planned repayment on the partial path. Admitted modeled receipts determine exact credited USD and forwarded repayment amounts. The common seizure calculation floors scaled amounts and the Transfer fee. Credit rounds up the assessed bonus-share fee and conserves shares.",
+        "exports": [
+          "controller.liquidate"
+        ],
+        "id": "liquidation-measured-full-close-offers-and-fees",
+        "property": "exact_offer_selection_receipt_credit_and_mode_rounding",
+        "references": [
+          {
+            "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean",
+            "symbols": [
+              "offered_amount_exact",
+              "apply_liquidation_repayments_with_offers_eq",
+              "liquidation_measured_seizures_with_offers_eq",
+              "scaled_entry_credit_fee_exact"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "source_theorem"
+      },
+      {
         "boundary": "Starts in the checked withdrawal or debit continuation with reached amount and cache operands. Fee and share provenance, storage commit, token transfer and outer rollback remain open.",
         "claim": "The loaded Pool withdraw debits the exact net amount from cash and reaches persistent commit with the exact snapshot and cache pointers. Insufficient cash at the first reserve check traps with error 112 before utilization, solvency, debit, or commit. The debit helper rejects a negative amount with error 14 before cash reads and a nonnegative amount above cash with error 112 before writes.",
         "exports": [
@@ -2932,11 +2980,12 @@
       "tests/test-harness/tests/swap_collateral_linked_wasm.rs": "0adaaba1ccf56962cc822e4f7ec8842e16e5fa1619c837e490986ef234a51c75",
       "tests/test-harness/tests/withdraw_linked_wasm.rs": "9b92ea7ef82013aecab207a89fedac299b17d310f683236ae6e6ca73f32f0412",
       "verification/aeneas/integration/PoolHostI256.lean": "f0e8c70dfb067bcab227222de983f4188455cfb479ee6c181af485a3c9575ba6",
-      "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean": "e16ccd80e7eca8a94ccd559e48a05321d26ad0f23e05c9cafec2e15f889a9217",
+      "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean": "cfb170361b2504812c496eec0af77c42fdfc4a9c20bff122ffccb4124fd9dde6",
       "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean": "27f76da1b9697d44669c1e50c4b60547bdcc3fb9284e0d37841ac0b48a3e12ca",
       "verification/aeneas/lean/ControllerAeneas/Proofs/Totals.lean": "162d2227cc4537adbe06645ff345c719a09fd7789d9f561080f3813fab88a6a8",
       "verification/aeneas/lean/OracleAeneas/Proofs/Fp.lean": "75105874f8dc2c1ebcade12975a0c05c7a66330cecc03fc9d1012a98ff8a6ebe",
       "verification/aeneas/lean/PoolAeneas/Proofs/Flash.lean": "81ae2cc2bcc07e8483bc9e9072682615cb5584806e0fc4502bab951a8b3689c0",
+      "verification/aeneas/lean/PoolAeneas/Proofs/FlashTermsOutcome.lean": "aa3adf1525a82b203df808331f1c1baa9fb1d9c78803da409375eb7ccb52fef8",
       "verification/aeneas/lean/PoolAeneas/Proofs/FloorCeilResolve.lean": "3f9987ab8f917ed42f67ecf5b8ccef389be33e3706be81efb6479af5d0a9d340",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean": "02d8296ac04f8d91388de51f3889ffb068de275f324f649f2e80316d0e673044",

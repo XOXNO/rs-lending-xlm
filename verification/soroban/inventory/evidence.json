@@ -954,6 +954,36 @@
     ]
   },
   {
+    "id": "flash-loan-exact-fee-terms-and-booking",
+    "exports": ["pool.flash_loan"],
+    "property": "half_up_fee_minimum_ordered_overflow_and_final_share_floor",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "Extracted Pool flash terms compute the half-up fee and positive-rate minimum, with exact signed check order and successful balance expressions. Fee booking credits exact cash and equal revenue and supplied share deltas. Successful finalization and the market-entry ceiling imply the uncapped floor and bounded remainder.",
+    "boundary": "Source extraction assumes admissible amounts, rate and market conditions. Native transfer, callback, storage, rollback and artifact composition remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/FlashTermsOutcome.lean",
+        "symbols": ["flash_fee_returns_exact", "flash_terms_exact_or_overflow", "flash_book_fee_exact_or_overflow", "flash_finalize_from_terms_exact"]
+      }
+    ]
+  },
+  {
+    "id": "liquidation-measured-full-close-offers-and-fees",
+    "exports": ["controller.liquidate"],
+    "property": "exact_offer_selection_receipt_credit_and_mode_rounding",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "The extracted repayment loop selects the first full-close offer matching the hub and asset, or the planned repayment on the partial path. Admitted modeled receipts determine exact credited USD and forwarded repayment amounts. The common seizure calculation floors scaled amounts and the Transfer fee. Credit rounds up the assessed bonus-share fee and conserves shares.",
+    "boundary": "Assumes a valid plan, explicit leg and seizure invariants, a measured-receipt stand-in and the external Pool batch. Actual token movement, refunds, authorization, dispatch and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean",
+        "symbols": ["offered_amount_exact", "apply_liquidation_repayments_with_offers_eq", "liquidation_measured_seizures_with_offers_eq", "scaled_entry_credit_fee_exact"]
+      }
+    ]
+  },
+  {
     "id": "pool-withdraw-exact-cash-debit",
     "exports": ["pool.withdraw"],
     "property": "signed_cash_debit_and_exact_reserve_rejection",

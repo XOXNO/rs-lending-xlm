@@ -141,6 +141,30 @@ seizure-flag loop and `LiquidationPlan::validate` only read it.
 Certora: `liquidation_does_not_increase_seized_collateral` (account level,
 bounded).
 
+### Measured repayment before seizure dispatch
+
+The same Controller code sizes collateral for Transfer and Credit. A partial
+close pulls the planned token amount. A full close pulls the merged offered
+amount selected by hub and asset, so a Pool repayment action can carry an
+overpayment for the Pool to refund. Each leg credits at most its planned USD
+value. A short receipt credits the floor of planned USD times received tokens
+divided by planned tokens. The Controller uses the sum of these credits to
+scale the seizure list after the Pool repayment batch succeeds.
+
+| Lean name | File | Rust function | Claim | Hypotheses | Invariants |
+|---|---|---|---|---|---|
+| `offered_amount_exact` | `Apply` | `offered_amount` | Selects the first offer whose hub and asset match. A missing offer takes the extracted invariant failure. | The vector iterator and address comparison use the extraction models. | INV-LIQ-03 |
+| `apply_repay_loop_with_offers_spec`, `apply_liquidation_repayments_with_offers_eq` | `Apply` | `apply_liquidation_repayments` | Builds one action per planned leg with the measured token amount and adds the exact capped USD credit, using the selected transfer amount in both close modes. | `ApplyLegWithPullOK` records the selected positive pull, approved exit flags, positive planned amount, nonnegative USD and receipt, and an existing debt position. The planned USD total fits `i128`. The repayment batch remains external. | INV-LIQ-03 |
+| `liquidation_measured_seizures_with_offers_eq` | `Apply` | `process_liquidation` before the Transfer/Credit match | Composes repayment, the exact planned USD sum, and seizure scaling. Full delivery preserves the plan. Short delivery floors shares, bonus shares, and token amount by the measured ratio, caps the amount at the scaled shares' floor asset value, and caps the floored protocol fee at that amount. | The previous row's premises, plus `SeizeEntryOk` for each entry on a short receipt. | INV-LIQ-03 |
+| `scaled_entry_credit_fee_exact` | `Apply` | `split_seized_shares` after scaling | The Credit fee is the ceiling of scaled bonus shares times the stamped fee rate divided by 10,000. The receiver credit is the exact remainder, and the fee stays within scaled bonus shares. | The short-receipt `ScaledEntry` relation, nonnegative received USD and amount, original bonus shares in the range from zero to seized shares, and an admitted fee rate below 100%. | INV-LIQ-03 |
+
+The extraction leaves actual token balance changes and Pool repayment effects
+external. The proof covers the amount passed into repayment, the seizure
+arithmetic, and the Credit fee calculation. Pool refunds, final payout and
+share writes, and rollback require the linked execution proofs. An admitted
+short-delivery scaling step also requires the entry bounds in `SeizeEntryOk`,
+including a supported asset decimal count and representable valuation.
+
 ### Bonus and seizure proportion
 
 All support INV-LIQ-02 and leave the context unchanged.
