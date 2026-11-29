@@ -1206,12 +1206,12 @@
     "property": "exact_saturating_elapsed_milliseconds",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The loaded arithmetic passes the exact truncated difference between the timestamp words to the Pool U64 encoder. The caller resumes with zero status and the canonical inline value or the exact U64 object reference.",
-    "boundary": "Starts after loading the timestamps from the market cache. Cache loading, conversion overflow, public result readback and outer commit remain separate.",
+    "claim": "The loaded Wasm computes the saturating timestamp difference, writes the canonical inline U64 or object wire, passes the return status guard, and returns a wire that decodes to the exact difference after restoring the stack pointer.",
+    "boundary": "Starts after loading the timestamps from the market cache. Cache loading, conversion overflow, and outer Host commit remain open.",
     "references": [
       {
         "path": "verification/soroban/pool-endpoints/ElapsedTime.lean",
-        "symbols": ["chosen_is_saturating", "loaded_delta_time_reaches_encoder", "loaded_delta_time_encodes_elapsed"]
+        "symbols": ["chosen_is_saturating", "loaded_delta_time_reaches_encoder", "loaded_delta_time_encodes_elapsed", "loaded_delta_time_returns_elapsed"]
       }
     ]
   },

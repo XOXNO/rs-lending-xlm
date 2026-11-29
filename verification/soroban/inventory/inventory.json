@@ -1799,8 +1799,8 @@
         "scope": "fixture_replay"
       },
       {
-        "boundary": "Starts after loading the timestamps from the market cache. Cache loading, conversion overflow, public result readback and outer commit remain separate.",
-        "claim": "The loaded arithmetic passes the exact truncated difference between the timestamp words to the Pool U64 encoder. The caller resumes with zero status and the canonical inline value or the exact U64 object reference.",
+        "boundary": "Starts after loading the timestamps from the market cache. Cache loading, conversion overflow, and outer Host commit remain open.",
+        "claim": "The loaded Wasm computes the saturating timestamp difference, writes the canonical inline U64 or object wire, passes the return status guard, and returns a wire that decodes to the exact difference after restoring the stack pointer.",
         "exports": [
           "pool.get_delta_time"
         ],
@@ -1812,7 +1812,8 @@
             "symbols": [
               "chosen_is_saturating",
               "loaded_delta_time_reaches_encoder",
-              "loaded_delta_time_encodes_elapsed"
+              "loaded_delta_time_encodes_elapsed",
+              "loaded_delta_time_returns_elapsed"
             ]
           }
         ],
@@ -2770,7 +2771,7 @@
       "verification/soroban/controller-endpoints/SupplyPublicBatch.lean": "a3cb3c7d60a46ba17d40af7cf511f3e78cba18d2c3a1b5df594e2e731939eea8",
       "verification/soroban/liquidation/CreditReceiver.lean": "a14274d52fe60df8d0452c33d23e99038197ca0d0d3cf6d071d07c4df8f53a16",
       "verification/soroban/liquidation/LiquidationEntry.lean": "224a947776385e4bee6387adb5c4ca7077402e617a62f458e770dae1fd9984fa",
-      "verification/soroban/pool-endpoints/ElapsedTime.lean": "479304298fa3ab18aba9b1de25463d8223f6b05282c43177a85e979399137b42",
+      "verification/soroban/pool-endpoints/ElapsedTime.lean": "4e67bffd3e552116b869786f53bee5c9da88295260b9a8bb98bb5b69fe4398c2",
       "verification/soroban/pool-endpoints/MarketTtl.lean": "2dbf59062bf8d59b31b5a245d134e0f730f2b7ebe076e8b5c8f9470800d1ce0e",
       "verification/soroban/pool-endpoints/MarketTtlLinked.lean": "f1f70fdb1479bbcc567585b0fdf0c00ea579c16163c1e9daac442e7ea3207514",
       "verification/soroban/pool-endpoints/PoolU64Result.lean": "f6f49b85e0ae15a3ed5a1fad72cb22c97fbbb1cfda3db927c9fb440c86b237ec",
