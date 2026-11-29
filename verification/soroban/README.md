@@ -68,8 +68,8 @@ proof or replay evidence and the boundary of each claim.
 
 | Operation | Checked linked Wasm segment |
 | --- | --- |
-| [Supply](supply/README.md) | Public entry through inline account ID decoding and return, exact malformed-caller rejection and outer rollback, receipt encoding, action-to-entry vector creation, and handoff of the exhausted accumulator to linked Pool dispatch. |
-| [Withdraw](withdraw/README.md) | Public entry through inline account ID decoding and return, request construction through linked Pool return or trap, the mutation-vector length error, and an exact linked Stellar Asset payout from the positive Pool arm. The full-close replay checks the owner payout. |
+| [Supply](supply/README.md) | Public entry through both U64 account ID encodings, exact malformed-caller rejection and outer rollback, receipt encoding, action-to-entry vector creation, and handoff of the exhausted accumulator to linked Pool dispatch. |
+| [Withdraw](withdraw/README.md) | Public entry through both U64 account ID encodings, request construction through linked Pool return or trap, the mutation-vector length error, and an exact linked Stellar Asset payout from the positive Pool arm. The full-close replay checks the owner payout. |
 | [Borrow](borrow/README.md) | Controller caller authorization and Pool owner lookup, presence check, and authorization through the Borrow continuation. Extracted accounting proves the post-borrow utilization bound. |
 | [Repay](repay/README.md) | The reached Pool repay loop enters the shared payout helper and resumes the actual continuation after the exact debit, trustline credit, and transfer event. |
 

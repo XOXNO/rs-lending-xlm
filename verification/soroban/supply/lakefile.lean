@@ -13,6 +13,9 @@ lean_lib LendingSupply where
     `SupplyEntryVector, `SupplyActionAppend, `SupplyLoopExit, `SupplyExport, `ThreeWordCopy, `ContractError,
     `I128Order, `SacPayout, `PoolSupplyDispatch, `OwnerStorage, `OwnerOfEntry]
 
+lean_lib LendingAccountIdDecoder where
+  roots := #[`AccountIdDecoder]
+
 lean_lib LendingWithdraw where
   roots := #[`PoolRequest, `PoolDispatch, `PoolWithdrawPayout, `ResultGuard]
 

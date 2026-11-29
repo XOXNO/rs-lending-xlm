@@ -50,7 +50,8 @@ party adding a leg, exceeding the spoke supply cap, an asset missing from the
 spoke, overflow, a late missing trustline, and a stale price. The native
 cap case observes the Pool's discarded market update before checking that
 all ledger entries and TTLs roll back. The missing-listing case checks that
-no Pool update occurred.
+no Pool update occurred. Both replays also reject a nonexistent object-backed
+account ID above the inline U64 range.
 
 ## Symbolic proofs
 
@@ -99,13 +100,14 @@ no Pool update occurred.
 - [`SupplyExport.lean`](SupplyExport.lean) starts at the public Controller
   `supply` export on an instantiated Wasm module. The proof checks the caller's
   wire tag and passes the original account ID word and scratch pointer to its
-  decoder. For an inline U64 word, it proves the exact decoded ID and success
-  status written to scratch, then returns to the original Supply frame. Once
-  the linked invocation passes preparation, resolution, linking, instantiation,
-  and ABI checks, a malformed caller tag yields
-  `WasmVm::InvalidAction` with the entire input ledger preserved. The proof
-  requires at least 13 modeled Wasm steps. Object-backed account IDs and
-  the following authorization checks remain open.
+  decoder. It reuses the [shared account decoder](../shared/AccountIdDecoder.lean)
+  for inline U64 values and valid invocation-local U64 objects. Both proofs
+  write the exact ID and success status to scratch and resume the Supply
+  frame with unchanged Host state. Once the linked invocation passes
+  preparation, resolution, linking, instantiation, and ABI checks, a
+  malformed caller tag yields `WasmVm::InvalidAction` with the entire input
+  ledger preserved at 13 or more modeled Wasm steps. The following admission
+  and authorization checks remain open.
 - [`SupplyLoopExit.lean`](SupplyLoopExit.lean) proves that the Controller's
   exhausted-iterator branch leaves the deposit loop and copies the exact
   accumulated vector from local 12 to the dispatch operand in local 3.

@@ -879,13 +879,10 @@ def main (args : List String) : IO Unit := do
   let .ok pool := Contract.load poolBytes 28 | throw (IO.userError "invalid Pool Wasm")
   unless LendingSupply.SupplyExport.controllerSupplyEntryChecked controller.core do
     throw (IO.userError "Controller supply export and account decoder ABI differ from the checked release shape")
-  unless LendingSupply.SupplyExport.controllerSupplyInlineDecoderChecked controller.core do
-    throw (IO.userError "Controller inline account decoder differs from the checked release shape")
+  unless LendingVerification.AccountIdDecoder.objectChecked controller.core do
+    throw (IO.userError "Controller Account ID decoder or U64 object import differs from the checked release shape")
   unless LendingSupply.PoolSupplyDispatch.controllerSupplyDispatchChecked controller.core do
     throw (IO.userError "Controller supply call site differs from the checked release shape")
-  unless controller.core.exports.any (fun entry => entry.name == "memory" &&
-      entry.kind == .memory && entry.index == 0) do
-    throw (IO.userError "Controller memory is hidden from the checked vector and call imports")
   unless LendingSupply.PoolSupplyDispatch.controllerSupplyFramesChecked controller.core &&
       LendingSupply.BalanceRequest.controllerBalanceRequestsChecked controller.core &&
       LendingSupply.BalanceRequest.controllerBalanceVectorImportChecked controller.core do
@@ -894,4 +891,4 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Controller iterator exit differs from the checked release shape")
   unless LendingSupply.PoolSupplyDispatch.poolSupplyExportChecked pool.core do
     throw (IO.userError "Pool supply export differs from the checked release shape")
-  IO.println "Controller supply export, inline account decoder, iterator exit, call frames, and linked Pool export match."
+  IO.println "Controller supply export, account ID decoder, iterator exit, call frames, and linked Pool export match."

@@ -55,10 +55,10 @@ expected Address tag, it proves that the compiled prologue allocates the
 scratch frame and enters the account-ID decoder with the original ID word
 and the exact destination pointer. The suspended export frame retains the
 two active block labels and the original arguments.
-`loaded_withdraw_export_decodes_inline_account` reuses the same inline
-U64 decoder proof as Supply. It writes the success status and exact account
-ID before resuming the Withdraw frame. Object-backed IDs, later validation,
-and entry serialization are open.
+The inline and object-backed U64 proofs reuse the
+[shared account decoder](../shared/AccountIdDecoder.lean). Both write the
+success status and exact account ID before resuming the Withdraw frame with
+unchanged Host state. Validation and entry serialization remain open.
 
 The Controller's `withdraw` export passes the normal-withdrawal flag to
 its batch helper. The argument builder's checked operand instructions

@@ -317,7 +317,7 @@
       },
       {
         "boundary": "The configured source-account invocation trees and ledger states for the named Protocol 28 fixtures.",
-        "claim": "Rejection scenarios include a malformed caller tag, a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events. The cap fixture observes the discarded Pool market update before rollback.",
+        "claim": "Rejection scenarios include a malformed caller tag, a nonexistent object-backed account ID, a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events. The cap fixture observes the discarded Pool market update before rollback.",
         "exports": [
           "controller.supply",
           "pool.supply"
@@ -438,26 +438,34 @@
         "scope": "linked_model_segment"
       },
       {
-        "boundary": "The caller has the Address tag and the account ID uses the inline U64 representation. Scratch memory is writable. Object-backed IDs, later checks, and accounting remain open.",
-        "claim": "The released Supply and Withdraw entries use the same decoder for inline account IDs. It stores the exact u64 and success status, then resumes each original export frame with unchanged Host state.",
+        "boundary": "The caller has the Address tag and scratch memory is writable. For the object representation, the invocation-local U64 lookup must succeed. Later checks and accounting remain open.",
+        "claim": "The released Supply and Withdraw entries use the same decoder for inline and object-backed account IDs. It stores the exact u64 and success status, then resumes each original export frame with unchanged Host state.",
         "exports": [
           "controller.supply",
           "controller.withdraw"
         ],
-        "id": "controller-inline-account",
+        "id": "controller-account-decoder",
         "property": "abi_entry",
         "references": [
           {
-            "path": "verification/soroban/supply/SupplyExport.lean",
+            "path": "verification/soroban/shared/AccountIdDecoder.lean",
             "symbols": [
               "inline_account_decoder_returns",
-              "loaded_supply_decodes_inline_account"
+              "object_account_decoder_returns"
+            ]
+          },
+          {
+            "path": "verification/soroban/supply/SupplyExport.lean",
+            "symbols": [
+              "loaded_supply_decodes_inline_account",
+              "loaded_supply_decodes_object_account"
             ]
           },
           {
             "path": "verification/soroban/withdraw/PoolRequest.lean",
             "symbols": [
-              "loaded_withdraw_export_decodes_inline_account"
+              "loaded_withdraw_export_decodes_inline_account",
+              "loaded_withdraw_export_decodes_object_account"
             ]
           }
         ],
@@ -1043,7 +1051,7 @@
       "tests/test-harness/src/wasm/linked_wasm/enforcing.rs": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad",
       "tests/test-harness/tests/borrow_linked_wasm.rs": "bdcdbeee8f893a0a09471edbcd93ed862f7a303dba3f9fc5fd7f4213ec05558f",
       "tests/test-harness/tests/repay_linked_wasm.rs": "e63f0c7768bcb74b542649b9106a8d293809a9bc1f2fc96a7ce57250a05c89a7",
-      "tests/test-harness/tests/supply_linked_wasm.rs": "251e17532ed4545feaf5c25a5ce8e8557a9edc06262881c9e551078338c2ad89",
+      "tests/test-harness/tests/supply_linked_wasm.rs": "5c697070cbd02fa1f935726a784f9063bbe48617ef935ee88eba63bdd1a48beb",
       "tests/test-harness/tests/withdraw_linked_wasm.rs": "9b92ea7ef82013aecab207a89fedac299b17d310f683236ae6e6ca73f32f0412",
       "verification/aeneas/integration/PoolHostI256.lean": "f0e8c70dfb067bcab227222de983f4188455cfb479ee6c181af485a3c9575ba6",
       "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean": "27f76da1b9697d44669c1e50c4b60547bdcc3fb9284e0d37841ac0b48a3e12ca",
@@ -1063,24 +1071,25 @@
       "verification/soroban/config/SpokeStorage.lean": "e5d907859252d30e4d190774c3c9856f6c582a0aaac9253fc804ed8ff46e5459",
       "verification/soroban/repay/PoolRepayLoopPayout.lean": "2bbbefd26f06877f6d8a0f96c439cc96969db07a8591952eead0e464e34a9bd1",
       "verification/soroban/repay/PoolRepayRefund.lean": "26aa0e628f563c03cf9a25e6ef17700ecd7cb2015d88cae88dc0055f95b78e53",
+      "verification/soroban/shared/AccountIdDecoder.lean": "64fab6c69b3b65d1a366081fa4f3227029c86ca1ce383221aa4b3f95795e8805",
       "verification/soroban/shared/I128Order.lean": "b3486b72f55b78ae0ef8c57463ff2e8d3215f30aa76d48592ff6900fa0148ecb",
       "verification/soroban/shared/PoolPayout.lean": "64e5963dd1a3a2c3a3468a54c2277bafce07d5d7ca97e8202ce96d18af982d8d",
       "verification/soroban/shared/PoolPayoutAmount.lean": "bc038f95fe121c98c4da379cf310fc985e8c3cd6edb8c5d23a88c0e6cec0d0ae",
       "verification/soroban/supply/OwnerOfEntry.lean": "b18bddd577dd81cc986e70ec8f6f8dba9b71a8949464fe44b7897cf6359409bf",
       "verification/soroban/supply/OwnerStorage.lean": "e3d015d68af575d5e91d254048b7855c8aaa70391bc0c7f5ab4f500b14fcb014",
-      "verification/soroban/supply/PoolSupplyDispatch.lean": "f51de2cfd71229de241722e2c3de0b98500c9f489793aa973da8f15891b780b1",
+      "verification/soroban/supply/PoolSupplyDispatch.lean": "d16b7749a38e78037c4305ca2a787ba11c7e67e1697be0e45d96c2cbe61eb53b",
       "verification/soroban/supply/ReceiptEncoding.lean": "3cb673bfefbad75b58de6d4bd20b2b78647022e27b6758a3b3cde77cf9e38f33",
       "verification/soroban/supply/SacSupply.lean": "52d92119e48fde038fad8e3c7d5df79e0523bccb71bf549d31b451a9e503d668",
       "verification/soroban/supply/SupplyActionAppend.lean": "87333d812efb461b68317e3d68f36caa1c8d737cba06adb01a036e376474ec00",
       "verification/soroban/supply/SupplyActionMap.lean": "5a1c126e61a01b23870fe8b609b9fd72dc25a2a7bbc578d4d45c9242d785223a",
       "verification/soroban/supply/SupplyActionReturn.lean": "95f25699a8feba4c220a5cbe0af5ad50035caba45491a46f6648658d9c813b70",
       "verification/soroban/supply/SupplyEntryVector.lean": "f4099c26d1e505e3d401cb650f4e85a3d815ddcfd896af2caf0571c56d0daa7d",
-      "verification/soroban/supply/SupplyExport.lean": "7fdbaf68990a56bfc653fc9fef9fecc13e9381e825761fcce09332d13b8b2bf2",
+      "verification/soroban/supply/SupplyExport.lean": "9467365f72890d93e0097aab2d1450a0ddd8b29e141b7ac873460431da85e956",
       "verification/soroban/supply/SupplyReceiptComposition.lean": "40c83ba620e2006c4bf36ab1a0e49f457f3d8afe84a6dfdd2518f55919f975d6",
       "verification/soroban/supply/SupplyReceiptProof.lean": "66d44db07aea17bc5ddd0a87ae5861c66d448568d9cbd37841f236197706940a",
       "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691",
       "verification/soroban/withdraw/PoolDispatch.lean": "ab9d528d8a66f7ed0ee3b2ffc6f5f15a8fd594f5e6a41aa0b39c61b04811f526",
-      "verification/soroban/withdraw/PoolRequest.lean": "4ac05708e8e5c156e900cd9527916bbda60e4427900f2ee96fb00619c85cccb5",
+      "verification/soroban/withdraw/PoolRequest.lean": "e22e73566c4419f791d839a6c3e4537ff42175d6bbaae42799591471b54929d8",
       "verification/soroban/withdraw/PoolWithdrawPayout.lean": "05567545acc153af2a1d0462160eb05e07f62718bf9f8ede0a120dec885e82d8",
       "verification/soroban/withdraw/ResultGuard.lean": "8218efe976d2aee002f304fc1207c016536a9e14be9675cdcff525e71c27f216"
     }

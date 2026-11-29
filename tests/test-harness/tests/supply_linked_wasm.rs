@@ -185,6 +185,11 @@ fn supply_compiled_contracts_with_atomic_rejections() {
             errors::ACCOUNT_NOT_FOUND,
         ),
         (
+            (1 << 56) + 123,
+            vec![(market.clone(), 1)],
+            errors::ACCOUNT_NOT_FOUND,
+        ),
+        (
             id,
             vec![(hub_asset(alternate.clone()), 1)],
             errors::NOT_AUTHORIZED,

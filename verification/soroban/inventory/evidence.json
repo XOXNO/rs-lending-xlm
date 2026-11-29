@@ -212,7 +212,7 @@
     "property": "assertions_and_authorization",
     "scope": "fixture_replay",
     "release_scope": ["v2.1.0"],
-    "claim": "Rejection scenarios include a malformed caller tag, a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events. The cap fixture observes the discarded Pool market update before rollback.",
+    "claim": "Rejection scenarios include a malformed caller tag, a nonexistent object-backed account ID, a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events. The cap fixture observes the discarded Pool market update before rollback.",
     "boundary": "The configured source-account invocation trees and ledger states for the named Protocol 28 fixtures.",
     "references": [
       {
@@ -283,21 +283,25 @@
     ]
   },
   {
-    "id": "controller-inline-account",
+    "id": "controller-account-decoder",
     "exports": ["controller.supply", "controller.withdraw"],
     "property": "abi_entry",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The released Supply and Withdraw entries use the same decoder for inline account IDs. It stores the exact u64 and success status, then resumes each original export frame with unchanged Host state.",
-    "boundary": "The caller has the Address tag and the account ID uses the inline U64 representation. Scratch memory is writable. Object-backed IDs, later checks, and accounting remain open.",
+    "claim": "The released Supply and Withdraw entries use the same decoder for inline and object-backed account IDs. It stores the exact u64 and success status, then resumes each original export frame with unchanged Host state.",
+    "boundary": "The caller has the Address tag and scratch memory is writable. For the object representation, the invocation-local U64 lookup must succeed. Later checks and accounting remain open.",
     "references": [
       {
+        "path": "verification/soroban/shared/AccountIdDecoder.lean",
+        "symbols": ["inline_account_decoder_returns", "object_account_decoder_returns"]
+      },
+      {
         "path": "verification/soroban/supply/SupplyExport.lean",
-        "symbols": ["inline_account_decoder_returns", "loaded_supply_decodes_inline_account"]
+        "symbols": ["loaded_supply_decodes_inline_account", "loaded_supply_decodes_object_account"]
       },
       {
         "path": "verification/soroban/withdraw/PoolRequest.lean",
-        "symbols": ["loaded_withdraw_export_decodes_inline_account"]
+        "symbols": ["loaded_withdraw_export_decodes_inline_account", "loaded_withdraw_export_decodes_object_account"]
       }
     ]
   },
