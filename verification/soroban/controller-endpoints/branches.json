@@ -5580,6 +5580,30 @@
           }
         ],
         "description": "An encodable argument list above thirty-two values fails with WasmVm InvalidInput before the zero-arity mismatch is checked. The outer transaction leaves the ledger unchanged and commits no event."
+      },
+      {
+        "id": "instance_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "soroban-env-host-28.0.2/src/host/data_helper.rs",
+            "line": 124,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "A missing instance within the read footprint fails with Storage MissingValue before code resolution. The outer transaction leaves the ledger unchanged and commits no event."
+      },
+      {
+        "id": "code_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "soroban-env-host-28.0.2/src/host/frame.rs",
+            "line": 1030,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "After a readable direct instance resolves to the pinned Controller hash, a missing code entry within the read footprint fails with Storage MissingValue. The outer transaction leaves the ledger unchanged and commits no event."
       }
     ],
     "transfer_ownership": [
