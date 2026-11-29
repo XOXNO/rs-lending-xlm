@@ -897,6 +897,21 @@
     ]
   },
   {
+    "id": "supply-nonempty-aggregation-initializers",
+    "exports": ["controller.supply"],
+    "property": "actual_batch_continuation_and_empty_accumulator_allocation",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The exact post-authorization continuation dispatches the original nonempty payment vector to the checked batch guard. The same f181 continuation creates the empty ordered vector and map through the linked Host and saves their exact handles without changing other Host fields or guest memory.",
+    "boundary": "Assumes a reached post-authorization frame and a decoded nonempty payment vector with sufficient local and object capacity. Folding payments, financial effects and public commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyAggregationInit.lean",
+        "symbols": ["loaded_supply_initializes_aggregation", "loaded_supply_nonempty_batch_initializes_accumulators"]
+      }
+    ]
+  },
+  {
     "id": "repay-linked-caller-authorization",
     "exports": ["controller.repay"],
     "property": "source_account_authorization",

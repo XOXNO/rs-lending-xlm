@@ -46,7 +46,7 @@ def validate_dependencies(scope, classes):
     seen = set()
     for edge in scope["dependency_edges"]:
         caller, callee = edge["caller"], edge["callee"]
-        require(exports.get(caller) in {"financial", "dependency"}
+        require(exports.get(caller) in {"financial", "dependency", "frame"}
                 and (exports.get(callee) in {"financial", "dependency", "frame"} or callee in external_names),
                 f"{caller} to {callee}: invalid funds dependency")
         require((caller, callee) not in seen and edge["condition"].strip() and edge["sources"],

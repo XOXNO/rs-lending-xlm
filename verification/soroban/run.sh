@@ -76,7 +76,7 @@ cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding
     "$here"/{SupplyActionMap.lean,SupplyActionMapCheck.lean,SupplyEntryVector.lean,SupplyEntryVectorCheck.lean} \
     "$here"/{SupplyActionReturn.lean,SupplyActionReturnCheck.lean} \
     "$here"/{SupplyActionAppend.lean,SupplyLoopExit.lean,SupplyExport.lean,ThreeWordCopy.lean,ContractError.lean} \
-    "$here"/{SupplyAggregation.lean,SupplyAggregationCheck.lean} \
+    "$here"/{SupplyAggregation.lean,SupplyAggregationCheck.lean,SupplyAggregationInit.lean} \
     "$verification/shared"/{AccountIdDecoder.lean,I128Order.lean} "$verification/SacPayout.lean" \
     "$here"/{OwnerStorage.lean,OwnerOfEntry.lean,OwnerProofAudit.lean} "$proof_workspace/"
 targets=(SorobanLean LendingSupply)
@@ -271,6 +271,7 @@ if [[ $# -eq 3 ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyActionReturnCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyEntryVectorCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyAggregationCheck.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyAggregationInit.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean --run PoolSupplyDispatch.lean "$artifacts/controller.wasm" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean --run OwnerOfEntry.lean "$artifacts/position_nft.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyPauseCheck.lean "$artifacts/controller.wasm"

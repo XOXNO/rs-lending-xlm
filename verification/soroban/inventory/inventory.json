@@ -1401,6 +1401,28 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "Assumes a reached post-authorization frame and a decoded nonempty payment vector with sufficient local and object capacity. Folding payments, financial effects and public commit remain open.",
+        "claim": "The exact post-authorization continuation dispatches the original nonempty payment vector to the checked batch guard. The same f181 continuation creates the empty ordered vector and map through the linked Host and saves their exact handles without changing other Host fields or guest memory.",
+        "exports": [
+          "controller.supply"
+        ],
+        "id": "supply-nonempty-aggregation-initializers",
+        "property": "actual_batch_continuation_and_empty_accumulator_allocation",
+        "references": [
+          {
+            "path": "verification/soroban/supply/SupplyAggregationInit.lean",
+            "symbols": [
+              "loaded_supply_initializes_aggregation",
+              "loaded_supply_nonempty_batch_initializes_accumulators"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "Assumes the decoded source-account caller, no signed authorization state, and valid frame resources. Batch contents, flash-loan admission, Pool accounting and outer rollback remain separate obligations.",
         "claim": "The public Controller repay trace follows both accepted account-ID representations to the batch tag check and linked require_auth. If authorization succeeds, the tracker updates and execution reaches the flash-loan guard with the decoded ID preserved. A denied authorization traps with the original Host state.",
         "exports": [
@@ -2816,7 +2838,8 @@
       "verification/soroban/supply/SupplyActionAppend.lean": "87333d812efb461b68317e3d68f36caa1c8d737cba06adb01a036e376474ec00",
       "verification/soroban/supply/SupplyActionMap.lean": "5a1c126e61a01b23870fe8b609b9fd72dc25a2a7bbc578d4d45c9242d785223a",
       "verification/soroban/supply/SupplyActionReturn.lean": "95f25699a8feba4c220a5cbe0af5ad50035caba45491a46f6648658d9c813b70",
-      "verification/soroban/supply/SupplyAggregation.lean": "48f9a9d595e2aad87494063b0a7d731b4870f5b5079c9e1d3fbd4e82cad64ef8",
+      "verification/soroban/supply/SupplyAggregation.lean": "943d19d6685469cd87954455332a0ffc36cc279919f311c68ae9ac872334b4a5",
+      "verification/soroban/supply/SupplyAggregationInit.lean": "32efc3bca56ef0929428bb9516720b1994a2e0b4da82e6a09c48c2fc86671b7d",
       "verification/soroban/supply/SupplyEntryVector.lean": "f4099c26d1e505e3d401cb650f4e85a3d815ddcfd896af2caf0571c56d0daa7d",
       "verification/soroban/supply/SupplyExport.lean": "d759987b9c6d6b69ffcf24de74934b7e984bf8734f900f5ee454cb14c50a21e7",
       "verification/soroban/supply/SupplyReceiptComposition.lean": "40c83ba620e2006c4bf36ab1a0e49f457f3d8afe84a6dfdd2518f55919f975d6",

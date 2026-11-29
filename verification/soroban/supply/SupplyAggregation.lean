@@ -32,6 +32,12 @@ private def guardCodeChecked (body : List Instr) : Bool :=
 private def functionAt (wasm : Module) (index : Nat) : Option Function :=
   wasm.functions[index - wasm.imports.size]?
 
+/-- The actual f181 instructions immediately after the nonempty guard. -/
+def nonemptyContinuation (wasm : Module) : Option (List Instr) := do
+  guard (wasm.imports.size ≤ aggregationIndex)
+  let fn ← functionAt wasm aggregationIndex
+  return fn.body.drop batchEntry.length
+
 private def memoryExported (wasm : Module) : Bool :=
   wasm.exports.any (fun item => item.name == "memory" && item.kind == .memory && item.index == 0)
 
@@ -296,6 +302,41 @@ private theorem count_test_accepts (entries : List GuestObjects.VectorEntry)
     authorization returns, the original assets word in local 3 reaches f181
     and its f81 batch guard. The linked Host measures the actual vector. A
     nonempty vector returns to f181 before allocating the aggregation map. -/
+theorem loaded_supply_nonempty_batch_reaches_checked_aggregation {bytes : ByteArray}
+    (artifact : Contract.Loaded bytes protocol)
+    (checked : controllerSupplyAggregationChecked artifact.core = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (wire : BitVec 64) (sp : BitVec 32)
+    (entries : List GuestObjects.VectorEntry)
+    (atContinuation : SupplyExport.afterSupplyAuthorization artifact.core = some state.frame.code)
+    (assets : state.frame.locals[3]? = some (.i64 wire))
+    (empty : state.frame.stack = []) (stackValue : state.inst.globals[0]? = some (.i32 sp))
+    (capacity : 12 ≤ limits.locals)
+    (decoded : GuestObjects.vectorEntries state.host.objects wire = .ok entries)
+    (fits : entries.length < 2^32) (nonempty : 0 < entries.length) :
+    let guestHost := LinkedLedger.contractFrameHost protocol artifact.core ctx nested
+    ∃ publicRest aggregationRest,
+      nonemptyContinuation artifact.core = some (.call 7 :: aggregationRest) ∧
+      state.frame.code = aggregationCall ++ publicRest ∧
+      VM.Advances (VM.step artifact.core guestHost limits) state
+        (aggregationState state wire (sp - 112) publicRest (.call 7 :: aggregationRest)) := by
+  intro guestHost
+  obtain ⟨_, _, _, publicRest, aggregationRest, path⟩ := checked_path checked
+  have reaches := reaches_batch_decision protocol artifact.core ctx nested limits state wire sp entries
+    path atContinuation assets empty stackValue capacity decoded fits
+  dsimp only at reaches
+  rw [count_test_accepts entries fits nonempty] at reaches
+  let resumed := aggregationState state wire (sp - 112) publicRest (.call 7 :: aggregationRest)
+  let entered := guardState resumed wire [.ret] [] [⟨.block, none, [], rejectEmpty⟩]
+  let step := VM.step artifact.core guestHost limits
+  have takesBranch : step (guardState resumed wire lengthDecision [.i32 1]) = .next entered := rfl
+  have returns : step entered = .next resumed := rfl
+  have tail : nonemptyContinuation artifact.core = some (.call 7 :: aggregationRest) := by
+    simp [nonemptyContinuation, path.aggregatorDefined, path.aggregatorFound, path.aggregatorBody,
+      batchEntry, Bind.bind, Option.bind, Pure.pure] <;> rfl
+  exact ⟨publicRest, aggregationRest, tail, Option.some.inj (atContinuation.symm.trans path.afterAuthorization),
+    reaches.trans (.next takesBranch (.next returns .refl))⟩
+
 theorem loaded_supply_nonempty_batch_reaches_aggregation {bytes : ByteArray}
     (artifact : Contract.Loaded bytes protocol)
     (checked : controllerSupplyAggregationChecked artifact.core = true)
@@ -314,18 +355,10 @@ theorem loaded_supply_nonempty_batch_reaches_aggregation {bytes : ByteArray}
       VM.Advances (VM.step artifact.core guestHost limits) state
         (aggregationState state wire (sp - 112) publicRest (.call 7 :: aggregationRest)) := by
   intro guestHost
-  obtain ⟨_, _, _, publicRest, aggregationRest, path⟩ := checked_path checked
-  have reaches := reaches_batch_decision protocol artifact.core ctx nested limits state wire sp entries
-    path atContinuation assets empty stackValue capacity decoded fits
-  dsimp only at reaches
-  rw [count_test_accepts entries fits nonempty] at reaches
-  let resumed := aggregationState state wire (sp - 112) publicRest (.call 7 :: aggregationRest)
-  let entered := guardState resumed wire [.ret] [] [⟨.block, none, [], rejectEmpty⟩]
-  let step := VM.step artifact.core guestHost limits
-  have takesBranch : step (guardState resumed wire lengthDecision [.i32 1]) = .next entered := rfl
-  have returns : step entered = .next resumed := rfl
-  exact ⟨publicRest, aggregationRest, Option.some.inj (atContinuation.symm.trans path.afterAuthorization),
-    reaches.trans (.next takesBranch (.next returns .refl))⟩
+  obtain ⟨publicRest, aggregationRest, _, code, advanced⟩ :=
+    loaded_supply_nonempty_batch_reaches_checked_aggregation artifact checked ctx nested limits state wire sp
+      entries atContinuation assets empty stackValue capacity decoded fits nonempty
+  exact ⟨publicRest, aggregationRest, code, advanced⟩
 
 /-- From the same post-authorization boundary, an empty assets vector
     reaches the released batch rejection with unchanged ledger and memory. -/
@@ -371,3 +404,5 @@ end LendingSupply.SupplyAggregation
 
 #audit_soroban_theorem LendingSupply.SupplyAggregation.loaded_supply_nonempty_batch_reaches_aggregation
 #audit_soroban_theorem LendingSupply.SupplyAggregation.loaded_supply_empty_batch_rejects
+
+#audit_soroban_theorem LendingSupply.SupplyAggregation.loaded_supply_nonempty_batch_reaches_checked_aggregation
