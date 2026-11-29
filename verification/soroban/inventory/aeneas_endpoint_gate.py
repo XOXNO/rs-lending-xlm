@@ -135,6 +135,17 @@ EXPECTED_THEOREMS = {
         ("verification/aeneas/lean/PoolAeneas/Proofs/Summaries.lean",
          "1f23089c33c943335d4f4670d22bc8b1ec6aeba5238236690ba68e1cc648dec0"):
             ("PoolAeneas.Proofs.borrow_summary_holds",),
+        ("verification/aeneas/lean/PoolAeneas/Proofs/BorrowVertical.lean",
+         "dd2cbd890e422d39d3f8a0f0f5434022f994587ba9df92ed9c93078cb5288121"):
+            ("PoolAeneas.Proofs.borrow_accounting_spec_nofit",
+             "PoolAeneas.Proofs.borrow_summary_holds_nofit",
+             "PoolAeneas.Proofs.borrow_keeps_ceiling_nofit",
+             "PoolAeneas.Proofs.borrow_rejects_negative_amount_first",
+             "PoolAeneas.Proofs.borrow_rejects_negative_position_first",
+             "PoolAeneas.Proofs.borrow_rejects_zero_amount_after_load",
+             "PoolAeneas.Proofs.mint_debt_rejects_insufficient_reserves_first",
+             "PoolAeneas.Proofs.mint_debt_propagates_liquidation_buffer_failure",
+             "PoolAeneas.Proofs.borrow_rounding_direction_negative_control"),
     },
     "repay": {
         ("verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean",
@@ -143,6 +154,9 @@ EXPECTED_THEOREMS = {
         ("verification/aeneas/lean/PoolAeneas/Proofs/NoFit.lean",
          "0061fc85307d19632267125ae2167a4cd196ec65436d503ac6d213373c66eff5"):
             ("PoolAeneas.Proofs.repay_summary_holds_nofit",),
+        ("verification/aeneas/lean/PoolAeneas/Proofs/RepayVertical.lean",
+         "f8f1b7e918bf4a80413d509184bea9ee3b10c0d1fbc80c2ee3be3a54508aaa1c"):
+            ("PoolAeneas.Proofs.repay_accounting_summary_nofit",),
     },
     "withdraw": {
         ("verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean",
@@ -154,6 +168,11 @@ EXPECTED_THEOREMS = {
         ("verification/aeneas/lean/PoolAeneas/Proofs/Withdrawal.lean",
          "83265239417887d241420f7537868f7723e5f2cc2cfbbfb27a403dfe5eff8151"):
             ("PoolAeneas.Proofs.resolve_withdrawal_spec",),
+        ("verification/aeneas/lean/PoolAeneas/Proofs/WithdrawSourceSummary.lean",
+         "adefb0e989681536c99177ebe113026f30452ce09be6a4f380dd535a3e0f6c9d"):
+            ("PoolAeneas.Proofs.withdraw_source_spec",
+             "PoolAeneas.Proofs.withdraw_source_path_complete",
+             "PoolAeneas.Proofs.withdraw_source_zero_dust_closes"),
     },
     "liquidate": {
         ("verification/aeneas/lean/ControllerAeneas/Proofs/Estimate.lean",
@@ -180,6 +199,11 @@ EXPECTED_THEOREMS = {
          "aa3adf1525a82b203df808331f1c1baa9fb1d9c78803da409375eb7ccb52fef8"):
             ("PoolAeneas.Proofs.flash_terms_exact_or_overflow",
              "PoolAeneas.Proofs.flash_finalize_from_terms_exact"),
+        ("verification/aeneas/lean/PoolAeneas/Proofs/FlashVertical.lean",
+         "5902c67d9bc3e3d255de4e5ff4b62a787950e27e4b9c5e0f220e17cc3cdd726c"):
+            ("PoolAeneas.Proofs.flash_terms_finalize_vertical_spec",
+             "PoolAeneas.Proofs.flash_positive_rate_charges_positive_fee",
+             "PoolAeneas.Proofs.flash_zero_rate_stays_zero"),
     },
     "flash_position": {
         ("verification/aeneas/lean/PoolAeneas/Proofs/StrategyOrigination.lean",

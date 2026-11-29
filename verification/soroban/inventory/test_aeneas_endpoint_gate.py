@@ -52,6 +52,14 @@ class AeneasEndpointGateTests(unittest.TestCase):
         self.rejected(lambda document: document["flows"][0]["aeneas"]["theorem_sets"][0]
                       ["declarations"].__setitem__(0, "Fake.Proofs.supply_apply_spec"))
 
+    def test_vertical_summary_hash_drift_is_rejected(self):
+        self.rejected(lambda document: document["flows"][1]["aeneas"]["theorem_sets"][2]
+                      .__setitem__("sha256", "0" * 64))
+
+    def test_vertical_summary_declaration_drift_is_rejected(self):
+        self.rejected(lambda document: document["flows"][1]["aeneas"]["theorem_sets"][2]
+                      ["declarations"].__setitem__(0, "PoolAeneas.Proofs.borrow_accounting_spec"))
+
     def test_wrong_artifact_hash_is_rejected(self):
         self.rejected(lambda document: document["artifacts"].__setitem__("controller", "0" * 64))
 
