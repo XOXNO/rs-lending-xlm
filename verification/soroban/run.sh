@@ -58,10 +58,16 @@ proof_workspace="$scratch/lean"
 mkdir "$proof_workspace"
 cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding.lean,ReceiptEncodingCheck.lean} \
     "$here"/{BalanceRequest.lean,TransferRequest.lean,SacSupply.lean,SupplyReceiptProof.lean,SupplyReceiptComposition.lean,PoolSupplyDispatch.lean} \
+    "$here"/{SupplyActionMap.lean,SupplyActionMapCheck.lean,SupplyEntryVector.lean,SupplyEntryVectorCheck.lean} \
+    "$here"/{SupplyActionReturn.lean,SupplyActionReturnCheck.lean} \
+    "$here"/{SupplyActionAppend.lean,ThreeWordCopy.lean} \
     "$here"/{OwnerStorage.lean,OwnerOfEntry.lean,OwnerProofAudit.lean} "$proof_workspace/"
 targets=(SorobanLean LendingSupply)
 if [[ $scope == all ]]; then
     cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,PoolCheck.lean} "$proof_workspace/"
+    cp "$verification/borrow"/{BorrowAuthorization.lean,PoolBorrowOwner.lean} \
+        "$verification/repay"/{PoolRepayRefund.lean,PoolRepayAmount.lean} \
+        "$verification/config"/{LiquidationCurve.lean,SpokeAssetRisk.lean,PoolRateSlope.lean} "$proof_workspace/"
     targets+=(LendingWithdraw)
 fi
 cd "$proof_workspace"
@@ -91,6 +97,14 @@ fi
 cmp lean-toolchain "$foundation/lean-toolchain"
 printf 'Pinned SorobanLean commit %s\n' "$revision"
 "${lakeproof[@]}" build "${targets[@]}"
+
+if [[ $scope == all ]]; then
+    "${lakeproof[@]}" env lean -DwarningAsError=true --stdin <<'LEAN'
+import SorobanLean.ProofAudit
+
+#audit_soroban_theorem SorobanLean.Host.LinkedLedger.runExport_terminates
+LEAN
+fi
 
 cd "$lending"
 LENDING_PROOF_WASM_DIR="$artifacts" POOL_WASM_PATH="$artifacts/pool.wasm" \
@@ -137,7 +151,10 @@ cd "$proof_workspace"
 "${lakeproof[@]}" env lean OwnerProofAudit.lean
 if [[ $# -eq 3 ]]; then
     "${lakeproof[@]}" env lean --run SacSupply.lean "$artifacts/controller.wasm"
-    "${lakeproof[@]}" env lean -DwarningAsError=true --run ReceiptEncodingCheck.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run ReceiptEncodingCheck.lean "$artifacts/controller.wasm" "$artifacts/pool.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyActionMapCheck.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyActionReturnCheck.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyEntryVectorCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean --run PoolSupplyDispatch.lean "$artifacts/controller.wasm" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean --run OwnerOfEntry.lean "$artifacts/position_nft.wasm"
 fi
@@ -146,15 +163,21 @@ fi
 
 if [[ $scope == all ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
-        "$verification/borrow/BorrowAuthorization.lean" "$artifacts/controller.wasm"
+        BorrowAuthorization.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
-        "$verification/borrow/PoolBorrowOwner.lean" "$artifacts/pool.wasm"
+        PoolBorrowOwner.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         PoolCheck.lean "$artifacts/controller.wasm" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
-        "$verification/repay/PoolRepayRefund.lean" "$artifacts/pool.wasm"
+        PoolRepayRefund.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
-        "$verification/config/LiquidationCurve.lean" "$artifacts/controller.wasm"
+        PoolRepayAmount.lean "$artifacts/pool.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        LiquidationCurve.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        SpokeAssetRisk.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        PoolRateSlope.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean --run "$scratch/WithdrawClose.lean" close "${common[@]}"
     "${lakeproof[@]}" env lean --run "$scratch/WithdrawRisk.lean" risk "${common[@]}" "$artifacts/mock_oracle.wasm"
     "${lakeproof[@]}" env lean --run "$scratch/Borrow.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"

@@ -222,17 +222,89 @@
     ]
   },
   {
+    "id": "controller-supply-action-map",
+    "exports": ["controller.supply", "pool.supply"],
+    "property": "composition",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "A continuous released Controller trace builds the action map with the exact signed receipt, hub asset, and position, preserves the handle through the caller return and copy, wraps it, and appends exactly one SupplyEntry to the entries vector.",
+    "boundary": "The trace starts with the three typed words already in memory and the serializer frame ready. Their provenance and the final entries-vector handoff to Pool dispatch remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyActionMap.lean",
+        "symbols": ["loaded_action_map_call", "loaded_action_map_at_serializer"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyActionReturn.lean",
+        "symbols": ["loaded_action_return_and_copy"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyEntryVector.lean",
+        "symbols": ["loaded_wrap_and_append_supply_entry"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyActionAppend.lean",
+        "symbols": ["loaded_supply_action_to_appended_entry"]
+      }
+    ]
+  },
+  {
     "id": "liquidation-curve-guards",
     "exports": ["controller.set_spoke_liquidation_curve"],
     "property": "parameter_admission",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The checked Controller code computes the target health factor condition for (1 WAD, 10 WAD], the positive max-bonus health factor below target, and the bonus factor condition for [1, 10000] basis points.",
-    "boundary": "The numeric code segments start with unpacked inputs. Export argument decoding, rejection effects, and successful writes require separate proof.",
+    "claim": "The checked Controller code computes the target health factor condition for (1 WAD, 10 WAD], the positive max-bonus health factor below target, and the bonus factor condition for [1, 10000] basis points. Each numerical rejection reaches InvalidLiquidationCurve with unchanged Host state.",
+    "boundary": "The traces start with unpacked inputs and the checked block continuation. Export argument decoding, outer transaction rollback, and successful writes remain open.",
     "references": [
       {
         "path": "verification/soroban/config/LiquidationCurve.lean",
-        "symbols": ["curve_target_condition", "loaded_curve_target_guard", "curve_max_bonus_condition", "loaded_curve_max_bonus_guard", "curve_bonus_guard_condition", "loaded_curve_bonus_guard"]
+        "symbols": ["curve_target_condition", "loaded_curve_target_guard", "curve_max_bonus_condition", "loaded_curve_max_bonus_guard", "curve_bonus_guard_condition", "loaded_curve_bonus_guard", "loaded_curve_rejects_parameters", "loaded_curve_rejects_health_factors", "loaded_curve_rejects_bonus"]
+      }
+    ]
+  },
+  {
+    "id": "spoke-asset-threshold-guard",
+    "exports": ["controller.add_asset_to_spoke", "controller.edit_asset_in_spoke"],
+    "property": "parameter_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The two released Controller exports use the same upsert helper. Its first risk gate admits exactly the decoded pairs with LTV below LLTV and LLTV at most 10000 basis points. Its second guard rejects a computed bonus-adjusted threshold above 10000.",
+    "boundary": "The first trace starts at the LTV and LLTV memory reads. The second reads the result of the ceiling division. Argument decoding, linking the ceiling calculation, fee validation, storage writes, and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/config/SpokeAssetRisk.lean",
+        "symbols": ["threshold_bit", "loaded_threshold_guard", "bonus_accepted", "loaded_bonus_result_guard", "bonus_threshold_ceiling"]
+      }
+    ]
+  },
+  {
+    "id": "pool-rate-steepness-kernel",
+    "exports": ["pool.update_params"],
+    "property": "parameter_admission",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "For a nonnegative signed current rise and a positive next width, comparing the rise to the extracted saturating floor quotient is equivalent to comparing the exact cross-products.",
+    "boundary": "The extracted Pool arithmetic kernel. The correspondence to the quotient consumed by the Wasm kink comparator, complete validation, and stored parameter preservation remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean",
+        "symbols": ["steepness_kernel_exact"]
+      }
+    ]
+  },
+  {
+    "id": "pool-rate-slope-comparator",
+    "exports": ["pool.update_params"],
+    "property": "parameter_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released update_params calls the model validator, which calls one comparator for both kinks. The signed comparison produces the exact result for the current rise and saturating quotient limbs.",
+    "boundary": "The trace begins with the limbs supplied to the comparator. Quotient correspondence, actual operand provenance, and stored parameter preservation remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/config/PoolRateSlope.lean",
+        "symbols": ["signed_comparison", "loaded_slope_comparison"]
       }
     ]
   },
@@ -257,12 +329,12 @@
     "property": "authorization",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The checked Pool getter reads the owner from instance storage and returns its scratch record. The owner gate admits a direct owner invoker and traps for a different invoker without the required grant.",
-    "boundary": "The getter starts with an encoded owner key and an existing owner slot. Key construction and the whole Pool export remain open.",
+    "claim": "In one linked trace, the Pool checks for the owner key, reads the owner, returns the scratch record, checks authorization, and resumes the Borrow continuation. A different invoker without a grant traps before that continuation executes.",
+    "boundary": "The composed trace starts with the decoded owner key. Key construction, export reachability, and the borrow accounting remain open.",
     "references": [
       {
         "path": "verification/soroban/borrow/PoolBorrowOwner.lean",
-        "symbols": ["poolOwnerReadWritesRecord", "poolOwnerSelectsPresentBranch", "poolOwnerAllowsDirectInvoker", "poolOwnerRejectsUngrantedInvoker"]
+        "symbols": ["poolOwnerReadWritesRecord", "poolOwnerSelectsPresentBranch", "poolOwnerPresenceSelectsGetter", "poolOwnerAllowsDirectInvoker", "poolOwnerRejectsUngrantedInvoker", "poolBorrowOwnerResumesAuthorized", "poolBorrowOwnerTrapsBeforeResume"]
       }
     ]
   },
@@ -272,16 +344,16 @@
     "property": "composition",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The checked Controller helper builds the normal Pool withdraw request. The dispatch wrapper propagates child traps or checks and returns the successful mutation vector.",
-    "boundary": "Prepared scratch words and a decoded request at dispatch. Export reachability and the successful Pool accounting outcome remain open.",
+    "claim": "The checked Controller stores the receiver, false liquidation flag, and entries in the source buffer. From the inner copy loop, a continuous trace builds and dispatches the normal Pool request and returns the checked mutation vector. The prepared-request theorem propagates the child trap.",
+    "boundary": "The outer destination initialization and cursor reset remain between the source stores and the inner copy. Registry resolution, export reachability, and the Pool child accounting and response encoding remain open.",
     "references": [
       {
         "path": "verification/soroban/withdraw/PoolRequest.lean",
-        "symbols": ["loaded_withdraw_vector_operands", "loaded_withdraw_builds_pool_request"]
+        "symbols": ["loaded_withdraw_vector_operands", "loaded_withdraw_builds_pool_request", "loaded_withdraw_writes_scratch_source", "loaded_withdraw_copies_scratch"]
       },
       {
         "path": "verification/soroban/withdraw/PoolDispatch.lean",
-        "symbols": ["loaded_withdraw_pool_call", "loaded_withdraw_pool_child_rejects", "loaded_withdraw_pool_vector_returns"]
+        "symbols": ["loaded_withdraw_pool_call", "loaded_withdraw_pool_child_rejects", "loaded_withdraw_pool_vector_returns", "loaded_withdraw_enters_pool_wrapper", "loaded_withdraw_prepared_pool_returns", "loaded_withdraw_prepared_pool_rejects", "loaded_withdraw_copy_pool_returns"]
       }
     ]
   },
@@ -291,12 +363,27 @@
     "property": "token_execution",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The released helper skips zero refunds. The wrapper dispatches the typed refund, checks the Void tag, and resumes the caller or propagates the trap.",
-    "boundary": "The refund helper begins with encoded operands. Calculation of the amount, operand construction, and outer rollback require separate proof.",
+    "claim": "The released helper skips zero refunds. The nonzero path copies three scratch words, builds and dispatches the typed transfer with the exact signed amount, checks the Void tag, and resumes the caller or propagates the trap.",
+    "boundary": "The nonzero trace starts with the source scratch words. The signed amount calculation and encoding, initial writes, and outer rollback remain open.",
     "references": [
       {
         "path": "verification/soroban/repay/PoolRepayRefund.lean",
-        "symbols": ["poolRepayZeroRefundSkipsToken", "poolRepayRefundDispatch", "poolRepayRefundReturnsToCaller"]
+        "symbols": ["poolRepayZeroRefundSkipsToken", "poolRepayRefundDispatch", "poolRepayRefundReturnsToCaller", "poolRepayBuildsRefundVector", "poolRepayRefundFromMemory", "poolRepayCopiesRefundWords", "poolRepayRefundFromScratch"]
+      }
+    ]
+  },
+  {
+    "id": "pool-repay-refund-amount",
+    "exports": ["pool.repay"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The Pool wrapper forwards both amount limbs to the shared signed encoder, returns their exact wire representation, and restores its stack pointer. The checked continuation traps on status one.",
+    "boundary": "The helper starts with the signed amount limbs. Linking the amount arithmetic and subsequent scratch writes remains open.",
+    "references": [
+      {
+        "path": "verification/soroban/repay/PoolRepayAmount.lean",
+        "symbols": ["poolRepayAmountCall", "poolRepayAmountStatusOneTraps"]
       }
     ]
   },

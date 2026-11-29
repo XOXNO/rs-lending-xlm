@@ -22,6 +22,7 @@ import PoolAeneas.Proofs.RatesCurveRates
 import PoolAeneas.Proofs.RatesIndex
 -- Pool proofs.
 import PoolAeneas.Proofs.Basic
+import PoolAeneas.Proofs.RatesAdmission
 import PoolAeneas.Proofs.Wrappers
 import PoolAeneas.Proofs.Shares
 import PoolAeneas.Proofs.Guards

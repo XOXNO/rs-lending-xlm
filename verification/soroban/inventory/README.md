@@ -41,7 +41,7 @@ property, relevant exports, exact declarations, and proof or replay boundary.
 The checker confirms that registered exports and declarations exist. It also
 checks the hashes of files that contain referenced declarations.
 
-Run the [supply replay](../supply/README.md) and the [Aeneas proof
-build](../../aeneas/README.md) to check proof terms and execute the fixtures.
-The replay guide lists the remaining obligations for composing Controller,
-SAC, and Pool from the exported `supply` entrypoint.
+Run the [linked proof and replay checks](../README.md#run-the-release-checks)
+for all four lending operations and the [Aeneas proof
+build](../../aeneas/README.md) for the extracted contracts and arithmetic.
+Each operation guide lists its remaining export-to-commit obligations.

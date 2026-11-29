@@ -204,6 +204,38 @@ theorem step_load_i64 (module : Module) (host : VM.Host σ) (limits : VM.LimitsC
   cases state with
   | mk frame callers inst live => cases inst; rfl
 
+theorem step_load_i32 (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (memory : MemoryState) (pointer offset : BitVec 32)
+    (width align : Nat) (word : BitVec 32) (stack : List Value) (rest : List Instr)
+    (valid : Operands.validLoad .i32 width align false) (visible : state.inst.memory = some memory)
+    (loaded : Memory.loadU 32 width memory.bytes pointer offset = .ok word) :
+    let op := MemoryOp.load .i32 width false align offset
+    VM.step module host limits
+      { state with frame := { state.frame with code := .memory op :: rest, stack := .i32 pointer :: stack } } =
+      .next { state with frame := { state.frame with code := rest, stack := .i32 word :: stack } } := by
+  intro op
+  have evaluated : Operands.evalMemory op state.inst.memory (.i32 pointer :: stack) =
+      .ok (state.inst.memory, .i32 word :: stack) := by
+    rw [visible, Operands.load_step memory pointer offset .i32 width align false stack valid]
+    change ((Memory.loadU 32 width memory.bytes pointer offset).mapError Trap.memory).map
+      (fun bits => (some memory, Value.i32 bits :: stack)) = _
+    rw [loaded]
+    rfl
+  let before := { state with frame := { state.frame with
+    code := .memory op :: rest, stack := .i32 pointer :: stack } }
+  let execution : Except Trap (VM.Step σ) := do
+    let (memory, stack) ← Operands.evalMemory op state.inst.memory (.i32 pointer :: stack)
+    return .next { state with
+      inst := { state.inst with memory }
+      frame := { state.frame with code := rest, stack } }
+  change (match execution with
+    | .error trap => VM.Step.done (.error trap) before
+    | .ok result => result) = _
+  unfold execution
+  rw [evaluated]
+  cases state with
+  | mk frame callers inst live => cases inst; rfl
+
 /-- From the two balance words in memory, the Controller's WASM reaches its
     overflow branch with exactly the checked i128 predicate. The locals used
     by the success stores contain the corresponding wrapped difference. -/
@@ -524,7 +556,7 @@ private def matchesInstruction : Instr → Instr → Bool
   | .const x, .const y => decide (x = y)
   | .numeric x, .numeric y => decide (x = y)
   | .memory x, .memory y => decide (x = y)
-  | .select, .select => true
+  | .select, .select | .drop, .drop | .unreachable, .unreachable => true
   | _, _ => false
 
 private theorem matched_instruction {expected actual : Instr}

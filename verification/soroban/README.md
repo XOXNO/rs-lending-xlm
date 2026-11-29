@@ -35,6 +35,11 @@ effects back to the calling frame. For a claim about production, a checked
 correspondence must relate the modeled execution to the enforcing, metered
 Host under the specified protocol.
 
+The pinned Soroban Lean theorem `LinkedLedger.runExport_terminates` connects a
+complete linked VM trace to the exported return and outer transaction. It
+commits the decoded return, events and ledger on success and keeps the initial
+ledger on failure. The runner audits this shared theorem before the replays.
+
 ## Work order
 
 1. Pin release artifacts and enumerate the Controller and Pool exports.
@@ -61,19 +66,44 @@ Pool function exports with the embedded Soroban specs and the tagged Rust
 signatures in both `v2.0.0` and `v2.1.0`. It records which properties have
 proof or replay evidence and the boundary of each claim.
 
-The release replays cover [supply](supply/README.md), [withdraw](withdraw/README.md),
-[borrow](borrow/README.md), and [repay](repay/README.md). The symbolic checks
-cover receipt encoding and the linked Pool supply call, the Controller's
-Pool withdraw request, the borrow caller and Pool owner authorization gates,
-and the Pool refund dispatch. The [liquidation curve checks](config/LiquidationCurve.lean)
-cover the decoded target health factor interval `(1, 10]`, the positive
-max-bonus health factor below that target, and the bonus factor interval
-`[1, 10000]` in basis points. The
-[Aeneas proofs](../aeneas/README.md) cover specified arithmetic and accounting
+| Operation | Checked linked Wasm segment |
+| --- | --- |
+| [Supply](supply/README.md) | Controller receipt encoding, a continuous action-to-entry vector trace, and linked Pool dispatch. |
+| [Withdraw](withdraw/README.md) | Controller request construction through linked Pool return or trap. The full-close replay checks the owner payout and committed effects. |
+| [Borrow](borrow/README.md) | Controller caller authorization and Pool owner lookup, presence check, and authorization through the Borrow continuation. |
+| [Repay](repay/README.md) | Pool signed refund amount, scratch copy, vector construction, token dispatch, Void assertion, and return or trap. The Controller and Pool share the signed amount encoder proof. |
+
+The [liquidation curve checks](config/LiquidationCurve.lean) cover the decoded
+target health factor interval `(1, 10]`, the positive max-bonus health factor
+below that target, and the bonus factor interval `[1, 10000]` in basis points.
+An invalid decoded parameter reaches `InvalidLiquidationCurve` and leaves the
+modeled Host frame unchanged.
+
+The [spoke asset risk check](config/SpokeAssetRisk.lean) binds the add and edit
+exports to their shared upsert routine. Its first numerical guard opens
+exactly when LTV is below LLTV and LLTV is at most 100%. The guard starts after
+field decoding. A second checked guard rejects a computed bonus-adjusted
+threshold above 10,000. The ceiling calculation that feeds the second guard,
+fee validation, and successful writes remain open.
+
+The [Aeneas proofs](../aeneas/README.md) cover specified arithmetic and accounting
 functions. The [host arithmetic bridge](../aeneas/integration/README.md)
 relates the extracted Pool's checked addition, subtraction, multiplication,
-division, and Euclidean remainder to Soroban Lean.
+division, and Euclidean remainder to Soroban Lean. The extracted
+[steepness kernel](../aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean) proves
+that saturating floor division preserves the exact slope comparison at a kink.
+The [Pool Wasm check](config/PoolRateSlope.lean) identifies both kink call
+sites and proves the comparator's exact signed result from the quotient limbs.
+Connecting those limbs to the extracted kernel and proving the write remain
+open.
 
-The complete export theorems and production Host correspondence are open.
-The release gate will require the complete linked success and rejection
-theorems in addition to replay results.
+The runner checks the current evidence. The release gate requires both passing
+native replays on the candidate Wasm and complete linked success and rejection
+theorems from the exported entrypoints. The latter obligations are open for all
+four operations.
+
+The native fixtures use Protocol 28, explicit source-account authorization
+trees, test storage, and unlimited metering. Metered production Host
+correspondence remains a separate requirement for a production-verification
+claim. The pinned Soroban Lean Protocol 30 coverage inventory records model
+proofs for its 201 guest imports and zero production execution registrations.
