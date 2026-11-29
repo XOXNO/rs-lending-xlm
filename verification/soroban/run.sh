@@ -69,6 +69,7 @@ mkdir "$proof_workspace"
 cp "$verification/controller-endpoints"/{SupplyPause.lean,SupplyPauseCheck.lean,PauseStorage.lean,PauseStorageCheck.lean} \
     "$verification/controller-endpoints"/{PauseReader.lean,PauseReaderCheck.lean,PauseKeyVector.lean} \
     "$verification/controller-endpoints"/{PauseSymbol.lean,PauseKeyBuilder.lean,SupplyPaused.lean,SupplyPausedCheck.lean} \
+    "$verification/controller-endpoints"/{SupplyUnpaused.lean,SupplyAuthorization.lean,SupplyFlashSymbol.lean,SupplyFlashVector.lean,SupplyFlashRecord.lean,SupplyFlashBuilder.lean,SupplyFlashRead.lean,SupplyPublicUnpaused.lean,SupplyPublicBatch.lean,CheckSupplyAuthorization.lean} \
     "$proof_workspace/"
 cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding.lean,ReceiptEncodingCheck.lean} \
     "$here"/{BalanceRequest.lean,TransferRequest.lean,SacSupply.lean,SupplyReceiptProof.lean,SupplyReceiptComposition.lean,PoolSupplyDispatch.lean} \
@@ -158,6 +159,7 @@ generate_replay "$scratch/Pause.lean" "$scratch/supply-paused-initial.json" \
 if [[ $scope == all ]]; then
     stellar contract build --locked --package strategy-replay-router --optimize=false --out-dir "$artifacts"
     stellar contract build --locked --package flash-loan-receiver --optimize=false --out-dir "$artifacts"
+    stellar contract build --locked --package flash-position-receiver --optimize=false --out-dir "$artifacts"
     export LENDING_PROOF_WASM_DIR="$artifacts" POOL_WASM_PATH="$artifacts/pool.wasm"
     export LENDING_WITHDRAW_SNAPSHOT_DIR="$scratch"
     export LENDING_BORROW_SNAPSHOTS="$scratch"
@@ -165,6 +167,7 @@ if [[ $scope == all ]]; then
     export LENDING_LIQUIDATION_SNAPSHOT_DIR="$scratch"
     export LENDING_STRATEGY_SNAPSHOT_DIR="$scratch"
     export LENDING_FLASH_LOAN_SNAPSHOT_DIR="$scratch"
+    export LENDING_FLASH_POSITION_SNAPSHOT_DIR="$scratch"
     export LENDING_POOL_RESERVES_SNAPSHOT_DIR="$scratch"
     export LENDING_PRICE_AGGREGATOR_SNAPSHOT_DIR="$scratch"
     export LENDING_POSITION_NFT_SNAPSHOTS="$scratch"
@@ -173,7 +176,8 @@ if [[ $scope == all ]]; then
         --test withdraw_linked_wasm --test borrow_linked_wasm --test repay_linked_wasm \
         --test liquidation_linked_wasm --test strategy_linked_wasm \
         --test pool_reserves_linked_wasm --test position_nft_linked_wasm \
-        --test price_aggregator_linked_wasm --test flash_loan_linked_wasm -- --ignored
+        --test price_aggregator_linked_wasm --test flash_loan_linked_wasm \
+        --test flash_position_linked_wasm -- --ignored
 
     generate_replay "$scratch/WithdrawClose.lean" "$scratch/basic-created.json" \
         "$verification/withdraw/Replay.lean.in" --after nativeWithdraw "$scratch/withdraw-full-close.json"
@@ -207,6 +211,10 @@ if [[ $scope == all ]]; then
         "$verification/strategy/FlashLoanReplay.lean.in" flash_loan_receiver \
         --after feePaid "$scratch/flash-loan-minimum-fee.json" \
         --after shortfall "$scratch/flash-loan-shortfall.json"
+    generate_replay "$scratch/FlashPosition.lean" "$scratch/flash-position-initial.json" \
+        "$verification/strategy/FlashPositionReplay.lean.in" mock_oracle flash_position_receiver \
+        --after nativeOpened "$scratch/flash-position-open.json" \
+        --after nativeShort "$scratch/flash-position-collateral-shortfall.json"
     generate_replay "$scratch/PoolReserves.lean" "$scratch/pool-reserves-initial.json" \
         "$verification/pool-endpoints/ReservesReplay.lean.in" \
         --after nativeRenewed "$scratch/pool-reserves-renewed.json" \
@@ -248,6 +256,7 @@ if [[ $# -eq 3 ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run PauseStorageCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run PauseReaderCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyPausedCheck.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run CheckSupplyAuthorization.lean "$artifacts/controller.wasm"
 fi
 "${lakeproof[@]}" env lean --run "$scratch/Basic.lean" "${common[@]}"
 "${lakeproof[@]}" env lean --run "$scratch/Price.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"
@@ -296,6 +305,8 @@ if [[ $scope == all ]]; then
         "$scratch/SwapDebt.lean" "${common[@]}" "$artifacts/mock_oracle.wasm" "$artifacts/strategy_replay_router.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$scratch/FlashLoan.lean" "${common[@]}" "$artifacts/flash_loan_receiver.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        "$scratch/FlashPosition.lean" "${common[@]}" "$artifacts/mock_oracle.wasm" "$artifacts/flash_position_receiver.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run MarketTtl.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run ReservesResult.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \

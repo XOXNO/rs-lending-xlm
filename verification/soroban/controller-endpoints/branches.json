@@ -67,6 +67,21 @@
         "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
       },
       {
+        "id": "source_account_empty_payments",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 92
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 38
+          }
+        ],
+        "description": "An admitted unsigned source-account Supply with a matching caller grant, canonical inactive pause state, readable absent flash guard, and a decoded empty payments vector reaches InvalidPayments (16) before position or Pool logic. With sufficient modeled resources the transaction restores the full ledger and commits no invocation or events."
+      },
+      {
         "id": "empty_payments",
         "outcome": "rejection",
         "sources": [

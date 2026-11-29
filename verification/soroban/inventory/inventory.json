@@ -2170,6 +2170,52 @@
           "v2.1.0"
         ],
         "scope": "source_theorem"
+      },
+      {
+        "boundary": "Requires the documented canonical inactive guards, admitted caller grant and sufficient modeled resources. Other authorization modes and the rest of the successful endpoint remain open.",
+        "claim": "An admitted source-account Supply crosses the public ABI, pause read, exact source-account authorization and absent flash guard. An empty decoded batch reaches contract error 16 and rolls back. A nonempty batch enters the deployed aggregator with the original vector.",
+        "exports": [
+          "controller.supply"
+        ],
+        "id": "controller-supply-source-account-batch",
+        "property": "authorization_guard_order_and_exact_empty_batch_rejection",
+        "references": [
+          {
+            "path": "verification/soroban/controller-endpoints/SupplyPublicBatch.lean",
+            "symbols": [
+              "linked_supply_source_account_empty_batch_rejects",
+              "loaded_supply_source_account_reaches_nonempty_aggregation"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Concrete Protocol 28 ledgers and source-account authorization with a compiled test receiver and oracle. Provider and callback behavior outside the fixture remain open.",
+        "claim": "The enforcing Host and linked Lean agree on fee-free debt, measured collateral deposit, position ownership, and committed effects. Increasing the requested collateral minimum by one returns error 504 after the callback returns and rolls back the entire invocation.",
+        "exports": [
+          "controller.flash_position",
+          "pool.create_strategy",
+          "pool.supply",
+          "position_nft.mint"
+        ],
+        "id": "flash-position-fee-free-and-post-callback-rollback",
+        "property": "fee_free_debt_measured_collateral_and_rollback",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/flash_position_linked_wasm.rs",
+            "symbols": [
+              "flash_position_compiled_books_fee_free_debt_and_rolls_back_short_collateral"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
       }
     ],
     "reference_sha256": {
@@ -2177,6 +2223,7 @@
       "tests/test-harness/src/wasm/linked_wasm/enforcing.rs": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad",
       "tests/test-harness/tests/borrow_linked_wasm.rs": "bdcdbeee8f893a0a09471edbcd93ed862f7a303dba3f9fc5fd7f4213ec05558f",
       "tests/test-harness/tests/flash_loan_linked_wasm.rs": "e7479b2ba0167f152bffa81376d6f8deeb912889ea1e56e1abc5c2b235f06fd0",
+      "tests/test-harness/tests/flash_position_linked_wasm.rs": "9cd2ebb63a5fd55f4d7bea4a4daf77429f04127f471b26368f8745d5b4d05f68",
       "tests/test-harness/tests/liquidation_linked_wasm.rs": "f7536687572f59abb038528bebcfbe1f45842aca703629a101fdefdc3e16a12b",
       "tests/test-harness/tests/pool_reserves_linked_wasm.rs": "319e2e18ad2738770a912526e1dd5e146c1bed0b44dd81597ed6557f389d83f6",
       "tests/test-harness/tests/position_nft_linked_wasm.rs": "a5ad60ae20a96291d05356fde6a406e6b4a0be06c78316058874887265f91914",
@@ -2211,8 +2258,9 @@
       "verification/soroban/controller-endpoints/PauseKeyVector.lean": "22c9758a14f83933f6bc7dadc6e6177632a0f34c2e5821529ffb77eb10899e42",
       "verification/soroban/controller-endpoints/PauseReader.lean": "305a4ccaff4dd2cabedaf72dbcc2148ba62648087d19fae8b52d654add78b191",
       "verification/soroban/controller-endpoints/PauseStorage.lean": "f5d42a207aa1a31231d168ebf1e4cf2a6f2b7a798358e37e99ba27433bb5a434",
-      "verification/soroban/controller-endpoints/SupplyPause.lean": "6557838df6cd413750b3237e9f7a82dbd5f8e11f4b1b5e52f9ab0b930f2b0625",
-      "verification/soroban/controller-endpoints/SupplyPaused.lean": "04426f6b3a506e36475323688eee69fc30a265b3b88976392905f7870eaa4236",
+      "verification/soroban/controller-endpoints/SupplyPause.lean": "0326a5fefe039efb9171491b5be03fd47bf14ef75d20d49d8b61ed3d0c922990",
+      "verification/soroban/controller-endpoints/SupplyPaused.lean": "e6e19655bb357fc4e11f345d7838a61318c92268651c2e97d8c4f7630fed0c1c",
+      "verification/soroban/controller-endpoints/SupplyPublicBatch.lean": "a3cb3c7d60a46ba17d40af7cf511f3e78cba18d2c3a1b5df594e2e731939eea8",
       "verification/soroban/liquidation/CreditReceiver.lean": "a14274d52fe60df8d0452c33d23e99038197ca0d0d3cf6d071d07c4df8f53a16",
       "verification/soroban/liquidation/LiquidationEntry.lean": "224a947776385e4bee6387adb5c4ca7077402e617a62f458e770dae1fd9984fa",
       "verification/soroban/pool-endpoints/MarketTtl.lean": "2dbf59062bf8d59b31b5a245d134e0f730f2b7ebe076e8b5c8f9470800d1ce0e",
@@ -2248,7 +2296,7 @@
       "verification/soroban/supply/SupplyActionReturn.lean": "95f25699a8feba4c220a5cbe0af5ad50035caba45491a46f6648658d9c813b70",
       "verification/soroban/supply/SupplyAggregation.lean": "48f9a9d595e2aad87494063b0a7d731b4870f5b5079c9e1d3fbd4e82cad64ef8",
       "verification/soroban/supply/SupplyEntryVector.lean": "f4099c26d1e505e3d401cb650f4e85a3d815ddcfd896af2caf0571c56d0daa7d",
-      "verification/soroban/supply/SupplyExport.lean": "aed49cf9d6633ef7974082df2a0ab2d265046032b60f0076cf9bea33feb01399",
+      "verification/soroban/supply/SupplyExport.lean": "d759987b9c6d6b69ffcf24de74934b7e984bf8734f900f5ee454cb14c50a21e7",
       "verification/soroban/supply/SupplyReceiptComposition.lean": "40c83ba620e2006c4bf36ab1a0e49f457f3d8afe84a6dfdd2518f55919f975d6",
       "verification/soroban/supply/SupplyReceiptProof.lean": "66d44db07aea17bc5ddd0a87ae5861c66d448568d9cbd37841f236197706940a",
       "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691",

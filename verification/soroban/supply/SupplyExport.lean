@@ -155,6 +155,27 @@ private theorem exact_spoke_guard {wasm : Module}
   change ReceiptSubtraction.checksPrefix spokeGuard rest = true at checked
   exact ReceiptSubtraction.checked_has_prefix checked
 
+private theorem after_supply_authorization_of_shape {wasm : Module}
+    {entry : Export} {fn decoder : Function} {stack : Global} {rest tail : List Instr}
+    (abi : EntryShape wasm entry fn decoder stack rest)
+    (cont : rest = spokeGuard ++ preparePause ++ (.call pauseIndex :: (postPauseAuthorizationPrefix ++ tail))) :
+    afterSupplyAuthorization wasm = some tail := by
+  have found : functionAt wasm exportIndex = some fn := by
+    rw [← abi.exportAtIndex]
+    exact abi.exportFunction
+  let throughAuth := decoderEntryPrefix ++ spokeGuard ++ preparePause ++ [.call pauseIndex] ++ postPauseAuthorizationPrefix
+  have shape : fn.body.drop allocation.length = [.block none (throughAuth ++ tail), .unreachable] := by
+    rw [abi.body, cont]
+    simp [entryBody, guardedBody, throughAuth, List.append_assoc]
+  have throughAuthCheck : ReceiptSubtraction.checksPrefix throughAuth (throughAuth ++ tail) = true := by rfl
+  unfold afterSupplyAuthorization
+  rw [found]
+  change (match fn.body.drop allocation.length with
+    | [.block none body, .unreachable] =>
+      if ReceiptSubtraction.checksPrefix throughAuth body then some (body.drop throughAuth.length) else none
+    | _ => none) = some tail
+  simp [shape, throughAuthCheck]
+
 private theorem exact_pause_entry {wasm : Module}
     (abi : EntryShape wasm entry fn decoder stack rest)
     (checked : controllerSupplyPauseEntryChecked wasm = true) :
@@ -840,6 +861,7 @@ theorem loaded_supply_enters_pause_helper {bytes : ByteArray}
     (spokeTagged : args.spoke &&& 255 = 4) (assetsTagged : args.assets &&& 255 = 75) :
     let callback := LinkedLedger.contractFrameHost protocol artifact.core ctx runChild
     ∃ rest tail body account flagBytes valueBytes written,
+      afterSupplyAuthorization artifact.core = some tail ∧
       pauseHelperBody artifact.core = some body ∧
       AccountIdValue initial.objects args.account account ∧
       VM.runExportOnInstance artifact.core inst callback initial "supply" args.words fuel limits =
@@ -877,7 +899,8 @@ theorem loaded_supply_enters_pause_helper {bytes : ByteArray}
   have helperBody : pauseHelperBody artifact.core = some pause.body := by
     simp [pauseHelperBody, found]
   rw [← continuation] at entersPause
-  exact ⟨rest, tail, pause.body, account, flagBytes, valueBytes, written, helperBody, accountValue,
+  exact ⟨rest, tail, pause.body, account, flagBytes, valueBytes, written,
+    after_supply_authorization_of_shape abi continuation, helperBody, accountValue,
     run_export_root _ _ _ _ _ _ fuel localsRoom abi, flagged, saved, markerStored, decoded.trans entersPause⟩
 
 open SorobanLean.Host in

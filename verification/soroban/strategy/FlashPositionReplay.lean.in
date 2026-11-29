@@ -1,0 +1,33 @@
+private def flashPositionRequest (minimum : Int) : GuestLedger.Request :=
+  let collateral := .vector [hubAsset usdcId, supplyAmount minimum]
+  let args := [.address sourceOwner, .u64 0, .u32 1, .u32 1,
+    hubAsset alternateId, supplyAmount 10000000, .contractAddress flash_position_receiverId,
+    .bytes ByteArray.empty, .vector [collateral], .vector []]
+  { functionName := "flash_position", args,
+    grants := [.node ⟨controllerId, "flash_position", args⟩ []] }
+
+private def guardSlot : Storage.Slot Auth.ContractId RuntimeVal :=
+  ⟨controllerId, .temporary, .vector [.symbol "FlashLoanOngoing".toUTF8]⟩
+
+private def runFlashPosition (linked : LinkedLedger.Registry fixtureProtocol) :=
+  let ctx := observedWriteContext (context sourceOwner) nativeInitial nativeOpened
+  let footprint slot := if slot = guardSlot then some .readWrite else ctx.storage.footprint slot
+  LinkedLedger.runExport linked { ctx with storage := { ctx.storage with footprint } } 500000 32
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let run := runFlashPosition linked
+  let (receipt, final) ← match run initial (flashPositionRequest 30000000000) with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"flash position failed: {repr trap}")
+  check "flash position return id" (receipt.value = .u64 1)
+  checkLedger "fee-free flash position" nativeInitial nativeOpened final
+  checkEvents "fee-free flash position" nativeOpenedEvents receipt
+  check "flash position left the guard active" (final.store guardSlot = none)
+
+  let (rejected, rolledBack) := Transaction.step run initial (flashPositionRequest 30000000001)
+  let .error trap := rejected | throw (IO.userError "collateral shortfall unexpectedly succeeded")
+  check "collateral shortfall first error" (trap = .hostError 0 504)
+  checkLedger "post-callback shortfall rollback" nativeOpened nativeShort rolledBack
+  check "collateral shortfall committed native events" nativeShortEvents.isEmpty
+  check "collateral shortfall left the guard active" (rolledBack.store guardSlot = none)
+  IO.println "Lean flash position replay passed: fee-free opening and post-callback shortfall rollback."

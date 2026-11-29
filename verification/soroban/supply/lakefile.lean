@@ -13,7 +13,9 @@ lean_lib LendingSupply where
     `SupplyEntryVector, `SupplyActionAppend, `SupplyLoopExit, `SupplyExport, `SupplyAggregation,
     `ThreeWordCopy, `ContractError,
     `I128Order, `SacPayout, `PoolSupplyDispatch, `OwnerStorage, `OwnerOfEntry, `SupplyPause, `PauseStorage,
-    `PauseReader, `PauseKeyVector, `PauseSymbol, `PauseKeyBuilder, `SupplyPaused]
+    `PauseReader, `PauseKeyVector, `PauseSymbol, `PauseKeyBuilder, `SupplyPaused,
+    `SupplyUnpaused, `SupplyAuthorization, `SupplyFlashSymbol, `SupplyFlashVector, `SupplyFlashRecord,
+    `SupplyFlashBuilder, `SupplyFlashRead, `SupplyPublicUnpaused, `SupplyPublicBatch]
 
 lean_lib LendingAccountIdDecoder where
   roots := #[`AccountIdDecoder]

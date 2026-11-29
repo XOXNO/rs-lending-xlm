@@ -37,3 +37,13 @@ requested caller. Both return contract error 1000. The native check compares
 every ledger entry and expiry and checks that no events commit. Lean
 compares the projected ledger. The fixture demonstrates the pause guard's
 precedence for that concrete request.
+
+
+## Source-account Supply batch guard
+
+The checked trace composes the public ABI, canonical unpaused read, exact
+source-account grant and absent flash guard. An empty vector reaches
+`InvalidPayments` (16) and the outer transaction restores the ledger.
+A nonempty vector reaches the compiled aggregation helper with the original
+inputs. The theorem stops there for the success path. Other authorization
+modes remain separate.

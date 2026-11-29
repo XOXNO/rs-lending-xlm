@@ -143,7 +143,7 @@ theorem loaded_supply_rejects_when_pause_reader_returns_true {bytes : ByteArray}
         VM.runExportOnInstance artifact.core inst callback initial "supply" args.words fuel limits =
           (.error (.hostError 0 1000), final.host)) := by
   intro callback
-  obtain ⟨rest, tail, body, account, _, _, written, bodyFound, _, evaluation, _, _, _, reached⟩ :=
+  obtain ⟨rest, tail, body, account, _, _, written, _, bodyFound, _, evaluation, _, _, _, reached⟩ :=
     SupplyExport.loaded_supply_enters_pause_helper artifact entryChecked pauseChecked ctx nested limits
       inst initial args sp fuel memory stackValue localsRoom callerTagged decodable visible bounds
       spokeTagged assetsTagged

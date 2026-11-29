@@ -113,3 +113,13 @@ The [extracted fee proofs](../../aeneas/lean/PoolAeneas/Proofs/Flash.lean)
 cover half-up fee rounding and the exact floor-rounded revenue shares,
 capped by signed i128 capacity. The compiled settlement path and general
 callback behavior still need symbolic composition.
+
+
+### Pinned flash position replay
+
+The fee-free path lends one ETH to a compiled fixture receiver, measures
+its 3,000 USDC return, deposits that collateral, and commits the new
+position to the source account. Both replays check the exact market and
+token deltas, ownership and events. Setting the requested collateral
+minimum one unit higher returns error 504 after the callback has returned
+and rolls back the debt, token transfers and provisional position.

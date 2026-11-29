@@ -134,11 +134,11 @@
         },
         {
           "path": "verification/soroban/supply/SupplyExport.lean",
-          "sha256": "aed49cf9d6633ef7974082df2a0ab2d265046032b60f0076cf9bea33feb01399"
+          "sha256": "d759987b9c6d6b69ffcf24de74934b7e984bf8734f900f5ee454cb14c50a21e7"
         },
         {
           "path": "verification/soroban/controller-endpoints/SupplyPause.lean",
-          "sha256": "6557838df6cd413750b3237e9f7a82dbd5f8e11f4b1b5e52f9ab0b930f2b0625"
+          "sha256": "0326a5fefe039efb9171491b5be03fd47bf14ef75d20d49d8b61ed3d0c922990"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseStorage.lean",
@@ -158,11 +158,11 @@
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
-          "sha256": "fead1f0f61a5b2cc3b2d68bae0fe1eb5da8ae3c5ec11728003b0c33c04eb5519"
+          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
         },
         {
           "path": "verification/soroban/controller-endpoints/SupplyPaused.lean",
-          "sha256": "04426f6b3a506e36475323688eee69fc30a265b3b88976392905f7870eaa4236"
+          "sha256": "e6e19655bb357fc4e11f345d7838a61318c92268651c2e97d8c4f7630fed0c1c"
         }
       ],
       "artifact_check": {
@@ -172,6 +172,148 @@
       "native_replay": {
         "path": "verification/soroban/controller-endpoints/run-supply-paused-native.sh",
         "sha256": "b59d5ffce35fd118cd83d5857e8b59570ee102487be83379a5f05bfe8a870ba4",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/supply_linked_wasm.rs",
+            "sha256": "e1179f33c1e1f4bb15be112ed0ca91fd3b23b5279261dfd912b58ed78c6e80b3"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "tests/test-harness/src/test_env.rs",
+          "sha256": "04e4f5ffbe36ec29d4027a6d79a9b0f6d80d9abf523ac18dfbbb226d66c4e87f"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm/enforcing.rs",
+          "sha256": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad"
+        }
+      ]
+    },
+    {
+      "contract": "controller",
+      "export": "supply",
+      "branch": "source_account_empty_payments",
+      "branch_sha256": "23effc3826b7672a905f1d1c436d20187a5e50ed689270724e0ea598f72e3de2",
+      "specification": {
+        "path": "verification/soroban/controller-endpoints/SupplyEmptyPaymentsSpec.lean",
+        "sha256": "57b928c7a7b7bd4efa3a9055a4fd44d3a2117f12bdefa6d8f03b030a023f7043",
+        "declaration": "LendingController.SupplyEmptyPaymentsSpec.source_account_empty_payments"
+      },
+      "proof": {
+        "path": "verification/soroban/controller-endpoints/SupplyEmptyPaymentsProof.lean",
+        "sha256": "ae40e2703d4d6776e57f24e2e9946109094b6fbc3d39e52a25311f88831f03c4",
+        "declaration": "LendingController.SupplyEmptyPaymentsProof.source_account_empty_payments"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/supply/ReceiptSubtraction.lean",
+          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+        },
+        {
+          "path": "verification/soroban/shared/AccountIdDecoder.lean",
+          "sha256": "64fab6c69b3b65d1a366081fa4f3227029c86ca1ce383221aa4b3f95795e8805"
+        },
+        {
+          "path": "verification/soroban/supply/BalanceRequest.lean",
+          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+        },
+        {
+          "path": "verification/soroban/supply/ContractError.lean",
+          "sha256": "8e011c9a8089f2ab86be033db875542ca2ddc2067392318203e33f320ecc6b93"
+        },
+        {
+          "path": "verification/soroban/supply/SupplyExport.lean",
+          "sha256": "d759987b9c6d6b69ffcf24de74934b7e984bf8734f900f5ee454cb14c50a21e7"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyPause.lean",
+          "sha256": "0326a5fefe039efb9171491b5be03fd47bf14ef75d20d49d8b61ed3d0c922990"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseStorage.lean",
+          "sha256": "f5d42a207aa1a31231d168ebf1e4cf2a6f2b7a798358e37e99ba27433bb5a434"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseReader.lean",
+          "sha256": "305a4ccaff4dd2cabedaf72dbcc2148ba62648087d19fae8b52d654add78b191"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
+          "sha256": "22c9758a14f83933f6bc7dadc6e6177632a0f34c2e5821529ffb77eb10899e42"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
+          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
+          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyPaused.lean",
+          "sha256": "e6e19655bb357fc4e11f345d7838a61318c92268651c2e97d8c4f7630fed0c1c"
+        },
+        {
+          "path": "verification/soroban/supply/SupplyAggregation.lean",
+          "sha256": "48f9a9d595e2aad87494063b0a7d731b4870f5b5079c9e1d3fbd4e82cad64ef8"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyUnpaused.lean",
+          "sha256": "b4f274c0a8f8c1290d75d05ef96f786d6bc66ca07d733ee06c9197fd9bc7bd95"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyAuthorization.lean",
+          "sha256": "5f9972dd10500ca1fb0aafd393dda89ec282a7d7c3a06f722aa2a431872a6f20"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyFlashSymbol.lean",
+          "sha256": "fe450d9b0d07ca363964d0f3429b30cb6c7d78ca2908b509bbd944c0e04dccc7"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyFlashVector.lean",
+          "sha256": "a589610c2868dbfefea436c44d7b0d7b121e4451b2f9b0c586e0fcabdbed4b57"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyFlashRecord.lean",
+          "sha256": "9890cbb5fec9cbe911af952abf6424f5e1f2f0f91cd3407fce2fb0a660744484"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyFlashBuilder.lean",
+          "sha256": "a7377ebf26f8f5d31b88a0af94092a47ffd6e30a44624409b57ee86d9c3e1e18"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyFlashRead.lean",
+          "sha256": "9ba646feda41dfbc874b4bb660114a45080bbfbfb7950e712a0dc54d4405c26b"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyPublicUnpaused.lean",
+          "sha256": "bf68d83b6b58a56e45d44bc4735167dfcadbc7e04e6f147ceadf8b8390df2d39"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyPublicBatch.lean",
+          "sha256": "a3cb3c7d60a46ba17d40af7cf511f3e78cba18d2c3a1b5df594e2e731939eea8"
+        }
+      ],
+      "artifact_check": {
+        "path": "verification/soroban/controller-endpoints/CheckSupplyAuthorization.lean",
+        "sha256": "8bbab06fa111b7daaab3a795d5e7a656e3aa51679ec683159fddfc810318090e"
+      },
+      "native_replay": {
+        "path": "verification/soroban/controller-endpoints/run-supply-empty-payments-native.sh",
+        "sha256": "03014969a06e2bc4794eb9a20e6aaa8582513d3d8e4773108805a29c7e19b55e",
         "tests": [
           {
             "path": "tests/test-harness/tests/supply_linked_wasm.rs",

@@ -88,7 +88,7 @@ theorem loaded_helper_reads_paused {bytes : ByteArray} (artifact : Contract.Load
     simp [ready, reader, readerBase, startsBuilder, builderBase, savedReader,
       PauseKeyBuilder.builderEntryState, ValType.zero, builderLayout, builderCode, room] at invocation ⊢
     exact invocation
-  obtain ⟨keyWire, objects, contents, key, sameSize, builds⟩ :=
+  obtain ⟨keyWire, objects, contents, _, key, sameSize, _, builds⟩ :=
     PauseKeyBuilder.loaded_pause_key_builder_returns artifact builderCheck balance vectorImport memoryExport
       ctx nested limits builderBase pointer memory decl globalFound mutable typed stackValue visible read
       scratchFits innerFits wireFits capacity room savedReader readerBase.callers rfl
@@ -235,7 +235,7 @@ theorem loaded_supply_paused {bytes : ByteArray} (artifact : Contract.Loaded byt
     vectorImport⟩, memoryExport⟩, initCheck⟩ := checked
   obtain ⟨stack, memory, visible, memorySize, literal⟩ := checked_initialized initCheck initialized
   have decoderRoom : (16384#32 - 320).toNat + 16 ≤ memory.bytes.size := by rw [memorySize]; decide
-  obtain ⟨rest, tail, body, account, flagBytes, valueBytes, scratchBytes, helper,
+  obtain ⟨rest, tail, body, account, flagBytes, valueBytes, scratchBytes, _, helper,
     _, evaluated, flagged, saved, marked, reached⟩ :=
     SupplyExport.loaded_supply_enters_pause_helper artifact entryCheck pauseCheck ctx nested limits
       inst initial args 16384 fuel memory stack (by omega) callerTagged decodable visible decoderRoom spokeTagged assetsTagged

@@ -1,0 +1,9 @@
+import SupplyEmptyPaymentsSpec
+
+namespace LendingController.SupplyEmptyPaymentsProof
+
+theorem source_account_empty_payments : SupplyEmptyPaymentsSpec.source_account_empty_payments := by
+  intro registry _ artifact _ _
+  exact SupplyPublicBatch.linked_supply_source_account_empty_batch_rejects registry artifact
+
+end LendingController.SupplyEmptyPaymentsProof

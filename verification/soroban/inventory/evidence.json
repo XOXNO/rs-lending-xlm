@@ -1617,5 +1617,51 @@
         ]
       }
     ]
+  },
+  {
+    "id": "controller-supply-source-account-batch",
+    "exports": [
+      "controller.supply"
+    ],
+    "property": "authorization_guard_order_and_exact_empty_batch_rejection",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "An admitted source-account Supply crosses the public ABI, pause read, exact source-account authorization and absent flash guard. An empty decoded batch reaches contract error 16 and rolls back. A nonempty batch enters the deployed aggregator with the original vector.",
+    "boundary": "Requires the documented canonical inactive guards, admitted caller grant and sufficient modeled resources. Other authorization modes and the rest of the successful endpoint remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/SupplyPublicBatch.lean",
+        "symbols": [
+          "linked_supply_source_account_empty_batch_rejects",
+          "loaded_supply_source_account_reaches_nonempty_aggregation"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "flash-position-fee-free-and-post-callback-rollback",
+    "exports": [
+      "controller.flash_position",
+      "pool.create_strategy",
+      "pool.supply",
+      "position_nft.mint"
+    ],
+    "property": "fee_free_debt_measured_collateral_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree on fee-free debt, measured collateral deposit, position ownership, and committed effects. Increasing the requested collateral minimum by one returns error 504 after the callback returns and rolls back the entire invocation.",
+    "boundary": "Concrete Protocol 28 ledgers and source-account authorization with a compiled test receiver and oracle. Provider and callback behavior outside the fixture remain open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/flash_position_linked_wasm.rs",
+        "symbols": [
+          "flash_position_compiled_books_fee_free_debt_and_rolls_back_short_collateral"
+        ]
+      }
+    ]
   }
 ]
