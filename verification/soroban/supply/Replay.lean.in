@@ -58,6 +58,9 @@ def main : List String → IO UInt32 := withRegistry fun linked => do
     ("missing NFT", supplyRequest sourceDonor (id + 100) [(usdcId, 1)] [], .hostError 0 24),
     ("missing transfer grant", supplyRequest sourceDonor id [(usdcId, 1)] [], .hostError 9 6),
     ("foreign leg", supplyRequest sourceDonor id [(alternateId, 1)] [], .hostError 0 44),
+    ("spoke supply cap", supplyRequest sourceDonor id [(usdcId, 2)] [(usdcId, 2)], .hostError 0 311),
+    ("asset unlisted in spoke", supplyRequest sourceDonor 0 [(usdcId, 1)] [(usdcId, 1)] (spoke := 2),
+      .hostError 0 307),
     ("batch overflow", supplyRequest sourceDonor id [(usdcId, 2^127 - 1), (usdcId, 1)] [], .hostError 0 33),
     ("late missing trustline", supplyRequest sourceDonor 0
       [(usdcId, 1), (alternateId, 1)] [(usdcId, 1), (alternateId, 1)], .hostError 0 13)
@@ -69,4 +72,4 @@ def main : List String → IO UInt32 := withRegistry fun linked => do
     checkLedger label nativeToppedUp nativeToppedUp reverted
     check s!"{label}: cash changed" (poolField reverted "cash" = poolField final "cash")
     check s!"{label}: donor balance changed" (tokenBalance reverted sourceDonor = some 93)
-  IO.println "Lean supply replay passed: creation, top-up, and eight atomic rejections."
+  IO.println "Lean supply replay passed: creation, top-up, and ten atomic rejections."

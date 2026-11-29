@@ -24,7 +24,7 @@ fn supply(
     controller: &Address,
     pool: &Address,
     source: &xdr::AccountId,
-    account_id: u64,
+    (account_id, spoke_id): (u64, u32),
     payments: &[(HubAssetKey, i128)],
     transfers: &[(&Address, i128)],
 ) -> Result<u64, soroban_sdk::Error> {
@@ -42,7 +42,7 @@ fn supply(
     let root: xdr::SorobanAuthorizedInvocation = (&MockAuthInvoke {
         contract: controller,
         fn_name: "supply",
-        args: (payer, account_id, HARNESS_SPOKE, payments).into_val(env),
+        args: (payer, account_id, spoke_id, payments).into_val(env),
         sub_invokes: &transfers,
     })
         .into();
@@ -61,6 +61,22 @@ fn supply_compiled_contracts_with_atomic_rejections() {
     let pool = fixture.ctrl_client().get_pool_address();
     let cash = fixture.resolve_asset("USDC");
     let alternate = fixture.resolve_asset("ETH");
+    let listed = fixture
+        .ctrl_client()
+        .get_spoke_asset(&HARNESS_SPOKE, &hub_asset(cash.clone()));
+    fixture.edit_asset_in_spoke_caps(
+        "USDC",
+        HARNESS_SPOKE,
+        listed.is_collateralizable,
+        listed.is_borrowable,
+        listed.loan_to_value,
+        listed.liquidation_threshold,
+        listed.liquidation_bonus,
+        58,
+        listed.borrow_cap,
+    );
+    let unlisted_spoke = fixture.ctrl_client().add_spoke();
+    assert_eq!(unlisted_spoke, HARNESS_SPOKE + 1);
     let (owner, donor) = (account(72), account(73));
     for payer in [&owner, &donor] {
         seed_trustline(setup, &cash, payer, 100);
@@ -99,7 +115,7 @@ fn supply_compiled_contracts_with_atomic_rejections() {
         &controller,
         &pool,
         &owner,
-        0,
+        (0, HARNESS_SPOKE),
         &[(market.clone(), 20), (market.clone(), 30)],
         &[(&cash, 50)],
     )
@@ -135,7 +151,7 @@ fn supply_compiled_contracts_with_atomic_rejections() {
             &controller,
             &pool,
             &donor,
-            id,
+            (id, HARNESS_SPOKE),
             &[(market.clone(), 7)],
             &[(&cash, 7)]
         ),
@@ -182,7 +198,15 @@ fn supply_compiled_contracts_with_atomic_rejections() {
         let before = ledger(&env);
         let cursor = event_cursor(&env);
         assert_contract_error(
-            supply(&env, &controller, &pool, &donor, account_id, &payments, &[]),
+            supply(
+                &env,
+                &controller,
+                &pool,
+                &donor,
+                (account_id, HARNESS_SPOKE),
+                &payments,
+                &[],
+            ),
             expected,
         );
         assert_eq!(ledger(&env), before);
@@ -197,7 +221,7 @@ fn supply_compiled_contracts_with_atomic_rejections() {
             &controller,
             &pool,
             &donor,
-            id,
+            (id, HARNESS_SPOKE),
             &[(market.clone(), 1)],
             &[]
         ),
@@ -208,6 +232,28 @@ fn supply_compiled_contracts_with_atomic_rejections() {
     );
     assert_eq!(ledger(&env), before);
     assert!(committed_events(&env, cursor).0.is_empty());
+
+    for (position, amount, expected) in [
+        ((id, HARNESS_SPOKE), 2, errors::SPOKE_SUPPLY_CAP_REACHED),
+        ((0, unlisted_spoke), 1, errors::ASSET_NOT_IN_SPOKE),
+    ] {
+        let before = ledger(&env);
+        let cursor = event_cursor(&env);
+        assert_contract_error(
+            supply(
+                &env,
+                &controller,
+                &pool,
+                &donor,
+                position,
+                &[(market.clone(), amount)],
+                &[(&cash, amount)],
+            ),
+            expected,
+        );
+        assert_eq!(ledger(&env), before);
+        assert!(committed_events(&env, cursor).0.is_empty());
+    }
 
     // New account creation and the first transfer happen before this unfunded second leg.
     let before = ledger(&env);
@@ -220,7 +266,7 @@ fn supply_compiled_contracts_with_atomic_rejections() {
             &controller,
             &pool,
             &donor,
-            0,
+            (0, HARNESS_SPOKE),
             &bad_batch,
             &[(&cash, 1), (&alternate, 1)],
         ),
@@ -327,7 +373,15 @@ fn supply_new_indebted_leg_checks_compiled_price_aggregator() {
     let before = ledger(&env);
     let cursor = event_cursor(&env);
     assert_contract_error(
-        supply(&env, &controller, &pool, &source, id, &payments, &grants),
+        supply(
+            &env,
+            &controller,
+            &pool,
+            &source,
+            (id, HARNESS_SPOKE),
+            &payments,
+            &grants,
+        ),
         errors::PRICE_FEED_STALE,
     );
     assert_eq!(ledger(&env), before);
@@ -345,7 +399,15 @@ fn supply_new_indebted_leg_checks_compiled_price_aggregator() {
     );
     let cursor = event_cursor(&env);
     assert_eq!(
-        supply(&env, &controller, &pool, &source, id, &payments, &grants),
+        supply(
+            &env,
+            &controller,
+            &pool,
+            &source,
+            (id, HARNESS_SPOKE),
+            &payments,
+            &grants
+        ),
         Ok(id),
     );
     capture_outcome(&env, "price-supplied", cursor);

@@ -4,8 +4,8 @@ def hubAsset (token : Auth.ContractId) : RuntimeVal :=
   .map [(.symbol "asset".toUTF8, .contractAddress token), (.symbol "hub_id".toUTF8, .u32 1)]
 
 def supplyRequest (payer : SacClassic.AccountId) (id : BitVec 64)
-    (payments grants : List (Auth.ContractId × Int)) : GuestLedger.Request :=
-  let args : List RuntimeVal := [.address payer, .u64 id, .u32 1,
+    (payments grants : List (Auth.ContractId × Int)) (spoke : BitVec 32 := 1) : GuestLedger.Request :=
+  let args : List RuntimeVal := [.address payer, .u64 id, .u32 spoke,
     .vector (payments.map fun (token, value) => .vector [hubAsset token, supplyAmount value])]
   let children := grants.map fun (token, value) =>
     Auth.Tree.node ⟨token, "transfer", [.address payer, .contractAddress poolId, supplyAmount value]⟩ []
