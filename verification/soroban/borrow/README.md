@@ -9,12 +9,13 @@ source authorization. The theorem starts at the helper frame, where the
 caller account is already represented by an object handle.
 
 The Pool release check locates the `borrow` export, its owner check, and
-the exact continuation after that call. Lean follows the existing-owner
-branch from the linked instance storage read through the flag and address
-loads and the `a/0` import. A matching direct invoker resumes Borrow after
-the helper restores the scratch stack pointer. A different invoker without
-a matching grant traps before Borrow resumes. The trace starts with the
-`Owner` key decoded and the existing-owner branch selected.
+the exact continuation after that call. Given a decoded `Owner` key and
+an existing instance entry, Lean follows the linked `l/0` presence check
+into the getter's read branch. It then follows the linked `l/1` read, the
+scratch record's flag and address loads, and the `a/0` authorization import.
+A matching direct invoker resumes `borrow` after the helper restores the
+scratch stack pointer. A different invoker without a matching grant traps
+before `borrow` resumes. The trace starts after the key constructor returns.
 
 The native test runs the released Controller, Pool, Position NFT, and Price
 Aggregator in a fresh host using Stellar Asset Contracts and a Wasm oracle

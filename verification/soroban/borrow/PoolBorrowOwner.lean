@@ -398,9 +398,122 @@ private theorem read_instance_owner
   rw [routed]
   simp only [validation, frame, store, reply, ownerReadState]
 
+private def ownerHasImport : Import := ⟨"l", "0", 1⟩
+
+private def presenceType : FuncType := ⟨#[.i64, .i64], some .i32⟩
+
+private def presenceBody : List Instr :=
+  [.localGet 0, .localGet 1, .call 25, .const (.i64 1), .numeric (.rel .i64 .eq)]
+
+private def presenceFunction : Function := ⟨13, #[], presenceBody⟩
+
+/-- Check the internal function that converts the instance storage presence
+import's Soroban Boolean into the branch condition consumed by the owner getter. -/
+def poolOwnerPresenceChecked (wasm : Module) : Bool :=
+  decide (wasm.imports.size ≤ 98 ∧ (VM.functionType wasm 98).toOption = some presenceType) &&
+  (wasm.functions[98 - wasm.imports.size]?).any (fun fn =>
+    decide (fn.typeIndex = presenceFunction.typeIndex ∧ fn.locals = presenceFunction.locals) &&
+      LendingSupply.ReceiptSubtraction.checksPrefix presenceBody fn.body &&
+      decide (fn.body.length = presenceBody.length)) &&
+  decide (25 < wasm.imports.size ∧ wasm.imports[25]? = some ownerHasImport ∧
+    (VM.functionType wasm 25).toOption = some ownerReadType)
+
+private theorem presence_body_checked (wasm : Module)
+    (checked : (wasm.functions[98 - wasm.imports.size]?).any (fun fn =>
+      decide (fn.typeIndex = presenceFunction.typeIndex ∧ fn.locals = presenceFunction.locals) &&
+        LendingSupply.ReceiptSubtraction.checksPrefix presenceBody fn.body &&
+        decide (fn.body.length = presenceBody.length)) = true) :
+    wasm.functions[98 - wasm.imports.size]? = some presenceFunction := by
+  cases found : wasm.functions[98 - wasm.imports.size]? with
+  | none => simp [found] at checked
+  | some fn =>
+    rcases fn with ⟨typeIndex, locals, body⟩
+    simp only [found, Option.any_some, Bool.and_eq_true] at checked
+    obtain ⟨⟨same, matched⟩, length⟩ := checked
+    obtain ⟨rfl, rfl⟩ := of_decide_eq_true same
+    obtain ⟨rest, rfl⟩ := LendingSupply.ReceiptSubtraction.checked_has_prefix matched
+    have empty : rest.length = 0 := by
+      have eq := of_decide_eq_true length
+      simp only [List.length_append] at eq
+      omega
+    simp [List.length_eq_zero_iff.mp empty, presenceFunction]
+
+private theorem instance_owner_is_present
+    (ctx : GuestLedger.Context) (state : GuestLedger.State) (memory : Option MemoryState)
+    (keyWire : Word) (row : Storage.Entry GuestObjects.VectorEntry)
+    (key : GuestInt256.decode state.objects keyWire = .ok ownerKey)
+    (existsOwner : state.store (ctx.storage.slot .instance ownerKey) = some row) :
+    GuestLedger.invoke ctx ownerHasImport #[.i64 keyWire, .i64 2] memory state =
+      ⟨.ok (some (.i64 1)), memory, ownerReadState state state.objects⟩ := by
+  let store := GuestExecutableStorage.projectStorage state.contractTtl state.store
+  have projected : store (ctx.storage.slot .instance ownerKey) =
+      state.store (ctx.storage.slot .instance ownerKey) :=
+    GuestExecutableStorage.storage_projection_ordinary _ _ _ rfl
+  have found := projected.trans existsOwner
+  have readable : Storage.enforce ctx.storage (ctx.storage.slot .instance ownerKey)
+      .readOnly = .ok () := rfl
+  have present : Storage.hasContractData ctx.storage store .instance ownerKey = .ok true := by
+    rw [Storage.has_contract_data_spec, readable, Storage.valueAt, found]
+    rfl
+  let frame : GuestStorage.WireState GuestObjects.Table GuestObjects.VectorEntry RuntimeVal Auth.ContractId :=
+    ⟨store, state.objects, state.inadmissibleInstanceKeys⟩
+  let validation := GuestExecutableStorage.validation ctx.ttlContext state.contractTtl
+    GuestObjects.VectorEntry.value
+  have reply : GuestStorage.invokeStorageValidated ctx.storage ctx.time GuestInt256.decode GuestVector.readEntry
+      GuestLedger.returnStoredValue GuestLedger.admissibleStorageKey validation ownerHasImport
+      #[.i64 keyWire, .i64 2] memory frame = ⟨.ok (some (.i64 1)), memory, frame⟩ := by
+    exact GuestStorage.typed_has_wire_ok ctx.storage ctx.time GuestInt256.decode GuestVector.readEntry
+      (fun table entry => GuestLedger.returnStoredValue table .instance entry) frame memory .instance key present
+  have routed : GuestLedger.route ownerHasImport = some .storage := rfl
+  unfold GuestLedger.invoke
+  rw [routed]
+  simp only [validation, frame, store, reply, ownerReadState]
+
 private def getterFrame (state : VM.State GuestLedger.State) (pointer : BitVec 32) (word : Word)
     (code : List Instr) (stack : List SorobanLean.Wasm.Value) : VM.State GuestLedger.State :=
   { state with frame := { state.frame with locals := #[.i32 pointer, .i64 word], code, stack } }
+
+private theorem linked_owner_storage_word_step
+    (pool : Module) (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested)
+    (limits : VM.LimitsConfig) (state : VM.State GuestLedger.State)
+    (rest : List Instr) (index : Nat) (imported : Import) (keyWire wire : Word)
+    (tail : List SorobanLean.Wasm.Value) (objects : GuestObjects.Table)
+    (exported : memoryExported pool = true)
+    (isImport : index < pool.imports.size) (foundImport : pool.imports[index]? = some imported)
+    (foundType : VM.functionType pool index = .ok ownerReadType)
+    (notCall : GuestCall.supports imported = false)
+    (notCreation : ContractCreation.supports imported = false)
+    (notUpload : imported.moduleName ≠ "l" ∨ imported.fieldName ≠ "5")
+    (notDelegate : GuestDelegatedAccountAuth.supports imported = false)
+    (unsigned : state.host.signedAuthorization = none)
+    (stack : state.frame.stack = [.i64 2, .i64 keyWire] ++ tail)
+    (read : GuestLedger.invoke ctx imported #[.i64 keyWire, .i64 2]
+      state.inst.memory state.host =
+      ⟨.ok (some (.i64 wire)), state.inst.memory, ownerReadState state.host objects⟩) :
+    stepAt pool 28 ctx nested limits
+      { state with frame := { state.frame with code := .call index :: rest } } =
+      .next { state with
+        «host» := ownerReadState state.host objects
+        frame := { state.frame with code := rest, stack := .i64 wire :: tail } } := by
+  let guestHost := LinkedLedger.contractFrameHost 28 pool ctx nested
+  have called := VM.call_import_step pool guestHost limits state rest index ownerReadType imported
+    isImport foundImport foundType
+  have base := LinkedLedger.contractFrameHost_ledger 28 pool ctx nested imported
+    #[.i64 keyWire, .i64 2] state.inst.memory state.host exported notCall notCreation notUpload notDelegate
+    (by simp [unsigned])
+  have reply := base.trans read
+  dsimp only [stepAt, guestHost] at called ⊢
+  rw [called, stack]
+  have args : (List.take ownerReadType.params.size
+      ([SorobanLean.Wasm.Value.i64 2, .i64 keyWire] ++ tail)).reverse.toArray =
+        #[SorobanLean.Wasm.Value.i64 keyWire, .i64 2] := rfl
+  have size : #[SorobanLean.Wasm.Value.i64 keyWire, .i64 2].size = ownerReadType.params.size := rfl
+  have types : #[SorobanLean.Wasm.Value.i64 keyWire, .i64 2].map SorobanLean.Wasm.Value.type =
+      ownerReadType.params := by simp [ownerReadType, SorobanLean.Wasm.Value.type]
+  rw [args, ite_eq_right (fun mismatch => mismatch size),
+    ite_eq_right (fun mismatch => mismatch types), reply]
+  cases state with
+  | mk frame callers inst live => cases inst; rfl
 
 private theorem linked_owner_storage_step
     (pool : Module) (checked : poolOwnerGetterChecked pool = true)
@@ -423,27 +536,94 @@ private theorem linked_owner_storage_step
     cases found : VM.functionType pool 10 with
     | error _ => simp [found, Except.toOption] at checkedType
     | ok value => simpa [found, Except.toOption] using checkedType
-  let guestHost := LinkedLedger.contractFrameHost 28 pool ctx nested
-  let rest := getterAddressCheck ++ getterStoreOwner
-  let atImport := getterFrame state pointer keyWire [] [.i64 2, .i64 keyWire, .i32 pointer]
-  have called := VM.call_import_step pool guestHost limits atImport rest 10 ownerReadType ownerReadImport
-    isImport foundImport foundType
-  have base := LinkedLedger.contractFrameHost_ledger 28 pool ctx nested ownerReadImport
-    #[.i64 keyWire, .i64 2] state.inst.memory state.host exported rfl rfl (Or.inr (by decide)) rfl
-    (by simp [unsigned])
-  have reply := base.trans read
-  dsimp only [stepAt, atImport, getterFrame, rest, guestHost] at called ⊢
-  rw [called]
-  have args : (List.take ownerReadType.params.size
-      [SorobanLean.Wasm.Value.i64 2, .i64 keyWire, .i32 pointer]).reverse.toArray =
-        #[SorobanLean.Wasm.Value.i64 keyWire, .i64 2] := rfl
-  have size : #[SorobanLean.Wasm.Value.i64 keyWire, .i64 2].size = ownerReadType.params.size := rfl
-  have types : #[SorobanLean.Wasm.Value.i64 keyWire, .i64 2].map SorobanLean.Wasm.Value.type =
-      ownerReadType.params := by simp [ownerReadType, SorobanLean.Wasm.Value.type]
-  rw [args, ite_eq_right (fun mismatch => mismatch size),
-    ite_eq_right (fun mismatch => mismatch types), reply]
-  cases state with
-  | mk frame callers inst live => cases inst; rfl
+  exact linked_owner_storage_word_step pool ctx nested limits
+    (getterFrame state pointer keyWire [] [.i64 2, .i64 keyWire, .i32 pointer])
+    (getterAddressCheck ++ getterStoreOwner) 10 ownerReadImport keyWire wire [.i32 pointer] objects
+    exported isImport foundImport foundType rfl rfl (Or.inr (by decide)) rfl unsigned rfl read
+
+private def afterPresenceCall : List Instr :=
+  .ite (some .i64) getterSuccessBranch [.const (.i64 0)] :: getterStoreFlag
+
+private def beforePresenceCall : List Instr :=
+  [.localTee 1, .const (.i64 2), .call 98] ++ afterPresenceCall
+
+private def presenceFrame (state : VM.State GuestLedger.State) (keyWire : Word)
+    (caller : VM.Frame) (code : List Instr) (stack : List SorobanLean.Wasm.Value := []) :
+    VM.State GuestLedger.State :=
+  { state with
+    frame := { result := some .i32, locals := #[.i64 keyWire, .i64 2], code, stack }
+    callers := caller :: state.callers }
+
+/-- Once the released getter's key helper has returned the Owner key, the
+actual internal presence function enters the true branch for an existing
+instance slot. The linked l/0 step leaves the guest memory and key table
+intact. -/
+theorem poolOwnerPresenceSelectsGetter
+    {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (getter : poolOwnerGetterChecked pool.core = true)
+    (checked : poolOwnerPresenceChecked pool.core = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (pointer : BitVec 32) (keyWire : Word)
+    (row : Storage.Entry GuestObjects.VectorEntry)
+    (key : GuestInt256.decode state.host.objects keyWire = .ok ownerKey)
+    (existsOwner : state.host.store (ctx.storage.slot .instance ownerKey) = some row)
+    (unsigned : state.host.signedAuthorization = none)
+    (localRoom : 2 ≤ limits.locals) :
+    let projected := { state with «host» := ownerReadState state.host state.host.objects }
+    let selected := { projected with frame := { projected.frame with
+      labels := ⟨.block, some .i64, [.i32 pointer], getterStoreFlag⟩ :: state.frame.labels } }
+    getterBranchAt pool.core = some getterSuccessBranch ∧
+    VM.Advances (stepAt pool.core 28 ctx nested limits)
+      (getterFrame state pointer 0 beforePresenceCall [.i64 keyWire, .i32 pointer])
+      (getterFrame selected pointer keyWire getterSuccessBranch [.i32 pointer]) := by
+  intro projected selected
+  have foundBranch := getter_of_checked pool.core getter
+  have exported : memoryExported pool.core = true :=
+    (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp getter).1).2
+  simp only [poolOwnerPresenceChecked, Bool.and_eq_true] at checked
+  obtain ⟨⟨definedType, checkedBody⟩, checkedImport⟩ := checked
+  obtain ⟨defIndex, defType⟩ := of_decide_eq_true definedType
+  obtain ⟨isImport, foundImport, impType⟩ := of_decide_eq_true checkedImport
+  have definedSig : VM.functionType pool.core 98 = .ok presenceType := by
+    cases found : VM.functionType pool.core 98 <;> simp_all [Except.toOption]
+  have importedSig : VM.functionType pool.core 25 = .ok ownerReadType := by
+    cases found : VM.functionType pool.core 25 <;> simp_all [Except.toOption]
+  have ownerPresent := instance_owner_is_present ctx state.host state.inst.memory keyWire row key existsOwner
+  let guestHost := LinkedLedger.contractFrameHost 28 pool.core ctx nested
+  let step := VM.step pool.core guestHost limits
+  let caller := (getterFrame state pointer keyWire afterPresenceCall [.i32 pointer]).frame
+  let pending := getterFrame state pointer keyWire [] [.i64 2, .i64 keyWire, .i32 pointer]
+  have movesToHelper : step (getterFrame state pointer keyWire (.call 98 :: afterPresenceCall)
+      [.i64 2, .i64 keyWire, .i32 pointer]) =
+      .next (presenceFrame state keyWire caller presenceBody) := by
+    have called := VM.call_defined_step pool.core guestHost limits pending afterPresenceCall
+      98 presenceType presenceFunction defIndex (presence_body_checked _ checkedBody) definedSig
+    dsimp only [pending, getterFrame] at called
+    have args : (List.take presenceType.params.size
+        [SorobanLean.Wasm.Value.i64 2, .i64 keyWire, .i32 pointer]).reverse.toArray =
+          #[SorobanLean.Wasm.Value.i64 keyWire, .i64 2] := rfl
+    have size : #[SorobanLean.Wasm.Value.i64 keyWire, .i64 2].size = presenceType.params.size := rfl
+    have types : #[SorobanLean.Wasm.Value.i64 keyWire, .i64 2].map SorobanLean.Wasm.Value.type =
+        presenceType.params := by simp [presenceType, SorobanLean.Wasm.Value.type]
+    rw [args, ite_eq_right (fun mismatch => mismatch size), ite_eq_right (fun mismatch => mismatch types)] at called
+    have localFit : ¬ limits.locals <
+        presenceFunction.locals.foldl (fun n (count, _) => n + count)
+          #[SorobanLean.Wasm.Value.i64 keyWire, .i64 2].size :=
+      Nat.not_lt.mpr localRoom
+    rw [ite_eq_right localFit] at called
+    exact called
+  let convertBool : List Instr := [.const (.i64 1), .numeric (.rel .i64 .eq)]
+  have testsInstanceSlot : step (presenceFrame state keyWire caller (.call 25 :: convertBool)
+      [.i64 2, .i64 keyWire]) = .next (presenceFrame projected keyWire caller convertBool [.i64 1]) := by
+    exact linked_owner_storage_word_step pool.core ctx nested limits
+      (presenceFrame state keyWire caller [] [.i64 2, .i64 keyWire]) convertBool 25
+      ownerHasImport keyWire 1 [] state.host.objects exported isImport foundImport importedSig
+      rfl rfl (Or.inr (by decide)) rfl unsigned rfl ownerPresent
+  have returnsTrue : step (presenceFrame projected keyWire caller [] [.i32 1]) =
+      .next (getterFrame projected pointer keyWire afterPresenceCall [.i32 1, .i32 pointer]) := rfl
+  exact ⟨foundBranch,
+    .next rfl (.next rfl (.next movesToHelper (.next rfl (.next rfl (.next testsInstanceSlot
+      (.next rfl (.next rfl (.next returnsTrue (.next rfl .refl)))))))))⟩
 
 private theorem getterChecksOwnerTag
     (pool : Module) (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested)
@@ -649,6 +829,11 @@ private theorem returns_after_owner_auth
 private def ownerLookupFrame (pointer : BitVec 32) (rest : List Instr) : VM.Frame :=
   { result := none, locals := #[.i32 pointer], code := ownerFlagBranch rest }
 
+private def getterOuterLabel : VM.Label := ⟨.block, none, [], [.unreachable]⟩
+
+private def ownerPresenceState (state : GuestLedger.State) : GuestLedger.State :=
+  ownerReadState state state.objects
+
 private def ownerGetterStart (state : VM.State GuestLedger.State) (pointer : BitVec 32)
     (keyWire : Word) (rest : List Instr) (caller : VM.Frame) (callers : List VM.Frame) :
     VM.State GuestLedger.State :=
@@ -660,12 +845,19 @@ private def ownerGetterStart (state : VM.State GuestLedger.State) (pointer : Bit
       code := getterSuccessBranch
       labels := [
         ⟨.block, some .i64, [.i32 pointer], getterStoreFlag⟩,
-        ⟨.block, none, [], [.unreachable]⟩] }
+        getterOuterLabel] }
     callers := ownerLookupFrame pointer rest :: caller :: callers }
+
+private def beforeOwnerPresence (state : VM.State GuestLedger.State) (pointer : BitVec 32)
+    (rest : List Instr) (caller : VM.Frame) (callers : List VM.Frame) : VM.State GuestLedger.State :=
+  let entry := ownerGetterStart state pointer 0 rest caller callers
+  { entry with frame := { entry.frame with labels := [getterOuterLabel] } }
 
 private theorem borrowOwnerReachesAuth
     {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
-    (getter : poolOwnerGetterChecked pool.core = true) (gate : poolOwnerGateChecked pool.core = true)
+    (getter : poolOwnerGetterChecked pool.core = true)
+    (presence : poolOwnerPresenceChecked pool.core = true)
+    (gate : poolOwnerGateChecked pool.core = true)
     (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
     (state : VM.State GuestLedger.State) (pointer : BitVec 32) (keyWire : Word)
     (ownerId : Auth.ContractId) (deadline : Option UInt32)
@@ -676,23 +868,34 @@ private theorem borrowOwnerReachesAuth
     (unsigned : state.host.signedAuthorization = none)
     (mem : MemoryState) (visible : state.inst.memory = some mem)
     (bounds : pointer.toNat + 16 ≤ mem.bytes.size)
+    (localRoom : 2 ≤ limits.locals)
     (caller : VM.Frame) (callers : List VM.Frame) :
     ∃ rest ready wire objects written,
       afterLookup pool.core = some (presentOwnerBranch, rest) ∧
       VM.Advances (stepAt pool.core 28 ctx nested limits)
-        (ownerGetterStart state pointer keyWire rest caller callers)
+        (getterFrame (beforeOwnerPresence state pointer rest caller callers)
+          pointer 0 beforePresenceCall [.i64 keyWire, .i32 pointer])
         (atCode ready pointer presentOwnerBranch) ∧
       ready.frame.result = none ∧ ready.callers = caller :: callers ∧
-      ready.host = ownerReadState state.host objects ∧ ready.inst.memory = some written ∧
+      ready.host = ownerReadState (ownerPresenceState state.host) objects ∧ ready.inst.memory = some written ∧
       ready.inst.globals = state.inst.globals ∧
       GuestObjects.readAddress ready.host.objects wire = .ok (.contractAddress ownerId) ∧
       Memory.loadU 64 8 written.bytes pointer 8 = .ok wire := by
   obtain ⟨rest, lookup⟩ := owner_lookup_continuation pool.core gate
-  let beginGetter := ownerGetterStart state pointer keyWire rest caller callers
+  let before := beforeOwnerPresence state pointer rest caller callers
+  let projected := { state with «host» := ownerPresenceState state.host }
+  let beginGetter := ownerGetterStart projected pointer keyWire rest caller callers
+  have present := (poolOwnerPresenceSelectsGetter pool getter presence ctx nested limits before
+    pointer keyWire ⟨⟨.contractAddress ownerId, none⟩, deadline⟩ key existsOwner unsigned localRoom).2
+  have projectedOwner : projected.host.store (ctx.storage.slot .instance ownerKey) =
+      some ⟨⟨.contractAddress ownerId, none⟩, deadline⟩ := by
+    change GuestExecutableStorage.projectStorage state.host.contractTtl state.host.store
+      (ctx.storage.slot .instance ownerKey) = _
+    exact (GuestExecutableStorage.storage_projection_ordinary _ _ _ rfl).trans existsOwner
   obtain ⟨wire, objects, written, returned, _, getRun, returnFrame, returnCallers, returnHost,
       returnMemory, returnGlobals, decoded, flag, ownerWord⟩ :=
     poolOwnerReadWritesRecord pool getter ctx nested limits beginGetter pointer keyWire ownerId
-      deadline key room existsOwner unsigned mem visible bounds [⟨.block, none, [], [.unreachable]⟩]
+      deadline key room projectedOwner unsigned mem visible bounds [getterOuterLabel]
       rfl (ownerLookupFrame pointer rest) (caller :: callers) rfl rfl
   obtain ⟨other, found, chose⟩ :=
     poolOwnerSelectsPresentBranch pool gate ctx nested limits returned pointer written returnMemory flag
@@ -713,16 +916,17 @@ private theorem borrowOwnerReachesAuth
     change returned.frame.result = none
     rw [returnFrame]
     rfl
-  exact ⟨rest, ready, wire, objects, written, lookup, getRun.trans chose, voidHelper,
+  exact ⟨rest, ready, wire, objects, written, lookup, present.trans (getRun.trans chose), voidHelper,
     returnCallers, returnHost, returnMemory, returnGlobals, decoded, ownerWord⟩
 
-/-- The checked existing-owner path runs from the Pool instance read through
-linked host authorization and resumes the released borrow continuation.
-The proof starts after the getter has built its Owner key and found the slot. -/
+/-- From the computed Owner key, the released getter checks the instance slot,
+reads the owner and reaches linked authorization. A matching direct invoker
+resumes the released borrow continuation. -/
 theorem poolBorrowOwnerResumesAuthorized
     {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
     (borrow : poolBorrowOwnerChecked pool.core = true)
     (getter : poolOwnerGetterChecked pool.core = true)
+    (presence : poolOwnerPresenceChecked pool.core = true)
     (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
     (state : VM.State GuestLedger.State) (pointer : BitVec 32) (keyWire : Word)
     (deadline : Option UInt32)
@@ -736,21 +940,23 @@ theorem poolBorrowOwnerResumesAuthorized
     (unsigned : state.host.signedAuthorization = none)
     (mem : MemoryState) (visible : state.inst.memory = some mem)
     (bounds : pointer.toNat + 16 ≤ mem.bytes.size)
+    (localRoom : 2 ≤ limits.locals)
     (borrowFrame : VM.Frame) (callers : List VM.Frame) :
     ∃ resume rest objects written final,
       borrowResumeAt pool.core = some resume ∧
       afterLookup pool.core = some (presentOwnerBranch, rest) ∧
       VM.Advances (stepAt pool.core 28 ctx nested limits)
-        (ownerGetterStart state pointer keyWire rest { borrowFrame with code := resume } callers) final ∧
+        (getterFrame (beforeOwnerPresence state pointer rest { borrowFrame with code := resume } callers)
+          pointer 0 beforePresenceCall [.i64 keyWire, .i32 pointer]) final ∧
       final.frame = { borrowFrame with code := resume } ∧ final.callers = callers ∧
-      final.host = ownerReadState state.host objects ∧ final.inst.memory = some written ∧
+      final.host = ownerReadState (ownerPresenceState state.host) objects ∧ final.inst.memory = some written ∧
       final.inst.globals = state.inst.globals.setIfInBounds 0 (.i32 (pointer + 16)) := by
   obtain ⟨⟨resume, actualResume⟩, gate, stack⟩ := borrow_resume_checked borrow
   let caller := { borrowFrame with code := resume }
   obtain ⟨rest, ready, wire, objects, written, lookup, dispatch, noResult, hasCaller,
       authHost, newMem, newGlobals, decoded, ownerWord⟩ :=
-    borrowOwnerReachesAuth pool getter gate ctx nested limits state pointer keyWire invoker.contract
-      deadline key room existsOwner unsigned mem visible bounds caller callers
+    borrowOwnerReachesAuth pool getter presence gate ctx nested limits state pointer keyWire invoker.contract
+      deadline key room existsOwner unsigned mem visible bounds localRoom caller callers
   have readyUnsigned : ready.host.signedAuthorization = none := by rw [authHost]; exact unsigned
   have readyFrames : ready.host.auth.frames = current :: invoker :: ancestors := by
     rw [authHost]
@@ -770,6 +976,7 @@ theorem poolBorrowOwnerTrapsBeforeResume
     {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
     (borrow : poolBorrowOwnerChecked pool.core = true)
     (getter : poolOwnerGetterChecked pool.core = true)
+    (presence : poolOwnerPresenceChecked pool.core = true)
     (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
     (state : VM.State GuestLedger.State) (pointer : BitVec 32) (keyWire : Word)
     (deadline : Option UInt32) (ownerId : Auth.ContractId)
@@ -785,22 +992,24 @@ theorem poolBorrowOwnerTrapsBeforeResume
     (unsigned : state.host.signedAuthorization = none)
     (mem : MemoryState) (visible : state.inst.memory = some mem)
     (bounds : pointer.toNat + 16 ≤ mem.bytes.size)
+    (localRoom : 2 ≤ limits.locals)
     (borrowFrame : VM.Frame) (callers : List VM.Frame) :
     ∃ resume rest steps objects written final,
       borrowResumeAt pool.core = some resume ∧
       afterLookup pool.core = some (presentOwnerBranch, rest) ∧
       VM.Terminates (stepAt pool.core 28 ctx nested limits)
-        (ownerGetterStart state pointer keyWire rest { borrowFrame with code := resume } callers)
+        (getterFrame (beforeOwnerPresence state pointer rest { borrowFrame with code := resume } callers)
+          pointer 0 beforePresenceCall [.i64 keyWire, .i32 pointer])
         steps (.error (GuestAuth.authTrap .invalidAction)) final ∧
       final.callers = { borrowFrame with code := resume } :: callers ∧
-      final.host = ownerReadState state.host objects ∧ final.inst.memory = some written ∧
+      final.host = ownerReadState (ownerPresenceState state.host) objects ∧ final.inst.memory = some written ∧
       final.inst.globals = state.inst.globals := by
   obtain ⟨⟨resume, actualResume⟩, gate, _⟩ := borrow_resume_checked borrow
   let caller := { borrowFrame with code := resume }
   obtain ⟨rest, ready, wire, objects, written, lookup, dispatch, _, hasCaller,
       authHost, newMem, newGlobals, decoded, ownerWord⟩ :=
-    borrowOwnerReachesAuth pool getter gate ctx nested limits state pointer keyWire ownerId
-      deadline key room existsOwner unsigned mem visible bounds caller callers
+    borrowOwnerReachesAuth pool getter presence gate ctx nested limits state pointer keyWire ownerId
+      deadline key room existsOwner unsigned mem visible bounds localRoom caller callers
   have readyUnsigned : ready.host.signedAuthorization = none := by rw [authHost]; exact unsigned
   have readyFrames : ready.host.auth.frames = current :: invoker :: ancestors := by
     rw [authHost]
@@ -815,6 +1024,7 @@ theorem poolBorrowOwnerTrapsBeforeResume
 
 end LendingBorrow.PoolOwner
 
+#audit_soroban_theorem LendingBorrow.PoolOwner.poolOwnerPresenceSelectsGetter
 #audit_soroban_theorem LendingBorrow.PoolOwner.poolOwnerReadWritesRecord
 #audit_soroban_theorem LendingBorrow.PoolOwner.poolBorrowOwnerResumesAuthorized
 #audit_soroban_theorem LendingBorrow.PoolOwner.poolBorrowOwnerTrapsBeforeResume
@@ -831,4 +1041,6 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Pool borrow owner gate differs from the checked release shape")
   unless LendingBorrow.PoolOwner.poolOwnerGetterChecked pool.core do
     throw (IO.userError "Pool owner getter differs from the checked release shape")
+  unless LendingBorrow.PoolOwner.poolOwnerPresenceChecked pool.core do
+    throw (IO.userError "Pool owner existence check differs from the checked release shape")
   IO.println "Pool borrow uses the checked owner lookup and authorization gate."
