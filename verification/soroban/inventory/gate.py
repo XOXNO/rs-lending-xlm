@@ -173,7 +173,9 @@ def pinned_checks(artifacts, workspace, lake, entries):
     checks = []
     replays = set()
     pins = " ".join(ARTIFACT_DECLARATIONS.values())
-    for proof_path, proof_name, spec_path, spec_name, replay in entries:
+    for proof_path, proof_name, spec_path, spec_name, replay, support in entries:
+        for source in support:
+            compile_module(source)
         compile_module(spec_path)
         compile_module(proof_path)
         checks.append(f"#audit_soroban_theorem {proof_name}")
@@ -240,14 +242,19 @@ def gate(artifacts, revision, workspace, lake):
             reviewed_file(test, ".rs", "tests/test-harness/tests")
         for dependency in row["inputs"]:
             reviewed_file(dependency, directory="")
+        support = [reviewed_file(source, ".lean") for source in row.get("lean_support", [])]
+        require(proof_path not in support and spec_path not in support,
+                f"{'.'.join(key)}: the proof and specification cannot be support modules")
         covered.add(key)
         declarations.update((proof_name, spec_name))
-        entries.append((proof_path, proof_name, spec_path, spec_name, replay))
+        entries.append((proof_path, proof_name, spec_path, spec_name, replay, support))
 
     if entries:
         require(workspace is not None and lake, "whole-endpoint audit requires the pinned Lean workspace")
         pinned_checks(artifacts, workspace, lake, entries)
 
+    for key in sorted(covered):
+        print(f"{'.'.join(key)}: reviewed theorem and enforcing native replay passed.", flush=True)
     missing.extend(f"{'.'.join(key)}: whole-endpoint theorem and enforcing native replay required"
                    for key in obligations.keys() - covered if key[0] in reviewed)
     for message in sorted(missing):

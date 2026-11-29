@@ -39,7 +39,10 @@ preservation of the authorization, object, classic, and event state.
 `ReservesResult.lean` checks the exact ending of the loaded export. From the
 frame holding both cash words, it proves signed i128 encoding, stack
 restoration, and the final VM return while retaining the ledger effects.
-The replay covers the public get_reserves call for the seeded fixtures. A
-whole-endpoint theorem still needs the Wasm prefix, including argument
-decoding, key construction, the successful cash read and rejection
-precedence, and the link from its frame effects to the public transaction.
+The additional checked segments cover allocation of the exact encoded market
+key from two guest-memory words, the typed read of a present market row, and
+the missing-market error from an admitted absent slot. The public replay
+covers both branches for seeded fixtures. A whole-endpoint theorem still needs
+to derive the encoded key and admission from public arguments, link the typed
+cash value to the return frame, and connect the execution to the public
+transaction.

@@ -63,3 +63,10 @@ contract's normalization, staleness, tolerance, rounding, and fail-closed
 consumption of those inputs. Signed and contract-account authorization,
 symbolic storage and TTL effects, nonempty valid prices, configuration writes,
 and metered production correspondence remain open.
+
+
+[Deployment checks](DEPLOYMENT.md) cover the separate Host creation entry.
+The [audited renewal step](OwnerRenewal.lean) ties the getter's deployed
+lifetime helper to its exact import and operands. It proves the linked
+return or trap and the associated lifetime projection. The public getter
+still needs the owner storage read and entry-to-commit composition.

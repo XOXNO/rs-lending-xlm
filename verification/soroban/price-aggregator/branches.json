@@ -11,6 +11,12 @@
         "description": "The Host deploys a new instance, the constructor stores the supplied address as owner, emits OwnershipTransferCompleted, renews the instance TTL, and returns void. Deployment-authority checks belong to the Host."
       },
       {
+        "id": "deployment_no_deployer_grant",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":54}],
+        "description": "In the decoded Protocol 28 source-account CreateContractV2 path, an account deployer requests the pinned Price Aggregator executable with one typed account or contract owner address and no authorization grants. The Host returns Auth/InvalidAction (9,6) before staging the instance, consulting the executable, or calling the constructor. This preserves the entire initial ledger and returns no committed invocation or events."
+      },
+      {
         "id": "guest_input_invalid",
         "outcome": "rejection",
         "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":54}],

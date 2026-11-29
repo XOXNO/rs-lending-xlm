@@ -1334,5 +1334,135 @@
         ]
       }
     ]
+  },
+  {
+    "id": "price-aggregator-deployment-host-segments",
+    "exports": [
+      "price_aggregator.__constructor"
+    ],
+    "property": "deployment_auth_staging_and_commit",
+    "scope": "host_theorem",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The source-account creation path rejects absent authorization before staging. With an exact grant and admitted ledger it stages the instance. Given the linked child result it commits a void return or rolls back a recoverable trap.",
+    "boundary": "The commit and child-trap cases require the resulting linked child frame. Signed and custom-account deployment remain separate.",
+    "references": [
+      {
+        "path": "verification/soroban/price-aggregator/DeploymentCreation.lean",
+        "symbols": [
+          "no_deployer_grant",
+          "source_account_stage",
+          "commits_void_constructor",
+          "recoverable_constructor_failure_rolls_back"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "price-aggregator-deployment-replays",
+    "exports": [
+      "price_aggregator.__constructor"
+    ],
+    "property": "deployment_return_owner_event_lifetimes_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing native Host and linked model agree on the derived address, stored owner, ownership event, and expiry of the exact release code and instance. Missing authorization and a U32 owner argument return the expected errors and roll back.",
+    "boundary": "Three Protocol 28 creation calls with the exact source-account fixture and its admitted footprint.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs",
+        "symbols": [
+          "price_aggregator_deployment_commits_owner_event_and_ttl"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "price-aggregator-owner-lifetime-segment",
+    "exports": [
+      "price_aggregator.get_owner"
+    ],
+    "property": "instance_and_code_renewal",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The pinned renewal helper invokes l.8 with the exact threshold and target. The linked step returns Void and projects the new lifetimes, or maps the exact lifetime failure and preserves the input frame.",
+    "boundary": "Starts at the admitted renewal import with its two operands. Owner look-up, the earlier entry prefix, and outer commit are separate.",
+    "references": [
+      {
+        "path": "verification/soroban/price-aggregator/OwnerRenewal.lean",
+        "symbols": [
+          "loaded_owner_renewal_shape",
+          "owner_ttl_import_step"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pool-reserves-missing-segment",
+    "exports": [
+      "pool.get_reserves"
+    ],
+    "property": "first_missing_market_error",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "For the admitted absent persistent state slot, the compiled existence helper, false branch, and contract error wrapper return error 30.",
+    "boundary": "Starts with the encoded market state key and admitted storage access. Public ABI and key construction remain separate.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/ReservesMissing.lean",
+        "symbols": [
+          "loaded_reserves_missing_from_state_key"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pool-market-key-vector-segment",
+    "exports": [
+      "pool.get_reserves"
+    ],
+    "property": "canonical_market_key_vector",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "From the two encoded key words, the compiled helper allocates the exact market key vector and preserves the surrounding frame effects.",
+    "boundary": "Starts with the two encoded words written to guest memory. The public key preparation remains separate.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/ReservesKeyVector.lean",
+        "symbols": [
+          "loaded_market_key_vector"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pool-market-state-read-segment",
+    "exports": [
+      "pool.get_reserves"
+    ],
+    "property": "typed_market_state_read",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The linked storage read yields the exact ordered seven-field Pool state map from the admitted present market key.",
+    "boundary": "Starts at the active helper branch with the encoded key. The result specifies guest object allocation and storage reference projection. Public key preparation and extraction of the cash words remain separate.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/ReservesRead.lean",
+        "symbols": [
+          "loaded_reserves_read_present"
+        ]
+      }
+    ]
   }
 ]

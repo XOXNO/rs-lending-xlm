@@ -1887,6 +1887,136 @@
           "v2.1.0"
         ],
         "scope": "source_theorem"
+      },
+      {
+        "boundary": "The commit and child-trap cases require the resulting linked child frame. Signed and custom-account deployment remain separate.",
+        "claim": "The source-account creation path rejects absent authorization before staging. With an exact grant and admitted ledger it stages the instance. Given the linked child result it commits a void return or rolls back a recoverable trap.",
+        "exports": [
+          "price_aggregator.__constructor"
+        ],
+        "id": "price-aggregator-deployment-host-segments",
+        "property": "deployment_auth_staging_and_commit",
+        "references": [
+          {
+            "path": "verification/soroban/price-aggregator/DeploymentCreation.lean",
+            "symbols": [
+              "no_deployer_grant",
+              "source_account_stage",
+              "commits_void_constructor",
+              "recoverable_constructor_failure_rolls_back"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "host_theorem"
+      },
+      {
+        "boundary": "Three Protocol 28 creation calls with the exact source-account fixture and its admitted footprint.",
+        "claim": "The enforcing native Host and linked model agree on the derived address, stored owner, ownership event, and expiry of the exact release code and instance. Missing authorization and a U32 owner argument return the expected errors and roll back.",
+        "exports": [
+          "price_aggregator.__constructor"
+        ],
+        "id": "price-aggregator-deployment-replays",
+        "property": "deployment_return_owner_event_lifetimes_and_rollback",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs",
+            "symbols": [
+              "price_aggregator_deployment_commits_owner_event_and_ttl"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Starts at the admitted renewal import with its two operands. Owner look-up, the earlier entry prefix, and outer commit are separate.",
+        "claim": "The pinned renewal helper invokes l.8 with the exact threshold and target. The linked step returns Void and projects the new lifetimes, or maps the exact lifetime failure and preserves the input frame.",
+        "exports": [
+          "price_aggregator.get_owner"
+        ],
+        "id": "price-aggregator-owner-lifetime-segment",
+        "property": "instance_and_code_renewal",
+        "references": [
+          {
+            "path": "verification/soroban/price-aggregator/OwnerRenewal.lean",
+            "symbols": [
+              "loaded_owner_renewal_shape",
+              "owner_ttl_import_step"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Starts with the encoded market state key and admitted storage access. Public ABI and key construction remain separate.",
+        "claim": "For the admitted absent persistent state slot, the compiled existence helper, false branch, and contract error wrapper return error 30.",
+        "exports": [
+          "pool.get_reserves"
+        ],
+        "id": "pool-reserves-missing-segment",
+        "property": "first_missing_market_error",
+        "references": [
+          {
+            "path": "verification/soroban/pool-endpoints/ReservesMissing.lean",
+            "symbols": [
+              "loaded_reserves_missing_from_state_key"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Starts with the two encoded words written to guest memory. The public key preparation remains separate.",
+        "claim": "From the two encoded key words, the compiled helper allocates the exact market key vector and preserves the surrounding frame effects.",
+        "exports": [
+          "pool.get_reserves"
+        ],
+        "id": "pool-market-key-vector-segment",
+        "property": "canonical_market_key_vector",
+        "references": [
+          {
+            "path": "verification/soroban/pool-endpoints/ReservesKeyVector.lean",
+            "symbols": [
+              "loaded_market_key_vector"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Starts at the active helper branch with the encoded key. The result specifies guest object allocation and storage reference projection. Public key preparation and extraction of the cash words remain separate.",
+        "claim": "The linked storage read yields the exact ordered seven-field Pool state map from the admitted present market key.",
+        "exports": [
+          "pool.get_reserves"
+        ],
+        "id": "pool-market-state-read-segment",
+        "property": "typed_market_state_read",
+        "references": [
+          {
+            "path": "verification/soroban/pool-endpoints/ReservesRead.lean",
+            "symbols": [
+              "loaded_reserves_read_present"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
       }
     ],
     "reference_sha256": {
@@ -1896,6 +2026,7 @@
       "tests/test-harness/tests/liquidation_linked_wasm.rs": "f7536687572f59abb038528bebcfbe1f45842aca703629a101fdefdc3e16a12b",
       "tests/test-harness/tests/pool_reserves_linked_wasm.rs": "319e2e18ad2738770a912526e1dd5e146c1bed0b44dd81597ed6557f389d83f6",
       "tests/test-harness/tests/position_nft_linked_wasm.rs": "a5ad60ae20a96291d05356fde6a406e6b4a0be06c78316058874887265f91914",
+      "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs": "5cce12c61efc3294f3e40d8ada2a670c080156a869f7c1b2cbf1879b0f665b1b",
       "tests/test-harness/tests/price_aggregator_linked_wasm.rs": "8a7459c06a524cca4cd5f9fae80e33a2496024b1f43e7f3b77763ee8d60554c6",
       "tests/test-harness/tests/repay_linked_wasm.rs": "90ef7780a402a041b9d27b78c85871913f1e6606009818c8a9cdff276ac1688e",
       "tests/test-harness/tests/strategy_linked_wasm.rs": "c19705e16db2a5caf04586e783f9880cbe00cfbe83520bea7f96aafc038b32d5",
@@ -1929,8 +2060,13 @@
       "verification/soroban/liquidation/LiquidationEntry.lean": "224a947776385e4bee6387adb5c4ca7077402e617a62f458e770dae1fd9984fa",
       "verification/soroban/pool-endpoints/MarketTtl.lean": "2dbf59062bf8d59b31b5a245d134e0f730f2b7ebe076e8b5c8f9470800d1ce0e",
       "verification/soroban/pool-endpoints/MarketTtlLinked.lean": "f1f70fdb1479bbcc567585b0fdf0c00ea579c16163c1e9daac442e7ea3207514",
+      "verification/soroban/pool-endpoints/ReservesKeyVector.lean": "4c8915f2367ab4548350fdd32d124c51a388077f13ef3379cf443311b42708ed",
+      "verification/soroban/pool-endpoints/ReservesMissing.lean": "973a060124f258b6b47062d6259039e251119802467267d3a33389e53b7fd04a",
+      "verification/soroban/pool-endpoints/ReservesRead.lean": "8241c30d91d6d9d315aadb7e219fe02aecddb22272031b812bbe86772c36187c",
       "verification/soroban/pool-endpoints/ReservesResult.lean": "07905ba00ccd146720bfee49382f07f20eebf4a09bd161179722485c387434a5",
       "verification/soroban/position-nft/TotalSupplyReturn.lean": "f339b9f5a2a9a95c424a88fca474a9542715f4f77d3713f025eb7a91628a6e03",
+      "verification/soroban/price-aggregator/DeploymentCreation.lean": "b4d37466cfd82613ece366313ba3d1d92902ae863e8bc36d6716192f1e72b67e",
+      "verification/soroban/price-aggregator/OwnerRenewal.lean": "9ec4d5a5c95e61c0bbbbb35562a8531d2217e86cee0d977980e4976ee4bede8a",
       "verification/soroban/price-aggregator/OwnerReturn.lean": "b237b244f1888a8cc0490a1cb251ee4220c8d1c2598e2f773a48acd44f70885f",
       "verification/soroban/price-aggregator/PublicEntry.lean": "3c1be0aef8c6dda3266070e3601209a332768262e2551158229288b5e2d55cfd",
       "verification/soroban/repay/ControllerRepayEntry.lean": "af644382971512125a817084d973c6fca7e326fb60d6b68e7ea536cba6003609",

@@ -6,7 +6,7 @@ the tagged Rust source and the working tree.
 
 ## Check the inventory
 
-Install Python 3, the Stellar CLI, and WABT. Fetch both Git tags. Put the
+Install Python 3.11 or later, the Stellar CLI, and WABT. Fetch both Git tags. Put the
 four pinned artifacts for `v2.1.0` in one directory and the historic
 `controller.wasm` and `pool.wasm` artifacts for `v2.0.0` in another.
 Run the checker from the lending repository.
@@ -79,7 +79,8 @@ hashes of its Rust tests. The runner receives the release Wasm directory
 as its first argument and must fail if any required fixture is skipped or
 differs from its expected result, state, authorization or events. List shared
 proof and replay inputs with their paths and SHA-256 in the evidence entry's
-`inputs` array. A reviewed branch can pass before review of its contract's
+`inputs` array. Declare additional Lean modules with their paths and SHA-256 in
+`lean_support` in import order. A reviewed branch can pass before review of its contract's
 complete inventory. The outstanding export review still blocks the release.
 
 The gate compiles the registered Lean sources from scratch in the pinned

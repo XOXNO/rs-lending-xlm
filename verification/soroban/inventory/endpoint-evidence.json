@@ -53,6 +53,52 @@
           "sha256": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad"
         }
       ]
+    },
+    {
+      "contract": "price_aggregator",
+      "export": "__constructor",
+      "branch": "deployment_no_deployer_grant",
+      "branch_sha256": "ef3c11ed08bd7dd669d861b671d350bc1e5b3eeedbe7cc29c3eb2afcc2b4fa9f",
+      "specification": {
+        "path": "verification/soroban/price-aggregator/PriceDeploymentNoGrantSpec.lean",
+        "sha256": "a218956dbcc59bbfeabdcf44b793505c583a76636f457d7c42203d9264076a07",
+        "declaration": "LendingPriceAggregator.PriceDeploymentNoGrantSpec.deployment_no_deployer_grant"
+      },
+      "proof": {
+        "path": "verification/soroban/price-aggregator/PriceDeploymentNoGrantProof.lean",
+        "sha256": "961fe2bef7ac1a1fe8d41932d751bf7774c0630fbafe15cf58ab1acc61e9f86b",
+        "declaration": "LendingPriceAggregator.PriceDeploymentNoGrantProof.deployment_no_deployer_grant"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/price-aggregator/DeploymentCreation.lean",
+          "sha256": "b4d37466cfd82613ece366313ba3d1d92902ae863e8bc36d6716192f1e72b67e"
+        }
+      ],
+      "native_replay": {
+        "path": "verification/soroban/price-aggregator/run-deployment-native.sh",
+        "sha256": "ebb66280ddc521b9fa902b0fe111c2a1eca3860d13ea79dc7b3238faf924853f",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs",
+            "sha256": "5cce12c61efc3294f3e40d8ada2a670c080156a869f7c1b2cbf1879b0f665b1b"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        }
+      ]
     }
   ]
 }

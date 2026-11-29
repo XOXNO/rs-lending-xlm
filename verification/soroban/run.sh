@@ -287,6 +287,12 @@ if [[ $scope == all ]]; then
         "$scratch/SwapDebt.lean" "${common[@]}" "$artifacts/mock_oracle.wasm" "$artifacts/strategy_replay_router.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run MarketTtl.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run ReservesResult.lean "$artifacts/pool.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        "$verification/pool-endpoints/ReservesMissing.lean" "$artifacts/pool.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        "$verification/pool-endpoints/ReservesKeyVector.lean" "$artifacts/pool.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        "$verification/pool-endpoints/ReservesRead.lean" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run "$scratch/PoolReserves.lean" "${common[@]}"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$verification/position-nft/TotalSupplyReturn.lean" "$artifacts/position_nft.wasm"
@@ -295,7 +301,10 @@ if [[ $scope == all ]]; then
         "$verification/price-aggregator/PublicEntry.lean" "$artifacts/price_aggregator.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$verification/price-aggregator/OwnerReturn.lean" "$artifacts/price_aggregator.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        "$verification/price-aggregator/OwnerRenewal.lean" "$artifacts/price_aggregator.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run "$scratch/PriceAggregator.lean" "${common[@]}"
+    "$verification/price-aggregator/run-deployment.sh" "$foundation" "$artifacts"
 fi
 
 if "$release_gate"; then
