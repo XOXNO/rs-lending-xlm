@@ -1,6 +1,6 @@
 import SorobanLean.Host.LinkedLedger
 import SorobanLean.ProofAudit
-import ReceiptSubtraction
+import SupplyActionMap
 
 namespace LendingSupply.SupplyActionReturn
 
@@ -13,7 +13,7 @@ private abbrev frame := @ReceiptSubtraction.frame
 private def store64 (offset : BitVec 32) : Instr := .memory (.store .i64 8 3 offset)
 private def load64 (offset : BitVec 32) : Instr := .memory (.load .i64 8 false 3 offset)
 
-def actionBlockEnd : List Instr := [store64 8, .const (.i64 0), .localSet 4]
+abbrev actionBlockEnd : List Instr := SupplyActionMap.actionResultWrites
 
 def serializerEnd : List Instr :=
   [.localGet 0, .localGet 4, store64 0, .localGet 2, .const (.i32 32),
@@ -363,6 +363,62 @@ theorem loaded_action_return_and_copy {bytes : ByteArray} (controller : Contract
     caller.locals rest caller.stack
   exact ⟨copied, final, returns.trans copy, rfl, rfl, rfl, rfl, readable, decoded⟩
 
+/-- Build the action map in the Controller serializer, return to the deposit
+loop and leave that exact map at base + 328 for the SupplyEntry wrapper. The
+serializer's ready frame and already assembled three field words are inputs. -/
+theorem loaded_serialize_and_copy_supply_action {bytes : ByteArray}
+    (controller : Contract.Loaded bytes protocol)
+    (mapChecked : SupplyActionMap.controllerActionMapChecked controller.core = true)
+    (siteChecked : SupplyActionMap.controllerActionMapSiteChecked controller.core = true)
+    (returnChecked : controllerSupplyActionReturnChecked controller.core = true)
+    (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (caller : VM.Frame) (ancestors : List VM.Frame)
+    (memory : MemoryState) (base scratch valuesAt : BitVec 32)
+    (receipt : BitVec 128) (asset position : RuntimeVal) (amountWire assetWire positionWire : Word)
+    (rest : List Instr) (visible : state.inst.memory = some memory)
+    (labels : state.frame.labels = [⟨.block, none, [], serializerEnd⟩])
+    (result : state.frame.result = none) (callers : state.callers = caller :: ancestors)
+    (parentCode : caller.code = copyAction ++ rest) (parentBase : caller.locals[5]? = some (.i32 base))
+    (outputLocal : state.frame.locals[0]? = some (.i32 (base + 336)))
+    (scratchLocal : state.frame.locals[2]? = some (.i32 scratch))
+    (valuesLocal : state.frame.locals[3]? = some (.i32 valuesAt))
+    (statusLocal : state.frame.locals[4]? = some (.i64 1))
+    (keys : SupplyActionMap.actionKeys memory)
+    (loaded : GuestValueMemory.readWords (some memory) valuesAt.toNat 3 = .ok [amountWire, assetWire, positionWire])
+    (amount : GuestInt256.decode state.host.objects amountWire = .ok (.int128 .signed receipt))
+    (hub : GuestInt256.decode state.host.objects assetWire = .ok asset)
+    (pos : GuestInt256.decode state.host.objects positionWire = .ok position)
+    (amountRef : SupplyActionMap.validReference state.host.objects amountWire)
+    (assetRef : SupplyActionMap.validReference state.host.objects assetWire)
+    (positionRef : SupplyActionMap.validReference state.host.objects positionWire)
+    (localRoom : 4 ≤ limits.locals) (objectRoom : state.host.objects.size < 2^31)
+    (bounds : base.toNat + 352 ≤ memory.bytes.size) (noWrap : base.toNat + 352 < 2^32) :
+    let frameHost := LinkedLedger.contractFrameHost protocol controller.core ctx runChild
+    ∃ fn code index wire objects final,
+      controller.core.functions[277 - controller.core.imports.size]? = some fn ∧
+      .block none code ∈ fn.body ∧
+      VM.Advances (VM.step controller.core frameHost limits)
+        (frame state state.frame.locals (code.drop index)) final ∧
+      final.frame = {caller with code := rest} ∧ final.callers = ancestors ∧
+      final.host = {state.host with objects} ∧
+      GuestValueMemory.readWords final.inst.memory (base + 328).toNat 1 = .ok [wire] ∧
+      GuestInt256.decode final.host.objects wire = .ok (SupplyActionMap.poolActionValue receipt asset position) := by
+  dsimp only
+  obtain ⟨fn, code, index, wire, objects, found, contains, _, mapDecoded, serialized⟩ :=
+    SupplyActionMap.loaded_action_map_at_serializer controller mapChecked siteChecked ctx runChild limits
+      state memory (base + 336) valuesAt receipt asset position amountWire assetWire positionWire
+      [] outputLocal valuesLocal visible keys loaded amount hub pos amountRef assetRef positionRef
+      localRoom objectRoom
+  let mapDone := frame {state with «host» := {state.host with objects}} state.frame.locals actionBlockEnd
+    [.i64 wire, .i32 (base + 336)]
+  obtain ⟨_, final, copied, callerFrame, remainingCallers, finalHost, _, readable, decoded⟩ :=
+    loaded_action_return_and_copy controller returnChecked ctx runChild limits mapDone caller ancestors memory
+      base scratch wire (SupplyActionMap.poolActionValue receipt asset position) rest rfl rfl labels result
+      callers parentCode parentBase outputLocal scratchLocal statusLocal visible bounds noWrap mapDecoded
+  exact ⟨fn, code, index, wire, objects, final, found, contains, serialized.trans copied,
+    callerFrame, remainingCallers, finalHost, readable, decoded⟩
+
 end LendingSupply.SupplyActionReturn
 
 #audit_soroban_theorem LendingSupply.SupplyActionReturn.loaded_action_return_and_copy
+#audit_soroban_theorem LendingSupply.SupplyActionReturn.loaded_serialize_and_copy_supply_action

@@ -371,13 +371,18 @@ theorem loaded_action_map_call {bytes : ByteArray} (controller : Contract.Loaded
     20300 valuesAt 3 entries rest tail code stack visible mapRead localRoom objectRoom
   exact ⟨wire, objects, map_wire_decodes _ _ _ _ _ _ _ objectRoom, ran⟩
 
+/-- Instructions after the map helper returns in the serializer block. -/
+def actionResultWrites : List Instr :=
+  [.memory (.store .i64 8 3 8), .const (.i64 0), .localSet 4]
+
 private def mapCallSite : List Instr :=
-  mapOperands ++ [.call 138, .memory (.store .i64 8 3 8)]
+  mapOperands ++ .call 138 :: actionResultWrites
 
 private def checkBlock : Instr → Bool
   | .block none code =>
     (List.range code.length).any fun index =>
-      ReceiptSubtraction.checksPrefix mapCallSite (code.drop index)
+      ReceiptSubtraction.checksPrefix mapCallSite (code.drop index) &&
+        decide ((code.drop index).length = mapCallSite.length)
   | _ => false
 
 def controllerActionMapSiteChecked (wasm : Module) : Bool :=
@@ -385,8 +390,8 @@ def controllerActionMapSiteChecked (wasm : Module) : Bool :=
 
 private theorem matched_site {wasm : Module}
     (site : controllerActionMapSiteChecked wasm = true) :
-    ∃ fn code index rest, wasm.functions[277 - wasm.imports.size]? = some fn ∧
-      .block none code ∈ fn.body ∧ code.drop index = mapCallSite ++ rest := by
+    ∃ fn code index, wasm.functions[277 - wasm.imports.size]? = some fn ∧
+      .block none code ∈ fn.body ∧ code.drop index = mapCallSite := by
   unfold controllerActionMapSiteChecked at site
   cases found : wasm.functions[277 - wasm.imports.size]? with
   | none => simp [found] at site
@@ -397,8 +402,13 @@ private theorem matched_site {wasm : Module}
     split at blockChecked
     · rename_i code
       obtain ⟨index, _, accepted⟩ := List.any_eq_true.mp blockChecked
-      obtain ⟨rest, shape⟩ := ReceiptSubtraction.checked_has_prefix accepted
-      exact ⟨fn, code, index, rest, rfl, within, shape⟩
+      obtain ⟨prefixOk, lengthOk⟩ := Bool.and_eq_true_iff.mp accepted
+      obtain ⟨rest, shape⟩ := ReceiptSubtraction.checked_has_prefix prefixOk
+      have length := of_decide_eq_true lengthOk
+      have empty : rest = [] := by
+        rw [shape, List.length_append] at length
+        exact List.length_eq_zero_iff.mp (by omega)
+      exact ⟨fn, code, index, rfl, within, by simpa [empty] using shape⟩
     · contradiction
 
 private theorem puts_action_map_operands
@@ -451,18 +461,18 @@ theorem loaded_action_map_at_serializer {bytes : ByteArray} (controller : Contra
     (positionRef : validReference state.host.objects positionWire)
     (localRoom : 4 ≤ limits.locals) (objectRoom : state.host.objects.size < 2^31) :
     let frameHost := LinkedLedger.contractFrameHost protocol controller.core ctx runChild
-    ∃ fn code index rest wire objects,
+    ∃ fn code index wire objects,
       controller.core.functions[277 - controller.core.imports.size]? = some fn ∧
-      .block none code ∈ fn.body ∧ code.drop index = mapCallSite ++ rest ∧
+      .block none code ∈ fn.body ∧ code.drop index = mapCallSite ∧
       GuestInt256.decode objects wire = .ok (poolActionValue receipt asset position) ∧
       VM.Advances (VM.step controller.core frameHost limits)
         (frame state state.frame.locals (code.drop index) tail)
         (frame {state with «host» := {state.host with objects}} state.frame.locals
-          (.memory (.store .i64 8 3 8) :: rest) (.i64 wire :: .i32 out :: tail)) := by
+          actionResultWrites (.i64 wire :: .i32 out :: tail)) := by
   dsimp only
   let frameHost := LinkedLedger.contractFrameHost protocol controller.core ctx runChild
-  obtain ⟨fn, code, index, rest, found, contains, shape⟩ := matched_site siteChecked
-  let continuation := .memory (.store .i64 8 3 8) :: rest
+  obtain ⟨fn, code, index, found, contains, shape⟩ := matched_site siteChecked
+  let continuation := actionResultWrites
   let atCall := frame state state.frame.locals (.call 138 :: continuation)
     (.i32 3 :: .i32 valuesAt :: .i32 3 :: .i32 20300 :: .i32 out :: tail)
   have operands := puts_action_map_operands controller.core frameHost limits state out valuesAt
@@ -471,7 +481,7 @@ theorem loaded_action_map_at_serializer {bytes : ByteArray} (controller : Contra
     loaded_action_map_call controller checked ctx runChild limits atCall memory valuesAt receipt
       asset position amountWire assetWire positionWire continuation (.i32 out :: tail) rfl rfl
       visible keys loaded amount hub pos amountRef assetRef positionRef localRoom objectRoom
-  refine ⟨fn, code, index, rest, wire, objects, found, contains, shape, decoded, ?_⟩
+  refine ⟨fn, code, index, wire, objects, found, contains, shape, decoded, ?_⟩
   rw [shape]
   exact operands.trans returned
 
