@@ -54,9 +54,11 @@ used by the public `withdraw` export. Given a caller word with the
 expected Address tag, it proves that the compiled prologue allocates the
 scratch frame and enters the account-ID decoder with the original ID word
 and the exact destination pointer. The suspended export frame retains the
-two active block labels and the original arguments. The remaining export
-path runs the decoder, validates the inputs, and serializes the entries
-before reaching the checked scratch frame.
+two active block labels and the original arguments.
+`loaded_withdraw_export_decodes_inline_account` reuses the same inline
+U64 decoder proof as Supply. It writes the success status and exact account
+ID before resuming the Withdraw frame. Object-backed IDs, later validation,
+and entry serialization are open.
 
 The Controller's `withdraw` export passes the normal-withdrawal flag to
 its batch helper. The argument builder's checked operand instructions
@@ -98,9 +100,10 @@ and preserves the current Host state and Wasm instance through the trap.
 `PoolWithdrawPayout.lean` follows the released positive payout arm into the
 same transfer helper used for repayment refunds. With the asset and receiver
 operands established, it proves the exact Pool debit, authorized nonissuer
-trustline credit, emitted transfer event, and resumed Pool frame. The proof
-starts after the Pool selects the positive payout arm and assumes the shared
-Stellar Asset transfer preconditions. The accounting calculation and outer
+trustline credit, emitted transfer event, and resumed Pool frame. The following branch returns
+to the checked market loop when the live control label matches that block.
+The proof starts after the Pool selects the positive payout arm and assumes
+the shared Stellar Asset transfer preconditions. The accounting calculation and outer
 transaction commit remain separate obligations.
 
 ## Proof boundary

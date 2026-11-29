@@ -40,6 +40,13 @@ it also checks the host's discarded diagnostic return from the token
 transfer. The Lean replay checks the exact trap and the projected ledger
 after transaction rollback.
 
+The [extracted accounting theorem](../../aeneas/lean/PoolAeneas/Proofs/ValueCeiling.lean)
+proves that successful borrow satisfies
+`ceiledDebt × RAY ≤ maxUtilization × flooredSupply`, including a configured
+100% ceiling. It uses conservative debt and supply rounding and the final
+supply guard. Its premises include a synchronized Pool cache, valid market
+accounting, asset decimals at most 18, and representable RAY scaling.
+
 The replay covers these fixture inputs. Full symbolic coverage still needs
 to connect the exported wrapper to the helper and establish the contract's
 ownership, spoke, Pool, token, risk, and rollback steps for all admitted

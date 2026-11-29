@@ -18,7 +18,8 @@ through the native Stellar Asset Contract.
 
 `PoolRepayCheck.lean` checks the Pool artifact's SHA-256, loads it under
 Protocol 28, and checks the shared owner gate and refund call site in the
-released `repay` loop. `PoolRepayRefund.lean` contains the audited VM proofs.
+released `repay` loop. `PoolRepayRefund.lean` checks that loop, and the
+[shared Pool payout proof](../shared/PoolPayout.lean) checks the helper it uses.
 
 - `poolRepayRefundOperandsFromLoop` locates the refund call in the decoded
   batch loop of `repay` (`f161`). Starting at the reached call site, it
@@ -26,9 +27,12 @@ released `repay` loop. `PoolRepayRefund.lean` contains the audited VM proofs.
   parameter `0`, and reads the low and high refund limbs from locals `18`
   and `19`. The VM reaches `f57` with the operands in Wasm stack order and
   preserves the rest of the frame and host state.
+- `poolRepayLoopPaysTrustline` connects those operand loads to the shared
+  issued-asset payout and resumes the actual repay continuation. It assumes
+  the refund site has been reached and the ledger admits the payout.
 - A refund with zero in both amount limbs returns from the refund helper
   without a token call and preserves the VM instance and host state.
-- For nonzero, nonnegative limbs, `poolRepayPositiveRefundPassesCurrentPool`
+- For nonzero, nonnegative limbs, `positivePayoutPassesCurrentPool`
   follows `f57` through its sign and zero guards and the `x/7` host import.
   The current Pool address is allocated in the object table, and the VM
   reaches the call to `f58` with the asset, that Pool address, the payer,
@@ -52,24 +56,24 @@ released `repay` loop. `PoolRepayRefund.lean` contains the audited VM proofs.
   theorem describes the host state and VM memory at the trap boundary,
   before any rollback by an enclosing invocation.
 
-`poolRepayRefundFromScratch` composes the copy loop, vector construction,
+`payoutFromScratch` composes the copy loop, vector construction,
 token dispatch, and wrapper return in one VM trace. It follows the actual
 child response. The proof starts with the sender, payer, and encoded
 amount in the source scratch slots.
 
-`PoolRepayAmount.lean` checks the released `f133` amount wrapper and reuses
-the shared `f87` signed i128 encoder. `poolRepayAmountCall` proves that the
+[`PoolPayoutAmount.lean`](../shared/PoolPayoutAmount.lean) checks the released `f133` amount wrapper and reuses
+the shared `f87` signed i128 encoder. `amountCall` proves that the
 wrapper passes the original low and high limbs to the encoder, returns the
 encoded signed value to its caller, and restores the stack global. The
 proof covers inline and object encodings, with two scratch writes and the
-corresponding object-table effect. `poolRepayAmountStatusOneTraps` proves
+corresponding object-table effect. `amountStatusOneTraps` proves
 that the wrapper traps when its status read returns one. The successful
-encoder path writes zero. `poolRepayWritesRefundSources` follows the `f58`
+encoder path writes zero. `writesPayoutSources` follows the `f58`
 call into the helper, the stack allocation, the `f133` call, and the stores
 of amount, payer, and Pool sender into its scratch slots. It reaches the
 following instruction in the released helper with the caller frame intact.
 
-`poolRepayRefundFromCall` runs that same trace into the outer scratch loop,
+`payoutFromCall` runs that same trace into the outer scratch loop,
 which initializes three Void words and preserves the source words. It
 continues through the inner copy, argument-vector construction, and linked
 token call. On an accepted Void return, `f58` restores the original stack
@@ -77,7 +81,7 @@ global and returns control to its caller with the original remaining
 operands. On child rejection or a wrong return tag, the trace ends at the
 corresponding VM trap.
 
-`poolRepayPositiveRefundFromCall` connects the actual `f57` call through the
+`positivePayoutFromCall` connects the actual `f57` call through the
 positive-amount guards, current Pool address lookup, and the full `f58`
 trace. A successful call restores the stack global and returns to the
 caller of `f57`. The trap cases preserve the child response at the VM trap
@@ -85,7 +89,7 @@ boundary. The token call starts with the caller's ledger and authorization
 state. Its object table also contains the Pool address, the amount object
 when one is needed, and the refund argument vector.
 
-`poolRepayPositiveRefundPaysTrustline` connects that token input to the
+`positivePayoutPaysTrustline` connects that token input to the
 linked native SAC model. The proof covers a direct Pool invoker, an issued
 asset, a nonissuer trustline, and execution without a signed-credential
 authorization context. The footprint, available balance, trustline limits,

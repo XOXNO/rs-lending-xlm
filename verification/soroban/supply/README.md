@@ -47,7 +47,10 @@ the call. They also check that no events commit. The cases cover a malformed
 caller tag, an empty batch,
 zero and negative payments, a missing NFT, missing SAC authorization, a third
 party adding a leg, exceeding the spoke supply cap, an asset missing from the
-spoke, overflow, a late missing trustline, and a stale price.
+spoke, overflow, a late missing trustline, and a stale price. The native
+cap case observes the Pool's discarded market update before checking that
+all ledger entries and TTLs roll back. The missing-listing case checks that
+no Pool update occurred.
 
 ## Symbolic proofs
 
@@ -96,11 +99,13 @@ spoke, overflow, a late missing trustline, and a stale price.
 - [`SupplyExport.lean`](SupplyExport.lean) starts at the public Controller
   `supply` export on an instantiated Wasm module. The proof checks the caller's
   wire tag and passes the original account ID word and scratch pointer to its
-  decoder. Once the linked invocation passes preparation, resolution, linking,
-  instantiation, and ABI checks, a malformed caller tag yields
+  decoder. For an inline U64 word, it proves the exact decoded ID and success
+  status written to scratch, then returns to the original Supply frame. Once
+  the linked invocation passes preparation, resolution, linking, instantiation,
+  and ABI checks, a malformed caller tag yields
   `WasmVm::InvalidAction` with the entire input ledger preserved. The proof
-  requires at least 13 modeled Wasm steps. Account ID validation and
-  authorization remain open.
+  requires at least 13 modeled Wasm steps. Object-backed account IDs and
+  the following authorization checks remain open.
 - [`SupplyLoopExit.lean`](SupplyLoopExit.lean) proves that the Controller's
   exhausted-iterator branch leaves the deposit loop and copies the exact
   accumulated vector from local 12 to the dispatch operand in local 3.

@@ -1,7 +1,7 @@
 import ReceiptEncoding
 import SorobanLean.ProofAudit
 
-namespace LendingRepay.Amount
+namespace LendingVerification.PoolPayout.Amount
 
 open SorobanLean.Host
 open SorobanLean.Wasm hiding Value
@@ -73,18 +73,18 @@ private def stackGlobalShape (global : Global) : Bool :=
   global.mutable && (global.init.type == .i32)
 
 /-- Bind Pool f133, its scratch stack global, and the shared f87 encoder. -/
-def poolRepayAmountChecked (wasm : Module) : Bool :=
+def amountChecked (wasm : Module) : Bool :=
   decide (wasm.imports.size ≤ 133 ∧ (VM.functionType wasm 133).toOption = some wrapperType) &&
   (wasm.functions[133 - wasm.imports.size]?).any (fun fn =>
     fn.locals == #[(1, .i32)] && checkedBody fn.body) &&
   (wasm.globals[0]?).any stackGlobalShape &&
   ReceiptEncoding.poolSignedI128EncoderChecked wasm
 
-private theorem checked_wrapper {wasm : Module} (checked : poolRepayAmountChecked wasm = true) :
+private theorem checked_wrapper {wasm : Module} (checked : amountChecked wasm = true) :
     ∃ fn, wasm.imports.size ≤ 133 ∧ wasm.functions[133 - wasm.imports.size]? = some fn ∧
       VM.functionType wasm 133 = .ok wrapperType ∧ fn.locals = #[(1, .i32)] ∧
       fn.body = wrapperCode := by
-  simp only [poolRepayAmountChecked, Bool.and_eq_true] at checked
+  simp only [amountChecked, Bool.and_eq_true] at checked
   obtain ⟨⟨⟨abi, function⟩, _⟩, _⟩ := checked
   obtain ⟨isDefined, accepted⟩ := of_decide_eq_true abi
   have signature : VM.functionType wasm 133 = .ok wrapperType := by
@@ -96,7 +96,7 @@ private theorem checked_wrapper {wasm : Module} (checked : poolRepayAmountChecke
       simpa [found, Bool.and_eq_true] using function
     exact ⟨fn, isDefined, rfl, signature, beq_iff_eq.mp locals, body_of_checked body⟩
 
-private theorem checked_global {wasm : Module} (checked : poolRepayAmountChecked wasm = true) :
+private theorem checked_global {wasm : Module} (checked : amountChecked wasm = true) :
     ∃ global, wasm.globals[0]? = some global ∧ global.mutable = true ∧ global.init.type = .i32 := by
   have accepted := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checked).1).2
   cases found : wasm.globals[0]? with
@@ -114,7 +114,7 @@ def setStackPointer (state : VM.State σ) (pointer : BitVec 32) : VM.State σ :=
   { state with inst := { state.inst with globals := state.inst.globals.setIfInBounds 0 (.i32 pointer) } }
 
 private theorem setsStackPointer (wasm : Module) (guestHost : VM.Host σ)
-    (checked : poolRepayAmountChecked wasm = true) (limits : VM.LimitsConfig)
+    (checked : amountChecked wasm = true) (limits : VM.LimitsConfig)
     (state : VM.State σ) (rest : List Instr) (pointer : BitVec 32)
     (stack : List SorobanLean.Wasm.Value) :
     VM.step wasm guestHost limits
@@ -140,7 +140,7 @@ theorem reestablishStackPointer (state : VM.State σ) (old scratch : BitVec 32)
 
 /-- Execute a stack release with the scratch address loaded from a checked local. -/
 theorem releasesScratch (wasm : Module) (guestHost : VM.Host σ)
-    (checked : poolRepayAmountChecked wasm = true) (limits : VM.LimitsConfig)
+    (checked : amountChecked wasm = true) (limits : VM.LimitsConfig)
     (state : VM.State σ) (scratch size : BitVec 32) (localIndex : Nat)
     (rest : List Instr) (stack : List SorobanLean.Wasm.Value)
     (scratchLocal : state.frame.locals[localIndex]? = some (.i32 scratch)) :
@@ -158,7 +158,7 @@ theorem releasesScratch (wasm : Module) (guestHost : VM.Host σ)
   exact .next loaded (.next rfl (.next rfl (.next restored .refl)))
 
 private theorem allocatesScratch (wasm : Module) (guestHost : VM.Host σ)
-    (checked : poolRepayAmountChecked wasm = true) (limits : VM.LimitsConfig)
+    (checked : amountChecked wasm = true) (limits : VM.LimitsConfig)
     (state : VM.State σ) (old size : BitVec 32) (localIndex : Nat) (rest : List Instr)
     (previous : BitVec 32)
     (pointer : state.inst.globals[0]? = some (.i32 old))
@@ -188,7 +188,7 @@ private theorem allocatesScratch (wasm : Module) (guestHost : VM.Host σ)
   exact .next first (.next rfl (.next rfl (.next tee (.next set .refl))))
 
 private theorem preparesEncoderCall (wasm : Module) (guestHost : VM.Host σ)
-    (checked : poolRepayAmountChecked wasm = true) (limits : VM.LimitsConfig)
+    (checked : amountChecked wasm = true) (limits : VM.LimitsConfig)
     (state : VM.State σ) (old : BitVec 32) (lo hi : Word)
     (pointer : state.inst.globals[0]? = some (.i32 old)) :
     let scratch := old - 16
@@ -235,8 +235,8 @@ private theorem readsStatus (wasm : Module) (guestHost : VM.Host σ) (limits : V
 
 /-- If the actual f133 continuation reads status one, the checked guard traps
 before the result word is read. The successful f87 path writes status zero. -/
-theorem poolRepayAmountStatusOneTraps (wasm : Module) (guestHost : VM.Host σ)
-    (checked : poolRepayAmountChecked wasm = true) (limits : VM.LimitsConfig)
+theorem amountStatusOneTraps (wasm : Module) (guestHost : VM.Host σ)
+    (checked : amountChecked wasm = true) (limits : VM.LimitsConfig)
     (state : VM.State σ) (memory : MemoryState) (lo hi : Word) (scratch : BitVec 32)
     (visible : state.inst.memory = some memory)
     (statusOne : Memory.loadU 64 8 memory.bytes scratch 0 = .ok 1) :
@@ -256,7 +256,7 @@ theorem poolRepayAmountStatusOneTraps (wasm : Module) (guestHost : VM.Host σ)
   exact ⟨count, trap, trace⟩
 
 private theorem finishesAmount (wasm : Module) (guestHost : VM.Host σ)
-    (checked : poolRepayAmountChecked wasm = true) (limits : VM.LimitsConfig)
+    (checked : amountChecked wasm = true) (limits : VM.LimitsConfig)
     (state : VM.State σ) (memory : MemoryState) (lo hi wire : Word) (old : BitVec 32)
     (visible : state.inst.memory = some memory)
     (statusZero : Memory.loadU 64 8 memory.bytes (old - 16) 0 = .ok 0)
@@ -287,8 +287,8 @@ private theorem finishesAmount (wasm : Module) (guestHost : VM.Host σ)
 f87. It returns the signed i128 Val to the original caller and restores the
 stack global, retaining exactly the encoder's two scratch writes and object
 effect. This theorem covers both the inline and allocating Val forms. -/
-theorem poolRepayAmountCall {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
-    (checked : poolRepayAmountChecked pool.core = true)
+theorem amountCall {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (checked : amountChecked pool.core = true)
     (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested) (limits : VM.LimitsConfig)
     (state : VM.State GuestLedger.State) (memory : MemoryState) (old : BitVec 32)
     (lo hi : Word) (tail : List SorobanLean.Wasm.Value) (rest : List Instr)
@@ -361,65 +361,65 @@ theorem poolRepayAmountCall {bytes : ByteArray} (pool : Contract.Loaded bytes 28
   exact ⟨wire, objects, written, decoded, allocated,
     actual ▸ .next enter (prepared.trans (encoded.trans (finished.trans (.next leave .refl)))), stores⟩
 
-private def refundSourceType : FuncType := ⟨#[.i64, .i64, .i64, .i64, .i64], none⟩
+private def payoutSourceType : FuncType := ⟨#[.i64, .i64, .i64, .i64, .i64], none⟩
 
 private def storeWord (offset : BitVec 32) : Instr := .memory (.store .i64 8 3 offset)
 
-private def prepareRefundAmount : List Instr := [.localGet 6, .localGet 3, .localGet 4]
+private def preparePayoutAmount : List Instr := [.localGet 6, .localGet 3, .localGet 4]
 
-private def storeRefundAddress (index : Nat) (offset : BitVec 32) : List Instr :=
+private def storePayoutAddress (index : Nat) (offset : BitVec 32) : List Instr :=
   [.localGet 6, .localGet index, storeWord offset]
 
-private def refundSources : List Instr :=
-  storeWord 16 :: (storeRefundAddress 2 8 ++ storeRefundAddress 1 0)
+private def payoutSources : List Instr :=
+  storeWord 16 :: (storePayoutAddress 2 8 ++ storePayoutAddress 1 0)
 
 /-- The f58 instructions through the final source-word store. -/
-def refundSourceCode : List Instr :=
-  allocateScratch 48 6 ++ prepareRefundAmount ++ .call 133 :: refundSources
+def payoutSourceCode : List Instr :=
+  allocateScratch 48 6 ++ preparePayoutAmount ++ .call 133 :: payoutSources
 
 /-- Check the Pool f58 type, locals, and straight-line prefix before the vector copy. -/
-def poolRepaySourcesChecked (wasm : Module) : Bool :=
-  decide (wasm.imports.size ≤ 58 ∧ (VM.functionType wasm 58).toOption = some refundSourceType) &&
+def sourcesChecked (wasm : Module) : Bool :=
+  decide (wasm.imports.size ≤ 58 ∧ (VM.functionType wasm 58).toOption = some payoutSourceType) &&
   (wasm.functions[58 - wasm.imports.size]?).any (fun fn =>
-    fn.locals == #[(2, .i32)] && checksPrefix refundSourceCode fn.body)
+    fn.locals == #[(2, .i32)] && checksPrefix payoutSourceCode fn.body)
 
-private theorem checked_sources {wasm : Module} (checked : poolRepaySourcesChecked wasm = true) :
+private theorem checked_sources {wasm : Module} (checked : sourcesChecked wasm = true) :
     ∃ fn rest, wasm.imports.size ≤ 58 ∧ wasm.functions[58 - wasm.imports.size]? = some fn ∧
-      VM.functionType wasm 58 = .ok refundSourceType ∧ fn.locals = #[(2, .i32)] ∧
-      fn.body = refundSourceCode ++ rest := by
+      VM.functionType wasm 58 = .ok payoutSourceType ∧ fn.locals = #[(2, .i32)] ∧
+      fn.body = payoutSourceCode ++ rest := by
   obtain ⟨abi, function⟩ := Bool.and_eq_true_iff.mp checked
   obtain ⟨isDefined, accepted⟩ := of_decide_eq_true abi
-  have signature : VM.functionType wasm 58 = .ok refundSourceType := by
+  have signature : VM.functionType wasm 58 = .ok payoutSourceType := by
     cases type : VM.functionType wasm 58 <;> simp_all [Except.toOption]
   cases found : wasm.functions[58 - wasm.imports.size]? with
   | none => simp [found] at function
   | some fn =>
     have ⟨locals, body⟩ : (fn.locals == #[(2, .i32)]) = true ∧
-        checksPrefix refundSourceCode fn.body = true := by
+        checksPrefix payoutSourceCode fn.body = true := by
       simpa [found, Bool.and_eq_true] using function
     obtain ⟨rest, code⟩ := ReceiptSubtraction.checked_has_prefix body
     exact ⟨fn, rest, isDefined, rfl, signature, beq_iff_eq.mp locals, code⟩
 
-/-- The five arguments forwarded by Pool f57 to the positive-refund helper. -/
-structure RefundSourceArgs where
+/-- The five arguments forwarded by Pool f57 to the positive-payout helper. -/
+structure PayoutSourceArgs where
   asset : Word
   sender : Word
-  payer : Word
+  receiver : Word
   low : Word
   high : Word
 
 /-- The f58 parameter locals and its two scratch locals. -/
-def RefundSourceArgs.locals (args : RefundSourceArgs) (base : BitVec 32) :
+def PayoutSourceArgs.locals (args : PayoutSourceArgs) (base : BitVec 32) :
     Array SorobanLean.Wasm.Value :=
-  #[.i64 args.asset, .i64 args.sender, .i64 args.payer, .i64 args.low, .i64 args.high, .i32 0, .i32 base]
+  #[.i64 args.asset, .i64 args.sender, .i64 args.receiver, .i64 args.low, .i64 args.high, .i32 0, .i32 base]
 
 /-- The f58 operands in Wasm stack order. -/
-def RefundSourceArgs.operands (args : RefundSourceArgs) (tail : List SorobanLean.Wasm.Value) :
+def PayoutSourceArgs.operands (args : PayoutSourceArgs) (tail : List SorobanLean.Wasm.Value) :
     List SorobanLean.Wasm.Value :=
-  .i64 args.high :: .i64 args.low :: .i64 args.payer :: .i64 args.sender :: .i64 args.asset :: tail
+  .i64 args.high :: .i64 args.low :: .i64 args.receiver :: .i64 args.sender :: .i64 args.asset :: tail
 
 /-- The live f58 frame after populating its source slots. -/
-def RefundSourceArgs.afterStores (args : RefundSourceArgs) (state : VM.State GuestLedger.State)
+def PayoutSourceArgs.afterStores (args : PayoutSourceArgs) (state : VM.State GuestLedger.State)
     (base : BitVec 32) (rest : List Instr) (tail : List SorobanLean.Wasm.Value)
     (continuation : List Instr) (objects : GuestObjects.Table) (memory : MemoryState) : VM.State GuestLedger.State :=
   let allocated := setStackPointer state base
@@ -436,16 +436,16 @@ private theorem storeExists (memory : MemoryState) (base : BitVec 32) (offset : 
   refine ⟨Memory.writeBytes memory.bytes (base.toNat + offset) (Memory.disassembleLE word.toNat 8), ?_⟩
   simp [Memory.store, Memory.effectiveAddress, index, bounds]
 
-private theorem storesRefundSources (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
-    (state : VM.State σ) (args : RefundSourceArgs) (base : BitVec 32) (wire : Word)
+private theorem storesPayoutSources (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (args : PayoutSourceArgs) (base : BitVec 32) (wire : Word)
     (memory : MemoryState) (rest : List Instr) (visible : state.inst.memory = some memory)
     (bounds : base.toNat + 24 ≤ memory.bytes.size) :
     ∃ amountBytes payerBytes finalBytes,
       Memory.store memory.bytes base 16 8 wire = .ok amountBytes ∧
-      Memory.store amountBytes base 8 8 args.payer = .ok payerBytes ∧
+      Memory.store amountBytes base 8 8 args.receiver = .ok payerBytes ∧
       Memory.store payerBytes base 0 8 args.sender = .ok finalBytes ∧
       VM.Advances (VM.step wasm guestHost limits)
-        (frame state (args.locals base) (refundSources ++ rest) [.i64 wire, .i32 base])
+        (frame state (args.locals base) (payoutSources ++ rest) [.i64 wire, .i32 base])
         (frame {state with inst := {state.inst with memory := some {memory with bytes := finalBytes}}}
           (args.locals base) rest) := by
   let step := VM.step wasm guestHost limits
@@ -453,7 +453,7 @@ private theorem storesRefundSources (wasm : Module) (guestHost : VM.Host σ) (li
   let amountMemory := {memory with bytes := amountBytes}
   have amountSize : amountBytes.size = memory.bytes.size := (Memory.store_spec amountWritten).1
   obtain ⟨payerBytes, payerWritten⟩ :=
-    storeExists amountMemory base 8 args.payer (by decide) (by change _ ≤ amountBytes.size; omega)
+    storeExists amountMemory base 8 args.receiver (by decide) (by change _ ≤ amountBytes.size; omega)
   let payerMemory := {memory with bytes := payerBytes}
   have payerSize : payerBytes.size = memory.bytes.size := (Memory.store_spec payerWritten).1.trans amountSize
   obtain ⟨finalBytes, senderWritten⟩ :=
@@ -461,10 +461,10 @@ private theorem storesRefundSources (wasm : Module) (guestHost : VM.Host σ) (li
   let afterWord (bytes : Memory.LinearMemory) :=
     {state with inst := {state.inst with memory := some {memory with bytes}}}
   let locals := args.locals base
-  let payerCode := storeRefundAddress 2 8 ++ storeRefundAddress 1 0 ++ rest
-  let senderCode := storeRefundAddress 1 0 ++ rest
+  let payerCode := storePayoutAddress 2 8 ++ storePayoutAddress 1 0 ++ rest
+  let senderCode := storePayoutAddress 1 0 ++ rest
   let atAmount := frame state locals (storeWord 16 :: payerCode) [.i64 wire, .i32 base]
-  let atPayer := frame (afterWord amountBytes) locals (storeWord 8 :: senderCode) [.i64 args.payer, .i32 base]
+  let atPayer := frame (afterWord amountBytes) locals (storeWord 8 :: senderCode) [.i64 args.receiver, .i32 base]
   let atSender := frame (afterWord payerBytes) locals (storeWord 0 :: rest) [.i64 args.sender, .i32 base]
   have amountStore : step atAmount = .next (frame (afterWord amountBytes) locals payerCode) :=
     ReceiptSubtraction.step_store_i64 wasm guestHost limits
@@ -473,7 +473,7 @@ private theorem storesRefundSources (wasm : Module) (guestHost : VM.Host σ) (li
     .next rfl (.next rfl .refl)
   have payerStore : step atPayer = .next (frame (afterWord payerBytes) locals senderCode) :=
     ReceiptSubtraction.step_store_i64 wasm guestHost limits
-      (frame (afterWord amountBytes) locals []) amountMemory base 8 args.payer payerBytes
+      (frame (afterWord amountBytes) locals []) amountMemory base 8 args.receiver payerBytes
       senderCode rfl payerWritten
   have senderReady : VM.Advances step (frame (afterWord payerBytes) locals senderCode) atSender :=
     .next rfl (.next rfl .refl)
@@ -487,11 +487,11 @@ set_option maxHeartbeats 1200000 in
 /-- Starting at the actual f58 call, execute its scratch allocation, the
 f133 amount wrapper, and the three source writes. The trace resumes inside
 f58 at its next instruction with the caller frame below it. -/
-theorem poolRepayWritesRefundSources {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
-    (amountChecked : poolRepayAmountChecked pool.core = true)
-    (sourcesChecked : poolRepaySourcesChecked pool.core = true)
+theorem writesPayoutSources {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (amountChecked : amountChecked pool.core = true)
+    (sourcesChecked : sourcesChecked pool.core = true)
     (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested) (limits : VM.LimitsConfig)
-    (state : VM.State GuestLedger.State) (args : RefundSourceArgs) (memory : MemoryState)
+    (state : VM.State GuestLedger.State) (args : PayoutSourceArgs) (memory : MemoryState)
     (old : BitVec 32) (tail : List SorobanLean.Wasm.Value) (rest : List Instr)
     (code : state.frame.code = .call 58 :: rest) (stack : state.frame.stack = args.operands tail)
     (pointer : state.inst.globals[0]? = some (.i32 old)) (visible : state.inst.memory = some memory)
@@ -503,14 +503,14 @@ theorem poolRepayWritesRefundSources {bytes : ByteArray} (pool : Contract.Loaded
     let base := old - 48
     ∃ fn continuation wire objects headerBytes encodedBytes amountBytes payerBytes finalBytes,
       pool.core.imports.size ≤ 58 ∧ pool.core.functions[58 - pool.core.imports.size]? = some fn ∧
-      fn.body = refundSourceCode ++ continuation ∧
+      fn.body = payoutSourceCode ++ continuation ∧
       GuestInt256.decode objects wire = .ok (.int128 .signed (args.high ++ args.low)) ∧
       (objects = if ReceiptEncoding.needsObject args.high args.low = 0#32 then state.host.objects
         else state.host.objects.push (.int128 .signed (args.high ++ args.low))) ∧
       Memory.store memory.bytes (base - 16) 0 8 (0#64) = .ok headerBytes ∧
       Memory.store headerBytes (base - 16) 8 8 wire = .ok encodedBytes ∧
       Memory.store encodedBytes base 16 8 wire = .ok amountBytes ∧
-      Memory.store amountBytes base 8 8 args.payer = .ok payerBytes ∧
+      Memory.store amountBytes base 8 8 args.receiver = .ok payerBytes ∧
       Memory.store payerBytes base 0 8 args.sender = .ok finalBytes ∧
       VM.Advances step state
         (args.afterStores state base rest tail continuation objects {memory with bytes := finalBytes}) := by
@@ -526,14 +526,14 @@ theorem poolRepayWritesRefundSources {bytes : ByteArray} (pool : Contract.Loaded
     frame := {result := none, locals := args.locals 0, code := fn.body}
     callers := caller :: state.callers }
   have enters : step before = .next entered := by
-    have call := VM.call_defined_step wasm guestHost limits before rest 58 refundSourceType fn defined found signature
+    have call := VM.call_defined_step wasm guestHost limits before rest 58 payoutSourceType fn defined found signature
     have room : ¬ 7 > limits.locals := Nat.not_lt.mpr localsRoom
-    simpa [step, before, entered, caller, refundSourceType, ReceiptSubtraction.frame,
-      RefundSourceArgs.locals, RefundSourceArgs.operands, locals, SorobanLean.Wasm.Value.type,
+    simpa [step, before, entered, caller, payoutSourceType, ReceiptSubtraction.frame,
+      PayoutSourceArgs.locals, PayoutSourceArgs.operands, locals, SorobanLean.Wasm.Value.type,
       ValType.zero, room, Array.replicate_succ] using call
-  let afterCall := refundSources ++ continuation
+  let afterCall := payoutSources ++ continuation
   let callCode := .call 133 :: afterCall
-  let allocRest := prepareRefundAmount ++ callCode
+  let allocRest := preparePayoutAmount ++ callCode
   let allocated := frame (setStackPointer entered base) (args.locals base) allocRest
   have allocatedScratch : VM.Advances step entered allocated := by
     have allocation := allocatesScratch wasm guestHost amountChecked limits entered old 48 6 allocRest 0 pointer rfl
@@ -549,7 +549,7 @@ theorem poolRepayWritesRefundSources {bytes : ByteArray} (pool : Contract.Loaded
   have basePointer : atAmount.inst.globals[0]? = some (.i32 base) :=
     Array.getElem?_setIfInBounds_self_of_lt (Array.getElem?_eq_some_iff.mp pointer).1
   obtain ⟨wire, objects, bytes, decoded, objectEffect, amountDone, ⟨middle, firstStore, stored⟩⟩ :=
-    poolRepayAmountCall pool amountChecked ctx runChild limits atAmount memory base args.low args.high
+    amountCall pool amountChecked ctx runChild limits atAmount memory base args.low args.high
       [.i32 base] afterCall rfl rfl basePointer visible amountBounds (by omega) objectRoom
   let encoded : MemoryState := {memory with bytes}
   let afterAmount : VM.State GuestLedger.State := {allocated with
@@ -558,15 +558,15 @@ theorem poolRepayWritesRefundSources {bytes : ByteArray} (pool : Contract.Loaded
   have midSize : middle.size = memory.bytes.size := (Memory.store_spec firstStore).1
   have finalSize : bytes.size = memory.bytes.size := (Memory.store_spec stored).1.trans midSize
   obtain ⟨amountBytes, payerBytes, finalBytes, amountWritten, payerWritten, senderWritten, writes⟩ :=
-    storesRefundSources wasm guestHost limits afterAmount args base wire encoded
+    storesPayoutSources wasm guestHost limits afterAmount args base wire encoded
     continuation rfl (by change base.toNat + 24 ≤ bytes.size; rw [finalSize]; exact sourceBounds)
   have actual : before = state := by simp only [before, ReceiptSubtraction.frame, ← code, ← stack]
   exact ⟨fn, continuation, wire, objects, middle, bytes, amountBytes, payerBytes, finalBytes,
     defined, found, body, decoded, objectEffect, firstStore, stored, amountWritten, payerWritten, senderWritten,
     actual ▸ .next enters (allocatedScratch.trans (prepared.trans (amountDone.trans writes)))⟩
 
-end LendingRepay.Amount
+end LendingVerification.PoolPayout.Amount
 
-#audit_soroban_theorem LendingRepay.Amount.poolRepayAmountStatusOneTraps
-#audit_soroban_theorem LendingRepay.Amount.poolRepayAmountCall
-#audit_soroban_theorem LendingRepay.Amount.poolRepayWritesRefundSources
+#audit_soroban_theorem LendingVerification.PoolPayout.Amount.amountStatusOneTraps
+#audit_soroban_theorem LendingVerification.PoolPayout.Amount.amountCall
+#audit_soroban_theorem LendingVerification.PoolPayout.Amount.writesPayoutSources

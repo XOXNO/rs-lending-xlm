@@ -212,7 +212,7 @@
     "property": "assertions_and_authorization",
     "scope": "fixture_replay",
     "release_scope": ["v2.1.0"],
-    "claim": "Rejection scenarios include a malformed caller tag, a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events.",
+    "claim": "Rejection scenarios include a malformed caller tag, a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events. The cap fixture observes the discarded Pool market update before rollback.",
     "boundary": "The configured source-account invocation trees and ledger states for the named Protocol 28 fixtures.",
     "references": [
       {
@@ -279,6 +279,25 @@
       {
         "path": "verification/soroban/withdraw/PoolRequest.lean",
         "symbols": ["loaded_withdraw_export_enters_account_decoder"]
+      }
+    ]
+  },
+  {
+    "id": "controller-inline-account",
+    "exports": ["controller.supply", "controller.withdraw"],
+    "property": "abi_entry",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released Supply and Withdraw entries use the same decoder for inline account IDs. It stores the exact u64 and success status, then resumes each original export frame with unchanged Host state.",
+    "boundary": "The caller has the Address tag and the account ID uses the inline U64 representation. Scratch memory is writable. Object-backed IDs, later checks, and accounting remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyExport.lean",
+        "symbols": ["inline_account_decoder_returns", "loaded_supply_decodes_inline_account"]
+      },
+      {
+        "path": "verification/soroban/withdraw/PoolRequest.lean",
+        "symbols": ["loaded_withdraw_export_decodes_inline_account"]
       }
     ]
   },
@@ -437,6 +456,21 @@
     ]
   },
   {
+    "id": "pool-borrow-utilization-bound",
+    "exports": ["pool.borrow"],
+    "property": "utilization",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "After successful extracted Pool borrow accounting, the ceiling-rounded asset debt times RAY is at most the configured utilization ceiling times floor-rounded asset supply.",
+    "boundary": "The extracted function uses a synced cache satisfying the Pool invariant, asset decimals at most 18, a representable positive borrow amount at RAY scale, and a configured ceiling in [0,RAY]. The compiled borrow path remains open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/ValueCeiling.lean",
+        "symbols": ["borrow_accounting_utilization_bound"]
+      }
+    ]
+  },
+  {
     "id": "pool-borrow-owner-authorization",
     "exports": ["pool.borrow"],
     "property": "authorization",
@@ -491,12 +525,31 @@
     "property": "token_execution",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The positive Pool payout arm reads the asset and passes the ordered operands to the shared transfer helper. A resolved Stellar Asset payout to an authorized nonissuer trustline yields the exact debit, credit, event, and Pool continuation.",
+    "claim": "The positive Pool payout arm reads the asset and passes the ordered operands to the shared transfer helper. A resolved Stellar Asset payout to an authorized nonissuer trustline yields the exact debit, credit, event, and Pool continuation. The subsequent branch reaches the checked market loop when the live label matches the decoded block.",
     "boundary": "Execution starts in the reached positive payout arm with prepared operands and the issued-asset transfer preconditions. Withdrawal amount calculation, the zero payout branch, and the enclosing commit remain open.",
     "references": [
       {
         "path": "verification/soroban/withdraw/PoolWithdrawPayout.lean",
-        "symbols": ["poolWithdrawPayoutOperands", "poolWithdrawPositivePayoutPaysTrustline"]
+        "symbols": ["poolWithdrawPayoutOperands", "poolWithdrawPositivePayoutPaysTrustline", "poolWithdrawPayoutBranchResumesMarketLoop", "poolWithdrawPayoutContinuesAfterCall"]
+      }
+    ]
+  },
+  {
+    "id": "pool-repay-refund-operands",
+    "exports": ["pool.repay"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "In the checked repay loop, the Wasm loads the asset from the market record places the payer and exact low and high refund words onto the operand stack in call order, and resumes the checked continuation after the linked SAC payout.",
+    "boundary": "The trace starts at the reached refund sequence with prepared locals and a readable market record. It requires the shared positive issued-asset payout conditions. Identifying the branch from public entry and proving the refund calculation remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/repay/PoolRepayRefund.lean",
+        "symbols": ["poolRepayRefundSite", "poolRepayRefundOperandsFromLoop"]
+      },
+      {
+        "path": "verification/soroban/repay/PoolRepayLoopPayout.lean",
+        "symbols": ["poolRepayLoopPaysTrustline"]
       }
     ]
   },
@@ -510,8 +563,8 @@
     "boundary": "The trace starts at the refund helper call with prepared amount limbs and handles. Amount calculation, the containing repayment loop, and enclosing rollback remain open.",
     "references": [
       {
-        "path": "verification/soroban/repay/PoolRepayRefund.lean",
-        "symbols": ["poolRepayZeroRefundSkipsToken", "poolRepayRefundDispatch", "poolRepayRefundReturnsToCaller", "poolRepayBuildsRefundVector", "poolRepayRefundFromMemory", "poolRepayCopiesRefundWords", "poolRepayRefundFromScratch", "poolRepayRefundFromCall", "poolRepayPositiveRefundPassesCurrentPool", "poolRepayPositiveRefundFromCall", "poolRepayPositiveRefundPaysTrustline"]
+        "path": "verification/soroban/shared/PoolPayout.lean",
+        "symbols": ["zeroPayoutSkipsToken", "payoutDispatch", "payoutReturnsToCaller", "buildsPayoutVector", "payoutFromMemory", "copiesPayoutWords", "payoutFromScratch", "payoutFromCall", "positivePayoutPassesCurrentPool", "positivePayoutFromCall", "positivePayoutPaysTrustline"]
       }
     ]
   },
@@ -525,8 +578,8 @@
     "boundary": "The helper starts with the signed amount limbs. The upstream amount arithmetic remains open.",
     "references": [
       {
-        "path": "verification/soroban/repay/PoolRepayAmount.lean",
-        "symbols": ["poolRepayAmountCall", "poolRepayAmountStatusOneTraps", "poolRepayWritesRefundSources"]
+        "path": "verification/soroban/shared/PoolPayoutAmount.lean",
+        "symbols": ["amountCall", "amountStatusOneTraps", "writesPayoutSources"]
       }
     ]
   },

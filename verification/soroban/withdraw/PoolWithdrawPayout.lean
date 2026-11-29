@@ -1,4 +1,4 @@
-import PoolRepayRefund
+import PoolPayout
 import SorobanLean.ProofAudit
 
 namespace LendingWithdraw
@@ -119,7 +119,6 @@ theorem poolWithdrawPayoutOperands
     .next baseStep (.next readStep (.next recipientStep (.next lowStep (.next highStep .refl))))
   rwa [initial] at trace
 
-open LendingVerification.SacPayout (tokenContext)
 
 set_option maxHeartbeats 1200000 in
 /-- The f168 nonzero payout arm and the shared f57 transfer helper form one
@@ -130,13 +129,7 @@ theorem poolWithdrawPositivePayoutPaysTrustline
     {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
     (protocol : pool.interfaceVersion.protocol = 28)
     (armChecked : poolWithdrawPayoutChecked pool.core = true)
-    (entryChecked : LendingRepay.poolRepayPositiveRefundChecked pool.core = true)
-    (amountChecked : LendingRepay.Amount.poolRepayAmountChecked pool.core = true)
-    (sourceChecked : LendingRepay.Amount.poolRepaySourcesChecked pool.core = true)
-    (outerChecked : LendingRepay.poolRepayOuterCopyChecked pool.core = true)
-    (returnChecked : LendingRepay.poolRepayReturnChecked pool.core = true)
-    (transferChecked : LendingRepay.poolRepayTransferChecked pool.core = true)
-    (vectorChecked : LendingRepay.poolRepayVectorChecked pool.core = true)
+    (abi : LendingVerification.PoolPayout.PayoutCallChecked pool.core)
     (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context) (fuel depth : Nat)
     (limits : VM.LimitsConfig) (localsRoom : 7 ≤ limits.locals)
     (state : VM.State GuestLedger.State) (memory : MemoryState) (base old : BitVec 32)
@@ -157,14 +150,11 @@ theorem poolWithdrawPositivePayoutPaysTrustline
     (assetPresent : state.host.objects[assetIndex]? = some (.contractAddress token))
     (receiverTag : Value.rawTag receiver = 77)
     (decodedReceiver : GuestInt256.decode state.host.objects receiver = .ok (.address recipient))
-    (payout : LendingRepay.IssuedRefundConditions registry ctx state.host token recipient (high ++ low)) :
+    (payout : LendingVerification.PoolPayout.IssuedPayoutConditions registry ctx state.host token recipient (high ++ low)) :
     let amount := high ++ low
     let request := LendingVerification.SacPayout.request token ctx.contractId recipient amount
     let runChild := LinkedLedger.runChild registry ctx fuel (depth + 1)
     let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
-    let slot := (tokenContext ctx token).storage.slot .persistent (SacContractBalance.key ctx.contractId)
-    let debit := {payout.balance with amount := payout.balance.amount - amount.toInt}
-    let credit := {payout.trustline with balance := payout.trustline.balance + amount.toInt}
     ∃ (childInput next : GuestLedger.State) (childMemory : Option MemoryState),
       runChild request childInput = (.ok .void, next) ∧
       VM.Advances (VM.step pool.core guestHost limits) state
@@ -172,23 +162,18 @@ theorem poolWithdrawPositivePayoutPaysTrustline
           «host» := next
           inst := {state.inst with memory := childMemory}
           frame := {state.frame with code := [.br 6]} } ∧
-      Storage.valueAt next.store slot = some ⟨SacContractBalance.encode debit, none⟩ ∧
-      next.classic = state.host.classic.putTrustline payout.asset recipient credit ∧
-      next.events = GuestEvents.record state.host.events token
-        [SacMetadata.symbolValue "transfer", .contractAddress ctx.contractId, .address recipient,
-          .string payout.metadata.name] (StellarAsset.intValue amount.toInt) := by
+      payout.effects childInput next := by
   dsimp only
   let runChild := LinkedLedger.runChild registry ctx fuel (depth + 1)
   let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
   have operands := poolWithdrawPayoutOperands pool armChecked guestHost limits state memory base asset receiver low high
     located baseLocal receiverLocal lowLocal highLocal visible loaded
-  obtain ⟨childInput, next, childMemory, _, child, returned, debited, credited, _, _, _, _, event, _, _⟩ :=
-    LendingRepay.poolRepayPositiveRefundPaysTrustline pool protocol entryChecked amountChecked sourceChecked
-      outerChecked returnChecked transferChecked vectorChecked registry ctx fuel depth limits localsRoom
+  obtain ⟨childInput, next, childMemory, child, returned, effects⟩ :=
+    LendingVerification.PoolPayout.positivePayoutPaysTrustline pool protocol abi registry ctx fuel depth limits localsRoom
       (atPayoutCall state asset receiver low high) memory old asset receiver low high state.frame.stack [.br 6]
       rfl rfl pointer visible bounds range amountBounds room assetIndex token recipient assetWire assetPresent
       receiverTag decodedReceiver payout
-  exact ⟨childInput, next, childMemory, child, operands.trans returned, debited, credited, event⟩
+  exact ⟨childInput, next, childMemory, child, operands.trans returned, effects⟩
 
 /-- The branch after f57 exits the active market block and restores its saved
 stack at the checked f168 continuation. The premise identifies that block
@@ -237,6 +222,9 @@ def checkPoolWithdrawPayoutFile (path : System.FilePath) : IO Unit := do
       0x808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928 do
     throw (IO.userError "withdraw payout release artifact hash mismatch")
   let .ok pool := Contract.load bytes 28 | throw (IO.userError "invalid Pool Wasm")
+  unless pool.interfaceVersion.protocol == 28 do
+    throw (IO.userError "unexpected guest protocol for Pool withdraw")
+  LendingVerification.PoolPayout.checkHelpers pool.core
   unless poolWithdrawPayoutChecked pool.core && poolWithdrawPayoutContinuationChecked pool.core do
     throw (IO.userError "released Pool withdraw payout arm or continuation differs from the checked shape")
   IO.println "Pool withdraw positive payout arm and market continuation match."

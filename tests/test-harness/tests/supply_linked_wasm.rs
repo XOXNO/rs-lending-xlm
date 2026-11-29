@@ -233,26 +233,60 @@ fn supply_compiled_contracts_with_atomic_rejections() {
     assert_eq!(ledger(&env), before);
     assert!(committed_events(&env, cursor).0.is_empty());
 
+    let xdr::ScAddress::Contract(pool_id) = xdr::ScAddress::from(&pool) else {
+        panic!("expected a Pool contract");
+    };
+    let admission_baseline = env.to_ledger_snapshot();
     for (position, amount, expected) in [
         ((id, HARNESS_SPOKE), 2, errors::SPOKE_SUPPLY_CAP_REACHED),
         ((0, unlisted_spoke), 1, errors::ASSET_NOT_IN_SPOKE),
     ] {
-        let before = ledger(&env);
-        let cursor = event_cursor(&env);
+        let rejection = env_from_ledger_snapshot(admission_baseline.clone());
+        rejection.cost_estimate().disable_resource_limits();
+        rejection.cost_estimate().budget().reset_unlimited();
+        let rebind = |a: &Address| xdr::ScAddress::from(a).try_into_val(&rejection).unwrap();
+        let (controller, pool, cash): (Address, Address, Address) =
+            (rebind(&controller), rebind(&pool), rebind(&cash));
+        let before = ledger(&rejection);
+        let cursor = event_cursor(&rejection);
         assert_contract_error(
             supply(
-                &env,
+                &rejection,
                 &controller,
                 &pool,
                 &donor,
                 position,
-                &[(market.clone(), amount)],
+                &[(hub_asset(cash.clone()), amount)],
                 &[(&cash, amount)],
             ),
             expected,
         );
-        assert_eq!(ledger(&env), before);
-        assert!(committed_events(&env, cursor).0.is_empty());
+        let emitted_pool_update = rejection
+            .host()
+            .get_events()
+            .unwrap()
+            .0
+            .iter()
+            .skip(cursor)
+            .any(|entry| {
+                let xdr::ContractEventBody::V0(body) = &entry.event.body;
+                entry.failed_call
+                    && entry.event.type_ == xdr::ContractEventType::Contract
+                    && entry.event.contract_id.as_ref() == Some(&pool_id)
+                    && matches!(
+                        body.topics.as_slice(),
+                        [xdr::ScVal::Symbol(category), xdr::ScVal::Symbol(event)]
+                            if category.0.to_string() == "market"
+                                && event.0.to_string() == "batch_state_update"
+                    )
+            });
+        assert_eq!(
+            emitted_pool_update,
+            expected == errors::SPOKE_SUPPLY_CAP_REACHED,
+            "unexpected reverted Pool market update for error {expected}"
+        );
+        assert_eq!(ledger(&rejection), before);
+        assert!(committed_events(&rejection, cursor).0.is_empty());
     }
 
     let before = ledger(&env);

@@ -1,5 +1,6 @@
 import SorobanLean.Host.LinkedLedger
 import ThreeWordCopy
+import SupplyExport
 import SorobanLean.ProofAudit
 import SorobanLean.Wasm.Execution
 
@@ -7,6 +8,7 @@ namespace LendingWithdraw
 
 open SorobanLean.Host
 open SorobanLean.Wasm hiding Value
+open LendingSupply.SupplyExport (accountDecoderBody controllerSupplyInlineDecoderChecked inline_account_decoder_returns)
 
 private abbrev Word := GuestObjects.Word
 
@@ -685,6 +687,21 @@ private def withdrawEntryLocals (caller accountId withdrawals receiver : Word) :
 private def accountDecodeFrame (ptr : BitVec 32) (accountId : Word) (body : List Instr) : VM.Frame :=
   { result := none, locals := #[.i32 ptr, .i64 accountId, .i32 0, .i64 0], code := body }
 
+private def withdrawExportStart (inst : VM.Instance) (initial : σ)
+    (caller accountId withdrawals receiver : Word) (body : List Instr) : VM.State σ :=
+  withdrawEntryState inst initial (withdrawEntryLocals caller accountId withdrawals receiver) body
+
+private def withdrawStackInstance (inst : VM.Instance) (base : BitVec 32) : VM.Instance :=
+  { inst with globals := inst.globals.setIfInBounds 0 (.i32 base) }
+
+private def withdrawDecoderCaller (caller accountId withdrawals receiver : Word) (base : BitVec 32)
+    (resume middle outer : List Instr) : VM.Frame :=
+  let locals := withdrawEntryLocals caller accountId withdrawals receiver
+  { result := some .i64
+    code := resume
+    locals := (locals.setIfInBounds 4 (.i32 base)).setIfInBounds 5 (.i32 (base + 304))
+    labels := [⟨.block, none, [], middle⟩, ⟨.block, none, [], outer⟩] }
+
 set_option maxHeartbeats 1200000 in
 /-- Resolve the released public Withdraw export and follow its actual VM
 prologue until it enters the account-id decoder. The caller word is assumed
@@ -700,16 +717,13 @@ theorem loaded_withdraw_export_enters_account_decoder
     (callerTag : caller &&& 255 = 77) (localsRoom : 11 ≤ limits.locals) :
     ∃ exportBody decoderBody resume middle outer,
       controller.core.functions[436 - controller.core.imports.size]?.map (·.body) = some exportBody ∧
-      controller.core.functions[249 - controller.core.imports.size]?.map (·.body) = some decoderBody ∧
+      accountDecoderBody controller.core = some decoderBody ∧
       let args := withdrawExportArgs caller accountId withdrawals receiver
-      let start := withdrawEntryState inst initial (withdrawEntryLocals caller accountId withdrawals receiver) exportBody
+      let start := withdrawExportStart inst initial caller accountId withdrawals receiver exportBody
       let base := top - 480
-      let staged := { inst with globals := inst.globals.setIfInBounds 0 (.i32 base) }
-      let locals := (start.frame.locals.setIfInBounds 4 (.i32 base)).setIfInBounds 5 (.i32 (base + 304))
-      let saved := (withdrawEntryState staged initial locals resume
-        [⟨.block, none, [], middle⟩, ⟨.block, none, [], outer⟩]).frame
+      let saved := withdrawDecoderCaller caller accountId withdrawals receiver base resume middle outer
       let entered := { start with
-        inst := staged
+        inst := withdrawStackInstance inst base
         frame := accountDecodeFrame (base + 304) accountId decoderBody
         callers := saved :: start.callers }
       (∀ fuel, VM.runExportOnInstance controller.core inst guestHost initial "withdraw" args fuel limits =
@@ -741,8 +755,9 @@ theorem loaded_withdraw_export_enters_account_decoder
   · change wasm.functions[436 - wasm.imports.size]?.map (·.body) = some fn.body
     rw [found]
     rfl
-  · change wasm.functions[249 - wasm.imports.size]?.map (·.body) = some decoder.body
-    rw [decoderFound]
+  · change (if wasm.imports.size ≤ 249 then wasm.functions[249 - wasm.imports.size]?.map (·.body)
+      else none) = some decoder.body
+    rw [ite_eq_left decoderDefined, decoderFound]
     rfl
   · intro fuel
     have argTypes : (withdrawExportArgs caller accountId withdrawals receiver).map SorobanLean.Wasm.Value.type =
@@ -816,9 +831,62 @@ theorem loaded_withdraw_export_enters_account_decoder
       rw [decoderDeclared] at transition
       simpa [step, beforeCall, accountDecodeFrame, withdrawEntryState, accountDecoderType,
         accountDecoderLocalDecls, SorobanLean.Wasm.Value.type, ValType.zero, enough] using transition
-    have original : withdrawEntryState inst initial locals fn.body = first := by
-      rw [codeShape]
+    have original : withdrawExportStart inst initial caller accountId withdrawals receiver fn.body = first := by
+      rw [withdrawExportStart, codeShape]
     exact original ▸ prologueTrace.trans (argTrace.trans (.next call .refl))
+
+/-- On an inline U64 account ID, the released Withdraw export writes the
+successful decoder result at scratch offsets 304 and 312 and resumes its
+original Wasm frame with both block labels intact. The host is unchanged. -/
+theorem loaded_withdraw_export_decodes_inline_account
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (entryChecked : controllerWithdrawEntryChecked controller.core = true)
+    (decoderChecked : controllerSupplyInlineDecoderChecked controller.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
+    (inst : VM.Instance) (initial : σ) (top : BitVec 32)
+    (caller accountId withdrawals receiver : Word) (memory : MemoryState)
+    (stackTop : inst.globals[0]? = some (.i32 top))
+    (callerTag : caller &&& 255 = 77) (localsRoom : 11 ≤ limits.locals)
+    (inlineTag : Integer.wrapI64 accountId &&& 255 = 6)
+    (visible : inst.memory = some memory)
+    (bounds : ((top - 480) + 304 : BitVec 32).toNat + 16 ≤ memory.bytes.size) :
+    ∃ exportBody resume middle outer flagBytes valueBytes,
+      let args := withdrawExportArgs caller accountId withdrawals receiver
+      let start := withdrawExportStart inst initial caller accountId withdrawals receiver exportBody
+      let base := top - 480
+      let ptr := base + 304
+      let saved := withdrawDecoderCaller caller accountId withdrawals receiver base resume middle outer
+      let resumed := { start with
+        frame := saved
+        inst := { (withdrawStackInstance inst base) with memory := some {memory with bytes := valueBytes} } }
+      (∀ fuel, VM.runExportOnInstance controller.core inst guestHost initial "withdraw" args fuel limits =
+        let (result, updated) := VM.run controller.core guestHost limits fuel start
+        (result, updated.host)) ∧
+      Memory.store memory.bytes ptr 0 8 (0#64) = .ok flagBytes ∧
+      Memory.store flagBytes ptr 8 8 (accountId >>> 8) = .ok valueBytes ∧
+      VM.Advances (VM.step controller.core guestHost limits) start resumed := by
+  obtain ⟨exportBody, decoderBody, resume, middle, outer, _, bodyFound, fromExport, reachesDecoder⟩ :=
+    loaded_withdraw_export_enters_account_decoder controller entryChecked guestHost limits inst initial top
+      caller accountId withdrawals receiver stackTop callerTag localsRoom
+  let base := top - 480
+  let ptr := base + 304
+  have flagFits : Memory.effectiveAddress ptr 0 + 8 ≤ memory.bytes.size := by
+    change ((top - 480) + 304 : BitVec 32).toNat + 0 + 8 ≤ memory.bytes.size
+    omega
+  obtain ⟨flagBytes, flagStored, sameSize⟩ := scratch_word_store memory.bytes ptr 0 0 flagFits
+  have valueFits : Memory.effectiveAddress ptr 8 + 8 ≤ flagBytes.size := by
+    rw [sameSize]
+    exact bounds
+  obtain ⟨valueBytes, valueStored, _⟩ := scratch_word_store flagBytes ptr 8 (accountId >>> 8) valueFits
+  let start := withdrawExportStart inst initial caller accountId withdrawals receiver exportBody
+  let saved := withdrawDecoderCaller caller accountId withdrawals receiver base resume middle outer
+  let staged := { start with inst := withdrawStackInstance inst base }
+  obtain ⟨code, codeFound, decoded⟩ := inline_account_decoder_returns controller.core guestHost limits staged
+    saved start.callers memory ptr accountId flagBytes valueBytes decoderChecked inlineTag visible flagStored valueStored
+  have sameCode := Option.some.inj (codeFound.symm.trans bodyFound)
+  subst code
+  exact ⟨exportBody, resume, middle, outer, flagBytes, valueBytes, fromExport, flagStored, valueStored,
+    reachesDecoder.trans decoded⟩
 
 end LendingWithdraw
 
@@ -829,6 +897,7 @@ end LendingWithdraw
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_writes_scratch_source
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_initializes_scratch
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_enters_account_decoder
+#audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_decodes_inline_account
 
 open SorobanLean.Wasm in
 def LendingWithdraw.checkPoolRequestFiles (controllerPath poolPath : System.FilePath) : IO Unit := do
@@ -842,6 +911,7 @@ def LendingWithdraw.checkPoolRequestFiles (controllerPath poolPath : System.File
   let .ok controller := Contract.load controllerBytes 28 | throw (IO.userError "invalid Controller Wasm")
   let .ok pool := Contract.load poolBytes 28 | throw (IO.userError "invalid Pool Wasm")
   unless LendingWithdraw.controllerWithdrawEntryChecked controller.core &&
+      LendingSupply.SupplyExport.controllerSupplyInlineDecoderChecked controller.core &&
       LendingWithdraw.controllerWithdrawCallChecked controller.core &&
       LendingWithdraw.controllerWithdrawScratchCopyChecked controller.core &&
       LendingWithdraw.controllerWithdrawScratchSourceChecked controller.core &&

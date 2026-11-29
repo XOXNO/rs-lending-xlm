@@ -68,10 +68,10 @@ proof or replay evidence and the boundary of each claim.
 
 | Operation | Checked linked Wasm segment |
 | --- | --- |
-| [Supply](supply/README.md) | Public entry through the account decoder call, exact malformed-caller rejection and outer rollback, receipt encoding, action-to-entry vector creation, and handoff of the exhausted accumulator to linked Pool dispatch. |
-| [Withdraw](withdraw/README.md) | Public entry through the account decoder call, request construction through linked Pool return or trap, the mutation-vector length error, and an exact linked Stellar Asset payout from the positive Pool arm. The full-close replay checks the owner payout. |
-| [Borrow](borrow/README.md) | Controller caller authorization and Pool owner lookup, presence check, and authorization through the Borrow continuation. |
-| [Repay](repay/README.md) | The Pool refund helper links an ordinary issued-asset payout to the exact debit, credit, event, and Wasm caller return under stated conditions. |
+| [Supply](supply/README.md) | Public entry through inline account ID decoding and return, exact malformed-caller rejection and outer rollback, receipt encoding, action-to-entry vector creation, and handoff of the exhausted accumulator to linked Pool dispatch. |
+| [Withdraw](withdraw/README.md) | Public entry through inline account ID decoding and return, request construction through linked Pool return or trap, the mutation-vector length error, and an exact linked Stellar Asset payout from the positive Pool arm. The full-close replay checks the owner payout. |
+| [Borrow](borrow/README.md) | Controller caller authorization and Pool owner lookup, presence check, and authorization through the Borrow continuation. Extracted accounting proves the post-borrow utilization bound. |
+| [Repay](repay/README.md) | The reached Pool repay loop enters the shared payout helper and resumes the actual continuation after the exact debit, trustline credit, and transfer event. |
 
 The [liquidation curve checks](config/LiquidationCurve.lean) cover the decoded
 target health factor interval `(1, 10]`, the positive max-bonus health factor
@@ -120,9 +120,10 @@ from the linked ledger execution.
 The [Stellar Asset payout proof](SacPayout.lean) follows a resolved native
 asset child call from an unsigned direct contract invoker to the exact debit,
 credit, and transfer event for an authorized nonissuer trustline. It requires
-explicit balance, footprint, TTL, and limit hypotheses. Pool's refund proof
-transports these hypotheses through the Wasm argument preparation. Deriving
-them from public repay and withdraw accounting remains open.
+explicit balance, footprint, TTL, and limit hypotheses. The
+[shared Pool payout proof](shared/PoolPayout.lean) carries those hypotheses
+through the Wasm argument preparation for repayment refunds and withdrawals.
+Deriving them from public repay and withdraw accounting remains open.
 
 The runner checks the current evidence. The release gate requires both passing
 native replays on the candidate Wasm and complete linked success and rejection

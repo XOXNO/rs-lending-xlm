@@ -67,7 +67,8 @@ targets=(SorobanLean LendingSupply)
 if [[ $scope == all ]]; then
     cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,PoolWithdrawPayout.lean,ResultGuard.lean,PoolCheck.lean} "$proof_workspace/"
     cp "$verification/borrow"/{BorrowAuthorization.lean,PoolBorrowOwner.lean} \
-        "$verification/repay"/{PoolRepayRefund.lean,PoolRepayAmount.lean,PoolRepayCheck.lean} \
+        "$verification/shared"/{PoolPayoutAmount.lean,PoolPayout.lean} \
+        "$verification/repay"/{PoolRepayRefund.lean,PoolRepayLoopPayout.lean,PoolRepayCheck.lean} \
         "$verification/config"/{LiquidationCurve.lean,SpokeAssetRisk.lean,SpokeStorage.lean,SpokeMap.lean,SpokeCheck.lean,SpokeInit.lean,SpokeCap.lean,PoolRateSlope.lean} \
         "$proof_workspace/"
     targets+=(LendingWithdraw LendingRepay LendingConfig)
