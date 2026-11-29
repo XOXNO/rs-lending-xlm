@@ -77,12 +77,13 @@ targets=(SorobanLean LendingSupply)
 if [[ $scope == all ]]; then
     cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,PoolWithdrawPayout.lean,ResultGuard.lean,PoolCheck.lean} "$proof_workspace/"
     cp "$verification/liquidation"/{LiquidationEntry.lean,CreditReceiver.lean} "$proof_workspace/"
+    cp "$verification/strategy"/{PoolStrategy.lean,SwapGuard.lean,SwapGuardCheck.lean} "$proof_workspace/"
     cp "$verification/borrow"/{BorrowAuthorization.lean,PoolBorrowOwner.lean} \
         "$verification/shared"/{PoolPayoutAmount.lean,PoolPayout.lean} \
         "$verification/repay"/{ControllerRepayEntry.lean,ControllerRepayEntryCheck.lean,PoolRepayRefund.lean,PoolRepayLoopPayout.lean,PoolRepayCheck.lean} \
         "$verification/config"/{LiquidationCurve.lean,SpokeAssetRisk.lean,SpokeStorage.lean,SpokeMap.lean,SpokeCheck.lean,SpokeInit.lean,SpokeCap.lean,PoolRateSlope.lean} \
         "$proof_workspace/"
-    targets+=(LendingWithdraw LendingRepay LendingLiquidation LendingConfig)
+    targets+=(LendingWithdraw LendingRepay LendingLiquidation LendingStrategy LendingConfig)
 fi
 cd "$proof_workspace"
 lakeproof=(elan run "$(cat lean-toolchain)" lake -K "sorobanLeanGit=$foundation_git")
@@ -207,6 +208,10 @@ if [[ $scope == all ]]; then
         LiquidationEntry.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         CreditReceiver.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        PoolStrategy.lean "$artifacts/pool.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        SwapGuardCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         LiquidationCurve.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \

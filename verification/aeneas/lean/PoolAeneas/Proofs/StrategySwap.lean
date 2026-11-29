@@ -45,12 +45,14 @@ theorem funded_strategy_swap_conserves_input
     let received := balances.outputAtCheck - balances.outputBefore
     0 ≤ spent ∧ 0 ≤ refund ∧ 0 < received ∧
     spent + refund + outcome.fee.val = action.amount.val ∧
-    outcome.cache.cash.val + spent + refund = cache.cash.val := by
+    outcome.cache.cash.val + spent + refund = cache.cash.val ∧
+    balances.inputAfterRouter - refund =
+      balances.inputBefore - outcome.mutation.amount_received.val := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, funded, _, _, _, _, _, cash, _⟩ :=
     strategy_accounting_spec env action charge cache synced invariant params scaledFits outcome accounted
   obtain ⟨_, inputDecreased, withinFunding, outputIncreased⟩ := admitted
   dsimp only
-  refine ⟨by omega, by omega, by omega, ?_, ?_⟩
+  refine ⟨by omega, by omega, by omega, ?_, ?_, by omega⟩
   · omega
   · omega
 

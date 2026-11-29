@@ -772,12 +772,57 @@
     ]
   },
   {
+    "id": "controller-strategy-swap-output-guard",
+    "exports": ["controller.multiply", "controller.swap_debt", "controller.swap_collateral", "controller.repay_debt_with_collateral"],
+    "property": "swap_output_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released shared swap helper reads its two delta limbs and tests signed positivity. A nonpositive output traps with exact contract error 502, preserving the current Host state and Wasm instance.",
+    "boundary": "The trace starts after the balance-delta call has written the measured output. The earlier router, token balance and refund operations and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/strategy/SwapGuard.lean",
+        "symbols": ["checked_output_site", "loaded_swap_tests_output", "loaded_swap_rejects_nonpositive_output"]
+      }
+    ]
+  },
+  {
+    "id": "pool-strategy-linked-payout",
+    "exports": ["pool.create_strategy"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The reached released Pool strategy payout sends the selected token, receiver and amount to the shared linked payout. An admitted issued-asset transfer produces the exact debit, credit, event and resumed fee-event guard.",
+    "boundary": "Assumes the reached payout frame and funded issued-asset trustline conditions, memory, storage and TTL premises. Owner and accounting entry, subsequent fee events and outer commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/strategy/PoolStrategy.lean",
+        "symbols": ["poolStrategyPayoutOperands", "poolStrategyPositivePayoutPaysTrustline"]
+      }
+    ]
+  },
+  {
+    "id": "pool-strategy-same-market-settlement",
+    "exports": ["pool.net_settle", "controller.repay_debt_with_collateral"],
+    "property": "same_market_accounting",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "The extracted same-market settlement computes the exact clamped amount, bounds rounded share burns on each side, and changes only aggregate supply and debt shares in the synced Pool cache.",
+    "boundary": "The extracted Pool operation and its valid synced market premises. The Controller dispatch, compiled Pool execution, and committed ledger remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean",
+        "symbols": ["net_settle_apply_spec"]
+      }
+    ]
+  },
+  {
     "id": "strategy-funded-swap-arithmetic",
     "exports": ["pool.create_strategy", "controller.multiply"],
     "property": "funding_and_swap_accounting",
     "scope": "source_theorem",
     "release_scope": ["v2.1.0"],
-    "claim": "For a successful extracted Pool strategy leg funding an admitted measured swap, fee plus input spend plus unused-input refund equals the gross amount. The Pool cash debit equals spend plus refund, and the Controller output delta is positive.",
+    "claim": "For a successful extracted Pool strategy leg funding an admitted measured swap, fee plus input spend plus unused-input refund equals the gross amount. The Pool cash debit equals spend plus refund, the Controller output delta is positive, and refund arithmetic leaves exactly the pre-router input balance less this swap's funding.",
     "boundary": "One extracted funding leg supplies the budget. The theorem assumes exact balance observations and representable deltas. Compiled router execution and the public strategy composition remain open.",
     "references": [
       {

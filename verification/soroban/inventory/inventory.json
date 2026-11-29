@@ -1209,8 +1209,78 @@
         "scope": "source_theorem"
       },
       {
+        "boundary": "The trace starts after the balance-delta call has written the measured output. The earlier router, token balance and refund operations and outer rollback remain open.",
+        "claim": "The released shared swap helper reads its two delta limbs and tests signed positivity. A nonpositive output traps with exact contract error 502, preserving the current Host state and Wasm instance.",
+        "exports": [
+          "controller.multiply",
+          "controller.swap_debt",
+          "controller.swap_collateral",
+          "controller.repay_debt_with_collateral"
+        ],
+        "id": "controller-strategy-swap-output-guard",
+        "property": "swap_output_admission",
+        "references": [
+          {
+            "path": "verification/soroban/strategy/SwapGuard.lean",
+            "symbols": [
+              "checked_output_site",
+              "loaded_swap_tests_output",
+              "loaded_swap_rejects_nonpositive_output"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Assumes the reached payout frame and funded issued-asset trustline conditions, memory, storage and TTL premises. Owner and accounting entry, subsequent fee events and outer commit remain open.",
+        "claim": "The reached released Pool strategy payout sends the selected token, receiver and amount to the shared linked payout. An admitted issued-asset transfer produces the exact debit, credit, event and resumed fee-event guard.",
+        "exports": [
+          "pool.create_strategy"
+        ],
+        "id": "pool-strategy-linked-payout",
+        "property": "token_execution",
+        "references": [
+          {
+            "path": "verification/soroban/strategy/PoolStrategy.lean",
+            "symbols": [
+              "poolStrategyPayoutOperands",
+              "poolStrategyPositivePayoutPaysTrustline"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "The extracted Pool operation and its valid synced market premises. The Controller dispatch, compiled Pool execution, and committed ledger remain open.",
+        "claim": "The extracted same-market settlement computes the exact clamped amount, bounds rounded share burns on each side, and changes only aggregate supply and debt shares in the synced Pool cache.",
+        "exports": [
+          "pool.net_settle",
+          "controller.repay_debt_with_collateral"
+        ],
+        "id": "pool-strategy-same-market-settlement",
+        "property": "same_market_accounting",
+        "references": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean",
+            "symbols": [
+              "net_settle_apply_spec"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "source_theorem"
+      },
+      {
         "boundary": "One extracted funding leg supplies the budget. The theorem assumes exact balance observations and representable deltas. Compiled router execution and the public strategy composition remain open.",
-        "claim": "For a successful extracted Pool strategy leg funding an admitted measured swap, fee plus input spend plus unused-input refund equals the gross amount. The Pool cash debit equals spend plus refund, and the Controller output delta is positive.",
+        "claim": "For a successful extracted Pool strategy leg funding an admitted measured swap, fee plus input spend plus unused-input refund equals the gross amount. The Pool cash debit equals spend plus refund, the Controller output delta is positive, and refund arithmetic leaves exactly the pre-router input balance less this swap's funding.",
         "exports": [
           "pool.create_strategy",
           "controller.multiply"
@@ -1290,8 +1360,9 @@
       "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean": "e16ccd80e7eca8a94ccd559e48a05321d26ad0f23e05c9cafec2e15f889a9217",
       "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean": "27f76da1b9697d44669c1e50c4b60547bdcc3fb9284e0d37841ac0b48a3e12ca",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
+      "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean": "2c38b5d89fb9ff99a86da674c2079a9314227432fd1a111ca06629a3aa1dab30",
       "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean": "a8cd3f385ab13412339f8d14b047a56801029cd0ac5ec2a5837e56f0684d1e7d",
-      "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean": "d8fcd7acc2bfadca8dcdaecd1d4ab80b822b8ba88180f44403962b2fea75cf7c",
+      "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean": "d0ce4780ef2e35b46ca799600196063ba523509b5ea8c951d86870edf6f565f6",
       "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean": "b29457fe090ac2975b237fb8fc561244cd559a50ece2fb7b8649e3293e064c62",
       "verification/aeneas/lean/PoolAeneas/Proofs/ValueCeiling.lean": "45ea886754da6f2516e0dfcc0378de89107384685e2359832af11920981de1f2",
       "verification/soroban/SacPayout.lean": "05561364ba45e60febbb23c2d0914071d66c743ff1b4d637977a57cdeae172e6",
@@ -1313,6 +1384,8 @@
       "verification/soroban/shared/I128Order.lean": "b3486b72f55b78ae0ef8c57463ff2e8d3215f30aa76d48592ff6900fa0148ecb",
       "verification/soroban/shared/PoolPayout.lean": "64e5963dd1a3a2c3a3468a54c2277bafce07d5d7ca97e8202ce96d18af982d8d",
       "verification/soroban/shared/PoolPayoutAmount.lean": "bc038f95fe121c98c4da379cf310fc985e8c3cd6edb8c5d23a88c0e6cec0d0ae",
+      "verification/soroban/strategy/PoolStrategy.lean": "c4750f801d52d37ce10b0911073aebe88f88b236a73f76ad948ef0a065d059bb",
+      "verification/soroban/strategy/SwapGuard.lean": "2ab4d5e6a0c4af7efd6e298714647b58bfc4b3213be608bc1b9ccb6cf64db1f5",
       "verification/soroban/supply/OwnerOfEntry.lean": "b18bddd577dd81cc986e70ec8f6f8dba9b71a8949464fe44b7897cf6359409bf",
       "verification/soroban/supply/OwnerStorage.lean": "e3d015d68af575d5e91d254048b7855c8aaa70391bc0c7f5ab4f500b14fcb014",
       "verification/soroban/supply/PoolSupplyDispatch.lean": "8556a88d7b1f6aeb3cb10d9ce26466d0e90b887d80f1955ce7d8d290bb5c7b68",

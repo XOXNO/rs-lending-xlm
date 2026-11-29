@@ -28,5 +28,8 @@ lean_lib LendingRepay where
 lean_lib LendingLiquidation where
   roots := #[`LiquidationEntry, `CreditReceiver]
 
+lean_lib LendingStrategy where
+  roots := #[`PoolStrategy, `SwapGuard]
+
 lean_lib LendingConfig where
   roots := #[`SpokeStorage, `SpokeMap]

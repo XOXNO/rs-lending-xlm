@@ -31,6 +31,30 @@ uses that actual extracted result to prove that the fee, measured input
 spend, and unused-input refund sum to the gross funding amount. The Pool
 cash debit equals the spend plus the refund, and the admitted output is the
 positive Controller balance increase. This theorem assumes one swap funded
-by this Pool leg and the stated before-and-after observations. The compiled
-router call, token balances, refunds, and public strategy rollback remain
-proof obligations.
+by this Pool leg and the stated before-and-after observations. The input balance after the calculated refund equals the pre-router
+balance less this invocation's funding. Establishing exact router and
+refund effects on chain remains open.
+
+### Compiled swap output guard
+
+The [Controller swap output proof](SwapGuard.lean) follows the released
+scratch loads and signed comparison after the balance-delta helper.
+The actual guard accepts a strictly positive measured output. A zero or
+negative output reaches `NoSwapOutput` (502) and preserves the current
+Host and Wasm state through the trap. The caller must establish the
+output balance reads and delta words. Full outer rollback after earlier
+strategy effects remains open.
+
+### Pool payout and same-market settlement
+
+The [released Pool funding payout proof](PoolStrategy.lean) follows the
+reached `create_strategy` action block into the shared linked payout.
+For an eligible funded issued asset and authorized trustline, it proves
+the exact debit, credit, transfer event and return to the fee-event
+guard. Connecting owner authorization and the extracted fee math to
+that reached frame remains open.
+
+The [extracted same-market settlement theorem](../../aeneas/lean/PoolAeneas/Proofs/Legs2.lean)
+gives the exact decrease in both share balances with Pool cash
+preserved. The compiled `repay_debt_with_collateral` dispatch and
+return path still need to connect to that result.
