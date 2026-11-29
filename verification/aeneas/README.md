@@ -89,6 +89,8 @@ The Aeneas-first Borrow slice and its exact Soroban boundary are recorded in
   non-trivial postconditions are discharged. `withdraw` and `get_sync_data`
   are discharged only partly, and `flash_loan` only for its fee arithmetic.
   Two summaries are empty ([pool accounting](docs/pool.md)).
+  The exact Aeneas/Soroban split for flash loans is recorded in
+  [flash-loan verification boundary](docs/flash-vertical.md).
 * The withdraw and repay theorems hold without the fit hypotheses that
   substituted for INV-ACCT-10 (`NoFit.lean`).
 

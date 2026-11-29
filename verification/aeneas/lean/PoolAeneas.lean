@@ -32,6 +32,7 @@ import PoolAeneas.Proofs.Cash
 import PoolAeneas.Proofs.Interest
 import PoolAeneas.Proofs.Flash
 import PoolAeneas.Proofs.FlashTermsOutcome
+import PoolAeneas.Proofs.FlashVertical
 import PoolAeneas.Proofs.Compound
 import PoolAeneas.Proofs.Accrual
 import PoolAeneas.Proofs.GlobalSync
