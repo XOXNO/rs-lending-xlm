@@ -20,6 +20,60 @@ namespace PoolAeneas.Proofs
 
 set_option linter.defProp false
 
+/-- Exact ordinary borrow accounting used by the public Controller borrow
+flow and by strategy debt origination. -/
+structure BorrowConservation
+    (entry : types.pool.PoolBorrowEntry) (market : market_cache.Cache)
+    (outcome : ops.borrow.BorrowOutcome) (mintedDebtShares : Int) : Prop where
+  amountPositive : 0 < entry.action.amount.val
+  positionNonnegative : 0 ≤ entry.action.position.scaled_amount.val
+  reservesSufficient : entry.action.amount.val ≤ market.cash.val
+  representable : entry.action.amount.val *
+    10^(27 - market.params.asset_decimals.val) < 2^127
+  debtSharesCeilRounded :
+    IsCeil (entry.action.amount.val * 10^(27 - market.params.asset_decimals.val) * 10^27)
+      market.borrow_index.val mintedDebtShares
+  mintedPositive : 0 < mintedDebtShares
+  positionDelta : outcome.mutation.position.scaled_amount.val =
+    entry.action.position.scaled_amount.val + mintedDebtShares
+  actualAmount : outcome.mutation.actual_amount = entry.action.amount
+  snapshot : outcome.snapshot = snapOf outcome.cache
+  cacheInvariant : PoolInv outcome.cache
+  debtDelta : outcome.cache.borrowed.val = market.borrowed.val + mintedDebtShares
+  cashDelta : outcome.cache.cash.val = market.cash.val - entry.action.amount.val
+  custodyConserved : outcome.cache.cash.val + entry.action.amount.val = market.cash.val
+  debtReconciled : outcome.cache.borrowed.val - outcome.mutation.position.scaled_amount.val =
+    market.borrowed.val - entry.action.position.scaled_amount.val
+
+theorem borrow_conservation
+    (env : Env) (entry : types.pool.PoolBorrowEntry) (market : market_cache.Cache)
+    (synced : ops.synced_market env entry.action.hub_asset = ok market)
+    (invariant : PoolInv market) (decimals : market.params.asset_decimals.val ≤ 18)
+    (scaledFits : entry.action.amount.val *
+      10^(27 - market.params.asset_decimals.val) < 2^127)
+    (outcome : ops.borrow.BorrowOutcome)
+    (accounted : ops.borrow.accounting env entry = ok outcome) :
+    ∃ mintedDebtShares, BorrowConservation entry market outcome mintedDebtShares := by
+  obtain ⟨amountPositive, positionNonnegative, reservesSufficient, _, minted,
+    debtRounded, mintedPositive, positionDelta, actualAmount, _, _, snapshot,
+    cacheInvariant, debtDelta, cashDelta, _, _, _⟩ :=
+    borrow_accounting_spec env entry market synced invariant decimals scaledFits outcome accounted
+  refine ⟨minted, {
+    amountPositive := amountPositive
+    positionNonnegative := positionNonnegative
+    reservesSufficient := reservesSufficient
+    representable := scaledFits
+    debtSharesCeilRounded := debtRounded
+    mintedPositive := mintedPositive
+    positionDelta := positionDelta
+    actualAmount := actualAmount
+    snapshot := snapshot
+    cacheInvariant := cacheInvariant
+    debtDelta := debtDelta
+    cashDelta := cashDelta
+    custodyConserved := by rw [cashDelta]; omega
+    debtReconciled := by rw [debtDelta, positionDelta]; ring }⟩
+
 /-- Exact Pool-side result of the fee-charging strategy-open leg used by
 `multiply` and debt-refinancing strategies. -/
 structure StrategyOpenConservation

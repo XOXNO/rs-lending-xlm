@@ -8,6 +8,7 @@ memory offsets and Soroban SDK object encodings.
 
 | Flow | Aeneas result |
 | --- | --- |
+| Ordinary `borrow` | The amount is positive, reserve-bounded, and representable after asset-to-RAY scaling. Debt shares use ceiling rounding and are positive. Account debt and Pool debt increase by the same shares, Pool cash decreases by the exact borrowed amount, custody is conserved, and account/Pool debt reconciliation is preserved. |
 | Pool `create_strategy` / Controller funding | Gross amount is positive and representable in signed i128 after asset-to-RAY scaling. Debt shares use ceiling rounding. The origination fee uses exact half-up rounding with the one-unit minimum. Fee shares use floor rounding and are capped by signed share headroom. Debt, supply, revenue, and cash deltas are exact; Pool custody and the non-revenue supply claim are conserved. |
 | `multiply` | The funding leg above composes with measured router input spend/refund and a destination supply. Spend plus refund plus fee equals gross funding. Source Pool cash plus spend/refund equals prior cash. Positive measured output mints positive floor-rounded destination shares and raises destination cash by exactly the observed output. |
 | `swap_debt` | The new-debt Pool funding, measured input spend/refund, and old-debt Pool repayment conserve both assets. Full repayment clears debt at its ceil-valued amount; partial repayment burns debt shares with floor rounding. |
