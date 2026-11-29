@@ -22,6 +22,11 @@ the released `repay` loop. The audited VM proofs cover these slices.
 
 - A refund with zero in both amount limbs returns from the refund helper
   without a token call and preserves the VM instance and host state.
+- For nonzero, nonnegative limbs, `poolRepayPositiveRefundPassesCurrentPool`
+  follows `f57` through its sign and zero guards and the `x/7` host import.
+  The current Pool address is allocated in the object table, and the VM
+  reaches the call to `f58` with the asset, that Pool address, the payer,
+  and both amount limbs on the stack.
 - The inner copy loop reads three eight-byte words at the source scratch
   pointer and writes them in order to the vector's scratch range. It
   completes with the same host state and caller stack.

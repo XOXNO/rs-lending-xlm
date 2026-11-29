@@ -1380,6 +1380,153 @@ theorem poolRepayRefundFromCall
   have returnedFromWrapper := acceptedRefund wrapperTrace wordResult accepted
   exact returnedFromWrapper.trans completed
 
+private def currentPoolImport : Import := ⟨"x", "7", 11⟩
+
+private def currentPoolType : FuncType := ⟨#[], some .i64⟩
+
+/-- Check the f57 branch and its current-contract-address import. -/
+def poolRepayPositiveRefundChecked (wasm : Module) : Bool :=
+  poolRepayZeroRefundChecked wasm && decide (1 < wasm.imports.size ∧
+    wasm.imports[1]? = some currentPoolImport ∧ (VM.functionType wasm 1).toOption = some currentPoolType)
+
+private def positiveRefundFrame (state : VM.State σ) (asset payer low high : Word)
+    (code : List Instr) (stack : List SorobanLean.Wasm.Value := []) (labels : List VM.Label := []) : VM.State σ :=
+  {state with frame := {result := none, locals := #[.i64 asset, .i64 payer, .i64 low, .i64 high], code, stack, labels}}
+
+private def positiveRefundLabel : VM.Label := ⟨.block, none, [], []⟩
+
+private theorem reachesRefundBranch (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
+    (checked : poolRepayZeroRefundChecked wasm = true) (enough : 2 ≤ limits.locals)
+    (state : VM.State σ) (asset payer low high : Word)
+    (nonnegative : 0 ≤ high.toInt) (nonzero : low ||| high ≠ 0) :
+    VM.Advances (VM.step wasm guestHost limits)
+      (positiveRefundFrame state asset payer low high refundHelper)
+      (positiveRefundFrame state asset payer low high transferIfNonzero [] [positiveRefundLabel]) := by
+  have checkedParts := (Bool.and_eq_true_iff.mp checked)
+  obtain ⟨fn, defined, found, signature, noLocals, body⟩ := signCall_of_checked wasm
+    (Bool.and_eq_true_iff.mp checkedParts.1).2 (beq_iff_eq.mp checkedParts.2)
+  let step := VM.step wasm guestHost limits
+  let atSign := positiveRefundFrame state asset payer low high (.call 54 :: zeroTest) [.i64 high, .i64 low]
+  let afterSign := positiveRefundFrame state asset payer low high zeroTest
+  let checking : VM.State σ := {state with
+    frame := {result := none, locals := #[.i64 low, .i64 high], code := nonnegativeCheck}
+    callers := afterSign.frame :: state.callers }
+  have entered : step atSign = .next checking := by
+    have trace := VM.call_defined_step wasm guestHost limits atSign zeroTest 54 nonnegativeType fn defined found signature
+    have room : ¬ 2 > limits.locals := Nat.not_lt.mpr enough
+    simpa [step, atSign, checking, afterSign, positiveRefundFrame, nonnegativeType, noLocals, body,
+      SorobanLean.Wasm.Value.type, room] using trace
+  have highIsNonnegative : high.slt 0 = false := by
+    have impossible : ¬ high.slt 0 := by
+      intro lt
+      have negative := BitVec.slt_iff_toInt_lt.mp lt
+      simp at negative
+      omega
+    rwa [Bool.not_eq_true] at impossible
+  have signIsZero : Integer.evalRel .ltS high 0 = 0 := by
+    change (BitVec.ofBool (high.slt 0)).setWidth 32 = 0
+    rw [highIsNonnegative]
+    rfl
+  let testSign := {checking with frame := {checking.frame with
+    code := [.numeric (.rel .i64 .ltS), .ite none negativeAmount []], stack := [.i64 0, .i64 high]}}
+  let checkedSign := {checking with frame := {checking.frame with
+    code := [.ite none negativeAmount []], stack := [.i32 0]}}
+  have readHigh : VM.Advances step checking testSign := .next rfl (.next rfl .refl)
+  have testHigh : step testSign = .next checkedSign := by
+    change VM.Step.next {checkedSign with frame := {checkedSign.frame with
+      stack := [.i32 (Integer.evalRel .ltS high 0)]}} = .next checkedSign
+    rw [signIsZero]
+  have signAccepted : VM.Advances step checking afterSign :=
+    readHigh.trans (.next testHigh (.next rfl (.next rfl (.next rfl .refl))))
+  let atZero := positiveRefundFrame state asset payer low high
+    [.numeric (.eqz .i64), .numeric (.eqz .i32), .ite none transferIfNonzero []] [.i64 (low ||| high)]
+  let nonzeroFlag := positiveRefundFrame state asset payer low high
+    [.numeric (.eqz .i32), .ite none transferIfNonzero []] [.i32 0]
+  have tested : VM.Advances step afterSign atZero := .next rfl (.next rfl (.next rfl .refl))
+  have nonzeroStep : step atZero = .next nonzeroFlag := by
+    have unequal : ¬ ((low ||| high) == 0) = true := fun equal => nonzero (beq_iff_eq.mp equal)
+    rw [Bool.not_eq_true] at unequal
+    have evaluated : Integer.evalEqz (low ||| high) = 0 := by
+      rw [Integer.evalEqz, unequal]
+      rfl
+    change VM.Step.next {nonzeroFlag with frame := {nonzeroFlag.frame with
+      stack := [.i32 (Integer.evalEqz (low ||| high))]}} = .next nonzeroFlag
+    rw [evaluated]
+    rfl
+  exact .next rfl (.next rfl (.next entered
+    (signAccepted.trans (tested.trans (.next nonzeroStep (.next rfl (.next rfl .refl)))))))
+
+set_option maxHeartbeats 1100000 in
+/-- Starting at the checked f57 entry with nonzero nonnegative limbs, execute
+its sign and amount guards and resolve the Pool address through the real host
+import. The resulting stack contains f58's five arguments in order. -/
+theorem poolRepayPositiveRefundPassesCurrentPool
+    {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (checked : poolRepayPositiveRefundChecked pool.core = true)
+    (transferChecked : poolRepayTransferChecked pool.core = true)
+    (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested)
+    (limits : VM.LimitsConfig) (enough : 2 ≤ limits.locals)
+    (state : VM.State GuestLedger.State) (asset payer low high : Word)
+    (nonnegative : 0 ≤ high.toInt) (nonzero : low ||| high ≠ 0)
+    (room : state.host.objects.size < 2^31) :
+    let wasm := pool.core
+    let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol wasm ctx runChild
+    let sender := GuestObjects.reference state.host.objects.size 77
+    let args : Amount.RefundSourceArgs := ⟨asset, sender, payer, low, high⟩
+    let objects := state.host.objects.push (.contractAddress ctx.contractId)
+    let next := { state with «host» := {state.host with objects} }
+    (functionAt wasm 57).map Function.body = some refundHelper ∧
+    GuestInt256.decode objects sender = .ok (.contractAddress ctx.contractId) ∧
+    VM.Advances (VM.step wasm guestHost limits)
+      (positiveRefundFrame state asset payer low high refundHelper)
+      (positiveRefundFrame next asset payer low high [.call 58] (args.operands []) [positiveRefundLabel]) := by
+  dsimp only
+  let wasm := pool.core
+  let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol wasm ctx runChild
+  let step := VM.step wasm guestHost limits
+  let sender := GuestObjects.reference state.host.objects.size 77
+  let objects := state.host.objects.push (.contractAddress ctx.contractId)
+  let next := {state with «host» := {state.host with objects}}
+  let rest : List Instr := [.localGet 1, .localGet 2, .localGet 3, .call 58]
+  let branch := positiveRefundFrame state asset payer low high transferIfNonzero [] [positiveRefundLabel]
+  let atAddress := positiveRefundFrame state asset payer low high (.call 1 :: rest) [.i64 asset] [positiveRefundLabel]
+  let afterAddress := positiveRefundFrame next asset payer low high rest [.i64 sender, .i64 asset] [positiveRefundLabel]
+  obtain ⟨zeroChecked, importCheck⟩ := Bool.and_eq_true_iff.mp checked
+  obtain ⟨imported, found, typed⟩ := of_decide_eq_true importCheck
+  have declaration : VM.functionType wasm 1 = .ok currentPoolType := by
+    cases declared : VM.functionType wasm 1 <;> simp_all [Except.toOption, wasm]
+  have encoded : GuestInt256.encode state.host.objects (.contractAddress ctx.contractId) = .ok (sender, objects) := by
+    simp [GuestInt256.encode, GuestObjects.alloc, room, sender, objects, GuestObjects.Object.tag]
+  have guest := GuestContext.invoke_success ctx.ledgerInfo (some ctx.contractId) currentPoolImport
+    .currentContractAddress state.inst.memory state.host.objects objects (.contractAddress ctx.contractId)
+    sender rfl rfl encoded
+  have memoryExported := (Bool.and_eq_true_iff.mp transferChecked).2
+  have addressHost : guestHost currentPoolImport #[] state.inst.memory state.host =
+      ⟨.ok (some (.i64 sender)), state.inst.memory, next.host⟩ := by
+    have unsigned : state.host.signedAuthorization.bind (fun _ =>
+        GuestAuth.decodeRequest state.host.objects currentPoolImport #[]) = none := by
+      cases state.host.signedAuthorization <;> rfl
+    have route := LinkedLedger.contractFrameHost_ledger pool.interfaceVersion.protocol wasm ctx runChild
+      currentPoolImport #[] state.inst.memory state.host memoryExported rfl rfl (.inl (by decide)) rfl unsigned
+    have contextRoute : GuestLedger.route currentPoolImport = some .context := rfl
+    refine route.trans ?_
+    simp only [GuestLedger.invoke, contextRoute, guest]
+    rfl
+  have addressStep : step atAddress = .next afterAddress := by
+    have executed := VM.call_import_step wasm guestHost limits atAddress rest 1 currentPoolType
+      currentPoolImport imported found declaration
+    simpa [step, atAddress, afterAddress, positiveRefundFrame, currentPoolType, addressHost, next,
+      SorobanLean.Wasm.Value.type] using executed
+  have loaded := reachesRefundBranch wasm guestHost limits zeroChecked enough state asset payer low high nonnegative nonzero
+  have decoded : GuestInt256.decode objects sender = .ok (.contractAddress ctx.contractId) := by
+    simp [GuestInt256.decode, GuestObjects.readAddress, sender, objects,
+      GuestObjects.lookup_reference _ _ _ room, GuestObjects.Object.tag, Bind.bind, Except.bind, Pure.pure,
+      Except.pure]
+  refine ⟨refundBody_of_checked wasm (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp zeroChecked).1).1,
+    decoded, loaded.trans ?_⟩
+  exact .next (show step branch = .next atAddress from rfl)
+    (.next addressStep (.next rfl (.next rfl (.next rfl .refl))))
+
 end LendingRepay
 
 #audit_soroban_theorem LendingRepay.poolRepayZeroRefundSkipsToken
@@ -1390,6 +1537,7 @@ end LendingRepay
 #audit_soroban_theorem LendingRepay.poolRepayCopiesRefundWords
 #audit_soroban_theorem LendingRepay.poolRepayRefundFromScratch
 #audit_soroban_theorem LendingRepay.poolRepayRefundFromCall
+#audit_soroban_theorem LendingRepay.poolRepayPositiveRefundPassesCurrentPool
 
 open SorobanLean.Wasm SorobanLean.Host in
 def main (args : List String) : IO Unit := do
@@ -1417,4 +1565,6 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Pool f58 scratch initializer or guest protocol differs from the checked release")
   unless LendingRepay.poolRepayReturnChecked pool.core do
     throw (IO.userError "Pool f58 scratch release differs from the checked release")
+  unless LendingRepay.poolRepayPositiveRefundChecked pool.core do
+    throw (IO.userError "Pool f57 refund guard or current-address import differs from the checked release")
   IO.println "Pool repay owner gate, refund call site, and token transfer helpers match."
