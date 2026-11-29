@@ -127,6 +127,14 @@ EXPECTED_THEOREMS = {
         ("verification/aeneas/lean/PoolAeneas/Proofs/Summaries.lean",
          "1f23089c33c943335d4f4670d22bc8b1ec6aeba5238236690ba68e1cc648dec0"):
             ("PoolAeneas.Proofs.supply_summary_holds",),
+        ("verification/aeneas/lean/PoolAeneas/Proofs/SupplyVertical.lean",
+         "5984c205db4e02cb2887bdaba0022c80ac85976688cb43535e873b4d41499f6c"):
+            ("PoolAeneas.Proofs.supply_accounting_vertical_spec",
+             "PoolAeneas.Proofs.supply_rejects_negative_amount_first",
+             "PoolAeneas.Proofs.supply_rejects_negative_position_first",
+             "PoolAeneas.Proofs.supply_propagates_backed_market_failure_after_load",
+             "PoolAeneas.Proofs.supply_positive_receipt_cannot_round_to_zero",
+             "PoolAeneas.Proofs.supply_rounding_direction_negative_control"),
     },
     "borrow": {
         ("verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean",
@@ -232,6 +240,10 @@ EXPECTED_THEOREMS = {
             ("PoolAeneas.Proofs.collateral_repayment_accounting_conserves_both_assets",),
     },
     "migrate_from_blend": {},
+}
+EXPECTED_NEGATIVE_CONTROLS = {
+    "supply": ("PoolAeneas.Proofs.supply_rounding_direction_negative_control",),
+    "borrow": ("PoolAeneas.Proofs.borrow_rounding_direction_negative_control",),
 }
 DIGEST = re.compile(r"[0-9a-f]{64}")
 LEAN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(?:\.[A-Za-z_][A-Za-z0-9_']*)+")
@@ -352,6 +364,16 @@ def main(manifest_path=DEFAULT_MANIFEST):
                 f"{flow_id}: reviewed Aeneas theorem map drift")
         for theorem_set in theorem_sets:
             theorem_count += validate_theorem_set(flow_id, theorem_set)
+        negative_controls = tuple(aeneas.get("negative_controls", []))
+        require(negative_controls == EXPECTED_NEGATIVE_CONTROLS.get(flow_id, ()),
+                f"{flow_id}: reviewed Aeneas negative-control classification drift")
+        declared_theorems = {
+            declaration
+            for theorem_set in theorem_sets
+            for declaration in theorem_set["declarations"]
+        }
+        require(all(declaration in declared_theorems for declaration in negative_controls),
+                f"{flow_id}: unpinned Aeneas negative control")
 
         assumptions = aeneas["opaque_assumptions"]
         assumption_ids = [item["id"] for item in assumptions]
