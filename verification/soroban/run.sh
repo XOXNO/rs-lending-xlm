@@ -184,7 +184,7 @@ if [[ $scope == all ]]; then
         --test price_aggregator_linked_wasm --test flash_loan_linked_wasm \
         --test flash_position_linked_wasm --test multiply_linked_wasm \
         --test swap_collateral_linked_wasm --test collateral_repayment_linked_wasm \
-        --test app_version_linked_wasm -- --ignored
+        --test app_version_linked_wasm --test app_version_arity_linked_wasm -- --ignored
 
     generate_replay "$scratch/WithdrawClose.lean" "$scratch/basic-created.json" \
         "$verification/withdraw/Replay.lean.in" --after nativeWithdraw "$scratch/withdraw-full-close.json"
@@ -334,6 +334,7 @@ if [[ $scope == all ]]; then
         "$scratch/FlashPosition.lean" "${common[@]}" "$artifacts/mock_oracle.wasm" "$artifacts/flash_position_receiver.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run AppVersionReadCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run AppVersionReleaseProbe.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true "$verification/shared/PublicExportArity.lean"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run MarketTtl.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run PoolU64ResultCheck.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
