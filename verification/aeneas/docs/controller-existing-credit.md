@@ -13,6 +13,7 @@ The proof composes production functions from
 | Theorem | Production boundary | Proved result |
 |---|---|---|
 | `existing_credit_split_spec` | `split_seized_shares` | Protocol fee is exactly `ceil(bonus_shares * fee_bps / 10_000)`. Fee plus receiver credit equals the seized shares exactly. Fee is between zero and bonus shares. Receiver credit is between zero and seized shares and is at least the non-bonus shares. |
+| `existing_credit_split_nonvacuous` | `split_seized_shares` | A concrete 100-share seizure with 20 bonus shares and a 50% bonus-fee rate returns an allocation whose components sum to 100. |
 | `existing_credit_plan_entry_spec` | `build_liquidation_plan` to `split_seized_shares` | Every returned plan entry names a held supply position, is positive, and is no larger than the held scaled shares. Its Credit allocation conserves that entry exactly. |
 | `existing_credit_scaled_plan_entry_spec` | short measured receipt to Credit split | Under-delivery scaling never increases seized shares. The scaled entry stays no larger than both the original plan entry and the held position. Fee plus receiver credit equals the scaled seizure exactly. |
 | `existing_credit_nonempty_requires_same_spoke` | `apply_liquidation_share_credit` | A successful non-empty application requires the existing receiver and liquidated account to have the same spoke ID. |
@@ -53,7 +54,15 @@ The release pins remain separate evidence:
 - Price Aggregator: `a250d43bfca2867965910abdb39308a7b16173699edb12e6c9116eddd7c33542`
 - Soroban Lean: `681b149eb63acc88f7688628dc5cf112d15c0900`
 
-The Aeneas theorem build, standard-axiom audit, negative controls, and linked
-native replay are deferred until the drafting pass for the user-impacting flow
-set is complete. Until those checks run, this is written proof code, not
-verified evidence.
+The focused source-level validation passes:
+
+- `ExistingCredit.lean` elaborates with warnings treated as errors;
+- the aggregate `ControllerAeneas.lean` root elaborates with warnings treated
+  as errors and audits 4,183 declarations;
+- the audit reports only `propext`, `Quot.sound`, and `Classical.choice`;
+- `existing_credit_split_nonvacuous` checks a concrete returning split; and
+- a disposable mutation that falsely required the receiver to keep the whole
+  seizure failed at the strengthened bound.
+
+The linked native/global replay remains deferred. These Aeneas checks are
+source-level evidence only, not release-Wasm branch or endpoint credit.

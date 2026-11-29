@@ -37,6 +37,19 @@ theorem existing_credit_split_spec (env : Env) (seized bonus : math.fp.Ray)
   exact ⟨exactFee, conservation, feeNonnegative, feeWithinBonus,
     creditNonnegative, creditWithinSeizure, by omega⟩
 
+/-- The split theorem constrains a concrete returning execution: splitting a
+100-share seizure with 20 bonus shares and a 50% fee on the bonus returns an
+allocation whose two components still sum to all 100 seized shares. -/
+theorem existing_credit_split_nonvacuous :
+    ∃ allocation,
+      positions.liquidation.math.split_seized_shares ()
+        (100#i128 : math.fp.Ray) (20#i128 : math.fp.Ray) 5000#u32 = ok allocation ∧
+      allocation.1.val + allocation.2.val = 100 := by
+  obtain ⟨allocation, returns, -, conservation, -, -, -, -, -⟩ := spec_imp_eq_ok
+    (existing_credit_split_spec () (100#i128 : math.fp.Ray) (20#i128 : math.fp.Ray)
+      5000#u32 (by norm_num) (by norm_num) (by norm_num))
+  exact ⟨allocation, returns, conservation⟩
+
 /-! ## Returned plan to exact Credit allocation -/
 
 /-- Every Credit split selected from a returned liquidation plan is backed by
