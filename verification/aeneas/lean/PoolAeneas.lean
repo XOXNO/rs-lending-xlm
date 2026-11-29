@@ -25,6 +25,7 @@ import PoolAeneas.Proofs.Basic
 import PoolAeneas.Proofs.Wrappers
 import PoolAeneas.Proofs.Shares
 import PoolAeneas.Proofs.Guards
+import PoolAeneas.Proofs.SupplyAdmission
 import PoolAeneas.Proofs.Cash
 import PoolAeneas.Proofs.Interest
 import PoolAeneas.Proofs.Flash

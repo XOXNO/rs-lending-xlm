@@ -15,15 +15,49 @@ def contractField (value : RuntimeVal) (field : String) : Option RuntimeVal := d
   let .map entries := value | none
   return (← entries.find? fun (key, _) => key == .symbol field.toUTF8).2
 
-def poolField (ledger : GuestLedger.LedgerState) (field : String) : Option RuntimeVal := do
-  let key := RuntimeVal.vector [.symbol "State".toUTF8, hubAsset usdcId]
+def marketField (ledger : GuestLedger.LedgerState) (token : Auth.ContractId)
+    (record field : String) : Option RuntimeVal := do
+  let key := RuntimeVal.vector [.symbol record.toUTF8, hubAsset token]
   let value ← Storage.valueAt ledger.store ⟨poolId, .persistent, key⟩
   contractField value field
 
-def claimShares (ledger : GuestLedger.LedgerState) (id : BitVec 64) : Option RuntimeVal := do
+def poolField (ledger : GuestLedger.LedgerState) (field : String) : Option RuntimeVal :=
+  marketField ledger usdcId "State" field
+
+def supplyPositions (ledger : GuestLedger.LedgerState) (id : BitVec 64) :
+    Option (List (RuntimeVal × RuntimeVal)) := do
   let key := RuntimeVal.vector [.symbol "SupplyPositions".toUTF8, .u64 id]
-  let .map [(market, position)] ← Storage.valueAt ledger.store ⟨controllerId, .persistent, key⟩ | none
+  let .map positions ← Storage.valueAt ledger.store ⟨controllerId, .persistent, key⟩ | none
+  return positions
+
+def claimShares (ledger : GuestLedger.LedgerState) (id : BitVec 64) : Option RuntimeVal := do
+  let [(market, position)] ← supplyPositions ledger id | none
   if market == hubAsset usdcId then contractField position "scaled_amount" else none
+
+/-- Raw shares for a nonnegative receipt in a market with at most 27 decimals. -/
+def supplyShareNumerator (received assetDecimals : Nat) : Nat :=
+  received * 10^(27 - assetDecimals) * 10^27
+
+def floorSupplyShares (received assetDecimals supplyIndex : Nat) : Nat :=
+  supplyShareNumerator received assetDecimals / supplyIndex
+
+theorem supplySharesFloorBounds (received assetDecimals supplyIndex : Nat)
+    (positiveIndex : 0 < supplyIndex) :
+    floorSupplyShares received assetDecimals supplyIndex * supplyIndex ≤
+        supplyShareNumerator received assetDecimals ∧
+      supplyShareNumerator received assetDecimals <
+        (floorSupplyShares received assetDecimals supplyIndex + 1) * supplyIndex := by
+  constructor
+  · exact Nat.div_mul_le_self _ _
+  · exact (Nat.div_lt_iff_lt_mul positiveIndex).mp (Nat.lt_succ_self _)
+
+def expectedMintedShares (ledger : GuestLedger.LedgerState) (token : Auth.ContractId)
+    (received : Nat) : Option Int := do
+  let .u32 decimals ← marketField ledger token "Params" "asset_decimals" | none
+  let .int128 .signed index ← marketField ledger token "State" "supply_index" | none
+  if decimals.toNat ≤ 27 ∧ 0 < index.toInt then
+    some (Int.ofNat (floorSupplyShares received decimals.toNat index.toInt.toNat))
+  else none
 
 def tokenBalance (ledger : GuestLedger.LedgerState) (owner : SacClassic.AccountId) : Option Int :=
   (ledger.classic.trustlines (.credit4 0x61616100 9) owner).map (·.balance)
@@ -31,11 +65,21 @@ def tokenBalance (ledger : GuestLedger.LedgerState) (owner : SacClassic.AccountI
 def check (label : String) (condition : Prop) [Decidable condition] : IO Unit :=
   unless condition do throw (IO.userError label)
 
-def runSupply (registry : LinkedLedger.Registry 30) (payer : SacClassic.AccountId) :=
+def checkEvents (label : String) (expected : GuestEvents.Buffer)
+    (actual : GuestLedger.Invocation) : IO Unit :=
+  unless actual.events = expected do
+    throw (IO.userError s!"{label} events\n  native: {repr expected}\n  Lean: {repr actual.events}")
+
+def runSupply (registry : LinkedLedger.Registry fixtureProtocol) (payer : SacClassic.AccountId) :=
   LinkedLedger.runExport registry (context payer) 400000 32
 
+def withRegistry (replay : LinkedLedger.Registry fixtureProtocol → IO Unit) (artifacts : List String) : IO UInt32 := do
+  let bytes ← artifacts.mapM (IO.FS.readBinFile ∘ System.FilePath.mk)
+  let .ok linked := LinkedArtifact.loadRegistry bytes fixtureProtocol | throw (IO.userError "could not load registry")
+  replay linked
+  return 0
 
-theorem failedSupplyRestoresLedger (registry : LinkedLedger.Registry 30)
+theorem failedSupplyRestoresLedger (registry : LinkedLedger.Registry fixtureProtocol)
     (payer : SacClassic.AccountId) (ledger : GuestLedger.LedgerState)
     (request : GuestLedger.Request) (trap : Trap)
     (failed : runSupply registry payer ledger request = .error trap) :

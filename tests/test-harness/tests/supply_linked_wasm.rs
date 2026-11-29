@@ -4,12 +4,11 @@ use common::types::{HubAssetKey, PoolKey, PoolStateRaw};
 use controller::ControllerClient;
 use position_nft::PositionNftClient;
 use soroban_sdk::{
-    testutils::MockAuthInvoke, token, xdr, Address, Bytes, ContractExecutable, Env, IntoVal,
-    TryIntoVal, Vec,
+    testutils::{EventsSnapshot, MockAuthInvoke},
+    token, xdr, Address, Bytes, ContractExecutable, Env, IntoVal, TryIntoVal, Vec,
 };
 use test_harness::{
-    assert_contract_error, env_from_ledger_snapshot, errors, hub_asset, map_try_ok_value,
-    LendingTest, HARNESS_SPOKE,
+    assert_contract_error, env_from_ledger_snapshot, errors, hub_asset, LendingTest, HARNESS_SPOKE,
 };
 
 fn deploy_wasm(name: &str) -> std::vec::Vec<u8> {
@@ -94,6 +93,38 @@ fn ledger(env: &Env) -> BTreeMap<xdr::LedgerKey, (xdr::LedgerEntry, Option<u32>)
         .collect()
 }
 
+fn event_cursor(env: &Env) -> usize {
+    env.host().get_events().unwrap().0.len()
+}
+
+fn committed_events(env: &Env, cursor: usize) -> EventsSnapshot {
+    EventsSnapshot(
+        env.host()
+            .get_events()
+            .unwrap()
+            .0
+            .into_iter()
+            .skip(cursor)
+            .filter(|event| {
+                !event.failed_call && event.event.type_ != xdr::ContractEventType::Diagnostic
+            })
+            .map(Into::into)
+            .collect(),
+    )
+}
+
+fn capture_outcome(env: &Env, stage: &str, cursor: usize) {
+    if let Some(directory) = std::env::var_os("LENDING_SUPPLY_AFTER_DIR") {
+        let directory = PathBuf::from(directory);
+        env.to_ledger_snapshot()
+            .write_file(directory.join(format!("{stage}.json")))
+            .unwrap();
+        committed_events(env, cursor)
+            .write_file(directory.join(format!("{stage}.events.json")))
+            .unwrap();
+    }
+}
+
 fn supply(
     env: &Env,
     controller: &Address,
@@ -114,23 +145,28 @@ fn supply(
             sub_invokes: &[],
         })
         .collect();
+    let root: xdr::SorobanAuthorizedInvocation = (&MockAuthInvoke {
+        contract: controller,
+        fn_name: "supply",
+        args: (payer, account_id, HARNESS_SPOKE, payments).into_val(env),
+        sub_invokes: &transfers,
+    })
+        .into();
+    let xdr::SorobanAuthorizedFunction::ContractFn(invoke) = &root.function else {
+        unreachable!("supply authorization is a contract invocation");
+    };
+    let function = xdr::HostFunction::InvokeContract(invoke.clone());
     env.host().set_source_account(source.clone()).unwrap();
     env.set_auths(&[xdr::SorobanAuthorizationEntry {
         credentials: xdr::SorobanCredentials::SourceAccount,
-        root_invocation: (&MockAuthInvoke {
-            contract: controller,
-            fn_name: "supply",
-            args: (payer, account_id, HARNESS_SPOKE, payments.clone()).into_val(env),
-            sub_invokes: &transfers,
-        })
-            .into(),
+        root_invocation: root,
     }]);
-    map_try_ok_value(ControllerClient::new(env, controller).try_supply(
-        &address(env, source),
-        &account_id,
-        &HARNESS_SPOKE,
-        &payments,
-    ))
+    // Invoke the host directly so SDK try_call does not normalize host errors.
+    match env.host().invoke_function(function) {
+        Ok(xdr::ScVal::U64(id)) => Ok(id),
+        Ok(value) => panic!("unexpected supply result: {value:?}"),
+        Err(error) => Err(error.error),
+    }
 }
 
 /// Replays from an initialized book with real Wasm execution and explicit source-account auth.
@@ -155,11 +191,7 @@ fn supply_compiled_contracts_with_atomic_rejections() {
         replace_executable(setup, contract, filename);
     }
 
-    let snapshot = setup.to_ledger_snapshot();
-    if let Some(path) = std::env::var_os("LENDING_SUPPLY_SNAPSHOT") {
-        snapshot.write_file(path).unwrap();
-    }
-    let env = env_from_ledger_snapshot(snapshot);
+    let env = env_from_ledger_snapshot(setup.to_ledger_snapshot());
     env.cost_estimate().disable_resource_limits();
     env.cost_estimate().budget().reset_unlimited();
     let rebind = |a: &Address| xdr::ScAddress::from(a).try_into_val(&env).unwrap();
@@ -174,7 +206,11 @@ fn supply_compiled_contracts_with_atomic_rejections() {
     let initial = pool_state(&env, &pool, &market);
     let token = token::Client::new(&env, &cash);
     let pool_before = token.balance(&pool);
+    if let Some(path) = std::env::var_os("LENDING_SUPPLY_SNAPSHOT") {
+        env.to_ledger_snapshot().write_file(path).unwrap();
+    }
 
+    let cursor = event_cursor(&env);
     let id = supply(
         &env,
         &controller,
@@ -185,6 +221,8 @@ fn supply_compiled_contracts_with_atomic_rejections() {
         &[(&cash, 50)],
     )
     .unwrap();
+    capture_outcome(&env, "basic-created", cursor);
+    let before_observers = ledger(&env);
     assert_eq!(
         PositionNftClient::new(&env, &nft).owner_of(&u32::try_from(id).unwrap()),
         address(&env, &owner)
@@ -201,7 +239,13 @@ fn supply_compiled_contracts_with_atomic_rejections() {
         (booked.supplied - booked.revenue) - (initial.supplied - initial.revenue),
         first_shares
     );
+    assert_eq!(
+        ledger(&env),
+        before_observers,
+        "setup for top-up changed the ledger"
+    );
 
+    let cursor = event_cursor(&env);
     assert_eq!(
         supply(
             &env,
@@ -214,29 +258,77 @@ fn supply_compiled_contracts_with_atomic_rejections() {
         ),
         Ok(id),
     );
+    capture_outcome(&env, "basic-topped-up", cursor);
+    let before_observers = ledger(&env);
     assert_eq!(token.balance(&address(&env, &donor)), 93);
     assert_eq!(token.balance(&pool), pool_before + 57);
+    assert_eq!(
+        ledger(&env),
+        before_observers,
+        "setup for rejections changed the ledger"
+    );
 
-    for (payments, expected) in [
+    for (account_id, payments, expected) in [
+        (id, vec![], errors::INVALID_PAYMENTS),
         (
+            id,
+            vec![(market.clone(), 0)],
+            errors::AMOUNT_MUST_BE_POSITIVE,
+        ),
+        (
+            id,
+            vec![(market.clone(), 3), (market.clone(), -1)],
+            errors::AMOUNT_MUST_BE_POSITIVE,
+        ),
+        (
+            id + 100,
+            vec![(market.clone(), 1)],
+            errors::ACCOUNT_NOT_FOUND,
+        ),
+        (
+            id,
             vec![(hub_asset(alternate.clone()), 1)],
             errors::NOT_AUTHORIZED,
         ),
         (
+            id,
             vec![(market.clone(), i128::MAX), (market.clone(), 1)],
             errors::MATH_OVERFLOW,
         ),
     ] {
         let before = ledger(&env);
+        let cursor = event_cursor(&env);
         assert_contract_error(
-            supply(&env, &controller, &pool, &donor, id, &payments, &[]),
+            supply(&env, &controller, &pool, &donor, account_id, &payments, &[]),
             expected,
         );
         assert_eq!(ledger(&env), before);
+        assert!(committed_events(&env, cursor).0.is_empty());
     }
+
+    let before = ledger(&env);
+    let cursor = event_cursor(&env);
+    assert_eq!(
+        supply(
+            &env,
+            &controller,
+            &pool,
+            &donor,
+            id,
+            &[(market.clone(), 1)],
+            &[]
+        ),
+        Err(soroban_sdk::Error::from_type_and_code(
+            xdr::ScErrorType::Auth,
+            xdr::ScErrorCode::InvalidAction,
+        )),
+    );
+    assert_eq!(ledger(&env), before);
+    assert!(committed_events(&env, cursor).0.is_empty());
 
     // New account creation and the first transfer happen before this unfunded second leg.
     let before = ledger(&env);
+    let cursor = event_cursor(&env);
     let bad_batch = [(market, 1), (hub_asset(alternate.clone()), 1)];
     const SAC_TRUSTLINE_MISSING: u32 = 13;
     assert_contract_error(
@@ -252,6 +344,7 @@ fn supply_compiled_contracts_with_atomic_rejections() {
         SAC_TRUSTLINE_MISSING,
     );
     assert_eq!(ledger(&env), before);
+    assert!(committed_events(&env, cursor).0.is_empty());
 }
 
 #[test]
@@ -349,18 +442,30 @@ fn supply_new_indebted_leg_checks_compiled_price_aggregator() {
     }
 
     let before = ledger(&env);
+    let cursor = event_cursor(&env);
     assert_contract_error(
         supply(&env, &controller, &pool, &source, id, &payments, &grants),
         errors::PRICE_FEED_STALE,
     );
     assert_eq!(ledger(&env), before);
+    assert!(committed_events(&env, cursor).0.is_empty());
 
+    let cursor = event_cursor(&env);
     set_price(&env, &feed, &fresh_leg, now);
+    capture_outcome(&env, "price-refreshed", cursor);
+    let before_observers = ledger(&env);
     let before = pool_state(&env, &pool, &payments[0].0);
+    assert_eq!(
+        ledger(&env),
+        before_observers,
+        "setup for fresh supply changed the ledger"
+    );
+    let cursor = event_cursor(&env);
     assert_eq!(
         supply(&env, &controller, &pool, &source, id, &payments, &grants),
         Ok(id),
     );
+    capture_outcome(&env, "price-supplied", cursor);
     let (positions, debts) = ControllerClient::new(&env, &controller).get_account_positions(&id);
     assert!(positions.get(payments[0].0.clone()).unwrap().scaled_amount > 0);
     assert_eq!(debts.len(), 1);

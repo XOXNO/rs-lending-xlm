@@ -1,0 +1,65 @@
+import SorobanLean.Host.LinkedArtifact
+
+open SorobanLean.Host SorobanLean.Wasm
+
+set_option maxRecDepth 12000
+set_option maxHeartbeats 0
+
+local instance : Repr ByteArray where
+  reprPrec bytes precedence := reprPrec bytes.data precedence
+
+deriving instance Repr for ContractTtl.RefKey
+deriving instance Repr for ContractTtl.Executable
+deriving instance Repr for ContractTtl.Key
+deriving instance Repr for ContractTtl.Payload
+
+/-- The ledger rows represented by the snapshot projector. Instance storage is
+    flattened into slots. Instance and code lifetimes are checked separately. -/
+structure SupplyLedgerProjection where
+  storage : List (Storage.Slot Auth.ContractId RuntimeVal × Storage.Entry RuntimeVal)
+  lifecycle : List (ContractTtl.Key × ContractTtl.Payload × UInt32)
+  accounts : List (SacClassic.AccountId × SacClassic.Account)
+  trustlines : List (ContractId.Asset × SacClassic.AccountId × SacClassic.Trustline)
+
+def SupplyLedgerProjection.toLedger (snapshot : SupplyLedgerProjection) : GuestLedger.LedgerState :=
+  { store := snapshot.storage.foldl
+      (fun st (key, value) => Storage.updateSlot st key (some value)) (fun _ => none)
+    contractTtl := snapshot.lifecycle.foldl
+      (fun st (key, value, ttl) => Storage.updateSlot st (ContractTtl.slot key)
+        (some ⟨value, some ttl⟩)) (fun _ => none)
+    classic := snapshot.trustlines.foldl
+      (fun st (asset, id, value) => st.putTrustline asset id value)
+      (snapshot.accounts.foldl (fun st (id, value) => st.putAccount id value) {}) }
+
+def observationsMatch {Key Value : Type} [DecidableEq Value] (keys : List Key)
+    (expected actual : Key → Option Value) : Bool :=
+  keys.all fun key => decide (actual key = expected key)
+
+theorem observationsMatch_iff {Key Value : Type} [DecidableEq Value] (keys : List Key)
+    (expected actual : Key → Option Value) :
+    observationsMatch keys expected actual = true ↔
+      ∀ key ∈ keys, actual key = expected key := by
+  simp [observationsMatch, List.all_eq_true]
+
+private def checkObservations {Key Value : Type} [Repr Key] [Repr Value] [DecidableEq Value]
+    (label : String) (keys : List Key) (expected actual : Key → Option Value) : IO Unit := do
+  unless observationsMatch keys expected actual do
+    let some key := keys.find? (fun key => decide (actual key ≠ expected key))
+      | throw (IO.userError s!"{label}: comparison failed")
+    throw (IO.userError s!"{label}: {repr key}\n  native: {repr (expected key)}\n  Lean: {repr (actual key)}")
+
+/-- Compare every projected row present before or after the invocation, including
+    deletions. The domain is supplied by the native snapshots. -/
+def checkLedger (label : String) (before after : SupplyLedgerProjection)
+    (actual : GuestLedger.LedgerState) : IO Unit := do
+  let expected := after.toLedger
+  checkObservations s!"{label} storage" ((before.storage ++ after.storage).map Prod.fst)
+    expected.store actual.store
+  checkObservations s!"{label} lifecycle" ((before.lifecycle ++ after.lifecycle).map Prod.fst)
+    (expected.contractTtl ∘ ContractTtl.slot) (actual.contractTtl ∘ ContractTtl.slot)
+  checkObservations s!"{label} classic accounts" ((before.accounts ++ after.accounts).map Prod.fst)
+    expected.classic.accounts actual.classic.accounts
+  let keys := (before.trustlines ++ after.trustlines).map fun (asset, owner, _) => (asset, owner)
+  checkObservations s!"{label} trustlines" keys
+    (fun (asset, owner) => expected.classic.trustlines asset owner)
+    (fun (asset, owner) => actual.classic.trustlines asset owner)
