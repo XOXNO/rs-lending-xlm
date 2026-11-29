@@ -1,4 +1,5 @@
 import ReceiptSubtraction
+import SorobanLean.Host.LinkedLedger
 import SorobanLean.ProofAudit
 
 namespace LendingSupply.SupplyExport
@@ -155,15 +156,25 @@ private def onCallerGuard (rest : List Instr) : List Instr :=
 private def entryLabels : List VM.Label :=
   [⟨.block, none, [], [.unreachable]⟩]
 
-private theorem advance_to_caller_guard
+private def callerGuardState (inst : VM.Instance) (initial : σ) (args : Arguments)
+    (rest : List Instr) (sp : BitVec 32) : VM.State σ :=
+  active (allocate inst (sp - 320)) initial args (sp - 320) (onCallerGuard rest)
+    [.i32 (Integer.evalRel .ne (args.caller &&& 255) 77)] entryLabels
+
+/-- Prepend the eleven real export-entry transitions to a continuation from
+    the caller guard. The count is used for terminal proofs and ignored by
+    proofs that only advance to a later frame. -/
+private theorem replay_to_caller_guard
     (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance)
     (initial : σ) (args : Arguments) (rest : List Instr) (sp : BitVec 32) (stack : Global)
     (stackValue : inst.globals[0]? = some (.i32 sp))
     (stackGlobal : wasm.globals[0]? = some stack)
-    (stackMutable : stack.mutable = true) (stackI32 : stack.init.type = .i32) :
-    VM.Advances (VM.step wasm guestHost limits) (entryState inst initial args rest)
-      (active (allocate inst (sp - 320)) initial args (sp - 320) (onCallerGuard rest)
-        [.i32 (Integer.evalRel .ne (args.caller &&& 255) 77)] entryLabels) := by
+    (stackMutable : stack.mutable = true) (stackI32 : stack.init.type = .i32)
+    (execution : VM.State σ → Nat → Prop) (count : Nat)
+    (prepend : ∀ {before after n}, VM.step wasm guestHost limits before = .next after →
+      execution after n → execution before (n + 1))
+    (atGuard : execution (callerGuardState inst initial args rest sp) count) :
+    execution (entryState inst initial args rest) (count + 11) := by
   let step := VM.step wasm guestHost limits
   let scratch := sp - 320
   let outer : List Instr := [.block none (guardedBody rest), .unreachable]
@@ -186,8 +197,8 @@ private theorem advance_to_caller_guard
     have typed : stack.init.type = (.i32 scratch : Value).type := stackI32
     simpa [step, afterTee, active, allocated, allocate, setStack, stackGlobal, stackMutable, typed]
       using effect
-  exact .next readStack (.next rfl (.next subStack (.next teeStack (.next writeStack
-    (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl .refl))))))))))
+  exact prepend readStack (prepend rfl (prepend subStack (prepend teeStack (prepend writeStack
+    (prepend rfl (prepend rfl (prepend rfl (prepend rfl (prepend rfl (prepend rfl atGuard))))))))))
 
 private def decoderCaller (args : Arguments) (scratch : BitVec 32) (rest : List Instr) : VM.Frame :=
   { result := some .i64, locals := locals args scratch, code := rest, labels := entryLabels }
@@ -254,8 +265,13 @@ theorem loaded_supply_enters_account_decoder {bytes : ByteArray}
   let afterGuard := .localGet 4 :: .localGet 1 :: .call decoderIndex :: rest
   let pending := active allocated initial args scratch (.call decoderIndex :: rest)
     [.i64 args.account, .i32 scratch] entryLabels
-  have reachedGuard := advance_to_caller_guard artifact.core guestHost limits inst initial args rest sp stack
-    stackValue abi.stackGlobal abi.stackMutable abi.stackI32
+  have reachedGuard : VM.Advances (VM.step artifact.core guestHost limits)
+      (entryState inst initial args rest) (callerGuardState inst initial args rest sp) :=
+    replay_to_caller_guard artifact.core guestHost limits inst initial args rest sp stack
+      stackValue abi.stackGlobal abi.stackMutable abi.stackI32
+      (fun before _ => VM.Advances (VM.step artifact.core guestHost limits) before
+        (callerGuardState inst initial args rest sp)) 0
+      (fun transition trace => .next transition trace) .refl
   have condition : Integer.evalRel .ne (args.caller &&& 255) 77 = 0 := by rw [callerTagged]; rfl
   have skipped : VM.step artifact.core guestHost limits
       (active allocated initial args scratch (.brIf 0 :: afterGuard) [.i32 0] entryLabels) =
@@ -269,11 +285,56 @@ theorem loaded_supply_enters_account_decoder {bytes : ByteArray}
     have enough : ¬ 4 > limits.locals := by omega
     simpa [pending, active, entered, decoderCaller, decoderType, abi.decoderLocals, Value.type, ValType.zero, enough]
       using advance
-  rw [condition] at reachedGuard
+  simp only [callerGuardState, condition] at reachedGuard
   exact reachedGuard.trans (.next skipped (.next rfl (.next rfl (.next called .refl))))
 
-/-- An incorrectly tagged caller traps before the argument decoder, pause
-    check or authorization. The rejected run leaves the host state unchanged. -/
+private theorem wrong_caller_tag_terminates
+    (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance)
+    (initial : σ) (args : Arguments) (rest : List Instr) (sp : BitVec 32) (stack : Global)
+    (stackValue : inst.globals[0]? = some (.i32 sp))
+    (stackGlobal : wasm.globals[0]? = some stack)
+    (stackMutable : stack.mutable = true) (stackI32 : stack.init.type = .i32)
+    (callerMalformed : args.caller &&& 255 ≠ 77) :
+    let stopped := active (allocate inst (sp - 320)) initial args (sp - 320) [.unreachable]
+    VM.Terminates (VM.step wasm guestHost limits) (entryState inst initial args rest)
+      13 (.error .unreachable) stopped := by
+  let stopped := active (allocate inst (sp - 320)) initial args (sp - 320) [.unreachable]
+  have taggedFalse : (args.caller &&& 255 == 77) = false := beq_eq_false_iff_ne.mpr callerMalformed
+  have condition : Integer.evalRel .ne (args.caller &&& 255) 77 = 1 := by
+    change (BitVec.ofBool (!((args.caller &&& 255) == 77))).setWidth 32 = 1
+    rw [taggedFalse]
+    rfl
+  have rejected : VM.step wasm guestHost limits (callerGuardState inst initial args rest sp) =
+      .next stopped := by
+    rw [callerGuardState, condition]
+    rfl
+  have terminal : VM.Terminates (VM.step wasm guestHost limits) stopped 1
+      (.error .unreachable) stopped := .done rfl
+  exact replay_to_caller_guard wasm guestHost limits inst initial args rest sp stack
+    stackValue stackGlobal stackMutable stackI32
+    (fun before n => VM.Terminates (VM.step wasm guestHost limits) before n (.error .unreachable) stopped)
+    2 (fun transition trace => .next transition trace) (.next rejected terminal)
+
+/-- An incorrectly tagged caller traps in thirteen evaluator steps. More fuel
+    yields the same trap and unchanged host state for any callback. -/
+theorem loaded_supply_rejects_caller_tag_with_fuel {bytes : ByteArray}
+    (artifact : Contract.Loaded bytes protocol)
+    (checked : controllerSupplyEntryChecked artifact.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance)
+    (initial : σ) (args : Arguments) (sp : BitVec 32) (fuel : Nat)
+    (stackValue : inst.globals[0]? = some (.i32 sp))
+    (localsRoom : 6 ≤ limits.locals)
+    (callerMalformed : args.caller &&& 255 ≠ 77) (enoughFuel : 13 ≤ fuel) :
+    VM.runExportOnInstance artifact.core inst guestHost initial "supply" args.words fuel limits =
+      (.error .unreachable, initial) := by
+  obtain ⟨_, _, _, stack, rest, abi⟩ := entry_shape checked
+  have terminal := wrong_caller_tag_terminates artifact.core guestHost limits inst initial args rest sp stack
+    stackValue abi.stackGlobal abi.stackMutable abi.stackI32 callerMalformed
+  rw [run_export_root _ _ _ _ _ _ fuel localsRoom abi, terminal.run_eq enoughFuel]
+  rfl
+
+/-- A malformed caller tag traps before account decoding, pause checks or
+    authorization. The rejected run preserves the host state. -/
 theorem loaded_supply_rejects_caller_tag {bytes : ByteArray}
     (artifact : Contract.Loaded bytes protocol)
     (checked : controllerSupplyEntryChecked artifact.core = true)
@@ -284,28 +345,63 @@ theorem loaded_supply_rejects_caller_tag {bytes : ByteArray}
     (callerMalformed : args.caller &&& 255 ≠ 77) :
     ∃ requiredFuel, ∀ fuel ≥ requiredFuel,
       VM.runExportOnInstance artifact.core inst guestHost initial "supply" args.words fuel limits =
-        (.error .unreachable, initial) := by
-  obtain ⟨_, _, _, stack, rest, abi⟩ := entry_shape checked
-  have reachedGuard := advance_to_caller_guard artifact.core guestHost limits inst initial args rest sp stack
-    stackValue abi.stackGlobal abi.stackMutable abi.stackI32
-  have taggedFalse : (args.caller &&& 255 == 77) = false := beq_eq_false_iff_ne.mpr callerMalformed
-  have condition : Integer.evalRel .ne (args.caller &&& 255) 77 = 1 := by
-    change (BitVec.ofBool (!((args.caller &&& 255) == 77))).setWidth 32 = 1
-    rw [taggedFalse]
-    rfl
-  rw [condition] at reachedGuard
-  let allocated := allocate inst (sp - 320)
-  let stopped := active allocated initial args (sp - 320) [.unreachable]
-  let atGuard := active allocated initial args (sp - 320) (onCallerGuard rest) [.i32 1] entryLabels
-  have rejected : VM.step artifact.core guestHost limits atGuard = .next stopped := rfl
-  have terminated : VM.Terminates (VM.step artifact.core guestHost limits) stopped 1
-      (.error .unreachable) stopped := .done rfl
-  obtain ⟨steps, complete⟩ := (reachedGuard.trans (.next rejected .refl)).thenTerminates terminated
-  refine ⟨steps, fun fuel enough => ?_⟩
-  rw [run_export_root _ _ _ _ _ _ fuel localsRoom abi, complete.run_eq enough]
-  rfl
+        (.error .unreachable, initial) :=
+  ⟨13, fun fuel enough =>
+    loaded_supply_rejects_caller_tag_with_fuel artifact checked guestHost limits inst initial args sp fuel
+      stackValue localsRoom callerMalformed enough⟩
+
+open SorobanLean.Host in
+/-- A linked Controller Supply invocation that reaches the caller-tag guard
+    returns the Host Wasm invalid-action error on a malformed caller. The
+    outer transaction retains the entire input ledger. -/
+theorem linked_supply_rejects_caller_tag
+    (registry : LinkedLedger.Registry protocol) (ctx : GuestLedger.Context)
+    (fuel maxChildDepth : Nat) (ledger : GuestLedger.LedgerState)
+    (request : GuestLedger.Request)
+    (artifact : LinkedLedger.Artifact protocol)
+    (initial : GuestLedger.State) (args : Arguments) (inst : VM.Instance)
+    (sp : BitVec 32)
+    (name : request.functionName = "supply")
+    (checked : controllerSupplyEntryChecked artifact.loaded.core = true)
+    (prepared : GuestLedger.prepare ctx ledger.store request ledger.contractTtl ledger.classic =
+      .ok (args.words, initial))
+    (resolved : LinkedLedger.resolve registry ctx initial = .ok (.wasm artifact))
+    (linked : LinkedLedger.link artifact.loaded.core = .ok ())
+    (instantiated : VM.instantiate artifact.loaded.core = .ok inst)
+    (checkedAbi : LinkedLedger.checkExport artifact.loaded.core request.functionName
+      args.words.size = .ok ())
+    (stackValue : inst.globals[0]? = some (.i32 sp))
+    (callerMalformed : args.caller &&& 255 ≠ 77) (enoughFuel : 13 ≤ fuel) :
+    LinkedLedger.runExport registry ctx fuel maxChildDepth ledger request =
+      .error (.hostError 1 6) ∧
+    Transaction.step (LinkedLedger.runExport registry ctx fuel maxChildDepth)
+      ledger request = (.error (.hostError 1 6), ledger) := by
+  have validName : SymbolCodec.validateObject request.functionName.toUTF8 =
+      .ok "supply".toUTF8 := by rw [name]; rfl
+  have publicName : request.functionName.startsWith "__" = false := by
+    rw [name, String.startsWith_string_eq_false_iff]
+    decide
+  let callback := LinkedLedger.contractFrameHost protocol artifact.loaded.core ctx
+    (LinkedLedger.runChild registry ctx fuel maxChildDepth)
+  have invoked := LinkedLedger.runExport_resolvedWasm registry ctx fuel maxChildDepth ledger
+    request artifact args.words initial inst "supply".toUTF8 validName publicName prepared resolved linked
+    instantiated checkedAbi
+  dsimp only at invoked
+  rw [name] at invoked
+  let execution := VM.runExportOnInstance artifact.loaded.core inst callback initial "supply" args.words fuel
+  change _ = (execution.1.mapError LinkedLedger.vmTrap).bind
+    (fun returned => GuestLedger.finishInvocation returned execution.2) at invoked
+  have executionRejected : execution = (.error .unreachable, initial) :=
+    loaded_supply_rejects_caller_tag_with_fuel artifact.loaded checked callback {} inst initial args sp fuel
+      stackValue (by decide) callerMalformed enoughFuel
+  rw [executionRejected] at invoked
+  have failed : LinkedLedger.runExport registry ctx fuel maxChildDepth ledger request =
+      .error (.hostError 1 6) := invoked
+  exact ⟨failed, Transaction.step_error _ _ _ _ failed⟩
 
 end LendingSupply.SupplyExport
 
 #audit_soroban_theorem LendingSupply.SupplyExport.loaded_supply_enters_account_decoder
 #audit_soroban_theorem LendingSupply.SupplyExport.loaded_supply_rejects_caller_tag
+#audit_soroban_theorem LendingSupply.SupplyExport.loaded_supply_rejects_caller_tag_with_fuel
+#audit_soroban_theorem LendingSupply.SupplyExport.linked_supply_rejects_caller_tag
