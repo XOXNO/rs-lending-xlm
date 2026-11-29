@@ -111,7 +111,10 @@ account ID above the inline U64 range.
 - The malformed-spoke theorem follows the released entry and either U64
   decoder into the real spoke-tag guard. It proves the same whole-ledger
   rollback, returning `WasmVm::InvalidAction` when the trace fits the
-  modeled fuel and an out-of-fuel trap otherwise.
+  modeled fuel and an out-of-fuel trap otherwise. For both account encodings,
+  the checked admitted path passes spoke and assets wire tags and enters
+  the actual pause helper. The saved Supply frame holds the decoded ID
+  and its continuation enters caller authorization after the helper returns.
 - [`SupplyLoopExit.lean`](SupplyLoopExit.lean) proves that the Controller's
   exhausted-iterator branch leaves the deposit loop and copies the exact
   accumulated vector from local 12 to the dispatch operand in local 3.

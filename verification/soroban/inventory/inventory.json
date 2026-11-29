@@ -477,6 +477,27 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "Requires the checked caller and account encodings, expected spoke and assets tags, locals, and scratch space. Pause storage and authorization calls remain open.",
+        "claim": "The released Supply entry and either U64 decoder continue through the admitted spoke and assets wire tags into the actual pause helper, preserving the decoded account ID and saved authorization continuation.",
+        "exports": [
+          "controller.supply"
+        ],
+        "id": "controller-supply-pause-entry",
+        "property": "abi_entry",
+        "references": [
+          {
+            "path": "verification/soroban/supply/SupplyExport.lean",
+            "symbols": [
+              "loaded_supply_enters_pause_helper"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "The caller word has an Address tag, account decoding succeeds, and linked preparation, resolution, ABI and scratch checks pass. The proof covers ABI validation before pause, authorization, and spoke membership.",
         "claim": "After either admitted account-ID encoding, the linked supply export rejects a malformed spoke tag with WasmVm InvalidAction when the trace fits the modeled fuel, or outOfFuel otherwise. Both outcomes preserve the input ledger.",
         "exports": [
@@ -887,8 +908,8 @@
         "scope": "linked_model_segment"
       },
       {
-        "boundary": "The proof starts at the instantiated public export with admitted ABI, initial stack global, and sufficient scratch space. It ends at the decoder return or the VM trap. Outer rollback and later checks remain open.",
-        "claim": "The released Controller repay entry checks the caller tag and decodes an inline or valid object-backed U64 account ID. An invalid caller tag traps before the account decoder with the same Host state.",
+        "boundary": "The proof starts at the instantiated public export with admitted ABI, initial stack global, and sufficient scratch space. The admitted trace ends at the caller authorization call. Vector contents, authorization, outer rollback and accounting remain open.",
+        "claim": "The released Controller repay entry checks the caller tag, decodes either valid U64 account encoding, and reads the account result. A Vec-tagged batch reaches the authorization helper. Malformed caller and batch tags trap with the same Host state.",
         "exports": [
           "controller.repay"
         ],
@@ -899,7 +920,8 @@
             "path": "verification/soroban/repay/ControllerRepayEntry.lean",
             "symbols": [
               "loaded_controller_repay_enters_decoder",
-              "loaded_controller_repay_decodes_account"
+              "loaded_controller_repay_decodes_account",
+              "loaded_controller_repay_checks_batch"
             ]
           }
         ],
@@ -1120,6 +1142,29 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "The result-consumption proof assumes typed words returned by the mode decoder. Symbol decoding and the trace through intervening authorization and setup remain open.",
+        "claim": "The compiled Liquidate prologue passes the original mode word to f319. The caller reads a successful decoder result, and the checked selector routes tag zero to Transfer and one to Credit.",
+        "exports": [
+          "controller.liquidate"
+        ],
+        "id": "controller-liquidation-mode-route",
+        "property": "mode_admission",
+        "references": [
+          {
+            "path": "verification/soroban/liquidation/LiquidationEntry.lean",
+            "symbols": [
+              "loaded_liquidation_enters_mode_decoder",
+              "loaded_liquidation_consumes_mode_result",
+              "loaded_liquidation_routes_decoded_mode"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "Success assumes the saved caller and prepared scratch fields. The mismatch theorem starts after the account loader and preserves the guard's Host state and instance. The export-to-loader path, owner or delegate check, accounting, and outer rollback remain open.",
         "claim": "The checked existing Credit branch enters the account loader. After the loader supplies the receiver fields, same-spoke Normal accounts return to the saved frame and different-spoke accounts trap with exact contract error 310.",
         "exports": [
@@ -1155,6 +1200,28 @@
             "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean",
             "symbols": [
               "applied_share_credit_requires_same_spoke"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "source_theorem"
+      },
+      {
+        "boundary": "One extracted funding leg supplies the budget. The theorem assumes exact balance observations and representable deltas. Compiled router execution and the public strategy composition remain open.",
+        "claim": "For a successful extracted Pool strategy leg funding an admitted measured swap, fee plus input spend plus unused-input refund equals the gross amount. The Pool cash debit equals spend plus refund, and the Controller output delta is positive.",
+        "exports": [
+          "pool.create_strategy",
+          "controller.multiply"
+        ],
+        "id": "strategy-funded-swap-arithmetic",
+        "property": "funding_and_swap_accounting",
+        "references": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+            "symbols": [
+              "funded_strategy_swap_conserves_input"
             ]
           }
         ],
@@ -1224,6 +1291,7 @@
       "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean": "27f76da1b9697d44669c1e50c4b60547bdcc3fb9284e0d37841ac0b48a3e12ca",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
       "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean": "a8cd3f385ab13412339f8d14b047a56801029cd0ac5ec2a5837e56f0684d1e7d",
+      "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean": "d8fcd7acc2bfadca8dcdaecd1d4ab80b822b8ba88180f44403962b2fea75cf7c",
       "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean": "b29457fe090ac2975b237fb8fc561244cd559a50ece2fb7b8649e3293e064c62",
       "verification/aeneas/lean/PoolAeneas/Proofs/ValueCeiling.lean": "45ea886754da6f2516e0dfcc0378de89107384685e2359832af11920981de1f2",
       "verification/soroban/SacPayout.lean": "05561364ba45e60febbb23c2d0914071d66c743ff1b4d637977a57cdeae172e6",
@@ -1237,8 +1305,8 @@
       "verification/soroban/config/SpokeMap.lean": "4e1d74ed840a759fccef9821af725723533096823f05b07eb4ae9e7fc6fffff8",
       "verification/soroban/config/SpokeStorage.lean": "e5d907859252d30e4d190774c3c9856f6c582a0aaac9253fc804ed8ff46e5459",
       "verification/soroban/liquidation/CreditReceiver.lean": "a14274d52fe60df8d0452c33d23e99038197ca0d0d3cf6d071d07c4df8f53a16",
-      "verification/soroban/liquidation/LiquidationEntry.lean": "71203bf311419c465954c0bb9cec23d84484e3254802d45a53de2a72d433f713",
-      "verification/soroban/repay/ControllerRepayEntry.lean": "590657dcae489df3109bf46d5d329556a043b2b007c1d323f86691a1ab4d1065",
+      "verification/soroban/liquidation/LiquidationEntry.lean": "224a947776385e4bee6387adb5c4ca7077402e617a62f458e770dae1fd9984fa",
+      "verification/soroban/repay/ControllerRepayEntry.lean": "fc3343eb6e0db8d9eb06176b4445ee1de4dc3dc72625b21a410dbd7d215e1d46",
       "verification/soroban/repay/PoolRepayLoopPayout.lean": "2bbbefd26f06877f6d8a0f96c439cc96969db07a8591952eead0e464e34a9bd1",
       "verification/soroban/repay/PoolRepayRefund.lean": "26aa0e628f563c03cf9a25e6ef17700ecd7cb2015d88cae88dc0055f95b78e53",
       "verification/soroban/shared/AccountIdDecoder.lean": "64fab6c69b3b65d1a366081fa4f3227029c86ca1ce383221aa4b3f95795e8805",
@@ -1247,14 +1315,14 @@
       "verification/soroban/shared/PoolPayoutAmount.lean": "bc038f95fe121c98c4da379cf310fc985e8c3cd6edb8c5d23a88c0e6cec0d0ae",
       "verification/soroban/supply/OwnerOfEntry.lean": "b18bddd577dd81cc986e70ec8f6f8dba9b71a8949464fe44b7897cf6359409bf",
       "verification/soroban/supply/OwnerStorage.lean": "e3d015d68af575d5e91d254048b7855c8aaa70391bc0c7f5ab4f500b14fcb014",
-      "verification/soroban/supply/PoolSupplyDispatch.lean": "e1434965467c18f25bc29a5fb4d517ba97ea6939d3115ccc63629f56d3104fed",
+      "verification/soroban/supply/PoolSupplyDispatch.lean": "8556a88d7b1f6aeb3cb10d9ce26466d0e90b887d80f1955ce7d8d290bb5c7b68",
       "verification/soroban/supply/ReceiptEncoding.lean": "3cb673bfefbad75b58de6d4bd20b2b78647022e27b6758a3b3cde77cf9e38f33",
       "verification/soroban/supply/SacSupply.lean": "52d92119e48fde038fad8e3c7d5df79e0523bccb71bf549d31b451a9e503d668",
       "verification/soroban/supply/SupplyActionAppend.lean": "87333d812efb461b68317e3d68f36caa1c8d737cba06adb01a036e376474ec00",
       "verification/soroban/supply/SupplyActionMap.lean": "5a1c126e61a01b23870fe8b609b9fd72dc25a2a7bbc578d4d45c9242d785223a",
       "verification/soroban/supply/SupplyActionReturn.lean": "95f25699a8feba4c220a5cbe0af5ad50035caba45491a46f6648658d9c813b70",
       "verification/soroban/supply/SupplyEntryVector.lean": "f4099c26d1e505e3d401cb650f4e85a3d815ddcfd896af2caf0571c56d0daa7d",
-      "verification/soroban/supply/SupplyExport.lean": "df994d837bdfcf6630c89452fbf4800ee22ac3c1740f8f2c92473f04d3cf959e",
+      "verification/soroban/supply/SupplyExport.lean": "653abcc95a6749b55a7bb0b9f9f3e97b57773e107b0bb02120cfca5cd899aa2e",
       "verification/soroban/supply/SupplyReceiptComposition.lean": "40c83ba620e2006c4bf36ab1a0e49f457f3d8afe84a6dfdd2518f55919f975d6",
       "verification/soroban/supply/SupplyReceiptProof.lean": "66d44db07aea17bc5ddd0a87ae5861c66d448568d9cbd37841f236197706940a",
       "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691",

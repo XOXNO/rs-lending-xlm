@@ -269,6 +269,16 @@ def report_endpoint_requirements(tag):
         ("controller", "liquidate", "Credit"),
         ("pool", "withdraw", "liquidation"),
         ("pool", "seize_positions", ""),
+        ("pool", "create_strategy", ""),
+        ("pool", "net_settle", ""),
+        ("pool", "flash_loan", ""),
+        ("controller", "multiply", ""),
+        ("controller", "swap_debt", ""),
+        ("controller", "swap_collateral", ""),
+        ("controller", "repay_debt_with_collateral", ""),
+        ("controller", "flash_position", ""),
+        ("controller", "flash_loan", ""),
+        ("controller", "migrate_from_blend", ""),
     ])
     for contract, operation, mode in targets:
         export = f"{contract}.{operation}"

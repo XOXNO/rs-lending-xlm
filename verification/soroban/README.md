@@ -93,6 +93,13 @@ or negative payments, aggregate overflow, a market without active
 debt, and a later leg or refund that fails after the payer has funded
 an earlier leg. Preserve the available exits after freeze or delisting.
 
+## Strategies
+
+The [strategy verification plan](strategy/README.md) tracks the Controller
+composition of lending operations, external swaps and callbacks, and the
+shared Pool funding and settlement entrypoints. Their whole-export proofs
+and native strategy replays remain open.
+
 ## Configuration and accounting
 
 The [liquidation curve checks](config/LiquidationCurve.lean) cover the decoded
@@ -155,7 +162,8 @@ verification/soroban/run.sh --release-gate --published /path/to/release-wasm v2.
 
 After the checks pass, strict mode lists the outstanding whole-endpoint
 success and rejection obligations for the Controller and Pool exports,
-including both liquidation modes, and exits with status 3. All 24 are open. Turning this gate green
+including both liquidation modes and strategy funding, and exits with
+status 3. All 44 are open. Turning this gate green
 requires kernel-checked theorems bound to the exact Wasm and reviewed endpoint
 statements, alongside these replay results.
 

@@ -22,8 +22,11 @@ tag, preserves the original seizure-mode word, and calls the shared
 account decoder. Inline and object-backed account IDs resume the same
 public frame with the exact U64 and success flag in scratch memory.
 The proof assumes a valid caller and account representation, room for
-the locals, and writable scratch. Mode decoding and authorization
-follow this trace.
+the locals, and writable scratch. The next checked trace enters the real
+mode decoder with the original mode word. After successful decoding, the
+caller loads the discriminant and receiver ID. The checked selector sends
+tag zero to Transfer and tag one to Credit. The decoder's internal symbol
+checks and the intervening authorization and setup remain open.
 
 ## Existing credit receiver guard
 

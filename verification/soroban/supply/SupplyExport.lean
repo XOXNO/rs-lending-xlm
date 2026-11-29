@@ -72,6 +72,32 @@ def controllerSupplySpokeGuardChecked (wasm : Module) : Bool :=
       ReceiptSubtraction.checksPrefix spokeGuard (body.drop decoderEntryPrefix.length)
     | _ => false
 
+private def pauseIndex : Nat := 355
+private def pauseType : FuncType := ⟨#[], none⟩
+
+private def preparePause : List Instr :=
+  [.localGet 4, .memory (.load .i64 8 false 3 8), .localSet 1,
+    .localGet 4, .const (.i32 4), .memory (.store .i32 4 2 0),
+    .localGet 4, .memory (.load .i32 4 false 2 0), .drop,
+    .localGet 3, .const (.i64 255), .numeric (.bin .i64 .and), .const (.i64 75),
+    .numeric (.rel .i64 .ne), .brIf 0]
+
+def postPauseAuthorizationPrefix : List Instr := [.localGet 0, .call 226]
+
+/-- Check the released Supply post-decoder ABI guards, pause call site and
+    pause helper frame signature, and caller-authorization continuation. -/
+def controllerSupplyPauseEntryChecked (wasm : Module) : Bool :=
+  (functionAt wasm exportIndex).any (fun fn =>
+    match fn.body.drop allocation.length with
+    | [.block none body, .unreachable] =>
+      ReceiptSubtraction.checksPrefix
+        (spokeGuard ++ preparePause ++ [.call pauseIndex] ++ postPauseAuthorizationPrefix)
+        (body.drop decoderEntryPrefix.length)
+    | _ => false) &&
+    decide (wasm.imports.size ≤ pauseIndex ∧
+      (VM.functionType wasm pauseIndex).toOption = some pauseType) &&
+    (functionAt wasm pauseIndex).any (·.locals.isEmpty)
+
 private theorem entry_body_shape {code : List Instr} (checked : entryBodyChecked code = true) :
     ∃ rest, code = entryBody rest := by
   obtain ⟨allocationMatches, branchMatches⟩ := Bool.and_eq_true_iff.mp checked
@@ -118,6 +144,32 @@ private theorem exact_spoke_guard {wasm : Module}
   simp only [Option.any_some, body] at checked
   change ReceiptSubtraction.checksPrefix spokeGuard rest = true at checked
   exact ReceiptSubtraction.checked_has_prefix checked
+
+private theorem exact_pause_entry {wasm : Module}
+    (abi : EntryShape wasm entry fn decoder stack rest)
+    (checked : controllerSupplyPauseEntryChecked wasm = true) :
+    ∃ tail pause,
+      rest = spokeGuard ++ preparePause ++ (.call pauseIndex :: (postPauseAuthorizationPrefix ++ tail)) ∧
+      wasm.imports.size ≤ pauseIndex ∧ functionAt wasm pauseIndex = some pause ∧
+      VM.functionType wasm pauseIndex = .ok pauseType ∧ pause.locals = #[] := by
+  simp only [controllerSupplyPauseEntryChecked, Bool.and_eq_true] at checked
+  obtain ⟨⟨prefixChecked, pauseAbi⟩, helperChecked⟩ := checked
+  obtain ⟨defined, typed⟩ := of_decide_eq_true pauseAbi
+  have found : functionAt wasm exportIndex = some fn := by
+    rw [← abi.exportAtIndex]
+    exact abi.exportFunction
+  rw [found] at prefixChecked
+  have shape := abi.body
+  simp only [Option.any_some, shape] at prefixChecked
+  change ReceiptSubtraction.checksPrefix
+        (spokeGuard ++ preparePause ++ [.call pauseIndex] ++ postPauseAuthorizationPrefix) rest = true at prefixChecked
+  obtain ⟨tail, remains⟩ := ReceiptSubtraction.checked_has_prefix prefixChecked
+  cases pauseFn : functionAt wasm pauseIndex with
+  | none => simp [pauseFn] at helperChecked
+  | some pause =>
+    have empty : pause.locals.isEmpty = true := by simpa [pauseFn] using helperChecked
+    exact ⟨tail, pause, by simpa only [List.append_assoc, List.cons_append, List.nil_append] using remains, defined, rfl, type_of_option typed,
+      Array.isEmpty_iff.mp empty⟩
 
 private theorem entry_shape {wasm : Module} (checked : controllerSupplyEntryChecked wasm = true) :
     ∃ entry fn decoder stack rest, EntryShape wasm entry fn decoder stack rest := by
@@ -483,14 +535,25 @@ private theorem load_successful_account_status
   change scratch.toNat + 0 + index < scratch.toNat + 8
   omega
 
-private theorem wrong_spoke_tag_terminates_after_decode
+private def spokeBranchState
+    (inst : VM.Instance) (initial : σ) (args : Arguments) (sp : BitVec 32)
+    (tail : List Instr) (memory : MemoryState) (condition : BitVec 32) : VM.State σ :=
+  let base := afterAccountDecoderState inst initial args sp (.brIf 0 :: tail) memory
+  {base with frame := {base.frame with stack := [.i32 condition]}}
+
+/-- Prepend the ten nonbranch instructions shared by the admitted and
+    rejected spoke-tag paths. -/
+private theorem replay_to_spoke_branch
     (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance)
     (initial : σ) (args : Arguments) (sp : BitVec 32) (tail : List Instr) (memory : MemoryState)
+    (condition : BitVec 32)
     (status : Memory.loadU 64 8 memory.bytes (sp - 320) 0 = .ok 0)
-    (malformed : args.spoke &&& 255 ≠ 4) :
-    ∃ final, VM.Terminates (VM.step wasm guestHost limits)
-      (afterAccountDecoderState inst initial args sp (spokeGuard ++ tail) memory)
-      12 (.error .unreachable) final ∧ final.host = initial := by
+    (comparedTag : Integer.evalRel .ne (args.spoke &&& 255) 4 = condition)
+    (execution : VM.State σ → Nat → Prop) (count : Nat)
+    (prepend : ∀ {before after n}, VM.step wasm guestHost limits before = .next after →
+      execution after n → execution before (n + 1))
+    (atBranch : execution (spokeBranchState inst initial args sp tail memory condition) count) :
+    execution (afterAccountDecoderState inst initial args sp (spokeGuard ++ tail) memory) (count + 10) := by
   let step := VM.step wasm guestHost limits
   let base := afterAccountDecoderState inst initial args sp [] memory
   let on := fun code stack => {base with frame := {base.frame with code, stack}}
@@ -501,22 +564,181 @@ private theorem wrong_spoke_tag_terminates_after_decode
   have loaded : step (on (.memory loadOp :: loadTail) [.i32 (sp - 320)]) =
       .next (on loadTail [.i64 0]) :=
     ReceiptSubtraction.step_load_i64 wasm guestHost limits base memory (sp - 320) 0 0 [] loadTail rfl status
+  have compared : step (on (.numeric (.rel .i64 .ne) :: afterCompare)
+      [.i64 4, .i64 (args.spoke &&& 255), .i32 0]) =
+      .next (on afterCompare [.i32 condition, .i32 0]) := by
+    change (.next (on afterCompare [.i32 (Integer.evalRel .ne (args.spoke &&& 255) 4), .i32 0]) :
+      VM.Step σ) = _
+    rw [comparedTag]
+  have combined : step (on afterCompare [.i32 condition, .i32 0]) =
+      .next (spokeBranchState inst initial args sp tail memory condition) := by
+    change (.next (on (.brIf 0 :: tail) [.i32 (0#32 ||| condition)]) : VM.Step σ) = _
+    rw [show (0#32) ||| condition = condition from BitVec.zero_or]
+    rfl
+  exact prepend rfl (prepend loaded (prepend rfl (prepend rfl (prepend rfl (prepend rfl (prepend rfl
+    (prepend rfl (prepend compared (prepend combined atBranch)))))))))
+
+private theorem wrong_spoke_tag_terminates_after_decode
+    (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance)
+    (initial : σ) (args : Arguments) (sp : BitVec 32) (tail : List Instr) (memory : MemoryState)
+    (status : Memory.loadU 64 8 memory.bytes (sp - 320) 0 = .ok 0)
+    (malformed : args.spoke &&& 255 ≠ 4) :
+    ∃ final, VM.Terminates (VM.step wasm guestHost limits)
+      (afterAccountDecoderState inst initial args sp (spokeGuard ++ tail) memory)
+      12 (.error .unreachable) final ∧ final.host = initial := by
   have tagFalse : (args.spoke &&& 255 == 4) = false := beq_eq_false_iff_ne.mpr malformed
   have badTag : Integer.evalRel .ne (args.spoke &&& 255) 4 = 1 := by
     change (BitVec.ofBool (!((args.spoke &&& 255) == 4))).setWidth 32 = 1
     rw [tagFalse]
     rfl
-  have compared : step (on (.numeric (.rel .i64 .ne) :: afterCompare)
-      [.i64 4, .i64 (args.spoke &&& 255), .i32 0]) =
-      .next (on afterCompare [.i32 1, .i32 0]) := by
-    change (.next (on afterCompare [.i32 (Integer.evalRel .ne (args.spoke &&& 255) 4), .i32 0]) :
-      VM.Step σ) = _
-    rw [badTag]
+  let base := afterAccountDecoderState inst initial args sp [] memory
   let stopped := {base with frame := {base.frame with code := [.unreachable], labels := []}}
-  have escapes : step (on (.brIf 0 :: tail) [.i32 1]) = .next stopped := rfl
+  let step := VM.step wasm guestHost limits
+  have escapes : step (spokeBranchState inst initial args sp tail memory 1) = .next stopped := rfl
   refine ⟨stopped, ?_, rfl⟩
-  exact .next rfl (.next loaded (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl
-    (.next compared (.next rfl (.next escapes (.done rfl)))))))))))
+  exact replay_to_spoke_branch wasm guestHost limits inst initial args sp tail memory 1 status badTag
+    (fun before n => VM.Terminates step before n (.error .unreachable) stopped) 2
+    (fun advance trace => .next advance trace) (.next escapes (.done rfl))
+
+private theorem write_and_reload_pause_marker (memory : MemoryState) (scratch : BitVec 32)
+    (bounds : Memory.effectiveAddress scratch 0 + 4 ≤ memory.bytes.size) :
+    ∃ written, Memory.store memory.bytes scratch 0 4 (4#32) = .ok written ∧
+      Memory.loadU 32 4 written scratch 0 = .ok 4 := by
+  cases stored : Memory.store memory.bytes scratch 0 4 (4#32) with
+  | error trap =>
+    cases trap
+    have outside := (Memory.store_trap_iff memory.bytes scratch 0 4 (4#32)).mp stored
+    exact False.elim (Nat.not_lt_of_ge bounds outside)
+  | ok written =>
+    have load := Memory.store_load_roundtrip memory.bytes scratch 0 4 (4#32)
+    rw [stored, ite_eq_left bounds] at load
+    change (Memory.load written scratch 0 4).map BitVec.toNat = .ok 4 at load
+    rw [← Memory.loadU_spec written scratch 0 32 4 (by decide)] at load
+    change (Memory.loadU 32 4 written scratch 0#32).map BitVec.toNat = .ok 4 at load
+    refine ⟨written, rfl, ?_⟩
+    cases found : Memory.loadU 32 4 written scratch 0#32 with
+    | error trap =>
+      rw [found] at load
+      contradiction
+    | ok bits =>
+      rw [found] at load
+      exact congrArg Except.ok (BitVec.eq_of_toNat_eq (Except.ok.inj load))
+
+private theorem step_store_pause_marker
+    (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (memory : MemoryState) (scratch : BitVec 32)
+    (written : Memory.LinearMemory) (rest : List Instr)
+    (visible : state.inst.memory = some memory)
+    (stored : Memory.store memory.bytes scratch 0 4 (4#32) = .ok written) :
+    VM.step wasm guestHost limits {state with frame := {state.frame with
+      code := .memory (.store .i32 4 2 0) :: rest, stack := [.i32 4, .i32 scratch]}} =
+      .next {state with
+        inst := {state.inst with memory := some {memory with bytes := written}}
+        frame := {state.frame with code := rest, stack := []}} := by
+  let op := MemoryOp.store .i32 4 2 0
+  have evaluated : Operands.evalMemory op state.inst.memory [.i32 4, .i32 scratch] =
+      .ok (some {memory with bytes := written}, []) := by
+    rw [visible]
+    have transition := Operands.store_step memory scratch 0 .i32 4 2 (4#32) [] (by decide)
+    rw [stored] at transition
+    exact transition
+  let before := {state with frame := {state.frame with
+    code := .memory op :: rest, stack := [.i32 4, .i32 scratch]}}
+  let execute : Except Trap (VM.Step σ) := do
+    let (newMemory, stack) ← Operands.evalMemory op state.inst.memory [.i32 4, .i32 scratch]
+    return .next {
+      state with
+      inst := {state.inst with memory := newMemory}
+      frame := {state.frame with code := rest, stack} }
+  change (match execute with
+    | .error trap => VM.Step.done (.error trap) before
+    | .ok next => next) = _
+  unfold execute
+  rw [evaluated]
+  rfl
+
+/-- State at the first instruction of the actual Supply pause helper. Its
+    saved caller contains the decoded account ID in local 1. -/
+def pauseHelperState (inst : VM.Instance) (initial : σ) (args : Arguments) (sp : BitVec 32)
+    (account : BitVec 64) (rest helperBody : List Instr) (memory : MemoryState) : VM.State σ :=
+  let caller := afterAccountDecoderState inst initial {args with account} sp rest memory
+  {caller with frame := {result := none, code := helperBody}, callers := caller.frame :: caller.callers}
+
+private theorem advances_through_admitted_abi
+    (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
+    (inst : VM.Instance) (initial : σ) (args : Arguments) (sp : BitVec 32) (account : BitVec 64)
+    (memory : MemoryState) (written : Memory.LinearMemory) (tail : List Instr) (pause : Function)
+    (defined : wasm.imports.size ≤ pauseIndex) (pauseFound : functionAt wasm pauseIndex = some pause)
+    (pauseTyped : VM.functionType wasm pauseIndex = .ok pauseType) (pauseLocals : pause.locals = #[])
+    (status : Memory.loadU 64 8 memory.bytes (sp - 320) 0 = .ok 0)
+    (accountLoaded : Memory.loadU 64 8 memory.bytes (sp - 320) 8 = .ok account)
+    (spokeTagged : args.spoke &&& 255 = 4) (assetsTagged : args.assets &&& 255 = 75)
+    (markerStored : Memory.store memory.bytes (sp - 320) 0 4 (4#32) = .ok written)
+    (markerLoaded : Memory.loadU 32 4 written (sp - 320) 0 = .ok 4) :
+    VM.Advances (VM.step wasm guestHost limits)
+      (afterAccountDecoderState inst initial args sp
+        (spokeGuard ++ preparePause ++ .call pauseIndex :: tail) memory)
+      (pauseHelperState inst initial args sp account tail pause.body {memory with bytes := written}) := by
+  let step := VM.step wasm guestHost limits
+  let scratch := sp - 320
+  let afterCall := .call pauseIndex :: tail
+  let guardRest := preparePause ++ afterCall
+  let base := afterAccountDecoderState inst initial args sp [] memory
+  let frameAt := fun words mem code stack =>
+    let state := afterAccountDecoderState inst initial words sp code mem
+    {state with frame := {state.frame with stack}}
+  have comparison : Integer.evalRel .ne (args.spoke &&& 255) 4 = 0 := by rw [spokeTagged]; rfl
+  let atGuard := spokeBranchState inst initial args sp guardRest memory 0
+  have admitSpoke : step atGuard = .next (frameAt args memory guardRest []) := rfl
+  have reachesGuard : VM.Advances step
+      (afterAccountDecoderState inst initial args sp (spokeGuard ++ guardRest) memory) atGuard :=
+    replay_to_spoke_branch wasm guestHost limits inst initial args sp guardRest memory 0 status comparison
+      (fun before _ => VM.Advances step before atGuard) 0
+      (fun advance trace => .next advance trace) .refl
+  let decodedArgs := {args with account}
+  let updated := {memory with bytes := written}
+  let afterAssets := .brIf 0 :: afterCall
+  let assetsTest := .numeric (.rel .i64 .ne) :: afterAssets
+  let checkAssets := [.localGet 3, .const (.i64 255), .numeric (.bin .i64 .and),
+    .const (.i64 75)] ++ assetsTest
+  let dropMarker := .drop :: checkAssets
+  let readMarker := .memory (.load .i32 4 false 2 0) :: dropMarker
+  let storeTail := .localGet 4 :: readMarker
+  let putMarker := .memory (.store .i32 4 2 0) :: storeTail
+  let writeMarker := .localGet 4 :: .const (.i32 4) :: putMarker
+  let readTail := .localSet 1 :: writeMarker
+  have foundAccount : step (frameAt args memory (.memory (.load .i64 8 false 3 8) :: readTail)
+      [.i32 scratch]) = .next (frameAt args memory readTail [.i64 account]) :=
+    ReceiptSubtraction.step_load_i64 wasm guestHost limits base memory scratch 8 account [] readTail
+      rfl accountLoaded
+  have setAccount : step (frameAt args memory readTail [.i64 account]) =
+      .next (frameAt decodedArgs memory writeMarker []) := rfl
+  have wroteMarker : step (frameAt decodedArgs memory putMarker [.i32 4, .i32 scratch]) =
+      .next (frameAt decodedArgs updated storeTail []) :=
+    step_store_pause_marker wasm guestHost limits (frameAt decodedArgs memory [] []) memory
+      scratch written storeTail rfl markerStored
+  have loadedMarker : step (frameAt decodedArgs updated readMarker [.i32 scratch]) =
+      .next (frameAt decodedArgs updated dropMarker [.i32 4]) :=
+    ReceiptSubtraction.step_load_i32 wasm guestHost limits (frameAt decodedArgs updated [] [])
+      updated scratch 0 4 2 4 [] dropMarker (by decide) rfl markerLoaded
+  have assetComparison : Integer.evalRel .ne (args.assets &&& 255) 75 = 0 := by rw [assetsTagged]; rfl
+  have tested : step (frameAt decodedArgs updated assetsTest [.i64 75, .i64 (args.assets &&& 255)]) =
+      .next (frameAt decodedArgs updated afterAssets [.i32 0]) := by
+    change (.next (frameAt decodedArgs updated afterAssets
+      [.i32 (Integer.evalRel .ne (args.assets &&& 255) 75)]) : VM.Step σ) = _
+    rw [assetComparison]
+  let pending := frameAt decodedArgs updated afterCall []
+  have opened : step pending = .next (pauseHelperState inst initial args sp account tail pause.body updated) := by
+    have called := VM.call_defined_step wasm guestHost limits pending tail pauseIndex pauseType pause
+      defined pauseFound pauseTyped
+    simpa [step, pending, frameAt, afterCall, pauseHelperState, afterAccountDecoderState, active,
+      pauseType, pauseLocals] using called
+  have admitted : VM.Advances step (frameAt args memory guardRest [])
+      (pauseHelperState inst initial args sp account tail pause.body updated) :=
+    .next rfl (.next foundAccount (.next setAccount (.next rfl (.next rfl (.next wroteMarker
+      (.next rfl (.next loadedMarker (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl
+      (.next tested (.next rfl (.next opened .refl)))))))))))))))
+  simpa only [guardRest, afterCall, List.append_assoc] using reachesGuard.trans (.next admitSpoke admitted)
 
 private theorem terminates_out_of_fuel
     {wasm : Module} {guestHost : VM.Host σ} {limits : VM.LimitsConfig}
@@ -545,6 +767,105 @@ inductive DecodableAccountId (wasm : Module) (objects : GuestObjects.Table)
       (readValue : GuestObjects.readU64 objects wire = .ok account)
 
 open SorobanLean.Host in
+/-- The numeric value represented by an admitted inline word or a U64 object
+    in the invocation-local table. -/
+def AccountIdValue (objects : GuestObjects.Table) (wire account : BitVec 64) : Prop :=
+  (Integer.wrapI64 wire &&& 255 = 6 ∧ account = wire >>> 8) ∨
+  (SorobanLean.Host.Value.rawTag wire = 64 ∧ GuestObjects.readU64 objects wire = .ok account)
+
+open SorobanLean.Host in
+private theorem decodes_account_at_checked_tail
+    (protocol : UInt32) (wasm : Module) (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested)
+    (limits : VM.LimitsConfig) (inst : VM.Instance) (initial : GuestLedger.State)
+    (args : Arguments) (sp : BitVec 32) (memory : MemoryState)
+    (abi : EntryShape wasm entry fn decoder stack rest)
+    (stackValue : inst.globals[0]? = some (.i32 sp))
+    (localsRoom : 6 ≤ limits.locals) (callerTagged : args.caller &&& 255 = 77)
+    (decodable : DecodableAccountId wasm initial.objects args.account)
+    (visible : inst.memory = some memory) (bounds : (sp - 320).toNat + 16 ≤ memory.bytes.size) :
+    let callback := LinkedLedger.contractFrameHost protocol wasm ctx runChild
+    ∃ account flagBytes valueBytes,
+      AccountIdValue initial.objects args.account account ∧
+      Memory.store memory.bytes (sp - 320) 0 8 (0#64) = .ok flagBytes ∧
+      Memory.store flagBytes (sp - 320) 8 8 account = .ok valueBytes ∧
+      VM.Advances (VM.step wasm callback limits) (entryState inst initial args rest)
+        (afterAccountDecoderState inst initial args sp rest {memory with bytes := valueBytes}) := by
+  intro callback
+  cases decodable with
+  | inline checked tagged =>
+    obtain ⟨flagBytes, valueBytes, flagged, saved, advanced⟩ :=
+      decodes_inline_at_checked_tail wasm callback limits inst initial args sp memory abi
+        checked stackValue localsRoom callerTagged tagged visible bounds
+    exact ⟨args.account >>> 8, flagBytes, valueBytes, .inl ⟨tagged, rfl⟩, flagged, saved, advanced⟩
+  | object account checked tagged readValue =>
+    obtain ⟨flagBytes, valueBytes, flagged, saved, advanced⟩ :=
+      decodes_object_at_checked_tail protocol wasm ctx runChild limits inst initial args sp memory
+        account abi checked stackValue localsRoom callerTagged tagged readValue visible bounds
+    exact ⟨account, flagBytes, valueBytes, .inr ⟨tagged, readValue⟩, flagged, saved, advanced⟩
+
+def pauseHelperBody (wasm : Module) : Option (List Instr) :=
+  (functionAt wasm pauseIndex).map (·.body)
+
+open SorobanLean.Host in
+/-- The released Supply export reaches its actual pause helper after
+    accepting the decoder result and the spoke and vector tags. The saved
+    caller has the exact decoded account in local 1, and the ledger is
+    unchanged at this boundary. -/
+theorem loaded_supply_enters_pause_helper {bytes : ByteArray}
+    (artifact : Contract.Loaded bytes protocol)
+    (entryChecked : controllerSupplyEntryChecked artifact.core = true)
+    (pauseChecked : controllerSupplyPauseEntryChecked artifact.core = true)
+    (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested)
+    (limits : VM.LimitsConfig) (inst : VM.Instance) (initial : GuestLedger.State)
+    (args : Arguments) (sp : BitVec 32) (fuel : Nat) (memory : MemoryState)
+    (stackValue : inst.globals[0]? = some (.i32 sp))
+    (localsRoom : 6 ≤ limits.locals) (callerTagged : args.caller &&& 255 = 77)
+    (decodable : DecodableAccountId artifact.core initial.objects args.account)
+    (visible : inst.memory = some memory) (bounds : (sp - 320).toNat + 16 ≤ memory.bytes.size)
+    (spokeTagged : args.spoke &&& 255 = 4) (assetsTagged : args.assets &&& 255 = 75) :
+    let callback := LinkedLedger.contractFrameHost protocol artifact.core ctx runChild
+    ∃ rest tail body account flagBytes valueBytes written,
+      pauseHelperBody artifact.core = some body ∧
+      AccountIdValue initial.objects args.account account ∧
+      VM.runExportOnInstance artifact.core inst callback initial "supply" args.words fuel limits =
+        (let (result, updated) := VM.run artifact.core callback limits fuel (entryState inst initial args rest)
+         (result, updated.host)) ∧
+      Memory.store memory.bytes (sp - 320) 0 8 (0#64) = .ok flagBytes ∧
+      Memory.store flagBytes (sp - 320) 8 8 account = .ok valueBytes ∧
+      Memory.store valueBytes (sp - 320) 0 4 (4#32) = .ok written ∧
+      VM.Advances (VM.step artifact.core callback limits) (entryState inst initial args rest)
+        (pauseHelperState inst initial args sp account (postPauseAuthorizationPrefix ++ tail)
+      body {memory with bytes := written}) := by
+  intro callback
+  obtain ⟨_, _, _, _, rest, abi⟩ := entry_shape entryChecked
+  obtain ⟨tail, pause, continuation, defined, found, typed, empty⟩ := exact_pause_entry abi pauseChecked
+  obtain ⟨account, flagBytes, valueBytes, accountValue, flagged, saved, decoded⟩ :=
+    decodes_account_at_checked_tail protocol artifact.core ctx runChild limits inst initial args sp memory
+      abi stackValue localsRoom callerTagged decodable visible bounds
+  let scratch := sp - 320
+  let decodedMemory := {memory with bytes := valueBytes}
+  have status := load_successful_account_status memory.bytes flagBytes valueBytes scratch account bounds flagged saved
+  have flagSize : flagBytes.size = memory.bytes.size := (Memory.store_spec flagged).1
+  have valueSize : valueBytes.size = flagBytes.size := (Memory.store_spec saved).1
+  have accountFits : Memory.effectiveAddress scratch 8 + 8 ≤ flagBytes.size := by
+    rw [flagSize]
+    exact bounds
+  have accountLoaded := ReceiptSubtraction.load_matches_store scratch 8 account accountFits saved
+  have markerFits : Memory.effectiveAddress scratch 0 + 4 ≤ decodedMemory.bytes.size := by
+    change (sp - 320).toNat + 0 + 4 ≤ valueBytes.size
+    rw [valueSize, flagSize]
+    omega
+  obtain ⟨written, markerStored, markerLoaded⟩ := write_and_reload_pause_marker decodedMemory scratch markerFits
+  have entersPause := advances_through_admitted_abi artifact.core callback limits inst initial args sp account
+    decodedMemory written (postPauseAuthorizationPrefix ++ tail) pause defined found typed empty status accountLoaded
+    spokeTagged assetsTagged markerStored markerLoaded
+  have helperBody : pauseHelperBody artifact.core = some pause.body := by
+    simp [pauseHelperBody, found]
+  rw [← continuation] at entersPause
+  exact ⟨rest, tail, pause.body, account, flagBytes, valueBytes, written, helperBody, accountValue,
+    run_export_root _ _ _ _ _ _ fuel localsRoom abi, flagged, saved, markerStored, decoded.trans entersPause⟩
+
+open SorobanLean.Host in
 /-- Starting at the checked public Supply entry with a decodable account,
     the released spoke wire guard traps at `unreachable` before pause or
     authorization. The same checked export body supplies the decoder return
@@ -571,35 +892,16 @@ theorem loaded_supply_rejects_malformed_spoke {bytes : ByteArray}
   intro callback
   obtain ⟨_, _, _, _, rest, abi⟩ := entry_shape entryChecked
   obtain ⟨tail, guardShape⟩ := exact_spoke_guard abi spokeChecked
-  have completes (account : BitVec 64)
-      (decoderTrace : ∃ flagBytes valueBytes,
-        Memory.store memory.bytes (sp - 320) 0 8 (0#64) = .ok flagBytes ∧
-        Memory.store flagBytes (sp - 320) 8 8 account = .ok valueBytes ∧
-        VM.Advances (VM.step artifact.core callback limits) (entryState inst initial args rest)
-          (afterAccountDecoderState inst initial args sp rest {memory with bytes := valueBytes})) :
-      ∃ steps final, VM.Terminates (VM.step artifact.core callback limits) (entryState inst initial args rest)
-        steps (.error .unreachable) final ∧ final.host = initial := by
-    obtain ⟨flagBytes, valueBytes, flagged, saved, prefixTrace⟩ := decoderTrace
-    let resultMemory := {memory with bytes := valueBytes}
-    have status := load_successful_account_status memory.bytes flagBytes valueBytes
-      (sp - 320) account bounds flagged saved
-    obtain ⟨stopped, rejected, preserved⟩ := wrong_spoke_tag_terminates_after_decode
-      artifact.core callback limits inst initial args sp tail resultMemory status malformed
-    rw [← guardShape] at rejected
-    obtain ⟨steps, terminal⟩ := prefixTrace.thenTerminates rejected
-    exact ⟨steps, stopped, terminal, preserved⟩
-  obtain ⟨steps, final, terminal, preserved⟩ :
-      ∃ steps final, VM.Terminates (VM.step artifact.core callback limits) (entryState inst initial args rest)
-        steps (.error .unreachable) final ∧ final.host = initial := by
-    cases decodable with
-    | inline checked tagged =>
-      exact completes (args.account >>> 8)
-        (decodes_inline_at_checked_tail artifact.core callback limits inst initial args sp memory abi
-          checked stackValue localsRoom callerTagged tagged visible bounds)
-    | object account checked tagged readValue =>
-      exact completes account
-        (decodes_object_at_checked_tail protocol artifact.core ctx runChild limits inst initial args sp memory
-          account abi checked stackValue localsRoom callerTagged tagged readValue visible bounds)
+  obtain ⟨account, flagBytes, valueBytes, _, flagged, saved, prefixTrace⟩ :=
+    decodes_account_at_checked_tail protocol artifact.core ctx runChild limits inst initial args sp memory
+      abi stackValue localsRoom callerTagged decodable visible bounds
+  let resultMemory := {memory with bytes := valueBytes}
+  have status := load_successful_account_status memory.bytes flagBytes valueBytes
+    (sp - 320) account bounds flagged saved
+  obtain ⟨final, rejected, preserved⟩ := wrong_spoke_tag_terminates_after_decode
+    artifact.core callback limits inst initial args sp tail resultMemory status malformed
+  rw [← guardShape] at rejected
+  obtain ⟨steps, terminal⟩ := prefixTrace.thenTerminates rejected
   refine ⟨rest, steps, final, terminal, preserved, fun fuel => ?_⟩
   rw [run_export_root _ _ _ _ _ _ fuel localsRoom abi]
   by_cases enough : steps ≤ fuel
@@ -788,3 +1090,5 @@ end LendingSupply.SupplyExport
 
 #audit_soroban_theorem LendingSupply.SupplyExport.loaded_supply_rejects_malformed_spoke
 #audit_soroban_theorem LendingSupply.SupplyExport.linked_supply_rejects_malformed_spoke
+
+#audit_soroban_theorem LendingSupply.SupplyExport.loaded_supply_enters_pause_helper

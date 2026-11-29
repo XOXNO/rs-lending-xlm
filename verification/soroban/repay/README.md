@@ -27,8 +27,10 @@ through the native Stellar Asset Contract.
 account decoder. It checks inline and object-backed U64 IDs and the exact
 scratch result in the resumed Controller frame. The proof assumes an
 Address-tagged caller and sufficient scratch space. The checked entry
-traps on a malformed caller tag before invoking the decoder. Payment vector
-validation, authorization, and subsequent accounting remain open.
+traps on a malformed caller tag before invoking the decoder. The next
+checked trace reads the decoded ID and checks the payment vector tag.
+A Vec tag reaches the caller authorization helper. A different tag traps
+with unchanged Host state. Vector contents and accounting remain open.
 
 ## Released Pool refund proofs
 

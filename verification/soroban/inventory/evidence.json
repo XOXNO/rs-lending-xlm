@@ -306,6 +306,21 @@
     ]
   },
   {
+    "id": "controller-supply-pause-entry",
+    "exports": ["controller.supply"],
+    "property": "abi_entry",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released Supply entry and either U64 decoder continue through the admitted spoke and assets wire tags into the actual pause helper, preserving the decoded account ID and saved authorization continuation.",
+    "boundary": "Requires the checked caller and account encodings, expected spoke and assets tags, locals, and scratch space. Pause storage and authorization calls remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyExport.lean",
+        "symbols": ["loaded_supply_enters_pause_helper"]
+      }
+    ]
+  },
+  {
     "id": "controller-supply-invalid-spoke-wire",
     "exports": ["controller.supply"],
     "property": "assertions_and_rollback",
@@ -574,12 +589,12 @@
     "property": "abi_entry",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The released Controller repay entry checks the caller tag and decodes an inline or valid object-backed U64 account ID. An invalid caller tag traps before the account decoder with the same Host state.",
-    "boundary": "The proof starts at the instantiated public export with admitted ABI, initial stack global, and sufficient scratch space. It ends at the decoder return or the VM trap. Outer rollback and later checks remain open.",
+    "claim": "The released Controller repay entry checks the caller tag, decodes either valid U64 account encoding, and reads the account result. A Vec-tagged batch reaches the authorization helper. Malformed caller and batch tags trap with the same Host state.",
+    "boundary": "The proof starts at the instantiated public export with admitted ABI, initial stack global, and sufficient scratch space. The admitted trace ends at the caller authorization call. Vector contents, authorization, outer rollback and accounting remain open.",
     "references": [
       {
         "path": "verification/soroban/repay/ControllerRepayEntry.lean",
-        "symbols": ["loaded_controller_repay_enters_decoder", "loaded_controller_repay_decodes_account"]
+        "symbols": ["loaded_controller_repay_enters_decoder", "loaded_controller_repay_decodes_account", "loaded_controller_repay_checks_batch"]
       }
     ]
   },
@@ -712,6 +727,21 @@
     ]
   },
   {
+    "id": "controller-liquidation-mode-route",
+    "exports": ["controller.liquidate"],
+    "property": "mode_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The compiled Liquidate prologue passes the original mode word to f319. The caller reads a successful decoder result, and the checked selector routes tag zero to Transfer and one to Credit.",
+    "boundary": "The result-consumption proof assumes typed words returned by the mode decoder. Symbol decoding and the trace through intervening authorization and setup remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/liquidation/LiquidationEntry.lean",
+        "symbols": ["loaded_liquidation_enters_mode_decoder", "loaded_liquidation_consumes_mode_result", "loaded_liquidation_routes_decoded_mode"]
+      }
+    ]
+  },
+  {
     "id": "liquidation-linked-credit-receiver-guard",
     "exports": ["controller.liquidate"],
     "property": "credit_receiver_admission",
@@ -738,6 +768,21 @@
       {
         "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean",
         "symbols": ["applied_share_credit_requires_same_spoke"]
+      }
+    ]
+  },
+  {
+    "id": "strategy-funded-swap-arithmetic",
+    "exports": ["pool.create_strategy", "controller.multiply"],
+    "property": "funding_and_swap_accounting",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "For a successful extracted Pool strategy leg funding an admitted measured swap, fee plus input spend plus unused-input refund equals the gross amount. The Pool cash debit equals spend plus refund, and the Controller output delta is positive.",
+    "boundary": "One extracted funding leg supplies the budget. The theorem assumes exact balance observations and representable deltas. Compiled router execution and the public strategy composition remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+        "symbols": ["funded_strategy_swap_conserves_input"]
       }
     ]
   },

@@ -879,6 +879,8 @@ def main (args : List String) : IO Unit := do
   let .ok pool := Contract.load poolBytes 28 | throw (IO.userError "invalid Pool Wasm")
   unless LendingSupply.SupplyExport.controllerSupplyEntryChecked controller.core do
     throw (IO.userError "Controller supply export and account decoder ABI differ from the checked release shape")
+  unless LendingSupply.SupplyExport.controllerSupplyPauseEntryChecked controller.core do
+    throw (IO.userError "Controller Supply admission or pause entry differs from the checked release shape")
   unless LendingSupply.SupplyExport.controllerSupplySpokeGuardChecked controller.core do
     throw (IO.userError "Controller post-decoder spoke tag guard differs from the checked release shape")
   unless LendingVerification.AccountIdDecoder.objectChecked controller.core do

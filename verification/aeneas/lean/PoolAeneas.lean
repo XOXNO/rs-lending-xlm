@@ -37,6 +37,7 @@ import PoolAeneas.Proofs.GlobalSync
 -- Operation legs and the Certora pool summaries.
 import PoolAeneas.Proofs.Legs
 import PoolAeneas.Proofs.Legs2
+import PoolAeneas.Proofs.StrategySwap
 import PoolAeneas.Proofs.Summaries
 import PoolAeneas.Proofs.NoFit
 -- The market value ceiling as a stored-state invariant of every leg.

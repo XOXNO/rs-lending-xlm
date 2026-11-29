@@ -5,7 +5,9 @@ namespace LendingVerification.LiquidationEntry
 
 open SorobanLean.Wasm
 open LendingVerification.AccountIdDecoder
-open LendingSupply.ReceiptSubtraction (checksPrefix checked_has_prefix step_store_i64)
+open LendingSupply.ReceiptSubtraction
+  (checksPrefix checked_has_prefix frame step_load_i32 step_load_i64 step_store_i64
+    load_matches_store load_of_equal_bytes)
 
 private def exportIndex : Nat := 397
 private def entryType : FuncType := ⟨#[.i64, .i64, .i64, .i64], some .i64⟩
@@ -31,14 +33,48 @@ private def decoderOperands : List Instr :=
   [.localGet 4, .const (.i32 688), .numeric (.bin .i32 .add), .localTee 5,
     .localGet 1, .call accountDecoderIndex]
 
+def modeDecoderIndex : Nat := 319
+private def modeDecoderType : FuncType := ⟨#[.i32, .i32], none⟩
+private def modeDecoderLocals : Array (Nat × ValType) := #[(1, .i32), (2, .i64)]
+
+private def accountFlagLoad : Instr := .memory (.load .i64 8 false 3 688)
+private def accountIdLoad : Instr := .memory (.load .i64 8 false 3 696)
+private def markerStore : Instr := .memory (.store .i32 4 2 688)
+private def markerLoad : Instr := .memory (.load .i32 4 false 2 688)
+
+private def accountResult : List Instr :=
+  [.localGet 4, accountFlagLoad, .const (.i64 1), .numeric (.rel .i64 .eq), .brIf 0,
+    .localGet 4, accountIdLoad, .localSet 24]
+
+private def paymentsGuard : List Instr :=
+  [.localGet 2, .const (.i64 255), .numeric (.bin .i64 .and), .const (.i64 75),
+    .numeric (.rel .i64 .ne), .brIf 0]
+
+private def modeOperands : List Instr :=
+  [.localGet 5, .localGet 4, .const (.i32 8), .numeric (.bin .i32 .add)]
+
+private def toModeDecoder : List Instr :=
+  accountResult ++ [.localGet 4, .const (.i32 4), markerStore, .localGet 4, markerLoad, .drop] ++
+    paymentsGuard ++ modeOperands ++ [.call modeDecoderIndex]
+
+private def modeResult : List Instr :=
+  [.localGet 4, accountFlagLoad, .localTee 28, .const (.i64 2), .numeric (.rel .i64 .eq),
+    .brIf 0, .localGet 4, accountIdLoad, .localSet 15]
+
 /-- The continuation inside each of the export's five nested blocks. -/
 structure EntryContinuations where
-  afterDecoder : List Instr
+  afterModeResult : List Instr
   afterInner : List Instr
   afterFourth : List Instr
   afterThird : List Instr
   afterSecond : List Instr
   afterOuter : List Instr
+
+def EntryContinuations.afterModeDecoder (code : EntryContinuations) : List Instr :=
+  modeResult ++ code.afterModeResult
+
+private def EntryContinuations.afterDecoder (code : EntryContinuations) : List Instr :=
+  toModeDecoder ++ code.afterModeDecoder
 
 private def blocks (code : EntryContinuations) : List Instr :=
   .block none
@@ -52,7 +88,7 @@ private def entryBody (code : EntryContinuations) : List Instr := setup ++ block
 
 private def guardedBodyChecked : List Instr → Bool
   | .block none (.block none (.block none (.block none (.block none body :: _) :: _) :: _) :: _) :: _ =>
-    checksPrefix (callerGuard ++ decoderOperands) body
+    checksPrefix (callerGuard ++ decoderOperands ++ toModeDecoder ++ modeResult) body
   | _ => false
 
 private def bodyChecked (code : List Instr) : Bool :=
@@ -76,10 +112,11 @@ private theorem checked_blocks {body : List Instr} (checked : guardedBodyChecked
   unfold guardedBodyChecked at checked
   split at checked
   next guard afterInner afterFourth afterThird afterSecond afterOuter =>
-    obtain ⟨afterDecoder, guardShape⟩ := checked_has_prefix checked
-    refine ⟨⟨afterDecoder, afterInner, afterFourth, afterThird, afterSecond, afterOuter⟩, ?_⟩
+    obtain ⟨afterModeResult, guardShape⟩ := checked_has_prefix checked
+    refine ⟨⟨afterModeResult, afterInner, afterFourth, afterThird, afterSecond, afterOuter⟩, ?_⟩
     rw [guardShape]
-    rfl
+    simp only [blocks, EntryContinuations.afterDecoder, EntryContinuations.afterModeDecoder,
+      List.append_assoc]
   next => contradiction
 
 private theorem checked_body {body : List Instr} (checked : bodyChecked body = true) :
@@ -99,6 +136,24 @@ private theorem checked_type {wasm : Module} {index : Nat} {signature : FuncType
     (checked : (VM.functionType wasm index).toOption = some signature) :
     VM.functionType wasm index = .ok signature := by
   cases found : VM.functionType wasm index <;> simp_all [Except.toOption]
+
+/-- Check that the call following account decoding enters the defined SeizeMode helper. -/
+def controllerModeDecoderChecked (wasm : Module) : Bool :=
+  decide (wasm.imports.size ≤ modeDecoderIndex ∧
+      (VM.functionType wasm modeDecoderIndex).toOption = some modeDecoderType) &&
+    (functionAt wasm modeDecoderIndex).any (fun fn => fn.locals == modeDecoderLocals)
+
+private theorem checked_mode_decoder {wasm : Module} (checked : controllerModeDecoderChecked wasm = true) :
+    ∃ fn, wasm.imports.size ≤ modeDecoderIndex ∧
+      VM.functionType wasm modeDecoderIndex = .ok modeDecoderType ∧
+      functionAt wasm modeDecoderIndex = some fn ∧ fn.locals = modeDecoderLocals := by
+  obtain ⟨abi, locals⟩ := Bool.and_eq_true_iff.mp checked
+  obtain ⟨defined, typed⟩ := of_decide_eq_true abi
+  cases found : functionAt wasm modeDecoderIndex with
+  | none => simp [found] at locals
+  | some fn =>
+    exact ⟨fn, defined, checked_type typed, rfl, by
+      simpa only [found, Option.any_some, beq_iff_eq] using locals⟩
 
 private structure EntryShape (wasm : Module) (entry : Export)
     (fn decoder : Function) (spGlobal : Global) (code : EntryContinuations) : Prop where
@@ -444,11 +499,466 @@ theorem loaded_liquidation_decodes_object_account
     modeMemory output args.account account flagBytes valueBytes decoderChecked objectTag readAt
     memoryAvailable flagged stored
 
+private def resultFrame (inst : VM.Instance) (initial : σ) (args : Arguments) (scratch : BitVec 32)
+    (code : EntryContinuations) (memory : MemoryState) : VM.State σ :=
+  { frame := decoderCaller args scratch code
+    callers := [{result := some .i64}]
+    inst := {allocate inst scratch with memory := some memory}
+    «host» := initial }
+
+private def inputPointer (scratch : BitVec 32) : BitVec 32 := scratch + 8
+private def resultPointer (scratch : BitVec 32) : BitVec 32 := scratch + 688
+
+private theorem offset_matches (pointer : BitVec 32) (delta offset : Nat)
+    (fits : pointer.toNat + delta + offset < 2^32) :
+    Memory.effectiveAddress (pointer + BitVec.ofNat 32 delta) (BitVec.ofNat 32 offset) =
+      Memory.effectiveAddress pointer (BitVec.ofNat 32 (delta + offset)) := by
+  have deltaFits : delta < 2^32 := by omega
+  have offsetFits : offset < 2^32 := by omega
+  have sumFits : delta + offset < 2^32 := by omega
+  unfold Memory.effectiveAddress
+  simp only [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt deltaFits,
+    Nat.mod_eq_of_lt offsetFits, Nat.mod_eq_of_lt sumFits]
+  rw [Nat.mod_eq_of_lt (by omega : pointer.toNat + delta < 2^32)]
+  omega
+
+private theorem load64_alias (bytes : Memory.LinearMemory) (left base right offset : BitVec 32)
+    (same : Memory.effectiveAddress left base = Memory.effectiveAddress right offset) :
+    Memory.loadU 64 8 bytes left base = Memory.loadU 64 8 bytes right offset := by
+  simp only [Memory.loadU, Memory.load, same]
+
+private theorem store_in_bounds {bytes written : Memory.LinearMemory} {ptr offset : BitVec 32}
+    {width count : Nat} {word : BitVec width}
+    (stored : Memory.store bytes ptr offset count word = .ok written) :
+    Memory.effectiveAddress ptr offset + count ≤ bytes.size := by
+  by_cases fit : Memory.effectiveAddress ptr offset + count ≤ bytes.size
+  · exact fit
+  · have trap := (Memory.store_trap_iff bytes ptr offset count word).mpr (Nat.lt_of_not_ge fit)
+    rw [trap] at stored
+    contradiction
+
+private theorem account_result_loads (bytes flagBytes valueBytes : Memory.LinearMemory)
+    (scratch : BitVec 32) (account : BitVec 64)
+    (fits : scratch.toNat + 704 < 2^32)
+    (flagged : Memory.store bytes (resultPointer scratch) 0 8 (0#64) = .ok flagBytes)
+    (saved : Memory.store flagBytes (resultPointer scratch) 8 8 account = .ok valueBytes) :
+    Memory.loadU 64 8 valueBytes scratch 688 = .ok 0 ∧
+    Memory.loadU 64 8 valueBytes scratch 696 = .ok account := by
+  have outputRange : (resultPointer scratch).toNat + 16 ≤ bytes.size := by
+    have highStored := store_in_bounds saved
+    have sameSize := (Memory.store_spec flagged).1
+    change (resultPointer scratch).toNat + 8 + 8 ≤ flagBytes.size at highStored
+    omega
+  have accountLow : (BitVec.append account (0#64)).extractLsb' 0 64 = (0#64) :=
+    BitVec.extractLsb'_append_eq_right
+  have accountHigh : (BitVec.append account (0#64)).extractLsb' 64 64 = account :=
+    BitVec.extractLsb'_append_eq_left
+  have loads := LendingSupply.ReceiptSubtraction.reads_written_receipt bytes flagBytes valueBytes
+    (resultPointer scratch) (BitVec.append account (0#64)) outputRange
+    (by simpa only [accountLow] using flagged) (by simpa only [accountHigh] using saved)
+  rw [accountLow, accountHigh] at loads
+  have flagAddress : Memory.effectiveAddress (resultPointer scratch) 0 =
+      Memory.effectiveAddress scratch 688 := offset_matches scratch 688 0 (by omega)
+  have valueAddress : Memory.effectiveAddress (resultPointer scratch) 8 =
+      Memory.effectiveAddress scratch 696 := offset_matches scratch 688 8 (by omega)
+  exact ⟨(load64_alias valueBytes _ _ _ _ flagAddress).symm.trans loads.1,
+    (load64_alias valueBytes _ _ _ _ valueAddress).symm.trans loads.2⟩
+
+private theorem stable_mode_word {width bytesWritten : Nat}
+    (before after : Memory.LinearMemory) (readPointer readOffset writePointer writeOffset : BitVec 32)
+    (value : BitVec width)
+    (stored : Memory.store before writePointer writeOffset bytesWritten value = .ok after)
+    (fits : Memory.effectiveAddress readPointer readOffset + 8 ≤ before.size)
+    (separate : Memory.effectiveAddress readPointer readOffset + 8 ≤
+      Memory.effectiveAddress writePointer writeOffset) :
+    Memory.loadU 64 8 after readPointer readOffset = Memory.loadU 64 8 before readPointer readOffset := by
+  obtain ⟨sameSize, _, untouched⟩ := Memory.store_spec stored
+  apply load_of_equal_bytes before after readPointer readOffset fits (by rwa [sameSize])
+  intro index within
+  exact untouched _ (.inl (by omega))
+
+private theorem store_marker (bytes : Memory.LinearMemory) (scratch : BitVec 32)
+    (fits : Memory.effectiveAddress scratch 688 + 4 ≤ bytes.size) :
+    ∃ marked, Memory.store bytes scratch 688 4 (4#32) = .ok marked ∧
+      Memory.loadU 32 4 marked scratch 688 = .ok 4 := by
+  let marked := Memory.writeBytes bytes (Memory.effectiveAddress scratch 688) (Memory.disassembleLE 4 4)
+  have wrote : Memory.store bytes scratch 688 4 (4#32) = .ok marked := by
+    simp only [Memory.store, fits, ↓reduceIte, marked]
+    rfl
+  refine ⟨marked, wrote, ?_⟩
+  have loaded := Memory.store_load_roundtrip bytes scratch 688 4 (4#32)
+  rw [wrote, ite_eq_left fits] at loaded
+  change (Memory.load marked scratch (688#32) 4).map BitVec.toNat = .ok 4 at loaded
+  cases read : Memory.load marked scratch (688#32) 4 with
+  | error trap =>
+    rw [read] at loaded
+    contradiction
+  | ok value =>
+    rw [read] at loaded
+    have exactWord : value = 4 := BitVec.eq_of_toNat_eq (Except.ok.inj loaded)
+    subst value
+    change (Memory.load marked scratch (688#32) 4).map (BitVec.setWidth 32) = _
+    rw [read]
+    rfl
+
+private theorem marker_store_step
+    (wasm : Module) (callback : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (memory : MemoryState) (scratch : BitVec 32) (marked : Memory.LinearMemory) (rest : List Instr)
+    (visible : state.inst.memory = some memory)
+    (wrote : Memory.store memory.bytes scratch 688 4 (4#32) = .ok marked) :
+    VM.step wasm callback limits
+      {state with frame := {state.frame with
+        code := markerStore :: rest
+        stack := [.i32 4, .i32 scratch]}} =
+      .next {state with
+        inst := {state.inst with memory := some {memory with bytes := marked}}
+        frame := {state.frame with code := rest, stack := []}} := by
+  let operation := MemoryOp.store .i32 4 2 688
+  have evaluated : Operands.evalMemory operation state.inst.memory
+      [.i32 4, .i32 scratch] = .ok (some {memory with bytes := marked}, []) := by
+    rw [visible]
+    change (do
+      let bytes ← (Memory.store memory.bytes scratch 688 4 (4#32)).mapError Trap.memory
+      pure (some {memory with bytes}, [])) = _
+    rw [wrote]
+    rfl
+  let before := {state with frame := {state.frame with
+    code := .memory operation :: rest
+    stack := [.i32 4, .i32 scratch]}}
+  let executed : Except Trap (VM.Step σ) := do
+    let (out, stack) ← Operands.evalMemory operation state.inst.memory [.i32 4, .i32 scratch]
+    return .next {state with
+      inst := {state.inst with memory := out}
+      frame := {state.frame with code := rest, stack}}
+  change (match executed with
+    | .error err => VM.Step.done (.error err) before
+    | .ok out => out) = _
+  unfold executed
+  rw [evaluated]
+  rfl
+
+private def modeCaller (args : Arguments) (scratch : BitVec 32) (code : EntryContinuations)
+    (account : BitVec 64) : VM.Frame :=
+  let caller := decoderCaller args scratch code
+  {caller with
+    locals := caller.locals.setIfInBounds 24 (.i64 account)
+    code := code.afterModeDecoder}
+
+/-- The real helper frame reached by f397 after forwarding the mode word pointer. -/
+def modeDecoderState (inst : VM.Instance) (initial : σ) (args : Arguments) (scratch : BitVec 32)
+    (code : EntryContinuations) (body : List Instr) (memory : MemoryState) (account : BitVec 64) :
+    VM.State σ :=
+  { frame := {
+      result := none
+      locals := #[.i32 (resultPointer scratch), .i32 (inputPointer scratch), .i32 0] ++ Array.replicate 2 (.i64 0)
+      code := body}
+    callers := [modeCaller args scratch code account, {result := some .i64}]
+    inst := {allocate inst scratch with memory := some memory}
+    «host» := initial }
+
+set_option maxHeartbeats 1200000 in
+private theorem account_to_mode_steps
+    (wasm : Module) (callback : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance)
+    (initial : σ) (args : Arguments) (scratch : BitVec 32) (code : EntryContinuations)
+    (memory : MemoryState) (marked : Memory.LinearMemory) (account : BitVec 64) (decoder : Function)
+    (decoderDefined : wasm.imports.size ≤ modeDecoderIndex)
+    (decoderFound : functionAt wasm modeDecoderIndex = some decoder)
+    (decoderTyped : VM.functionType wasm modeDecoderIndex = .ok modeDecoderType)
+    (decoderLocals : decoder.locals = modeDecoderLocals)
+    (localsRoom : 5 ≤ limits.locals)
+    (loadedFlag : Memory.loadU 64 8 memory.bytes scratch 688 = .ok 0)
+    (loadedId : Memory.loadU 64 8 memory.bytes scratch 696 = .ok account)
+    (markedAt : Memory.store memory.bytes scratch 688 4 (4#32) = .ok marked)
+    (readMarker : Memory.loadU 32 4 marked scratch 688 = .ok 4)
+    (paymentsTag : args.payments &&& 255 = 75) :
+    VM.Advances (VM.step wasm callback limits) (resultFrame inst initial args scratch code memory)
+      (modeDecoderState inst initial args scratch code decoder.body {memory with bytes := marked} account) := by
+  let step := VM.step wasm callback limits
+  let base := resultFrame inst initial args scratch code memory
+  let localsBefore := base.frame.locals
+  let localsAfter := (modeCaller args scratch code account).locals
+  let updated := {base with inst := {base.inst with memory := some {memory with bytes := marked}}}
+  let callCode := .call modeDecoderIndex :: code.afterModeDecoder
+  let startMode := modeOperands ++ callCode
+  let checkPayments := paymentsGuard ++ startMode
+  let afterMarker := .localGet 4 :: markerLoad :: .drop :: checkPayments
+  let writeMarker := .localGet 4 :: .const (.i32 4) :: markerStore :: afterMarker
+  let afterAccount := .localSet 24 :: writeMarker
+  let readAccount := accountIdLoad :: afterAccount
+  let afterFlag := .const (.i64 1) :: .numeric (.rel .i64 .eq) :: .brIf 0 :: .localGet 4 :: readAccount
+  let readFlag := accountFlagLoad :: afterFlag
+  have flag := step_load_i64 wasm callback limits (frame base localsBefore []) memory scratch 688 0 []
+    afterFlag rfl loadedFlag
+  have idWord := step_load_i64 wasm callback limits (frame base localsBefore []) memory scratch 696 account []
+    afterAccount rfl loadedId
+  have written := marker_store_step wasm callback limits (frame base localsAfter []) memory scratch marked
+    afterMarker rfl markedAt
+  have loaded := step_load_i32 wasm callback limits (frame updated localsAfter []) {memory with bytes := marked}
+    scratch 688 4 2 4 [] (.drop :: checkPayments) (by decide) rfl readMarker
+  have toMarker : VM.Advances step base (frame base localsAfter writeMarker) := by
+    have body : base = frame base localsBefore (.localGet 4 :: readFlag) := by
+      change resultFrame inst initial args scratch code memory = _
+      rfl
+    rw [body]
+    exact .next rfl (.next flag (.next rfl (.next rfl (.next rfl
+      (.next rfl (.next idWord (.next rfl .refl)))))))
+  have toPayments : VM.Advances step (frame base localsAfter writeMarker)
+      (frame updated localsAfter checkPayments) :=
+    .next rfl (.next rfl (.next written (.next rfl (.next loaded (.next rfl .refl)))))
+  let pending := frame updated localsAfter callCode
+    [.i32 (inputPointer scratch), .i32 (resultPointer scratch)]
+  have tagStep : step (frame updated localsAfter
+      (.numeric (.rel .i64 .ne) :: .brIf 0 :: startMode) [.i64 75, .i64 (args.payments &&& 255)]) =
+      .next (frame updated localsAfter (.brIf 0 :: startMode) [.i32 0]) := by
+    rw [paymentsTag]
+    rfl
+  have prepare : VM.Advances step (frame updated localsAfter checkPayments) pending :=
+    .next rfl (.next rfl (.next rfl (.next rfl (.next tagStep
+      (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl .refl)))))))))
+  have entered : step pending =
+      .next (modeDecoderState inst initial args scratch code decoder.body
+        {memory with bytes := marked} account) := by
+    have transition := VM.call_defined_step wasm callback limits pending code.afterModeDecoder
+      modeDecoderIndex modeDecoderType decoder decoderDefined decoderFound decoderTyped
+    dsimp only at transition
+    rw [decoderLocals] at transition
+    have enough : ¬ 5 > limits.locals := Nat.not_lt.mpr localsRoom
+    simpa [step, pending, frame, base, updated, modeDecoderState, modeCaller, resultFrame,
+      callCode, modeDecoderType, modeDecoderLocals, Value.type, ValType.zero, enough,
+      decoderCaller, localsAfter] using transition
+  exact toMarker.trans (toPayments.trans (prepare.trans (.next entered .refl)))
+
+set_option maxHeartbeats 1000000 in
+/-- Continue either successful liquidated-account decoder to the real f319
+    call. The source account is in local 24, and f319 receives the same saved
+    mode word at scratch+8. This theorem reaches mode decoding before any
+    liquidator authorization or settlement. -/
+theorem loaded_liquidation_enters_mode_decoder
+    {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
+    (modeChecked : controllerModeDecoderChecked artifact.core = true)
+    (callback : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance) (initial : σ)
+    (args : Arguments) (sp : BitVec 32) (fuel : Nat) (original modeMemory : MemoryState)
+    (account : BitVec 64)
+    (decoded : AccountDecoded artifact callback limits inst initial args sp fuel modeMemory account)
+    (range : (sp - 880).toNat + 704 < 2^32)
+    (modeStored : Memory.store original.bytes (sp - 880) 8 8 args.mode = .ok modeMemory.bytes)
+    (paymentsTag : args.payments &&& 255 = 75) (localsRoom : 5 ≤ limits.locals) :
+    let scratch := sp - 880
+    ∃ code body memory,
+      (functionAt artifact.core modeDecoderIndex).map (·.body) = some body ∧
+      VM.runExportOnInstance artifact.core inst callback initial "liquidate" args.words fuel limits =
+        (let (result, next) := VM.run artifact.core callback limits fuel
+          (entryState inst initial args code)
+         (result, next.host)) ∧
+      Memory.loadU 64 8 memory.bytes (inputPointer scratch) 0 = .ok args.mode ∧
+      VM.Advances (VM.step artifact.core callback limits) (entryState inst initial args code)
+        (modeDecoderState inst initial args scratch code body memory account) := by
+  let scratch := sp - 880
+  obtain ⟨code, flagBytes, valueBytes, fromExport, flagged, saved, accountTrace⟩ := decoded
+  obtain ⟨decoder, defined, typed, located, localsEq⟩ := checked_mode_decoder modeChecked
+  obtain ⟨flagRead, idRead⟩ := account_result_loads modeMemory.bytes flagBytes valueBytes
+    scratch account range flagged saved
+  have modeFits := store_in_bounds modeStored
+  have savedMode := load_matches_store scratch 8 args.mode modeFits modeStored
+  have modeSize := (Memory.store_spec modeStored).1
+  have visibleMode : Memory.effectiveAddress scratch 8 + 8 ≤ modeMemory.bytes.size := by
+    rwa [modeSize]
+  have sameFlagSize := (Memory.store_spec flagged).1
+  have sameValueSize := (Memory.store_spec saved).1
+  have scratchRange : scratch.toNat + 704 < 2^32 := range
+  have resultAddr : (resultPointer scratch).toNat = scratch.toNat + 688 := by
+    unfold resultPointer
+    rw [BitVec.toNat_add, Nat.mod_eq_of_lt (by change scratch.toNat + 688 < 2^32; omega)]
+    rfl
+  have resultFits : Memory.effectiveAddress scratch 688 + 4 ≤ valueBytes.size := by
+    have fitsValue := store_in_bounds saved
+    change (resultPointer scratch).toNat + 8 + 8 ≤ flagBytes.size at fitsValue
+    rw [resultAddr] at fitsValue
+    change scratch.toNat + 688 + 4 ≤ valueBytes.size
+    omega
+  obtain ⟨marked, markedAt, readMarker⟩ := store_marker valueBytes scratch resultFits
+  have afterFlag := stable_mode_word modeMemory.bytes flagBytes scratch 8 (resultPointer scratch) 0
+    (0#64) flagged visibleMode (by simp [Memory.effectiveAddress, resultAddr])
+  have postFlagFits : Memory.effectiveAddress scratch 8 + 8 ≤ flagBytes.size := by rwa [sameFlagSize]
+  have afterValue := stable_mode_word flagBytes valueBytes scratch 8 (resultPointer scratch) 8
+    account saved postFlagFits (by simp [Memory.effectiveAddress, resultAddr])
+  have postValueFits : Memory.effectiveAddress scratch 8 + 8 ≤ valueBytes.size := by
+    rwa [sameValueSize]
+  have afterMarker := stable_mode_word valueBytes marked scratch 8 scratch 688
+    (4#32) markedAt postValueFits (by simp [Memory.effectiveAddress])
+  have addresses : Memory.effectiveAddress (inputPointer scratch) 0 = Memory.effectiveAddress scratch 8 :=
+    offset_matches scratch 8 0 (by omega)
+  have preserved : Memory.loadU 64 8 marked (inputPointer scratch) 0 = .ok args.mode := by
+    rw [load64_alias marked _ _ _ _ addresses, afterMarker, afterValue, afterFlag, savedMode]
+  have steps := account_to_mode_steps artifact.core callback limits inst initial args scratch code
+    {modeMemory with bytes := valueBytes} marked account decoder defined located typed localsEq
+    localsRoom flagRead idRead markedAt readMarker paymentsTag
+  exact ⟨code, decoder.body, {modeMemory with bytes := marked}, by rw [located]; rfl,
+    fromExport, preserved, accountTrace.trans steps⟩
+
+/-- The f397 frame restored when the void f319 mode decoder returns. -/
+def modeReturned (inst : VM.Instance) (initial : σ) (args : Arguments) (scratch : BitVec 32)
+    (code : EntryContinuations) (account : BitVec 64) : VM.State σ :=
+  { frame := modeCaller args scratch code account
+    callers := [{result := some .i64}]
+    inst
+    «host» := initial }
+
+private def modeLocals (resumed : VM.State σ) (tag receiver : BitVec 64) : Array Value :=
+  (resumed.frame.locals.setIfInBounds 28 (.i64 tag)).setIfInBounds 15 (.i64 receiver)
+
+set_option maxHeartbeats 1000000 in
+/-- On a successful f319 return, f397 keeps the mode discriminant in local 28
+    and the decoded payload in local 15. Local 24 retains the liquidated
+    account. The f319 symbol and payload decoding are separate obligations. -/
+theorem loaded_liquidation_consumes_mode_result
+    {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
+    (callback : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance)
+    (initial : σ) (args : Arguments) (scratch : BitVec 32) (code : EntryContinuations)
+    (account tag receiver : BitVec 64) (memory : MemoryState)
+    (visible : inst.memory = some memory)
+    (readTag : Memory.loadU 64 8 memory.bytes scratch 688 = .ok tag)
+    (validTag : tag = 0 ∨ tag = 1)
+    (readReceiver : Memory.loadU 64 8 memory.bytes scratch 696 = .ok receiver) :
+    let resumed := modeReturned inst initial args scratch code account
+    let next := frame resumed (modeLocals resumed tag receiver) code.afterModeResult
+    VM.Advances (VM.step artifact.core callback limits) resumed next ∧
+      next.frame.locals[24]? = some (.i64 account) ∧
+      next.frame.locals[28]? = some (.i64 tag) ∧
+      next.frame.locals[15]? = some (.i64 receiver) ∧ next.host = initial := by
+  intro resumed next
+  let step := VM.step artifact.core callback limits
+  let previous := resumed.frame.locals
+  let tagged := previous.setIfInBounds 28 (.i64 tag)
+  let setReceiver := .localSet 15 :: code.afterModeResult
+  let loadReceiver := accountIdLoad :: setReceiver
+  let afterGuard := .localGet 4 :: loadReceiver
+  let checkTag := .const (.i64 2) :: .numeric (.rel .i64 .eq) :: .brIf 0 :: afterGuard
+  let afterTag := .localTee 28 :: checkTag
+  let readFirst := accountFlagLoad :: afterTag
+  have start : resumed = frame resumed previous (.localGet 4 :: readFirst) := rfl
+  have readsTag := step_load_i64 artifact.core callback limits (frame resumed previous [])
+    memory scratch 688 tag [] afterTag visible readTag
+  have readsReceiver := step_load_i64 artifact.core callback limits (frame resumed tagged [])
+    memory scratch 696 receiver [] setReceiver visible readReceiver
+  have equalTest : Integer.evalRel .eq tag 2 = 0 := by
+    rcases validTag with rfl | rfl <;> rfl
+  have condition : step (frame resumed tagged (.numeric (.rel .i64 .eq) :: .brIf 0 :: afterGuard)
+      [.i64 2, .i64 tag]) = .next (frame resumed tagged (.brIf 0 :: afterGuard) [.i32 0]) := by
+    rw [← equalTest]
+    rfl
+  have trace : VM.Advances step (frame resumed previous (.localGet 4 :: readFirst)) next :=
+    .next rfl (.next readsTag (.next rfl (.next rfl (.next condition
+      (.next rfl (.next rfl (.next readsReceiver (.next rfl .refl))))))))
+  exact ⟨start.symm ▸ trace, rfl, rfl, rfl, rfl⟩
+
+private def modePreparation : List Instr :=
+  [.localGet 0, .call 18, .drop, .call 227, .localGet 4, .const (.i32 16),
+    .numeric (.bin .i32 .add), .localGet 24, .call 156, .localGet 4, .const (.i32 48),
+    .numeric (.bin .i32 .add), .localTee 5, .call 141, .localGet 2, .call 81]
+
+def modeCondition : List Instr := [.localGet 28, .const (.i64 1), .numeric (.rel .i64 .eq)]
+
+private def transferContinuation : List Instr :=
+  [.localGet 4, .const (.i32 (-1)), .memory (.store .i32 4 2 236)]
+
+private def existingCredit : List Instr :=
+  [.localGet 4, .const (.i32 688), .numeric (.bin .i32 .add), .localGet 24, .localGet 4,
+    .memory (.load .i32 4 false 2 40), .localGet 15, .call 269]
+
+private def creditCodeChecked : List Instr → Bool
+  | .localGet 15 :: .numeric (.eqz .i64) :: .ite none _ [] :: existing =>
+    checksPrefix existingCredit existing
+  | _ => false
+
+def modeRoutingCode (wasm : Module) : Option (List Instr) := do
+  let entry ← functionAt wasm exportIndex
+  let .block none (.block none (.block none (.block none (.block none inside :: _) :: _) :: _) :: _) :: _ :=
+    entry.body.drop setup.length | none
+  let beforePreparation := callerGuard ++ decoderOperands ++ toModeDecoder ++ modeResult
+  let preparation := inside.drop beforePreparation.length
+  if checksPrefix modePreparation preparation then
+    let .block none body :: _ := preparation.drop modePreparation.length | none
+    some body
+  else none
+
+private def checkedRoute : List Instr → Bool
+  | .localGet 28 :: .const (.i64 one) :: .numeric (.rel .i64 .eq) :: .ite none credit [] :: rest =>
+    one == 1 && creditCodeChecked credit && checksPrefix transferContinuation rest
+  | _ => false
+
+/-- Check the real route in f397 following the authorization, account, and
+    context setup calls, including the f269 continuation for existing Credit. -/
+def controllerModeRoutingChecked (wasm : Module) : Bool :=
+  (modeRoutingCode wasm).any checkedRoute
+
+private theorem checked_route_shape {body : List Instr} (checked : checkedRoute body = true) :
+    ∃ credit rest, body = modeCondition ++ .ite none credit [] :: rest := by
+  unfold checkedRoute at checked
+  split at checked
+  · rename_i one credit rest
+    have oneEq : one = 1 := by
+      have tested := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checked).1).1
+      exact beq_iff_eq.mp tested
+    subst one
+    exact ⟨credit, rest, rfl⟩
+  · contradiction
+
+def creditFrame (state : VM.State σ) (credit rest : List Instr) : VM.State σ :=
+  { state with frame := {state.frame with
+    code := credit
+    stack := []
+    labels := ⟨.block, none, [], rest⟩ :: state.frame.labels} }
+
+/-- From the checked f397 selector, discriminant 0 falls through to the
+    Transfer continuation and discriminant 1 enters the Credit branch. This
+    starts after the intervening authorization, account, and context setup. -/
+theorem loaded_liquidation_routes_decoded_mode
+    {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
+    (checked : controllerModeRoutingChecked artifact.core = true)
+    (callback : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ) (tag : BitVec 64)
+    (readTag : state.frame.locals[28]? = some (.i64 tag)) :
+    ∃ body credit rest,
+      modeRoutingCode artifact.core = some body ∧
+      body = modeCondition ++ .ite none credit [] :: rest ∧
+      let start := frame state state.frame.locals body
+      (tag = 0 → VM.Advances (VM.step artifact.core callback limits) start (frame state state.frame.locals rest)) ∧
+      (tag = 1 → VM.Advances (VM.step artifact.core callback limits) start (creditFrame state credit rest)) := by
+  cases found : modeRoutingCode artifact.core with
+  | none => simp [controllerModeRoutingChecked, found] at checked
+  | some body =>
+    have route : checkedRoute body = true := by simpa [controllerModeRoutingChecked, found] using checked
+    obtain ⟨credit, rest, shape⟩ := checked_route_shape route
+    subst body
+    refine ⟨_, credit, rest, rfl, rfl, ?_⟩
+    dsimp only
+    let remaining := .ite none credit [] :: rest
+    let afterGet := .const (.i64 1) :: .numeric (.rel .i64 .eq) :: remaining
+    have first : VM.step artifact.core callback limits
+        (frame state state.frame.locals (modeCondition ++ remaining)) =
+        .next (frame state state.frame.locals afterGet [.i64 tag]) := by
+      have load := VM.local_get_step artifact.core callback limits
+        (frame state state.frame.locals []) afterGet 28
+      simpa only [frame, readTag, modeCondition, afterGet, List.cons_append, List.nil_append] using load
+    constructor
+    · intro zero
+      subst tag
+      have returnEmpty :
+          VM.step artifact.core callback limits (creditFrame state [] rest) =
+            .next (frame state state.frame.locals rest) := rfl
+      exact .next first (.next rfl (.next rfl (.next rfl (.next returnEmpty .refl))))
+    · intro one
+      subst tag
+      exact .next first (.next rfl (.next rfl (.next rfl .refl)))
+
 end LendingVerification.LiquidationEntry
 
 #audit_soroban_theorem LendingVerification.LiquidationEntry.loaded_liquidation_enters_account_decoder
 #audit_soroban_theorem LendingVerification.LiquidationEntry.loaded_liquidation_decodes_inline_account
 #audit_soroban_theorem LendingVerification.LiquidationEntry.loaded_liquidation_decodes_object_account
+#audit_soroban_theorem LendingVerification.LiquidationEntry.loaded_liquidation_enters_mode_decoder
+#audit_soroban_theorem LendingVerification.LiquidationEntry.loaded_liquidation_consumes_mode_result
+#audit_soroban_theorem LendingVerification.LiquidationEntry.loaded_liquidation_routes_decoded_mode
 
 /-- Check the matching release Wasm against the instruction and import predicates. -/
 def LendingVerification.LiquidationEntry.checkControllerFile (path : System.FilePath) : IO Unit := do
@@ -456,9 +966,11 @@ def LendingVerification.LiquidationEntry.checkControllerFile (path : System.File
   let .ok artifact := SorobanLean.Wasm.Contract.load bytes 28
     | throw (IO.userError "Controller Wasm failed to load")
   unless controllerLiquidationEntryChecked artifact.core &&
+      controllerModeDecoderChecked artifact.core &&
+      controllerModeRoutingChecked artifact.core &&
       LendingVerification.AccountIdDecoder.objectChecked artifact.core do
     throw (IO.userError "Controller liquidation entry or account decoder differs from the checked release")
-  IO.println "Controller liquidate export, argument scratch store, and shared account decoder match."
+  IO.println "Controller liquidation entry, account decoder, SeizeMode call, result, and selector match."
 
 def main (args : List String) : IO UInt32 := do
   let [path] := args | throw (IO.userError "expected the Controller Wasm file")
