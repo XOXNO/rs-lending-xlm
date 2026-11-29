@@ -89,7 +89,11 @@ cp "$verification/controller-endpoints"/{SupplyPause.lean,SupplyPauseCheck.lean,
     "$verification/controller-endpoints"/{PauseSymbol.lean,PauseKeyBuilder.lean,SupplyPaused.lean,SupplyPausedCheck.lean} \
     "$verification/controller-endpoints"/{SupplyUnpaused.lean,SupplyAuthorization.lean,SupplyFlashSymbol.lean,SupplyFlashVector.lean,SupplyFlashRecord.lean,SupplyFlashBuilder.lean,SupplyFlashRead.lean,FlashOngoingReject.lean,FlashOngoingRejectCheck.lean,SupplyPublicUnpaused.lean,SupplyPublicBatch.lean,SupplyPrepared.lean,SupplyWrongPaymentArity.lean,CheckSupplyAuthorization.lean} \
     "$proof_workspace/"
-cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding.lean,ReceiptEncodingCheck.lean} \
+cmp -s "$verification/shared/SupplyRefinement.lean" "$here/SupplyRefinement.lean" || {
+    echo "SupplyRefinement.lean copies differ" >&2
+    exit 1
+}
+cp "$here"/{lakefile.lean,lean-toolchain,SupplyRefinement.lean,ReceiptSubtraction.lean,ReceiptEncoding.lean,ReceiptEncodingCheck.lean} \
     "$here"/{BalanceRequest.lean,TransferRequest.lean,SacSupply.lean,SupplyReceiptProof.lean,SupplyReceiptComposition.lean,PoolSupplyDispatch.lean} \
     "$here"/{SupplyActionMap.lean,SupplyActionMapCheck.lean,SupplyEntryVector.lean,SupplyEntryVectorCheck.lean} \
     "$here"/{SupplyActionReturn.lean,SupplyActionReturnCheck.lean} \
@@ -114,7 +118,7 @@ if [[ $scope == all ]]; then
     cp "$verification/pool-endpoints"/{MarketTtl.lean,ReservesHost.lean,MarketTtlLinked.lean,ReservesResult.lean} \
         "$verification/pool-endpoints"/{ReservesRead.lean,ReservesUnpack.lean,ReservesMarshal.lean,ReservesTypedUnpack.lean,CheckReservesDecode.lean} \
         "$verification/pool-endpoints"/{PoolU64Result.lean,PoolU64ResultCheck.lean} \
-        "$verification/pool-endpoints"/{PoolSupplyShares.lean,PoolSupplyCash.lean,PoolSupplyAccountingCheck.lean,PoolSupplyCeiling.lean,PoolSupplyCeilingCheck.lean} \
+        "$verification/pool-endpoints"/{PoolSupplyShares.lean,PoolSupplyCash.lean,PoolSupplyTypedRefinement.lean,PoolSupplyAccountingCheck.lean,PoolSupplyCeiling.lean,PoolSupplyCeilingCheck.lean} \
         "$proof_workspace/"
     cp "$verification/pool-endpoints"/{PoolHalfUpArithmetic.lean,PoolHalfUpExecution.lean,PoolHalfUpHost.lean,PoolHalfUpValuation.lean,PoolHalfUpValuationCheck.lean,PoolHalfUpReplay.lean} \
         "$verification/pool-endpoints"/{PoolMarketCommit.lean,PoolMarketCommitCheck.lean,PoolFlashMinimum.lean,PoolFlashMinimumCheck.lean} "$proof_workspace/"

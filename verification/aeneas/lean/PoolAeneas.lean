@@ -46,6 +46,7 @@ import PoolAeneas.Proofs.NetSettlementReconciliation
 import PoolAeneas.Proofs.StrategyUserFlows
 import PoolAeneas.Proofs.Summaries
 import PoolAeneas.Proofs.SupplyVertical
+import PoolAeneas.Proofs.SupplyWasmRefinement
 import PoolAeneas.Proofs.NoFit
 import PoolAeneas.Proofs.WithdrawSourceSummary
 import PoolAeneas.Proofs.RepayVertical

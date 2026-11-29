@@ -12,6 +12,9 @@ require aeneas from git
 package «lending-aeneas» where
   leanOptions := #[⟨`weak.linter.dupNamespace, false⟩]
 
+lean_lib «SupplyRefinement» where
+  srcDir := "../../shared"
+
 @[default_target] lean_lib «RatesAeneas» {}
 
 -- One library per extraction crate (see ../WRITING-PROOFS.md). Each root file
