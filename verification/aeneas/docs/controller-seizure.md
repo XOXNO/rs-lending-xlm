@@ -37,6 +37,7 @@ builds all of them:
 | `HealthAfter.lean` | `health_after_hf_preserving`, `health_after_target`, `ha_counterexample` |
 | `HealthAfterPlan.lean` | `plan_credits_sum`, `health_after_executed_plan` |
 | `Plan.lean` | `Rets` (partial correctness), `SeizedFrom`, `calculate_seized_collateral_seized_le_held`, `build_liquidation_plan_seized_computed`, `build_liquidation_plan_seized_le_held`, `seized_le_held_nonvacuous` |
+| `ExistingCredit.lean` | composition of the returned-plan holding bound, short-receipt scaling, exact fee/receiver share conservation, and the same-spoke return boundary; [linked effects remain open](controller-existing-credit.md) |
 
 ## Notation
 

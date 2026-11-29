@@ -24,7 +24,8 @@ valuation. They are stated against the generated
 | `contracts/controller/src/positions/liquidation/plan.rs` | `build_liquidation_plan` | seizure at most the held shares proved in [controller-seizure.md](controller-seizure.md#plan-builder-seizure-within-the-held-shares). That it returns is not proved |
 | `contracts/controller/src/positions/liquidation/curve.rs` | `LiquidationCurve::from_config` | extracted, not proved |
 | `contracts/controller/src/positions/liquidation/apply.rs` | `apply_liquidation_repayments`, `credited_shares`, `check_bad_debt_after_liquidation` | proved |
-| same | `apply_liquidation_seizures`, `apply_liquidation_share_credit`, `credit_supply_shares` | extracted, not proved (their observable effects are external calls) |
+| same | existing-account Credit arithmetic and same-spoke boundary | plan, scaling, exact share conservation, and rejection proved in [controller-existing-credit.md](controller-existing-credit.md); public effects remain linked-Wasm obligations |
+| same | `apply_liquidation_seizures`, `apply_liquidation_share_credit`, `credit_supply_shares` observable effects | extracted, not proved (external calls, persistence, events, and rollback require linked execution) |
 | `contracts/controller/src/risk/totals.rs` | `calculate_account_risk_totals`, `calculate_ltv_collateral_wad`, `sum_debt_usd` (and `sum_debt_usd_loaded`, `portfolio_hub_keys`) | proved (exact sums, INV-RISK-02 conservativeness) |
 
 Every theorem is **total correctness** (`f args ⦃ r => P r ⦄`) over
