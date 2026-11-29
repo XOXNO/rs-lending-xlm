@@ -4,12 +4,15 @@
 import argparse
 from dataclasses import dataclass
 from functools import lru_cache
+import io
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tomllib
 
 from check import BASELINE, HERE, RELEASES, ROOT, canonical_json, check_candidate, command, require, sha256
@@ -65,8 +68,31 @@ def read_release_source(path):
 def locked_crates():
     lock = b"\n".join(read_release_source("Cargo.lock"))
     packages = tomllib.loads(lock.decode())["package"]
-    return {(row["name"], f"{row['name']}-{row['version']}") for row in packages
-            if row.get("source", "").startswith("registry+") and DIGEST.fullmatch(row.get("checksum", ""))}
+    return {(row["name"], f"{row['name']}-{row['version']}"): row["checksum"]
+            for row in packages if row.get("source", "").startswith("registry+")
+            and DIGEST.fullmatch(row.get("checksum", ""))}
+
+
+@lru_cache(maxsize=None)
+def locked_crate_archive(crate, directory):
+    checksum = locked_crates().get((crate, directory))
+    require(checksum is not None, f"{crate} ({directory}): crate is absent from tagged lock")
+    cargo = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
+    for candidate in sorted((cargo / "registry" / "cache").glob(f"*/{directory}.crate")):
+        content = candidate.read_bytes()
+        if sha256(content) == checksum:
+            return content
+    raise ValueError(f"{crate} ({directory}): no cached archive matches the tagged Cargo.lock checksum")
+
+
+@lru_cache(maxsize=None)
+def read_crate_source(crate, path):
+    content = locked_crate_archive(crate, path.parts[0])
+    with tarfile.open(fileobj=io.BytesIO(content), mode="r:gz") as archive:
+        member = archive.getmember(path.as_posix())
+        require(member.isfile(), f"{crate}: {path} is not a source file in the locked archive")
+        with archive.extractfile(member) as source:
+            return source.read().splitlines()
 
 
 def validate_source(ref, label):
@@ -75,10 +101,8 @@ def validate_source(ref, label):
     require(type(line) is int and line > 0, f"{label}: invalid source line")
     require(not path.is_absolute() and path.parts and ".." not in path.parts,
             f"{label}: invalid source path")
-    if "crate" in ref:
-        require((ref["crate"], path.parts[0]) in locked_crates(), f"{label}: crate is absent from tagged lock")
-    else:
-        require(line <= len(read_release_source(path)), f"{label}: source line exceeds tagged file")
+    lines = read_crate_source(ref["crate"], path) if "crate" in ref else read_release_source(path)
+    require(line <= len(lines), f"{label}: source line exceeds locked file {path}")
 
 
 def branch_ids(contract, expected_exports, reviewed_digest):
@@ -236,12 +260,12 @@ def gate(artifacts, revision, workspace, lake):
     require(all(isinstance(digest, str) and DIGEST.fullmatch(digest) for digest in reviewed.values()),
             "invalid branch review digest")
     obligations = {}
-    missing = []
+    pending_export_reviews = []
     for contract in BRANCH_FILES:
         obligations.update(branch_ids(contract, signatures[contract].keys(), reviewed.get(contract)))
         if contract not in reviewed:
-            missing.extend(f"{contract}.{export}: reviewed branch inventory required"
-                           for export in signatures[contract])
+            pending_export_reviews.extend(f"{contract}.{export}: reviewed branch inventory required"
+                                          for export in signatures[contract])
     entries = []
     covered = set()
     declarations = set()
@@ -278,13 +302,16 @@ def gate(artifacts, revision, workspace, lake):
 
     for key in sorted(covered):
         print(f"{'.'.join(key)}: reviewed theorem and enforcing native replay passed.", flush=True)
-    missing.extend(f"{'.'.join(key)}: whole-endpoint theorem and enforcing native replay required"
-                   for key in obligations.keys() - covered if key[0] in reviewed)
-    for message in sorted(missing):
+    pending_branch_proofs = obligations.keys() - covered
+    for message in sorted(pending_export_reviews):
         print(message, file=sys.stderr)
-    print(f"{len(covered)} audited branch proofs; {len(missing)} open endpoint or branch obligations.",
+    for key in sorted(pending_branch_proofs):
+        if key[0] in reviewed:
+            print(f"{'.'.join(key)}: whole-endpoint theorem and enforcing native replay required", file=sys.stderr)
+    print(f"{len(covered)} audited branch proofs, {len(pending_branch_proofs)} recorded branches "
+          f"without full evidence, and {len(pending_export_reviews)} exports pending branch inventory review.",
           file=sys.stderr)
-    return 3 if missing else 0
+    return 3 if pending_export_reviews or pending_branch_proofs else 0
 
 
 def main():
@@ -300,5 +327,5 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, tarfile.TarError, subprocess.CalledProcessError) as error:
         sys.exit(f"endpoint gate: {error}")
