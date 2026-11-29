@@ -77,6 +77,11 @@ party adding a leg, overflow, a late missing trustline, and a stale price.
   calls read the token and recipient from the same locals. The runner also
   checks the measured-transfer call site, the following Pool action builder
   call, and the Pool `supply` dispatch site in the Controller's deposit helper.
+- [`BalanceRequest.lean`](BalanceRequest.lean) checks the Controller's
+  balance-call helpers. The proved segments take a recipient word from guest
+  memory, build the singleton argument vector through `v/g`, and supply
+  the operands for `balance(pool)` to `d/_`. The linked import theorem
+  returns the SAC result as a signed `i128` value.
 - [`SupplyReceiptProof.lean`](SupplyReceiptProof.lean) links the successful SAC
   calls to the Controller's checked subtraction. Given the frame and balance
   words after the reads, the released code writes the exact transfer amount
@@ -122,9 +127,9 @@ each call.
 
 ## Remaining proof work
 
-1. Connect the Controller's Wasm request construction and return decoding to
-   all three SAC calls. Carry the balance words through those calls into the
-   frame covered by the checked subtraction.
+1. Compose the balance helper segments through their calls and returns.
+   Prove transfer request construction and carry both decoded balance words
+   into the frame covered by the checked subtraction.
 2. Carry the receipt from Controller memory through the full Pool action
    serialization and dispatch. Connect the Pool's exported Wasm to the
    extracted Rust share and cash theorem.

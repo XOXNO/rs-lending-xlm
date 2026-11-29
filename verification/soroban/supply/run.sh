@@ -39,7 +39,7 @@ done
 
 proof_workspace="$scratch/lean"
 mkdir "$proof_workspace"
-cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,SacSupply.lean,OwnerStorage.lean,OwnerOfEntry.lean} \
+cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,BalanceRequest.lean,SacSupply.lean,OwnerStorage.lean,OwnerOfEntry.lean} \
     "$proof_workspace/"
 cp "$here"/{SupplyReceiptProof.lean,OwnerProofAudit.lean} "$proof_workspace/"
 cd "$proof_workspace"
