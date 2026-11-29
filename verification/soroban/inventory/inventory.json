@@ -1423,8 +1423,8 @@
         "scope": "linked_model_segment"
       },
       {
-        "boundary": "The composition assumes checked Wasm shape and initialized instance memory, admitted payment values and grant, inactive guard states, a nonempty batch, and modeled resource bounds. The public Host resolution, payment fold, financial effects, and commit remain open.",
-        "claim": "The actual Host preparation encodes the caller, both U64 account ID representations, the U32 spoke, and the exact payment vector. The checked public Wasm prefix reads inactive guards, consumes the admitted source grant, initializes both accumulators, and enters the first-payment block with the original vector, zero index, exact length, and checked control labels.",
+        "boundary": "The composition assumes checked Wasm shape and initialized instance memory, admitted payment values and grant, inactive guard states, a nonempty batch, and modeled resource bounds. The public Host resolution, tuple decoding, remaining iteration, payment fold, financial effects, and commit remain open.",
+        "claim": "The actual Host preparation encodes the caller, both U64 account ID representations, the U32 spoke, and the exact payment vector. The checked public Wasm prefix reads inactive guards, consumes the admitted source grant, initializes both accumulators, and enters the payment loop with the original vector, zero index, exact length, and checked control labels. The actual iterator and linked vector read then fetch the original first entry, with an exact marshalling result and trap boundary.",
         "exports": [
           "controller.supply"
         ],
@@ -1446,6 +1446,14 @@
             "path": "verification/soroban/supply/SupplyCursor.lean",
             "symbols": [
               "loaded_supply_initializes_payment_cursor"
+            ]
+          },
+          {
+            "path": "verification/soroban/supply/SupplyPaymentIterator.lean",
+            "symbols": [
+              "loaded_supply_enters_payment_iterator",
+              "loaded_payment_iterator_fetches_in_range",
+              "loaded_supply_fetches_first_payment"
             ]
           }
         ],
@@ -2907,7 +2915,7 @@
       "verification/soroban/controller-endpoints/PauseStorage.lean": "f5d42a207aa1a31231d168ebf1e4cf2a6f2b7a798358e37e99ba27433bb5a434",
       "verification/soroban/controller-endpoints/SupplyPause.lean": "0326a5fefe039efb9171491b5be03fd47bf14ef75d20d49d8b61ed3d0c922990",
       "verification/soroban/controller-endpoints/SupplyPaused.lean": "e6e19655bb357fc4e11f345d7838a61318c92268651c2e97d8c4f7630fed0c1c",
-      "verification/soroban/controller-endpoints/SupplyPrepared.lean": "9fd0926fda12a33f78c391109e80428ebd0a4cd296df6fafe5d42b6646e7ebc0",
+      "verification/soroban/controller-endpoints/SupplyPrepared.lean": "2a8234dca5854c0a02d42e298d7dfe272d1bc9a28f7649055d2c8c6339396379",
       "verification/soroban/controller-endpoints/SupplyPublicBatch.lean": "a3cb3c7d60a46ba17d40af7cf511f3e78cba18d2c3a1b5df594e2e731939eea8",
       "verification/soroban/liquidation/CreditReceiver.lean": "a14274d52fe60df8d0452c33d23e99038197ca0d0d3cf6d071d07c4df8f53a16",
       "verification/soroban/liquidation/LiquidationEntry.lean": "224a947776385e4bee6387adb5c4ca7077402e617a62f458e770dae1fd9984fa",
@@ -2963,12 +2971,13 @@
       "verification/soroban/supply/SupplyActionAppend.lean": "87333d812efb461b68317e3d68f36caa1c8d737cba06adb01a036e376474ec00",
       "verification/soroban/supply/SupplyActionMap.lean": "5a1c126e61a01b23870fe8b609b9fd72dc25a2a7bbc578d4d45c9242d785223a",
       "verification/soroban/supply/SupplyActionReturn.lean": "95f25699a8feba4c220a5cbe0af5ad50035caba45491a46f6648658d9c813b70",
-      "verification/soroban/supply/SupplyAggregation.lean": "3c1677add7cd38bfc87f3ff923a544458b6a489623e6866a54d19e4358f79577",
-      "verification/soroban/supply/SupplyAggregationInit.lean": "79d15e24c308553f19e1ed16749bb93080f3b7116de3b26ec31146ce53fb7c4d",
-      "verification/soroban/supply/SupplyAggregationInitCheck.lean": "c0472288d67d9e95615a74c202ee909fd2e1bc2e408c511096574f79a9c162ae",
+      "verification/soroban/supply/SupplyAggregation.lean": "cd0420c459ddc73af0d9470f41468fa12f4d505f4d9d60053521b6abeaa80c98",
+      "verification/soroban/supply/SupplyAggregationInit.lean": "d68f49e9baa54487392d6fe4808945a159ae20ff8b2ca059d774e3a113f54ff4",
+      "verification/soroban/supply/SupplyAggregationInitCheck.lean": "a4b14f13bf15a13b2668576dbf485d5a3cd4a6062dcd71e87f5f9c918fb26a2c",
       "verification/soroban/supply/SupplyCursor.lean": "94002160a0002f9a3b2ebedb6d88d43db60028965fdba48e3ec8a8a1462d1e38",
       "verification/soroban/supply/SupplyEntryVector.lean": "f4099c26d1e505e3d401cb650f4e85a3d815ddcfd896af2caf0571c56d0daa7d",
       "verification/soroban/supply/SupplyExport.lean": "d759987b9c6d6b69ffcf24de74934b7e984bf8734f900f5ee454cb14c50a21e7",
+      "verification/soroban/supply/SupplyPaymentIterator.lean": "784f2c5f046bacfdcbbceaf62303cfce23fe59d6ffeea017faae70f4cf9d9237",
       "verification/soroban/supply/SupplyReceiptComposition.lean": "40c83ba620e2006c4bf36ab1a0e49f457f3d8afe84a6dfdd2518f55919f975d6",
       "verification/soroban/supply/SupplyReceiptProof.lean": "66d44db07aea17bc5ddd0a87ae5861c66d448568d9cbd37841f236197706940a",
       "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691",

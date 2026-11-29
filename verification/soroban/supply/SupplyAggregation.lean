@@ -149,6 +149,12 @@ def aggregationState (state : VM.State σ) (wire : BitVec 64) (scratch : BitVec 
     frame := aggregationFrame wire scratch aggregationCode
     callers := {state.frame with code := publicRest} :: state.callers }
 
+theorem aggregation_stack_pointer (state : VM.State σ) (wire : BitVec 64) (scratch : BitVec 32)
+    (publicRest aggregationCode : List Instr) (sp : BitVec 32)
+    (present : state.inst.globals[0]? = some (.i32 sp)) :
+    (aggregationState state wire scratch publicRest aggregationCode).inst.globals[0]? = some (.i32 scratch) :=
+  Array.getElem?_setIfInBounds_self_of_lt (Array.getElem?_eq_some_iff.mp present).1
+
 /-- At the actual released f420 continuation following successful caller auth,
     the physical local at index three is passed unchanged to f181 and f81. -/
 private theorem enters_batch_guard
