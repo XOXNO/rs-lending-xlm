@@ -34,6 +34,26 @@ private def targetGuard : List Instr :=
 def curveTargetGuardChecked (wasm : Module) : Bool :=
   (targetTail wasm).any (ReceiptSubtraction.checksPrefix (targetGuard ++ [.localGet 2]))
 
+private def lowerFactorOperands : List Instr :=
+  [.localGet 2, .localGet 9, .numeric (.rel .i64 .ltU),
+    .localGet 1, .localGet 8, .numeric (.rel .i64 .ltS),
+    .localGet 1, .localGet 8, .numeric (.rel .i64 .eq)]
+
+private def positiveFactorOperands : List Instr :=
+  [.numeric (.eqz .i32), .localGet 2, .numeric (.eqz .i64), .localGet 1,
+    .const (.i64 0), .numeric (.rel .i64 .ltS), .localGet 1, .numeric (.eqz .i64)]
+
+private def joinChecks : List Instr := [.numeric (.bin .i32 .or), .numeric (.bin .i32 .or)]
+
+private def maxBonusGuard : List Instr :=
+  lowerFactorOperands ++ [.select] ++ positiveFactorOperands ++ [.select] ++ joinChecks
+
+private def maxBonusTail (wasm : Module) : Option (List Instr) :=
+  (liquidationCurveBody wasm).map (·.drop 61)
+
+def curveMaxBonusGuardChecked (wasm : Module) : Bool :=
+  (maxBonusTail wasm).any (ReceiptSubtraction.checksPrefix (maxBonusGuard ++ [.brIf 1]))
+
 def curveBonusGuardChecked (wasm : Module) : Bool :=
   (bonusTail wasm).any (ReceiptSubtraction.checksPrefix (bonusGuard ++ [.brIf 1]))
 
@@ -115,6 +135,111 @@ theorem curve_target_condition (high low : BitVec 64) :
     unfold minTarget maxTarget
     omega
 
+private def maxBonusLess (high low targetHigh targetLow : BitVec 64) : Bool :=
+  if high = targetHigh then low.ult targetLow else high.slt targetHigh
+
+private def maxBonusNonpositive (high low : BitVec 64) : Bool :=
+  if high = 0 then low == 0 else high.slt 0
+
+private theorem max_bonus_less (high low targetHigh targetLow : BitVec 64) :
+    maxBonusLess high low targetHigh targetLow = true ↔
+      (high ++ low).toInt < (targetHigh ++ targetLow).toInt := by
+  unfold maxBonusLess
+  simp only [BitVec.toInt_append]
+  change (if high = targetHigh then low.ult targetLow else high.slt targetHigh) = true ↔
+    2^64 * high.toInt + low.toNat < 2^64 * targetHigh.toInt + targetLow.toNat
+  have lowBound := low.isLt
+  have targetBound := targetLow.isLt
+  by_cases same : high = targetHigh
+  · rw [ite_eq_left same, BitVec.ult_iff_toNat_lt, same]
+    omega
+  · rw [ite_eq_right same, BitVec.slt_iff_toInt_lt]
+    have separate : high.toInt ≠ targetHigh.toInt := fun equal => same (BitVec.eq_of_toInt_eq equal)
+    omega
+
+private theorem max_bonus_nonpositive (high low : BitVec 64) :
+    maxBonusNonpositive high low = true ↔ (high ++ low).toInt ≤ 0 := by
+  unfold maxBonusNonpositive
+  rw [BitVec.toInt_append]
+  change (if high = 0 then low == 0 else high.slt 0) = true ↔ 2^64 * high.toInt + low.toNat ≤ 0
+  have lowBound := low.isLt
+  by_cases zero : high = 0
+  · rw [ite_eq_left zero, beq_iff_eq, zero, show (0 : BitVec 64).toInt = 0 by decide]
+    rw [BitVec.toNat_eq]
+    change low.toNat = 0 ↔ 0 + low.toNat ≤ (0 : Int)
+    omega
+  · rw [ite_eq_right zero, BitVec.slt_iff_toInt_lt]
+    have nonzero : high.toInt ≠ 0 := fun equal => zero (BitVec.eq_of_toInt_eq (by simpa using equal))
+    change high.toInt < 0 ↔ _
+    omega
+
+/-- The two-limb comparisons admit a max-bonus health factor exactly when it
+    is positive and lies strictly below the target health factor. -/
+theorem curve_max_bonus_condition (high low targetHigh targetLow : BitVec 64) :
+    (!maxBonusLess high low targetHigh targetLow || maxBonusNonpositive high low) = false ↔
+      0 < (high ++ low).toInt ∧ (high ++ low).toInt < (targetHigh ++ targetLow).toInt := by
+  rw [Bool.or_eq_false_iff, Bool.not_eq_false', Bool.eq_false_iff, max_bonus_less]
+  change (high ++ low).toInt < (targetHigh ++ targetLow).toInt ∧
+    ¬ (maxBonusNonpositive high low = true) ↔ _
+  rw [max_bonus_nonpositive]
+  omega
+
+private def word32 (bit : Bool) : BitVec 32 := (BitVec.ofBool bit).setWidth 32
+
+private theorem word32_select (condition yes no : Bool) :
+    (if word32 condition = 0 then word32 no else word32 yes) =
+      word32 (if condition then yes else no) := by
+  cases condition <;> rfl
+
+private theorem word32_eqz (value : Bool) :
+    Integer.evalEqz (word32 value) = word32 (!value) := by
+  cases value <;> rfl
+
+private theorem word32_or (lhs rhs : Bool) :
+    word32 lhs ||| word32 rhs = word32 (lhs || rhs) := by
+  cases lhs <;> cases rhs <;> rfl
+
+private def maxBonusCheckBit (high low targetHigh targetLow : BitVec 64) : BitVec 32 :=
+  let less := if Integer.evalRel .eq high targetHigh = 0 then
+      Integer.evalRel .ltS high targetHigh else Integer.evalRel .ltU low targetLow
+  let nonpositive := if Integer.evalEqz high = 0 then
+      Integer.evalRel .ltS high 0 else Integer.evalEqz low
+  Integer.evalEqz less ||| nonpositive
+
+private theorem max_bonus_check_bit (high low targetHigh targetLow : BitVec 64) :
+    maxBonusCheckBit high low targetHigh targetLow =
+      if 0 < (high ++ low).toInt ∧ (high ++ low).toInt < (targetHigh ++ targetLow).toInt then
+        0 else 1 := by
+  let less := maxBonusLess high low targetHigh targetLow
+  let nonpositive := maxBonusNonpositive high low
+  have rawLess :
+      (if high == targetHigh then low.ult targetLow else high.slt targetHigh) = less := by
+    by_cases same : high = targetHigh <;> simp [less, maxBonusLess, same]
+  have rawNonpositive :
+      (if high == 0 then low == 0 else high.slt 0) = nonpositive := by
+    by_cases zero : high = 0 <;> simp [nonpositive, maxBonusNonpositive, zero]
+  change Integer.evalEqz (if word32 (high == targetHigh) = 0 then word32 (high.slt targetHigh)
+      else word32 (low.ult targetLow)) |||
+        (if word32 (high == 0) = 0 then word32 (high.slt 0) else word32 (low == 0)) = _
+  rw [word32_select, word32_select, rawLess, rawNonpositive, word32_eqz, word32_or]
+  have admitted := curve_max_bonus_condition high low targetHigh targetLow
+  change ((!less) || nonpositive) = false ↔ _ at admitted
+  have verdict : word32 (!less || nonpositive) =
+      if 0 < (high ++ low).toInt ∧ (high ++ low).toInt < (targetHigh ++ targetLow).toInt then
+        0 else 1 := by
+    cases invalid : (!less || nonpositive) with
+    | false => rw [ite_eq_left (admitted.mp invalid)]; rfl
+    | true =>
+      have rejected : ¬(0 < (high ++ low).toInt ∧
+          (high ++ low).toInt < (targetHigh ++ targetLow).toInt) := by
+        intro valid
+        have equal := admitted.mpr valid
+        rw [invalid] at equal
+        contradiction
+      rw [ite_eq_right rejected]
+      rfl
+  exact verdict
+
 private def targetCheckBit (high low : BitVec 64) : BitVec 32 :=
   let offset := low - (1000000000000000001 : BitVec 64)
   let carry := (Integer.evalRel .gtU low offset).setWidth 64
@@ -185,6 +310,51 @@ theorem loaded_curve_target_guard
       (.next rfl (.next rfl (.next rfl (.next rfl
       (.next rfl (.next rfl (.next rfl (.next rfl .refl)))))))))))))))
 
+private def curveCheckLocals (unchanged : Fin 7 → Value)
+    (high low targetHigh targetLow : BitVec 64) : Array Value :=
+  #[unchanged 0, .i64 high, .i64 low, unchanged 1, unchanged 2, unchanged 3,
+    unchanged 4, unchanged 5, .i64 targetHigh, .i64 targetLow, unchanged 6]
+
+/-- The checked signed max-bonus comparisons combine with the preceding target
+    test and leave their joint rejection flag at the setter's actual branch. -/
+theorem loaded_curve_max_bonus_guard
+    {bytes : ByteArray} (controller : Contract.Loaded bytes protocol)
+    (checked : curveMaxBonusGuardChecked controller.core = true)
+    (dispatch : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (unchanged : Fin 7 → Value) (high low targetHigh targetLow : BitVec 64) (targetFailed : BitVec 32) :
+    let locals := curveCheckLocals unchanged high low targetHigh targetLow
+    ∃ rest, maxBonusTail controller.core = some (maxBonusGuard ++ .brIf 1 :: rest) ∧
+      VM.Advances (VM.step controller.core dispatch limits)
+        (ReceiptSubtraction.frame state locals (maxBonusGuard ++ .brIf 1 :: rest) [.i32 targetFailed])
+        (ReceiptSubtraction.frame state locals (.brIf 1 :: rest)
+          [.i32 (targetFailed ||| if 0 < (high ++ low).toInt ∧
+            (high ++ low).toInt < (targetHigh ++ targetLow).toInt then 0 else 1)]) := by
+  cases found : maxBonusTail controller.core with
+  | none => simp [curveMaxBonusGuardChecked, found] at checked
+  | some tail =>
+    have prefixChecked : ReceiptSubtraction.checksPrefix (maxBonusGuard ++ [.brIf 1]) tail = true := by
+      simpa only [curveMaxBonusGuardChecked, found, Option.any_some] using checked
+    obtain ⟨rest, code⟩ := ReceiptSubtraction.checked_has_prefix prefixChecked
+    refine ⟨rest, by simpa [List.append_assoc] using congrArg some code, ?_⟩
+    let locals := curveCheckLocals unchanged high low targetHigh targetLow
+    let step := VM.step controller.core dispatch limits
+    have select32 (cond yes no : BitVec 32) (remaining : List Instr) (stack : List Value) :
+        step (ReceiptSubtraction.frame state locals (.select :: remaining)
+          (.i32 cond :: .i32 no :: .i32 yes :: stack)) =
+          .next (ReceiptSubtraction.frame state locals remaining
+            (.i32 (if cond = 0 then no else yes) :: stack)) := by
+      have selected : (if cond = (0 : BitVec 32) then Value.i32 no else Value.i32 yes) =
+          Value.i32 (if cond = (0 : BitVec 32) then no else yes) := by
+        split <;> rfl
+      simpa only [step, ReceiptSubtraction.frame, selected] using
+        VM.select_step controller.core dispatch limits (ReceiptSubtraction.frame state locals [] stack)
+          remaining cond (.i32 yes) (.i32 no) rfl
+    rw [← max_bonus_check_bit]
+    exact .next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl
+      (.next rfl (.next (select32 _ _ _ _ _) (.next rfl (.next rfl (.next rfl (.next rfl
+      (.next rfl (.next rfl (.next rfl (.next rfl (.next (select32 _ _ _ _ _) (.next rfl
+      (.next rfl .refl))))))))))))))))))))
+
 /-- Taking the unsigned subtract-and-compare guard is equivalent to rejecting
     a bonus factor outside the accepted basis-point range. -/
 theorem curve_bonus_guard_condition (bonus : BitVec 32) :
@@ -242,6 +412,8 @@ theorem loaded_curve_bonus_guard
 
 end LendingConfig
 
+#audit_soroban_theorem LendingConfig.curve_max_bonus_condition
+#audit_soroban_theorem LendingConfig.loaded_curve_max_bonus_guard
 #audit_soroban_theorem LendingConfig.curve_target_condition
 #audit_soroban_theorem LendingConfig.loaded_curve_target_guard
 #audit_soroban_theorem LendingConfig.curve_bonus_guard_condition
@@ -254,6 +426,8 @@ def main (args : List String) : IO Unit := do
   let .ok controller := Contract.load bytes 28 | throw (IO.userError "invalid Controller Wasm")
   unless LendingConfig.curveTargetGuardChecked controller.core do
     throw (IO.userError "Controller liquidation curve target guard differs from the checked release")
+  unless LendingConfig.curveMaxBonusGuardChecked controller.core do
+    throw (IO.userError "Controller max-bonus health factor guard differs from the checked release")
   unless LendingConfig.curveBonusGuardChecked controller.core do
     throw (IO.userError "Controller liquidation curve bonus guard differs from the checked release")
-  IO.println "Controller liquidation curve target and bonus guards match."
+  IO.println "Controller liquidation curve parameter guards match."

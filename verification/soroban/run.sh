@@ -149,7 +149,7 @@ if [[ $scope == all ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$verification/repay/PoolRepayRefund.lean" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
-        "$verification/config/CurveBonus.lean" "$artifacts/controller.wasm"
+        "$verification/config/LiquidationCurve.lean" "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean --run "$scratch/WithdrawClose.lean" close "${common[@]}"
     "${lakeproof[@]}" env lean --run "$scratch/WithdrawRisk.lean" risk "${common[@]}" "$artifacts/mock_oracle.wasm"
     "${lakeproof[@]}" env lean --run "$scratch/Borrow.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"

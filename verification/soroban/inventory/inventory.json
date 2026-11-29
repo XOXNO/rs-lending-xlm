@@ -332,8 +332,8 @@
         "scope": "fixture_replay"
       },
       {
-        "boundary": "The two numeric code segments start with the unpacked inputs. The max-bonus health factor comparison, error tail and storage effects require separate proof.",
-        "claim": "The checked Controller code computes the target health factor condition for (1 WAD, 10 WAD] and the bonus factor condition for [1, 10000] basis points.",
+        "boundary": "The numeric code segments start with unpacked inputs. Export argument decoding, rejection effects, and successful writes require separate proof.",
+        "claim": "The checked Controller code computes the target health factor condition for (1 WAD, 10 WAD], the positive max-bonus health factor below target, and the bonus factor condition for [1, 10000] basis points.",
         "exports": [
           "controller.set_spoke_liquidation_curve"
         ],
@@ -341,10 +341,12 @@
         "property": "parameter_admission",
         "references": [
           {
-            "path": "verification/soroban/config/CurveBonus.lean",
+            "path": "verification/soroban/config/LiquidationCurve.lean",
             "symbols": [
               "curve_target_condition",
               "loaded_curve_target_guard",
+              "curve_max_bonus_condition",
+              "loaded_curve_max_bonus_guard",
               "curve_bonus_guard_condition",
               "loaded_curve_bonus_guard"
             ]
@@ -524,7 +526,7 @@
       "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean": "b29457fe090ac2975b237fb8fc561244cd559a50ece2fb7b8649e3293e064c62",
       "verification/soroban/borrow/BorrowAuthorization.lean": "360b42087223239ad0664cb03e1ad78d1ea5ee8a8cbfe9fcced5677c4ce517cd",
       "verification/soroban/borrow/PoolBorrowOwner.lean": "dd77b0d100cf65289bd58d72edb9bea6dcc109228258aceee2a101c4cf7d8864",
-      "verification/soroban/config/CurveBonus.lean": "0c353b0f26fc56747b781df2de252fb3eee5a88a99c1b4867fec91fca851bd55",
+      "verification/soroban/config/LiquidationCurve.lean": "af4d78f7745b7647da8fcb0514c422a3f6b9884d0eaf9f870b9cb7a0b33de4fb",
       "verification/soroban/repay/PoolRepayRefund.lean": "35db0ea0e95043fc5ea0554452251740f0a87fb2a7447351a6af60396de29747",
       "verification/soroban/supply/OwnerOfEntry.lean": "b18bddd577dd81cc986e70ec8f6f8dba9b71a8949464fe44b7897cf6359409bf",
       "verification/soroban/supply/OwnerStorage.lean": "e3d015d68af575d5e91d254048b7855c8aaa70391bc0c7f5ab4f500b14fcb014",

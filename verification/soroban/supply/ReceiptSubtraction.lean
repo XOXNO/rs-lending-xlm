@@ -262,14 +262,38 @@ private def pushHigh : List Instr := [.localGet 0, .localGet 3]
 
 def writeback : List Instr := pushLow ++ [.memory storeLow] ++ pushHigh ++ [.memory storeHigh]
 
-private theorem advance_trans {step : VM.State σ → VM.Step σ} {before middle after : VM.State σ}
-    (left : VM.Advances step before middle) (right : VM.Advances step middle after) :
-    VM.Advances step before after := by
-  induction left with
-  | refl => exact right
-  | next one _ ih => exact .next one (ih right)
+theorem step_store_i64_with_tail (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (memory : MemoryState) (pointer offset : BitVec 32) (word : BitVec 64)
+    (bytes : Memory.LinearMemory) (tail : List Value) (rest : List Instr) (visible : state.inst.memory = some memory)
+    (written : Memory.store memory.bytes pointer offset 8 word = .ok bytes) :
+    VM.step module host limits
+      { state with frame := { state.frame with
+        code := .memory (.store .i64 8 3 offset) :: rest, stack := (.i64 word :: .i32 pointer :: tail) } } =
+      .next { state with
+        inst := { state.inst with memory := some { memory with bytes } }
+        frame := { state.frame with code := rest, stack := tail } } := by
+  let operation := MemoryOp.store .i64 8 3 offset
+  have evaluated : Operands.evalMemory operation state.inst.memory (.i64 word :: .i32 pointer :: tail) =
+      .ok (some { memory with bytes }, tail) := by
+    rw [visible]
+    change (do
+      let contents ← (Memory.store memory.bytes pointer offset 8 word).mapError Trap.memory
+      pure (some { memory with bytes := contents }, tail)) = _
+    rw [written]
+    rfl
+  let before := { state with frame := { state.frame with
+    code := .memory operation :: rest, stack := (.i64 word :: .i32 pointer :: tail) } }
+  let execution : Except Trap (VM.Step σ) := do
+    let (memory, stack) ← Operands.evalMemory operation state.inst.memory (.i64 word :: .i32 pointer :: tail)
+    return .next { state with inst := { state.inst with memory }, frame := { state.frame with code := rest, stack } }
+  change (match execution with
+    | .error trap => VM.Step.done (.error trap) before
+    | .ok result => result) = _
+  unfold execution
+  rw [evaluated]
+  rfl
 
-private theorem step_store_i64 (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
+theorem step_store_i64 (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
     (state : VM.State σ) (memory : MemoryState) (pointer offset : BitVec 32) (word : BitVec 64)
     (bytes : Memory.LinearMemory) (rest : List Instr) (visible : state.inst.memory = some memory)
     (written : Memory.store memory.bytes pointer offset 8 word = .ok bytes) :
@@ -278,27 +302,8 @@ private theorem step_store_i64 (module : Module) (host : VM.Host σ) (limits : V
         code := .memory (.store .i64 8 3 offset) :: rest, stack := [.i64 word, .i32 pointer] } } =
       .next { state with
         inst := { state.inst with memory := some { memory with bytes } }
-        frame := { state.frame with code := rest, stack := [] } } := by
-  let operation := MemoryOp.store .i64 8 3 offset
-  have evaluated : Operands.evalMemory operation state.inst.memory [.i64 word, .i32 pointer] =
-      .ok (some { memory with bytes }, []) := by
-    rw [visible]
-    change (do
-      let contents ← (Memory.store memory.bytes pointer offset 8 word).mapError Trap.memory
-      pure (some { memory with bytes := contents }, [])) = _
-    rw [written]
-    rfl
-  let before := { state with frame := { state.frame with
-    code := .memory operation :: rest, stack := [.i64 word, .i32 pointer] } }
-  let execution : Except Trap (VM.Step σ) := do
-    let (memory, stack) ← Operands.evalMemory operation state.inst.memory [.i64 word, .i32 pointer]
-    return .next { state with inst := { state.inst with memory }, frame := { state.frame with code := rest, stack } }
-  change (match execution with
-    | .error trap => VM.Step.done (.error trap) before
-    | .ok result => result) = _
-  unfold execution
-  rw [evaluated]
-  rfl
+        frame := { state.frame with code := rest, stack := [] } } :=
+  step_store_i64_with_tail module host limits state memory pointer offset word bytes [] rest visible written
 
 /-- A non-overflowing subtraction advances past the branch and writes the low
     and high words of the exact i128 receipt to the result pointer. -/
@@ -359,10 +364,10 @@ theorem writes_checked_receipt (module : Module) (host : VM.Host σ) (limits : V
       .next (frame afterHigh locals rest) :=
     step_store_i64 module host limits (frame afterLow locals []) { memory with bytes := middle }
       input.resultPtr 8 diffHigh written rest rfl highStore
-  exact advance_trans advanced (.next enter (advance_trans (steps_advance pushLowRan)
-    (.next low (advance_trans (steps_advance pushHighRan) (.next high .refl)))))
+  exact advanced.trans (.next enter ((steps_advance pushLowRan).trans
+    (.next low ((steps_advance pushHighRan).trans (.next high .refl)))))
 
-private theorem load_matches_store {before after : Memory.LinearMemory} (pointer offset : BitVec 32)
+theorem load_matches_store {before after : Memory.LinearMemory} (pointer offset : BitVec 32)
     (word : BitVec 64) (fits : Memory.effectiveAddress pointer offset + 8 ≤ before.size)
     (stored : Memory.store before pointer offset 8 word = .ok after) :
     Memory.loadU 64 8 after pointer offset = .ok word := by
@@ -390,7 +395,7 @@ private theorem read_slice_of_equal_bytes (before after : Memory.LinearMemory) (
   · rw [List.getElem?_eq_none (by rw [Memory.readBytes_length afterFits]; omega),
       List.getElem?_eq_none (by rw [Memory.readBytes_length beforeFits]; omega)]
 
-private theorem load_of_equal_bytes (before after : Memory.LinearMemory) (pointer offset : BitVec 32)
+theorem load_of_equal_bytes (before after : Memory.LinearMemory) (pointer offset : BitVec 32)
     (beforeFits : Memory.effectiveAddress pointer offset + 8 ≤ before.size)
     (afterFits : Memory.effectiveAddress pointer offset + 8 ≤ after.size)
     (same : ∀ index, index < 8 →
@@ -511,7 +516,7 @@ theorem advances_to_pool_amount_encoder (module : Module) (host : VM.Host σ) (l
     step_load_i64 module host limits (frame state adjusted []) memory argument 24 _ nextStack
       (.call 136 :: rest) visible loadedHigh
   exact ⟨frame state adjusted (.call 136 :: rest) finalStack,
-    advance_trans (steps_advance first) (.next low (.next next (.next high .refl))), rfl, rfl, rfl, rfl⟩
+    (steps_advance first).trans (.next low (.next next (.next high .refl))), rfl, rfl, rfl, rfl⟩
 
 private def matchesInstruction : Instr → Instr → Bool
   | .localGet i, .localGet j | .localTee i, .localTee j | .localSet i, .localSet j | .brIf i, .brIf j
@@ -519,13 +524,14 @@ private def matchesInstruction : Instr → Instr → Bool
   | .const x, .const y => decide (x = y)
   | .numeric x, .numeric y => decide (x = y)
   | .memory x, .memory y => decide (x = y)
+  | .select, .select => true
   | _, _ => false
 
 private theorem matched_instruction {expected actual : Instr}
     (checked : matchesInstruction expected actual = true) : actual = expected := by
   unfold matchesInstruction at checked
   split at checked
-  all_goals first | contradiction | (have same := of_decide_eq_true checked; subst_vars; rfl)
+  all_goals first | contradiction | rfl | (have same := of_decide_eq_true checked; subst_vars; rfl)
 
 def checksPrefix : List Instr → List Instr → Bool
   | [], _ => true

@@ -64,8 +64,9 @@ The release replays cover [supply](supply/README.md), [withdraw](withdraw/README
 [borrow](borrow/README.md), and [repay](repay/README.md). The symbolic checks
 cover receipt encoding and the linked Pool supply call, the Controller's
 Pool withdraw request, the borrow caller and Pool owner authorization gates,
-and the Pool refund dispatch. The liquidation curve checks cover the decoded
-target health factor interval `(1, 10]` and the bonus factor interval
+and the Pool refund dispatch. The [liquidation curve checks](config/LiquidationCurve.lean)
+cover the decoded target health factor interval `(1, 10]`, the positive
+max-bonus health factor below that target, and the bonus factor interval
 `[1, 10000]` in basis points. The
 [Aeneas proofs](../aeneas/README.md) cover specified arithmetic and accounting
 functions. The [host arithmetic bridge](../aeneas/integration/README.md)

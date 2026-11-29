@@ -223,12 +223,12 @@
     "property": "parameter_admission",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The checked Controller code computes the target health factor condition for (1 WAD, 10 WAD] and the bonus factor condition for [1, 10000] basis points.",
-    "boundary": "The two numeric code segments start with the unpacked inputs. The max-bonus health factor comparison, error tail and storage effects require separate proof.",
+    "claim": "The checked Controller code computes the target health factor condition for (1 WAD, 10 WAD], the positive max-bonus health factor below target, and the bonus factor condition for [1, 10000] basis points.",
+    "boundary": "The numeric code segments start with unpacked inputs. Export argument decoding, rejection effects, and successful writes require separate proof.",
     "references": [
       {
-        "path": "verification/soroban/config/CurveBonus.lean",
-        "symbols": ["curve_target_condition", "loaded_curve_target_guard", "curve_bonus_guard_condition", "loaded_curve_bonus_guard"]
+        "path": "verification/soroban/config/LiquidationCurve.lean",
+        "symbols": ["curve_target_condition", "loaded_curve_target_guard", "curve_max_bonus_condition", "loaded_curve_max_bonus_guard", "curve_bonus_guard_condition", "loaded_curve_bonus_guard"]
       }
     ]
   },
