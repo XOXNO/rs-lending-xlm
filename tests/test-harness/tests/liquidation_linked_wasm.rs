@@ -11,13 +11,13 @@ use soroban_sdk::{
     testutils::MockAuthInvoke, token, xdr, Address, Env, IntoVal, Symbol, TryIntoVal, Vec,
 };
 use test_harness::{
-    env_from_ledger_snapshot, hub_asset,
+    env_from_ledger_snapshot, errors, hub_asset,
     oracle::{reflector_single_spot_config, set_reflector_read_mode},
     wasm::linked_wasm::{
         account, address, capture_outcome, committed_events, deploy_wasm, event_cursor,
         invoke_source_account, ledger, pool_state, replace_executable, seed_trustline,
     },
-    LendingTest, DEFAULT_TOLERANCE, HARNESS_SPOKE,
+    LendingTest, DEFAULT_TOLERANCE, HARNESS_SPOKE, STABLECOIN_SPOKE,
 };
 
 const UNIT: i128 = 10_000_000;
@@ -28,6 +28,9 @@ const OWNER: u8 = 91;
 const LIQUIDATOR: u8 = 92;
 const POSITION: u64 = 1;
 const RECEIVER: u64 = 2;
+const OTHER_SPOKE: u32 = 2;
+const OTHER_RECEIVER: u64 = 3;
+const RECEIVER_SUPPLY: i128 = 25 * UNIT;
 
 fn liquidate(
     env: &Env,
@@ -64,10 +67,27 @@ fn liquidate(
 #[test]
 #[ignore = "requires the v2.1.0 deploy Wasm and mock oracle fixtures"]
 fn liquidate_compiled_transfer_credit_and_auth_rollback() {
-    let fixture = LendingTest::new()
+    run_liquidation_cases(false);
+}
+
+#[test]
+#[ignore = "requires the v2.1.0 deploy Wasm and mock oracle fixtures"]
+fn liquidate_compiled_existing_credit_checks_spoke_and_preserves_account() {
+    run_liquidation_cases(true);
+}
+
+fn run_liquidation_cases(existing_receivers: bool) {
+    let builder = LendingTest::new()
         .standard_two_asset()
-        .with_dust_disabled_all_markets()
-        .build();
+        .with_dust_disabled_all_markets();
+    let fixture = if existing_receivers {
+        builder
+            .with_spoke(OTHER_SPOKE, STABLECOIN_SPOKE)
+            .with_spoke_asset(OTHER_SPOKE, "USDC", true, true)
+            .build()
+    } else {
+        builder.build()
+    };
     let setup = &fixture.env;
     let owner = account(OWNER);
     let liquidator = account(LIQUIDATOR);
@@ -77,7 +97,17 @@ fn liquidate_compiled_transfer_credit_and_auth_rollback() {
     let eth = fixture.resolve_asset("ETH");
     seed_trustline(setup, &usdc, &owner, COLLATERAL.try_into().unwrap());
     seed_trustline(setup, &eth, &owner, 0);
-    seed_trustline(setup, &usdc, &liquidator, 0);
+    let liquidator_usdc = if existing_receivers {
+        2 * RECEIVER_SUPPLY
+    } else {
+        0
+    };
+    seed_trustline(
+        setup,
+        &usdc,
+        &liquidator,
+        liquidator_usdc.try_into().unwrap(),
+    );
     seed_trustline(setup, &eth, &liquidator, OFFER.try_into().unwrap());
     let ctrl = fixture.ctrl_client();
     assert_eq!(
@@ -96,6 +126,19 @@ fn liquidate_compiled_transfer_credit_and_auth_rollback() {
         &None,
     );
     assert!(!ctrl.is_liquidatable(&POSITION));
+    if existing_receivers {
+        for (spoke, expected_id) in [(HARNESS_SPOKE, RECEIVER), (OTHER_SPOKE, OTHER_RECEIVER)] {
+            assert_eq!(
+                ctrl.supply(
+                    &address(setup, &liquidator),
+                    &0,
+                    &spoke,
+                    &Vec::from_array(setup, [(hub_asset(usdc.clone()), RECEIVER_SUPPLY)]),
+                ),
+                expected_id,
+            );
+        }
+    }
 
     // Replace the setup price feed with a linked mock oracle. The account becomes
     // liquidatable when the collateral price falls, without modifying its positions.
@@ -146,20 +189,39 @@ fn liquidate_compiled_transfer_credit_and_auth_rollback() {
     assert_eq!(initial.protocol_version, 28);
     let capture = std::env::var_os("LENDING_LIQUIDATION_SNAPSHOT_DIR").map(PathBuf::from);
     if let Some(directory) = &capture {
-        initial
-            .write_file(directory.join("liquidation-initial.json"))
-            .unwrap();
+        let file = if existing_receivers {
+            "liquidation-existing-initial.json"
+        } else {
+            "liquidation-initial.json"
+        };
+        initial.write_file(directory.join(file)).unwrap();
     }
 
-    for (name, mode, grant_debt_transfer) in [
-        ("liquidation-transfer", SeizeMode::Transfer, true),
-        ("liquidation-credit", SeizeMode::Credit(0), true),
-        (
-            "liquidation-authorization-rejected",
-            SeizeMode::Credit(0),
-            false,
-        ),
-    ] {
+    let cases: &[(_, _, _)] = if existing_receivers {
+        &[
+            (
+                "liquidation-credit-existing",
+                SeizeMode::Credit(RECEIVER),
+                true,
+            ),
+            (
+                "liquidation-credit-spoke-rejected",
+                SeizeMode::Credit(OTHER_RECEIVER),
+                true,
+            ),
+        ]
+    } else {
+        &[
+            ("liquidation-transfer", SeizeMode::Transfer, true),
+            ("liquidation-credit", SeizeMode::Credit(0), true),
+            (
+                "liquidation-authorization-rejected",
+                SeizeMode::Credit(0),
+                false,
+            ),
+        ]
+    };
+    for &(name, mode, grant_debt_transfer) in cases {
         let env = env_from_ledger_snapshot(initial.clone());
         env.cost_estimate().disable_resource_limits();
         env.cost_estimate().budget().reset_unlimited();
@@ -185,27 +247,34 @@ fn liquidate_compiled_transfer_credit_and_auth_rollback() {
         if let Some(directory) = &capture {
             capture_outcome(&env, directory, name, cursor);
         }
-        if !grant_debt_transfer {
-            assert_eq!(
-                result,
-                Err(soroban_sdk::Error::from_type_and_code(
-                    xdr::ScErrorType::Auth,
-                    xdr::ScErrorCode::InvalidAction
-                )),
-            );
-            let xdr::ScAddress::Contract(nft_id) = xdr::ScAddress::from(&nft) else {
-                panic!("expected a Position NFT contract");
-            };
-            assert!(env.host().get_events().unwrap().0[cursor..].iter().any(|entry| {
-                let xdr::ContractEventBody::V0(body) = &entry.event.body;
-                entry.failed_call
-                    && entry.event.type_ == xdr::ContractEventType::Contract
-                    && entry.event.contract_id.as_ref() == Some(&nft_id)
-                    && matches!(body.topics.as_slice(), [xdr::ScVal::Symbol(name), ..] if name.0.to_string() == "mint")
-            }), "authorization failed before provisional receiver mint");
-            assert_eq!(
-                ledger(&env),
-                before,
+        let expected_error = if !grant_debt_transfer {
+            Some(soroban_sdk::Error::from_type_and_code(
+                xdr::ScErrorType::Auth,
+                xdr::ScErrorCode::InvalidAction,
+            ))
+        } else if mode == SeizeMode::Credit(OTHER_RECEIVER) {
+            Some(soroban_sdk::Error::from_contract_error(
+                errors::SPOKE_MISMATCH,
+            ))
+        } else {
+            None
+        };
+        if let Some(error) = expected_error {
+            assert_eq!(result, Err(error));
+            if !grant_debt_transfer {
+                let xdr::ScAddress::Contract(nft_id) = xdr::ScAddress::from(&nft) else {
+                    panic!("expected a Position NFT contract");
+                };
+                assert!(env.host().get_events().unwrap().0[cursor..].iter().any(|entry| {
+                    let xdr::ContractEventBody::V0(body) = &entry.event.body;
+                    entry.failed_call
+                        && entry.event.type_ == xdr::ContractEventType::Contract
+                        && entry.event.contract_id.as_ref() == Some(&nft_id)
+                        && matches!(body.topics.as_slice(), [xdr::ScVal::Symbol(name), ..] if name.0.to_string() == "mint")
+                }), "authorization failed before provisional receiver mint");
+            }
+            assert!(
+                ledger(&env) == before,
                 "rejection changed ledger entries or TTLs"
             );
             assert!(committed_events(&env, cursor).0.is_empty());
@@ -238,7 +307,27 @@ fn liquidate_compiled_transfer_credit_and_auth_rollback() {
         let baseline_debt_token = token::Client::new(&baseline, &baseline_debt.asset);
         let baseline_collateral_token = token::Client::new(&baseline, &baseline_collateral.asset);
         assert!(baseline_client.is_liquidatable(&POSITION));
-        assert!(!baseline_client.account_exists(&RECEIVER));
+        let initial_receiver_shares = if existing_receivers {
+            for (id, spoke) in [(RECEIVER, HARNESS_SPOKE), (OTHER_RECEIVER, OTHER_SPOKE)] {
+                assert!(baseline_client.account_exists(&id));
+                assert_eq!(baseline_nft.owner_of(&(id as u32)), baseline_liquidator);
+                let attributes = baseline_client.get_account_attributes(&id);
+                assert_eq!(attributes.spoke_id, spoke);
+                assert_eq!(attributes.mode, PositionMode::Normal);
+            }
+            let (supply, debt) = baseline_client.get_account_positions(&RECEIVER);
+            assert_eq!(supply.len(), 1);
+            assert!(debt.is_empty());
+            let shares = supply
+                .get(baseline_collateral.clone())
+                .unwrap()
+                .scaled_amount;
+            assert_eq!(shares, RECEIVER_SUPPLY * (RAY / UNIT));
+            shares
+        } else {
+            assert!(!baseline_client.account_exists(&RECEIVER));
+            0
+        };
         let (positions, debts) = baseline_client.get_account_positions(&POSITION);
         assert_eq!(
             baseline_nft.owner_of(&1),
@@ -329,7 +418,9 @@ fn liquidate_compiled_transfer_credit_and_auth_rollback() {
                 let (supply, debt) = client.get_account_positions(&receiver);
                 assert_eq!(supply.len(), 1);
                 assert!(debt.is_empty());
-                let credited = supply.get(collateral).unwrap().scaled_amount;
+                let credited =
+                    supply.get(collateral).unwrap().scaled_amount - initial_receiver_shares;
+                assert!(credited > 0);
                 assert_eq!(seized, gross.amount);
                 assert_eq!(credited + fee.amount, seized);
                 assert_eq!(collateral_token.balance(&liquidator), collateral_wallet);
@@ -348,6 +439,10 @@ fn liquidate_compiled_transfer_credit_and_auth_rollback() {
                 assert_eq!(attributes.spoke_id, HARNESS_SPOKE);
                 assert_eq!(attributes.mode, PositionMode::Normal);
                 assert_eq!(nft_client.owner_of(&(receiver as u32)), liquidator);
+                if existing_receivers {
+                    assert!(client.account_exists(&OTHER_RECEIVER));
+                    assert!(!client.account_exists(&(OTHER_RECEIVER + 1)));
+                }
             }
         }
     }

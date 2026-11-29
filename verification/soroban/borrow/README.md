@@ -1,5 +1,11 @@
 # Borrow proof and replay
 
+The checked Controller prefix enters the pause helper and saves the real
+Borrow continuation. After the inner pause reader returns zero, the
+compiled path resumes and reaches linked caller authorization. A one
+result traps with Controller error 1000 before authorization. Deriving
+the inner return from instance storage remains open.
+
 The release check reads Controller v2.1.0 at Protocol 28. It locates the
 `borrow` export, its caller authorization call site, and the Soroban
 `a/0` import. Lean follows the checked call site from the original caller

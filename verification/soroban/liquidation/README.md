@@ -10,6 +10,8 @@ entries, TTLs, exact return or error, and ordered events.
 | --- | --- |
 | `Transfer` | Repays 1 ETH and pays 4,176 USDC net collateral. Returns zero. Checks borrower and Pool debt, collateral, cash, fees, spoke usage, and token balances. |
 | `Credit(0)` | Repays 1 ETH and delivers net supply shares to new account 2 on the same spoke. The liquidator owns its Position NFT. Collateral token balances and Pool collateral cash stay at their starting values. |
+| `Credit(2)` | Reuses an existing Normal-mode account on the same spoke. Returns 2, retains its NFT owner, and adds 4,176 units to its existing 25-unit USDC share position at the fixture's supply index of `RAY`. No collateral tokens move and Pool collateral cash stays unchanged. |
+| `Credit(3)` | The existing account is on a different spoke. Returns `SpokeMismatch` (310) with the full ledger and TTLs preserved and no committed events. Both requests grant the same debt-token transfer. |
 | Late payment denial | The missing debt-token authorization returns `Auth/InvalidAction` after a provisional Position NFT mint. The native test observes the reverted mint. Both replays check ledger rollback and zero committed events. |
 
 ## Checked public entry
@@ -23,9 +25,23 @@ The proof assumes a valid caller and account representation, room for
 the locals, and writable scratch. Mode decoding and authorization
 follow this trace.
 
+## Existing credit receiver guard
+
+[`CreditReceiver.lean`](CreditReceiver.lean) checks the released nonzero
+`Credit` call site and its receiver helper. For a distinct receiver ID,
+the helper enters the real account loader. From the loaded account, the
+guard returns a same-spoke receiver in Normal mode to its caller, where
+owner or delegate authorization follows. A different spoke traps with
+contract error 310 before mode and authorization checks. This symbolic
+proof assumes the loader has prepared the receiver's scratch record.
+The replays exercise the complete public invocation for both cases.
+
 Run the [shared release checks](../README.md#run-the-release-checks) to
 regenerate the snapshots and replay both modes. The tests start from
 concrete ledger states with source-account authorization and the fixture
-oracle. The remaining proof obligations include existing credit receivers,
-health and pricing boundaries, measured receipt and fee rounding, dust
+oracle. In the extracted [share-credit proof](../../aeneas/lean/ControllerAeneas/Proofs/Apply.lean),
+nonempty share-credit application can succeed only if the two supplied
+account records have the same spoke. The remaining obligations include
+connecting account loading, receiver authorization, and the checked
+mode paths to the exported Wasm, health and pricing boundaries, measured receipt and fee rounding, dust
 and bad-debt handling, and export-to-commit correctness for both modes.

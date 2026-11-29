@@ -1,3 +1,4 @@
+import ContractError
 import SorobanLean.Host.LinkedLedger
 import SorobanLean.ProofAudit
 
@@ -285,8 +286,165 @@ theorem controllerBorrowLinkedRejectsWrongSource
   rw [SourceAccountAuth.authorize_wrong_source inFrame wrongSource] at ran
   exact ⟨rest, _, site, ran, rfl, rfl⟩
 
+open LendingSupply in
+private def pauseRejection : List Instr :=
+  ContractError.rejectCode ContractError.controllerSite 21966 1000
+
+private def pauseDecision : List Instr :=
+  [.numeric (.eqz .i32), .ite none [.ret] []] ++ pauseRejection
+
+private def pauseGuardBody : List Instr := .call 427 :: pauseDecision
+
+private def pauseGuardType : FuncType := ⟨#[], none⟩
+
+open LendingSupply in
+private def matchesPauseGuard : List Instr → Bool
+  | .call 427 :: .numeric (.eqz .i32) :: .ite none [.ret] [] :: rejection =>
+    ContractError.rejectCodeChecked ContractError.controllerSite 21966 1000 rejection
+  | _ => false
+
+/-- The pre-authorization pause guard reads f427's result and either returns
+or invokes the checked contract-error wrapper. -/
+def controllerBorrowPauseGuardChecked (wasm : Module) : Bool :=
+  decide (wasm.imports.size ≤ 355 ∧ (VM.functionType wasm 355).toOption = some pauseGuardType ∧
+    wasm.imports.size ≤ 427 ∧ (VM.functionType wasm 427).toOption = some ⟨#[], some .i32⟩) &&
+  (wasm.functions[355 - wasm.imports.size]?).any (fun fn => fn.locals.isEmpty && matchesPauseGuard fn.body) &&
+  LendingSupply.ContractError.failWrapperChecked LendingSupply.ContractError.controllerSite wasm
+
+private theorem pause_guard_of_checked (wasm : Module)
+    (checked : controllerBorrowPauseGuardChecked wasm = true) :
+    ∃ fn, wasm.imports.size ≤ 355 ∧ VM.functionType wasm 355 = .ok pauseGuardType ∧
+      wasm.functions[355 - wasm.imports.size]? = some fn ∧ fn.locals = #[] ∧ fn.body = pauseGuardBody := by
+  simp only [controllerBorrowPauseGuardChecked, Bool.and_eq_true] at checked
+  obtain ⟨⟨abi, code⟩, _⟩ := checked
+  obtain ⟨defined, signature, _, _⟩ := of_decide_eq_true abi
+  cases found : wasm.functions[355 - wasm.imports.size]? with
+  | none => simp [found] at code
+  | some fn =>
+    simp only [found, Option.any_some, Bool.and_eq_true] at code
+    obtain ⟨empty, shape⟩ := code
+    unfold matchesPauseGuard at shape
+    split at shape
+    · rename_i rejection _
+      have errorShape := LendingSupply.ContractError.checked_reject_code shape
+      refine ⟨fn, defined, checkedType signature, rfl, Array.isEmpty_iff.mp empty, ?_⟩
+      simp_all [pauseGuardBody, pauseDecision, pauseRejection]
+    · contradiction
+
+private def beforePauseGuard (state : VM.State GuestLedger.State) (rest : List Instr) :
+    VM.State GuestLedger.State :=
+  { state with frame := { state.frame with code := .call 355 :: (atBorrowCaller state rest).frame.code } }
+
+private def pauseGuardFrame (state : VM.State GuestLedger.State) (rest code : List Instr)
+    (stack : List SorobanLean.Wasm.Value := []) (labels : List VM.Label := []) :
+    VM.State GuestLedger.State :=
+  { state with
+    frame := { result := none, code, stack, labels }
+    callers := (atBorrowCaller state rest).frame :: state.callers }
+
+/-- The checked pre-authorization call in f358 enters f355 with no arguments
+and the exact original Borrow continuation saved on the call stack. -/
+theorem controllerBorrowEntersPauseGuard
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (authChecked : controllerBorrowAuthorizationChecked controller.core = true)
+    (guardChecked : controllerBorrowPauseGuardChecked controller.core = true)
+    (guestHost : VM.Host GuestLedger.State) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) :
+    ∃ rest, borrowSite controller.core = some rest ∧
+      VM.step controller.core guestHost limits (beforePauseGuard state rest) =
+        .next (pauseGuardFrame state rest pauseGuardBody) := by
+  simp only [controllerBorrowAuthorizationChecked, Bool.and_eq_true] at authChecked
+  obtain ⟨⟨⟨⟨⟨_, site⟩, _⟩, _⟩, _⟩, _⟩ := authChecked
+  obtain ⟨fn, defined, signature, found, empty, body⟩ := pause_guard_of_checked _ guardChecked
+  cases located : borrowSite controller.core with
+  | none => simp [located] at site
+  | some rest =>
+    refine ⟨rest, rfl, ?_⟩
+    have call := VM.call_defined_step controller.core guestHost limits state
+      (atBorrowCaller state rest).frame.code 355 pauseGuardType fn defined found signature
+    simpa [beforePauseGuard, pauseGuardFrame, atBorrowCaller, pauseGuardType, empty, body] using call
+
+private theorem pause_guard_returns
+    (wasm : Module) (guestHost : VM.Host GuestLedger.State) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (rest : List Instr) :
+    let step := VM.step wasm guestHost limits
+    VM.Advances step (pauseGuardFrame state rest pauseDecision [.i32 0]) (atBorrowCaller state rest) := by
+  intro step
+  let entered := pauseGuardFrame state rest [] [] [⟨.block, none, [], pauseRejection⟩]
+  have returns : step { entered with frame := { entered.frame with code := [.ret] } } =
+      .next (atBorrowCaller state rest) := rfl
+  exact .next rfl (.next rfl (.next returns .refl))
+
+/-- Once the checked pause reader returns zero, f355 returns to Borrow and the
+linked authorization step receives the original caller local. -/
+theorem controllerBorrowUnpausedReachesAuthorization
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (authChecked : controllerBorrowAuthorizationChecked controller.core = true)
+    (guardChecked : controllerBorrowPauseGuardChecked controller.core = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (caller : GuestObjects.Word) (account : GuestObjects.Account)
+    (callerLocal : state.frame.locals[0]? = some (.i64 caller))
+    (decoded : GuestObjects.readAccount state.host.objects caller = .ok account)
+    (unsigned : state.host.signedAuthorization = none) (locals : 1 ≤ limits.locals) :
+    let step := VM.step controller.core (LinkedLedger.contractFrameHost 28 controller.core ctx nested) limits
+    ∃ rest, borrowSite controller.core = some rest ∧
+      bodyAt controller.core 355 = some pauseGuardBody ∧
+      match SourceAccountAuth.authorize state.host.auth account .current with
+      | .error error => ∃ steps, VM.Terminates step (pauseGuardFrame state rest pauseDecision [.i32 0]) steps
+          (.error (GuestAuth.authTrap error))
+          (helperFrame (enteredCallerHelper state caller rest) caller [.drop, .call 227] [.i64 caller])
+      | .ok auth => VM.Advances step (pauseGuardFrame state rest pauseDecision [.i32 0])
+          (helperFrame { enteredCallerHelper state caller rest with «host» := { state.host with auth } }
+            caller [.call 227]) := by
+  intro step
+  obtain ⟨fn, defined, _, found, _, body⟩ := pause_guard_of_checked _ guardChecked
+  have guardBody : bodyAt controller.core 355 = some pauseGuardBody := by
+    simp [bodyAt, Nat.not_lt.mpr defined, found, body]
+  obtain ⟨rest, site, auth⟩ := controllerBorrowLinkedCallerAuthorization controller authChecked ctx nested limits
+    state caller account callerLocal decoded unsigned locals
+  let guestHost := LinkedLedger.contractFrameHost 28 controller.core ctx nested
+  have returned := pause_guard_returns controller.core guestHost limits state rest
+  refine ⟨rest, site, guardBody, ?_⟩
+  cases decision : SourceAccountAuth.authorize state.host.auth account .current with
+  | error error =>
+    rw [decision] at auth
+    exact returned.thenTerminates auth
+  | ok tracker =>
+    rw [decision] at auth
+    exact returned.trans auth
+
+/-- Once the checked pause reader returns one, f355 raises Controller error
+1000 before entering Borrow caller authorization. -/
+theorem controllerBorrowPausedRejectsBeforeAuthorization
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (authChecked : controllerBorrowAuthorizationChecked controller.core = true)
+    (guardChecked : controllerBorrowPauseGuardChecked controller.core = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (mem : MemoryState) (byte : BitVec 32)
+    (visible : state.inst.memory = some mem)
+    (marker : Memory.loadU 32 1 mem.bytes 21966 0 = .ok byte) (locals : 1 ≤ limits.locals) :
+    let step := VM.step controller.core (LinkedLedger.contractFrameHost 28 controller.core ctx nested) limits
+    ∃ rest final, borrowSite controller.core = some rest ∧
+      VM.Terminates step (pauseGuardFrame state rest pauseDecision [.i32 1])
+        10 (.error (.hostError 0 1000)) final ∧ final.host = state.host ∧ final.inst = state.inst := by
+  intro step
+  have errorCheck := (Bool.and_eq_true_iff.mp guardChecked).2
+  simp only [controllerBorrowAuthorizationChecked, Bool.and_eq_true] at authChecked
+  obtain ⟨⟨⟨⟨⟨_, site⟩, _⟩, _⟩, _⟩, _⟩ := authChecked
+  cases located : borrowSite controller.core with
+  | none => simp [located] at site
+  | some rest =>
+    let rejection := pauseGuardFrame state rest pauseRejection
+    obtain ⟨final, trapped, sameHost, sameInstance⟩ := LendingSupply.ContractError.loaded_contract_error_traps
+      controller LendingSupply.ContractError.controllerSite errorCheck ctx nested limits rejection
+      21966 1000 mem byte rfl rfl visible marker locals
+    exact ⟨rest, final, rfl, .next rfl (.next rfl (.next rfl trapped)), sameHost, sameInstance⟩
+
 end LendingBorrow
 
+#audit_soroban_theorem LendingBorrow.controllerBorrowEntersPauseGuard
+#audit_soroban_theorem LendingBorrow.controllerBorrowUnpausedReachesAuthorization
+#audit_soroban_theorem LendingBorrow.controllerBorrowPausedRejectsBeforeAuthorization
 #audit_soroban_theorem LendingBorrow.controllerBorrowLinkedCallerAuthorization
 #audit_soroban_theorem LendingBorrow.controllerBorrowLinkedRejectsWrongSource
 #audit_soroban_theorem LendingBorrow.controllerBorrowCallerAuthorization
@@ -299,4 +457,6 @@ def main (args : List String) : IO Unit := do
   let .ok controller := Contract.load bytes 28 | throw (IO.userError "invalid Controller Wasm")
   unless LendingBorrow.controllerBorrowAuthorizationChecked controller.core do
     throw (IO.userError "Controller borrow authorization differs from the checked release shape")
-  IO.println "Controller borrow caller authorization matches."
+  unless LendingBorrow.controllerBorrowPauseGuardChecked controller.core do
+    throw (IO.userError "Controller borrow pause guard differs from the checked release shape")
+  IO.println "Controller borrow pause guard and caller authorization match."

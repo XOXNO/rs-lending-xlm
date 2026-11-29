@@ -1,0 +1,6 @@
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  replayLiquidation linked "existing same-spoke receiver" (creditMode 2)
+    nativeExisting nativeExistingEvents 2
+  rejectLiquidation linked "wrong-spoke receiver" (creditMode 3) true
+    nativeInitial nativeWrongSpoke nativeWrongSpokeEvents (.hostError 0 310)
+  IO.println "Lean existing credit replay passed: same-spoke share credit and wrong-spoke rejection."

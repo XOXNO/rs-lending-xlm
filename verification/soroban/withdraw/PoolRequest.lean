@@ -1123,6 +1123,227 @@ theorem loaded_withdraw_export_accepts_decoded_account
   exact ⟨exportBody, resume, middle, outer, rest, flagBytes, valueBytes, located, shape, fromExport,
     flagged, savedId, reaches.trans taken⟩
 
+private def recipientFenceStore : MemoryOp := .store .i32 4 2 304
+
+private def recipientFenceLoad : MemoryOp := .load .i32 4 false 2 304
+
+private def recipientFenceCode : List Instr :=
+  [.localGet 4, .const (.i32 4), .memory recipientFenceStore,
+    .localGet 4, .memory recipientFenceLoad, .drop]
+
+private def withdrawalVectorTagCode : List Instr :=
+  [.localGet 2, .const (.i64 255), .numeric (.bin .i64 .and),
+    .const (.i64 75), .numeric (.rel .i64 .ne), .brIf 0]
+
+private def recipientCallCode : List Instr := [.localGet 5, .localGet 3, .call 359]
+
+private def recipientEntryPrefix : List Instr := recipientFenceCode ++ withdrawalVectorTagCode ++ recipientCallCode
+
+def controllerWithdrawRecipientEntryChecked (wasm : Module) : Bool :=
+  ((withdrawAccountResultContinuation wasm).any fun resume =>
+    LendingSupply.ReceiptSubtraction.checksPrefix recipientEntryPrefix
+      (resume.drop accountResultPrefix.length)) &&
+    checkedFunction wasm 359 accountDecoderType #[]
+
+private def recipientDecoderFrame (ptr : BitVec 32) (receiver : Word) (body : List Instr) : VM.Frame :=
+  { result := none, locals := #[.i32 ptr, .i64 receiver], code := body }
+
+private def withMemory (state : VM.State σ) (memory : MemoryState) : VM.State σ :=
+  {state with inst := {state.inst with memory := some memory}}
+
+private theorem recipient_fence_steps
+    (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (memory : MemoryState) (base : BitVec 32) (rest : List Instr)
+    (localBase : state.frame.locals[4]? = some (.i32 base))
+    (visible : state.inst.memory = some memory)
+    (fits : Memory.effectiveAddress base 304 + 4 ≤ memory.bytes.size) :
+    ∃ written, Memory.store memory.bytes base 304 4 (4#32) = .ok written ∧
+      VM.Advances (VM.step wasm guestHost limits)
+        (frame state state.frame.locals (recipientFenceCode ++ rest))
+        (frame (withMemory state {memory with bytes := written}) state.frame.locals rest) := by
+  let location := Memory.effectiveAddress base 304
+  let bytes := Memory.disassembleLE 4 4
+  let written := Memory.writeBytes memory.bytes location bytes
+  let updated : MemoryState := { memory with bytes := written }
+  let next := withMemory state updated
+  let locals := state.frame.locals
+  let step := VM.step wasm guestHost limits
+  let afterStore := .localGet 4 :: .memory recipientFenceLoad :: .drop :: rest
+  have stored : Memory.store memory.bytes base 304 4 (4#32) = .ok written := by
+    simp only [Memory.store, ite_eq_left fits]
+    rfl
+  have writtenFits : Memory.effectiveAddress base 304 + 4 ≤ written.size := by
+    simpa only [written, Memory.writeBytes_size] using fits
+  have reads : Memory.readBytes written location 4 = bytes := by
+    have within : location + bytes.length ≤ memory.bytes.size := by
+      simpa [bytes, location] using fits
+    simpa only [bytes, Memory.disassembleLE_length] using Memory.readBytes_writeBytes memory.bytes bytes within
+  have loaded : Memory.loadU 32 4 written base 304 = .ok 4 := by
+    unfold Memory.loadU Memory.load
+    rw [ite_eq_left writtenFits, reads]
+    rfl
+  have first : step (frame state locals (recipientFenceCode ++ rest)) =
+      .next (frame state locals (.const (.i32 4) :: .memory recipientFenceStore :: afterStore) [.i32 base]) := by
+    have load := VM.local_get_step wasm guestHost limits (frame state locals [])
+      (.const (.i32 4) :: .memory recipientFenceStore :: afterStore) 4
+    simpa only [step, frame, locals, recipientFenceCode, afterStore, localBase,
+      List.cons_append, List.nil_append] using load
+  have wrote : step (frame state locals (.memory recipientFenceStore :: afterStore) [.i32 4, .i32 base]) =
+      .next (frame next locals afterStore) := by
+    have evaluated : Operands.evalMemory recipientFenceStore state.inst.memory [.i32 4, .i32 base] =
+        .ok (some updated, []) := by
+      rw [visible]
+      have store := Operands.store_step memory base 304 .i32 4 2 (4#32) [] (by decide)
+      change Operands.evalMemory recipientFenceStore (some memory) [.i32 4, .i32 base] = _ at store
+      rw [stored] at store
+      exact store
+    let before := frame state locals (.memory recipientFenceStore :: afterStore) [.i32 4, .i32 base]
+    let execute : Except Trap (VM.Step σ) := do
+      let (updatedMemory, stack) ← Operands.evalMemory recipientFenceStore state.inst.memory [.i32 4, .i32 base]
+      return .next { state with
+        inst := {state.inst with memory := updatedMemory}
+        frame := {state.frame with locals, code := afterStore, stack} }
+    change (match execute with
+      | .error trap => VM.Step.done (.error trap) before
+      | .ok result => result) = _
+    dsimp only [execute]
+    rw [evaluated]
+    rfl
+  have reloadPointer : step (frame next locals afterStore) =
+      .next (frame next locals (.memory recipientFenceLoad :: .drop :: rest) [.i32 base]) := by
+    have load := VM.local_get_step wasm guestHost limits (frame next locals [])
+      (.memory recipientFenceLoad :: .drop :: rest) 4
+    simpa only [step, frame, locals, afterStore, next, withMemory, localBase] using load
+  have readBack := LendingSupply.ReceiptSubtraction.step_load_i32 wasm guestHost limits
+    (frame next locals []) updated base 304 4 2 4 [] (.drop :: rest) (by decide) rfl loaded
+  exact ⟨written, stored, .next first (.next rfl (.next wrote (.next reloadPointer (.next readBack (.next rfl .refl)))))⟩
+
+private theorem valid_vector_tag_reaches_recipient_call
+    (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (ptr : BitVec 32) (withdrawals receiver : Word) (rest : List Instr)
+    (vectorLocal : state.frame.locals[2]? = some (.i64 withdrawals))
+    (pointerLocal : state.frame.locals[5]? = some (.i32 ptr))
+    (receiverLocal : state.frame.locals[3]? = some (.i64 receiver))
+    (tagged : withdrawals &&& 255 = 75) :
+    VM.Advances (VM.step wasm guestHost limits)
+      (frame state state.frame.locals ((withdrawalVectorTagCode ++ recipientCallCode) ++ rest))
+      (frame state state.frame.locals (.call 359 :: rest) [.i64 receiver, .i32 ptr]) := by
+  let locals := state.frame.locals
+  let step := VM.step wasm guestHost limits
+  let checked := .const (.i64 255) :: .numeric (.bin .i64 .and) :: .const (.i64 75) ::
+    .numeric (.rel .i64 .ne) :: .brIf 0 :: recipientCallCode ++ rest
+  have first : step (frame state locals ((withdrawalVectorTagCode ++ recipientCallCode) ++ rest)) =
+      .next (frame state locals checked [.i64 withdrawals]) := by
+    have read := VM.local_get_step wasm guestHost limits (frame state locals []) checked 2
+    simpa only [step, frame, checked, locals, withdrawalVectorTagCode, vectorLocal,
+      List.cons_append, List.nil_append] using read
+  have tagStep : step (frame state locals
+      (.numeric (.rel .i64 .ne) :: .brIf 0 :: recipientCallCode ++ rest)
+      [.i64 75, .i64 (withdrawals &&& 255)]) =
+      .next (frame state locals (.brIf 0 :: recipientCallCode ++ rest) [.i32 0]) := by
+    rw [tagged]
+    rfl
+  have loadPointer : step (frame state locals (recipientCallCode ++ rest)) =
+      .next (frame state locals (.localGet 3 :: .call 359 :: rest) [.i32 ptr]) := by
+    have read := VM.local_get_step wasm guestHost limits (frame state locals []) (.localGet 3 :: .call 359 :: rest) 5
+    simpa only [step, frame, recipientCallCode, locals, pointerLocal, List.cons_append, List.nil_append] using read
+  have loadReceiver : step (frame state locals (.localGet 3 :: .call 359 :: rest) [.i32 ptr]) =
+      .next (frame state locals (.call 359 :: rest) [.i64 receiver, .i32 ptr]) := by
+    have read := VM.local_get_step wasm guestHost limits (frame state locals [] [.i32 ptr]) (.call 359 :: rest) 3
+    simpa only [step, frame, locals, receiverLocal] using read
+  exact .next first (.next rfl (.next rfl (.next rfl (.next tagStep
+    (.next rfl (.next loadPointer (.next loadReceiver .refl)))))))
+
+set_option maxHeartbeats 4000000 in
+/-- A successful account decode feeds the actual f436 vector tag check.
+    A vector-tagged request reaches f359 with the receiver word and exact
+    scratch pointer, retaining the accepted account ID in the caller frame. -/
+theorem loaded_withdraw_export_enters_recipient_decoder
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (accountChecked : controllerWithdrawAccountResultChecked controller.core = true)
+    (recipientChecked : controllerWithdrawRecipientEntryChecked controller.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
+    (inst : VM.Instance) (initial : σ) (top : BitVec 32)
+    (caller accountId withdrawals receiver account : Word) (memory : MemoryState)
+    (range : (top - 480).toNat + 320 < 2^32)
+    (fenceFits : (top - 480).toNat + 308 ≤ memory.bytes.size)
+    (localsRoom : 2 ≤ limits.locals)
+    (vectorTagged : withdrawals &&& 255 = 75)
+    (decoded : WithdrawAccountDecoded controller guestHost limits inst initial top
+      caller accountId withdrawals receiver account memory) :
+    ∃ exportBody resume middle outer tail decoderBody valueBytes fenceBytes,
+      withdrawAccountResultContinuation controller.core = some resume ∧
+      resume = accountResultPrefix ++ recipientEntryPrefix ++ tail ∧
+      controller.core.functions[359 - controller.core.imports.size]?.map (·.body) = some decoderBody ∧
+      let args := withdrawExportArgs caller accountId withdrawals receiver
+      let start := withdrawExportStart inst initial caller accountId withdrawals receiver exportBody
+      let base := top - 480
+      let ptr := base + 304
+      let saved := withdrawDecoderCaller caller accountId withdrawals receiver base tail middle outer
+      let saved := {saved with locals := saved.locals.setIfInBounds 1 (.i64 account)}
+      let entered := { (withdrawDecodedState start saved base {memory with bytes := fenceBytes}) with
+        frame := recipientDecoderFrame ptr receiver decoderBody
+        callers := saved :: start.callers }
+      (∀ fuel, VM.runExportOnInstance controller.core inst guestHost initial "withdraw" args fuel limits =
+        let (result, updated) := VM.run controller.core guestHost limits fuel start
+        (result, updated.host)) ∧
+      Memory.store valueBytes base 304 4 (4#32) = .ok fenceBytes ∧
+      VM.Advances (VM.step controller.core guestHost limits) start entered := by
+  obtain ⟨exportBody, resume, middle, outer, rest, flagBytes, valueBytes, located, afterDecode,
+    fromExport, flagged, savedId, accepted⟩ :=
+    loaded_withdraw_export_accepts_decoded_account controller accountChecked guestHost limits inst initial top
+      caller accountId withdrawals receiver account memory range decoded
+  obtain ⟨prefixChecked, helperChecked⟩ := Bool.and_eq_true_iff.mp recipientChecked
+  have suffixChecked : LendingSupply.ReceiptSubtraction.checksPrefix recipientEntryPrefix rest = true := by
+    simpa [located, afterDecode, List.drop_left] using prefixChecked
+  obtain ⟨tail, nextCode⟩ := LendingSupply.ReceiptSubtraction.checked_has_prefix suffixChecked
+  obtain ⟨fn, defined, found, signature, noLocals, _⟩ := checked_function helperChecked
+  have helperBody : controller.core.functions[359 - controller.core.imports.size]?.map (·.body) = some fn.body := by
+    rw [found]
+    rfl
+  let base := top - 480
+  let ptr := base + 304
+  let start := withdrawExportStart inst initial caller accountId withdrawals receiver exportBody
+  let saved := withdrawDecoderCaller caller accountId withdrawals receiver base resume middle outer
+  let locals := saved.locals.setIfInBounds 1 (.i64 account)
+  let current : MemoryState := {memory with bytes := valueBytes}
+  let state := withdrawDecodedState start saved base current
+  let before := frame state locals rest
+  have sameSize : valueBytes.size = memory.bytes.size :=
+    (Memory.store_spec savedId).1.trans (Memory.store_spec flagged).1
+  have writable : Memory.effectiveAddress base 304 + 4 ≤ current.bytes.size := by
+    change base.toNat + 304 + 4 ≤ valueBytes.size
+    rwa [sameSize]
+  have localBase : before.frame.locals[4]? = some (.i32 base) := rfl
+  obtain ⟨fenceBytes, wrote, fence⟩ := recipient_fence_steps controller.core guestHost limits before
+    current base ((withdrawalVectorTagCode ++ recipientCallCode) ++ tail) localBase rfl writable
+  have atFence : frame before before.frame.locals
+      (recipientFenceCode ++ ((withdrawalVectorTagCode ++ recipientCallCode) ++ tail)) = before := by
+    have code : recipientFenceCode ++ ((withdrawalVectorTagCode ++ recipientCallCode) ++ tail) = rest := by
+      rw [nextCode]
+      simp [recipientEntryPrefix, List.append_assoc]
+    simp only [frame, before, code]
+  rw [atFence] at fence
+  let afterFence := withMemory before {current with bytes := fenceBytes}
+  let beforeCall := frame afterFence locals (.call 359 :: tail) [.i64 receiver, .i32 ptr]
+  have vector := valid_vector_tag_reaches_recipient_call controller.core guestHost limits afterFence
+    ptr withdrawals receiver tail rfl rfl rfl vectorTagged
+  let callerFrame := { beforeCall.frame with code := tail, stack := [] }
+  let entered := { beforeCall with
+    frame := recipientDecoderFrame ptr receiver fn.body
+    callers := callerFrame :: beforeCall.callers }
+  have call : VM.step controller.core guestHost limits beforeCall = .next entered := by
+    have room : ¬ 2 > limits.locals := by omega
+    have step := VM.call_defined_step controller.core guestHost limits
+      (frame afterFence locals [] [.i64 receiver, .i32 ptr]) tail 359 accountDecoderType fn defined found signature
+    dsimp only at step
+    rw [noLocals] at step
+    simpa [beforeCall, entered, callerFrame, frame, recipientDecoderFrame, accountDecoderType,
+      SorobanLean.Wasm.Value.type, room] using step
+  exact ⟨exportBody, resume, middle, outer, tail, fn.body, valueBytes, fenceBytes, located,
+    by rw [afterDecode, nextCode, List.append_assoc], helperBody, fromExport, wrote,
+    accepted.trans (fence.trans (vector.trans (.next call .refl)))⟩
+
 end LendingWithdraw
 
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_copies_scratch
@@ -1135,6 +1356,7 @@ end LendingWithdraw
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_decodes_inline_account
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_decodes_object_account
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_accepts_decoded_account
+#audit_soroban_theorem LendingWithdraw.loaded_withdraw_export_enters_recipient_decoder
 
 open SorobanLean.Wasm in
 def LendingWithdraw.checkPoolRequestFiles (controllerPath poolPath : System.FilePath) : IO Unit := do
@@ -1149,6 +1371,7 @@ def LendingWithdraw.checkPoolRequestFiles (controllerPath poolPath : System.File
   let .ok pool := Contract.load poolBytes 28 | throw (IO.userError "invalid Pool Wasm")
   unless LendingWithdraw.controllerWithdrawEntryChecked controller.core &&
       LendingWithdraw.controllerWithdrawAccountResultChecked controller.core &&
+      LendingWithdraw.controllerWithdrawRecipientEntryChecked controller.core &&
       LendingVerification.AccountIdDecoder.objectChecked controller.core &&
       LendingWithdraw.controllerWithdrawCallChecked controller.core &&
       LendingWithdraw.controllerWithdrawScratchCopyChecked controller.core &&

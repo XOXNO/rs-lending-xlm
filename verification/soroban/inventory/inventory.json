@@ -439,7 +439,7 @@
       },
       {
         "boundary": "The caller has the Address tag and scratch memory is writable. For the object representation, the invocation-local U64 lookup must succeed. Later checks and accounting remain open.",
-        "claim": "The released Supply and Withdraw entries use the same decoder for inline and object-backed account IDs. It stores the exact u64 and success status, then resumes each original export frame with unchanged Host state. Withdraw reads the result, passes the success guard, and puts the same ID into its local.",
+        "claim": "The released Supply and Withdraw entries use the same decoder for inline and object-backed account IDs. It stores the exact u64 and success status, then resumes each original export frame with unchanged Host state. Withdraw reads the result, sets the account local, and enters the recipient decoder after the vector tag check.",
         "exports": [
           "controller.supply",
           "controller.withdraw"
@@ -466,7 +466,8 @@
             "symbols": [
               "loaded_withdraw_export_decodes_inline_account",
               "loaded_withdraw_export_decodes_object_account",
-              "loaded_withdraw_export_accepts_decoded_account"
+              "loaded_withdraw_export_accepts_decoded_account",
+              "loaded_withdraw_export_enters_recipient_decoder"
             ]
           }
         ],
@@ -747,6 +748,29 @@
           "v2.1.0"
         ],
         "scope": "source_theorem"
+      },
+      {
+        "boundary": "The symbolic branches assume the corresponding inner reader return and live caller or diagnostic memory. Instance-storage-to-reader correspondence and the earlier public ABI path remain open.",
+        "claim": "The checked Borrow path enters the pause guard. The inner reader's zero return resumes to linked authorization. A one return traps with exact contract error 1000 before authorization.",
+        "exports": [
+          "controller.borrow"
+        ],
+        "id": "borrow-pause-branch",
+        "property": "pause_and_authorization",
+        "references": [
+          {
+            "path": "verification/soroban/borrow/BorrowAuthorization.lean",
+            "symbols": [
+              "controllerBorrowEntersPauseGuard",
+              "controllerBorrowUnpausedReachesAuthorization",
+              "controllerBorrowPausedRejectsBeforeAuthorization"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
       },
       {
         "boundary": "The composed trace starts with the decoded owner key. Key construction, export reachability, and the borrow accounting remain open.",
@@ -1096,8 +1120,52 @@
         "scope": "linked_model_segment"
       },
       {
-        "boundary": "Concrete Protocol 28 ledgers, source-account trees, issued Stellar Asset Contracts and a Wasm oracle fixture. Existing receivers, other rejection branches and general production correspondence remain open.",
-        "claim": "The same starting ledger supports Transfer and Credit(0), with exact return values, token and share movements, fees, spoke usage, Position NFT state, and committed events. Payment denial after a provisional mint rolls back without committing an event.",
+        "boundary": "Success assumes the saved caller and prepared scratch fields. The mismatch theorem starts after the account loader and preserves the guard's Host state and instance. The export-to-loader path, owner or delegate check, accounting, and outer rollback remain open.",
+        "claim": "The checked existing Credit branch enters the account loader. After the loader supplies the receiver fields, same-spoke Normal accounts return to the saved frame and different-spoke accounts trap with exact contract error 310.",
+        "exports": [
+          "controller.liquidate"
+        ],
+        "id": "liquidation-linked-credit-receiver-guard",
+        "property": "credit_receiver_admission",
+        "references": [
+          {
+            "path": "verification/soroban/liquidation/CreditReceiver.lean",
+            "symbols": [
+              "loaded_credit_receiver_enters_load",
+              "loaded_credit_receiver_accepts",
+              "loaded_credit_receiver_rejects_other_spoke"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "The extracted share-credit operation follows receiver resolution. The theorem applies to a nonempty seizure list and models the account records it receives.",
+        "claim": "Successful nonempty execution of the extracted Controller share-credit application implies the receiver and liquidated account records have the same spoke.",
+        "exports": [
+          "controller.liquidate"
+        ],
+        "id": "liquidation-extracted-credit-same-spoke",
+        "property": "credit_spoke_invariant",
+        "references": [
+          {
+            "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean",
+            "symbols": [
+              "applied_share_credit_requires_same_spoke"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "source_theorem"
+      },
+      {
+        "boundary": "Concrete Protocol 28 ledgers, source-account trees, issued Stellar Asset Contracts and a Wasm oracle fixture. The exercised existing receiver is owned by the liquidator. Other receiver authorization and rejection branches and general production correspondence remain open.",
+        "claim": "The same starting ledger supports Transfer and Credit(0), with exact return values, token and share movements, fees, spoke usage, Position NFT state, and committed events. The existing receiver on the same spoke gains the exact shares while retaining ownership. An otherwise authorized different-spoke receiver returns error 310 with full rollback. Payment denial after a provisional mint also rolls back without committing an event.",
         "exports": [
           "controller.liquidate",
           "pool.withdraw",
@@ -1110,7 +1178,8 @@
           {
             "path": "tests/test-harness/tests/liquidation_linked_wasm.rs",
             "symbols": [
-              "liquidate_compiled_transfer_credit_and_auth_rollback"
+              "liquidate_compiled_transfer_credit_and_auth_rollback",
+              "liquidate_compiled_existing_credit_checks_spoke_and_preserves_account"
             ]
           }
         ],
@@ -1146,18 +1215,19 @@
       "tests/test-harness/src/wasm/linked_wasm.rs": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336",
       "tests/test-harness/src/wasm/linked_wasm/enforcing.rs": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad",
       "tests/test-harness/tests/borrow_linked_wasm.rs": "bdcdbeee8f893a0a09471edbcd93ed862f7a303dba3f9fc5fd7f4213ec05558f",
-      "tests/test-harness/tests/liquidation_linked_wasm.rs": "c1475ea7ddb33754cb7c01b4a37f7498ebc69171d621de8b8f13d2fcbfa6b0ce",
+      "tests/test-harness/tests/liquidation_linked_wasm.rs": "f7536687572f59abb038528bebcfbe1f45842aca703629a101fdefdc3e16a12b",
       "tests/test-harness/tests/repay_linked_wasm.rs": "90ef7780a402a041b9d27b78c85871913f1e6606009818c8a9cdff276ac1688e",
       "tests/test-harness/tests/supply_linked_wasm.rs": "76bbb099b73269baf7320157b2e5da69cc3405b8e5886291c5c7aedfff3e74c3",
       "tests/test-harness/tests/withdraw_linked_wasm.rs": "9b92ea7ef82013aecab207a89fedac299b17d310f683236ae6e6ca73f32f0412",
       "verification/aeneas/integration/PoolHostI256.lean": "f0e8c70dfb067bcab227222de983f4188455cfb479ee6c181af485a3c9575ba6",
+      "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean": "e16ccd80e7eca8a94ccd559e48a05321d26ad0f23e05c9cafec2e15f889a9217",
       "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean": "27f76da1b9697d44669c1e50c4b60547bdcc3fb9284e0d37841ac0b48a3e12ca",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
       "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean": "a8cd3f385ab13412339f8d14b047a56801029cd0ac5ec2a5837e56f0684d1e7d",
       "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean": "b29457fe090ac2975b237fb8fc561244cd559a50ece2fb7b8649e3293e064c62",
       "verification/aeneas/lean/PoolAeneas/Proofs/ValueCeiling.lean": "45ea886754da6f2516e0dfcc0378de89107384685e2359832af11920981de1f2",
       "verification/soroban/SacPayout.lean": "05561364ba45e60febbb23c2d0914071d66c743ff1b4d637977a57cdeae172e6",
-      "verification/soroban/borrow/BorrowAuthorization.lean": "6d013d3a87f5f46344a59a2622c347364a07b02891a4c9f3a9a4d186d348febd",
+      "verification/soroban/borrow/BorrowAuthorization.lean": "d85f86bc46a6bf019cf709d7c41534225dfe3f312f8c27055b92714043ce8d56",
       "verification/soroban/borrow/PoolBorrowOwner.lean": "477088cb05d29bcc6fe082c1c7a6fc44478ba9b5ba26c9da1486d86a06642e46",
       "verification/soroban/config/LiquidationCurve.lean": "6e90b26d38339df8eef0d488182580c3e022412056cf57dae9b7f2052b2cc502",
       "verification/soroban/config/PoolRateSlope.lean": "efecee5219fdf3a0bc3d63f3528c62ffacea4111ea7f2d7dabdaf547c7928b4f",
@@ -1166,6 +1236,7 @@
       "verification/soroban/config/SpokeInit.lean": "c7a7cb2984c30cf7f922a6d2e803adc49530fbb099c40dd20771c631a1315c98",
       "verification/soroban/config/SpokeMap.lean": "4e1d74ed840a759fccef9821af725723533096823f05b07eb4ae9e7fc6fffff8",
       "verification/soroban/config/SpokeStorage.lean": "e5d907859252d30e4d190774c3c9856f6c582a0aaac9253fc804ed8ff46e5459",
+      "verification/soroban/liquidation/CreditReceiver.lean": "a14274d52fe60df8d0452c33d23e99038197ca0d0d3cf6d071d07c4df8f53a16",
       "verification/soroban/liquidation/LiquidationEntry.lean": "71203bf311419c465954c0bb9cec23d84484e3254802d45a53de2a72d433f713",
       "verification/soroban/repay/ControllerRepayEntry.lean": "590657dcae489df3109bf46d5d329556a043b2b007c1d323f86691a1ab4d1065",
       "verification/soroban/repay/PoolRepayLoopPayout.lean": "2bbbefd26f06877f6d8a0f96c439cc96969db07a8591952eead0e464e34a9bd1",
@@ -1188,7 +1259,7 @@
       "verification/soroban/supply/SupplyReceiptProof.lean": "66d44db07aea17bc5ddd0a87ae5861c66d448568d9cbd37841f236197706940a",
       "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691",
       "verification/soroban/withdraw/PoolDispatch.lean": "ab9d528d8a66f7ed0ee3b2ffc6f5f15a8fd594f5e6a41aa0b39c61b04811f526",
-      "verification/soroban/withdraw/PoolRequest.lean": "87a898b5366302ab08637a22602003b68232ab1e0b90b5eb2aa6b978445b8999",
+      "verification/soroban/withdraw/PoolRequest.lean": "1d70a2f0f1e6460bcc194b220cf99c99920fef3a63edf1a5b9d65a66a95801e5",
       "verification/soroban/withdraw/PoolWithdrawPayout.lean": "05567545acc153af2a1d0462160eb05e07f62718bf9f8ede0a120dec885e82d8",
       "verification/soroban/withdraw/ResultGuard.lean": "8218efe976d2aee002f304fc1207c016536a9e14be9675cdcff525e71c27f216"
     }

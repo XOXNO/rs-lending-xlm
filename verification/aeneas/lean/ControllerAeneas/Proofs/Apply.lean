@@ -28,6 +28,31 @@ set_option maxHeartbeats 2000000
 
 namespace ControllerAeneas.Proofs
 
+/-! ## Existing receiver share credit -/
+/-- A successful nonempty share-credit application keeps both accounts in the
+    same spoke. Its first seizure leg checks the two supplied account records
+    before changing either share balance. -/
+theorem applied_share_credit_requires_same_spoke (env : Env)
+    (account receiver : types.Account) (entry : types.SeizeEntry) (remaining : List types.SeizeEntry)
+    (cache : context.Context) (result : types.Account × types.Account × context.Context)
+    (completed : positions.liquidation.apply.apply_liquidation_share_credit
+      env account receiver (entry :: remaining) cache = .ok result) :
+    receiver.spoke_id = account.spoke_id := by
+  by_contra mismatch
+  unfold positions.liquidation.apply.apply_liquidation_share_credit at completed
+  simp only [aeneas_soroban_shim.Vec.new, aeneas_soroban_shim.Vec.iter, bind_ok] at completed
+  unfold positions.liquidation.apply.apply_liquidation_share_credit_loop at completed
+  rw [loop] at completed
+  simp [positions.liquidation.apply.apply_liquidation_share_credit_loop.body,
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, massert, mismatch] at completed
+  cases flags : positions.enforce_spoke_asset_flags env cache account.spoke_id
+      entry.hub_asset positions.FreezePolicy.SeizureLeg <;> simp [flags] at completed
+  cases shares : positions.liquidation.math.split_seized_shares env entry.scaled_amount
+      entry.bonus_scaled entry.liquidation_fees <;> simp [shares] at completed
+  rename_i split
+  cases split
+  simp at completed
+
 /-! ## `credited_shares` -/
 
 /-- **`credited_shares` is the liquidator's exact remainder.** For an entry

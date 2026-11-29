@@ -72,7 +72,7 @@ proof or replay evidence and the boundary of each claim.
 | [Withdraw](withdraw/README.md) | Public entry through consumption of both U64 account ID encodings, request construction through linked Pool return or trap, the mutation-vector length error, and an exact linked Stellar Asset payout from the positive Pool arm. The full-close replay checks the owner payout. |
 | [Borrow](borrow/README.md) | Linked Controller caller authorization through entry to its flash-loan check, and Pool owner lookup, presence check, and authorization through the Borrow continuation. Extracted accounting proves the post-borrow utilization bound. |
 | [Repay](repay/README.md) | The public Controller export decodes both U64 account ID forms. The reached Pool repay loop enters the shared payout helper and resumes the actual continuation after the exact debit, trustline credit, and transfer event. |
-| [Liquidate](liquidation/README.md) | The public export preserves the mode word through account ID decoding. Enforcing native and Lean replays cover underlying transfer, new share credit, and late payment denial. |
+| [Liquidate](liquidation/README.md) | The public export preserves the mode word through account ID decoding. Enforcing native and Lean replays cover underlying transfer, new and existing same-spoke share credit, wrong-spoke rejection, and late payment denial. |
 
 ## Liquidation and repayment obligations
 

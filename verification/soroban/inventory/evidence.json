@@ -288,7 +288,7 @@
     "property": "abi_entry",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The released Supply and Withdraw entries use the same decoder for inline and object-backed account IDs. It stores the exact u64 and success status, then resumes each original export frame with unchanged Host state. Withdraw reads the result, passes the success guard, and puts the same ID into its local.",
+    "claim": "The released Supply and Withdraw entries use the same decoder for inline and object-backed account IDs. It stores the exact u64 and success status, then resumes each original export frame with unchanged Host state. Withdraw reads the result, sets the account local, and enters the recipient decoder after the vector tag check.",
     "boundary": "The caller has the Address tag and scratch memory is writable. For the object representation, the invocation-local U64 lookup must succeed. Later checks and accounting remain open.",
     "references": [
       {
@@ -301,7 +301,7 @@
       },
       {
         "path": "verification/soroban/withdraw/PoolRequest.lean",
-        "symbols": ["loaded_withdraw_export_decodes_inline_account", "loaded_withdraw_export_decodes_object_account", "loaded_withdraw_export_accepts_decoded_account"]
+        "symbols": ["loaded_withdraw_export_decodes_inline_account", "loaded_withdraw_export_decodes_object_account", "loaded_withdraw_export_accepts_decoded_account", "loaded_withdraw_export_enters_recipient_decoder"]
       }
     ]
   },
@@ -486,6 +486,21 @@
       {
         "path": "verification/aeneas/lean/PoolAeneas/Proofs/ValueCeiling.lean",
         "symbols": ["borrow_accounting_utilization_bound"]
+      }
+    ]
+  },
+  {
+    "id": "borrow-pause-branch",
+    "exports": ["controller.borrow"],
+    "property": "pause_and_authorization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Borrow path enters the pause guard. The inner reader's zero return resumes to linked authorization. A one return traps with exact contract error 1000 before authorization.",
+    "boundary": "The symbolic branches assume the corresponding inner reader return and live caller or diagnostic memory. Instance-storage-to-reader correspondence and the earlier public ABI path remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/borrow/BorrowAuthorization.lean",
+        "symbols": ["controllerBorrowEntersPauseGuard", "controllerBorrowUnpausedReachesAuthorization", "controllerBorrowPausedRejectsBeforeAuthorization"]
       }
     ]
   },
@@ -697,17 +712,47 @@
     ]
   },
   {
+    "id": "liquidation-linked-credit-receiver-guard",
+    "exports": ["controller.liquidate"],
+    "property": "credit_receiver_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked existing Credit branch enters the account loader. After the loader supplies the receiver fields, same-spoke Normal accounts return to the saved frame and different-spoke accounts trap with exact contract error 310.",
+    "boundary": "Success assumes the saved caller and prepared scratch fields. The mismatch theorem starts after the account loader and preserves the guard's Host state and instance. The export-to-loader path, owner or delegate check, accounting, and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/liquidation/CreditReceiver.lean",
+        "symbols": ["loaded_credit_receiver_enters_load", "loaded_credit_receiver_accepts", "loaded_credit_receiver_rejects_other_spoke"]
+      }
+    ]
+  },
+  {
+    "id": "liquidation-extracted-credit-same-spoke",
+    "exports": ["controller.liquidate"],
+    "property": "credit_spoke_invariant",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "Successful nonempty execution of the extracted Controller share-credit application implies the receiver and liquidated account records have the same spoke.",
+    "boundary": "The extracted share-credit operation follows receiver resolution. The theorem applies to a nonempty seizure list and models the account records it receives.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean",
+        "symbols": ["applied_share_credit_requires_same_spoke"]
+      }
+    ]
+  },
+  {
     "id": "liquidation-linked-fixtures",
     "exports": ["controller.liquidate", "pool.withdraw", "pool.seize_positions", "pool.repay"],
     "property": "accounting_token_execution_and_rollback",
     "scope": "fixture_replay",
     "release_scope": ["v2.1.0"],
-    "claim": "The same starting ledger supports Transfer and Credit(0), with exact return values, token and share movements, fees, spoke usage, Position NFT state, and committed events. Payment denial after a provisional mint rolls back without committing an event.",
-    "boundary": "Concrete Protocol 28 ledgers, source-account trees, issued Stellar Asset Contracts and a Wasm oracle fixture. Existing receivers, other rejection branches and general production correspondence remain open.",
+    "claim": "The same starting ledger supports Transfer and Credit(0), with exact return values, token and share movements, fees, spoke usage, Position NFT state, and committed events. The existing receiver on the same spoke gains the exact shares while retaining ownership. An otherwise authorized different-spoke receiver returns error 310 with full rollback. Payment denial after a provisional mint also rolls back without committing an event.",
+    "boundary": "Concrete Protocol 28 ledgers, source-account trees, issued Stellar Asset Contracts and a Wasm oracle fixture. The exercised existing receiver is owned by the liquidator. Other receiver authorization and rejection branches and general production correspondence remain open.",
     "references": [
       {
         "path": "tests/test-harness/tests/liquidation_linked_wasm.rs",
-        "symbols": ["liquidate_compiled_transfer_credit_and_auth_rollback"]
+        "symbols": ["liquidate_compiled_transfer_credit_and_auth_rollback", "liquidate_compiled_existing_credit_checks_spoke_and_preserves_account"]
       }
     ]
   },

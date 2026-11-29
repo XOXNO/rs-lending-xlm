@@ -76,7 +76,7 @@ cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding
 targets=(SorobanLean LendingSupply)
 if [[ $scope == all ]]; then
     cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,PoolWithdrawPayout.lean,ResultGuard.lean,PoolCheck.lean} "$proof_workspace/"
-    cp "$verification/liquidation/LiquidationEntry.lean" "$proof_workspace/"
+    cp "$verification/liquidation"/{LiquidationEntry.lean,CreditReceiver.lean} "$proof_workspace/"
     cp "$verification/borrow"/{BorrowAuthorization.lean,PoolBorrowOwner.lean} \
         "$verification/shared"/{PoolPayoutAmount.lean,PoolPayout.lean} \
         "$verification/repay"/{ControllerRepayEntry.lean,ControllerRepayEntryCheck.lean,PoolRepayRefund.lean,PoolRepayLoopPayout.lean,PoolRepayCheck.lean} \
@@ -163,11 +163,18 @@ if [[ $scope == all ]]; then
     generate_replay "$scratch/Repay.lean" "$scratch/repay-initial.json" "$verification/repay/Replay.lean.in" \
         --after nativePartial "$scratch/repay-partial.json" --after nativeRefunded "$scratch/repay-refunded.json" \
         --after nativeExact "$scratch/repay-exact.json" --after nativeBulk "$scratch/repay-bulk.json"
+    liquidation="$verification/liquidation"
+    cat "$liquidation/Request.lean.in" "$liquidation/Replay.lean.in" > "$scratch/Liquidation.lean.in"
     generate_replay "$scratch/Liquidation.lean" "$scratch/liquidation-initial.json" \
-        "$verification/liquidation/Replay.lean.in" mock_oracle \
+        "$scratch/Liquidation.lean.in" mock_oracle \
         --after nativeTransfer "$scratch/liquidation-transfer.json" \
         --after nativeCredit "$scratch/liquidation-credit.json" \
         --after nativeRejected "$scratch/liquidation-authorization-rejected.json"
+    cat "$liquidation/Request.lean.in" "$liquidation/ExistingReplay.lean.in" > "$scratch/LiquidationExisting.lean.in"
+    generate_replay "$scratch/LiquidationExisting.lean" "$scratch/liquidation-existing-initial.json" \
+        "$scratch/LiquidationExisting.lean.in" mock_oracle \
+        --after nativeExisting "$scratch/liquidation-credit-existing.json" \
+        --after nativeWrongSpoke "$scratch/liquidation-credit-spoke-rejected.json"
 fi
 
 cd "$proof_workspace"
@@ -199,6 +206,8 @@ if [[ $scope == all ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         LiquidationEntry.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        CreditReceiver.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         LiquidationCurve.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         SpokeAssetRisk.lean "$artifacts/controller.wasm"
@@ -216,6 +225,8 @@ if [[ $scope == all ]]; then
     "${lakeproof[@]}" env lean --run "$scratch/Repay.lean" "${common[@]}"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$scratch/Liquidation.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        "$scratch/LiquidationExisting.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"
 fi
 
 if "$release_gate"; then

@@ -60,7 +60,9 @@ The inline and object-backed U64 proofs reuse the
 success status and exact account ID before resuming the Withdraw frame with
 unchanged Host state. The checked continuation loads both scratch words,
 passes the success guard, and sets the account-ID local to the decoded
-value. Withdrawal vector and recipient validation and entry serialization
+value. With the expected vector tag, the compiled path enters the
+recipient decoder with the original recipient word and exact scratch
+pointer. Recipient decoding, vector contents, and entry serialization
 remain open.
 
 The Controller's `withdraw` export passes the normal-withdrawal flag to
