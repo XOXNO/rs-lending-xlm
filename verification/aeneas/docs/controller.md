@@ -25,6 +25,7 @@ valuation. They are stated against the generated
 | `contracts/controller/src/positions/liquidation/curve.rs` | `LiquidationCurve::from_config` | extracted, not proved |
 | `contracts/controller/src/positions/liquidation/apply.rs` | `apply_liquidation_repayments`, `credited_shares`, `check_bad_debt_after_liquidation` | proved |
 | same | existing-account Credit arithmetic and same-spoke boundary | plan, scaling, exact share conservation, and rejection proved in [controller-existing-credit.md](controller-existing-credit.md); public effects remain linked-Wasm obligations |
+| same | Transfer liquidation action construction | exact ordered Pool withdraw batch proved up to opaque `apply_withdraw_batch` in [controller-transfer-seizure.md](controller-transfer-seizure.md) |
 | same | `apply_liquidation_seizures`, `apply_liquidation_share_credit`, `credit_supply_shares` observable effects | extracted, not proved (external calls, persistence, events, and rollback require linked execution) |
 | `contracts/controller/src/risk/totals.rs` | `calculate_account_risk_totals`, `calculate_ltv_collateral_wad`, `sum_debt_usd` (and `sum_debt_usd_loaded`, `portfolio_hub_keys`) | proved (exact sums, INV-RISK-02 conservativeness) |
 
