@@ -120,10 +120,12 @@ footprint, object-table capacity, and a live owner slot. The caller's derivation
 of the two encoded words and composition with the storage and TTL imports
 through the linked host remain open.
 
-The snapshots include the selected lending contracts and SACs. The native host
-uses test storage and unlimited metering, and Lean uses open footprints. The
-comparison domain is the union of the projected native rows before and after
-each call.
+The snapshots include the selected lending contracts and SACs. Successful
+Lean replays allow writes to observed temporary, persistent, and classic keys.
+Other keys in those categories have read-only access. Instance storage and
+lifecycle TTLs use their own access rules. The native fixture uses test
+storage and unlimited metering. The comparison domain is the union of the
+projected native rows before and after each call.
 
 ## Remaining proof work
 

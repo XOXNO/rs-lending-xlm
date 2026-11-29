@@ -47,6 +47,14 @@ def observedWriteContext (ctx : GuestLedger.Context) (before after : SupplyLedge
     classic := ctx.classic.map fun original => { original with
       footprint := fun key => some (if classicKeys.contains key then .readWrite else .readOnly) } }
 
+theorem unobserved_data_denies_write (ctx : GuestLedger.Context) (before after : SupplyLedgerProjection)
+    (slot : Storage.Slot Auth.ContractId RuntimeVal) (ledger : slot.durability ≠ .instance)
+    (outside : slot ∉ (before.storage ++ after.storage).map Prod.fst) :
+    Storage.enforce (observedWriteContext ctx before after).storage slot .readWrite =
+      .error .exceededLimit := by
+  apply (Storage.enforce_ledger_read_only _ slot ledger ?_).2
+  simpa [observedWriteContext] using outside
+
 def runObservedWrites (registry : LinkedLedger.Registry protocol) (ctx : GuestLedger.Context)
     (before after : SupplyLedgerProjection) :=
   LinkedLedger.runExport registry (observedWriteContext ctx before after) 400000 32
