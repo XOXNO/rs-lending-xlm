@@ -114,6 +114,51 @@ private theorem fail_reply (protocol : UInt32) (wasm : Module) (ctx : GuestLedge
   change GuestError.invoke (failImport site) #[.i64 wire] memory state = _
   simp [GuestError.invoke, GuestError.supports, failImport, decoded]
 
+/-- Call the checked defined wrapper with an already encoded contract error.
+The `x/5` call traps with that exact error and preserves the host and instance. -/
+theorem loaded_error_call_traps {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
+    (site : Site) (checked : failWrapperChecked site artifact.core = true)
+    (ctx : GuestLedger.Context) (child : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (errorCode : UInt32) (rest : List Instr)
+    (tail : List SorobanLean.Wasm.Value)
+    (code : state.frame.code = .call site.wrapperIndex :: rest)
+    (stack : state.frame.stack = .i64 (GuestError.word ⟨0, errorCode⟩) :: tail)
+    (capacity : 1 ≤ limits.locals) :
+    let dispatch := LinkedLedger.contractFrameHost protocol artifact.core ctx child
+    ∃ final, VM.Terminates (VM.step artifact.core dispatch limits) state
+        3 (.error (.hostError 0 errorCode)) final ∧
+      final.host = state.host ∧ final.inst = state.inst := by
+  dsimp only
+  obtain ⟨fn, exported, isImport, isDefined, foundImport, importType, fnType,
+    foundFunction, empty, body⟩ := checked_fail_wrapper checked
+  let dispatch := LinkedLedger.contractFrameHost protocol artifact.core ctx child
+  let step := VM.step artifact.core dispatch limits
+  let wire := GuestError.word ⟨0, errorCode⟩
+  let callState := ReceiptSubtraction.frame state state.frame.locals (.call site.wrapperIndex :: rest)
+    (.i64 wire :: tail)
+  let startWrapper : VM.State GuestLedger.State := { callState with
+    frame := { result := none, locals := #[.i64 wire], code := wrapperBody site }
+    callers := {callState.frame with code := rest, stack := tail} :: callState.callers }
+  have entered : step callState = .next startWrapper := by
+    have enter := VM.call_defined_step artifact.core dispatch limits callState rest
+      site.wrapperIndex wrapperType fn isDefined foundFunction fnType
+    simpa [step, callState, startWrapper, ReceiptSubtraction.frame, wrapperType, empty, body,
+      SorobanLean.Wasm.Value.type, Nat.not_lt.mpr capacity] using enter
+  let atError := ReceiptSubtraction.frame startWrapper startWrapper.frame.locals
+    [.call site.importIndex, .drop] [.i64 wire]
+  let final := ReceiptSubtraction.frame startWrapper startWrapper.frame.locals [.drop] [.i64 wire]
+  have reply := fail_reply protocol artifact.core ctx child site errorCode state.inst.memory state.host exported
+  have trapped : step atError = .done (.error (.hostError 0 errorCode)) final := by
+    have call := VM.call_import_step artifact.core dispatch limits atError [.drop]
+      site.importIndex failType (failImport site) isImport foundImport importType
+    simpa [step, dispatch, atError, final, startWrapper, callState, ReceiptSubtraction.frame,
+      failType, SorobanLean.Wasm.Value.type, wire, reply] using call
+  have trace : VM.Terminates step callState 3 (.error (.hostError 0 errorCode)) final :=
+    .next entered (.next rfl (.done trapped))
+  have actual : callState = state := by
+    simp only [callState, wire, ReceiptSubtraction.frame, ← code, ← stack]
+  exact ⟨final, actual ▸ trace, rfl, rfl⟩
+
 /-- Execute the ordinary rejection tail and its defined wrapper. The diagnostic
 byte must be readable. The precise contract error comes from `x/5`, and the
 current host state and Wasm instance are unchanged up to the trap. -/
@@ -130,40 +175,23 @@ theorem loaded_contract_error_traps {bytes : ByteArray} (artifact : Contract.Loa
         7 (.error (.hostError 0 errorCode)) final ∧
       final.host = state.host ∧ final.inst = state.inst := by
   dsimp only
-  obtain ⟨fn, exported, isImport, isDefined, foundImport, importType, fnType,
-    foundFunction, empty, body⟩ := checked_fail_wrapper checked
   let dispatch := LinkedLedger.contractFrameHost protocol artifact.core ctx child
   let step := VM.step artifact.core dispatch limits
   let tail := ReceiptSubtraction.frame state state.frame.locals (rejectCode site marker errorCode)
-  let wire := GuestError.word ⟨0, errorCode⟩
   let callState := ReceiptSubtraction.frame state state.frame.locals [.call site.wrapperIndex, .unreachable]
-    [.i64 wire]
-  let startWrapper : VM.State GuestLedger.State := { callState with
-    frame := { result := none, locals := #[.i64 wire], code := wrapperBody site }
-    callers := {callState.frame with code := [.unreachable], stack := []} :: callState.callers }
-  have entered : step callState = .next startWrapper := by
-    have enter := VM.call_defined_step artifact.core dispatch limits callState [.unreachable]
-      site.wrapperIndex wrapperType fn isDefined foundFunction fnType
-    simpa [step, callState, startWrapper, ReceiptSubtraction.frame, wrapperType, empty, body,
-      SorobanLean.Wasm.Value.type, Nat.not_lt.mpr capacity] using enter
-  let atError := ReceiptSubtraction.frame startWrapper startWrapper.frame.locals
-    [.call site.importIndex, .drop] [.i64 wire]
-  let final := ReceiptSubtraction.frame startWrapper startWrapper.frame.locals [.drop] [.i64 wire]
-  have reply := fail_reply protocol artifact.core ctx child site errorCode state.inst.memory state.host exported
-  have trapped : step atError = .done (.error (.hostError 0 errorCode)) final := by
-    have call := VM.call_import_step artifact.core dispatch limits atError [.drop]
-      site.importIndex failType (failImport site) isImport foundImport importType
-    simpa [step, dispatch, atError, final, startWrapper, callState, ReceiptSubtraction.frame,
-      failType, SorobanLean.Wasm.Value.type, wire, reply] using call
+    [.i64 (GuestError.word ⟨0, errorCode⟩)]
+  obtain ⟨final, trapped, sameHost, sameInstance⟩ := loaded_error_call_traps artifact site checked
+    ctx child limits callState errorCode [.unreachable] [] rfl rfl capacity
   have trace : VM.Terminates step tail 7 (.error (.hostError 0 errorCode)) final :=
     .next rfl
       (.next (ReceiptSubtraction.step_load_i32 _ _ _ state memory marker 0 1 0 byte [] _ (by decide) visible read)
-        (.next rfl (.next rfl (.next entered (.next rfl (.done trapped))))))
+        (.next rfl (.next rfl trapped)))
   have actual : tail = state := by
     simp only [tail, ReceiptSubtraction.frame, ← code, ← emptyStack]
-  exact ⟨final, actual ▸ trace, rfl, rfl⟩
+  exact ⟨final, actual ▸ trace, sameHost, sameInstance⟩
 
 end LendingSupply.ContractError
 
 #audit_soroban_theorem LendingSupply.ContractError.checked_reject_code
+#audit_soroban_theorem LendingSupply.ContractError.loaded_error_call_traps
 #audit_soroban_theorem LendingSupply.ContractError.loaded_contract_error_traps
