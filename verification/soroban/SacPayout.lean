@@ -1,4 +1,4 @@
-import SorobanLean.Host.StellarAsset
+import SorobanLean.Host.LinkedLedger
 import SorobanLean.ProofAudit
 
 namespace LendingVerification.SacPayout
@@ -221,6 +221,183 @@ theorem issued_asset_payout
     (.contract sender) (.account recipient) none amount _ (Int.le_of_lt positive)
     authentication executableTtl debit credit emitted, preserved.trans data, outside, ttlFromBefore⟩
 
+/-- The shared linked SAC request for payouts from a contract to a classic account. -/
+def request (token sender : Auth.ContractId) (recipient : SacClassic.AccountId)
+    (amount : BitVec 128) : GuestCall.Request :=
+  ⟨token, "transfer", [.contractAddress sender, .address recipient, .int128 .signed amount]⟩
+
+/-- The host resolves and executes the token in its own contract context. -/
+def tokenContext (ctx : GuestLedger.Context) (token : Auth.ContractId) : GuestLedger.Context :=
+  {ctx with storage := {ctx.storage with currentContract := token}}
+
+private theorem encodesPayout (token sender : Auth.ContractId) (recipient : SacClassic.AccountId)
+    (amount : BitVec 128) :
+    ∃ argv objects, GuestLedger.encodeArgs (request token sender recipient amount).args = .ok (argv, objects) := by
+  by_cases inline : -(2^55 : Int) ≤ amount.toInt ∧ amount.toInt < 2^55
+  · change -36028797018963968 ≤ amount.toInt ∧ amount.toInt < 36028797018963968 at inline
+    simp [request, GuestLedger.encodeArgs, GuestInt256.encode, GuestInt256.encode_int128_spec,
+      GuestObjects.encode, GuestObjects.alloc, inline, ForIn.forIn, Bind.bind, Except.bind, Pure.pure, Except.pure]
+  · change ¬(-36028797018963968 ≤ amount.toInt ∧ amount.toInt < 36028797018963968) at inline
+    simp [request, GuestLedger.encodeArgs, GuestInt256.encode, GuestInt256.encode_int128_spec,
+      GuestObjects.encode, GuestObjects.alloc, inline, ForIn.forIn, Bind.bind, Except.bind, Pure.pure, Except.pure]
+
+private theorem childKeepsRenewal (ctx : GuestLedger.Context) (parent renewed : GuestLedger.State)
+    (invocation : GuestCall.Request) (objects : GuestObjects.Table)
+    (renewedExecutable : StellarAsset.extend ctx parent = .ok renewed) :
+    let child := LinkedLedger.enterChild parent invocation objects
+    StellarAsset.extend ctx child = .ok {child with contractTtl := renewed.contractTtl} := by
+  dsimp only
+  unfold StellarAsset.extend at renewedExecutable ⊢
+  obtain ⟨lifecycle, evaluated, returned⟩ := binds_ok renewedExecutable
+  rw [← Except.ok.inj returned]
+  change (((ContractTtl.extendBoth ctx.ttlContext
+      (GuestExecutableStorage.effectiveReferences parent.store parent.contractTtl) ctx.time ctx.contractId
+      (6 * 17280) (7 * 17280)).mapError GuestContractTtl.errorTrap).bind fun updated =>
+      .ok {LinkedLedger.enterChild parent invocation objects with contractTtl := updated}) =
+    .ok {LinkedLedger.enterChild parent invocation objects with contractTtl := lifecycle}
+  rw [evaluated]
+  rfl
+
+private theorem childDirectlyAuthorized (parent : GuestLedger.State) (invocation : GuestCall.Request)
+    (objects : GuestObjects.Table) (sender : Auth.ContractId)
+    (invoker : Auth.Invocation RuntimeVal) (ancestors : List (Auth.Invocation RuntimeVal))
+    (frames : parent.auth.frames = invoker :: ancestors) (contractCall : invoker.isContractCall = true)
+    (isSender : invoker.contract = sender) :
+    let child := LinkedLedger.enterChild parent invocation objects
+    StellarAsset.authorize child (.contract sender) = .ok child := by
+  simp [StellarAsset.authorize, LinkedLedger.enterChild, SourceAccountAuth.authorizeContract,
+    SourceAccountAuth.State.pushFrame, frames, contractCall, isSender, Except.mapError, Bind.bind,
+    Except.bind, Pure.pure, Except.pure]
+
+private theorem returnedEntryContents (parent child : GuestLedger.State) (token : Auth.ContractId)
+    (slot : Storage.Slot Auth.ContractId RuntimeVal) :
+    let returned := LinkedLedger.leaveChild parent child token
+    (Storage.valueAt returned.store slot).map (·.value) = (Storage.valueAt child.store slot).map (·.value) ∧
+    Storage.ttlAt returned.store slot = Storage.ttlAt child.store slot := by
+  unfold Storage.valueAt Storage.ttlAt
+  simp only [LinkedLedger.leaveChild]
+  split <;> cases child.store slot <;> exact ⟨rfl, rfl⟩
+
+/-- A registry-linked native SAC payout from its direct contract invoker.
+The unsigned child runs the verified transfer, returns Void, and commits
+the exact debit, trustline credit, event, and TTL effects to the parent. -/
+theorem linked_issued_asset_payout
+    (registry : LinkedLedger.Registry protocol) (ctx : GuestLedger.Context) (fuel depth : Nat)
+    (parent renewed : GuestLedger.State) (token sender : Auth.ContractId)
+    (recipient issuer : SacClassic.AccountId) (amount : BitVec 128)
+    (invoker : Auth.Invocation RuntimeVal) (ancestors : List (Auth.Invocation RuntimeVal))
+    (asset : ContractId.Asset) (balance : SacContractBalance.BalanceValue) (entry : SacClassic.Trustline)
+    (metadata : SacMetadata.Text) (bounds : Int × Int) (written debited : GuestLedger.FrameStore)
+    (available : parent.auth.frames.any (fun frame => frame.isContractCall && frame.contract == token) = false)
+    (resolved : LinkedLedger.resolve registry (tokenContext ctx token) parent = .ok .stellarAsset)
+    (unsigned : parent.signedAuthorization = none)
+    (frames : parent.auth.frames = invoker :: ancestors) (contractCall : invoker.isContractCall = true)
+    (isSender : invoker.contract = sender)
+    (executableTtl : StellarAsset.extend (tokenContext ctx token) parent = .ok renewed)
+    (positive : 0 < amount.toInt) (amountFits : SacClassic.fitsI64 amount.toInt)
+    (identified : SacMetadata.asset (tokenContext ctx token).storage parent.store = .ok asset)
+    (text : SacMetadata.metadata (tokenContext ctx token).storage parent.store = .ok metadata)
+    (issued : SacClassic.issuer asset = some issuer) (different : issuer ≠ recipient)
+    (source : SacContractBalance.read (tokenContext ctx token).storage parent.store sender = .ok (some balance))
+    (sourceAuthorized : balance.authorized = true) (funded : amount.toInt ≤ balance.amount)
+    (sourceFits : SacContractBalance.Fits (balance.amount - amount.toInt))
+    (sourceWrite : Storage.putContractData (tokenContext ctx token).storage parent.store .persistent
+      (SacContractBalance.key sender)
+      ⟨SacContractBalance.encode {balance with amount := balance.amount - amount.toInt}, none⟩ = .ok written)
+    (balanceTtl : Storage.extendContractDataTtl (tokenContext ctx token).storage written ctx.time .persistent
+      (SacContractBalance.key sender) SacContractBalance.balanceThreshold SacContractBalance.balanceExtension = .ok debited)
+    (destination : parent.classic.trustlines asset recipient = some entry)
+    (destinationAuthorized : ((entry.flags &&& 1) != 0) = true)
+    (destinationWrite : (StellarAsset.classicContext (tokenContext ctx token)).footprint
+      (.trustline asset recipient) = some .readWrite)
+    (destinationCap : SacClassic.trustlineBounds entry = .ok bounds)
+    (destinationWithin : SacClassic.fitsI64 (entry.balance + amount.toInt) ∧ bounds.1 ≤ entry.balance + amount.toInt ∧
+      entry.balance + amount.toInt ≤ bounds.2) :
+    let invocation := request token sender recipient amount
+    let slot := (tokenContext ctx token).storage.slot .persistent (SacContractBalance.key sender)
+    let debit := {balance with amount := balance.amount - amount.toInt}
+    let credited := parent.classic.putTrustline asset recipient {entry with balance := entry.balance + amount.toInt}
+    ∃ next, LinkedLedger.runChild registry ctx fuel (depth + 1) invocation parent = (.ok .void, next) ∧
+      Storage.valueAt next.store slot = some ⟨SacContractBalance.encode debit, none⟩ ∧
+      next.classic = credited ∧ next.contractTtl = renewed.contractTtl ∧ next.objects = parent.objects ∧
+      next.auth = (parent.auth.pushFrame ⟨token, invocation.functionName, invocation.args⟩).popFrame ∧
+      next.signedAuthorization = none ∧
+      next.events = GuestEvents.record parent.events token
+        [SacMetadata.symbolValue "transfer", .contractAddress sender, .address recipient, .string metadata.name]
+        (StellarAsset.intValue amount.toInt) ∧
+      (∀ other, other ≠ slot →
+        (Storage.valueAt next.store other).map (·.value) = (Storage.valueAt parent.store other).map (·.value) ∧
+        Storage.ttlAt next.store other = Storage.ttlAt parent.store other) ∧
+      ∃ old current, Storage.ttlAt parent.store slot = some old ∧ Storage.ttlAt next.store slot = some current ∧
+        old.toNat ≤ current.toNat := by
+  dsimp only
+  let invocation := request token sender recipient amount
+  let childCtx := tokenContext ctx token
+  let slot := childCtx.storage.slot .persistent (SacContractBalance.key sender)
+  obtain ⟨argv, objects, encoded⟩ := encodesPayout token sender recipient amount
+  let child := LinkedLedger.enterChild parent invocation objects
+  let live := {child with contractTtl := renewed.contractTtl}
+  have authenticated : StellarAsset.authorize child (.contract sender) = .ok child :=
+    childDirectlyAuthorized parent invocation objects sender invoker ancestors frames contractCall isSender
+  have childTtl : StellarAsset.extend childCtx child = .ok live :=
+    childKeepsRenewal childCtx parent renewed invocation objects executableTtl
+  obtain ⟨paid, stored, otherSlots, ttl⟩ := issued_asset_payout childCtx child child live sender recipient issuer
+    asset balance entry metadata amount.toInt bounds written debited positive amountFits authenticated childTtl
+    identified text issued different source sourceAuthorized funded sourceFits sourceWrite balanceTtl destination
+    destinationAuthorized destinationWrite destinationCap destinationWithin
+  let childAfter : GuestLedger.State := {live with
+    store := debited
+    classic := parent.classic.putTrustline asset recipient {entry with balance := entry.balance + amount.toInt}
+    events := GuestEvents.record parent.events token
+      [SacMetadata.symbolValue "transfer", .contractAddress sender, .address recipient, .string metadata.name]
+      (StellarAsset.intValue amount.toInt)}
+  let next := LinkedLedger.leaveChild parent childAfter token
+  let authorizer := LinkedLedger.stellarAssetChildAuthorize registry childCtx fuel depth
+  have authorized : authorizer child (.contract sender) = .ok child := by
+    have childUnsigned : child.signedAuthorization = none := by
+      simp [child, LinkedLedger.enterChild, unsigned]
+    exact (LinkedLedger.stellarAssetChildAuthorize_unsigned registry childCtx fuel depth child
+      (.contract sender) childUnsigned).trans authenticated
+  have nativePaid : StellarAsset.transfer childCtx child (.contract sender) (.account recipient) none
+      amount.toInt authorizer = .ok childAfter := by
+    have standard : StellarAsset.authorize child (.contract sender) = .ok child := authenticated
+    change StellarAsset.transfer childCtx child (.contract sender) (.account recipient) none
+      amount.toInt StellarAsset.authorize = .ok childAfter at paid
+    simp only [StellarAsset.transfer, Int.not_lt.mpr (Int.le_of_lt positive), ↓reduceIte, standard] at paid
+    simp only [StellarAsset.transfer, Int.not_lt.mpr (Int.le_of_lt positive), ↓reduceIte, authorized]
+    exact paid
+  have invoked : StellarAsset.invoke childCtx child invocation.functionName invocation.args authorizer =
+      .ok (.void, childAfter) := by
+    change (StellarAsset.transfer childCtx child (.contract sender) (.account recipient) none
+      amount.toInt authorizer).bind (fun result => .ok (RuntimeVal.void, result)) = _
+    rw [nativePaid]
+    rfl
+  have ran : LinkedLedger.runChild registry ctx fuel (depth + 1) invocation parent = (.ok .void, next) := by
+    have step := LinkedLedger.runChild_resolvedStellarAsset registry ctx fuel depth invocation parent
+      argv objects available resolved encoded
+    change _ = (match StellarAsset.invoke childCtx child invocation.functionName invocation.args authorizer with
+      | .ok (value, after) => (Except.ok value, LinkedLedger.leaveChild parent after invocation.contractId)
+      | .error trap => (Except.error trap, LinkedLedger.rollbackChild parent child)) at step
+    rw [invoked] at step
+    exact step
+  have slotUnchanged : next.store slot = debited slot := by
+    simp [next, LinkedLedger.leaveChild, slot, Storage.Context.slot, childAfter]
+  have returnedUnsigned : next.signedAuthorization = none := by
+    simp [next, childAfter, live, child, LinkedLedger.leaveChild, LinkedLedger.enterChild, unsigned]
+  refine ⟨next, ran, ?_, rfl, rfl, rfl, rfl, returnedUnsigned, rfl, ?_, ?_⟩
+  · change Storage.valueAt next.store slot = _
+    simpa only [Storage.valueAt, slotUnchanged] using stored
+  · intro other outside
+    obtain ⟨raw, lifetime⟩ := returnedEntryContents parent childAfter token other
+    have kept := otherSlots other outside
+    change debited other = parent.store other at kept
+    simpa only [next, childAfter, Storage.valueAt, Storage.ttlAt, kept] using And.intro raw lifetime
+  · obtain ⟨old, current, initial, final, monotone⟩ := ttl
+    refine ⟨old, current, initial, ?_, monotone⟩
+    change Storage.ttlAt next.store slot = _
+    simpa only [Storage.ttlAt, slotUnchanged] using final
+
 end LendingVerification.SacPayout
 
 #audit_soroban_theorem LendingVerification.SacPayout.issued_asset_payout
+#audit_soroban_theorem LendingVerification.SacPayout.linked_issued_asset_payout
