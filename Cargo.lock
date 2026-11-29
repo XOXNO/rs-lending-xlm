@@ -2282,6 +2282,7 @@ dependencies = [
  "price-aggregator",
  "proptest",
  "script-runner",
+ "soroban-env-host",
  "soroban-sdk",
  "xoxno-oracle",
 ]

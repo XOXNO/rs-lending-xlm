@@ -11,6 +11,8 @@ use soroban_sdk::{
     testutils::EventsSnapshot, token, xdr, Address, Bytes, ContractExecutable, Env, TryIntoVal,
 };
 
+mod enforcing;
+
 pub fn deploy_wasm(name: &str) -> std::vec::Vec<u8> {
     let directory = std::env::var_os("LENDING_PROOF_WASM_DIR")
         .map(PathBuf::from)
@@ -133,11 +135,17 @@ pub fn invoke_source_account(
     };
     let function = xdr::HostFunction::InvokeContract(invoke.clone());
     env.host().set_source_account(source.clone()).unwrap();
-    env.set_auths(&[xdr::SorobanAuthorizationEntry {
+    let auth = xdr::SorobanAuthorizationEntry {
         credentials: xdr::SorobanCredentials::SourceAccount,
         root_invocation: root,
-    }]);
-    env.host()
+    };
+    let cursor = event_cursor(env);
+    let enforcing = enforcing::replay(env, source, &function, &auth);
+    env.set_auths(std::slice::from_ref(&auth));
+    let observed = env
+        .host()
         .invoke_function(function)
-        .map_err(|error| error.error)
+        .map_err(|error| error.error);
+    enforcing.check(env, cursor, &observed);
+    observed
 }
