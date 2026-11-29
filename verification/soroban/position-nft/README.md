@@ -19,11 +19,13 @@ verification/soroban/position-nft/run.sh /path/to/soroban-lean-git /path/to/v2.1
 [TotalSupplyReturn.lean](TotalSupplyReturn.lean) proves the
 `total_supply` wrapper encodes every U32 lookup result as a canonical
 Soroban value. The checker ties the instruction sequence to the loaded export
-and audits the theorem. The absent-key proof executes the instance-storage
-presence call in the Host model and follows its return through the export. It assumes that the
-compiled key helper has returned a wire value decoding to `[TotalSupply]`
-and that two locals fit the VM limits. The proof does not derive the key
-helper's handoff from the public invocation.
+and audits the theorem. The lookup proofs execute the
+instance-storage presence call and, when the counter is present, the storage
+get call through the linked Host. Both follow the exact VM return frames.
+They assume the compiled key helper has returned a wire value decoding to
+`[TotalSupply]` and that two locals fit the VM limits. The present proof
+also assumes a U32 stored value. The checked lookup proofs start at the
+handoff from the key builder.
 The existing [owner-of segments](../supply/OwnerOfEntry.lean) cover decoding,
 the persistent owner lookup, and the TTL handoff.
 

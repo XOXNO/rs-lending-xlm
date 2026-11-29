@@ -1686,6 +1686,30 @@
         "scope": "fixture_replay"
       },
       {
+        "boundary": "The shared extracted arithmetic wrapper used by the dual-source tolerance comparison. Provider admission, min and max selection, the surrounding engine, and the pinned Wasm handoff remain open.",
+        "claim": "The extracted BPS conversion returns the exact half-up ratio or none on invalid inputs or overflow. For valid WAD operands, comparison with a signed BPS threshold is equivalent to the exact strict cross-product bound including half-up ties.",
+        "exports": [
+          "price_aggregator.prices",
+          "price_aggregator.quotes",
+          "price_aggregator.price_spread"
+        ],
+        "id": "oracle-half-up-ratio-threshold",
+        "property": "exact_wide_ratio_and_tolerance_threshold",
+        "references": [
+          {
+            "path": "verification/aeneas/lean/OracleAeneas/Proofs/Fp.lean",
+            "symbols": [
+              "Bps_try_from_fraction_spec",
+              "Bps_try_from_fraction_le_threshold"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "source_theorem"
+      },
+      {
         "boundary": "Starts after the supply helper has returned. Loading and decoding the supply counter, the public commit, and rejection branches remain open.",
         "claim": "The checked Wasm return suffix encodes any reached U32 helper result in the canonical guest return type.",
         "exports": [
@@ -1719,6 +1743,27 @@
             "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
             "symbols": [
               "loaded_total_supply_absent_after_key"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Starts after the key helper and requires a decoded TotalSupply wire, a present U32 instance entry, and two VM locals. The key construction and outer commit remain open.",
+        "claim": "The loaded Wasm calls the instance-storage presence and get imports through the linked Host, then returns the exact stored U32 through the synthetic public result frame with only Host read projections.",
+        "exports": [
+          "position_nft.total_supply"
+        ],
+        "id": "nft-total-supply-present-after-key",
+        "property": "typed_instance_read_and_canonical_u32_return",
+        "references": [
+          {
+            "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
+            "symbols": [
+              "loaded_total_supply_present_after_key"
             ]
           }
         ],
@@ -2446,6 +2491,7 @@
       "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean": "e16ccd80e7eca8a94ccd559e48a05321d26ad0f23e05c9cafec2e15f889a9217",
       "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean": "27f76da1b9697d44669c1e50c4b60547bdcc3fb9284e0d37841ac0b48a3e12ca",
       "verification/aeneas/lean/ControllerAeneas/Proofs/Totals.lean": "162d2227cc4537adbe06645ff345c719a09fd7789d9f561080f3813fab88a6a8",
+      "verification/aeneas/lean/OracleAeneas/Proofs/Fp.lean": "75105874f8dc2c1ebcade12975a0c05c7a66330cecc03fc9d1012a98ff8a6ebe",
       "verification/aeneas/lean/PoolAeneas/Proofs/Flash.lean": "81ae2cc2bcc07e8483bc9e9072682615cb5584806e0fc4502bab951a8b3689c0",
       "verification/aeneas/lean/PoolAeneas/Proofs/FloorCeilResolve.lean": "3f9987ab8f917ed42f67ecf5b8ccef389be33e3706be81efb6479af5d0a9d340",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
@@ -2481,7 +2527,7 @@
       "verification/soroban/pool-endpoints/ReservesRead.lean": "aaf988059fe84aaa6f11db99fe345f61fffe429e93f04f6f1361d60a4a172f50",
       "verification/soroban/pool-endpoints/ReservesResult.lean": "07905ba00ccd146720bfee49382f07f20eebf4a09bd161179722485c387434a5",
       "verification/soroban/pool-endpoints/ReservesTypedUnpack.lean": "3d8f2ef726f54e7f2b0ab389d08755855da812238d852b8145d5f2e348d060a6",
-      "verification/soroban/position-nft/TotalSupplyReturn.lean": "6cd8942a8420bce29e403ebda4ceeb081e81b3a6d2dfb76b91db6d9762d3a2ea",
+      "verification/soroban/position-nft/TotalSupplyReturn.lean": "71041585ca0b802b57e1121653868e786e064df105c478c3704ea6a70dc1f7a1",
       "verification/soroban/price-aggregator/DeploymentCreation.lean": "b4d37466cfd82613ece366313ba3d1d92902ae863e8bc36d6716192f1e72b67e",
       "verification/soroban/price-aggregator/OwnerRenewal.lean": "9ec4d5a5c95e61c0bbbbb35562a8531d2217e86cee0d977980e4976ee4bede8a",
       "verification/soroban/price-aggregator/OwnerReturn.lean": "b237b244f1888a8cc0490a1cb251ee4220c8d1c2598e2f773a48acd44f70885f",

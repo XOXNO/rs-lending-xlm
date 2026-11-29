@@ -1124,6 +1124,21 @@
     ]
   },
   {
+    "id": "oracle-half-up-ratio-threshold",
+    "exports": ["price_aggregator.prices", "price_aggregator.quotes", "price_aggregator.price_spread"],
+    "property": "exact_wide_ratio_and_tolerance_threshold",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "The extracted BPS conversion returns the exact half-up ratio or none on invalid inputs or overflow. For valid WAD operands, comparison with a signed BPS threshold is equivalent to the exact strict cross-product bound including half-up ties.",
+    "boundary": "The shared extracted arithmetic wrapper used by the dual-source tolerance comparison. Provider admission, min and max selection, the surrounding engine, and the pinned Wasm handoff remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/OracleAeneas/Proofs/Fp.lean",
+        "symbols": ["Bps_try_from_fraction_spec", "Bps_try_from_fraction_le_threshold"]
+      }
+    ]
+  },
+  {
     "id": "nft-total-supply-return-segment",
     "exports": [
       "position_nft.total_supply"
@@ -1156,6 +1171,21 @@
       {
         "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
         "symbols": ["loaded_total_supply_absent_after_key"]
+      }
+    ]
+  },
+  {
+    "id": "nft-total-supply-present-after-key",
+    "exports": ["position_nft.total_supply"],
+    "property": "typed_instance_read_and_canonical_u32_return",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The loaded Wasm calls the instance-storage presence and get imports through the linked Host, then returns the exact stored U32 through the synthetic public result frame with only Host read projections.",
+    "boundary": "Starts after the key helper and requires a decoded TotalSupply wire, a present U32 instance entry, and two VM locals. The key construction and outer commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
+        "symbols": ["loaded_total_supply_present_after_key"]
       }
     ]
   },

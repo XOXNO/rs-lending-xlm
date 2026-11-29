@@ -3,9 +3,9 @@ The typed fixed-point wrappers of `common/src/math/fp.rs` that the oracle
 code goes through since #224 (typed fixed-point boundary):
 `Wad::try_value_of_token` (`lp.rs::reserve_value_wad`),
 `Wad::try_from_token_upscale` (`observation.rs::try_amount_to_wad` and
-`try_normalize_positive_price`), and `Wad::try_mul`. All three are total over
-their whole domain: they never abort and return `None` on every invalid input
-or overflow.
+`try_normalize_positive_price`), `Wad::try_mul`, and
+`Bps::try_from_fraction` (dual-source tolerance). The wrappers return
+`None` on invalid inputs or overflow.
 -/
 import OracleAeneas.Proofs.HalfUp
 
@@ -190,5 +190,81 @@ theorem Wad_try_mul_spec (x : math.fp.Wad) (env : aeneas_oracle_shim.Env) (y : m
         P.Insts.CoreOpsFunctionFnOnceTupleI128Wad.call_once, math.fp.Wad.constructor,
         bind_tc_ok, WP.spec_ok]
       exact ⟨by omega, by omega, ho⟩
+
+/-- Ratio formation uses a single half-up rounding from the WAD operands.
+    Both the native arithmetic and the widened fallback return `none` for
+    a negative numerator, a nonpositive denominator, or a quotient outside i128. -/
+theorem Bps_try_from_fraction_spec (env : aeneas_oracle_shim.Env)
+    (numerator denominator : math.fp.Wad) :
+    math.fp.Bps.try_from_fraction env numerator denominator ⦃ result =>
+      match result with
+      | some ratio => 0 ≤ numerator.val ∧ 0 < denominator.val ∧
+          IsHalfUp (numerator.val * 10000) denominator.val ratio.val
+      | none => numerator.val < 0 ∨ denominator.val ≤ 0 ∨
+          ∀ q : Int, IsHalfUp (numerator.val * 10000) denominator.val q → 2^127 ≤ q ⦄ := by
+  unfold math.fp.Bps.try_from_fraction
+  let scale := constants.production.shared.BPS
+  have scaleValue : scale.val = 10000 := by
+    simp [scale, constants.production.shared.BPS]
+  by_cases invalid : numerator.val < 0 ∨ denominator.val ≤ 0
+  · step with try_mul_div_half_up_rejects env numerator scale denominator
+      (by omega) as ⟨result, rejected⟩
+    subst rejected
+    simp only [core.option.Option.map_none, WP.spec_ok]
+    exact invalid.imp_right Or.inl
+  · step with try_mul_div_half_up_spec env numerator scale denominator
+      (by omega) (by rw [scaleValue]; norm_num) (by omega) as ⟨result, rounded⟩
+    rw [scaleValue] at rounded
+    cases result with
+    | none =>
+      simp only [core.option.Option.map_none, WP.spec_ok]
+      exact Or.inr (Or.inr rounded)
+    | some ratio =>
+      simp only [core.option.Option.map_some, P.Insts.CoreOpsFunctionFnOnceTupleI128Bps,
+        P.Insts.CoreOpsFunctionFnOnceTupleI128Bps.call_once, math.fp.Bps.constructor,
+        bind_tc_ok, WP.spec_ok]
+      exact ⟨by omega, by omega, rounded⟩
+
+private theorem halfUp_le_bound {n d q bound : Int} (positive : 0 < d)
+    (rounded : IsHalfUp n d q) :
+    q ≤ bound ↔ 2 * n < (2 * bound + 1) * d := by
+  constructor
+  · intro leBound
+    have scaled := mul_le_mul_of_nonneg_right leBound positive.le
+    nlinarith [rounded.2]
+  · intro belowBoundary
+    by_contra! aboveBound
+    have scaled := mul_le_mul_of_nonneg_right (show bound + 1 ≤ q by omega) positive.le
+    nlinarith [rounded.1]
+
+/-- The ratio and comparison used for a tolerance band admit exactly when
+    the positive-denominator rational ratio is below the half-up boundary.
+    The threshold is itself i128, so an overflowing quotient cannot pass. -/
+theorem Bps_try_from_fraction_le_threshold (env : aeneas_oracle_shim.Env)
+    (numerator denominator : math.fp.Wad) (threshold : math.fp.Bps) :
+    math.fp.Bps.try_from_fraction env numerator denominator ⦃ result =>
+      (∃ ratio, result = some ratio ∧ ratio.val ≤ threshold.val) ↔
+        0 ≤ numerator.val ∧ 0 < denominator.val ∧
+          2 * (numerator.val * 10000) < (2 * threshold.val + 1) * denominator.val ⦄ := by
+  apply WP.spec_mono (Bps_try_from_fraction_spec env numerator denominator)
+  intro result spec
+  cases result with
+  | some ratio =>
+    obtain ⟨nonnegative, positive, rounded⟩ := spec
+    simpa [nonnegative, positive] using (halfUp_le_bound positive rounded : ratio.val ≤ threshold.val ↔ _)
+  | none =>
+    constructor
+    · rintro ⟨_, impossible, _⟩
+      cases impossible
+    · rintro ⟨nonnegative, positive, belowBoundary⟩
+      rcases spec with negative | nonpositive | overflow
+      · omega
+      · omega
+      have rounded := halfUp_of_ediv (numerator.val * 10000) denominator.val positive
+      have leBound := (halfUp_le_bound positive rounded).mpr belowBoundary
+      have tooLarge := overflow _ rounded
+      have thresholdFits := threshold.hBounds
+      simp only [IScalarTy.numBits] at thresholdFits
+      omega
 
 end OracleAeneas.Proofs
