@@ -1,0 +1,32 @@
+PINNED INPUTS
+pool.wasm sha256=808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928
+release_manifest sha256=514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06
+soroban-lean=681b149eb63acc88f7688628dc5cf112d15c0900
+source sha256=477088cb05d29bcc6fe082c1c7a6fc44478ba9b5ba26c9da1486d86a06642e46
+
+LEAN KERNEL AND AXIOM AUDIT
+cwd=/private/tmp/lending-proof-pr293/verification/soroban/borrow
+command=LEAN_PATH="$PWD:/private/tmp/lending-withdraw-validation.Thp1E1/matcher:/private/tmp/lending-production-fuel.Q9VWKD/foundation/.lake/build/lib/lean" elan run leanprover/lean4:v4.36.0-rc2 lean -DwarningAsError=true PoolBorrowOwner.lean
+exit=0
+output=<empty>
+custom_axioms=[]
+audited_declarations=7
+
+EXACT ARTIFACT CHECKER
+cwd=/private/tmp/lending-proof-pr293/verification/soroban/borrow
+command=LEAN_PATH="$PWD:/private/tmp/lending-withdraw-validation.Thp1E1/matcher:/private/tmp/lending-production-fuel.Q9VWKD/foundation/.lake/build/lib/lean" elan run leanprover/lean4:v4.36.0-rc2 lean -DwarningAsError=true --run PoolBorrowOwner.lean /private/tmp/lending-supply-v210.EKixyb/pool.wasm
+exit=0
+output=Pool borrow uses the checked owner lookup and authorization gate.
+
+NEGATIVE CONTROL
+checker=/private/tmp/lending-withdraw-validation.Thp1E1/matcher/PoolBorrowOwnerNegativeCheck.lean
+checker_sha256=3999f32621dbe6d7ed8387f7094064f4ec776d86a5826b80ddc16baab6775c48
+mutation=replace Pool f124 body with unreachable
+exit=0
+output=PASS Pool Borrow owner checker rejects replaced f124
+
+REPLAY CREDIT
+same_hash_native_replay=false
+generated_lean_replay=false
+whole_endpoint=false
+fully_evidenced_borrow_branches=0/50

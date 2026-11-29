@@ -199,7 +199,7 @@ private theorem loads_reserves (wasm : Module) (guestHost : VM.Host σ) (limits 
   exact .next rfl (.next low (.next rfl (.next rfl (.next high
     (.next rfl (.next rfl (.next rfl .refl)))))))
 
-private def reserveCallFrame (state : VM.State σ) (cashHigh cashLow amountHigh amountLow : Word)
+def reserveCallFrame (state : VM.State σ) (cashHigh cashLow amountHigh amountLow : Word)
     (rest : List Instr) (saved : List SorobanLean.Wasm.Value) : VM.State σ :=
   frame state state.frame.locals (.call reservesIndex :: rest)
     (.i64 amountHigh :: .i64 amountLow :: .i64 cashHigh :: .i64 cashLow :: saved)
@@ -213,13 +213,13 @@ private def reserveFrame (state : VM.State σ) (cashHigh cashLow amountHigh amou
       code := reservesBody}
     callers := {state.frame with code := rest, stack := saved} :: state.callers}
 
-private def reserveTest (state : VM.State σ) (cashHigh cashLow amountHigh amountLow : Word)
+def reserveTest (state : VM.State σ) (cashHigh cashLow amountHigh amountLow : Word)
     (rest : List Instr) (saved : List SorobanLean.Wasm.Value) : VM.State σ :=
   let inner := reserveFrame state cashHigh cashLow amountHigh amountLow rest saved
   frame inner inner.frame.locals [.ite none rejectReserves []]
     [.i32 ((BitVec.ofBool (decide ((cashHigh ++ cashLow).toInt < (amountHigh ++ amountLow).toInt))).setWidth 32)]
 
-private theorem computes_reserve_test (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
+theorem computes_reserve_test (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
     (checked : helpersChecked wasm = true) (state : VM.State σ)
     (cashHigh cashLow amountHigh amountLow : Word) (rest : List Instr)
     (saved : List SorobanLean.Wasm.Value) (capacity : 4 ≤ limits.locals) :

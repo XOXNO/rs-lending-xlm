@@ -241,6 +241,354 @@
         "whole endpoint",
         "metered production correspondence"
       ]
+    },
+    {
+      "id": "borrow-controller-authorization-seam-narrow",
+      "status": "reviewed_kernel_artifact_seam",
+      "source_commit": "b998723e2911dadcdf09accea4b48d55d17db1b3",
+      "contract": "controller",
+      "export": "borrow",
+      "related_endpoint_branches": [
+        "controller_paused",
+        "caller_authorization"
+      ],
+      "coverage_boundary": "Exact artifact-bound continuation from an already accepted optional-recipient record through the Controller pause decision and reached source-account authorization decision. This seam proves paused error 1000 and wrong-source authorization rejection only under its local execution premises; it does not prove public-entry reachability.",
+      "whole_endpoint_credit": false,
+      "arithmetic_formula_credit": false,
+      "production_correspondence": false,
+      "replay_credit": false,
+      "theorem": {
+        "source": {
+          "path": "verification/soroban/borrow/BorrowAuthorization.lean",
+          "sha256": "99280dbc0b37fe20ea28f29ddbe283b62859408f8e8ae80bd56aface9d9da824"
+        },
+        "exact_type_declarations": [
+          "LendingBorrow.controllerBorrowAcceptedReceiverEntersPauseGuard",
+          "LendingBorrow.controllerBorrowEntersPauseGuard",
+          "LendingBorrow.controllerBorrowUnpausedReachesAuthorization",
+          "LendingBorrow.controllerBorrowPausedRejectsBeforeAuthorization",
+          "LendingBorrow.controllerBorrowLinkedCallerAuthorization",
+          "LendingBorrow.controllerBorrowLinkedRejectsWrongSource",
+          "LendingBorrow.controllerBorrowCallerAuthorization",
+          "LendingBorrow.controllerBorrowRejectsWrongSource"
+        ]
+      },
+      "artifact_binding": {
+        "artifact": "controller.wasm",
+        "sha256": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
+        "checker": {
+          "path": "verification/soroban/borrow/BorrowAuthorization.lean",
+          "sha256": "99280dbc0b37fe20ea28f29ddbe283b62859408f8e8ae80bd56aface9d9da824"
+        },
+        "release_manifest": {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        }
+      },
+      "axiom_audit": {
+        "audited_declarations": 8,
+        "custom_axioms": [],
+        "transcript": {
+          "path": "verification/soroban/inventory/reviews/borrow-controller-authorization-seam-narrow.transcript.txt",
+          "sha256": "3083015845f3bc78f59060607fb669bc75ab396709d60bddb048c83bb4a093dd"
+        }
+      },
+      "enforcing_replay": null,
+      "independent_review": {
+        "reviewer": "/root/borrow_completion",
+        "decision": "approved",
+        "report": {
+          "path": "verification/soroban/inventory/reviews/borrow-controller-authorization-seam-narrow.md",
+          "sha256": "a2dbd3e4719f697c148d6e61523836d3f68ed352a704898829b674fd625f69ee"
+        }
+      },
+      "excluded": [
+        "public Borrow argument decoding and allocation",
+        "optional-recipient decoder execution",
+        "flash-loan-ongoing and account entitlement checks",
+        "payment aggregation and Pool call",
+        "financial effects, events and outer rollback",
+        "native and generated-Lean endpoint replay",
+        "whole endpoint",
+        "metered production correspondence"
+      ]
+    },
+    {
+      "id": "borrow-pool-owner-seam-narrow",
+      "status": "reviewed_kernel_artifact_seam",
+      "source_commit": "b998723e2911dadcdf09accea4b48d55d17db1b3",
+      "contract": "pool",
+      "export": "borrow",
+      "related_endpoint_branches": [
+        "owner_auth_denied",
+        "draw"
+      ],
+      "coverage_boundary": "Exact artifact-bound present-owner lookup and reached Pool owner authorization gate: a direct Controller-owner invocation resumes the Borrow continuation, while an ungranted invoker traps before resume. Controller-to-Pool reachability and every financial operation after resume remain outside the seam.",
+      "whole_endpoint_credit": false,
+      "arithmetic_formula_credit": false,
+      "production_correspondence": false,
+      "replay_credit": false,
+      "theorem": {
+        "source": {
+          "path": "verification/soroban/borrow/PoolBorrowOwner.lean",
+          "sha256": "477088cb05d29bcc6fe082c1c7a6fc44478ba9b5ba26c9da1486d86a06642e46"
+        },
+        "exact_type_declarations": [
+          "LendingBorrow.PoolOwner.poolOwnerPresenceSelectsGetter",
+          "LendingBorrow.PoolOwner.poolOwnerReadWritesRecord",
+          "LendingBorrow.PoolOwner.poolBorrowOwnerResumesAuthorized",
+          "LendingBorrow.PoolOwner.poolBorrowOwnerTrapsBeforeResume",
+          "LendingBorrow.PoolOwner.poolOwnerSelectsPresentBranch",
+          "LendingBorrow.PoolOwner.poolOwnerAllowsDirectInvoker",
+          "LendingBorrow.PoolOwner.poolOwnerRejectsUngrantedInvoker"
+        ]
+      },
+      "artifact_binding": {
+        "artifact": "pool.wasm",
+        "sha256": "808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928",
+        "checker": {
+          "path": "verification/soroban/borrow/PoolBorrowOwner.lean",
+          "sha256": "477088cb05d29bcc6fe082c1c7a6fc44478ba9b5ba26c9da1486d86a06642e46"
+        },
+        "release_manifest": {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        }
+      },
+      "axiom_audit": {
+        "audited_declarations": 7,
+        "custom_axioms": [],
+        "transcript": {
+          "path": "verification/soroban/inventory/reviews/borrow-pool-owner-seam-narrow.transcript.txt",
+          "sha256": "26c3b6754f74fefe345f775f33eefce87cad3d4be09344ef0194f7766d39b6fd"
+        }
+      },
+      "enforcing_replay": null,
+      "independent_review": {
+        "reviewer": "/root/borrow_completion",
+        "decision": "approved",
+        "report": {
+          "path": "verification/soroban/inventory/reviews/borrow-pool-owner-seam-narrow.md",
+          "sha256": "445f457850345dd777298888628c108bf6bb58c173a257ceaff0843fcbb8ea6e"
+        }
+      },
+      "excluded": [
+        "Controller-to-Pool request construction and routing",
+        "absent and malformed owner outcomes",
+        "amount, reserve and liquidation-buffer checks",
+        "debt conversion, rounding and accounting",
+        "cash debit, token payout and events",
+        "outer rollback and success return",
+        "native and generated-Lean endpoint replay",
+        "whole endpoint",
+        "metered production correspondence"
+      ]
+    },
+    {
+      "id": "pool-loss-allocation-seam-narrow",
+      "status": "reviewed_kernel_artifact_seam",
+      "source_commit": "b998723e2911dadcdf09accea4b48d55d17db1b3",
+      "contract": "pool",
+      "export": "seize_positions",
+      "related_endpoint_branches": [
+        "debt",
+        "deposit",
+        "checked_math"
+      ],
+      "coverage_boundary": "Exact Pool f162 structural dispatch sequences for debt socialization and deposit reclassification, exact guarded arithmetic bodies f63/f64/f66, and six audited local conservation or modeled-floor declarations. Execution order, conversion callee semantics and connection of the pure model to Wasm remain unproved.",
+      "whole_endpoint_credit": false,
+      "arithmetic_formula_credit": false,
+      "production_correspondence": false,
+      "replay_credit": false,
+      "theorem": {
+        "sources": [
+          {
+            "path": "verification/soroban/pool-endpoints/LossAllocationDispatch.lean",
+            "sha256": "b41186b553abc099ad65b27228f2d8e70fd26941ec183cfd8a62526f9244c6ba"
+          },
+          {
+            "path": "verification/soroban/pool-endpoints/LossAllocationArithmetic.lean",
+            "sha256": "79ae2765e16308abfc239d17295ee5afac63f625ddd6292f170ddd3bfd62a422"
+          }
+        ],
+        "exact_type_declarations": [
+          "LendingVerification.LossAllocationDispatch.checked_release_contains_both_loss_modes",
+          "LendingVerification.LossAllocationArithmetic.checked_release_uses_guarded_loss_arithmetic",
+          "LendingVerification.LossAllocationArithmetic.debt_share_conservation",
+          "LendingVerification.LossAllocationArithmetic.deposit_reclassification_conservation",
+          "LendingVerification.LossAllocationArithmetic.socialization_zero_supply_noop",
+          "LendingVerification.LossAllocationArithmetic.socialization_respects_floor"
+        ]
+      },
+      "artifact_binding": {
+        "artifact": "pool.wasm",
+        "sha256": "808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928",
+        "checker": {
+          "path": "verification/soroban/pool-endpoints/LossAllocationCheck.lean",
+          "sha256": "b657bd78e8b3725055b5e532c825a2744750d57bc71d13367e47aadf52316a65"
+        },
+        "release_manifest": {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        }
+      },
+      "axiom_audit": {
+        "audited_declarations": 6,
+        "custom_axioms": [],
+        "transcript": {
+          "path": "verification/soroban/inventory/reviews/pool-loss-allocation-seam-narrow.transcript.txt",
+          "sha256": "a4aa41c26ae808eb6a4ce827f386454810219696790575e54592a697e29d7886"
+        }
+      },
+      "enforcing_replay": null,
+      "independent_review": {
+        "reviewer": "/root/borrow_completion",
+        "decision": "approved",
+        "report": {
+          "path": "verification/soroban/inventory/reviews/pool-loss-allocation-seam-narrow.md",
+          "sha256": "a99da26861dde7fed9adb5e54a0e9b093389b5308fcd1fbbee8b4c6ef0c29d7b"
+        }
+      },
+      "excluded": [
+        "public seize_positions VM execution",
+        "dispatch sequence execution order and reachability",
+        "f90, f60, f163 and f89 semantics",
+        "connection of pure arithmetic models to Wasm callees",
+        "storage, authorization, ownership, events and rollback",
+        "native and generated-Lean endpoint replay",
+        "arithmetic formula credit",
+        "whole endpoint",
+        "metered production correspondence"
+      ]
+    },
+    {
+      "id": "pool-half-up-wide-operands-seam-narrow",
+      "status": "reviewed_kernel_artifact_seam",
+      "source_commit": "43809426c5dc85a3057cd2658a6da013f76904df",
+      "contract": "pool",
+      "export": "flash_loan",
+      "related_endpoint_branches": [
+        "loan",
+        "checked_math"
+      ],
+      "coverage_boundary": "Exact internal f169 execution through three f170 signed-i128 operand boxes and the linked i/g Host import, including exact object order, signed values, caller-stack resumption and preservation outside the 24-byte destination. The f181 operation, rounding and public call path remain unproved.",
+      "whole_endpoint_credit": false,
+      "arithmetic_formula_credit": false,
+      "production_correspondence": false,
+      "replay_credit": false,
+      "theorem": {
+        "source": {
+          "path": "verification/soroban/pool-endpoints/PoolHalfUpWideOperands.lean",
+          "sha256": "7f63006668e96996ffa9fb5d7af84ca67ce163f409fc5e09df36177f0c174ffe"
+        },
+        "exact_type_declarations": [
+          "LendingVerification.PoolHalfUp.loaded_pool_boxes_rounding_operands"
+        ]
+      },
+      "artifact_binding": {
+        "artifact": "pool.wasm",
+        "sha256": "808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928",
+        "checker": {
+          "path": "verification/soroban/pool-endpoints/PoolHalfUpValuationCheck.lean",
+          "sha256": "a3f14effda87efdbf54ee1dec39c36b8a7cac3eacad81c0360dcecd08504e1a6"
+        },
+        "release_manifest": {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        }
+      },
+      "axiom_audit": {
+        "audited_declarations": 1,
+        "custom_axioms": [],
+        "transcript": {
+          "path": "verification/soroban/inventory/reviews/pool-half-up-wide-operands-seam-narrow.transcript.txt",
+          "sha256": "6f87eed89d465452a6f59bde0f2c40daff31cd4b44d042d9e17bd9db64c94b9e"
+        }
+      },
+      "enforcing_replay": null,
+      "independent_review": {
+        "reviewer": "/root/funds_liq_review",
+        "decision": "approved",
+        "report": {
+          "path": "verification/soroban/inventory/reviews/pool-half-up-wide-operands-seam-narrow.md",
+          "sha256": "9eedd0e014d0071ce9e38ac682f574ba617e0f65bcb23a8107ba9098cbf70af8"
+        }
+      },
+      "excluded": [
+        "public call path",
+        "f181 execution and operation order",
+        "half-up rounding and result representability",
+        "financial accounting and committed effects",
+        "native and generated-Lean endpoint replay",
+        "arithmetic formula credit",
+        "whole endpoint",
+        "metered production correspondence"
+      ]
+    },
+    {
+      "id": "pool-borrow-debt-writeback-seam-narrow",
+      "status": "reviewed_kernel_artifact_seam",
+      "source_commit": "43809426c5dc85a3057cd2658a6da013f76904df",
+      "contract": "pool",
+      "export": "borrow",
+      "related_endpoint_branches": [
+        "draw",
+        "market_ceiling"
+      ],
+      "coverage_boundary": "Exact internal f109 suffix after the positive-mint guard: two checked f66 additions write the already computed minted debt shares into position and cached market debt, preserve unrelated memory and reach f95 with the market pointer. Mint derivation, f95 execution and public reachability remain unproved.",
+      "whole_endpoint_credit": false,
+      "arithmetic_formula_credit": false,
+      "production_correspondence": false,
+      "replay_credit": false,
+      "theorem": {
+        "source": {
+          "path": "verification/soroban/pool-endpoints/PoolBorrowDebt.lean",
+          "sha256": "5d3a651010b35a76e05206977c516dfd6aa4e105ccca1866358edf2cb74821a6"
+        },
+        "exact_type_declarations": [
+          "LendingBorrow.PoolBorrowDebt.loaded_borrow_writes_exact_debt_before_entry_ceiling"
+        ]
+      },
+      "artifact_binding": {
+        "artifact": "pool.wasm",
+        "sha256": "808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928",
+        "checker": {
+          "path": "verification/soroban/pool-endpoints/PoolBorrowCashCheck.lean",
+          "sha256": "ba0d806d48518f054f7b4bdc3466d2b378d7f54bbb7e65ed3d52a6e3b02a3793"
+        },
+        "release_manifest": {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        }
+      },
+      "axiom_audit": {
+        "audited_declarations": 1,
+        "custom_axioms": [],
+        "transcript": {
+          "path": "verification/soroban/inventory/reviews/pool-borrow-debt-writeback-seam-narrow.transcript.txt",
+          "sha256": "80efc2e89ea9bb1e88b2b67bc277fc15312902a673f95b02d42c7422958ab25d"
+        }
+      },
+      "enforcing_replay": null,
+      "independent_review": {
+        "reviewer": "/root/funds_liq_review",
+        "decision": "approved",
+        "report": {
+          "path": "verification/soroban/inventory/reviews/pool-borrow-debt-writeback-seam-narrow.md",
+          "sha256": "281f0cc85dbc0704633fa20939cedddd1e099585a7e39f1b42dc66123a7cdec8"
+        }
+      },
+      "excluded": [
+        "public Pool invocation reachability",
+        "mint formula and overflow rejection",
+        "f95 entry-ceiling execution",
+        "cash, token, storage and event effects",
+        "authorization and outer rollback",
+        "native and generated-Lean endpoint replay",
+        "arithmetic formula credit",
+        "whole endpoint",
+        "metered production correspondence"
+      ]
     }
   ]
 }

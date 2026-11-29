@@ -1,0 +1,131 @@
+PINNED INPUTS
+pool.wasm sha256=808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928
+release_manifest sha256=514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06
+debt_source sha256=5d3a651010b35a76e05206977c516dfd6aa4e105ccca1866358edf2cb74821a6
+artifact_checker sha256=ba0d806d48518f054f7b4bdc3466d2b378d7f54bbb7e65ed3d52a6e3b02a3793
+soroban-lean=681b149eb63acc88f7688628dc5cf112d15c0900
+lean=leanprover/lean4:v4.36.0-rc2
+
+LEAN KERNEL AND AXIOM AUDIT
+cwd=/private/tmp/lending-borrow-debt-independent.taYCMh
+build=FLASH_LEAN_JOBS=2 python3 build.py PoolBorrowDebt PoolBorrowCashCheck
+build_mode=isolated dependency closure with lean -DwarningAsError=true
+exit=0
+output=PASS PoolBorrowDebt
+output=PASS PoolBorrowCashCheck
+kernel=leanchecker --verbose PoolBorrowDebt
+exit=0
+output=replaying PoolBorrowDebt
+audit=lean -DwarningAsError=true AuditPoolBorrowDebt.lean
+exit=0
+audited_declaration=LendingBorrow.PoolBorrowDebt.loaded_borrow_writes_exact_debt_before_entry_ceiling
+audited_declarations=1
+custom_axioms=[]
+
+REPOSITORY ARTIFACT CHECKER
+command=lean -DwarningAsError=true --run source/PoolBorrowCashCheck.lean /private/tmp/lending-supply-v210.EKixyb/pool.wasm
+exit=0
+Pool Borrow debt writes, cash debit, and cache-commit handoffs match.
+
+INDEPENDENT ARTIFACT AND EXECUTION CONTROLS
+command=LENDING_POOL_BORROW_REVIEW_WASM=/private/tmp/lending-supply-v210.EKixyb/pool.wasm lean -DwarningAsError=true ReviewPoolBorrowDebt.lean
+review_script_sha256=76777278cd184ebcad79170a14d07756e04f5e539ed1ad07945025f0749e0729
+mutation=replace the first f66 call within the f109 mint arm with f63
+mutation=replace the f95 ceiling call within the f109 mint arm with f96
+mutation=replace the f66 high-limb store at offset 8 with offset 16
+witness=instantiate the pinned Pool, initialize scratch and cache memory, and enter f109
+witness_market=borrow and supply indexes RAY, input amount 10000, position 17, market debt 23
+exit=0
+PASS SHA256-pinned v2.1.0 Pool Wasm
+PASS Protocol 28 and exact f109 and f66 checks
+PASS f109 position add mutation rejected
+PASS f109 ceiling call mutation rejected
+PASS f66 result store mutation rejected
+PASS actual f109 prefix reaches the exact checked mint-arm suffix
+PASS actual local types, ordered memory regions, and signed-add bounds hold
+PASS actual f109 prefix mints a positive 10000 shares
+PASS exact position and market debt sums precede f95
+PASS ceiling call receives the actual cached market pointer
+PASS all bytes outside scratch, position, and market debt and the memory size are preserved
+
+WRONG-ARTIFACT CONTROL
+input=/private/tmp/lending-supply-v210.EKixyb/controller.wasm
+exit=1
+reason=Pool Borrow release artifact hash mismatch
+
+CREDIT BOUNDARY
+replay_credit=false
+arithmetic_formula_credit=false
+whole_endpoint_credit=false
+production_correspondence=false
+
+EXACT REVIEWED THEOREM TYPE
+@LendingBorrow.PoolBorrowDebt.loaded_borrow_writes_exact_debt_before_entry_ceiling : ∀ {bytes : ByteArray}
+  (artifact : SorobanLean.Wasm.Contract.Loaded bytes 28),
+  LendingBorrow.PoolBorrowDebt.checked artifact.core = true →
+    LendingVerification.PoolSupplyShares.adderChecked artifact.core = true →
+      ∀ (ctx : SorobanLean.Host.GuestLedger.Context) (nested : SorobanLean.Host.LinkedLedger.Nested)
+        (limits : SorobanLean.Wasm.VM.LimitsConfig)
+        (state : SorobanLean.Wasm.VM.State SorobanLean.Host.GuestLedger.State) (cache position scratch : BitVec 32)
+        (positionHigh positionLow marketHigh marketLow mintHigh mintLow oldLocal7 : LendingBorrow.PoolBorrowDebt.Word✝),
+        state.frame.locals[0]? = some (SorobanLean.Wasm.Value.i32 cache) →
+          state.frame.locals[1]? = some (SorobanLean.Wasm.Value.i32 position) →
+            state.frame.locals[4]? = some (SorobanLean.Wasm.Value.i32 scratch) →
+              state.frame.locals[3]? = some (SorobanLean.Wasm.Value.i64 mintLow) →
+                state.frame.locals[2]? = some (SorobanLean.Wasm.Value.i64 mintHigh) →
+                  state.frame.locals[7]? = some (SorobanLean.Wasm.Value.i64 oldLocal7) →
+                    ∀ (memory : SorobanLean.Wasm.MemoryState),
+                      state.inst.memory = some memory →
+                        SorobanLean.Wasm.Memory.loadU 64 8 memory.bytes position 0 = Except.ok positionLow →
+                          SorobanLean.Wasm.Memory.loadU 64 8 memory.bytes position 8 = Except.ok positionHigh →
+                            SorobanLean.Wasm.Memory.loadU 64 8 memory.bytes cache 32 = Except.ok marketLow →
+                              SorobanLean.Wasm.Memory.loadU 64 8 memory.bytes cache 40 = Except.ok marketHigh →
+                                scratch.toNat + 16 ≤ cache.toNat →
+                                  cache.toNat + 48 ≤ position.toNat →
+                                    position.toNat + 16 ≤ Array.size memory.bytes →
+                                      5 ≤ limits.locals →
+                                        (positionHigh ++ positionLow).saddOverflow (mintHigh ++ mintLow) = false →
+                                          (marketHigh ++ marketLow).saddOverflow (mintHigh ++ mintLow) = false →
+                                            Option.map (fun x => List.drop 34 x)
+                                                  (LendingBorrow.PoolBorrowDebt.mintArm artifact.core) =
+                                                some state.frame.code →
+                                              have guestHost :=
+                                                SorobanLean.Host.LinkedLedger.contractFrameHost 28 artifact.core ctx
+                                                  nested;
+                                              have newPosition := positionHigh ++ positionLow + (mintHigh ++ mintLow);
+                                              have newMarket := marketHigh ++ marketLow + (mintHigh ++ mintLow);
+                                              ∃ rest written,
+                                                SorobanLean.Wasm.VM.Advances
+                                                    (SorobanLean.Wasm.VM.step artifact.core guestHost limits) state
+                                                    (LendingBorrow.PoolBorrowDebt.frame✝
+                                                      (LendingBorrow.PoolBorrowDebt.memoryAt✝ state memory written)
+                                                      (LendingBorrow.PoolBorrowDebt.resultLocals✝
+                                                        (LendingBorrow.PoolBorrowDebt.resultLocals✝ state.frame.locals 7
+                                                          (BitVec.extractLsb' 0 64 newPosition)
+                                                          (BitVec.extractLsb' 64 64 newPosition) false)
+                                                        2 (BitVec.extractLsb' 0 64 newMarket)
+                                                        (BitVec.extractLsb' 64 64 newMarket) true)
+                                                      (SorobanLean.Wasm.Instr.call 95 :: rest)
+                                                      (SorobanLean.Wasm.Value.i32 cache :: state.frame.stack)) ∧
+                                                  SorobanLean.Wasm.Memory.loadU 64 8 written position 0 =
+                                                      Except.ok (BitVec.extractLsb' 0 64 newPosition) ∧
+                                                    SorobanLean.Wasm.Memory.loadU 64 8 written position 8 =
+                                                        Except.ok (BitVec.extractLsb' 64 64 newPosition) ∧
+                                                      SorobanLean.Wasm.Memory.loadU 64 8 written cache 32 =
+                                                          Except.ok (BitVec.extractLsb' 0 64 newMarket) ∧
+                                                        SorobanLean.Wasm.Memory.loadU 64 8 written cache 40 =
+                                                            Except.ok (BitVec.extractLsb' 64 64 newMarket) ∧
+                                                          newPosition.toInt =
+                                                              (positionHigh ++ positionLow).toInt +
+                                                                (mintHigh ++ mintLow).toInt ∧
+                                                            newMarket.toInt =
+                                                                (marketHigh ++ marketLow).toInt +
+                                                                  (mintHigh ++ mintLow).toInt ∧
+                                                              Array.size written = Array.size memory.bytes ∧
+                                                                ∀ (index : Nat),
+                                                                  index < scratch.toNat ∨ scratch.toNat + 16 ≤ index →
+                                                                    index < position.toNat ∨
+                                                                        position.toNat + 16 ≤ index →
+                                                                      index < cache.toNat + 32 ∨
+                                                                          cache.toNat + 48 ≤ index →
+                                                                        written[index]? = memory.bytes[index]?
