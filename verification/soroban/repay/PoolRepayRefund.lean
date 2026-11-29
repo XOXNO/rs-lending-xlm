@@ -1,7 +1,7 @@
 import SorobanLean.Host.LinkedLedger
 import SorobanLean.ProofAudit
 import SorobanLean.Wasm.Execution
-import ReceiptSubtraction
+import ThreeWordCopy
 
 namespace LendingRepay
 
@@ -939,70 +939,31 @@ theorem poolRepayRefundFromMemory
   exact ⟨fn, rest, next, found, tail, prependRefundOutcome built called⟩
 
 
-private abbrev stepLoadWord := @LendingSupply.ReceiptSubtraction.step_load_i64
-private abbrev stepStoreWord := @LendingSupply.ReceiptSubtraction.step_store_i64
-private abbrev checksPrefix := LendingSupply.ReceiptSubtraction.checksPrefix
-
-private def copyContinuation : List Instr :=
-  [.localGet 5, .const (.i32 8), .numeric (.bin .i32 .add), .localSet 5, .br 1]
-
-private def copyOneWordFlat : List Instr :=
-  [.localGet 6, .const (.i32 24), .numeric (.bin .i32 .add), .localGet 5,
-    .numeric (.bin .i32 .add), .localGet 5, .localGet 6, .numeric (.bin .i32 .add),
-    .memory (.load .i64 8 false 3 0), .memory (.store .i64 8 3 0)] ++ copyContinuation.take 4
-
-private def copyOneWord : List Instr := copyOneWordFlat ++ [.br 1]
-
-private def checkedCopyBackEdge : List Instr → Bool
-  | [.br 1] => true
-  | _ => false
-
-private theorem checked_back_edge {code : List Instr}
-    (accepted : checkedCopyBackEdge code = true) : code = [.br 1] := by
-  unfold checkedCopyBackEdge at accepted
-  split at accepted
-  · rfl
-  · contradiction
-
-private def copyLoopBody : List Instr :=
-  [.localGet 5, .const (.i32 24), .numeric (.rel .i32 .ne), .ite none copyOneWord []]
-
-private def checkedCopySegment : List Instr → Bool
-  | .loop none [.localGet 5, .const (.i32 last), .numeric (.rel .i32 .ne), .ite none one []] :: _ =>
-    decide (last = 24) && checksPrefix copyOneWordFlat one &&
-      checkedCopyBackEdge (one.drop copyOneWordFlat.length)
-  | _ => false
+private abbrev refundCopyLoop : Instr := LendingSupply.ThreeWordCopy.loopInstr 5 6
 
 /-- Check the exact inner loop and its two eight-byte memory operations. -/
 def poolRepayCopyChecked (wasm : Module) : Bool :=
-  (functionAt wasm 58).any (fun fn => (refundCopySegment fn.body).any checkedCopySegment)
+  (functionAt wasm 58).any (fun fn =>
+    (refundCopySegment fn.body).any (LendingSupply.ThreeWordCopy.loopChecked 5 6))
 
 private theorem copy_segment_of_checked (wasm : Module)
     (checked : poolRepayCopyChecked wasm = true) :
     ∃ fn tail, functionAt wasm 58 = some fn ∧
-      refundCopySegment fn.body = some (.loop none copyLoopBody :: tail) := by
+      refundCopySegment fn.body = some (refundCopyLoop :: tail) := by
   unfold poolRepayCopyChecked at checked
   cases helper : functionAt wasm 58 with
   | none => simp [helper] at checked
   | some fn =>
-    have accepted : (refundCopySegment fn.body).any checkedCopySegment = true := by
+    have accepted : (refundCopySegment fn.body).any
+        (LendingSupply.ThreeWordCopy.loopChecked 5 6) = true := by
       simpa [helper] using checked
     cases found : refundCopySegment fn.body with
     | none => simp [found] at accepted
     | some code =>
-      have good : checkedCopySegment code = true := by simpa [found] using accepted
-      unfold checkedCopySegment at good
-      split at good
-      · rename_i _ last one tail
-        obtain ⟨⟨rfl, matched⟩, backEdge⟩ :=
-          (Bool.and_eq_true_iff.mp good).imp_left (fun both =>
-            (Bool.and_eq_true_iff.mp both).imp_left of_decide_eq_true)
-        obtain ⟨extra, rfl⟩ :=
-          LendingSupply.ReceiptSubtraction.checked_has_prefix matched
-        have drop : (copyOneWordFlat ++ extra).drop copyOneWordFlat.length = extra := rfl
-        rw [drop] at backEdge
-        exact ⟨fn, tail, rfl, by simpa [checked_back_edge backEdge, copyLoopBody, copyOneWord] using found⟩
-      · contradiction
+      have good : LendingSupply.ThreeWordCopy.loopChecked 5 6 code = true := by
+        simpa [found] using accepted
+      obtain ⟨tail, rfl⟩ := LendingSupply.ThreeWordCopy.checked_loop good
+      exact ⟨fn, tail, rfl, found⟩
 
 /-- Live local values of the released refund helper after scratch allocation. -/
 structure RefundCopyInputs where
@@ -1023,183 +984,6 @@ private def copyFrame (state : VM.State σ) (inputs : RefundCopyInputs) (cursor 
   let locals := inputs.locals cursor
   { state with frame := { state.frame with code, stack, locals, labels } }
 
-private def copyLabel (tail : List Instr) : VM.Label := ⟨.loop copyLoopBody, none, [], tail⟩
-
-private def copyBranchLabel : VM.Label := ⟨.block, none, [], []⟩
-
-private def copyLoopFrame (state : VM.State σ) (inputs : RefundCopyInputs)
-    (cursor : BitVec 32) (tail : List Instr) : VM.State σ :=
-  copyFrame state inputs cursor copyLoopBody [] (copyLabel tail :: state.frame.labels)
-
-private theorem memory_update_eq (memory written : MemoryState)
-    (limit : written.maxPages = memory.maxPages) :
-    ({ memory with bytes := written.bytes } : MemoryState) = written := by
-  cases memory
-  cases written
-  simp_all
-
-private theorem copy_refund_word (wasm : Module) (guestHost : VM.Host σ)
-    (limits : VM.LimitsConfig) (state : VM.State σ) (inputs : RefundCopyInputs)
-    (cursor : BitVec 32) (more : cursor ≠ 24) (tail : List Instr)
-    (memory written : MemoryState) (word : Word) (visible : state.inst.memory = some memory)
-    (sameLimit : written.maxPages = memory.maxPages)
-    (loaded : Memory.loadU 64 8 memory.bytes (cursor + inputs.base) 0 = .ok word)
-    (stored : Memory.store memory.bytes (inputs.base + 24 + cursor) 0 8 word = .ok written.bytes) :
-    let updated := { state with inst := { state.inst with memory := some written } }
-    VM.Advances (VM.step wasm guestHost limits) (copyLoopFrame state inputs cursor tail)
-      (copyLoopFrame updated inputs (cursor + 8) tail) := by
-  dsimp only
-  let step := VM.step wasm guestHost limits
-  let loopLabels := copyLabel tail :: state.frame.labels
-  let bodyLabels := copyBranchLabel :: loopLabels
-  let initial := copyLoopFrame state inputs cursor tail
-  let active := copyFrame state inputs cursor copyOneWord [] bodyLabels
-  let branch := copyFrame state inputs cursor [.ite none copyOneWord []] [.i32 1] loopLabels
-  have flag : Integer.evalRel .ne cursor 24 = 1 := by
-    have nonzero : (cursor != (24 : BitVec 32)) = true := bne_iff_ne.mpr more
-    simp only [Integer.evalRel, nonzero]
-    rfl
-  have compare : step (copyFrame state inputs cursor
-      [.numeric (.rel .i32 .ne), .ite none copyOneWord []] [.i32 24, .i32 cursor] loopLabels) =
-      .next branch := by
-    change VM.Step.next (copyFrame state inputs cursor [.ite none copyOneWord []]
-      [.i32 (Integer.evalRel .ne cursor 24)] loopLabels) = .next branch
-    rw [flag]
-  have enters : VM.Advances step initial active :=
-    .next rfl (.next rfl (.next compare (.next rfl .refl)))
-  let sourceAddress := cursor + inputs.base
-  let destAddress := inputs.base + 24 + cursor
-  let loadTail := .memory (.store .i64 8 3 0) :: copyContinuation
-  let atLoad := copyFrame state inputs cursor (.memory (.load .i64 8 false 3 0) :: loadTail)
-    [.i32 sourceAddress, .i32 destAddress] bodyLabels
-  have addressTrace : VM.Advances step active atLoad :=
-    .next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl .refl)))))))
-  let atStore := copyFrame state inputs cursor loadTail [.i64 word, .i32 destAddress] bodyLabels
-  have didLoad : step atLoad = .next atStore :=
-    stepLoadWord wasm guestHost limits (copyFrame state inputs cursor [] [] bodyLabels)
-      memory sourceAddress 0 word [.i32 destAddress] loadTail visible loaded
-  let updated := { state with inst := { state.inst with memory := some written } }
-  let afterStore := copyFrame updated inputs cursor copyContinuation [] bodyLabels
-  have didStore : step atStore = .next afterStore := by
-    have wrote := stepStoreWord wasm guestHost limits (copyFrame state inputs cursor [] [] bodyLabels)
-      memory destAddress 0 word written.bytes copyContinuation visible stored
-    rw [memory_update_eq memory written sameLimit] at wrote
-    exact wrote
-  have again : VM.Advances step afterStore (copyLoopFrame updated inputs (cursor + 8) tail) :=
-    .next rfl (.next rfl (.next rfl (.next rfl (.next rfl .refl))))
-  exact enters.trans (addressTrace.trans (.next didLoad (.next didStore again)))
-
-private theorem finish_copy_loop (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
-    (state : VM.State σ) (inputs : RefundCopyInputs) (tail : List Instr) :
-    VM.Advances (VM.step wasm guestHost limits)
-      (copyLoopFrame state inputs 24 tail)
-      (copyFrame state inputs 24 tail [] state.frame.labels) :=
-  .next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl .refl)))))
-
-
-private def scratchWord (memory : MemoryState) (address : Nat) : Word :=
-  BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes memory.bytes address 8))
-
-private def putScratchWord (memory : MemoryState) (address : Nat) (word : Word) : MemoryState :=
-  GuestValueMemory.writeWords memory address [word]
-
-private theorem scratch_size (memory : MemoryState) (address : Nat) (word : Word) :
-    (putScratchWord memory address word).bytes.size = memory.bytes.size :=
-  GuestValueMemory.write_words_size _ _ _
-
-private theorem scratch_words (memory : MemoryState) (start : Nat)
-    (bounds : start + 24 ≤ memory.bytes.size) (range : start + 24 < 2^32) :
-    GuestValueMemory.readWords (some memory) start 3 =
-      .ok [scratchWord memory start, scratchWord memory (start + 8), scratchWord memory (start + 16)] := by
-  have available : GuestValueMemory.checkRange (some memory) start 3 = .ok memory := by
-    simp [GuestValueMemory.checkRange, Nat.not_le_of_lt range, Nat.not_lt.mpr bounds]
-  simp only [GuestValueMemory.readWords, available, Bind.bind, Except.bind, Pure.pure, Except.pure]
-  rfl
-
-private theorem read_bytes_around_write (memory : Memory.LinearMemory)
-    (readStart writeStart : Nat) (bytes : List Memory.Byte)
-    (bounds : readStart + 8 ≤ memory.size)
-    (disjoint : readStart + 8 ≤ writeStart ∨ writeStart + bytes.length ≤ readStart) :
-    Memory.readBytes (Memory.writeBytes memory writeStart bytes) readStart 8 =
-      Memory.readBytes memory readStart 8 := by
-  have afterBounds : readStart + 8 ≤ (Memory.writeBytes memory writeStart bytes).size := by
-    simpa only [Memory.writeBytes_size] using bounds
-  apply List.ext_getElem?
-  intro i
-  by_cases inside : i < 8
-  · rw [Memory.readBytes_get afterBounds inside, Memory.readBytes_get bounds inside]
-    exact Memory.writeBytes_outside memory bytes (by omega)
-  · rw [List.getElem?_eq_none (by rw [Memory.readBytes_length afterBounds]; omega),
-      List.getElem?_eq_none (by rw [Memory.readBytes_length bounds]; omega)]
-
-private theorem scratch_word_preserved (memory : MemoryState) (readAt writeAt : Nat) (word : Word)
-    (bounds : readAt + 8 ≤ memory.bytes.size)
-    (disjoint : readAt + 8 ≤ writeAt ∨ writeAt + 8 ≤ readAt) :
-    scratchWord (putScratchWord memory writeAt word) readAt = scratchWord memory readAt := by
-  unfold scratchWord putScratchWord GuestValueMemory.writeWords
-  simp only
-  rw [read_bytes_around_write memory.bytes readAt writeAt _ bounds]
-  simpa only [GuestValueMemory.encode_words_length, List.length_singleton, Nat.mul_one] using disjoint
-
-private theorem scratch_word_written (memory : MemoryState) (address : Nat) (word : Word)
-    (bounds : address + 8 ≤ memory.bytes.size) :
-    scratchWord (putScratchWord memory address word) address = word := by
-  have bytes := GuestValueMemory.write_words_snapshot memory address [word] bounds
-  unfold scratchWord putScratchWord
-  rw [show 8 = 8 * [word].length from rfl, bytes]
-  change BitVec.ofNat 64 (Memory.assembleLE (Memory.disassembleLE word.toNat 8)) = word
-  rw [Memory.assemble_disassemble]
-  simp [Nat.mod_eq_of_lt (show word.toNat < 256^8 from word.isLt)]
-
-private theorem scratch_addresses (base cursor : BitVec 32) (offset : cursor.toNat ≤ 16)
-    (range : base.toNat + 48 < 2^32) :
-    (cursor + base).toNat = base.toNat + cursor.toNat ∧
-    (base + 24).toNat = base.toNat + 24 ∧
-    (base + 24 + cursor).toNat = base.toNat + 24 + cursor.toNat := by
-  have first : base.toNat + 24 < 2^32 := by omega
-  have start : (base + 24).toNat = base.toNat + 24 := by
-    rw [BitVec.toNat_add]
-    exact Nat.mod_eq_of_lt first
-  refine ⟨?_, start, ?_⟩
-  · rw [BitVec.toNat_add, Nat.mod_eq_of_lt (by omega)]
-    omega
-  · rw [BitVec.toNat_add, start, Nat.mod_eq_of_lt (by omega)]
-
-set_option maxHeartbeats 1200000 in
-private theorem copy_bounded_word (wasm : Module) (guestHost : VM.Host σ)
-    (limits : VM.LimitsConfig) (state : VM.State σ) (inputs : RefundCopyInputs)
-    (cursor : BitVec 32) (offset : cursor.toNat ≤ 16) (tail : List Instr)
-    (memory : MemoryState) (word : Word) (visible : state.inst.memory = some memory)
-    (bounds : inputs.base.toNat + 48 ≤ memory.bytes.size)
-    (range : inputs.base.toNat + 48 < 2^32)
-    (source : scratchWord memory (inputs.base.toNat + cursor.toNat) = word) :
-    let written := putScratchWord memory (inputs.base.toNat + 24 + cursor.toNat) word
-    let updated := { state with inst := { state.inst with memory := some written } }
-    VM.Advances (VM.step wasm guestHost limits)
-      (copyLoopFrame state inputs cursor tail) (copyLoopFrame updated inputs (cursor + 8) tail) := by
-  obtain ⟨readAt, _, writeAt⟩ := scratch_addresses inputs.base cursor offset range
-  have fitsRead : inputs.base.toNat + cursor.toNat + 8 ≤ memory.bytes.size := by omega
-  have fitsWrite : inputs.base.toNat + 24 + cursor.toNat + 8 ≤ memory.bytes.size := by omega
-  have loaded : Memory.loadU 64 8 memory.bytes (cursor + inputs.base) 0 = .ok word := by
-    unfold Memory.loadU Memory.load
-    simp only [Memory.effectiveAddress, readAt, show (0 : BitVec 32).toNat = 0 from rfl, Nat.add_zero,
-      ite_eq_left fitsRead, Except.map, BitVec.setWidth_eq]
-    exact congrArg Except.ok source
-  let written := putScratchWord memory (inputs.base.toNat + 24 + cursor.toNat) word
-  have stored : Memory.store memory.bytes (inputs.base + 24 + cursor) 0 8 word = .ok written.bytes := by
-    unfold Memory.store
-    simp only [Memory.effectiveAddress, writeAt, show (0 : BitVec 32).toNat = 0 from rfl, Nat.add_zero,
-      ite_eq_left fitsWrite, written, putScratchWord, GuestValueMemory.writeWords,
-      GuestValueMemory.encodeWords, List.flatMap_cons, List.flatMap_nil, List.append_nil]
-  have more : cursor ≠ 24 := by
-    intro h
-    rw [h, show (24 : BitVec 32).toNat = 24 from rfl] at offset
-    omega
-  have pageLimit : written.maxPages = memory.maxPages := by
-    simp only [written, putScratchWord, GuestValueMemory.writeWords]
-  exact copy_refund_word wasm guestHost limits state inputs cursor more tail memory written word
-    visible pageLimit loaded stored
-
 /-- The checked Pool inner copy loop moves the three individual refund Vals to
 the exact argument-vector scratch range. It finishes at the checked helper
 continuation, changes only memory and the loop cursor, and preserves the host
@@ -1215,63 +999,19 @@ theorem poolRepayCopiesRefundWords
     (words : GuestValueMemory.readWords (some memory) inputs.base.toNat 3 =
       .ok [inputs.sender, inputs.payer, amountWire]) :
     ∃ fn tail written, functionAt pool.core 58 = some fn ∧
-      refundCopySegment fn.body = some (.loop none copyLoopBody :: tail) ∧
+      refundCopySegment fn.body = some (refundCopyLoop :: tail) ∧
       GuestValueMemory.readWords (some written) (inputs.base + 24).toNat 3 =
         .ok [inputs.sender, inputs.payer, amountWire] ∧
       VM.Advances (VM.step pool.core guestHost limits)
-        (copyFrame state inputs 0 (.loop none copyLoopBody :: tail) [] state.frame.labels)
+        (copyFrame state inputs 0 (refundCopyLoop :: tail) [] state.frame.labels)
         (copyFrame { state with inst := { state.inst with memory := some written } }
           inputs 24 tail [] state.frame.labels) := by
   obtain ⟨fn, tail, found, segment⟩ := copy_segment_of_checked pool.core checked
-  let base := inputs.base.toNat
-  let to := base + 24
-  let sent := putScratchWord memory to inputs.sender
-  let paid := putScratchWord sent (to + 8) inputs.payer
-  let written := putScratchWord paid (to + 16) amountWire
-  have sentSize : sent.bytes.size = memory.bytes.size := scratch_size ..
-  have paidSize : paid.bytes.size = memory.bytes.size := (scratch_size ..).trans sentSize
-  have finalSize : written.bytes.size = memory.bytes.size := (scratch_size ..).trans paidSize
-  have reads := scratch_words memory base (by change base + 24 ≤ _; omega)
-    (by change base + 24 < _; omega)
-  have initial := Except.ok.inj (reads.symm.trans words)
-  have senderAtBase : scratchWord memory base = inputs.sender := List.cons.inj initial |>.1
-  have payerAtBase : scratchWord memory (base + 8) = inputs.payer :=
-    List.cons.inj (List.cons.inj initial).2 |>.1
-  have amountAtBase : scratchWord memory (base + 16) = amountWire :=
-    List.cons.inj (List.cons.inj (List.cons.inj initial).2).2 |>.1
-  have sourcePayer : scratchWord sent (base + 8) = inputs.payer :=
-    (scratch_word_preserved memory (base + 8) to inputs.sender (by omega) (.inl (by omega))).trans payerAtBase
-  have sourceAmount : scratchWord paid (base + 16) = amountWire :=
-    (scratch_word_preserved sent (base + 16) (to + 8) inputs.payer (by omega) (.inl (by omega))).trans
-      ((scratch_word_preserved memory (base + 16) to inputs.sender (by omega)
-        (.inl (by omega))).trans amountAtBase)
-  have destSender : scratchWord written to = inputs.sender :=
-    (scratch_word_preserved paid to (to + 16) amountWire (by omega) (.inl (by omega))).trans
-      ((scratch_word_preserved sent to (to + 8) inputs.payer (by omega)
-        (.inl (by omega))).trans (scratch_word_written memory to inputs.sender (by omega)))
-  have destPayer : scratchWord written (to + 8) = inputs.payer :=
-    (scratch_word_preserved paid (to + 8) (to + 16) amountWire
-      (by omega) (.inl (by omega))).trans (scratch_word_written sent (to + 8) inputs.payer (by omega))
-  have destAmount : scratchWord written (to + 16) = amountWire :=
-    scratch_word_written paid (to + 16) amountWire (by omega)
-  have destAddress : (inputs.base + 24).toNat = to :=
-    (scratch_addresses inputs.base 0 (by decide) range).2.1
-  have destWords : GuestValueMemory.readWords (some written) (inputs.base + 24).toNat 3 =
-      .ok [inputs.sender, inputs.payer, amountWire] := by
-    rw [destAddress, scratch_words written to (by omega) (by omega), destSender, destPayer, destAmount]
-  let after (memory : MemoryState) := { state with inst := { state.inst with memory := some memory } }
-  have first := copy_bounded_word pool.core guestHost limits state inputs 0 (by decide) tail
-    memory inputs.sender visible bounds range (by simpa using senderAtBase)
-  have second := copy_bounded_word pool.core guestHost limits (after sent) inputs 8 (by decide) tail
-    sent inputs.payer rfl (by omega) range sourcePayer
-  have third := copy_bounded_word pool.core guestHost limits (after paid) inputs 16 (by decide) tail
-    paid amountWire rfl (by omega) range sourceAmount
-  have began : VM.step pool.core guestHost limits
-      (copyFrame state inputs 0 (.loop none copyLoopBody :: tail) [] state.frame.labels) =
-      .next (copyLoopFrame state inputs 0 tail) := rfl
-  exact ⟨fn, tail, written, found, segment, destWords,
-    .next began (first.trans (second.trans (third.trans
-      (finish_copy_loop pool.core guestHost limits (after written) inputs tail))))⟩
+  let initial := copyFrame state inputs 0 (refundCopyLoop :: tail) [] state.frame.labels
+  obtain ⟨written, destination, copied⟩ := LendingSupply.ThreeWordCopy.copies_three_words
+    pool.core guestHost limits initial 5 6 inputs.base tail memory inputs.sender inputs.payer amountWire
+    rfl rfl rfl rfl (by decide) visible bounds range words
+  exact ⟨fn, tail, written, found, segment, destination, copied⟩
 
 
 /-- The released copy loop, vector helper, linked token transfer, and wrapper
@@ -1304,14 +1044,14 @@ theorem poolRepayRefundFromScratch
     let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
     ∃ fn rest written next, functionAt pool.core 58 = some fn ∧
       let tail := refundVectorOperands ++ .call 75 :: .call 138 :: rest
-      refundCopySegment fn.body = some (.loop none copyLoopBody :: tail) ∧
+      refundCopySegment fn.body = some (refundCopyLoop :: tail) ∧
       let copied := copyFrame { state with inst := { state.inst with memory := some written } }
         inputs 24 [] [] state.frame.labels
       let reply := dispatchReply runChild
         (refundRequest assetId ctx.contractId payer (inputs.high ++ inputs.low)) next copied.inst.memory
       let resumed := applyRefundReply { copied with frame := refundCaller copied rest [] } reply
       refundOutcome (VM.step pool.core guestHost limits)
-        (copyFrame state inputs 0 (.loop none copyLoopBody :: tail) [] state.frame.labels)
+        (copyFrame state inputs 0 (refundCopyLoop :: tail) [] state.frame.labels)
         resumed reply.result := by
   let runChild := LinkedLedger.runChild registry ctx fuel depth
   let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
