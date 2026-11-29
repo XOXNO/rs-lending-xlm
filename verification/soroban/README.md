@@ -109,11 +109,11 @@ sites and proves the comparator's exact signed result from the quotient limbs.
 Connecting those limbs to the extracted kernel and proving the write remain
 open.
 
-The [Stellar Asset payout proof](SacPayout.lean) covers a positive payment
-from a contract balance to an authorized nonissuer trustline. It proves
-the exact debit, credit, and transfer event from explicit balance, footprint,
-TTL, and limit hypotheses. Linking the receipt to the native token registry
-and both endpoint call sites remains open.
+The [Stellar Asset payout proof](SacPayout.lean) follows a resolved native
+asset child call from an unsigned direct contract invoker to the exact debit,
+credit, and transfer event for an authorized nonissuer trustline. It requires
+explicit balance, footprint, TTL, and limit hypotheses. Proving these
+hypotheses at the withdrawal and repayment call sites remains open.
 
 The runner checks the current evidence. The release gate requires both passing
 native replays on the candidate Wasm and complete linked success and rejection

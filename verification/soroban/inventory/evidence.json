@@ -472,12 +472,12 @@
     "property": "token_execution",
     "scope": "host_theorem",
     "release_scope": ["v2.1.0"],
-    "claim": "The native Stellar Asset model for a positive payment debits the contract balance and credits the existing nonissuer trustline by the same exact amount, emits the transfer event, and preserves other ordinary storage slots.",
-    "boundary": "The theorem assumes explicit sender authorization, sufficient funding, balance and trustline limits, writable entries, and executable and balance TTL premises. Registry resolution, endpoint operand provenance, and production correspondence remain open.",
+    "claim": "A resolved native Stellar Asset child from an unsigned direct contract invoker returns Void, debits the contract balance, credits the existing nonissuer trustline by the same amount, emits the transfer event, and preserves other ordinary storage slots.",
+    "boundary": "The theorem assumes registry resolution, reentry admissibility, authorization, sufficient funding and limits, writable entries, and executable and balance TTL conditions. Establishing these conditions at the lending call sites and production correspondence remain open.",
     "references": [
       {
         "path": "verification/soroban/SacPayout.lean",
-        "symbols": ["issued_asset_payout"]
+        "symbols": ["issued_asset_payout", "linked_issued_asset_payout"]
       }
     ]
   },
