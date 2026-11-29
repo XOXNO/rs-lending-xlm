@@ -1,6 +1,7 @@
 import SorobanLean.Host.LinkedLedger
 import SorobanLean.ProofAudit
 import SorobanLean.Wasm.Execution
+import PoolRepayAmount
 import ThreeWordCopy
 
 namespace LendingRepay
@@ -1076,6 +1077,223 @@ theorem poolRepayRefundFromScratch
   subst tail
   exact ⟨fn, rest, written, next, found, loopBody, prependRefundOutcome copied called⟩
 
+private theorem storedScratchWord (memory : MemoryState) (base offset : BitVec 32) (wire : Word)
+    (bytes : Memory.LinearMemory)
+    (stored : Memory.store memory.bytes base offset 8 wire = .ok bytes) :
+    ({memory with bytes} : MemoryState) =
+      LendingSupply.ThreeWordCopy.putScratchWord memory (base.toNat + offset.toNat) wire := by
+  by_cases bounds : base.toNat + offset.toNat + 8 ≤ memory.bytes.size
+  · simp only [Memory.store, Memory.effectiveAddress, bounds, ↓reduceIte] at stored
+    rw [← Except.ok.inj stored]
+    rfl
+  · simp [Memory.store, Memory.effectiveAddress, bounds] at stored
+
+open LendingSupply.ThreeWordCopy in
+private theorem readRefundSources (memory : MemoryState) (base : BitVec 32)
+    (sender payer amount : Word) (amountBytes payerBytes finalBytes : Memory.LinearMemory)
+    (storedAmount : Memory.store memory.bytes base 16 8 amount = .ok amountBytes)
+    (storedPayer : Memory.store amountBytes base 8 8 payer = .ok payerBytes)
+    (storedSender : Memory.store payerBytes base 0 8 sender = .ok finalBytes)
+    (bounds : base.toNat + 24 ≤ memory.bytes.size) (range : base.toNat + 24 < 2^32) :
+    GuestValueMemory.readWords (some {memory with bytes := finalBytes}) base.toNat 3 =
+      .ok [sender, payer, amount] := by
+  let start := base.toNat
+  let amountMemory := {memory with bytes := amountBytes}
+  let payerMemory := {memory with bytes := payerBytes}
+  let result := {memory with bytes := finalBytes}
+  have amountSize : amountMemory.bytes.size = memory.bytes.size := (Memory.store_spec storedAmount).1
+  have payerSize : payerMemory.bytes.size = memory.bytes.size :=
+    (Memory.store_spec storedPayer).1.trans amountSize
+  have finalSize : result.bytes.size = memory.bytes.size :=
+    (Memory.store_spec storedSender).1.trans payerSize
+  have amountBounds : start + 24 ≤ amountMemory.bytes.size := by rwa [amountSize]
+  have payerBounds : start + 24 ≤ payerMemory.bytes.size := by rwa [payerSize]
+  have finalBounds : start + 24 ≤ result.bytes.size := by rwa [finalSize]
+  have wroteAmount : amountMemory = putScratchWord memory (start + 16) amount :=
+    storedScratchWord memory base 16 amount amountBytes storedAmount
+  have wrotePayer : payerMemory = putScratchWord amountMemory (start + 8) payer :=
+    storedScratchWord amountMemory base 8 payer payerBytes storedPayer
+  have wroteSender : result = putScratchWord payerMemory start sender :=
+    storedScratchWord payerMemory base 0 sender finalBytes storedSender
+  have observesSender : scratchWord result start = sender := by
+    rw [wroteSender]
+    exact scratch_word_written payerMemory start sender (by omega)
+  have observesPayer : scratchWord result (start + 8) = payer := by
+    rw [wroteSender, scratch_word_preserved payerMemory (start + 8) start sender (by omega) (.inr (by omega)),
+      wrotePayer]
+    exact scratch_word_written amountMemory (start + 8) payer (by omega)
+  have observesAmount : scratchWord result (start + 16) = amount := by
+    rw [wroteSender,
+      scratch_word_preserved payerMemory (start + 16) start sender (by omega) (.inr (by omega)),
+      wrotePayer,
+      scratch_word_preserved amountMemory (start + 16) (start + 8) payer (by omega) (.inr (by omega)),
+      wroteAmount]
+    exact scratch_word_written memory (start + 16) amount bounds
+  change GuestValueMemory.readWords (some result) start 3 = .ok [sender, payer, amount]
+  rw [scratch_words result start finalBounds range, observesSender, observesPayer, observesAmount]
+
+private theorem lookupPreservesExisting (table : GuestObjects.Table) (object old : GuestObjects.Object)
+    (wire : Word) (found : GuestObjects.lookup table wire = .ok old) :
+    GuestObjects.lookup (table.push object) wire = .ok old := by
+  by_cases rejected : (Value.minor wire != 0 || (Value.major wire).toNat % 2 != 0) = true
+  · simp only [GuestObjects.lookup, rejected, ↓reduceIte, Bind.bind, Except.bind] at found
+    contradiction
+  · have allowed : (Value.minor wire != 0 || (Value.major wire).toNat % 2 != 0) = false :=
+      by rw [Bool.not_eq_true] at rejected; exact rejected
+    cases indexed : table[(Value.major wire).toNat / 2]? with
+    | none =>
+      simp only [GuestObjects.lookup, allowed, Bool.false_eq_true, ↓reduceIte, indexed] at found
+      contradiction
+    | some held =>
+      obtain ⟨inBounds, value⟩ := Array.getElem?_eq_some_iff.mp indexed
+      have retained : (table.push object)[(Value.major wire).toNat / 2]? = some held := by
+        rw [Array.getElem?_push_lt inBounds, value]
+      simpa only [GuestObjects.lookup, allowed, Bool.false_eq_true, ↓reduceIte, indexed, retained,
+        Bind.bind, Except.bind] using found
+
+private theorem preservesAddressDecode (table : GuestObjects.Table) (object : GuestObjects.Object)
+    (wire : Word) (address : RuntimeVal) (tag : Value.rawTag wire = 77)
+    (decoded : GuestInt256.decode table wire = .ok address) :
+    GuestInt256.decode (table.push object) wire = .ok address := by
+  have lookup (entries : GuestObjects.Table) :
+      GuestInt256.decode entries wire = GuestObjects.readAddress entries wire := by
+    simp [GuestInt256.decode, tag]
+  rw [lookup] at decoded ⊢
+  unfold GuestObjects.readAddress at decoded ⊢
+  cases found : GuestObjects.lookup table wire with
+  | error trap => simp [found, Bind.bind, Except.bind] at decoded
+  | ok old =>
+    rw [lookupPreservesExisting table object old wire found]
+    simpa [found] using decoded
+
+/-- Check the outer scratch initializer and the reset into the exact inner copy. -/
+def poolRepayOuterCopyChecked (wasm : Module) : Bool :=
+  (functionAt wasm 58).any (fun fn =>
+    LendingSupply.ThreeWordCopy.initLoopChecked 5 6 none
+      (fn.body.drop Amount.refundSourceCode.length))
+
+open LendingSupply.ThreeWordCopy in
+set_option maxHeartbeats 1400000 in
+/-- Follow the positive-refund f58 call from the input limbs through the
+actual encoder, both copy loops, and the linked token call. The trace ends
+at the transfer wrapper's return to f58 or at the corresponding VM trap. -/
+theorem poolRepayRefundFromCall
+    {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (protocol : pool.interfaceVersion.protocol = 28)
+    (amountChecked : Amount.poolRepayAmountChecked pool.core = true)
+    (sourceChecked : Amount.poolRepaySourcesChecked pool.core = true)
+    (outerChecked : poolRepayOuterCopyChecked pool.core = true)
+    (checked : poolRepayTransferChecked pool.core = true)
+    (vectorChecked : poolRepayVectorChecked pool.core = true)
+    (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context) (fuel depth : Nat)
+    (limits : VM.LimitsConfig) (localsRoom : 7 ≤ limits.locals)
+    (state : VM.State GuestLedger.State) (args : Amount.RefundSourceArgs) (memory : MemoryState)
+    (old : BitVec 32) (tail : List SorobanLean.Wasm.Value) (callRest : List Instr)
+    (code : state.frame.code = .call 58 :: callRest) (stack : state.frame.stack = args.operands tail)
+    (pointer : state.inst.globals[0]? = some (.i32 old)) (visible : state.inst.memory = some memory)
+    (bounds : (old - 48).toNat + 48 ≤ memory.bytes.size)
+    (range : (old - 48).toNat + 48 < 2^32)
+    (amountBounds : (old - 48 - 16).toNat + 16 ≤ memory.bytes.size)
+    (room : state.host.objects.size + 1 < 2^31)
+    (assetIndex : Nat) (assetId : Auth.ContractId) (payer : StellarAsset.Address)
+    (assetWire : args.asset = GuestObjects.reference assetIndex 77)
+    (assetPresent : state.host.objects[assetIndex]? = some (.contractAddress assetId))
+    (senderTag : Value.rawTag args.sender = 77) (payerTag : Value.rawTag args.payer = 77)
+    (decodedSender : GuestInt256.decode state.host.objects args.sender = .ok (.contractAddress ctx.contractId))
+    (decodedPayer : GuestInt256.decode state.host.objects args.payer = .ok payer.value) :
+    let runChild := LinkedLedger.runChild registry ctx fuel depth
+    let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
+    let base := old - 48
+    ∃ (fn : Function) (outerTail rest : List Instr) (source initialized written : MemoryState)
+      (objects : GuestObjects.Table) (next : GuestLedger.State),
+      functionAt pool.core 58 = some fn ∧
+      let copyTail := refundVectorOperands ++ .call 75 :: .call 138 :: rest
+      let continuation := initLoopInstr 5 6 none copyTail :: outerTail
+      fn.body = Amount.refundSourceCode ++ continuation ∧
+      let start := args.afterStores state base callRest tail continuation objects source
+      let inner := innerCopyEntry start 5 6 none copyTail outerTail initialized
+      let inputs : RefundCopyInputs := ⟨args.asset, args.sender, args.payer, args.low, args.high, base⟩
+      let copied := copyFrame {inner with inst := {inner.inst with memory := some written}}
+        inputs 24 [] [] inner.frame.labels
+      let reply := dispatchReply runChild
+        (refundRequest assetId ctx.contractId payer (args.high ++ args.low)) next copied.inst.memory
+      let resumed := applyRefundReply {copied with frame := refundCaller copied rest []} reply
+      refundOutcome (VM.step pool.core guestHost limits) state resumed reply.result := by
+  dsimp only
+  let runChild := LinkedLedger.runChild registry ctx fuel depth
+  let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
+  let base := old - 48
+  change base.toNat + 48 ≤ memory.bytes.size at bounds
+  change base.toNat + 48 < 2^32 at range
+  obtain ⟨fn, continuation, wire, objects, header, encoded, amountBytes, payerBytes, finalBytes,
+      defined, atIndex, body, amount, allocated, statusStore, wireStore, amountStore, payerStore, senderStore, sourceTrace⟩ :=
+    Amount.poolRepayWritesRefundSources pool amountChecked sourceChecked ctx runChild limits state args memory
+      old tail callRest code stack pointer visible (by change base.toNat + 24 ≤ _; omega)
+      amountBounds localsRoom (fun _ => by omega)
+  have function : functionAt pool.core 58 = some fn := by
+    simp [functionAt, Nat.not_lt.mpr defined, atIndex]
+  have outerShape : initLoopChecked 5 6 none (fn.body.drop Amount.refundSourceCode.length) = true := by
+    simpa [poolRepayOuterCopyChecked, function] using outerChecked
+  rw [body, List.drop_left] at outerShape
+  obtain ⟨copyTail, outerTail, continuationShape⟩ := checked_init_loop outerShape
+  let source := {memory with bytes := finalBytes}
+  let start := args.afterStores state base callRest tail continuation objects source
+  have encodedSize : encoded.size = memory.bytes.size :=
+    (Memory.store_spec wireStore).1.trans (Memory.store_spec statusStore).1
+  have amountSize : amountBytes.size = memory.bytes.size := (Memory.store_spec amountStore).1.trans encodedSize
+  have payerSize : payerBytes.size = memory.bytes.size := (Memory.store_spec payerStore).1.trans amountSize
+  have finalSize : finalBytes.size = memory.bytes.size := (Memory.store_spec senderStore).1.trans payerSize
+  have wordReads : GuestValueMemory.readWords (some source) base.toNat 3 = .ok [args.sender, args.payer, wire] :=
+    readRefundSources {memory with bytes := encoded} base args.sender args.payer wire amountBytes payerBytes
+      finalBytes amountStore payerStore senderStore (by change base.toNat + 24 ≤ encoded.size; omega) (by omega)
+  have initialBounds : base.toNat + 48 ≤ source.bytes.size := by change _ ≤ finalBytes.size; exact finalSize ▸ bounds
+  obtain ⟨initialized, _, persisted, sameSize, _, _, initializer⟩ :=
+    initializes_three_words pool.core guestHost limits start 5 6 none base copyTail outerTail source
+      args.sender args.payer wire continuationShape rfl rfl rfl (by decide) rfl initialBounds range wordReads
+  let inner := innerCopyEntry start 5 6 none copyTail outerTail initialized
+  have copyBounds : base.toNat + 48 ≤ initialized.bytes.size := by rwa [sameSize]
+  have copySegment : refundCopySegment fn.body = some (refundCopyLoop :: copyTail) := by
+    rw [body, continuationShape]
+    rfl
+  have copyChecked : poolRepayCopyChecked pool.core = true := by
+    simp [poolRepayCopyChecked, function, copySegment]
+    rfl
+  have stillAsset : objects[assetIndex]? = some (.contractAddress assetId) := by
+    rw [allocated]
+    split
+    · exact assetPresent
+    · obtain ⟨inside, asset⟩ := Array.getElem?_eq_some_iff.mp assetPresent
+      rw [Array.getElem?_push_lt inside, asset]
+  have stillAddress (addressWire : Word) (address : RuntimeVal) (tag : Value.rawTag addressWire = 77)
+      (valid : GuestInt256.decode state.host.objects addressWire = .ok address) :
+      GuestInt256.decode objects addressWire = .ok address := by
+    rw [allocated]
+    split
+    · exact valid
+    · exact preservesAddressDecode _ _ addressWire address tag valid
+  have copyRoom : objects.size < 2^31 := by
+    rw [allocated]
+    split <;> simp <;> omega
+  let inputs : RefundCopyInputs := ⟨args.asset, args.sender, args.payer, args.low, args.high, base⟩
+  obtain ⟨same, rest, written, next, found, tailShape, called⟩ :=
+    poolRepayRefundFromScratch pool copyChecked checked vectorChecked registry ctx fuel depth limits (by omega)
+      inner inputs initialized assetIndex assetId payer wire assetWire stillAsset
+      (stillAddress _ _ senderTag decodedSender) (stillAddress _ _ payerTag decodedPayer)
+      amount copyRoom rfl copyBounds range persisted
+  have sameFn : same = fn := Option.some.inj (found.symm.trans function)
+  subst same
+  have sameTail : copyTail = refundVectorOperands ++ .call 75 :: .call 138 :: rest := by
+    rw [copySegment] at tailShape
+    exact List.cons.inj (Option.some.inj tailShape) |>.2
+  subst copyTail
+  have initializedTrace : VM.Advances (VM.step pool.core guestHost limits) state inner := by
+    have startTrace : VM.Advances (VM.step pool.core guestHost limits) state start := by
+      simpa only [guestHost, protocol] using sourceTrace
+    exact startTrace.trans initializer
+  exact ⟨fn, outerTail, rest, source, initialized, written, objects, next, function,
+    body.trans (congrArg (Amount.refundSourceCode ++ ·) continuationShape),
+    prependRefundOutcome initializedTrace called⟩
+
 end LendingRepay
 
 #audit_soroban_theorem LendingRepay.poolRepayZeroRefundSkipsToken
@@ -1085,6 +1303,7 @@ end LendingRepay
 #audit_soroban_theorem LendingRepay.poolRepayRefundFromMemory
 #audit_soroban_theorem LendingRepay.poolRepayCopiesRefundWords
 #audit_soroban_theorem LendingRepay.poolRepayRefundFromScratch
+#audit_soroban_theorem LendingRepay.poolRepayRefundFromCall
 
 open SorobanLean.Wasm SorobanLean.Host in
 def main (args : List String) : IO Unit := do
@@ -1104,4 +1323,10 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Pool repay refund vector helper differs from the checked release")
   unless LendingRepay.poolRepayCopyChecked pool.core do
     throw (IO.userError "Pool repay refund copy loop differs from the checked release")
+  unless LendingRepay.Amount.poolRepayAmountChecked pool.core do
+    throw (IO.userError "Pool f133 amount wrapper or f87 encoder differs from the checked release")
+  unless LendingRepay.Amount.poolRepaySourcesChecked pool.core do
+    throw (IO.userError "Pool f58 refund argument sources differ from the checked release")
+  unless pool.interfaceVersion.protocol == 28 && LendingRepay.poolRepayOuterCopyChecked pool.core do
+    throw (IO.userError "Pool f58 scratch initializer or guest protocol differs from the checked release")
   IO.println "Pool repay owner gate, refund call site, and token transfer helpers match."

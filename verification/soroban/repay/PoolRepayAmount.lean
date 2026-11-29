@@ -349,7 +349,8 @@ private def storeRefundAddress (index : Nat) (offset : BitVec 32) : List Instr :
 private def refundSources : List Instr :=
   storeWord 16 :: (storeRefundAddress 2 8 ++ storeRefundAddress 1 0)
 
-private def refundSourceCode : List Instr :=
+/-- The f58 instructions through the final source-word store. -/
+def refundSourceCode : List Instr :=
   allocateScratch 48 6 ++ prepareRefundAmount ++ .call 133 :: refundSources
 
 /-- Check the Pool f58 type, locals, and straight-line prefix before the vector copy. -/
@@ -392,6 +393,17 @@ def RefundSourceArgs.locals (args : RefundSourceArgs) (base : BitVec 32) :
 def RefundSourceArgs.operands (args : RefundSourceArgs) (tail : List SorobanLean.Wasm.Value) :
     List SorobanLean.Wasm.Value :=
   .i64 args.high :: .i64 args.low :: .i64 args.payer :: .i64 args.sender :: .i64 args.asset :: tail
+
+/-- The live f58 frame after populating its source slots. -/
+def RefundSourceArgs.afterStores (args : RefundSourceArgs) (state : VM.State GuestLedger.State)
+    (base : BitVec 32) (rest : List Instr) (tail : List SorobanLean.Wasm.Value)
+    (continuation : List Instr) (objects : GuestObjects.Table) (memory : MemoryState) : VM.State GuestLedger.State :=
+  let allocated := setStackPointer state base
+  { allocated with
+    frame := {result := none, locals := args.locals base, code := continuation}
+    callers := (frame state state.frame.locals rest tail).frame :: state.callers
+    «host» := {state.host with objects}
+    inst := {allocated.inst with memory := some memory} }
 
 private theorem storeExists (memory : MemoryState) (base : BitVec 32) (offset : Nat) (word : Word)
     (narrow : offset < 2^32) (bounds : base.toNat + offset + 8 ≤ memory.bytes.size) :
@@ -466,7 +478,7 @@ theorem poolRepayWritesRefundSources {bytes : ByteArray} (pool : Contract.Loaded
     let step := VM.step pool.core (LinkedLedger.contractFrameHost 28 pool.core ctx runChild) limits
     let base := old - 48
     ∃ fn continuation wire objects headerBytes encodedBytes amountBytes payerBytes finalBytes,
-      pool.core.functions[58 - pool.core.imports.size]? = some fn ∧
+      pool.core.imports.size ≤ 58 ∧ pool.core.functions[58 - pool.core.imports.size]? = some fn ∧
       fn.body = refundSourceCode ++ continuation ∧
       GuestInt256.decode objects wire = .ok (.int128 .signed (args.high ++ args.low)) ∧
       (objects = if ReceiptEncoding.needsObject args.high args.low = 0#32 then state.host.objects
@@ -476,13 +488,8 @@ theorem poolRepayWritesRefundSources {bytes : ByteArray} (pool : Contract.Loaded
       Memory.store encodedBytes base 16 8 wire = .ok amountBytes ∧
       Memory.store amountBytes base 8 8 args.payer = .ok payerBytes ∧
       Memory.store payerBytes base 0 8 args.sender = .ok finalBytes ∧
-      let written := {memory with bytes := finalBytes}
       VM.Advances step state
-        { (setStackPointer state base) with
-          frame := {result := none, locals := args.locals base, code := continuation}
-          callers := (frame state state.frame.locals rest tail).frame :: state.callers
-          «host» := {state.host with objects}
-          inst := {(setStackPointer state base).inst with memory := some written} } := by
+        (args.afterStores state base rest tail continuation objects {memory with bytes := finalBytes}) := by
   dsimp only
   let wasm := pool.core
   let guestHost := LinkedLedger.contractFrameHost 28 wasm ctx runChild
@@ -531,7 +538,7 @@ theorem poolRepayWritesRefundSources {bytes : ByteArray} (pool : Contract.Loaded
     continuation rfl (by change base.toNat + 24 ≤ bytes.size; rw [finalSize]; exact sourceBounds)
   have actual : before = state := by simp only [before, ReceiptSubtraction.frame, ← code, ← stack]
   exact ⟨fn, continuation, wire, objects, middle, bytes, amountBytes, payerBytes, finalBytes,
-    found, body, decoded, objectEffect, firstStore, stored, amountWritten, payerWritten, senderWritten,
+    defined, found, body, decoded, objectEffect, firstStore, stored, amountWritten, payerWritten, senderWritten,
     actual ▸ .next enters (allocatedScratch.trans (prepared.trans (amountDone.trans writes)))⟩
 
 end LendingRepay.Amount
@@ -539,17 +546,3 @@ end LendingRepay.Amount
 #audit_soroban_theorem LendingRepay.Amount.poolRepayAmountStatusOneTraps
 #audit_soroban_theorem LendingRepay.Amount.poolRepayAmountCall
 #audit_soroban_theorem LendingRepay.Amount.poolRepayWritesRefundSources
-
-open SorobanLean.Host SorobanLean.Wasm in
-def main (args : List String) : IO Unit := do
-  let [poolPath] := args | throw (IO.userError "expected Pool Wasm path")
-  let bytes ← IO.FS.readBinFile poolPath
-  unless LinkedLedger.codeHash bytes ==
-      0x808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928 do
-    throw (IO.userError "Pool Wasm differs from the v2.1.0 SHA-256 pin")
-  let .ok pool := Contract.load bytes 28 | throw (IO.userError "invalid Pool Wasm")
-  unless LendingRepay.Amount.poolRepayAmountChecked pool.core do
-    throw (IO.userError "Pool f133 amount wrapper or f87 encoder differs from the checked release")
-  unless LendingRepay.Amount.poolRepaySourcesChecked pool.core do
-    throw (IO.userError "Pool f58 refund argument sources differ from the checked release")
-  IO.println "Pool repay argument stores, amount wrapper, and shared signed-i128 encoder match."

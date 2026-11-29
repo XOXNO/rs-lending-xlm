@@ -57,8 +57,14 @@ encoder path writes zero. `poolRepayWritesRefundSources` follows the `f58`
 call into the helper, the stack allocation, the `f133` call, and the stores
 of amount, payer, and Pool sender into its scratch slots. It reaches the
 following instruction in the released helper with the caller frame intact.
-The outer destination-initialization loop still needs to connect this trace
-to the inner copy, and Pool accounting still needs a Wasm proof.
+
+`poolRepayRefundFromCall` runs that same trace into the outer scratch loop,
+which initializes three Void words and preserves the source words. It
+continues through the inner copy, argument-vector construction, and linked
+token call. The trace follows the child evaluator's actual result through
+the transfer wrapper's return to `f58` or through a VM trap. The rest of
+`f58` after the wrapper returns, the caller's accounting, and enclosing
+rollback remain outside this proof.
 
 Run the [shared verification runner](../README.md) to check the release
 hash, the linked proofs, and the replays using the pinned Soroban Lean
