@@ -174,7 +174,7 @@ private theorem steps_append {step : VM.State σ → VM.Step σ} {before middle 
     | next next => exact ih (by simpa [takeSteps, one] using first)
     | done _ _ => simp [takeSteps, one] at first
 
-private theorem step_load_i64 (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
+theorem step_load_i64 (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
     (state : VM.State σ) (memory : MemoryState) (pointer offset : BitVec 32) (word : BitVec 64)
     (stack : List Value) (rest : List Instr) (visible : state.inst.memory = some memory)
     (loaded : Memory.loadU 64 8 memory.bytes pointer offset = .ok word) :

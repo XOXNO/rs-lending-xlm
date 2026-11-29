@@ -105,6 +105,9 @@ party adding a leg, overflow, a late missing trustline, and a stale price.
   credit. A separate trace shows how the Pool action serializer reads those
   bytes and passes them to its `i128` encoder, if the intervening steps
   preserve the receipt.
+- [`ReceiptEncoding.lean`](ReceiptEncoding.lean) checks that encoder's inline
+  and object branches. From the two receipt words it produces the exact
+  signed `i128` Val, writes it to the result slot, and resumes the caller.
 
 The Controller and Pool Aeneas libraries audit axiom dependencies. The replay
 checks the SAC theorem and the projection, share-floor, and conditional

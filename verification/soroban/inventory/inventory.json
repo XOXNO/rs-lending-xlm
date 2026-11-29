@@ -193,6 +193,29 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "The checked helper call given the receipt limbs and a writable result slot. The enclosing Pool entry map and vector still need to be constructed.",
+        "claim": "The checked Controller encoder converts the receipt limbs to the exact signed value in either representation, writes the result, and resumes the caller.",
+        "exports": [
+          "controller.supply",
+          "pool.supply"
+        ],
+        "id": "supply-receipt-encoding",
+        "property": "composition",
+        "references": [
+          {
+            "path": "verification/soroban/supply/ReceiptEncoding.lean",
+            "symbols": [
+              "loaded_receipt_value",
+              "loaded_receipt_call"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "The trace starts with encoded entries. Pool artifact resolution is checked separately. Successful child execution and encoding of its mutation vector are stated premises.",
         "claim": "The checked Controller stores the encoded entries, builds the argument vector, follows the linked Pool import, checks the mutation result, and resumes the calling frame.",
         "exports": [
@@ -309,17 +332,19 @@
         "scope": "fixture_replay"
       },
       {
-        "boundary": "Four numeric steps from the unpacked bonus factor to the branch. The earlier parameter checks, error tail and storage effects require separate proof.",
-        "claim": "The checked Controller bytecode sets the rejection branch condition exactly when the bonus factor is outside the closed interval from 1 to 10,000 basis points.",
+        "boundary": "The two numeric code segments start with the unpacked inputs. The max-bonus health factor comparison, error tail and storage effects require separate proof.",
+        "claim": "The checked Controller code computes the target health factor condition for (1 WAD, 10 WAD] and the bonus factor condition for [1, 10000] basis points.",
         "exports": [
           "controller.set_spoke_liquidation_curve"
         ],
-        "id": "liquidation-curve-bonus-guard",
+        "id": "liquidation-curve-guards",
         "property": "parameter_admission",
         "references": [
           {
             "path": "verification/soroban/config/CurveBonus.lean",
             "symbols": [
+              "curve_target_condition",
+              "loaded_curve_target_guard",
               "curve_bonus_guard_condition",
               "loaded_curve_bonus_guard"
             ]
@@ -344,6 +369,74 @@
             "symbols": [
               "controllerBorrowCallerAuthorization",
               "controllerBorrowRejectsWrongSource"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "The checked helper starts with the getter's scratch record. The instance storage read and return to the Pool export require separate proof.",
+        "claim": "The checked Pool helper selects the present-owner branch and invokes authorization through the linked host. A direct owner invoker succeeds and a different invoker without the required grant traps.",
+        "exports": [
+          "pool.borrow"
+        ],
+        "id": "pool-borrow-owner-authorization",
+        "property": "authorization",
+        "references": [
+          {
+            "path": "verification/soroban/borrow/PoolBorrowOwner.lean",
+            "symbols": [
+              "poolOwnerSelectsPresentBranch",
+              "poolOwnerAllowsDirectInvoker",
+              "poolOwnerRejectsUngrantedInvoker"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "The request builder starts after the arguments were stored in scratch memory. Controller reachability, Pool dispatch and accounting require separate proof.",
+        "claim": "The checked Controller helper builds the linked Pool withdraw request with the recipient, normal withdrawal flag, and supplied entries.",
+        "exports": [
+          "controller.withdraw",
+          "pool.withdraw"
+        ],
+        "id": "controller-pool-withdraw-request",
+        "property": "composition",
+        "references": [
+          {
+            "path": "verification/soroban/withdraw/PoolRequest.lean",
+            "symbols": [
+              "loaded_withdraw_vector_operands",
+              "loaded_withdraw_builds_pool_request"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "The refund helpers. Calculation of the amount, operand construction, and the final Void assertion require separate proof.",
+        "claim": "The released helper skips zero refunds. For typed encoded operands, the wrapper dispatches the refund to the linked token contract and follows success or failure.",
+        "exports": [
+          "pool.repay"
+        ],
+        "id": "pool-repay-refund",
+        "property": "token_execution",
+        "references": [
+          {
+            "path": "verification/soroban/repay/PoolRepayRefund.lean",
+            "symbols": [
+              "poolRepayZeroRefundSkipsToken",
+              "poolRepayRefundDispatch"
             ]
           }
         ],
@@ -430,13 +523,17 @@
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean": "edb1e5e6a2cb071e7d0b1cb1b4fac5cb7301219f938e5afafa6126144a704a60",
       "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean": "b29457fe090ac2975b237fb8fc561244cd559a50ece2fb7b8649e3293e064c62",
       "verification/soroban/borrow/BorrowAuthorization.lean": "360b42087223239ad0664cb03e1ad78d1ea5ee8a8cbfe9fcced5677c4ce517cd",
-      "verification/soroban/config/CurveBonus.lean": "023da5429224ffaefc7abe62c08b0ee1f9f8b3b3c2c2df020504fda2fc880adf",
+      "verification/soroban/borrow/PoolBorrowOwner.lean": "dd77b0d100cf65289bd58d72edb9bea6dcc109228258aceee2a101c4cf7d8864",
+      "verification/soroban/config/CurveBonus.lean": "0c353b0f26fc56747b781df2de252fb3eee5a88a99c1b4867fec91fca851bd55",
+      "verification/soroban/repay/PoolRepayRefund.lean": "35db0ea0e95043fc5ea0554452251740f0a87fb2a7447351a6af60396de29747",
       "verification/soroban/supply/OwnerOfEntry.lean": "b18bddd577dd81cc986e70ec8f6f8dba9b71a8949464fe44b7897cf6359409bf",
       "verification/soroban/supply/OwnerStorage.lean": "e3d015d68af575d5e91d254048b7855c8aaa70391bc0c7f5ab4f500b14fcb014",
       "verification/soroban/supply/PoolSupplyDispatch.lean": "e353a3c8ecc440aaa45453f61ef61e8abc232eae1fa59bd36e0125b14e939c25",
+      "verification/soroban/supply/ReceiptEncoding.lean": "567ff5a98050192f9facbf097df3a863aa8cb05aa24ef26df3c043d4fb46336b",
       "verification/soroban/supply/SacSupply.lean": "ad17abc2ac55813b6145b5c86b6ae9e1c702033d2f6187d24d026032661c9adf",
       "verification/soroban/supply/SupplyReceiptProof.lean": "66d44db07aea17bc5ddd0a87ae5861c66d448568d9cbd37841f236197706940a",
-      "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691"
+      "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691",
+      "verification/soroban/withdraw/PoolRequest.lean": "814230f0cb99285964b44a8d8d8bf9fe97fdb5383bb84fbcf209018637fa4fcc"
     }
   },
   "release_function_signatures": {

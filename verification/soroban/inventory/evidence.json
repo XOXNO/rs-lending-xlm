@@ -128,6 +128,21 @@
     ]
   },
   {
+    "id": "supply-receipt-encoding",
+    "exports": ["controller.supply", "pool.supply"],
+    "property": "composition",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Controller encoder converts the receipt limbs to the exact signed value in either representation, writes the result, and resumes the caller.",
+    "boundary": "The checked helper call given the receipt limbs and a writable result slot. The enclosing Pool entry map and vector still need to be constructed.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/ReceiptEncoding.lean",
+        "symbols": ["loaded_receipt_value", "loaded_receipt_call"]
+      }
+    ]
+  },
+  {
     "id": "controller-pool-dispatch",
     "exports": ["controller.supply", "pool.supply"],
     "property": "composition",
@@ -203,17 +218,17 @@
     ]
   },
   {
-    "id": "liquidation-curve-bonus-guard",
+    "id": "liquidation-curve-guards",
     "exports": ["controller.set_spoke_liquidation_curve"],
     "property": "parameter_admission",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The checked Controller bytecode sets the rejection branch condition exactly when the bonus factor is outside the closed interval from 1 to 10,000 basis points.",
-    "boundary": "Four numeric steps from the unpacked bonus factor to the branch. The earlier parameter checks, error tail and storage effects require separate proof.",
+    "claim": "The checked Controller code computes the target health factor condition for (1 WAD, 10 WAD] and the bonus factor condition for [1, 10000] basis points.",
+    "boundary": "The two numeric code segments start with the unpacked inputs. The max-bonus health factor comparison, error tail and storage effects require separate proof.",
     "references": [
       {
         "path": "verification/soroban/config/CurveBonus.lean",
-        "symbols": ["curve_bonus_guard_condition", "loaded_curve_bonus_guard"]
+        "symbols": ["curve_target_condition", "loaded_curve_target_guard", "curve_bonus_guard_condition", "loaded_curve_bonus_guard"]
       }
     ]
   },
@@ -229,6 +244,51 @@
       {
         "path": "verification/soroban/borrow/BorrowAuthorization.lean",
         "symbols": ["controllerBorrowCallerAuthorization", "controllerBorrowRejectsWrongSource"]
+      }
+    ]
+  },
+  {
+    "id": "pool-borrow-owner-authorization",
+    "exports": ["pool.borrow"],
+    "property": "authorization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Pool helper selects the present-owner branch and invokes authorization through the linked host. A direct owner invoker succeeds and a different invoker without the required grant traps.",
+    "boundary": "The checked helper starts with the getter's scratch record. The instance storage read and return to the Pool export require separate proof.",
+    "references": [
+      {
+        "path": "verification/soroban/borrow/PoolBorrowOwner.lean",
+        "symbols": ["poolOwnerSelectsPresentBranch", "poolOwnerAllowsDirectInvoker", "poolOwnerRejectsUngrantedInvoker"]
+      }
+    ]
+  },
+  {
+    "id": "controller-pool-withdraw-request",
+    "exports": ["controller.withdraw", "pool.withdraw"],
+    "property": "composition",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Controller helper builds the linked Pool withdraw request with the recipient, normal withdrawal flag, and supplied entries.",
+    "boundary": "The request builder starts after the arguments were stored in scratch memory. Controller reachability, Pool dispatch and accounting require separate proof.",
+    "references": [
+      {
+        "path": "verification/soroban/withdraw/PoolRequest.lean",
+        "symbols": ["loaded_withdraw_vector_operands", "loaded_withdraw_builds_pool_request"]
+      }
+    ]
+  },
+  {
+    "id": "pool-repay-refund",
+    "exports": ["pool.repay"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released helper skips zero refunds. For typed encoded operands, the wrapper dispatches the refund to the linked token contract and follows success or failure.",
+    "boundary": "The refund helpers. Calculation of the amount, operand construction, and the final Void assertion require separate proof.",
+    "references": [
+      {
+        "path": "verification/soroban/repay/PoolRepayRefund.lean",
+        "symbols": ["poolRepayZeroRefundSkipsToken", "poolRepayRefundDispatch"]
       }
     ]
   },

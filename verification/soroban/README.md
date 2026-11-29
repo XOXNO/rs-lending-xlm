@@ -57,15 +57,16 @@ Host under the specified protocol.
 
 The [release inventory](inventory/README.md) reconciles 74 Controller and 25
 Pool function exports with the embedded Soroban specs and the tagged Rust
-signatures in both `v2.0.0` and `v2.1.0`. It records which supply properties have
+signatures in both `v2.0.0` and `v2.1.0`. It records which properties have
 proof or replay evidence and the boundary of each claim.
 
 The release replays cover [supply](supply/README.md), [withdraw](withdraw/README.md),
 [borrow](borrow/README.md), and [repay](repay/README.md). The symbolic checks
-include the Controller's linked Pool supply call through the actual frame
-dispatcher, the borrow caller authorization helper, and the liquidation
-curve bonus guard. The bonus guard checks that the decoded factor is between
-1 and 10,000 basis points. The
+cover receipt encoding and the linked Pool supply call, the Controller's
+Pool withdraw request, the borrow caller and Pool owner authorization gates,
+and the Pool refund dispatch. The liquidation curve checks cover the decoded
+target health factor interval `(1, 10]` and the bonus factor interval
+`[1, 10000]` in basis points. The
 [Aeneas proofs](../aeneas/README.md) cover specified arithmetic and accounting
 functions. The [host arithmetic bridge](../aeneas/integration/README.md)
 relates the extracted Pool's checked addition, subtraction, multiplication,
