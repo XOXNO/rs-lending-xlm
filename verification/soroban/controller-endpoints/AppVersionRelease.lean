@@ -1,4 +1,5 @@
 import AppVersionEndpoint
+import PublicExportArity
 
 namespace LendingController.AppVersionRelease
 
@@ -247,6 +248,48 @@ theorem pinned_controller_app_version_wrong_tag
     globalDecl foundGlobal mutable typed stack memory visible size descriptor literal room value deadline stored
     wire objects encoded wrongTag
 
+/-- The pinned getter rejects all nonzero prepared arities before entering Wasm. -/
+theorem pinned_controller_app_version_wrong_arity
+    (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context) (fuel maxChildDepth : Nat)
+    (ledger : GuestLedger.LedgerState) (grants : List (Auth.Tree RuntimeVal))
+    (artifact : LinkedLedger.Artifact 28) (accepted : controllerAppVersionReleaseChecked artifact = true)
+    (registryHit : registry.find? (·.hash == releaseHash) = some artifact)
+    (instanceAccess : Storage.enforce ctx.ttlContext (ContractTtl.slot (.instance ctx.contractId)) .readOnly = .ok ())
+    (codeAccess : Storage.enforce ctx.ttlContext (ContractTtl.slot (.code releaseHash)) .readOnly = .ok ())
+    (instanceDeadline codeDeadline : Option UInt32)
+    (instanceStored : ledger.contractTtl (ContractTtl.slot (.instance ctx.contractId)) =
+      some ⟨.instance (.wasm releaseHash), instanceDeadline⟩)
+    (codeStored : ledger.contractTtl (ContractTtl.slot (.code releaseHash)) = some ⟨.wasmCode, codeDeadline⟩)
+    (args : List RuntimeVal) (argv : Array SorobanLean.Wasm.Value) (objects : GuestObjects.Table)
+    (encoded : GuestLedger.encodeArgs args = .ok (argv, objects)) (nonzero : 0 < args.length) :
+    let call : GuestLedger.Request := ⟨"get_app_version", args, grants⟩
+    let trap := Trap.hostError 1 (if 32 < args.length then 2 else 9)
+    LinkedLedger.runExport registry ctx fuel maxChildDepth ledger call = .error trap ∧
+      Transaction.step (LinkedLedger.runExport registry ctx fuel maxChildDepth) ledger call = (.error trap, ledger) := by
+  intro call trap
+  simp only [controllerAppVersionReleaseChecked, Bool.and_eq_true] at accepted
+  have admitted : LinkedLedger.checkExport artifact.loaded.core "get_app_version" 0 = .ok () :=
+    ok_unit_of_some accepted.1.1.2
+  have linked : LinkedLedger.link artifact.loaded.core = .ok () := ok_unit_of_some accepted.1.1.1.2
+  obtain ⟨inst, instantiated, _⟩ := checked_initialized accepted.2
+  have argumentCount := LendingVerification.PublicExportArity.encoded_size args argv objects encoded
+  let initial : GuestLedger.State :=
+    ⟨GuestLedger.startStorageFrame ledger.store,
+      SourceAccountAuth.State.start ctx.source ⟨ctx.contractId, "get_app_version", args⟩ grants,
+      objects, ledger.contractTtl, #[], ctx.initialPrng, none, [], ledger.classic, [], none⟩
+  have preparation : GuestLedger.prepare ctx ledger.store call ledger.contractTtl ledger.classic = .ok (argv, initial) := by
+    simp [GuestLedger.prepare, call, encoded, initial, Bind.bind, Except.bind, Pure.pure, Except.pure]
+  have resolution := resolves_pinned ctx ledger registry artifact initial registryHit rfl instanceAccess codeAccess
+    instanceDeadline codeDeadline instanceStored codeStored
+  have rejected : LinkedLedger.checkExport artifact.loaded.core "get_app_version" argv.size = .error trap := by
+    rw [argumentCount]
+    exact LendingVerification.PublicExportArity.checked_zero_rejects_positive
+      artifact.loaded.core "get_app_version" args.length admitted nonzero
+  have failed := LendingVerification.PublicExportArity.public_preflight_error_result
+    registry ctx fuel maxChildDepth ledger call artifact argv initial inst "get_app_version".toUTF8 trap
+    rfl (by change "get_app_version".startsWith "__" = false; rw [String.startsWith_string_eq_false_iff]; decide) preparation resolution linked instantiated rejected
+  exact ⟨failed, Transaction.step_error _ _ _ _ failed⟩
+
 end LendingController.AppVersionRelease
 
 #audit_soroban_theorem LendingController.AppVersionRelease.pinned_controller_app_version
@@ -258,3 +301,5 @@ end LendingController.AppVersionRelease
 #audit_soroban_theorem LendingController.AppVersionRelease.checked_release_hash
 
 #audit_soroban_theorem LendingController.AppVersionRelease.pinned_controller_app_version_wrong_tag
+
+#audit_soroban_theorem LendingController.AppVersionRelease.pinned_controller_app_version_wrong_arity

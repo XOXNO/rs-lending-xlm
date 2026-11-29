@@ -933,8 +933,12 @@
           "sha256": "703e3392095ef080760bb5321f95c29b8fd9e689846a5d1664999703c936f654"
         },
         {
+          "path": "verification/soroban/shared/PublicExportArity.lean",
+          "sha256": "1cacf65af6fb93aa73b43d83167882e510f0ce9a1ac94a25e96f2dea9e43fad9"
+        },
+        {
           "path": "verification/soroban/controller-endpoints/AppVersionRelease.lean",
-          "sha256": "87b88cd1975a2cbc312523d5a002e32a1cbccfd57e725ea0e3cd3fa185ab1132"
+          "sha256": "02dc3d2a0842367629d4bf3fc8f1558a3a02f110ea9e87a1e4500772d3447d82"
         },
         {
           "path": "verification/soroban/controller-endpoints/AppVersionRegistry.lean",
@@ -1079,8 +1083,12 @@
           "sha256": "703e3392095ef080760bb5321f95c29b8fd9e689846a5d1664999703c936f654"
         },
         {
+          "path": "verification/soroban/shared/PublicExportArity.lean",
+          "sha256": "1cacf65af6fb93aa73b43d83167882e510f0ce9a1ac94a25e96f2dea9e43fad9"
+        },
+        {
           "path": "verification/soroban/controller-endpoints/AppVersionRelease.lean",
-          "sha256": "87b88cd1975a2cbc312523d5a002e32a1cbccfd57e725ea0e3cd3fa185ab1132"
+          "sha256": "02dc3d2a0842367629d4bf3fc8f1558a3a02f110ea9e87a1e4500772d3447d82"
         },
         {
           "path": "verification/soroban/controller-endpoints/AppVersionRegistry.lean",
@@ -1225,8 +1233,12 @@
           "sha256": "703e3392095ef080760bb5321f95c29b8fd9e689846a5d1664999703c936f654"
         },
         {
+          "path": "verification/soroban/shared/PublicExportArity.lean",
+          "sha256": "1cacf65af6fb93aa73b43d83167882e510f0ce9a1ac94a25e96f2dea9e43fad9"
+        },
+        {
           "path": "verification/soroban/controller-endpoints/AppVersionRelease.lean",
-          "sha256": "87b88cd1975a2cbc312523d5a002e32a1cbccfd57e725ea0e3cd3fa185ab1132"
+          "sha256": "02dc3d2a0842367629d4bf3fc8f1558a3a02f110ea9e87a1e4500772d3447d82"
         },
         {
           "path": "verification/soroban/controller-endpoints/AppVersionRegistry.lean",
@@ -1248,6 +1260,314 @@
           {
             "path": "tests/test-harness/tests/app_version_wrong_tag_linked_wasm.rs",
             "sha256": "982ab02a774a7e2b1d2333db889440e3553bbf47afca43cd55523af12dbe3318"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "common/src/types/controller.rs",
+          "sha256": "2b2790489bc9d3e8ae25a12e94767b42412f85d777d62ebbb09c701d5c1b8342"
+        },
+        {
+          "path": "tests/test-harness/Cargo.toml",
+          "sha256": "6a729d6c074037287a0ed07b61ea062d26ec7e9e839acd6cd6e446324fc126f8"
+        },
+        {
+          "path": "tests/test-harness/src/test_env.rs",
+          "sha256": "04e4f5ffbe36ec29d4027a6d79a9b0f6d80d9abf523ac18dfbbb226d66c4e87f"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm/enforcing.rs",
+          "sha256": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad"
+        }
+      ]
+    },
+    {
+      "contract": "controller",
+      "export": "get_app_version",
+      "branch": "wrong_arity",
+      "branch_sha256": "1eab93981bfa3078a336477fbc9b04dd6208f8ec6c1301eef26623e6f4f76a85",
+      "specification": {
+        "path": "verification/soroban/controller-endpoints/AppVersionAritySpec.lean",
+        "sha256": "fe1185519e4828b0bd43292e6177f96708d14215e5bf0138c9d8a3a4aaefbaf5",
+        "declaration": "LendingController.AppVersionAritySpec.wrong_arity_rejects"
+      },
+      "proof": {
+        "path": "verification/soroban/controller-endpoints/AppVersionArityProof.lean",
+        "sha256": "1044bc75b3524392a0680c4db4be9c73fb311c6f978165b7cdd22d440a8bd747",
+        "declaration": "LendingController.AppVersionArityProof.wrong_arity_rejects"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/controller-endpoints/PauseStorage.lean",
+          "sha256": "f5d42a207aa1a31231d168ebf1e4cf2a6f2b7a798358e37e99ba27433bb5a434"
+        },
+        {
+          "path": "verification/soroban/supply/ReceiptSubtraction.lean",
+          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseReader.lean",
+          "sha256": "305a4ccaff4dd2cabedaf72dbcc2148ba62648087d19fae8b52d654add78b191"
+        },
+        {
+          "path": "verification/soroban/supply/BalanceRequest.lean",
+          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
+          "sha256": "22c9758a14f83933f6bc7dadc6e6177632a0f34c2e5821529ffb77eb10899e42"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
+          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
+          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/AppVersionRead.lean",
+          "sha256": "044baab2021b0144efb90fdd1e3911be51f7d5377f5d97fd7bed31b44d5680c5"
+        },
+        {
+          "path": "verification/soroban/supply/ContractError.lean",
+          "sha256": "8e011c9a8089f2ab86be033db875542ca2ddc2067392318203e33f320ecc6b93"
+        },
+        {
+          "path": "verification/soroban/shared/AccountIdDecoder.lean",
+          "sha256": "64fab6c69b3b65d1a366081fa4f3227029c86ca1ce383221aa4b3f95795e8805"
+        },
+        {
+          "path": "verification/soroban/supply/SupplyExport.lean",
+          "sha256": "d759987b9c6d6b69ffcf24de74934b7e984bf8734f900f5ee454cb14c50a21e7"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyPause.lean",
+          "sha256": "0326a5fefe039efb9171491b5be03fd47bf14ef75d20d49d8b61ed3d0c922990"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyUnpaused.lean",
+          "sha256": "b4f274c0a8f8c1290d75d05ef96f786d6bc66ca07d733ee06c9197fd9bc7bd95"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyAuthorization.lean",
+          "sha256": "5f9972dd10500ca1fb0aafd393dda89ec282a7d7c3a06f722aa2a431872a6f20"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyFlashSymbol.lean",
+          "sha256": "56e9c5758f788b55e568b4f9edab40f6528944d1dfa60e51565525274c7bff02"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyFlashVector.lean",
+          "sha256": "7f4f1608db14fe01e4a01a14b3d2560c17c3c909150e77d4cd66eb606a791ebc"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyFlashRecord.lean",
+          "sha256": "a76ef3fdfc4188cc1b7ce6b0608d930941c28e3dac84b7d84366cccfbec10a41"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/AppVersionKey.lean",
+          "sha256": "983a9c98234d8b8f04c3b922d45ff019c4ce8e407f71f63dd2fbc2f38fc0a95b"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/AppVersionEndpoint.lean",
+          "sha256": "703e3392095ef080760bb5321f95c29b8fd9e689846a5d1664999703c936f654"
+        },
+        {
+          "path": "verification/soroban/shared/PublicExportArity.lean",
+          "sha256": "1cacf65af6fb93aa73b43d83167882e510f0ce9a1ac94a25e96f2dea9e43fad9"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/AppVersionRelease.lean",
+          "sha256": "02dc3d2a0842367629d4bf3fc8f1558a3a02f110ea9e87a1e4500772d3447d82"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/AppVersionRegistry.lean",
+          "sha256": "734ec5a5a03e8527596be11a93c0c23b30fcfecf59844cdd74ff30e45687069b"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/AppVersionReleaseSpec.lean",
+          "sha256": "79d3923b243644ec1e676f27d91e1a12b36ce2d75acf721a54c9c9c2295cb70f"
+        }
+      ],
+      "artifact_check": {
+        "path": "verification/soroban/controller-endpoints/AppVersionReleaseProbe.lean",
+        "sha256": "3a10166835fe05da8b38a5200c428074cec24f11d84765aa0a400cbcf41a4396"
+      },
+      "native_replay": {
+        "path": "verification/soroban/controller-endpoints/run-app-version-arity-native.sh",
+        "sha256": "ec8f5ba8a09a279d3b292b42c29fd7ac268f0ac3d9cb5be506d8024db5a652fe",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/app_version_arity_linked_wasm.rs",
+            "sha256": "6d9c22b275cb37daa129c039013d4c7e596e9f397a2191e3658c285204836b58"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "common/src/types/controller.rs",
+          "sha256": "2b2790489bc9d3e8ae25a12e94767b42412f85d777d62ebbb09c701d5c1b8342"
+        },
+        {
+          "path": "tests/test-harness/Cargo.toml",
+          "sha256": "6a729d6c074037287a0ed07b61ea062d26ec7e9e839acd6cd6e446324fc126f8"
+        },
+        {
+          "path": "tests/test-harness/src/test_env.rs",
+          "sha256": "04e4f5ffbe36ec29d4027a6d79a9b0f6d80d9abf523ac18dfbbb226d66c4e87f"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm/enforcing.rs",
+          "sha256": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad"
+        }
+      ]
+    },
+    {
+      "contract": "controller",
+      "export": "get_app_version",
+      "branch": "too_many_arguments",
+      "branch_sha256": "8abe0bd6544270c49786d0172dba4727eb32b22d7e15d380df086855ce412528",
+      "specification": {
+        "path": "verification/soroban/controller-endpoints/AppVersionAritySpec.lean",
+        "sha256": "fe1185519e4828b0bd43292e6177f96708d14215e5bf0138c9d8a3a4aaefbaf5",
+        "declaration": "LendingController.AppVersionAritySpec.too_many_arguments_rejects"
+      },
+      "proof": {
+        "path": "verification/soroban/controller-endpoints/AppVersionArityProof.lean",
+        "sha256": "1044bc75b3524392a0680c4db4be9c73fb311c6f978165b7cdd22d440a8bd747",
+        "declaration": "LendingController.AppVersionArityProof.too_many_arguments_rejects"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/controller-endpoints/PauseStorage.lean",
+          "sha256": "f5d42a207aa1a31231d168ebf1e4cf2a6f2b7a798358e37e99ba27433bb5a434"
+        },
+        {
+          "path": "verification/soroban/supply/ReceiptSubtraction.lean",
+          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseReader.lean",
+          "sha256": "305a4ccaff4dd2cabedaf72dbcc2148ba62648087d19fae8b52d654add78b191"
+        },
+        {
+          "path": "verification/soroban/supply/BalanceRequest.lean",
+          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
+          "sha256": "22c9758a14f83933f6bc7dadc6e6177632a0f34c2e5821529ffb77eb10899e42"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
+          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
+          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/AppVersionRead.lean",
+          "sha256": "044baab2021b0144efb90fdd1e3911be51f7d5377f5d97fd7bed31b44d5680c5"
+        },
+        {
+          "path": "verification/soroban/supply/ContractError.lean",
+          "sha256": "8e011c9a8089f2ab86be033db875542ca2ddc2067392318203e33f320ecc6b93"
+        },
+        {
+          "path": "verification/soroban/shared/AccountIdDecoder.lean",
+          "sha256": "64fab6c69b3b65d1a366081fa4f3227029c86ca1ce383221aa4b3f95795e8805"
+        },
+        {
+          "path": "verification/soroban/supply/SupplyExport.lean",
+          "sha256": "d759987b9c6d6b69ffcf24de74934b7e984bf8734f900f5ee454cb14c50a21e7"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyPause.lean",
+          "sha256": "0326a5fefe039efb9171491b5be03fd47bf14ef75d20d49d8b61ed3d0c922990"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyUnpaused.lean",
+          "sha256": "b4f274c0a8f8c1290d75d05ef96f786d6bc66ca07d733ee06c9197fd9bc7bd95"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyAuthorization.lean",
+          "sha256": "5f9972dd10500ca1fb0aafd393dda89ec282a7d7c3a06f722aa2a431872a6f20"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyFlashSymbol.lean",
+          "sha256": "56e9c5758f788b55e568b4f9edab40f6528944d1dfa60e51565525274c7bff02"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyFlashVector.lean",
+          "sha256": "7f4f1608db14fe01e4a01a14b3d2560c17c3c909150e77d4cd66eb606a791ebc"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyFlashRecord.lean",
+          "sha256": "a76ef3fdfc4188cc1b7ce6b0608d930941c28e3dac84b7d84366cccfbec10a41"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/AppVersionKey.lean",
+          "sha256": "983a9c98234d8b8f04c3b922d45ff019c4ce8e407f71f63dd2fbc2f38fc0a95b"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/AppVersionEndpoint.lean",
+          "sha256": "703e3392095ef080760bb5321f95c29b8fd9e689846a5d1664999703c936f654"
+        },
+        {
+          "path": "verification/soroban/shared/PublicExportArity.lean",
+          "sha256": "1cacf65af6fb93aa73b43d83167882e510f0ce9a1ac94a25e96f2dea9e43fad9"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/AppVersionRelease.lean",
+          "sha256": "02dc3d2a0842367629d4bf3fc8f1558a3a02f110ea9e87a1e4500772d3447d82"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/AppVersionRegistry.lean",
+          "sha256": "734ec5a5a03e8527596be11a93c0c23b30fcfecf59844cdd74ff30e45687069b"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/AppVersionReleaseSpec.lean",
+          "sha256": "79d3923b243644ec1e676f27d91e1a12b36ce2d75acf721a54c9c9c2295cb70f"
+        }
+      ],
+      "artifact_check": {
+        "path": "verification/soroban/controller-endpoints/AppVersionReleaseProbe.lean",
+        "sha256": "3a10166835fe05da8b38a5200c428074cec24f11d84765aa0a400cbcf41a4396"
+      },
+      "native_replay": {
+        "path": "verification/soroban/controller-endpoints/run-app-version-arity-native.sh",
+        "sha256": "ec8f5ba8a09a279d3b292b42c29fd7ac268f0ac3d9cb5be506d8024db5a652fe",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/app_version_arity_linked_wasm.rs",
+            "sha256": "6d9c22b275cb37daa129c039013d4c7e596e9f397a2191e3658c285204836b58"
           }
         ]
       },

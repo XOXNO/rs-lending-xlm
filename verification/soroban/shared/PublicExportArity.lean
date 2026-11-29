@@ -5,6 +5,41 @@ namespace LendingVerification.PublicExportArity
 
 open SorobanLean.Host SorobanLean.Wasm
 
+/-- Encoding preserves argument count whenever all values encode successfully. -/
+theorem encoded_size (args : List RuntimeVal) (argv : Array Value) (objects : GuestObjects.Table)
+    (encoded : GuestLedger.encodeArgs args = .ok (argv, objects)) : argv.size = args.length := by
+  let step (arg : RuntimeVal) (state : Array Value × GuestObjects.Table) :
+      Except Trap (ForInStep (Array Value × GuestObjects.Table)) := do
+    let (word, objects) ← GuestInt256.encode state.2 arg
+    return .yield (state.1.push (.i64 word), objects)
+  have count (remaining : List RuntimeVal) (state : Array Value × GuestObjects.Table)
+      (done : forIn remaining state step = .ok (argv, objects)) :
+      argv.size = state.1.size + remaining.length := by
+    induction remaining generalizing state with
+    | nil =>
+      simp only [List.forIn_nil, Pure.pure, Except.pure, Except.ok.injEq] at done
+      rw [done]
+      simp
+    | cons arg rest ih =>
+      rw [List.forIn_cons] at done
+      cases outcome : GuestInt256.encode state.2 arg with
+      | error err => simp [step, outcome, Bind.bind, Except.bind] at done
+      | ok output =>
+        obtain ⟨wire, next⟩ := output
+        simp only [step, outcome, Bind.bind, Except.bind, Pure.pure, Except.pure] at done
+        have size := ih (state.1.push (.i64 wire), next) done
+        simp only [Array.size_push] at size
+        simp only [List.length_cons]
+        omega
+  change (forIn args (#[], #[]) step >>= fun state => pure (state.1, state.2)) = .ok (argv, objects) at encoded
+  cases result : forIn args (#[], #[]) step with
+  | error err => simp [result, Bind.bind, Except.bind] at encoded
+  | ok output =>
+    obtain ⟨encodedArgv, encodedObjects⟩ := output
+    simp only [result, Bind.bind, Except.bind, Pure.pure, Except.pure, Except.ok.injEq] at encoded
+    cases encoded
+    simpa using count args (#[], #[]) result
+
 /-- The pinned Host checks the global argument limit before the function
     signature or any guest code. -/
 theorem too_many_arguments (wasm : Module) (name : String) (arity : Nat) (entry : Export)
@@ -45,10 +80,9 @@ theorem checked_zero_rejects_positive (wasm : Module) (name : String) (arity : N
             (Nat.le_of_not_gt tooMany) typed mismatch
     · simp [LinkedLedger.checkExport, found, function, Bind.bind, Except.bind, Pure.pure, Except.pure] at zero
 
-/-- A rejected preflight in an already resolved ordinary Wasm invocation
-    commits no invocation or ledger effects. Preparatory errors retain their
-    precedence because the theorem requires successful preparation and resolution. -/
-theorem public_preflight_error_rolls_back
+/-- The public runner returns the exact preflight error after successful
+    request preparation and executable resolution. -/
+theorem public_preflight_error_result
     (registry : LinkedLedger.Registry protocol) (ctx : GuestLedger.Context) (fuel depth : Nat)
     (ledger : GuestLedger.LedgerState) (request : GuestLedger.Request)
     (artifact : LinkedLedger.Artifact protocol) (argv : Array Value) (initial : GuestLedger.State)
@@ -60,14 +94,12 @@ theorem public_preflight_error_rolls_back
     (linked : LinkedLedger.link artifact.loaded.core = .ok ())
     (instantiated : VM.instantiate artifact.loaded.core = .ok vm)
     (failed : LinkedLedger.checkExport artifact.loaded.core request.functionName argv.size = .error trap) :
-    Transaction.step (LinkedLedger.runExport registry ctx fuel depth) ledger request =
-      (.error trap, ledger) := by
+    LinkedLedger.runExport registry ctx fuel depth ledger request = .error trap := by
   have ordinary : request.functionName ≠ "__constructor" := by
     intro name
     rw [name] at publicName
     rw [String.startsWith_string_eq_false_iff] at publicName
     exact publicName (by decide)
-  apply Transaction.step_error
   simp only [LinkedLedger.runExport, validName, publicName, prepared, Bool.false_eq_true, ↓reduceIte, Bind.bind, Except.bind]
   let ready : Except Trap (LinkedLedger.Executable (Module × VM.Instance × UInt32)) := do
     match ← LinkedLedger.resolve registry ctx initial with
@@ -108,9 +140,29 @@ theorem public_preflight_error_rolls_back
       rw [frameError] at observed
       cases observed <;> rfl
 
+/-- Failed public preflights commit no invocation or ledger effects. -/
+theorem public_preflight_error_rolls_back
+    (registry : LinkedLedger.Registry protocol) (ctx : GuestLedger.Context) (fuel depth : Nat)
+    (ledger : GuestLedger.LedgerState) (request : GuestLedger.Request)
+    (artifact : LinkedLedger.Artifact protocol) (argv : Array Value) (initial : GuestLedger.State)
+    (vm : VM.Instance) (symbol : ByteArray) (trap : Trap)
+    (validName : SymbolCodec.validateObject request.functionName.toUTF8 = .ok symbol)
+    (publicName : request.functionName.startsWith "__" = false)
+    (prepared : GuestLedger.prepare ctx ledger.store request ledger.contractTtl ledger.classic = .ok (argv, initial))
+    (resolved : LinkedLedger.resolve registry ctx initial = .ok (.wasm artifact))
+    (linked : LinkedLedger.link artifact.loaded.core = .ok ())
+    (instantiated : VM.instantiate artifact.loaded.core = .ok vm)
+    (failed : LinkedLedger.checkExport artifact.loaded.core request.functionName argv.size = .error trap) :
+    Transaction.step (LinkedLedger.runExport registry ctx fuel depth) ledger request =
+      (.error trap, ledger) :=
+  Transaction.step_error _ _ _ _ (public_preflight_error_result registry ctx fuel depth ledger request
+    artifact argv initial vm symbol trap validName publicName prepared resolved linked instantiated failed)
+
 end LendingVerification.PublicExportArity
 
+#audit_soroban_theorem LendingVerification.PublicExportArity.encoded_size
 #audit_soroban_theorem LendingVerification.PublicExportArity.too_many_arguments
 #audit_soroban_theorem LendingVerification.PublicExportArity.wrong_arity
 #audit_soroban_theorem LendingVerification.PublicExportArity.checked_zero_rejects_positive
+#audit_soroban_theorem LendingVerification.PublicExportArity.public_preflight_error_result
 #audit_soroban_theorem LendingVerification.PublicExportArity.public_preflight_error_rolls_back

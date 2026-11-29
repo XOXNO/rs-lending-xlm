@@ -5552,6 +5552,34 @@
           }
         ],
         "description": "An AppVersion value that the Host encodes with a non-U32 tag traps after the storage read with WasmVm InvalidAction. The outer transaction rolls back without committing an event."
+      },
+      {
+        "id": "wrong_arity",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 818
+          },
+          {
+            "path": "soroban-env-common-28.0.2/src/error.rs",
+            "line": 208,
+            "crate": "soroban-env-common"
+          }
+        ],
+        "description": "An encodable argument list of one through thirty-two values fails with WasmVm UnexpectedSize before guest entry. The outer transaction leaves the ledger unchanged and commits no event."
+      },
+      {
+        "id": "too_many_arguments",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "soroban-env-host-28.0.2/src/vm.rs",
+            "line": 316,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "An encodable argument list above thirty-two values fails with WasmVm InvalidInput before the zero-arity mismatch is checked. The outer transaction leaves the ledger unchanged and commits no event."
       }
     ],
     "transfer_ownership": [

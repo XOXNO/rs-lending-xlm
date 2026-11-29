@@ -82,6 +82,7 @@ cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding
 targets=(SorobanLean LendingSupply)
 if [[ $scope == all ]]; then
     cp "$verification/controller-endpoints"/{AppVersionRead.lean,AppVersionKey.lean,AppVersionEndpoint.lean,AppVersionRelease.lean,AppVersionReadCheck.lean,AppVersionReleaseProbe.lean} "$proof_workspace/"
+    cp "$verification/shared/PublicExportArity.lean" "$proof_workspace/"
     cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,PoolWithdrawPayout.lean,ResultGuard.lean,PoolCheck.lean} "$proof_workspace/"
     cp "$verification/liquidation"/{LiquidationEntry.lean,CreditReceiver.lean} "$proof_workspace/"
     cp "$verification/strategy"/{PoolStrategy.lean,SwapGuard.lean,SwapGuardCheck.lean} "$proof_workspace/"
@@ -334,7 +335,6 @@ if [[ $scope == all ]]; then
         "$scratch/FlashPosition.lean" "${common[@]}" "$artifacts/mock_oracle.wasm" "$artifacts/flash_position_receiver.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run AppVersionReadCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run AppVersionReleaseProbe.lean "$artifacts/controller.wasm"
-    "${lakeproof[@]}" env lean -DwarningAsError=true "$verification/shared/PublicExportArity.lean"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run MarketTtl.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run PoolU64ResultCheck.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
