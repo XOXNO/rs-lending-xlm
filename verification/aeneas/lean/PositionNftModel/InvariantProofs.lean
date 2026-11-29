@@ -19,6 +19,21 @@ theorem swapRemove?_success_mem {needle : TokenId} {xs ys : List TokenId}
             have hm : needle ∈ xs := ih hrec
             simp [hm]
 
+theorem swapRemove?_exists_of_mem {needle : TokenId} {xs : List TokenId}
+    (hmem : needle ∈ xs) : ∃ ys, swapRemove? needle xs = some ys := by
+  induction xs with
+  | nil => simp at hmem
+  | cons x xs ih =>
+      by_cases hx : x = needle
+      · subst x
+        cases hrev : xs.reverse with
+        | nil => exact ⟨[], by simp [swapRemove?, hrev]⟩
+        | cons last reversedInit =>
+            exact ⟨last :: reversedInit.reverse, by simp [swapRemove?, hrev]⟩
+      · have htail : needle ∈ xs := by simpa [hx] using hmem
+        obtain ⟨ys, hys⟩ := ih htail
+        exact ⟨x :: ys, by simp [swapRemove?, hx, hys]⟩
+
 theorem swapRemove?_perm_erase {needle : TokenId} {xs ys : List TokenId}
     (h : swapRemove? needle xs = some ys) : List.Perm ys (xs.erase needle) := by
   induction xs generalizing ys with
@@ -84,6 +99,33 @@ theorem Invariant.owner_none_of_not_issued {st : State} (hinv : Invariant st)
 theorem Invariant.next_owner_none {st : State} (hinv : Invariant st) :
     st.ownerOf st.nextTokenId = none :=
   hinv.owner_none_of_not_issued hinv.nextUnissued
+
+theorem Invariant.live_owner_balance_nonzero {st : State} (hinv : Invariant st)
+    {token : TokenId} {owner : Address} (howner : st.ownerOf token = some owner) :
+    st.balanceOf owner ≠ 0 := by
+  have hmem : token ∈ st.ownerTokens owner :=
+    (hinv.ownerEnumeration token owner).mp howner
+  rw [hinv.balanceExact owner]
+  exact Nat.ne_of_gt (List.length_pos.mpr hmem)
+
+theorem Invariant.live_owner_enumeration_removes {st : State}
+    (hinv : Invariant st) {token : TokenId} {owner : Address}
+    (howner : st.ownerOf token = some owner) :
+    ∃ ownerEnumeration,
+      swapRemove? token (st.ownerTokens owner) = some ownerEnumeration := by
+  exact swapRemove?_exists_of_mem ((hinv.ownerEnumeration token owner).mp howner)
+
+theorem Invariant.live_supply_nonzero {st : State} (hinv : Invariant st)
+    {token : TokenId} (hlive : (st.ownerOf token).isSome) :
+    st.totalSupply ≠ 0 := by
+  have hmem : token ∈ st.globalTokens := (hinv.globalEnumeration token).mpr hlive
+  rw [hinv.supplyExact]
+  exact Nat.ne_of_gt (List.length_pos.mpr hmem)
+
+theorem Invariant.live_global_enumeration_removes {st : State}
+    (hinv : Invariant st) {token : TokenId} (hlive : (st.ownerOf token).isSome) :
+    ∃ globalEnumeration, swapRemove? token st.globalTokens = some globalEnumeration := by
+  exact swapRemove?_exists_of_mem ((hinv.globalEnumeration token).mpr hlive)
 
 theorem mintState_invariant {st : State} (recipient : Address)
     (hinv : Invariant st)

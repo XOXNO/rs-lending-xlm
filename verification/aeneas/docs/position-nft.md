@@ -25,9 +25,13 @@ The `Invariant` definition records the intended correspondence between owner
 records, both enumerations, balances, total supply, `u32` bounds, issued-id
 history and approvals. The initial state theorem proves the constructor state,
 and preservation theorems cover mint, burn, direct/delegated transfer,
-per-token approval and approval-for-all. The pure transition claims are scoped
-to states satisfying this canonical invariant. They do not claim exact behavior
-for malformed OpenZeppelin index-map storage. `NegativeControls.lean` exercises depleted identifiers, nonexistent
+per-token approval and approval-for-all. Each branch theorem is exact for the
+abstract transition on any model state. Correspondence from those abstract
+states to production storage is claimed only for states satisfying the
+canonical invariant, and still depends on the explicit index-map refinement
+obligation. The model therefore does not claim production behavior for malformed
+OpenZeppelin index-map storage. Unreachability lemmas distinguish canonical
+endpoint behavior from corruption diagnostics. `NegativeControls.lean` exercises depleted identifiers, nonexistent
 tokens, incorrect ownership, missing/expired authority, broken enumeration,
 balance and supply underflow, and recipient overflow.
 

@@ -228,4 +228,9 @@ def committedState (before : State) : Result → State
   | .error _ => before
   | .ok step => step.state
 
+/-- Atomic interpretation for the event-free `renew` projection. -/
+def committedRenewState (before : State) : RenewResult → State
+  | .error _ => before
+  | .ok after => after
+
 end PositionNftModel

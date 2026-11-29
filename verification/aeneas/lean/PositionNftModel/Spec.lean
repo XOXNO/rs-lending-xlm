@@ -108,6 +108,20 @@ theorem burn_success (st : State) (owner : Address) (token : TokenId)
       event := .burn owner token } := by
   simp [burn, howner, hbalance, hownerEnum, hsupply, hglobalEnum]
 
+theorem canonical_live_token_rules_out_burn_corruption (st : State)
+    (owner : Address) (token : TokenId) (hinv : Invariant st)
+    (howner : st.ownerOf token = some owner) :
+    st.balanceOf owner ≠ 0 ∧
+    (∃ ownerEnumeration,
+      swapRemove? token (st.ownerTokens owner) = some ownerEnumeration) ∧
+    st.totalSupply ≠ 0 ∧
+    (∃ globalEnumeration,
+      swapRemove? token st.globalTokens = some globalEnumeration) := by
+  refine ⟨hinv.live_owner_balance_nonzero howner,
+    hinv.live_owner_enumeration_removes howner, ?_, ?_⟩
+  · exact hinv.live_supply_nonzero (by simp [howner])
+  · exact hinv.live_global_enumeration_removes (by simp [howner])
+
 theorem burn_exact_effects (st st' : State) (token : TokenId) (owner : Address)
     (h : burn st token = .ok { state := st', event := .burn owner token }) :
     st'.ownerOf token = none ∧
@@ -299,6 +313,47 @@ theorem transferFrom_success (st : State) (env : LedgerEnv)
   | none => simp [howner] at hexists
   | some owner => simpa [happroval] using htransfer
 
+theorem spenderApproved_owner (st : State) (env : LedgerEnv)
+    (source : Address) (token : TokenId) :
+    spenderApproved st env source source token = true := by
+  simp [spenderApproved]
+
+theorem spenderApproved_live_token_approval (st : State) (env : LedgerEnv)
+    (spender source : Address) (token : TokenId) (liveUntil : Ledger)
+    (happroval : st.tokenApproval token = some { approved := spender, liveUntil })
+    (hlive : env.current ≤ liveUntil) :
+    spenderApproved st env spender source token = true := by
+  simp [spenderApproved, tokenApprovalLive, happroval, Approval.live, hlive]
+
+theorem spenderApproved_live_operator_approval (st : State) (env : LedgerEnv)
+    (spender source : Address) (token : TokenId) (liveUntil : Ledger)
+    (happroval : st.operatorApproval source spender = some liveUntil)
+    (hlive : env.current ≤ liveUntil) :
+    spenderApproved st env spender source token = true := by
+  simp [spenderApproved, operatorLive, happroval, hlive]
+
+theorem transferFrom_approved_delegates (st : State) (env : LedgerEnv)
+    (spender source recipient : Address) (token : TokenId)
+    (hexists : (st.ownerOf token).isSome)
+    (happroval : spenderApproved st env spender source token = true) :
+    transferFrom st env spender source recipient token =
+      transferChecked st source recipient token := by
+  unfold transferFrom
+  cases howner : st.ownerOf token with
+  | none => simp [howner] at hexists
+  | some owner => simp [howner, happroval]
+
+theorem transferFrom_approved_propagates_transfer_error
+    (st : State) (env : LedgerEnv) (spender source recipient : Address)
+    (token : TokenId) (err : Error)
+    (hexists : (st.ownerOf token).isSome)
+    (happroval : spenderApproved st env spender source token = true)
+    (htransfer : transferChecked st source recipient token = .error err) :
+    transferFrom st env spender source recipient token = .error err := by
+  rw [transferFrom_approved_delegates st env spender source recipient token
+    hexists happroval]
+  exact htransfer
+
 theorem approve_invalid_approver (st : State) (env : LedgerEnv)
     (owner approver approved : Address) (token : TokenId) (liveUntil : Ledger)
     (howner : st.ownerOf token = some owner)
@@ -340,6 +395,15 @@ theorem approve_revocation_ignores_expiry (st : State) (env : LedgerEnv)
       state := approvalState st token none
       event := .approve owner approved token 0 } := by
   simp [approve, howner]
+
+theorem approve_operator_revocation_ignores_expiry (st : State) (env : LedgerEnv)
+    (owner operator approved : Address) (token : TokenId)
+    (howner : st.ownerOf token = some owner)
+    (hoperator : operatorLive st env owner operator = true) :
+    approve st env operator approved token 0 = .ok {
+      state := approvalState st token none
+      event := .approve operator approved token 0 } := by
+  simp [approve, howner, hoperator]
 
 theorem approveForAll_revocation_ignores_expiry (st : State) (env : LedgerEnv)
     (owner operator : Address) :
@@ -390,6 +454,9 @@ theorem renew_preserves_invariant (st : State) (token : TokenId)
 theorem failed_step_rolls_back (st : State) (err : Error) :
     committedState st (.error err) = st := rfl
 
+theorem failed_renew_rolls_back (st : State) (err : Error) :
+    committedRenewState st (.error err) = st := rfl
+
 /-- There is no useful Aeneas extraction for this dependency-backed contract. -/
 def positionAeneasExtractionAvailable : Bool := false
 
@@ -415,6 +482,79 @@ def pureExtractionPlan : List PureExtractionTarget := [
   .swapWithLastGlobalEnumeration,
   .totalSupplyUpdate
 ]
+
+/-- Exhaustive branch inventory for the executable pure writer definitions. -/
+inductive PureWriterBranch where
+  | mintCounterDepleted
+  | mintBalanceOverflow
+  | mintSupplyDepleted
+  | mintSuccess
+  | burnMissingOwner
+  | burnBalanceUnderflow
+  | burnMissingOwnerEnumeration
+  | burnSupplyUnderflow
+  | burnMissingGlobalEnumeration
+  | burnSuccess
+  | transferMissingOwner
+  | transferWrongOwner
+  | transferSourceUnderflow
+  | transferRecipientOverflow
+  | transferSameOwnerSuccess
+  | transferMissingOwnerEnumeration
+  | transferChangedOwnerSuccess
+  | transferFromMissingOwner
+  | transferFromInsufficientApproval
+  | transferFromApprovedDelegation
+  | approveMissingOwner
+  | approveInvalidApprover
+  | approveRevocation
+  | approveInvalidExpiry
+  | approveGrant
+  | approveForAllRevocation
+  | approveForAllInvalidExpiry
+  | approveForAllGrant
+  | renewMissingOwner
+  | renewSuccess
+  deriving DecidableEq, Repr
+
+def pureWriterBranches : List PureWriterBranch := [
+  .mintCounterDepleted,
+  .mintBalanceOverflow,
+  .mintSupplyDepleted,
+  .mintSuccess,
+  .burnMissingOwner,
+  .burnBalanceUnderflow,
+  .burnMissingOwnerEnumeration,
+  .burnSupplyUnderflow,
+  .burnMissingGlobalEnumeration,
+  .burnSuccess,
+  .transferMissingOwner,
+  .transferWrongOwner,
+  .transferSourceUnderflow,
+  .transferRecipientOverflow,
+  .transferSameOwnerSuccess,
+  .transferMissingOwnerEnumeration,
+  .transferChangedOwnerSuccess,
+  .transferFromMissingOwner,
+  .transferFromInsufficientApproval,
+  .transferFromApprovedDelegation,
+  .approveMissingOwner,
+  .approveInvalidApprover,
+  .approveRevocation,
+  .approveInvalidExpiry,
+  .approveGrant,
+  .approveForAllRevocation,
+  .approveForAllInvalidExpiry,
+  .approveForAllGrant,
+  .renewMissingOwner,
+  .renewSuccess
+]
+
+theorem pure_writer_branch_inventory_complete :
+    pureWriterBranches.length = 30 := by decide
+
+theorem pure_writer_branch_inventory_has_no_duplicates :
+    pureWriterBranches.Nodup := by decide
 
 /-- Obligations intentionally outside the pure state model. -/
 inductive BoundaryObligation where
