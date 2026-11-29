@@ -1423,6 +1423,38 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "The proofs start from reached Supply loop continuations with admitted limbs and sufficient resources. Share rounding, operand provenance, the intervening ceiling check, persistent writes, Controller prefunding and outer commit remain open.",
+        "claim": "The pinned Pool trace applies the same checked signed I128 delta to the position and market supply share words. A separate trace credits the exact nonnegative receipt to the cash words after the entry-ceiling check. The traces frame the rest of guest memory and the Host, and the signed share-add helper reaches the exact overflow error.",
+        "exports": [
+          "pool.supply"
+        ],
+        "id": "pool-supply-checked-share-and-cash-writes",
+        "property": "signed_i128_share_and_cash_writes_in_loaded_supply_loop",
+        "references": [
+          {
+            "path": "verification/soroban/pool-endpoints/PoolSupplyShares.lean",
+            "symbols": [
+              "loaded_supply_writes_exact_share_deltas",
+              "loaded_pool_checked_add_overflows"
+            ]
+          },
+          {
+            "path": "verification/soroban/pool-endpoints/PoolSupplyCash.lean",
+            "symbols": [
+              "loaded_supply_loop_credits_exact_cash"
+            ]
+          },
+          {
+            "path": "verification/soroban/pool-endpoints/PoolSupplyAccountingCheck.lean",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "Requires the reached post-balance frame, its saved repayment continuation, correct balance-word inputs, signed representability, and resource bounds. The balance observations, earlier transfer, map and vector return, Pool settlement, and public commit remain open.",
         "claim": "The pinned repayment trace computes the representable signed difference of the supplied balance words and returns both limbs to its saved repayment caller. It preserves them across the market fields and writes the exact inline or boxed I128 wire to the serializer result slot, with only the specified object allocation.",
         "exports": [
@@ -2822,6 +2854,9 @@
       "verification/soroban/pool-endpoints/ElapsedTime.lean": "4e67bffd3e552116b869786f53bee5c9da88295260b9a8bb98bb5b69fe4398c2",
       "verification/soroban/pool-endpoints/MarketTtl.lean": "2dbf59062bf8d59b31b5a245d134e0f730f2b7ebe076e8b5c8f9470800d1ce0e",
       "verification/soroban/pool-endpoints/MarketTtlLinked.lean": "f1f70fdb1479bbcc567585b0fdf0c00ea579c16163c1e9daac442e7ea3207514",
+      "verification/soroban/pool-endpoints/PoolSupplyAccountingCheck.lean": "4af071e0a622398db8d04c27084ff0b186082ed6b08dc31a721580b640fff69a",
+      "verification/soroban/pool-endpoints/PoolSupplyCash.lean": "f875b3a45a47b5ee6793942e04aaa6c1854801c02070d149fb5866c19dfb6794",
+      "verification/soroban/pool-endpoints/PoolSupplyShares.lean": "98c50f5382d0a2ea38ba4cbf56f3c7e6cc0a6966d7a1b2cb1dbebfcde5f5afea",
       "verification/soroban/pool-endpoints/PoolU64Result.lean": "f6f49b85e0ae15a3ed5a1fad72cb22c97fbbb1cfda3db927c9fb440c86b237ec",
       "verification/soroban/pool-endpoints/PoolU64ResultCheck.lean": "b371b9c3abd8efdb1d2cccd894c5308da0d2871f45db2f6694c2bd943b2c0395",
       "verification/soroban/pool-endpoints/ReservesKeyVector.lean": "4c8915f2367ab4548350fdd32d124c51a388077f13ef3379cf443311b42708ed",

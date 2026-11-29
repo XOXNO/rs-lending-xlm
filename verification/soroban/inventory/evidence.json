@@ -912,6 +912,29 @@
     ]
   },
   {
+    "id": "pool-supply-checked-share-and-cash-writes",
+    "exports": ["pool.supply"],
+    "property": "signed_i128_share_and_cash_writes_in_loaded_supply_loop",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The pinned Pool trace applies the same checked signed I128 delta to the position and market supply share words. A separate trace credits the exact nonnegative receipt to the cash words after the entry-ceiling check. The traces frame the rest of guest memory and the Host, and the signed share-add helper reaches the exact overflow error.",
+    "boundary": "The proofs start from reached Supply loop continuations with admitted limbs and sufficient resources. Share rounding, operand provenance, the intervening ceiling check, persistent writes, Controller prefunding and outer commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/PoolSupplyShares.lean",
+        "symbols": ["loaded_supply_writes_exact_share_deltas", "loaded_pool_checked_add_overflows"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolSupplyCash.lean",
+        "symbols": ["loaded_supply_loop_credits_exact_cash"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolSupplyAccountingCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
     "id": "repay-exact-measured-receipt-serialization",
     "exports": ["controller.repay"],
     "property": "checked_signed_balance_difference_and_receipt_serialization",
