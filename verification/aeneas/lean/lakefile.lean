@@ -24,6 +24,7 @@ lean_lib «SupplyRefinement» where
 lean_lib «PoolAeneas» {}
 lean_lib «ControllerAeneas» {}
 lean_lib «OracleAeneas» {}
+lean_lib «PositionNftModel» {}
 
 -- Rounding specifications (`IsFloor`, `IsCeil`, `IsHalfUp`) shared by the
 -- rates, pool and controller libraries: they import only Mathlib.
