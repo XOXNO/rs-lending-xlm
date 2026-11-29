@@ -201,6 +201,90 @@ theorem loaded_app_version_linked_endpoint
     rw [vmRun, run_before_trace_end execution short] at failure
     exact ⟨failure, Transaction.step_error _ _ _ _ failure⟩
 
+/-- A persisted row that marshals to a non-U32 wire reaches the first guest trap
+    after the two successful reads. The public transaction rolls back. -/
+theorem loaded_app_version_linked_wrong_tag
+    (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context) (fuel maxChildDepth : Nat)
+    (ledger : GuestLedger.LedgerState) (request : GuestLedger.Request) (artifact : LinkedLedger.Artifact 28)
+    (initial : GuestLedger.State) (instanceState : VM.Instance) (symbol : ByteArray)
+    (getterChecked : AppVersionRead.controllerAppVersionReadChecked artifact.loaded.core = true)
+    (keyChecked : AppVersionKey.controllerAppVersionKeyChecked artifact.loaded.core = true)
+    (copyChecked : PauseKeyBuilder.controllerPauseKeyBuilderChecked artifact.loaded.core = true)
+    (symbolChecked : SupplyFlashSymbol.controllerFlashSymbolChecked artifact.loaded.core = true)
+    (vectorChecked : SupplyFlashRecord.controllerFlashRecordChecked artifact.loaded.core = true)
+    (balance : BalanceRequest.controllerBalanceRequestsChecked artifact.loaded.core = true)
+    (imported : BalanceRequest.controllerBalanceVectorImportChecked artifact.loaded.core = true)
+    (memoryVisible : artifact.loaded.core.exports.any (fun entry => entry.name == "memory" &&
+      entry.kind == .memory && entry.index == 0) = true)
+    (name : request.functionName = "get_app_version")
+    (validName : SymbolCodec.validateObject request.functionName.toUTF8 = .ok symbol)
+    (prepared : GuestLedger.prepare ctx ledger.store request ledger.contractTtl ledger.classic = .ok (#[], initial))
+    (resolved : LinkedLedger.resolve registry ctx initial = .ok (.wasm artifact))
+    (linked : LinkedLedger.link artifact.loaded.core = .ok ())
+    (instantiated : VM.instantiate artifact.loaded.core = .ok instanceState)
+    (checked : LinkedLedger.checkExport artifact.loaded.core request.functionName 0 = .ok ())
+    (globalDecl : Global) (foundGlobal : artifact.loaded.core.globals[0]? = some globalDecl)
+    (mutable : globalDecl.mutable = true) (typed : globalDecl.init.type = .i32)
+    (stack : instanceState.globals[0]? = some (.i32 16384))
+    (memory : MemoryState) (visible : instanceState.memory = some memory) (memorySize : memory.bytes.size = 65536)
+    (descriptor : Memory.loadU 32 4 memory.bytes 16776 0 = .ok 6)
+    (literal : SymbolCodec.newFromLinearMemory instanceState.memory 18029 10 = .ok "AppVersion".toUTF8)
+    (room : initial.objects.size + 1 < 2^31)
+    (value : RuntimeVal) (deadline : Option UInt32)
+    (stored : ledger.store (ctx.storage.slot .instance AppVersionRead.key) = some ⟨value, deadline⟩)
+    (valueWire : BitVec 64) (returnedObjects : GuestObjects.Table)
+    (encoded : GuestInt256.encode (AppVersionKey.appVersionKeyObjects initial.objects) value =
+      .ok (valueWire, returnedObjects)) (wrongTag : valueWire &&& 255 ≠ 4) :
+    ∃ count,
+      (count ≤ fuel → LinkedLedger.runExport registry ctx fuel maxChildDepth ledger request = .error (.hostError 1 6) ∧
+        Transaction.step (LinkedLedger.runExport registry ctx fuel maxChildDepth) ledger request =
+          (.error (.hostError 1 6), ledger)) ∧
+      (fuel < count → LinkedLedger.runExport registry ctx fuel maxChildDepth ledger request = .error .outOfFuel ∧
+        Transaction.step (LinkedLedger.runExport registry ctx fuel maxChildDepth) ledger request =
+          (.error .outOfFuel, ledger)) := by
+  obtain ⟨initialStore, _, _, _⟩ := prepared_app_version_fields ctx ledger request initial prepared
+  have instanceValue : initial.store (ctx.storage.slot .instance AppVersionRead.key) =
+      some ⟨⟨value, none⟩, deadline⟩ := by
+    rw [initialStore, GuestLedger.startStorageFrame, stored]
+    rfl
+  obtain ⟨count, final, execution, _⟩ := AppVersionKey.loaded_app_version_complete_wrong_tag_trace artifact.loaded
+    getterChecked keyChecked copyChecked symbolChecked vectorChecked balance imported memoryVisible ctx
+    (LinkedLedger.runChild registry ctx fuel maxChildDepth) {} instanceState initial globalDecl foundGlobal mutable
+    typed stack memory visible memorySize descriptor literal (by decide) room ⟨value, none⟩ deadline instanceValue
+    valueWire returnedObjects encoded wrongTag
+  obtain ⟨entry, signature, fn, foundExport, foundType, noArgs, defined, foundFunction, capacity, atEntry⟩ :=
+    AppVersionRead.checked_app_version_export_entry getterChecked
+  have publicName : request.functionName.startsWith "__" = false := by
+    rw [name, String.startsWith_string_eq_false_iff]
+    decide
+  have foundRequest : (artifact.loaded.core.exports.find? fun item =>
+      item.name = request.functionName && item.kind = .func) = some entry := by
+    rw [name]
+    exact foundExport
+  have typedArgs : (#[] : Array SorobanLean.Wasm.Value).map SorobanLean.Wasm.Value.type = signature.params := by
+    rw [noArgs]
+    simp
+  have vmRun := VM.runExportOnInstance_defined artifact.loaded.core
+    (LinkedLedger.contractFrameHost 28 artifact.loaded.core ctx (LinkedLedger.runChild registry ctx fuel maxChildDepth))
+    initial request.functionName #[] fuel {} entry signature fn instanceState foundRequest foundType typedArgs defined
+    foundFunction (capacity {} (by decide))
+  dsimp only at vmRun
+  have atStart := atEntry instanceState initial
+  dsimp only at atStart
+  rw [atStart] at vmRun
+  have failure := LinkedLedger.runExport_resolvedWasm registry ctx fuel maxChildDepth ledger request artifact #[]
+    initial instanceState symbol validName publicName prepared resolved linked instantiated checked
+  dsimp only at failure
+  rw [vmRun] at failure
+  refine ⟨count, ?_, ?_⟩
+  · intro enough
+    have trapped := execution.run_eq enough
+    rw [trapped] at failure
+    exact ⟨failure, Transaction.step_error _ _ _ _ failure⟩
+  · intro short
+    rw [run_before_trace_end execution short] at failure
+    exact ⟨failure, Transaction.step_error _ _ _ _ failure⟩
+
 end LendingController.AppVersionEndpoint
 
 #audit_soroban_theorem LendingController.AppVersionEndpoint.finish_app_version_u32
@@ -208,3 +292,5 @@ end LendingController.AppVersionEndpoint
 #audit_soroban_theorem LendingController.AppVersionEndpoint.loaded_app_version_linked_success
 
 #audit_soroban_theorem LendingController.AppVersionEndpoint.loaded_app_version_linked_endpoint
+
+#audit_soroban_theorem LendingController.AppVersionEndpoint.loaded_app_version_linked_wrong_tag

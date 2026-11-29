@@ -652,6 +652,65 @@ theorem loaded_app_version_complete_getter_trace {bytes : ByteArray}
   obtain ⟨count, trace⟩ := (starts.trans builds).thenTerminates returns
   exact ⟨count, final, trace, finalHost⟩
 
+/-- The actual getter allocates a symbol and a singleton vector before instance storage. -/
+def appVersionKeyObjects (objects : GuestObjects.Table) : GuestObjects.Table :=
+  (objects.push (.symbol appLabel)).push
+    (.vector [⟨.symbol appLabel, some (GuestObjects.reference objects.size 74)⟩])
+
+/-- The checked public getter's actual key and ABI tag check through the first Wasm trap. -/
+theorem loaded_app_version_complete_wrong_tag_trace {bytes : ByteArray}
+    (artifact : Contract.Loaded bytes 28)
+    (getterChecked : AppVersionRead.controllerAppVersionReadChecked artifact.core = true)
+    (keyChecked : controllerAppVersionKeyChecked artifact.core = true)
+    (copyChecked : PauseKeyBuilder.controllerPauseKeyBuilderChecked artifact.core = true)
+    (symbolChecked : SupplyFlashSymbol.controllerFlashSymbolChecked artifact.core = true)
+    (vectorChecked : SupplyFlashRecord.controllerFlashRecordChecked artifact.core = true)
+    (balance : BalanceRequest.controllerBalanceRequestsChecked artifact.core = true)
+    (imported : BalanceRequest.controllerBalanceVectorImportChecked artifact.core = true)
+    (memoryVisible : artifact.core.exports.any (fun entry => entry.name == "memory" &&
+      entry.kind == .memory && entry.index == 0) = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (inst : VM.Instance) (initial : GuestLedger.State)
+    (globalDecl : Global) (foundGlobal : artifact.core.globals[0]? = some globalDecl)
+    (mutable : globalDecl.mutable = true) (typed : globalDecl.init.type = .i32)
+    (stack : inst.globals[0]? = some (.i32 16384))
+    (memory : MemoryState) (visible : inst.memory = some memory) (memorySize : memory.bytes.size = 65536)
+    (descriptor : Memory.loadU 32 4 memory.bytes 16776 0 = .ok 6)
+    (literal : SymbolCodec.newFromLinearMemory inst.memory 18029 10 = .ok appLabel)
+    (capacity : 7 ≤ limits.locals) (room : initial.objects.size + 1 < 2^31)
+    (entry : GuestObjects.VectorEntry) (deadline : Option UInt32)
+    (stored : initial.store (ctx.storage.slot .instance AppVersionRead.key) = some ⟨entry, deadline⟩)
+    (valueWire : BitVec 64) (resultObjects : GuestObjects.Table)
+    (encoded : GuestLedger.returnStoredValue (appVersionKeyObjects initial.objects) .instance entry =
+      .ok (valueWire, resultObjects)) (wrongTag : valueWire &&& 255 ≠ 4) :
+    let callback := LinkedLedger.contractFrameHost 28 artifact.core ctx nested
+    let withKey := {initial with objects := appVersionKeyObjects initial.objects}
+    ∃ count final,
+      VM.Terminates (VM.step artifact.core callback limits) (AppVersionRead.getterEntry inst initial)
+        count (.error .unreachable) final ∧
+      final.host = {PauseStorage.afterRead (PauseStorage.afterRead withKey) with objects := resultObjects} := by
+  intro callback withKey
+  let scratch : BitVec 32 := 16384 - 16
+  let start := AppVersionRead.getterEntry inst initial
+  let caller := AppVersionRead.getterKeyCall start scratch
+  have starts := AppVersionRead.loaded_app_version_enters_key_builder artifact getterChecked ctx nested limits
+    inst initial 16384 globalDecl foundGlobal mutable typed stack (by omega)
+  have hasGlobal : 0 < start.inst.globals.size := (Array.getElem?_eq_some_iff.mp stack).1
+  obtain ⟨contents, _, keyDecoded, builds⟩ :=
+    loaded_app_version_f68_builds_key artifact keyChecked copyChecked symbolChecked vectorChecked balance imported
+      memoryVisible ctx nested limits start scratch globalDecl foundGlobal mutable typed hasGlobal memory visible
+      descriptor literal capacity room (by decide) (by rw [memorySize]; decide)
+      (by rw [memorySize]; decide) (by decide) (by decide)
+  let wire := GuestObjects.reference (initial.objects.push (.symbol appLabel)).size 75
+  let ready := {caller with
+    inst := {caller.inst with memory := some {memory with bytes := contents}}
+    «host» := withKey}
+  obtain ⟨_, final, returns, finalHost⟩ :=
+    AppVersionRead.loaded_app_version_reader_rejects_wrong_tag artifact getterChecked ctx nested limits ready (scratch + 8)
+      wire keyDecoded entry deadline stored valueWire resultObjects encoded wrongTag (by omega)
+  obtain ⟨count, trace⟩ := (starts.trans builds).thenTerminates returns
+  exact ⟨count, final, trace, finalHost⟩
+
 end LendingController.AppVersionKey
 
 #audit_soroban_theorem LendingController.AppVersionKey.checked_app_version_key
@@ -663,3 +722,5 @@ end LendingController.AppVersionKey
 #audit_soroban_theorem LendingController.AppVersionKey.loaded_app_version_f68_builds_key
 
 #audit_soroban_theorem LendingController.AppVersionKey.loaded_app_version_complete_getter_trace
+
+#audit_soroban_theorem LendingController.AppVersionKey.loaded_app_version_complete_wrong_tag_trace

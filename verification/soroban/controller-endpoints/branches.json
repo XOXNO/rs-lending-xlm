@@ -5541,6 +5541,17 @@
           }
         ],
         "description": "Returns U32 one when AppVersion is absent. The getter requires no caller authorization and emits no events. The admitted direct-executable footprint is preserved."
+      },
+      {
+        "id": "version_wrong_tag",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/governance.rs",
+            "line": 66
+          }
+        ],
+        "description": "An AppVersion value that the Host encodes with a non-U32 tag traps after the storage read with WasmVm InvalidAction. The outer transaction rolls back without committing an event."
       }
     ],
     "transfer_ownership": [

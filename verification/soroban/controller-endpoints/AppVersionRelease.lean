@@ -203,6 +203,50 @@ theorem pinned_controller_app_version
   rw [ledgerProjection] at endpoint
   exact endpoint
 
+/-- The pinned public getter rejects a row whose valid wire has the wrong tag. -/
+theorem pinned_controller_app_version_wrong_tag
+    (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context) (fuel maxChildDepth : Nat)
+    (ledger : GuestLedger.LedgerState) (grants : List (Auth.Tree RuntimeVal))
+    (artifact : LinkedLedger.Artifact 28) (accepted : controllerAppVersionReleaseChecked artifact = true)
+    (registryHit : registry.find? (·.hash == releaseHash) = some artifact)
+    (instanceAccess : Storage.enforce ctx.ttlContext (ContractTtl.slot (.instance ctx.contractId)) .readOnly = .ok ())
+    (codeAccess : Storage.enforce ctx.ttlContext (ContractTtl.slot (.code releaseHash)) .readOnly = .ok ())
+    (instanceDeadline codeDeadline : Option UInt32)
+    (instanceStored : ledger.contractTtl (ContractTtl.slot (.instance ctx.contractId)) =
+      some ⟨.instance (.wasm releaseHash), instanceDeadline⟩)
+    (codeStored : ledger.contractTtl (ContractTtl.slot (.code releaseHash)) = some ⟨.wasmCode, codeDeadline⟩)
+    (value : RuntimeVal) (deadline : Option UInt32)
+    (stored : ledger.store (ctx.storage.slot .instance AppVersionRead.key) = some ⟨value, deadline⟩)
+    (wire : BitVec 64) (objects : GuestObjects.Table)
+    (marshal : GuestInt256.encode (AppVersionKey.appVersionKeyObjects #[]) value = .ok (wire, objects))
+    (wrongTag : wire &&& 255 ≠ 4) :
+    let call := request grants
+    ∃ count,
+      (count ≤ fuel → LinkedLedger.runExport registry ctx fuel maxChildDepth ledger call = .error (.hostError 1 6) ∧
+        Transaction.step (LinkedLedger.runExport registry ctx fuel maxChildDepth) ledger call =
+          (.error (.hostError 1 6), ledger)) ∧
+      (fuel < count → LinkedLedger.runExport registry ctx fuel maxChildDepth ledger call = .error .outOfFuel ∧
+        Transaction.step (LinkedLedger.runExport registry ctx fuel maxChildDepth) ledger call =
+          (.error .outOfFuel, ledger)) := by
+  intro call
+  simp only [controllerAppVersionReleaseChecked, Bool.and_eq_true] at accepted
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨_, getter⟩, key⟩, copy⟩, longSymbol⟩, vector⟩, balance⟩,
+    imported⟩, memoryExport⟩, linked⟩, exported⟩, global⟩, initialized⟩ := accepted
+  obtain ⟨globalDecl, foundGlobal, mutable, typed⟩ := checked_global global
+  obtain ⟨inst, instantiated, stack, memory, visible, size, descriptor, literal⟩ := checked_initialized initialized
+  obtain ⟨initial, preparation, empty, initialTtl, _⟩ := prepared ctx ledger grants
+  have room : initial.objects.size + 1 < 2^31 := by rw [empty]; decide
+  have resolution := resolves_pinned ctx ledger registry artifact initial registryHit initialTtl instanceAccess codeAccess
+    instanceDeadline codeDeadline instanceStored codeStored
+  have validName : SymbolCodec.validateObject call.functionName.toUTF8 = .ok "get_app_version".toUTF8 := by rfl
+  have encoded : GuestInt256.encode (AppVersionKey.appVersionKeyObjects initial.objects) value = .ok (wire, objects) := by
+    rwa [empty]
+  exact AppVersionEndpoint.loaded_app_version_linked_wrong_tag registry ctx fuel maxChildDepth
+    ledger call artifact initial inst "get_app_version".toUTF8 getter key copy longSymbol vector balance imported
+    memoryExport rfl validName preparation resolution (ok_unit_of_some linked) instantiated (ok_unit_of_some exported)
+    globalDecl foundGlobal mutable typed stack memory visible size descriptor literal room value deadline stored
+    wire objects encoded wrongTag
+
 end LendingController.AppVersionRelease
 
 #audit_soroban_theorem LendingController.AppVersionRelease.pinned_controller_app_version
@@ -212,3 +256,5 @@ end LendingController.AppVersionRelease
 #audit_soroban_theorem LendingController.AppVersionRelease.normalized_pinned_entries
 
 #audit_soroban_theorem LendingController.AppVersionRelease.checked_release_hash
+
+#audit_soroban_theorem LendingController.AppVersionRelease.pinned_controller_app_version_wrong_tag

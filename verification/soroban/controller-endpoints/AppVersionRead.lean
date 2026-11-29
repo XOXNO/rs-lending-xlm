@@ -136,6 +136,37 @@ private theorem instance_version_get (ctx : GuestLedger.Context) (state : GuestL
   rw [reply]
   rfl
 
+private theorem instance_app_version_get_encoded (ctx : GuestLedger.Context) (state : GuestLedger.State)
+    (memory : Option MemoryState) (keyWire : BitVec 64) (entry : GuestObjects.VectorEntry)
+    (deadline : Option UInt32) (wire : BitVec 64) (objects : GuestObjects.Table)
+    (decoded : GuestInt256.decode state.objects keyWire = .ok key)
+    (stored : state.store (ctx.storage.slot .instance key) = some ⟨entry, deadline⟩)
+    (encoded : GuestLedger.returnStoredValue state.objects .instance entry = .ok (wire, objects)) :
+    GuestLedger.invoke ctx PauseStorage.getImport #[.i64 keyWire, .i64 2] memory state =
+      ⟨.ok (some (.i64 wire)), memory, {PauseStorage.afterRead state with objects}⟩ := by
+  let projected := GuestExecutableStorage.projectStorage state.contractTtl state.store
+  have stable : projected (ctx.storage.slot .instance key) = state.store (ctx.storage.slot .instance key) :=
+    projected_instance_slot ctx state
+  have read : Storage.getContractData ctx.storage projected .instance key = .ok entry := by
+    rw [Storage.get_contract_data_spec, Storage.enforce_instance, Storage.valueAt, stable, stored]
+    rfl
+  let wireState : GuestStorage.WireState GuestObjects.Table GuestObjects.VectorEntry RuntimeVal Auth.ContractId :=
+    ⟨projected, state.objects, state.inadmissibleInstanceKeys⟩
+  let validation := GuestExecutableStorage.validation ctx.ttlContext state.contractTtl GuestObjects.VectorEntry.value
+  have reply : GuestStorage.invokeStorageValidated ctx.storage ctx.time GuestInt256.decode GuestVector.readEntry
+      GuestLedger.returnStoredValue GuestLedger.admissibleStorageKey validation PauseStorage.getImport
+      #[.i64 keyWire, .i64 2] memory wireState =
+      ⟨.ok (some (.i64 wire)), memory, {wireState with objects}⟩ :=
+    GuestStorage.typed_get_wire_ok ctx.storage ctx.time GuestInt256.decode GuestVector.readEntry
+      (fun table value => GuestLedger.returnStoredValue table .instance value) wireState memory .instance decoded read encoded
+  have routed : GuestLedger.route PauseStorage.getImport = some .storage := rfl
+  unfold GuestLedger.invoke
+  rw [routed]
+  dsimp only [validation, wireState, projected] at reply
+  dsimp only
+  rw [reply]
+  rfl
+
 /-- The reader immediately after its key builder returns to the checked f70 body. -/
 def versionReaderAfterKey (state : VM.State σ) (destination : BitVec 32) (wire : BitVec 64) : VM.State σ :=
   {state with frame := {
@@ -166,6 +197,77 @@ private theorem from_u32_shift (version : BitVec 32) :
   rw [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Value.fromU32_nat, Nat.shiftRight_eq_div_pow]
   omega
 
+private def versionReaderAfterPresence (state : VM.State GuestLedger.State) (destination : BitVec 32)
+    (wire : BitVec 64) (present : Bool) : VM.State GuestLedger.State :=
+  frame {versionReaderAfterKey state destination wire with «host» := PauseStorage.afterRead state.host}
+    #[.i32 destination, .i32 16776, .i64 wire, .i32 0] chooseValue [.i32 (if present then 1 else 0)]
+
+private theorem loaded_app_version_reader_after_presence {bytes : ByteArray}
+    (artifact : Contract.Loaded bytes 28) (checked : controllerAppVersionReadChecked artifact.core = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (destination : BitVec 32) (wire : BitVec 64)
+    (decoded : GuestInt256.decode state.host.objects wire = .ok key) (present : Bool)
+    (isPresent : (state.host.store (ctx.storage.slot .instance key)).isSome = present)
+    (capacity : 2 ≤ limits.locals) :
+    let callback := LinkedLedger.contractFrameHost 28 artifact.core ctx nested
+    VM.Advances (VM.step artifact.core callback limits) (versionReaderAfterKey state destination wire)
+      (versionReaderAfterPresence state destination wire present) := by
+  intro callback
+  let flag : BitVec 32 := if present then 1 else 0
+  let step := VM.step artifact.core callback limits
+  simp only [controllerAppVersionReadChecked, Bool.and_eq_true] at checked
+  have imports := checked.1.1.1.1
+  obtain ⟨memoryVisible, _, _, _, hasAvailable, hasFound, hasSignature⟩ :=
+    of_decide_eq_true imports
+  obtain ⟨function, defined, typed, found, layout, code⟩ := PauseKeyBuilder.checked_function checked.2
+  let before := versionReaderAfterKey state destination wire
+  let locals : Array W := #[.i32 destination, .i32 16776, .i64 wire, .i32 0]
+  let atPresence := frame before locals (.call 69 :: chooseValue) [.i64 2, .i64 wire]
+  have first : VM.Advances step before atPresence := steps_advance (count := 2) rfl
+  let saved := (frame before locals chooseValue).frame
+  let presenceState := {before with
+    frame := {result := some .i32, locals := #[.i64 wire, .i64 (2#64)], code := presence}
+    callers := saved :: state.callers}
+  have entersPresence : step atPresence = .next presenceState := by
+    have called := VM.call_defined_step artifact.core callback limits atPresence chooseValue
+      69 presenceType function defined found typed
+    simp [step, atPresence, presenceState, before, saved, versionReaderAfterKey,
+      ReceiptSubtraction.frame, presenceType, layout, code, SorobanLean.Wasm.Value.type, Nat.not_lt.mpr capacity] at called ⊢
+    exact called
+  let afterHas := [i64 1, .numeric (.rel .i64 .eq)]
+  let atHas := frame presenceState presenceState.frame.locals (.call 42 :: afterHas) [.i64 2, .i64 wire]
+  have args : VM.Advances step presenceState atHas := steps_advance (count := 2) rfl
+  let hasBase := {presenceState with «host» := PauseStorage.afterRead state.host}
+  let hasResult := frame hasBase presenceState.frame.locals afterHas [.i64 (Value.fromBool present)]
+  have linkedHas := LinkedLedger.contractFrameHost_ledger 28 artifact.core ctx nested PauseStorage.hasImport
+    #[.i64 wire, .i64 (2#64)] state.inst.memory state.host memoryVisible rfl rfl (.inr (by decide)) rfl
+    (by cases state.host.signedAuthorization <;> rfl)
+  have hasReply : callback PauseStorage.hasImport #[.i64 wire, .i64 (2#64)] state.inst.memory state.host =
+      ⟨.ok (some (.i64 (Value.fromBool present))), state.inst.memory, PauseStorage.afterRead state.host⟩ :=
+    linkedHas.trans (instance_version_has ctx state.host state.inst.memory wire decoded present isPresent)
+  have callsHas : step atHas = .next hasResult := by
+    have called := VM.call_import_step artifact.core callback limits atHas afterHas 42 storageType PauseStorage.hasImport
+      hasAvailable hasFound (correct_storage_type hasSignature)
+    simp [step, atHas, hasResult, hasBase, presenceState, before, versionReaderAfterKey, saved,
+      ReceiptSubtraction.frame, storageType, SorobanLean.Wasm.Value.type, hasReply] at called ⊢
+    exact called
+  let branch := versionReaderAfterPresence state destination wire present
+  let result := frame hasBase presenceState.frame.locals [] [.i32 flag]
+  have comparison : Integer.evalRel .eq (Value.fromBool present) (1#64) = flag := by
+    cases present <;> decide
+  let evaluated := frame hasBase presenceState.frame.locals []
+    [.i32 (Integer.evalRel .eq (Value.fromBool present) (1#64))]
+  have computes : VM.Advances step hasResult result := by
+    rw [show result = evaluated by simp only [evaluated, result, comparison]]
+    exact steps_advance (count := 2) rfl
+  have returnFlag : step result = .next branch := by
+    have ended := VM.end_function_step artifact.core callback limits result rfl
+    simp [step, result, branch, versionReaderAfterPresence, hasBase, presenceState, saved, before, versionReaderAfterKey,
+      ReceiptSubtraction.frame, SorobanLean.Wasm.Value.type] at ended ⊢
+    exact ended
+  have evaluates := computes.trans (.next returnFlag .refl)
+  exact first.trans (.next entersPresence (args.trans (.next callsHas evaluates)))
+
 /-- From the decoded AppVersion key continuation, the released reader uses
     the linked instance storage imports. A stored u32 becomes the exact
     payload and flag 1. A missing slot produces zero and flag 0. The trace
@@ -190,66 +292,18 @@ theorem loaded_app_version_reader_reaches_record {bytes : ByteArray}
       (versionRecord {state with «host» := finalHost} destination (value.getD 0) flag word) := by
   intro callback finalHost flag word
   let step := VM.step artifact.core callback limits
-  simp only [controllerAppVersionReadChecked, Bool.and_eq_true] at checked
-  have imports := checked.1.1.1.1
-  obtain ⟨memoryVisible, getAvailable, getFound, getSignature, hasAvailable, hasFound, hasSignature⟩ :=
-    of_decide_eq_true imports
-  obtain ⟨function, defined, typed, found, layout, code⟩ := PauseKeyBuilder.checked_function checked.2
   let before := versionReaderAfterKey state destination wire
   let locals : Array W := #[.i32 destination, .i32 16776, .i64 wire, .i32 0]
-  let atPresence := frame before locals (.call 69 :: chooseValue) [.i64 2, .i64 wire]
-  have first : VM.Advances step before atPresence := steps_advance (count := 2) rfl
-  let saved := (frame before locals chooseValue).frame
-  let presenceState := {before with
-    frame := {result := some .i32, locals := #[.i64 wire, .i64 (2#64)], code := presence}
-    callers := saved :: state.callers}
-  have entersPresence : step atPresence = .next presenceState := by
-    have called := VM.call_defined_step artifact.core callback limits atPresence chooseValue
-      69 presenceType function defined found typed
-    simp [step, atPresence, presenceState, before, saved, versionReaderAfterKey,
-      ReceiptSubtraction.frame, presenceType, layout, code, SorobanLean.Wasm.Value.type, Nat.not_lt.mpr capacity] at called ⊢
-    exact called
-  let afterHas := [i64 1, .numeric (.rel .i64 .eq)]
-  let atHas := frame presenceState presenceState.frame.locals (.call 42 :: afterHas) [.i64 2, .i64 wire]
-  have args : VM.Advances step presenceState atHas := steps_advance (count := 2) rfl
-  let present := value.isSome
   let readBase := {before with «host» := PauseStorage.afterRead state.host}
-  let hasBase := {presenceState with «host» := PauseStorage.afterRead state.host}
-  let hasResult := frame hasBase presenceState.frame.locals afterHas [.i64 (Value.fromBool present)]
-  have linkedHas := LinkedLedger.contractFrameHost_ledger 28 artifact.core ctx nested PauseStorage.hasImport
-    #[.i64 wire, .i64 (2#64)] state.inst.memory state.host memoryVisible rfl rfl (.inr (by decide)) rfl
-    (by cases state.host.signedAuthorization <;> rfl)
-  have isPresent : (state.host.store (ctx.storage.slot .instance key)).isSome = present := by
+  let branch := versionReaderAfterPresence state destination wire value.isSome
+  have isPresent : (state.host.store (ctx.storage.slot .instance key)).isSome = value.isSome := by
     rw [stored]
     cases value <;> rfl
-  have hasReply : callback PauseStorage.hasImport #[.i64 wire, .i64 (2#64)] state.inst.memory state.host =
-      ⟨.ok (some (.i64 (Value.fromBool present))), state.inst.memory, PauseStorage.afterRead state.host⟩ :=
-    linkedHas.trans (instance_version_has ctx state.host state.inst.memory wire decoded present isPresent)
-  have callsHas : step atHas = .next hasResult := by
-    have called := VM.call_import_step artifact.core callback limits atHas afterHas 42 storageType PauseStorage.hasImport
-      hasAvailable hasFound (correct_storage_type hasSignature)
-    simp [step, atHas, hasResult, hasBase, presenceState, before, versionReaderAfterKey, saved,
-      ReceiptSubtraction.frame, storageType, SorobanLean.Wasm.Value.type, hasReply] at called ⊢
-    exact called
-  let branch := frame readBase locals chooseValue [.i32 flag]
-  let result := frame hasBase presenceState.frame.locals [] [.i32 flag]
-  have comparison : Integer.evalRel .eq (Value.fromBool present) (1#64) = flag := by
-    cases value with
-    | none => change Integer.evalRel .eq (Value.fromBool false) (1#64) = 0; decide
-    | some version => change Integer.evalRel .eq (Value.fromBool true) (1#64) = 1; decide
-  let evaluated := frame hasBase presenceState.frame.locals []
-    [.i32 (Integer.evalRel .eq (Value.fromBool present) (1#64))]
-  have computes : VM.Advances step hasResult result := by
-    rw [show result = evaluated by simp only [evaluated, result, comparison]]
-    exact steps_advance (count := 2) rfl
-  have returnFlag : step result = .next branch := by
-    have ended := VM.end_function_step artifact.core callback limits result rfl
-    simp [step, result, branch, hasBase, presenceState, readBase, saved, before, versionReaderAfterKey,
-      ReceiptSubtraction.frame, SorobanLean.Wasm.Value.type] at ended ⊢
-    exact ended
-  have evaluates := computes.trans (.next returnFlag .refl)
   have beforeBranch : VM.Advances step before branch :=
-    first.trans (.next entersPresence (args.trans (.next callsHas evaluates)))
+    loaded_app_version_reader_after_presence artifact checked ctx nested limits state destination wire decoded
+      value.isSome isPresent capacity
+  simp only [controllerAppVersionReadChecked, Bool.and_eq_true] at checked
+  obtain ⟨memoryVisible, getAvailable, getFound, getSignature, _, _, _⟩ := of_decide_eq_true checked.1.1.1.1
   refine beforeBranch.trans ?_
   cases value with
   | none => exact steps_advance (count := 3) rfl
@@ -296,6 +350,81 @@ theorem loaded_app_version_reader_reaches_record {bytes : ByteArray}
         simp only [selected, from_u32_shift]]
       exact steps_advance (count := 3) rfl
     exact toGet.trans (.next callsGet (mask.trans (pass.trans ready)))
+
+/-- The actual non-U32 tag exits the reader block and traps at `unreachable`.
+    The admitted marshaling premise establishes that `get` itself succeeds, so
+    an earlier Host storage or encoding failure cannot be mistaken for this trap. -/
+theorem loaded_app_version_reader_rejects_wrong_tag {bytes : ByteArray}
+    (artifact : Contract.Loaded bytes 28) (checked : controllerAppVersionReadChecked artifact.core = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (destination : BitVec 32) (keyWire : BitVec 64)
+    (decoded : GuestInt256.decode state.host.objects keyWire = .ok key)
+    (entry : GuestObjects.VectorEntry) (deadline : Option UInt32)
+    (stored : state.host.store (ctx.storage.slot .instance key) = some ⟨entry, deadline⟩)
+    (wire : BitVec 64) (objects : GuestObjects.Table)
+    (encoded : GuestLedger.returnStoredValue state.host.objects .instance entry = .ok (wire, objects))
+    (wrongTag : wire &&& 255 ≠ 4) (capacity : 2 ≤ limits.locals) :
+    let callback := LinkedLedger.contractFrameHost 28 artifact.core ctx nested
+    ∃ count final,
+      VM.Terminates (VM.step artifact.core callback limits) (versionReaderAfterKey state destination keyWire)
+        count (.error .unreachable) final ∧
+      final.host = {PauseStorage.afterRead (PauseStorage.afterRead state.host) with objects} := by
+  intro callback
+  let step := VM.step artifact.core callback limits
+  let before := versionReaderAfterKey state destination keyWire
+  let locals : Array W := #[.i32 destination, .i32 16776, .i64 keyWire, .i32 0]
+  let readBase := {before with «host» := PauseStorage.afterRead state.host}
+  let branch := versionReaderAfterPresence state destination keyWire true
+  have present : (state.host.store (ctx.storage.slot .instance key)).isSome = true := by rw [stored]; rfl
+  have afterPresence : VM.Advances step before branch :=
+    loaded_app_version_reader_after_presence artifact checked ctx nested limits state destination keyWire decoded
+      true present capacity
+  simp only [controllerAppVersionReadChecked, Bool.and_eq_true] at checked
+  obtain ⟨memoryVisible, getAvailable, getFound, getSignature, _, _, _⟩ := of_decide_eq_true checked.1.1.1.1
+  let afterChoice := {readBase with frame := {readBase.frame with labels :=
+    ⟨.block, some .i32, [], afterValue⟩ :: readBase.frame.labels}}
+  let atGet := frame afterChoice locals (.call 0 :: validateTag) [.i64 2, .i64 keyWire]
+  have toGet : VM.Advances step branch atGet := steps_advance (count := 3) rfl
+  let reads := {PauseStorage.afterRead readBase.host with objects}
+  let resultBase := {afterChoice with «host» := reads}
+  let got := frame resultBase locals validateTag [.i64 wire]
+  have storedHere : readBase.host.store (ctx.storage.slot .instance key) = some ⟨entry, deadline⟩ := by
+    change (PauseStorage.afterRead state.host).store (ctx.storage.slot .instance key) = _
+    rwa [projected_instance_slot ctx state.host]
+  have linkedGet := LinkedLedger.contractFrameHost_ledger 28 artifact.core ctx nested PauseStorage.getImport
+    #[.i64 keyWire, .i64 (2#64)] state.inst.memory readBase.host memoryVisible rfl rfl (.inr (by decide)) rfl
+    (by cases readBase.host.signedAuthorization <;> rfl)
+  have getReply : callback PauseStorage.getImport #[.i64 keyWire, .i64 (2#64)] state.inst.memory readBase.host =
+      ⟨.ok (some (.i64 wire)), state.inst.memory, reads⟩ :=
+    linkedGet.trans (instance_app_version_get_encoded ctx readBase.host state.inst.memory keyWire entry deadline
+      wire objects decoded storedHere encoded)
+  have callsGet : step atGet = .next got := by
+    have called := VM.call_import_step artifact.core callback limits atGet validateTag 0 storageType PauseStorage.getImport
+      getAvailable getFound (correct_storage_type getSignature)
+    simp [step, atGet, got, resultBase, afterChoice, readBase, before, versionReaderAfterKey,
+      ReceiptSubtraction.frame, storageType, SorobanLean.Wasm.Value.type, getReply] at called ⊢
+    exact called
+  let tagLocals : Array W := #[.i32 destination, .i32 16776, .i64 wire, .i32 0]
+  let atCompare := frame resultBase tagLocals (i64 4 :: .numeric (.rel .i64 .ne) :: .brIf 1 :: afterTag)
+    [.i64 (wire &&& 255)]
+  have mask : VM.Advances step got atCompare := steps_advance (count := 3) rfl
+  let condition := frame resultBase tagLocals (.brIf 1 :: afterTag)
+    [.i32 (Integer.evalRel .ne (wire &&& 255) 4)]
+  have compare : VM.Advances step atCompare condition := steps_advance (count := 2) rfl
+  have invalid : Integer.evalRel .ne (wire &&& 255) 4 = 1 := by
+    have inequivalent : ((wire &&& 255) != (4 : BitVec 64)) = true := bne_iff_ne.mpr wrongTag
+    change (BitVec.ofBool ((wire &&& 255) != (4 : BitVec 64))).setWidth 32 = 1
+    rw [inequivalent]
+    rfl
+  let failed := {frame resultBase tagLocals [.unreachable] with frame :=
+    {(frame resultBase tagLocals [.unreachable]).frame with labels := []}}
+  have exits : VM.Advances step condition failed := by
+    rw [show condition = frame resultBase tagLocals (.brIf 1 :: afterTag) [.i32 1] by simp only [condition, invalid]]
+    exact steps_advance (count := 1) rfl
+  have terminal : VM.Terminates step failed 1 (.error .unreachable) failed := .done rfl
+  obtain ⟨count, trace⟩ := (afterPresence.trans (toGet.trans (.next callsGet
+    (mask.trans (compare.trans exits))))).thenTerminates terminal
+  exact ⟨count, failed, trace, rfl⟩
 
 private theorem store32_fits (memory : Memory.LinearMemory) (pointer offset : BitVec 32) (word : BitVec 32)
     (fits : Memory.effectiveAddress pointer offset + 4 ≤ memory.size) :
@@ -711,3 +840,5 @@ end LendingController.AppVersionRead
 #audit_soroban_theorem LendingController.AppVersionRead.loaded_app_version_enters_key_builder
 
 #audit_soroban_theorem LendingController.AppVersionRead.checked_app_version_export_entry
+
+#audit_soroban_theorem LendingController.AppVersionRead.loaded_app_version_reader_rejects_wrong_tag
