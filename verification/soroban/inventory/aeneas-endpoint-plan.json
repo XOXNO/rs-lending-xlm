@@ -409,7 +409,22 @@
             "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategyOrigination.lean",
             "sha256": "1d50dfd196f68b8f9273b4670a540bb59c63f811e2b88ae3fbc4f1efe972f274",
             "declarations": ["PoolAeneas.Proofs.strategy_origination_fee_and_shares_exact"]
+          },
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategyVertical.lean",
+            "sha256": "1c8bc213d43890899c9ba5720cd95a91f689e663213b5e29f316e09627c2a9f6",
+            "declarations": [
+              "PoolAeneas.Proofs.strategy_origination_vertical_spec",
+              "PoolAeneas.Proofs.strategy_rejects_negative_amount_first",
+              "PoolAeneas.Proofs.strategy_rejects_negative_position_first",
+              "PoolAeneas.Proofs.strategy_propagates_renewal_failure_after_validation",
+              "PoolAeneas.Proofs.strategy_propagates_fee_failure_after_renewal",
+              "PoolAeneas.Proofs.strategy_fee_rounding_negative_control"
+            ]
           }
+        ],
+        "negative_controls": [
+          "PoolAeneas.Proofs.strategy_fee_rounding_negative_control"
         ],
         "opaque_assumptions": [
           {"id": "router_swap_execution", "status": "open"},
@@ -440,6 +455,11 @@
             "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
             "sha256": "59d07d8a36e2e657a900b98c3e5cece894854c395aeada586176130b30fde3f1",
             "declarations": ["PoolAeneas.Proofs.swap_debt_accounting_conserves_both_assets"]
+          },
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategyVertical.lean",
+            "sha256": "1c8bc213d43890899c9ba5720cd95a91f689e663213b5e29f316e09627c2a9f6",
+            "declarations": ["PoolAeneas.Proofs.swap_debt_vertical_spec_nofit"]
           }
         ],
         "opaque_assumptions": [
@@ -471,6 +491,11 @@
             "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
             "sha256": "59d07d8a36e2e657a900b98c3e5cece894854c395aeada586176130b30fde3f1",
             "declarations": ["PoolAeneas.Proofs.swap_collateral_accounting_conserves_both_assets"]
+          },
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategyVertical.lean",
+            "sha256": "1c8bc213d43890899c9ba5720cd95a91f689e663213b5e29f316e09627c2a9f6",
+            "declarations": ["PoolAeneas.Proofs.swap_collateral_vertical_spec_nofit"]
           }
         ],
         "opaque_assumptions": [
@@ -503,6 +528,14 @@
             "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
             "sha256": "59d07d8a36e2e657a900b98c3e5cece894854c395aeada586176130b30fde3f1",
             "declarations": ["PoolAeneas.Proofs.collateral_repayment_accounting_conserves_both_assets"]
+          },
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategyVertical.lean",
+            "sha256": "1c8bc213d43890899c9ba5720cd95a91f689e663213b5e29f316e09627c2a9f6",
+            "declarations": [
+              "PoolAeneas.Proofs.repay_debt_with_collateral_vertical_spec_nofit",
+              "PoolAeneas.Proofs.same_asset_net_settlement_vertical_spec"
+            ]
           }
         ],
         "opaque_assumptions": [
