@@ -221,61 +221,22 @@ private theorem linked_sac_child_step (registry : LinkedLedger.Registry protocol
       | .error trap => (.error trap, LinkedLedger.rollbackChild parent child) := by
   intro request child
   have target : request.contractId = token := by cases operation <;> rfl
-  have notOnStack : sacAlreadyOnStack parent request.contractId = false := by
-    simpa [target] using available
+  have notOnStack : parent.auth.frames.any
+      (fun frame => frame.isContractCall && frame.contract == request.contractId) = false := by
+    simpa [sacAlreadyOnStack, target, List.any_filter] using available
   have resolvedTarget : LinkedLedger.resolve registry (sacContext ctx request.contractId) parent =
       .ok .stellarAsset := by rw [target, resolved]
-  unfold LinkedLedger.runChild
-  change (if sacAlreadyOnStack parent request.contractId then
-    (Except.error GuestCall.invalidAction, parent) else _) = _
-  rw [notOnStack]
-  simp only [Bool.false_eq_true, ↓reduceIte]
-  -- Expose preparation without depending on the names of private evaluator definitions.
-  let readySAC : Except Trap (LinkedLedger.Executable (Module × VM.Instance × UInt32)) := do
-    match ← LinkedLedger.resolve registry (sacContext ctx request.contractId) parent with
-      | .stellarAsset => pure LinkedLedger.Executable.stellarAsset
-      | .wasm artifact => do
-        let wasm := artifact.loaded.core
-        LinkedLedger.link wasm
-        let inst ← (VM.instantiate wasm).mapError (fun
-          | .unreachable => .hostError 1 6
-          | .integer _ => .hostError 1 0
-          | .memory _ => .hostError 1 1
-          | .uninitializedElement | .unknownExport => .hostError 1 3
-          | .indirectCallTypeMismatch => .hostError 1 8
-          | other => other)
-        pure (.wasm (wasm, inst, artifact.loaded.interfaceVersion.protocol))
-  let prepareSAC : Except Trap (LinkedLedger.Executable (Module × VM.Instance × UInt32) ×
-      Array Value × GuestObjects.Table) := do
-    let executable ← readySAC
-    let (args, table) ← GuestLedger.encodeArgs request.args
-    pure (executable, args, table)
-  change (match prepareSAC with | .error trap => (Except.error trap, parent) | .ok (executable, args, table) => _) = _
-  have ready : prepareSAC = .ok (.stellarAsset, argv, objects) := by
-    have encodedRequest : GuestLedger.encodeArgs request.args = .ok (argv, objects) := encoded
-    simp [prepareSAC, readySAC, resolvedTarget, encodedRequest, Bind.bind, Except.bind, Pure.pure, Except.pure]
-  rw [ready]
-  dsimp only
-  simp only [Bool.false_eq_true, ↓reduceIte]
-  let exit := fun (returned : Except Trap RuntimeVal × GuestLedger.State) =>
-    match returned.1 with
-    | .error trap => (Except.error trap, LinkedLedger.rollbackChild parent returned.2)
-    | .ok value => (Except.ok value, LinkedLedger.leaveChild parent returned.2 request.contractId)
-  change exit _ = _
-  refine Eq.trans (b := exit (match operation.execute (sacContext ctx token) child with
-    | .error trap => (.error trap, child)
-    | .ok (value, next) => (.ok value, next))) ?_ ?_
-  · cases operation with
-    | balance _ => rfl'
-    | transfer payer pool amount =>
-      cases parent with
-      | mk store auth callerObjects ttl events prngBase prngFrame inadmissible classic delegated signed =>
-        change signed = none at sourceAuth
-        subst signed
-        rfl'
-  · cases operation.execute (sacContext ctx token) child with
-    | error _ => rfl
-    | ok result => cases result; simp [exit, target]
+  rw [LinkedLedger.runChild_resolvedStellarAsset registry ctx fuel depth request parent argv objects
+    notOnStack resolvedTarget encoded]
+  rw [target]
+  cases operation with
+  | balance _ => rfl'
+  | transfer payer pool amount =>
+    cases parent with
+    | mk store auth callerObjects ttl events prngBase prngFrame inadmissible classic delegated signed =>
+      change signed = none at sourceAuth
+      subst signed
+      rfl'
 
 /-- Reduce a resolved linked SAC child to its native-host transfer. Both the
     success path and the rollback on transfer failure are part of the result. -/
