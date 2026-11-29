@@ -17,6 +17,9 @@ lean_lib LendingSupply where
     `SupplyUnpaused, `SupplyAuthorization, `SupplyFlashSymbol, `SupplyFlashVector, `SupplyFlashRecord,
     `SupplyFlashBuilder, `SupplyFlashRead, `SupplyPublicUnpaused, `SupplyPublicBatch]
 
+lean_lib LendingControllerViews where
+  roots := #[`AppVersionRead]
+
 lean_lib LendingAccountIdDecoder where
   roots := #[`AccountIdDecoder]
 

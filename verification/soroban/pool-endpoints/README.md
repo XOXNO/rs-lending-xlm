@@ -65,3 +65,10 @@ public frame creation, with explicit guest stack and memory bounds.
 Whole-endpoint verification still needs to connect the guest frame to the
 public transaction and cover typed map handling and subsequent market
 operations.
+
+The [elapsed-time proof](ElapsedTime.lean) follows the pinned
+`get_delta_time` arithmetic from the two loaded timestamps to the U64 encoder.
+The unsigned comparison detects wrapped subtraction and replaces it with zero.
+The enforcing and linked replays check equal, earlier, and later ledger
+timestamps and the exact native overflow error on seconds-to-milliseconds
+conversion. The storage load and final public return still need composition.

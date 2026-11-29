@@ -1712,6 +1712,80 @@
         "scope": "source_theorem"
       },
       {
+        "boundary": "The key construction between the two traces and the public commit remain open. The Lean checker also executes the full linked guest for the absent case and three stored values.",
+        "claim": "The pinned public entry reaches the AppVersion key-builder call. From the decoded key handoff, the linked storage reads return the exact stored U32 or the default one and preserve authorization and prior events.",
+        "exports": [
+          "controller.get_app_version"
+        ],
+        "id": "controller-app-version-entry-and-return",
+        "property": "instance_counter_default_and_canonical_u32_return",
+        "references": [
+          {
+            "path": "verification/soroban/controller-endpoints/AppVersionRead.lean",
+            "symbols": [
+              "loaded_app_version_enters_key_builder",
+              "loaded_app_version_from_decoded_key"
+            ]
+          },
+          {
+            "path": "verification/soroban/controller-endpoints/AppVersionReadCheck.lean",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Starts after loading the timestamps from the market cache. Cache loading, conversion overflow, encoding, and outer commit remain separate.",
+        "claim": "The loaded arithmetic passes the exact nonnegative difference between the two timestamp words to the Pool U64 encoder. The segment preserves the Host and the VM instance.",
+        "exports": [
+          "pool.get_delta_time"
+        ],
+        "id": "pool-delta-time-unsigned-saturation",
+        "property": "exact_saturating_elapsed_milliseconds",
+        "references": [
+          {
+            "path": "verification/soroban/pool-endpoints/ElapsedTime.lean",
+            "symbols": [
+              "chosen_is_saturating",
+              "loaded_delta_time_reaches_encoder"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Concrete Pool state with synthetic Protocol 28 ledger timestamps and a warm market footprint.",
+        "claim": "Native and linked Lean return zero for earlier and equal timestamps, return 42000 for forty-two elapsed seconds, and return contract error 33 on timestamp conversion overflow. The warm market ledger and committed events remain unchanged.",
+        "exports": [
+          "pool.get_delta_time"
+        ],
+        "id": "pool-delta-time-boundary-replay",
+        "property": "warm_market_exact_time_and_overflow_rejection",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/pool_reserves_linked_wasm.rs",
+            "symbols": [
+              "reserves_compiled_pool_reads_cash_and_renews_market_ttl",
+              "check_elapsed_market_time"
+            ]
+          },
+          {
+            "path": "verification/soroban/pool-endpoints/ReservesReplay.lean.in",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
         "boundary": "Protocol 28 linked Host authorization state for account deployers. Instance staging, guest constructor effects and final commit remain separate.",
         "claim": "From a fresh decoded source-account creation frame, the Host consumes the first grant with the exact deployer, salt, executable and constructor arguments. Every other grant retains its order and carries only the unmatched frame.",
         "exports": [
@@ -2503,7 +2577,7 @@
       "tests/test-harness/tests/flash_position_linked_wasm.rs": "9cd2ebb63a5fd55f4d7bea4a4daf77429f04127f471b26368f8745d5b4d05f68",
       "tests/test-harness/tests/liquidation_linked_wasm.rs": "f7536687572f59abb038528bebcfbe1f45842aca703629a101fdefdc3e16a12b",
       "tests/test-harness/tests/multiply_linked_wasm.rs": "f40aa9b4709be85c1e990e270891ac82ab88ddcbfac71e12124db44f7c39384c",
-      "tests/test-harness/tests/pool_reserves_linked_wasm.rs": "319e2e18ad2738770a912526e1dd5e146c1bed0b44dd81597ed6557f389d83f6",
+      "tests/test-harness/tests/pool_reserves_linked_wasm.rs": "bc98194692a2dc51dd356debcfe9d44b5f0b34a2d99030572e073c6e93adbd3e",
       "tests/test-harness/tests/position_nft_linked_wasm.rs": "a5ad60ae20a96291d05356fde6a406e6b4a0be06c78316058874887265f91914",
       "tests/test-harness/tests/position_nft_total_supply_metered.rs": "2c3a87fc38151e0241e01a0da59af36f0afd42090cecfaa639f915cf4e1d16f8",
       "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs": "d9f10b7c6ed47065d5ad722f3be9ec51dc92c0c924ebe3d4322b8424d353b3e0",
@@ -2538,6 +2612,8 @@
       "verification/soroban/config/SpokeInit.lean": "c7a7cb2984c30cf7f922a6d2e803adc49530fbb099c40dd20771c631a1315c98",
       "verification/soroban/config/SpokeMap.lean": "4e1d74ed840a759fccef9821af725723533096823f05b07eb4ae9e7fc6fffff8",
       "verification/soroban/config/SpokeStorage.lean": "e5d907859252d30e4d190774c3c9856f6c582a0aaac9253fc804ed8ff46e5459",
+      "verification/soroban/controller-endpoints/AppVersionRead.lean": "afec7fd7c2209a84a29af953ee4beb27678fb5ad178a876b95e9247ff51d4c3a",
+      "verification/soroban/controller-endpoints/AppVersionReadCheck.lean": "df59d0547959c6531b9adc06849c1b6ca04b3da29b2c7f1f0d5ec43e07973ebf",
       "verification/soroban/controller-endpoints/PauseKeyVector.lean": "22c9758a14f83933f6bc7dadc6e6177632a0f34c2e5821529ffb77eb10899e42",
       "verification/soroban/controller-endpoints/PauseReader.lean": "305a4ccaff4dd2cabedaf72dbcc2148ba62648087d19fae8b52d654add78b191",
       "verification/soroban/controller-endpoints/PauseStorage.lean": "f5d42a207aa1a31231d168ebf1e4cf2a6f2b7a798358e37e99ba27433bb5a434",
@@ -2546,11 +2622,13 @@
       "verification/soroban/controller-endpoints/SupplyPublicBatch.lean": "a3cb3c7d60a46ba17d40af7cf511f3e78cba18d2c3a1b5df594e2e731939eea8",
       "verification/soroban/liquidation/CreditReceiver.lean": "a14274d52fe60df8d0452c33d23e99038197ca0d0d3cf6d071d07c4df8f53a16",
       "verification/soroban/liquidation/LiquidationEntry.lean": "224a947776385e4bee6387adb5c4ca7077402e617a62f458e770dae1fd9984fa",
+      "verification/soroban/pool-endpoints/ElapsedTime.lean": "29c739dc3bd4542d8f7eea98e135418acd3d864bda7dfe19c89a36daf238ec02",
       "verification/soroban/pool-endpoints/MarketTtl.lean": "2dbf59062bf8d59b31b5a245d134e0f730f2b7ebe076e8b5c8f9470800d1ce0e",
       "verification/soroban/pool-endpoints/MarketTtlLinked.lean": "f1f70fdb1479bbcc567585b0fdf0c00ea579c16163c1e9daac442e7ea3207514",
       "verification/soroban/pool-endpoints/ReservesKeyVector.lean": "4c8915f2367ab4548350fdd32d124c51a388077f13ef3379cf443311b42708ed",
       "verification/soroban/pool-endpoints/ReservesMissing.lean": "973a060124f258b6b47062d6259039e251119802467267d3a33389e53b7fd04a",
       "verification/soroban/pool-endpoints/ReservesRead.lean": "aaf988059fe84aaa6f11db99fe345f61fffe429e93f04f6f1361d60a4a172f50",
+      "verification/soroban/pool-endpoints/ReservesReplay.lean.in": "33dce8944f360ea2785da832df16c07618f5f17440240a9c7ddbe8eb8772e6e6",
       "verification/soroban/pool-endpoints/ReservesResult.lean": "07905ba00ccd146720bfee49382f07f20eebf4a09bd161179722485c387434a5",
       "verification/soroban/pool-endpoints/ReservesTypedUnpack.lean": "3d8f2ef726f54e7f2b0ab389d08755855da812238d852b8145d5f2e348d060a6",
       "verification/soroban/position-nft/TotalSupplyReturn.lean": "71041585ca0b802b57e1121653868e786e064df105c478c3704ea6a70dc1f7a1",

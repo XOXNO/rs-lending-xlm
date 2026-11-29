@@ -18,14 +18,15 @@ use test_harness::{
     },
 };
 
-fn reserves(
+fn query_market(
     env: &Env,
     pool: &Address,
     market: &HubAssetKey,
+    name: &str,
 ) -> Result<xdr::ScVal, soroban_sdk::Error> {
     let invocation = (&MockAuthInvoke {
         contract: pool,
-        fn_name: "get_reserves",
+        fn_name: name,
         args: (market.clone(),).into_val(env),
         sub_invokes: &[],
     })
@@ -97,7 +98,10 @@ fn reserves_compiled_pool_reads_cash_and_renews_market_ttl() {
     let cash: Val = cash.into_val(&env);
     let cash: xdr::ScVal = cash.try_into_val(&env).unwrap();
     let cursor = event_cursor(&env);
-    assert_eq!(reserves(&env, &pool, &market), Ok(cash.clone()));
+    assert_eq!(
+        query_market(&env, &pool, &market, "get_reserves"),
+        Ok(cash.clone())
+    );
     assert_eq!(ledger(&env), expected);
     assert!(committed_events(&env, cursor).0.is_empty());
     if let Some(directory) = &snapshot_dir {
@@ -105,7 +109,10 @@ fn reserves_compiled_pool_reads_cash_and_renews_market_ttl() {
     }
 
     let cursor = event_cursor(&env);
-    assert_eq!(reserves(&env, &pool, &market), Ok(cash.clone()));
+    assert_eq!(
+        query_market(&env, &pool, &market, "get_reserves"),
+        Ok(cash.clone())
+    );
     env.set_auths(&[]);
     let args = (market.clone(),).into_val(&env);
     let returned: Val =
@@ -115,13 +122,15 @@ fn reserves_compiled_pool_reads_cash_and_renews_market_ttl() {
     assert_eq!(ledger(&env), expected, "fresh market TTLs must stay put");
     assert!(committed_events(&env, cursor).0.is_empty());
 
+    check_elapsed_market_time(&env, &pool, &market);
+
     let missing = HubAssetKey {
         hub_id: u32::MAX,
         ..market
     };
     let cursor = event_cursor(&env);
     assert_eq!(
-        reserves(&env, &pool, &missing),
+        query_market(&env, &pool, &missing, "get_reserves"),
         Err(soroban_sdk::Error::from_contract_error(
             GenericError::PoolNotInitialized as u32
         )),
@@ -135,4 +144,35 @@ fn reserves_compiled_pool_reads_cash_and_renews_market_ttl() {
     if let Some(directory) = &snapshot_dir {
         capture_outcome(&env, directory, "pool-reserves-missing", cursor);
     }
+}
+
+fn check_elapsed_market_time(env: &Env, pool: &Address, market: &HubAssetKey) {
+    let last = pool_state(env, pool, market).last_timestamp;
+    let base = last / 1_000;
+    assert_eq!(base * 1_000, last);
+    assert!(base > 0);
+    let original_time = env.ledger().timestamp();
+    let before = ledger(env);
+    for (timestamp, result) in [
+        (base - 1, Ok(xdr::ScVal::U64(0))),
+        (base, Ok(xdr::ScVal::U64(0))),
+        (base + 42, Ok(xdr::ScVal::U64(42_000))),
+        (
+            u64::MAX / 1_000 + 1,
+            Err(soroban_sdk::Error::from_contract_error(
+                GenericError::MathOverflow as u32,
+            )),
+        ),
+    ] {
+        env.ledger().with_mut(|info| info.timestamp = timestamp);
+        let cursor = event_cursor(env);
+        assert_eq!(
+            query_market(env, pool, market, "get_delta_time"),
+            result,
+            "timestamp {timestamp}"
+        );
+        assert_eq!(ledger(env), before, "ledger at timestamp {timestamp}");
+        assert!(committed_events(env, cursor).0.is_empty());
+    }
+    env.ledger().with_mut(|info| info.timestamp = original_time);
 }

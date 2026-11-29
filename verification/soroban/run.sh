@@ -81,6 +81,7 @@ cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding
     "$here"/{OwnerStorage.lean,OwnerOfEntry.lean,OwnerProofAudit.lean} "$proof_workspace/"
 targets=(SorobanLean LendingSupply)
 if [[ $scope == all ]]; then
+    cp "$verification/controller-endpoints"/{AppVersionRead.lean,AppVersionReadCheck.lean} "$proof_workspace/"
     cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,PoolWithdrawPayout.lean,ResultGuard.lean,PoolCheck.lean} "$proof_workspace/"
     cp "$verification/liquidation"/{LiquidationEntry.lean,CreditReceiver.lean} "$proof_workspace/"
     cp "$verification/strategy"/{PoolStrategy.lean,SwapGuard.lean,SwapGuardCheck.lean} "$proof_workspace/"
@@ -92,7 +93,7 @@ if [[ $scope == all ]]; then
     cp "$verification/pool-endpoints"/{MarketTtl.lean,ReservesHost.lean,MarketTtlLinked.lean,ReservesResult.lean} \
         "$verification/pool-endpoints"/{ReservesRead.lean,ReservesUnpack.lean,ReservesMarshal.lean,ReservesTypedUnpack.lean,CheckReservesDecode.lean} \
         "$proof_workspace/"
-    targets+=(LendingWithdraw LendingRepay LendingLiquidation LendingStrategy LendingConfig LendingPoolEndpoints)
+    targets+=(LendingControllerViews LendingWithdraw LendingRepay LendingLiquidation LendingStrategy LendingConfig LendingPoolEndpoints)
 fi
 cd "$proof_workspace"
 lakeproof=(elan run "$(cat lean-toolchain)" lake -K "sorobanLeanGit=$foundation_git")
@@ -329,7 +330,10 @@ if [[ $scope == all ]]; then
     "$verification/strategy/run-blend-migration.sh" "$foundation" "$artifacts"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$scratch/FlashPosition.lean" "${common[@]}" "$artifacts/mock_oracle.wasm" "$artifacts/flash_position_receiver.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run AppVersionReadCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run MarketTtl.lean "$artifacts/pool.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        "$verification/pool-endpoints/ElapsedTime.lean" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run ReservesResult.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$verification/pool-endpoints/ReservesMissing.lean" "$artifacts/pool.wasm"

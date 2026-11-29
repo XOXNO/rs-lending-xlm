@@ -1140,6 +1140,59 @@
     ]
   },
   {
+    "id": "controller-app-version-entry-and-return",
+    "exports": ["controller.get_app_version"],
+    "property": "instance_counter_default_and_canonical_u32_return",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The pinned public entry reaches the AppVersion key-builder call. From the decoded key handoff, the linked storage reads return the exact stored U32 or the default one and preserve authorization and prior events.",
+    "boundary": "The key construction between the two traces and the public commit remain open. The Lean checker also executes the full linked guest for the absent case and three stored values.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/AppVersionRead.lean",
+        "symbols": ["loaded_app_version_enters_key_builder", "loaded_app_version_from_decoded_key"]
+      },
+      {
+        "path": "verification/soroban/controller-endpoints/AppVersionReadCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "pool-delta-time-unsigned-saturation",
+    "exports": ["pool.get_delta_time"],
+    "property": "exact_saturating_elapsed_milliseconds",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The loaded arithmetic passes the exact nonnegative difference between the two timestamp words to the Pool U64 encoder. The segment preserves the Host and the VM instance.",
+    "boundary": "Starts after loading the timestamps from the market cache. Cache loading, conversion overflow, encoding, and outer commit remain separate.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/ElapsedTime.lean",
+        "symbols": ["chosen_is_saturating", "loaded_delta_time_reaches_encoder"]
+      }
+    ]
+  },
+  {
+    "id": "pool-delta-time-boundary-replay",
+    "exports": ["pool.get_delta_time"],
+    "property": "warm_market_exact_time_and_overflow_rejection",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "Native and linked Lean return zero for earlier and equal timestamps, return 42000 for forty-two elapsed seconds, and return contract error 33 on timestamp conversion overflow. The warm market ledger and committed events remain unchanged.",
+    "boundary": "Concrete Pool state with synthetic Protocol 28 ledger timestamps and a warm market footprint.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/pool_reserves_linked_wasm.rs",
+        "symbols": ["reserves_compiled_pool_reads_cash_and_renews_market_ttl", "check_elapsed_market_time"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/ReservesReplay.lean.in",
+        "symbols": []
+      }
+    ]
+  },
+  {
     "id": "constructor-first-matching-source-grant",
     "exports": ["controller.__constructor", "pool.__constructor", "position_nft.__constructor",
       "price_aggregator.__constructor"],
