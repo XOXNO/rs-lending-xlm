@@ -1310,6 +1310,28 @@
         "scope": "source_theorem"
       },
       {
+        "boundary": "The extracted Pool strategy accounting leg on a synced market under the stated parameter and signed-range bounds. Linking the Controller and Pool Wasm to the accounting and token effects remains open.",
+        "claim": "Successful extracted fee-charging strategy accounting rounds the token fee half-up with a one-unit minimum at a positive rate. The exact floor-rounded fee shares are capped by signed share headroom and added equally to revenue and supply.",
+        "exports": [
+          "pool.create_strategy",
+          "controller.multiply"
+        ],
+        "id": "strategy-origination-exact-fee-and-share-booking",
+        "property": "exact_origination_fee_and_revenue_shares",
+        "references": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategyOrigination.lean",
+            "symbols": [
+              "strategy_origination_fee_and_shares_exact"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "source_theorem"
+      },
+      {
         "boundary": "One extracted funding leg supplies the budget. The theorem assumes exact balance observations and representable deltas. Compiled router execution and the public strategy composition remain open.",
         "claim": "For a successful extracted Pool strategy leg funding an admitted measured swap, fee plus input spend plus unused-input refund equals the gross amount. The Pool cash debit equals spend plus refund, the Controller output delta is positive, and refund arithmetic leaves exactly the pre-router input balance less this swap's funding.",
         "exports": [
@@ -2379,6 +2401,7 @@
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean": "02d8296ac04f8d91388de51f3889ffb068de275f324f649f2e80316d0e673044",
       "verification/aeneas/lean/PoolAeneas/Proofs/NetSettlementReconciliation.lean": "2e37db9969921b35050172306ce40a9549ea9a42f1583cba5e4d1a7bcdc0d286",
       "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean": "a8cd3f385ab13412339f8d14b047a56801029cd0ac5ec2a5837e56f0684d1e7d",
+      "verification/aeneas/lean/PoolAeneas/Proofs/StrategyOrigination.lean": "babed87d75ad7c641b2a4e3b9a74fb75f948d4c46c049936e9739d540683c827",
       "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean": "59d07d8a36e2e657a900b98c3e5cece894854c395aeada586176130b30fde3f1",
       "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean": "b29457fe090ac2975b237fb8fc561244cd559a50ece2fb7b8649e3293e064c62",
       "verification/aeneas/lean/PoolAeneas/Proofs/ValueCeiling.lean": "45ea886754da6f2516e0dfcc0378de89107384685e2359832af11920981de1f2",
@@ -2407,7 +2430,7 @@
       "verification/soroban/pool-endpoints/ReservesRead.lean": "aaf988059fe84aaa6f11db99fe345f61fffe429e93f04f6f1361d60a4a172f50",
       "verification/soroban/pool-endpoints/ReservesResult.lean": "07905ba00ccd146720bfee49382f07f20eebf4a09bd161179722485c387434a5",
       "verification/soroban/pool-endpoints/ReservesTypedUnpack.lean": "3d8f2ef726f54e7f2b0ab389d08755855da812238d852b8145d5f2e348d060a6",
-      "verification/soroban/position-nft/TotalSupplyReturn.lean": "f339b9f5a2a9a95c424a88fca474a9542715f4f77d3713f025eb7a91628a6e03",
+      "verification/soroban/position-nft/TotalSupplyReturn.lean": "fb1e4c42bf33c10a2af9eed2464b07bfde9b4fede4aa5a6306f631d4ee576728",
       "verification/soroban/price-aggregator/DeploymentCreation.lean": "b4d37466cfd82613ece366313ba3d1d92902ae863e8bc36d6716192f1e72b67e",
       "verification/soroban/price-aggregator/OwnerRenewal.lean": "9ec4d5a5c95e61c0bbbbb35562a8531d2217e86cee0d977980e4976ee4bede8a",
       "verification/soroban/price-aggregator/OwnerReturn.lean": "b237b244f1888a8cc0490a1cb251ee4220c8d1c2598e2f773a48acd44f70885f",
