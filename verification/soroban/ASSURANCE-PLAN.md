@@ -47,20 +47,21 @@ own lending policy. Soroban Lean owns reusable Host, VM and SDK semantics.
 
 ## Execution order
 
-1. Finish one public getter from invocation through commit. Use Controller
-   `get_app_version` to connect the checked Wasm loader, instance-key
-   construction, typed reads, canonical return, and enforcing native replay.
-   Review the absent and present branches as a unit and record coverage per
-   export. Apply the resulting proof to the Position NFT and then to getters
-   with persistent storage and TTL effects.
+1. Prioritize `supply`, `borrow`, `repay`, `withdraw`, `liquidate`, `swap_debt`,
+   `swap_collateral`, `multiply`, `repay_debt_with_collateral`, `migrate_from_blend`,
+   `flash_loan`, and `flash_position`. For each flow, compose the Controller
+   entry, the Pool and token effects, and the outer transaction. Cover the
+   full set of success and rejection branches. Work on getters or admin
+   exports during this phase when they discharge a premise of a user flow.
 2. Group endpoint proofs by shared code. Prove the public entry, authorization,
    typed storage, result encoding, and rollback rules once for each checked
    Wasm pattern. Each consuming export checks its own bytecode shape and
    discharges the premises for its exact artifact. Reuse the exact Pool
    arithmetic and accounting lemmas across every writer in the same family.
-3. Keep contract work independent. Assign endpoint groups to separate
-   checkouts and give one integrator ownership of shared modules, review
-   digests, and the gate. Publish checked units while other proofs continue.
+3. Assign independent user flows to separate checkouts and give one
+   integrator ownership of shared modules, review digests, and the gate.
+   Reuse the checked public argument, executable resolution, and rollback
+   proofs across flows. Publish checked units while other proofs continue.
 4. Iterate with focused kernel, axiom, artifact, and enforcing replay checks
    on the already built pinned Lean dependency. Run the full gate from an
    immutable Git checkpoint when integrating a group of changes. Count an
