@@ -93,6 +93,17 @@
         "description": "After successful public preparation, resolution, linking, instantiation and ABI checks, supply with an admitted address, inline or valid object-backed U64 account ID, U32 spoke and vector arguments raises contract error 1000 when the instance Paused slot contains canonical true and the trace fits the modeled VM budget. The pause check precedes caller authorization and payment validation. The invocation consumes no authorization and preserves prior events and classic state. The enclosing transaction rolls back the complete ledger."
       },
       {
+        "id": "source_account_caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "After admission and the inactive pause guard, an unsigned source-account authorization rejection halts the Supply caller check with Auth InvalidAction before flash or payment validation. It consumes no grant and commits no ledger or event change. Insufficient model fuel rolls back with outOfFuel."
+      },
+      {
         "id": "caller_authorization",
         "outcome": "rejection",
         "sources": [
@@ -101,7 +112,7 @@
             "line": 14
           }
         ],
-        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+        "description": "Cover caller authorization failures in the remaining signed and contract-account modes, including the relevant invocation tree checks and first error."
       },
       {
         "id": "flash_in_progress",
@@ -761,6 +772,36 @@
           }
         ],
         "description": "Repays the debt of `account_id` with measured payments from the caller. Anyone may repay. The function refunds excess payments to the caller."
+      },
+      {
+        "id": "source_account_caller_mismatch",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "An admitted repay with a caller distinct from the unsigned transaction source fails with Auth InvalidAction before payment checks, including for inline and object-backed account IDs. The outer transaction rolls back the ledger and commits no events."
+      },
+      {
+        "id": "source_account_missing_grant",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "An admitted repay from the named unsigned transaction source fails with Auth InvalidAction when no source grant matches the current invocation. Authorization precedes payment checks, and the outer transaction commits no ledger or event changes."
       },
       {
         "id": "caller_authorization",
