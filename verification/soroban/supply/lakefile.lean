@@ -15,7 +15,7 @@ lean_lib LendingSupply where
     `I128Order, `SacPayout, `PoolSupplyDispatch, `OwnerStorage, `OwnerOfEntry, `SupplyPause, `PauseStorage,
     `PauseReader, `PauseKeyVector, `PauseSymbol, `PauseKeyBuilder, `SupplyPaused,
     `SupplyUnpaused, `SupplyAuthorization, `SupplyFlashSymbol, `SupplyFlashVector, `SupplyFlashRecord,
-    `SupplyFlashBuilder, `SupplyFlashRead, `SupplyPublicUnpaused, `SupplyPublicBatch, `SupplyPrepared, `SupplyWrongPaymentArity]
+    `SupplyFlashBuilder, `SupplyFlashRead, `FlashOngoingReject, `SupplyPublicUnpaused, `SupplyPublicBatch, `SupplyPrepared, `SupplyWrongPaymentArity]
 
 lean_lib LendingControllerViews where
   roots := #[`PublicExportArity, `ResolvePinnedWasm, `AppVersionRead, `AppVersionKey, `AppVersionEndpoint, `AppVersionRelease]

@@ -87,7 +87,7 @@ mkdir "$proof_workspace"
 cp "$verification/controller-endpoints"/{SupplyPause.lean,SupplyPauseCheck.lean,PauseStorage.lean,PauseStorageCheck.lean} \
     "$verification/controller-endpoints"/{PauseReader.lean,PauseReaderCheck.lean,PauseKeyVector.lean} \
     "$verification/controller-endpoints"/{PauseSymbol.lean,PauseKeyBuilder.lean,SupplyPaused.lean,SupplyPausedCheck.lean} \
-    "$verification/controller-endpoints"/{SupplyUnpaused.lean,SupplyAuthorization.lean,SupplyFlashSymbol.lean,SupplyFlashVector.lean,SupplyFlashRecord.lean,SupplyFlashBuilder.lean,SupplyFlashRead.lean,SupplyPublicUnpaused.lean,SupplyPublicBatch.lean,SupplyPrepared.lean,SupplyWrongPaymentArity.lean,CheckSupplyAuthorization.lean} \
+    "$verification/controller-endpoints"/{SupplyUnpaused.lean,SupplyAuthorization.lean,SupplyFlashSymbol.lean,SupplyFlashVector.lean,SupplyFlashRecord.lean,SupplyFlashBuilder.lean,SupplyFlashRead.lean,FlashOngoingReject.lean,FlashOngoingRejectCheck.lean,SupplyPublicUnpaused.lean,SupplyPublicBatch.lean,SupplyPrepared.lean,SupplyWrongPaymentArity.lean,CheckSupplyAuthorization.lean} \
     "$proof_workspace/"
 cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding.lean,ReceiptEncodingCheck.lean} \
     "$here"/{BalanceRequest.lean,TransferRequest.lean,SacSupply.lean,SupplyReceiptProof.lean,SupplyReceiptComposition.lean,PoolSupplyDispatch.lean} \
@@ -334,6 +334,7 @@ if [[ $# -eq 3 ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run PauseReaderCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyPausedCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run CheckSupplyAuthorization.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run FlashOngoingRejectCheck.lean "$artifacts/controller.wasm"
 fi
 "${lakeproof[@]}" env lean --run "$scratch/Basic.lean" "${common[@]}"
 "${lakeproof[@]}" env lean --run "$scratch/Price.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"
