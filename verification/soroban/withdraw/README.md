@@ -33,12 +33,24 @@ The test writes the resulting ledger and committed event files beside the
 inputs. The stage names are `withdraw-full-close` and
 `withdraw-late-risk-rejected`.
 
+## Lean replay
+
+The linked Soroban Lean model replays the same native snapshots. The full
+close must return the same payout, match the projected before-and-after
+ledger rows and expirations, and emit the same committed events in order.
+The rejection must return the same error and restore the initial projection.
+
+The full close also performs three deletions that can leave no snapshot row.
+Its footprint allows the Controller to remove the absent borrow positions
+and delegate entries and the Position NFT to clear its absent approval.
+The replay checks that all three slots remain absent.
+
 ## Proof boundary
 
 The harness uses native test storage and unlimited native metering. These
-concrete replays establish the two observed traces. The linked Lean proof
-still needs to connect the Wasm entrypoints to the existing Aeneas withdrawal
-accounting and the [dust-close theorem](../../aeneas/docs/pool.md). The
+concrete replays check two scenarios. The symbolic Lean proof still needs
+to connect the Wasm entrypoints to the existing Aeneas withdrawal accounting
+and the [dust-close theorem](../../aeneas/docs/pool.md). The
 Controller rejects literal zero withdrawal requests. A full close can pay
 zero when the held shares have zero floor value, and the Pool has a separate
 caught `try_transfer(0)` branch for that case. Production Host correspondence
