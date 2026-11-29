@@ -1,4 +1,5 @@
 import SorobanLean.Host.LinkedLedger
+import ThreeWordCopy
 import SorobanLean.ProofAudit
 import SorobanLean.Wasm.Execution
 
@@ -44,12 +45,55 @@ private def batchForwardsMode (body : List Instr) : Bool :=
   | .localGet 2 :: .localGet 3 :: .localGet 5 :: .call 262 :: _ => true
   | _ => false
 
-def withdrawAfterCopy (wasm : Module) : Option (List Instr) := do
+def withdrawCopySegment (wasm : Module) : Option (List Instr) := do
   let code ← bodyAt wasm 262
   let .loop (some .i64) outer :: _ := code.drop 17 | none
   let .ite (some .i64) copied _ :: _ := outer.drop 3 | none
-  let .loop none _ :: rest := copied.drop 2 | none
-  return rest
+  let segment := copied.drop 2
+  let .loop none _ :: _ := segment | none
+  return segment
+
+def withdrawAfterCopy (wasm : Module) : Option (List Instr) :=
+  (withdrawCopySegment wasm).map (·.drop 1)
+
+def controllerWithdrawScratchCopyChecked (wasm : Module) : Bool :=
+  (withdrawCopySegment wasm).any (LendingSupply.ThreeWordCopy.loopChecked 2 4)
+
+/-- The released inner loop copies the three words into the exact argument
+buffer used by the vector helper. It leaves the caller state in the checked
+after-copy continuation with the cursor advanced to 24. -/
+theorem loaded_withdraw_copies_scratch
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (checked : controllerWithdrawScratchCopyChecked controller.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (memory : MemoryState) (base : BitVec 32) (receiver entries : Word)
+    (located : withdrawCopySegment controller.core = some state.frame.code)
+    (emptyStack : state.frame.stack = [])
+    (cursor : state.frame.locals[2]? = some (.i32 0))
+    (scratch : state.frame.locals[4]? = some (.i32 base))
+    (visible : state.inst.memory = some memory)
+    (bounds : base.toNat + 48 ≤ memory.bytes.size) (range : base.toNat + 48 < 2^32)
+    (source : GuestValueMemory.readWords (some memory) base.toNat 3 =
+      .ok [receiver, SorobanLean.Host.Value.fromBool false, entries]) :
+    ∃ tail written,
+      withdrawAfterCopy controller.core = some tail ∧
+      GuestValueMemory.readWords (some written) (base + 24).toNat 3 =
+        .ok [receiver, SorobanLean.Host.Value.fromBool false, entries] ∧
+      VM.Advances (VM.step controller.core guestHost limits) state
+        { state with
+          inst := { state.inst with memory := some written }
+          frame := { state.frame with
+            code := tail
+            locals := state.frame.locals.setIfInBounds 2 (.i32 24) } } := by
+  have shapeChecked : LendingSupply.ThreeWordCopy.loopChecked 2 4 state.frame.code = true := by
+    simpa [controllerWithdrawScratchCopyChecked, located] using checked
+  obtain ⟨tail, shape⟩ := LendingSupply.ThreeWordCopy.checked_loop shapeChecked
+  obtain ⟨written, target, copied⟩ := LendingSupply.ThreeWordCopy.copies_three_words
+    controller.core guestHost limits state 2 4 base tail memory receiver
+    (SorobanLean.Host.Value.fromBool false) entries shape emptyStack cursor scratch (by decide)
+    visible bounds range source
+  exact ⟨tail, written, by simp [withdrawAfterCopy, located, shape], target, copied⟩
+
 
 private def helperCallsVectorImport (body : List Instr) : Bool :=
   match body.drop 12 with
@@ -265,11 +309,210 @@ theorem loaded_withdraw_builds_pool_request
   dsimp [arguments] at adapted
   simpa [before, frame, vectorType, adapted, vectorWire, objects, SorobanLean.Wasm.Value.type] using step
 
+private def storeWord (offset : BitVec 32) : Instr :=
+  .memory (.store .i64 8 3 offset)
+
+private def withdrawScratchSourceCode : List Instr :=
+  [.localGet 4, .localGet 3, storeWord 16,
+    .localGet 4, .localGet 1, storeWord 0,
+    .localGet 4, .localGet 2, .numeric (.extendI32 false), storeWord 8,
+    .const (.i32 0), .localSet 2]
+
+private def startsCopySetup : List Instr → Bool
+  | .loop (some .i64) _ :: _ => true
+  | _ => false
+
+def controllerWithdrawScratchSourceChecked (wasm : Module) : Bool :=
+  (bodyAt wasm 262).any fun code =>
+    LendingSupply.ReceiptSubtraction.checksPrefix withdrawScratchSourceCode (code.drop 5) &&
+      startsCopySetup (code.drop 17)
+
+private theorem copy_setup_shape {code : List Instr} (checked : startsCopySetup code = true) :
+    ∃ loopBody following, code = .loop (some .i64) loopBody :: following := by
+  unfold startsCopySetup at checked
+  split at checked
+  · exact ⟨_, _, rfl⟩
+  · contradiction
+
+private theorem checked_scratch_source {wasm : Module}
+    (checked : controllerWithdrawScratchSourceChecked wasm = true) :
+    ∃ body loopBody following, bodyAt wasm 262 = some body ∧
+      body.drop 5 = withdrawScratchSourceCode ++ .loop (some .i64) loopBody :: following := by
+  cases found : bodyAt wasm 262 with
+  | none => simp [controllerWithdrawScratchSourceChecked, found] at checked
+  | some body =>
+    have accepted : LendingSupply.ReceiptSubtraction.checksPrefix withdrawScratchSourceCode
+        (body.drop 5) = true ∧ startsCopySetup (body.drop 17) = true := by
+      simpa [controllerWithdrawScratchSourceChecked, found, Bool.and_eq_true] using checked
+    obtain ⟨loopBody, following, loopShape⟩ := copy_setup_shape accepted.2
+    obtain ⟨rest, storedShape⟩ := LendingSupply.ReceiptSubtraction.checked_has_prefix accepted.1
+    have restShape : body.drop 17 = rest := by
+      have dropped := congrArg (List.drop 12) storedShape
+      rw [List.drop_drop] at dropped
+      change body.drop 17 = (withdrawScratchSourceCode ++ rest).drop 12 at dropped
+      exact dropped
+    exact ⟨body, loopBody, following, rfl, by rw [storedShape, ← restShape, loopShape]⟩
+
+private def scratchSourceLocals (base : BitVec 32) (pool recipient entries : Word) :
+    Array SorobanLean.Wasm.Value :=
+  #[.i64 pool, .i64 recipient, .i32 0, .i64 entries, .i32 base]
+
+private theorem read_source_slot (memory : Memory.LinearMemory) (start : Nat) (word : Word)
+    (readable : start + 8 ≤ memory.size)
+    (written : ∀ i, i < 8 → memory[start + i]? = some (BitVec.ofNat 8 (word.toNat / 256^i))) :
+    BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes memory start 8)) = word := by
+  have bytes : Memory.readBytes memory start 8 = Memory.disassembleLE word.toNat 8 := by
+    apply List.ext_getElem?
+    intro i
+    by_cases inside : i < 8
+    · rw [Memory.readBytes_get readable inside, Memory.disassembleLE_get _ inside]
+      exact written i inside
+    · rw [List.getElem?_eq_none (by rw [Memory.readBytes_length readable]; omega),
+        List.getElem?_eq_none (by rw [Memory.disassembleLE_length]; omega)]
+  rw [bytes, Memory.assemble_disassemble]
+  exact BitVec.eq_of_toNat_eq (by simp [Nat.mod_eq_of_lt (show word.toNat < 256^8 from word.isLt)])
+
+private theorem read_withdraw_source
+    (memory : MemoryState) (base : BitVec 32) (receiver entries : Word)
+    (entriesBytes receiverBytes sourceBytes : Memory.LinearMemory)
+    (bounds : base.toNat + 24 ≤ memory.bytes.size) (range : base.toNat + 24 < 2^32)
+    (putEntries : Memory.store memory.bytes base 16 8 entries = .ok entriesBytes)
+    (putReceiver : Memory.store entriesBytes base 0 8 receiver = .ok receiverBytes)
+    (putMode : Memory.store receiverBytes base 8 8 (SorobanLean.Host.Value.fromBool false) =
+      .ok sourceBytes) :
+    GuestValueMemory.readWords (some { memory with bytes := sourceBytes }) base.toNat 3 =
+      .ok [receiver, SorobanLean.Host.Value.fromBool false, entries] := by
+  have entriesSpec := Memory.store_spec putEntries
+  have receiverSpec := Memory.store_spec putReceiver
+  have modeSpec := Memory.store_spec putMode
+  simp only [Memory.effectiveAddress, show (16 : BitVec 32).toNat = 16 from rfl,
+    show (8 : BitVec 32).toNat = 8 from rfl, show (0 : BitVec 32).toNat = 0 from rfl,
+    Nat.add_zero] at entriesSpec receiverSpec modeSpec
+  have size : sourceBytes.size = memory.bytes.size :=
+    modeSpec.1.trans (receiverSpec.1.trans entriesSpec.1)
+  have available : GuestValueMemory.checkRange (some { memory with bytes := sourceBytes }) base.toNat 3 =
+      .ok { memory with bytes := sourceBytes } := by
+    simp [GuestValueMemory.checkRange, Nat.not_le_of_lt range, size, Nat.not_lt.mpr bounds]
+  have receiverRead := read_source_slot sourceBytes base.toNat receiver (by omega) (by
+    intro i small
+    rw [modeSpec.2.2 (base.toNat + i) (by omega)]
+    exact receiverSpec.2.1 i small)
+  have modeRead := read_source_slot sourceBytes (base.toNat + 8) (SorobanLean.Host.Value.fromBool false)
+    (by omega) modeSpec.2.1
+  have entriesRead := read_source_slot sourceBytes (base.toNat + 16) entries (by omega) (by
+    intro i small
+    rw [modeSpec.2.2 (base.toNat + 16 + i) (by omega),
+      receiverSpec.2.2 (base.toNat + 16 + i) (by omega)]
+    exact entriesSpec.2.1 i small)
+  simp only [GuestValueMemory.readWords, available, Bind.bind, Except.bind, Pure.pure, Except.pure]
+  change Except.ok [BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes sourceBytes base.toNat 8)),
+    BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes sourceBytes (base.toNat + 8) 8)),
+    BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes sourceBytes (base.toNat + 16) 8))] =
+    Except.ok [receiver, SorobanLean.Host.Value.fromBool false, entries]
+  rw [receiverRead, modeRead, entriesRead]
+
+private theorem scratch_word_store (memory : Memory.LinearMemory)
+    (base offset : BitVec 32) (word : Word)
+    (fits : Memory.effectiveAddress base offset + 8 ≤ memory.size) :
+    ∃ bytes, Memory.store memory base offset 8 word = .ok bytes ∧ bytes.size = memory.size := by
+  let bytes := Memory.writeBytes memory (Memory.effectiveAddress base offset)
+    (Memory.disassembleLE word.toNat 8)
+  have wrote : Memory.store memory base offset 8 word = .ok bytes := by
+    unfold Memory.store
+    rw [ite_eq_left fits]
+  exact ⟨bytes, wrote, Memory.writeBytes_size _ _ _⟩
+
+/-- At the actual helper 262 source-buffer stores, a normal withdrawal
+writes the receiver, false flag, and encoded entries in input order.
+The VM reaches the outer copy loop with those three words available and
+with its original caller stack, labels, and host state. -/
+theorem loaded_withdraw_writes_scratch_source
+    {bytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (checked : controllerWithdrawScratchSourceChecked controller.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (memory : MemoryState) (base : BitVec 32) (pool receiver entries : Word)
+    (visible : state.inst.memory = some memory)
+    (bounds : base.toNat + 24 ≤ memory.bytes.size) (range : base.toNat + 24 < 2^32) :
+    ∃ body loopBody following written,
+      bodyAt controller.core 262 = some body ∧
+      body.drop 5 = withdrawScratchSourceCode ++ .loop (some .i64) loopBody :: following ∧
+      GuestValueMemory.readWords (some written) base.toNat 3 =
+        .ok [receiver, SorobanLean.Host.Value.fromBool false, entries] ∧
+      VM.Advances (VM.step controller.core guestHost limits)
+        (frame state (scratchSourceLocals base pool receiver entries)
+          (withdrawScratchSourceCode ++ .loop (some .i64) loopBody :: following))
+        (frame {state with inst := {state.inst with memory := some written}}
+          (scratchSourceLocals base pool receiver entries) (.loop (some .i64) loopBody :: following)) := by
+  obtain ⟨body, loopBody, following, found, shape⟩ := checked_scratch_source checked
+  let mode := SorobanLean.Host.Value.fromBool false
+  have entriesFit : Memory.effectiveAddress base 16 + 8 ≤ memory.bytes.size := by
+    change base.toNat + 16 + 8 ≤ _
+    omega
+  obtain ⟨writtenEntries, putEntries, entriesSize⟩ :=
+    scratch_word_store memory.bytes base 16 entries entriesFit
+  have receiverFit : Memory.effectiveAddress base 0 + 8 ≤ writtenEntries.size := by
+    rw [entriesSize]
+    change base.toNat + 0 + 8 ≤ _
+    omega
+  obtain ⟨writtenReceiver, putReceiver, receiverSize⟩ :=
+    scratch_word_store writtenEntries base 0 receiver receiverFit
+  have modeFit : Memory.effectiveAddress base 8 + 8 ≤ writtenReceiver.size := by
+    rw [receiverSize, entriesSize]
+    change base.toNat + 8 + 8 ≤ _
+    omega
+  obtain ⟨writtenMode, putMode, _⟩ := scratch_word_store writtenReceiver base 8 mode modeFit
+  let rest := .loop (some .i64) loopBody :: following
+  let locals := scratchSourceLocals base pool receiver entries
+  let setMemory := fun contents => { state with inst := { state.inst with memory := some contents } }
+  let before := frame state locals []
+  let afterEntries : MemoryState := { memory with bytes := writtenEntries }
+  let afterReceiver : MemoryState := { memory with bytes := writtenReceiver }
+  let final : MemoryState := { memory with bytes := writtenMode }
+  let finish := [.const (.i32 0), .localSet 2] ++ rest
+  let atMode := [.localGet 4, .localGet 2, .numeric (.extendI32 false), storeWord 8] ++ finish
+  let atReceiver := [.localGet 4, .localGet 1, storeWord 0] ++ atMode
+  have entryStore := LendingSupply.ReceiptSubtraction.step_store_i64 controller.core guestHost limits
+    before memory base 16 entries writtenEntries atReceiver visible putEntries
+  have receiverStore := LendingSupply.ReceiptSubtraction.step_store_i64 controller.core guestHost limits
+    (frame (setMemory afterEntries) locals []) afterEntries base 0 receiver writtenReceiver atMode rfl putReceiver
+  have modeStore := LendingSupply.ReceiptSubtraction.step_store_i64 controller.core guestHost limits
+    (frame (setMemory afterReceiver) locals []) afterReceiver base 8 mode writtenMode finish rfl putMode
+  let step := VM.step controller.core guestHost limits
+  have beforeFirstStore : VM.Advances step
+      (frame state locals (withdrawScratchSourceCode ++ rest))
+      (frame state locals (storeWord 16 :: atReceiver) [.i64 entries, .i32 base]) :=
+    .next rfl (.next rfl .refl)
+  have acrossFirstStore : step
+      (frame state locals (storeWord 16 :: atReceiver) [.i64 entries, .i32 base]) =
+      .next (frame (setMemory afterEntries) locals atReceiver) := entryStore
+  have beforeSecondStore : VM.Advances step
+      (frame (setMemory afterEntries) locals atReceiver)
+      (frame (setMemory afterEntries) locals (storeWord 0 :: atMode) [.i64 receiver, .i32 base]) :=
+    .next rfl (.next rfl .refl)
+  have acrossSecondStore : step
+      (frame (setMemory afterEntries) locals (storeWord 0 :: atMode) [.i64 receiver, .i32 base]) =
+      .next (frame (setMemory afterReceiver) locals atMode) := receiverStore
+  have beforeLastStore : VM.Advances step
+      (frame (setMemory afterReceiver) locals atMode)
+      (frame (setMemory afterReceiver) locals (storeWord 8 :: finish) [.i64 mode, .i32 base]) :=
+    .next rfl (.next rfl (.next rfl .refl))
+  have acrossLastStore : step
+      (frame (setMemory afterReceiver) locals (storeWord 8 :: finish) [.i64 mode, .i32 base]) =
+      .next (frame (setMemory final) locals finish) := modeStore
+  have resetCursor : VM.Advances step (frame (setMemory final) locals finish)
+      (frame (setMemory final) locals rest) := .next rfl (.next rfl .refl)
+  exact ⟨body, loopBody, following, final, found, shape,
+    read_withdraw_source memory base receiver entries _ _ _ bounds range putEntries putReceiver putMode,
+    beforeFirstStore.trans (.next acrossFirstStore (beforeSecondStore.trans
+      (.next acrossSecondStore (beforeLastStore.trans (.next acrossLastStore resetCursor)))))⟩
+
 end LendingWithdraw
 
+#audit_soroban_theorem LendingWithdraw.loaded_withdraw_copies_scratch
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_vector_operands
 #audit_soroban_theorem LendingWithdraw.withdraw_vector_decodes_request
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_builds_pool_request
+#audit_soroban_theorem LendingWithdraw.loaded_withdraw_writes_scratch_source
 
 open SorobanLean.Wasm in
 def LendingWithdraw.checkPoolRequestFiles (controllerPath poolPath : System.FilePath) : IO Unit := do
@@ -283,6 +526,8 @@ def LendingWithdraw.checkPoolRequestFiles (controllerPath poolPath : System.File
   let .ok controller := Contract.load controllerBytes 28 | throw (IO.userError "invalid Controller Wasm")
   let .ok pool := Contract.load poolBytes 28 | throw (IO.userError "invalid Pool Wasm")
   unless LendingWithdraw.controllerWithdrawCallChecked controller.core &&
+      LendingWithdraw.controllerWithdrawScratchCopyChecked controller.core &&
+      LendingWithdraw.controllerWithdrawScratchSourceChecked controller.core &&
       LendingWithdraw.poolWithdrawExportChecked pool.core do
     throw (IO.userError "withdraw call path differs from the checked release shape")
-  IO.println "Controller withdraw argument builder and Pool export match."
+  IO.println "Controller withdraw scratch writer, copy loop, argument builder and Pool export match."

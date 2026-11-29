@@ -56,16 +56,17 @@ of three. The linked VM step at the vector import then returns a handle
 that decodes to `Pool.withdraw(recipient, false, entries)` for either kind
 of Soroban address.
 
-The operand theorem starts after the scratch copy loop. The import theorem
-starts with the packed pointer and length, and assumes the scratch words
-already encode the receiver, false flag, and entries. The Pool's ledger
-effects, the serialization of individual entries, and reachability from the
-Controller export remain separate obligations.
+The checked source stores place the receiver, false flag, and encoded entries
+in the three source slots before the outer loop. The checked inner loop copies
+those words to the vector buffer and reaches the verified continuation
+with its cursor at 24. The source stores and inner loop are connected by
+the outer loop's destination initialization, which still needs a proof.
+The Pool's ledger effects, the serialization of individual entries, and
+reachability from the Controller export also remain separate obligations.
 
-`PoolDispatch.lean` composes those steps from the end of the scratch copy
-loop. It enters and returns from the compiled vector helper, enters the
-linked call wrapper with the vector it just built, and checks the resulting
-continuation. A child trap carries the child rollback state and leaves guest
+`PoolDispatch.lean` composes the inner copy loop with the linked call. It
+enters and returns from the compiled vector helper, enters the linked call
+wrapper with the vector it just built, and checks the resulting continuation. A child trap carries the child rollback state and leaves guest
 memory intact. Given a successful child result and encoding, the compiled
 tag check passes and the same Controller frame resumes with the mutation
 vector and child effects. The
