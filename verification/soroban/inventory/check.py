@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check released Controller and Pool exports against Wasm, spec, and Rust."""
+"""Check pinned lending exports against Wasm, the contract spec, and Rust."""
 
 import argparse
 import difflib
@@ -13,7 +13,14 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-CONTRACTS = ("controller", "pool")
+LEGACY_CONTRACTS = ("controller", "pool")
+SOURCE_PATHS = {
+    "controller": "contracts/controller/src/lib.rs",
+    "pool": "contracts/pool/src/lib.rs",
+    "position_nft": "contracts/position-nft/src/contract.rs",
+    "price_aggregator": "contracts/price-aggregator/src/lib.rs",
+}
+EXPORT_COUNTS = {"controller": 74, "pool": 25, "position_nft": 19, "price_aggregator": 10}
 RELEASES = {
     "v2.0.0": {
         "source_commit": "b4d8d0b53abac65ad1b8c13d94e6532eadff72f2",
@@ -24,6 +31,8 @@ RELEASES = {
         "source_commit": "72879c0935502441d0ce2f9bcce4468c85d8b3b5",
         "controller": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
         "pool": "808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928",
+        "position_nft": "74ff76ca61f8e62de42fc3fdf5fd68fe969b6974fa362081ae1f4ffef5e2cffb",
+        "price_aggregator": "a250d43bfca2867965910abdb39308a7b16173699edb12e6c9116eddd7c33542",
     },
 }
 BASELINE = "v2.1.0"
@@ -89,12 +98,19 @@ def split_parameters(params):
 
 
 def rust_functions(source):
-    # These entrypoint modules use column-zero impl braces and rustfmt indentation.
-    blocks = re.findall(r"^#\[contractimpl\]\nimpl\b[^\n]*\{\n(.*?)^\}", source, re.M | re.S)
-    require(len(blocks) == len(re.findall(r"^#\[contractimpl\]$", source, re.M)) > 0,
+    # These modules use column-zero attributes and rustfmt indentation.
+    pattern = (r"(^#\[cfg\(any\(test, feature = \"testing\"\)\)\]\n)?"
+               r"^#\[contractimpl(?:\(contracttrait\))?\]\nimpl\b[^\n{]*\{(.*?)^\}")
+    # Empty trait impls inherit every method and end on the declaration line.
+    source = re.sub(r"(^impl\b[^\n{]*\{)\}$", r"\1\n}", source, flags=re.M)
+    blocks = re.findall(pattern, source, re.M | re.S)
+    require(len(blocks) == len(re.findall(r"^#\[contractimpl(?:\(contracttrait\))?\]$",
+                                          source, re.M)) > 0,
             "unrecognized #[contractimpl] block")
     signatures = {}
-    for block in blocks:
+    for test_only, block in blocks:
+        if test_only:
+            continue
         methods = re.findall(r"^    (?:pub )?fn (\w+)\s*\(([^{}]*?)\)\s*(?:->\s*([^{}]+?))?\s*\{",
                              block, re.M)
         for name, params, result in methods:
@@ -105,7 +121,7 @@ def rust_functions(source):
                 require(separator and re.fullmatch(r"\w+", identifier.strip()),
                         f"unrecognized Rust parameter {param!r} in {name}")
                 inputs.append([identifier.strip(), normalize_rust_type(kind)])
-            require(inputs and inputs[0][1] == "Env", f"{name} does not start with Env")
+            require(inputs and inputs[0][1] in ("Env", "&Env"), f"{name} does not start with Env")
             signatures[name] = {"inputs": inputs[1:], "output": normalize_rust_type(result) or "()"}
     return signatures
 
@@ -182,19 +198,40 @@ def compare_signatures(found, expected, label):
                 f"{label}: signature mismatch for {name}: {found[name]} != {expected[name]}")
 
 
+# These public methods are inherited from the pinned stellar-tokens traits.
+# Their signatures are checked against the embedded spec and Wasm ABI.
+NFT_INHERITED_EXPORTS = frozenset({
+    "approve", "approve_for_all", "balance", "get_approved", "get_owner_token_id",
+    "get_token_id", "is_approved_for_all", "name", "owner_of", "symbol", "total_supply",
+    "transfer", "transfer_from",
+})
+
+
+def compare_rust(source, functions, contract, label):
+    inherited = NFT_INHERITED_EXPORTS if contract == "position_nft" else ()
+    for name in inherited:
+        require(name in functions, f"{label}: inherited export {name} absent")
+    explicit = {name: row for name, row in functions.items() if name not in inherited}
+    compare_signatures(rust_functions(source.decode()), explicit, label)
+
+
 def release_inventory(tag, directory):
     pins = RELEASES[tag]
     source_commit = command("git", "rev-parse", f"{tag}^{{commit}}").decode().strip()
     require(source_commit == pins["source_commit"], f"{tag} resolves to unexpected {source_commit}")
     contracts = {}
-    for contract in CONTRACTS:
+    for contract in SOURCE_PATHS:
+        if contract not in pins:
+            continue
         artifact = directory / f"{contract}.wasm"
         digest = sha256(artifact.read_bytes())
         require(digest == pins[contract], f"{artifact}: SHA-256 mismatch, got {digest}")
-        source_path = f"contracts/{contract}/src/lib.rs"
+        source_path = SOURCE_PATHS[contract]
         source = command("git", "show", f"{source_commit}:{source_path}")
         functions, metadata = spec_entries(artifact)
-        compare_signatures(rust_functions(source.decode()), functions, f"{tag} {contract} Rust and spec")
+        count = EXPORT_COUNTS[contract]
+        require(len(functions) == count, f"{tag} {contract}: expected {count} function exports")
+        compare_rust(source, functions, contract, f"{tag} {contract} Rust and spec")
         contracts[contract] = {
             "artifact_sha256": digest,
             "rust_entrypoint_sha256": sha256(source),
@@ -211,11 +248,11 @@ def working_inventory(release):
     production_paths = sorted({path for path in (changed + untracked).decode().split("\0")
                                if path and not path.startswith(("tests/", "verification/"))})
     entrypoints = {}
-    for contract in CONTRACTS:
-        path = f"contracts/{contract}/src/lib.rs"
+    for contract in release["contracts"]:
+        path = SOURCE_PATHS[contract]
         source = (ROOT / path).read_bytes()
         functions = release["contracts"][contract]["functions"]
-        compare_signatures(rust_functions(source.decode()), functions, f"working {contract} Rust and spec")
+        compare_rust(source, functions, contract, f"working {contract} Rust and spec")
         entrypoints[contract] = {"path": path, "sha256": sha256(source)}
     return {"abi_reference": BASELINE, "changed_production_paths": production_paths, "entrypoints": entrypoints}
 
@@ -263,7 +300,7 @@ def evidence_inventory(releases):
 def report_endpoint_requirements(tag):
     """List release obligations until their reviewed Lean types can be audited."""
     recorded = json.loads((HERE / "inventory.json").read_text())
-    targets = [(contract, operation, "") for contract in CONTRACTS for operation in LENDING_OPERATIONS]
+    targets = [(contract, operation, "") for contract in LEGACY_CONTRACTS for operation in LENDING_OPERATIONS]
     targets.extend([
         ("controller", "liquidate", "Transfer"),
         ("controller", "liquidate", "Credit"),
@@ -290,14 +327,31 @@ def report_endpoint_requirements(tag):
     return 3
 
 
+def check_candidate(directory):
+    candidate = release_inventory(BASELINE, directory)
+    recorded = json.loads((HERE / "inventory.json").read_text())
+    require(recorded["schema_version"] == 2, "unsupported export inventory schema")
+    functions = {contract: row.pop("functions") for contract, row in candidate["contracts"].items()}
+    require(candidate == recorded["releases"][BASELINE], "candidate artifact inventory drift")
+    require(functions == recorded["release_function_signatures"], "candidate function signature drift")
+    count = sum(map(len, functions.values()))
+    print(f"Checked {count} candidate function exports against exact {BASELINE} artifact hashes.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for tag in RELEASES:
         parser.add_argument(f"--{tag}", metavar="WASM_DIR", type=Path)
+    parser.add_argument("--check-candidate", metavar="WASM_DIR", type=Path,
+                        help="check the v2.1.0 artifacts without the historical comparison")
     parser.add_argument("--emit", action="store_true", help="print a fresh inventory to stdout")
     parser.add_argument("--endpoint-requirements", choices=(BASELINE,),
                         help="report open whole-endpoint proof obligations for the pinned release")
     args = vars(parser.parse_args())
+    if args["check_candidate"] is not None:
+        if args["emit"] or args["endpoint_requirements"] or any(args[tag] is not None for tag in RELEASES):
+            parser.error("--check-candidate cannot be combined with other checks")
+        return check_candidate(args["check_candidate"].resolve())
     if args["endpoint_requirements"]:
         if args["emit"] or any(args[tag] is not None for tag in RELEASES):
             parser.error("--endpoint-requirements cannot be combined with an inventory check")
@@ -309,21 +363,21 @@ def main():
     releases = {tag: release_inventory(tag, args[tag].resolve()) for tag in RELEASES}
     older = releases["v2.0.0"]["contracts"]
     newer = releases[BASELINE]["contracts"]
-    for contract in CONTRACTS:
+    for contract in LEGACY_CONTRACTS:
         compare_signatures(older[contract]["functions"], newer[contract]["functions"],
                            f"{contract} release signatures")
     working = working_inventory(releases[BASELINE])
     evidence = evidence_inventory(releases)
-    functions = {contract: newer[contract]["functions"] for contract in CONTRACTS}
+    functions = {contract: row["functions"] for contract, row in newer.items()}
     for release in releases.values():
         for row in release["contracts"].values():
             del row["functions"]
     inventory = {
-        "schema_version": 1,
+        "schema_version": 2,
         "release_function_signatures": functions,
         "releases": releases,
         "spec_metadata_changes": {contract: spec_changes(older[contract]["metadata"], newer[contract]["metadata"])
-                                  for contract in CONTRACTS},
+                                  for contract in LEGACY_CONTRACTS},
         "working_source": working,
         "registered_evidence": evidence,
     }
@@ -336,8 +390,8 @@ def main():
         sys.stderr.writelines(difflib.unified_diff(recorded.splitlines(True), generated.splitlines(True),
                                                   fromfile="inventory.json", tofile="regenerated"))
         raise ValueError("inventory drift; review the changes above")
-    counts = ", ".join(f"{contract} {len(rows)}" for contract, rows in functions.items())
-    print(f"Checked {len(releases)} releases ({counts} function exports each), working signatures, "
+    counts = ", ".join(f"{contract} {len(functions[contract])}" for contract in SOURCE_PATHS)
+    print(f"Checked the {BASELINE} export inventory ({counts}), legacy Controller and Pool, working signatures, "
           f"and {len(evidence['items'])} evidence registrations.")
 
 

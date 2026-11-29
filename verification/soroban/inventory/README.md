@@ -1,14 +1,14 @@
-# Controller and Pool export inventory
+# Release Wasm export inventory
 
-The checker compares three interfaces for each pinned `controller.wasm` and
-`pool.wasm` artifact. It reads the Wasm exports, the embedded Soroban contract
-spec, and the Rust `#[contractimpl]` signatures at the release tag. It also
-compares the current Rust signatures to the `v2.1.0` spec.
+The checker reconciles the pinned Wasm export tables with their embedded
+Soroban contract specs. It also checks explicit entrypoint signatures against
+the tagged Rust source and the working tree.
 
 ## Check the inventory
 
 Install Python 3, the Stellar CLI, and WABT. Fetch both Git tags. Put the
-`controller.wasm` and `pool.wasm` artifacts for each tag in its own directory.
+four pinned artifacts for `v2.1.0` in one directory and the historic
+`controller.wasm` and `pool.wasm` artifacts for `v2.0.0` in another.
 Run the checker from the lending repository.
 
 ```sh
@@ -17,15 +17,24 @@ python3 verification/soroban/inventory/check.py \
   --v2.1.0 /path/to/v2.1.0
 ```
 
-Each release has 74 Controller function exports and 25 Pool function exports.
-Each Wasm module also exports `memory` and the global `_`. The two releases
-have identical function signatures. The Controller spec gains
+`v2.1.0` has 128 function exports including constructors. The Controller
+has 74, Pool has 25, Position NFT has 19, and Price Aggregator has 10.
+The historical `v2.0.0` comparison covers the Controller and Pool.
+Their function signatures match in both releases. The Controller spec gains
 `UpdatePositionManagerEvent` in `v2.1.0`. The Pool spec has identical entries.
 
-`inventory.json` records the source and artifact pins, function and type
-indices, and non-function spec entry hashes. A spec function must map to a
-defined Wasm function with one `i64` per argument and one `i64` result. The
-Soroban spec and Rust signatures also agree on the higher-level types.
+`inventory.json` records the release source and artifact pins, function and
+type indices, and non-function spec entry hashes. Each spec function must map
+to a defined Wasm function with one `i64` per argument and one `i64` result.
+For the Position NFT's 13 inherited trait methods, the checker reconciles
+the names and signatures between the embedded contract spec and the Wasm ABI.
+It reads the six explicit methods from the tagged Rust contract.
+
+Check the current release on its own with this command.
+
+```sh
+python3 verification/soroban/inventory/check.py --check-candidate /path/to/v2.1.0
+```
 
 `working_source` records the current Rust entrypoint file hashes and paths
 that differ from the `v2.1.0` checkout outside `tests/` and `verification/`.

@@ -2912,6 +2912,327 @@
         ],
         "output": "Vec<PoolPositionMutation>"
       }
+    },
+    "position_nft": {
+      "__constructor": {
+        "inputs": [
+          [
+            "controller",
+            "Address"
+          ],
+          [
+            "uri",
+            "String"
+          ],
+          [
+            "name",
+            "String"
+          ],
+          [
+            "symbol",
+            "String"
+          ]
+        ],
+        "output": "()"
+      },
+      "approve": {
+        "inputs": [
+          [
+            "approver",
+            "Address"
+          ],
+          [
+            "approved",
+            "Address"
+          ],
+          [
+            "token_id",
+            "u32"
+          ],
+          [
+            "live_until_ledger",
+            "u32"
+          ]
+        ],
+        "output": "()"
+      },
+      "approve_for_all": {
+        "inputs": [
+          [
+            "owner",
+            "Address"
+          ],
+          [
+            "operator",
+            "Address"
+          ],
+          [
+            "live_until_ledger",
+            "u32"
+          ]
+        ],
+        "output": "()"
+      },
+      "balance": {
+        "inputs": [
+          [
+            "account",
+            "Address"
+          ]
+        ],
+        "output": "u32"
+      },
+      "burn": {
+        "inputs": [
+          [
+            "token_id",
+            "u32"
+          ]
+        ],
+        "output": "()"
+      },
+      "get_approved": {
+        "inputs": [
+          [
+            "token_id",
+            "u32"
+          ]
+        ],
+        "output": "Option<Address>"
+      },
+      "get_owner_token_id": {
+        "inputs": [
+          [
+            "owner",
+            "Address"
+          ],
+          [
+            "index",
+            "u32"
+          ]
+        ],
+        "output": "u32"
+      },
+      "get_token_id": {
+        "inputs": [
+          [
+            "index",
+            "u32"
+          ]
+        ],
+        "output": "u32"
+      },
+      "is_approved_for_all": {
+        "inputs": [
+          [
+            "owner",
+            "Address"
+          ],
+          [
+            "operator",
+            "Address"
+          ]
+        ],
+        "output": "bool"
+      },
+      "mint": {
+        "inputs": [
+          [
+            "to",
+            "Address"
+          ]
+        ],
+        "output": "u32"
+      },
+      "name": {
+        "inputs": [],
+        "output": "String"
+      },
+      "owner_of": {
+        "inputs": [
+          [
+            "token_id",
+            "u32"
+          ]
+        ],
+        "output": "Address"
+      },
+      "renew": {
+        "inputs": [
+          [
+            "token_id",
+            "u32"
+          ]
+        ],
+        "output": "()"
+      },
+      "symbol": {
+        "inputs": [],
+        "output": "String"
+      },
+      "token_uri": {
+        "inputs": [
+          [
+            "token_id",
+            "u32"
+          ]
+        ],
+        "output": "String"
+      },
+      "total_supply": {
+        "inputs": [],
+        "output": "u32"
+      },
+      "transfer": {
+        "inputs": [
+          [
+            "from",
+            "Address"
+          ],
+          [
+            "to",
+            "Address"
+          ],
+          [
+            "token_id",
+            "u32"
+          ]
+        ],
+        "output": "()"
+      },
+      "transfer_from": {
+        "inputs": [
+          [
+            "spender",
+            "Address"
+          ],
+          [
+            "from",
+            "Address"
+          ],
+          [
+            "to",
+            "Address"
+          ],
+          [
+            "token_id",
+            "u32"
+          ]
+        ],
+        "output": "()"
+      },
+      "upgrade": {
+        "inputs": [
+          [
+            "new_wasm_hash",
+            "BytesN<32>"
+          ]
+        ],
+        "output": "()"
+      }
+    },
+    "price_aggregator": {
+      "__constructor": {
+        "inputs": [
+          [
+            "owner",
+            "Address"
+          ]
+        ],
+        "output": "()"
+      },
+      "get_owner": {
+        "inputs": [],
+        "output": "Option<Address>"
+      },
+      "oracle": {
+        "inputs": [
+          [
+            "key",
+            "PriceKey"
+          ]
+        ],
+        "output": "Option<AssetOracle>"
+      },
+      "price_spread": {
+        "inputs": [
+          [
+            "key",
+            "PriceKey"
+          ]
+        ],
+        "output": "(i128,i128)"
+      },
+      "prices": {
+        "inputs": [
+          [
+            "keys",
+            "Vec<PriceKey>"
+          ]
+        ],
+        "output": "Map<PriceKey,PriceFeedRaw>"
+      },
+      "quotes": {
+        "inputs": [
+          [
+            "keys",
+            "Vec<PriceKey>"
+          ]
+        ],
+        "output": "Map<PriceKey,PriceStatus>"
+      },
+      "set_oracle": {
+        "inputs": [
+          [
+            "key",
+            "PriceKey"
+          ],
+          [
+            "oracle",
+            "AssetOracle"
+          ]
+        ],
+        "output": "()"
+      },
+      "set_sanity_band": {
+        "inputs": [
+          [
+            "key",
+            "PriceKey"
+          ],
+          [
+            "min_wad",
+            "i128"
+          ],
+          [
+            "max_wad",
+            "i128"
+          ]
+        ],
+        "output": "()"
+      },
+      "set_tolerance": {
+        "inputs": [
+          [
+            "key",
+            "PriceKey"
+          ],
+          [
+            "tolerance",
+            "OracleTolerance"
+          ]
+        ],
+        "output": "()"
+      },
+      "upgrade": {
+        "inputs": [
+          [
+            "new_wasm_hash",
+            "BytesN<32>"
+          ]
+        ],
+        "output": "()"
+      }
     }
   },
   "releases": {
@@ -4120,12 +4441,214 @@
               "type_index": 5
             }
           }
+        },
+        "position_nft": {
+          "artifact_sha256": "74ff76ca61f8e62de42fc3fdf5fd68fe969b6974fa362081ae1f4ffef5e2cffb",
+          "metadata": {
+            "event_v0:Approve": "2c9043e0744b6276f414d35fdfe9d6d81b4539e255810d6efee5a92e76e5d1e2",
+            "event_v0:ApproveForAll": "65620c0d392dd07c632ff1f201e70d8ff86bf3d1c74e376cdb5ecb18df1a85d5",
+            "event_v0:Burn": "a3c605f4f36f7aed24114472f1a97b14d77aaa33d639ce5c418f1f2a85a10796",
+            "event_v0:Mint": "d80ac763dea60d253290d8dd683fa06c1e871df6c6f58eb590be5803e86a7399",
+            "event_v0:Transfer": "38c36418240d133cd1124eb27c3b0d0eee4af5c0ff2d51ac33ab4006ac47d5e3"
+          },
+          "rust_entrypoint_sha256": "6339be14938637ea816a0dbdc87952482225ff28faf5f3fa9dc534ad873e9a3d",
+          "wasm_exports": {
+            "_": {
+              "index": 1,
+              "kind": "global"
+            },
+            "__constructor": {
+              "index": 30,
+              "kind": "func",
+              "type_index": 3
+            },
+            "approve": {
+              "index": 35,
+              "kind": "func",
+              "type_index": 3
+            },
+            "approve_for_all": {
+              "index": 43,
+              "kind": "func",
+              "type_index": 4
+            },
+            "balance": {
+              "index": 48,
+              "kind": "func",
+              "type_index": 0
+            },
+            "burn": {
+              "index": 50,
+              "kind": "func",
+              "type_index": 0
+            },
+            "get_approved": {
+              "index": 60,
+              "kind": "func",
+              "type_index": 0
+            },
+            "get_owner_token_id": {
+              "index": 62,
+              "kind": "func",
+              "type_index": 1
+            },
+            "get_token_id": {
+              "index": 64,
+              "kind": "func",
+              "type_index": 0
+            },
+            "is_approved_for_all": {
+              "index": 65,
+              "kind": "func",
+              "type_index": 1
+            },
+            "memory": {
+              "index": 0,
+              "kind": "memory"
+            },
+            "mint": {
+              "index": 66,
+              "kind": "func",
+              "type_index": 0
+            },
+            "name": {
+              "index": 68,
+              "kind": "func",
+              "type_index": 2
+            },
+            "owner_of": {
+              "index": 70,
+              "kind": "func",
+              "type_index": 0
+            },
+            "renew": {
+              "index": 71,
+              "kind": "func",
+              "type_index": 0
+            },
+            "symbol": {
+              "index": 72,
+              "kind": "func",
+              "type_index": 2
+            },
+            "token_uri": {
+              "index": 73,
+              "kind": "func",
+              "type_index": 0
+            },
+            "total_supply": {
+              "index": 74,
+              "kind": "func",
+              "type_index": 2
+            },
+            "transfer": {
+              "index": 75,
+              "kind": "func",
+              "type_index": 4
+            },
+            "transfer_from": {
+              "index": 77,
+              "kind": "func",
+              "type_index": 3
+            },
+            "upgrade": {
+              "index": 79,
+              "kind": "func",
+              "type_index": 0
+            }
+          }
+        },
+        "price_aggregator": {
+          "artifact_sha256": "a250d43bfca2867965910abdb39308a7b16173699edb12e6c9116eddd7c33542",
+          "metadata": {
+            "event_v0:OwnershipTransferCompleted": "c69108360be4e91c699d7752dd7386d2757f5701a7c995c4ca1bf7cbc1214276",
+            "event_v0:UpdateAssetOracleEvent": "6623dbaf75afa38a6934dddeb8b03c4cb14a01c87ccca5d6d44b4de592e3fbd5",
+            "udt_struct_v0:AquariusLpSource": "9cb465638a3cb3a6a426617acb1bedd924899b3614a890412dd041b39e23d24b",
+            "udt_struct_v0:AssetOracle": "325530de4366a491f8d3e30293100a2d89134302c2784328694b0c501451a177",
+            "udt_struct_v0:ChainlinkFeedRef": "d0ae09c9e6df4164be5b70d097df6a13f677da96ae20fdd8436306fe73af09b3",
+            "udt_struct_v0:CurveStableLpSource": "62324f0216b9410ca07619b4def4bd7ec52180e37f94ed8dd416b775d12f7989",
+            "udt_struct_v0:FeedSource": "3dea35bdfa458f238f7a0b0f933e0ff2f5ae67610c564c3e39e3d70a2c362732",
+            "udt_struct_v0:MultiFeedRef": "e66a548c4f97909f668e083f9536043cad8cd0d85152611b98742c3bbf7a7e08",
+            "udt_struct_v0:OracleTolerance": "e6beef922f28eb6cacc297b74e0fb503c0f38a2c16459149b08a85b42c95da65",
+            "udt_struct_v0:PriceFeedRaw": "348fed6e48b6b5fc30e69135a6b1411112fd782ed8b9099f38708b6a6bfc8c69",
+            "udt_struct_v0:PriceStatus": "cb0f5ca39798800ade12706c7ed2c62aa0cf5462c85de6bc14a90f77d56553e8",
+            "udt_struct_v0:ReflectorFeedRef": "a4c6d85d0f54167a524a955c91f5be85f5d46abee6f1f17ed7259d396bd55844",
+            "udt_struct_v0:ScaledSource": "10f1dba8a6463118b886da3f81b30ab7195ea2ead40d82c7ceae6b083633afc4",
+            "udt_union_v0:FeedNature": "f87bfb8da5040b9694ccfd296c904dc2e05074f5019c2b9ad1e561e28bfe0121",
+            "udt_union_v0:IndependencePolicy": "c257d5cdb55caef2cd160afa20ccd470384d4d5b94d0b85635593e32d3d4d7da",
+            "udt_union_v0:OracleAssetRef": "932ff087971f0b72bf239ecd91be59636219073cb4ed2546a4bfa504809c0ad4",
+            "udt_union_v0:OracleReadMode": "b885182fb6f5b3149156278bc3e27491d4adc1b05e0f46e0459613996c3fd0bd",
+            "udt_union_v0:PriceKey": "387ae34948eccb4a4604457a609fff743921d732b31b7c7a87e8b49adb1f960a",
+            "udt_union_v0:PriceSource": "24c2816f61411b708a06c8d5b7c3c1204fa14295447e316dfd3968ab17b3b2be",
+            "udt_union_v0:ProviderRef": "e329c8f8585175fce3af482768f86e2ae21b3ee07f1c2859dc46376190992905"
+          },
+          "rust_entrypoint_sha256": "4139624b23088bd85d0fcecbcde95e513713c4aa818c2892e70c8e985069c47f",
+          "wasm_exports": {
+            "_": {
+              "index": 1,
+              "kind": "global"
+            },
+            "__constructor": {
+              "index": 187,
+              "kind": "func",
+              "type_index": 1
+            },
+            "get_owner": {
+              "index": 189,
+              "kind": "func",
+              "type_index": 8
+            },
+            "memory": {
+              "index": 0,
+              "kind": "memory"
+            },
+            "oracle": {
+              "index": 191,
+              "kind": "func",
+              "type_index": 1
+            },
+            "price_spread": {
+              "index": 193,
+              "kind": "func",
+              "type_index": 1
+            },
+            "prices": {
+              "index": 194,
+              "kind": "func",
+              "type_index": 1
+            },
+            "quotes": {
+              "index": 195,
+              "kind": "func",
+              "type_index": 1
+            },
+            "set_oracle": {
+              "index": 196,
+              "kind": "func",
+              "type_index": 0
+            },
+            "set_sanity_band": {
+              "index": 198,
+              "kind": "func",
+              "type_index": 4
+            },
+            "set_tolerance": {
+              "index": 199,
+              "kind": "func",
+              "type_index": 0
+            },
+            "upgrade": {
+              "index": 201,
+              "kind": "func",
+              "type_index": 1
+            }
+          }
         }
       },
       "source_commit": "72879c0935502441d0ce2f9bcce4468c85d8b3b5"
     }
   },
-  "schema_version": 1,
+  "schema_version": 2,
   "spec_metadata_changes": {
     "controller": {
       "added": [
@@ -4156,6 +4679,14 @@
       "pool": {
         "path": "contracts/pool/src/lib.rs",
         "sha256": "be4a7d0f17925e8aa0777902b72285e94d053f8209776c9d4fe9ed461a371ef9"
+      },
+      "position_nft": {
+        "path": "contracts/position-nft/src/contract.rs",
+        "sha256": "6339be14938637ea816a0dbdc87952482225ff28faf5f3fa9dc534ad873e9a3d"
+      },
+      "price_aggregator": {
+        "path": "contracts/price-aggregator/src/lib.rs",
+        "sha256": "4139624b23088bd85d0fcecbcde95e513713c4aa818c2892e70c8e985069c47f"
       }
     }
   }

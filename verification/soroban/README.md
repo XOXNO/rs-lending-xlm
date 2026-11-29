@@ -62,10 +62,11 @@ ledger on failure. The runner audits this shared theorem before the replays.
 
 ## Checked today
 
-The [release inventory](inventory/README.md) reconciles 74 Controller and 25
-Pool function exports with the embedded Soroban specs and the tagged Rust
-signatures in both `v2.0.0` and `v2.1.0`. It records which properties have
-proof or replay evidence and the boundary of each claim.
+The [release inventory](inventory/README.md) reconciles all 128 function
+exports in the pinned `v2.1.0` Wasm with their embedded Soroban specs. It
+records 74 Controller, 25 Pool, 19 Position NFT and 10 Price Aggregator
+exports. The historical `v2.0.0` comparison covers the Controller and Pool.
+The evidence inventory records the scope of each checked proof and replay.
 
 | Operation | Checked linked Wasm segment |
 | --- | --- |
