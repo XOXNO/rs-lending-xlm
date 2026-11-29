@@ -35,9 +35,6 @@ Same hypotheses as `supply_apply_spec`. -/
 theorem supply_summary_holds (env : Env) (entry : types.pool.PoolSupplyEntry)
     (c : market_cache.Cache) (hsync : ops.synced_market env entry.action.hub_asset = ok c)
     (hinv : PoolInv c) (hdec : c.params.asset_decimals.val ≤ 18)
-    (hA : entry.action.amount.val * 10^(27 - c.params.asset_decimals.val) < 2^127)
-    (hfit : ∃ q : Int, IsFloor (entry.action.amount.val * 10^(27 - c.params.asset_decimals.val)
-      * 10^27) c.supply_index.val q ∧ q < 2^127)
     (r : types.pool.PoolPositionMutation × types.pool.MarketStateSnapshot)
     (h : ops.supply.apply env entry = ok r) :
     (0 < entry.action.amount.val →
@@ -47,7 +44,7 @@ theorem supply_summary_holds (env : Env) (entry : types.pool.PoolSupplyEntry)
     r.1.actual_amount = entry.action.amount ∧
     IndexInRange r.1.market_index ∧ r.1.asset_decimals.val ≤ 18 := by
   obtain ⟨hamt, _, m, c', _, _, hmp, hmz, hp, ha, hi, hd, _⟩ :=
-    supply_apply_spec env entry c hsync hinv hdec hA hfit r h
+    supply_apply_spec env entry c hsync hinv hdec r h
   refine ⟨fun h => by have := hmp h; omega, fun h => by have := hmz (by omega); omega, ha,
     by rw [hi]; exact indexOf_inRange hinv, by rw [hd]; exact hdec⟩
 

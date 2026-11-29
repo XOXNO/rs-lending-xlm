@@ -275,7 +275,7 @@ and `indexOf c` is the returned index pair.
 | `renewed_market_ok` | `ops::renewed_market` | Returned `c` ⇒ `synced_market` returned `c` | none | |
 | `market_index_eq`, `position_mutation_eq`, `strategy_mutation_eq` | `Cache::{market_index, position_mutation, strategy_mutation}` | DTOs carry the given position/amounts, `indexOf c`, decimals | none | |
 | `nonneg_of_ok`, `positive_of_ok`, `massert_ok`, `sub_unwrap_eq_ok`, `ceil_le_of_index_ge_ray` | validation helpers, `checked_sub().unwrap_or_else(panic)` | Returned ⇒ the checked condition. The checked difference is exact. `⌈A·RAY/bi⌉ ≤ A` for `bi ≥ RAY` | as stated | |
-| `supply_apply_spec` | `ops::supply::apply` | (below) | `PoolInv c`, `dec ≤ 18`, `amount·10^k < 2^127`, floor fits | INV-ACCT-01/02/03/05/10/11, ADR-0003 |
+| `supply_apply_spec` | `ops::supply::apply` | (below) | `PoolInv c`, `dec ≤ 18` | INV-ACCT-01/02/03/05/10/11, ADR-0003 |
 | `mint_debt_ok` | `ops::borrow::mint_debt` | (below) | `PoolInv c`, `dec ≤ 18`, `amount·10^k < 2^127` | INV-ACCT-05/07/08/11 |
 | `borrow_accounting_spec` | `ops::borrow::accounting` | As `mint_debt_ok`. `actual_amount = amount`. Commits `c` with only `borrowed += m`, `cash -= amount`. `PoolInv`. Entry-ceiling guard passes | as above | INV-ACCT-01/02/05/07/08/10/11 |
 | `repay_accounting_spec` | `ops::repay::accounting` | (below) | `PoolInv c`, `dec ≤ 18`, `⌈position·bi/RAY⌉` fits | INV-ACCT-01/02/03/05/10, ADR-0003 |
@@ -396,9 +396,10 @@ Each `<leg>_keeps_ceiling` is about its leg theorem's function and gives
 So the remaining position fit hypotheses (withdraw and repay) reduce to
 one condition: **the caller's position is at most its market's total**. With
 no per-account book the pool cannot prove this condition. The condition is the
-pool-side shape of INV-ACCT-10, which the controller maintains. Entry legs keep hypotheses on
-the input *amount* (`amount·10^k` fits, and for supply the minted share count
-fits), not stored state.
+pool-side shape of INV-ACCT-10, which the controller maintains.
+For supply, success of the extracted scaling function establishes that the
+rescaled receipt and minted share count fit `i128`. The borrow proof still
+assumes the rescaled input amount fits `i128`.
 
 ### Certora summaries in their own terms (`Summaries.lean`)
 

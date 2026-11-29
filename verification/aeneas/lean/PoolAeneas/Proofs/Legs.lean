@@ -26,6 +26,7 @@ import PoolAeneas.Proofs.Withdrawal
 import PoolAeneas.Proofs.GlobalSync
 import PoolAeneas.Proofs.Cash
 import PoolAeneas.Proofs.Guards
+import PoolAeneas.Proofs.SupplyAdmission
 import PoolAeneas.Proofs.Flash
 
 open Aeneas Aeneas.Std Result
@@ -177,14 +178,11 @@ theorem PoolInv.of_eq {c c' : market_cache.Cache} (h : PoolInv c)
 * the committed cache passes the entry-ceiling guard (INV-ACCT-11; its exact
   condition is `require_within_entry_ceiling_spec`).
 
-Hypotheses: `PoolInv c`, `decimals ≤ 18`; `amount·10^k` and its share
-floor fit `i128` (otherwise the conversion aborts). -/
+Hypotheses: `PoolInv c` and `decimals ≤ 18`. Successful scaling
+establishes the exact floor without a separate representability hypothesis. -/
 theorem supply_apply_spec (env : Env) (entry : types.pool.PoolSupplyEntry)
     (c : market_cache.Cache) (hsync : ops.synced_market env entry.action.hub_asset = ok c)
     (hinv : PoolInv c) (hdec : c.params.asset_decimals.val ≤ 18)
-    (hA : entry.action.amount.val * 10^(27 - c.params.asset_decimals.val) < 2^127)
-    (hfit : ∃ q : Int, IsFloor (entry.action.amount.val * 10^(27 - c.params.asset_decimals.val)
-      * 10^27) c.supply_index.val q ∧ q < 2^127)
     (r : types.pool.PoolPositionMutation × types.pool.MarketStateSnapshot)
     (h : ops.supply.apply env entry = ok r) :
     0 ≤ entry.action.amount.val ∧ 0 ≤ entry.action.position.scaled_amount.val ∧
@@ -216,17 +214,10 @@ theorem supply_apply_spec (env : Env) (entry : types.pool.PoolSupplyEntry)
   subst h
   -- the minted shares
   have hdec27 : c.params.asset_decimals.val < 27 := by omega
-  have hk := pow_pos (show (0:Int) < 10 by norm_num) (27 - c.params.asset_decimals.val)
-  obtain ⟨q, hq, hqlt⟩ := hfit
-  have hnum : 0 ≤ entry.action.amount.val * 10^(27 - c.params.asset_decimals.val) * 10^27 := by
-    positivity
-  have hq0 : 0 ≤ q := IsFloor.nonneg hinv.si_pos hnum hq
   unfold market_cache.scale.Cache.calculate_scaled_supply at hm
-  have hmv := spec_ok_eq (calculate_scaled_supply_spec c.env entry.action.amount
-    c.params.asset_decimals c.supply_index hdec27 hinv.si_pos ⟨by omega, hA⟩
-    ⟨q, hq, by omega, hqlt⟩) hm
-  have hmq : m.val = q := IsFloor.unique (by have := hinv.si_pos; omega) hmv hq
-  have hm0 : 0 ≤ m.val := by omega
+  have hmv := SupplyAdmission.calculate_scaled_supply_eq_ok c.env entry.action.amount
+    c.params.asset_decimals c.supply_index m hdec27 hinv.si_pos hm
+  have hm0 : 0 ≤ m.val := IsFloor.nonneg hinv.si_pos (by positivity) hmv
   have hmpos : 0 < entry.action.amount.val → 0 < m.val := by
     intro hpos'
     split at hif

@@ -7,6 +7,38 @@ open Aeneas Aeneas.Std Result
 open FixedPoint.Spec
 open pool_aeneas
 
+/-- Successful receipt scaling returns the exact share floor. Both the
+    intermediate asset rescaling and the final share count fit by success. -/
+theorem calculate_scaled_supply_eq_ok (env : Env) (amount : Std.I128)
+    (dec : Std.U32) (index minted : math.fp.Ray) (decimals : dec.val < 27)
+    (positiveIndex : 0 < index.val)
+    (calculated : rates.scaling.calculate_scaled_supply env amount dec index = ok minted) :
+    IsFloor (amount.val * 10^(27 - dec.val) * 10^27) index.val minted.val := by
+  unfold rates.scaling.calculate_scaled_supply at calculated
+  obtain ⟨scaled, scaledOk, divided⟩ := PoolAeneas.Proofs.bind_eq_ok calculated
+  have fits : -2^127 ≤ amount.val * 10^(27 - dec.val) ∧
+      amount.val * 10^(27 - dec.val) < 2^127 := by
+    by_contra overflow
+    have copy := scaledOk
+    unfold math.fp.Ray.from_asset math.fp_core.rescale_half_up at copy
+    obtain ⟨_, rescaled, _⟩ := PoolAeneas.Proofs.bind_eq_ok copy
+    have rayDecimals : constants.shared.RAY_DECIMALS.val = 27 := by simp [constants.shared.RAY_DECIMALS]
+    have aborted := rescale_up_overflow
+      math.fp_core.rescale_half_up.closure.Insts.CoreOpsFunctionFnPairI128OptionI128I128
+      env amount dec constants.shared.RAY_DECIMALS
+      env (by simpa only [rayDecimals] using decimals)
+      (Or.inr (by simpa only [rayDecimals] using overflow))
+    rw [aborted] at rescaled
+    simp at rescaled
+  have scaledVal := spec_ok_eq (from_asset_spec env amount dec decimals fits) scaledOk
+  unfold math.fp.Ray.div_floor at divided
+  obtain ⟨quotient, quotientOk, result⟩ := PoolAeneas.Proofs.bind_eq_ok divided
+  simp only [ok.injEq] at result
+  subst minted
+  have floor := mul_div_floor_eq_ok env scaled constants.shared.RAY index quotient
+    (by omega) quotientOk
+  rwa [scaledVal, ray_val] at floor
+
 /-- After a market has loaded and passed its backing check, a positive
     receipt that floors to zero shares is rejected by the extracted supply leg. -/
 theorem supply_apply_rejects_zero_share_receipt

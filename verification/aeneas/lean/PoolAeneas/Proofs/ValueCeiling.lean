@@ -231,14 +231,11 @@ theorem synced_market_keeps_ceiling (env : Env) (k : types.pool.HubAssetKey)
 theorem supply_keeps_ceiling (env : Env) (entry : types.pool.PoolSupplyEntry)
     (c : market_cache.Cache) (hsync : ops.synced_market env entry.action.hub_asset = ok c)
     (hinv : PoolInv c) (hdec : c.params.asset_decimals.val ≤ 18)
-    (hA : entry.action.amount.val * 10^(27 - c.params.asset_decimals.val) < 2^127)
-    (hfit : ∃ q : Int, IsFloor (entry.action.amount.val * 10^(27 - c.params.asset_decimals.val)
-      * 10^27) c.supply_index.val q ∧ q < 2^127)
     (r : types.pool.PoolPositionMutation × types.pool.MarketStateSnapshot)
     (h : ops.supply.apply env entry = ok r) :
     ∃ c' : market_cache.Cache, r.2 = snapOf c' ∧ PoolInv c' ∧ ValueCeil c' := by
   obtain ⟨_, _, m, c', _, _, _, _, _, _, _, _, hsnap, hinv', _, _, _, hceil⟩ :=
-    supply_apply_spec env entry c hsync hinv hdec hA hfit r h
+    supply_apply_spec env entry c hsync hinv hdec r h
   exact ⟨c', hsnap, hinv', ValueCeil.of_entry_guard env c' hinv' hceil⟩
 
 /-- **Borrow leaves the market within the value ceiling (INV-ACCT-11).** -/
