@@ -1,6 +1,6 @@
-import AppVersionRead
+import AppVersionEndpoint
 
-open SorobanLean.Host SorobanLean.Wasm in
+open SorobanLean.Host SorobanLean.Wasm LendingController in
 /-- Checks the actual artifact bytes and runs a bounded linked instance
     replay as an independent check of the complete key-builder path. -/
 def main (args : List String) : IO Unit := do
@@ -12,6 +12,13 @@ def main (args : List String) : IO Unit := do
   let .ok artifact := Contract.load bytes 28 | throw (IO.userError "invalid Controller Wasm")
   unless LendingController.AppVersionRead.controllerAppVersionReadChecked artifact.core do
     throw (IO.userError "Controller get_app_version instructions or ABI differ")
+  unless LendingController.AppVersionKey.controllerAppVersionKeyChecked artifact.core &&
+      PauseKeyBuilder.controllerPauseKeyBuilderChecked artifact.core &&
+      SupplyFlashSymbol.controllerFlashSymbolChecked artifact.core &&
+      SupplyFlashRecord.controllerFlashRecordChecked artifact.core &&
+      LendingSupply.BalanceRequest.controllerBalanceRequestsChecked artifact.core &&
+      LendingSupply.BalanceRequest.controllerBalanceVectorImportChecked artifact.core do
+    throw (IO.userError "Controller AppVersion key or shared constructors differ")
   let .ok inst := VM.instantiate artifact.core | throw (IO.userError "Controller instantiation failed")
   let some memory := inst.memory | throw (IO.userError "Controller instance has no linear memory")
   unless (Memory.loadU 32 4 memory.bytes 16776 0).toOption == some 6 &&

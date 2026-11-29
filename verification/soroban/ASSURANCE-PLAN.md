@@ -47,18 +47,27 @@ own lending policy. Soroban Lean owns reusable Host, VM and SDK semantics.
 
 ## Execution order
 
-1. Recheck the baseline inventory and replay runner. Exercise a late
-   `swap_debt` rejection after an observable repayment, with identical rollback
-   in the enforcing Host and Lean. This tests the last handoff in the first
-   strategy chain.
-2. Extend checked public traces at the first unsupported handoff. Review the
-   exact Lean type and derive its premises before claiming endpoint coverage.
-   Develop the first Protocol 28 production relation and writer inventory
-   alongside these endpoint proofs.
-3. Integrate each proof and replay as an independently checkable unit. Rerun
-   the complete candidate suite before changing any release status. If a
-   proof does not advance, record the failed premise and move to an independent
-   obligation while the premise is resolved.
+1. Finish one public getter from invocation through commit. Use Controller
+   `get_app_version` to connect the checked Wasm loader, instance-key
+   construction, typed reads, canonical return, and enforcing native replay.
+   Review the absent and present branches as a unit and record coverage per
+   export. Apply the resulting proof to the Position NFT and then to getters
+   with persistent storage and TTL effects.
+2. Group endpoint proofs by shared code. Prove the public entry, authorization,
+   typed storage, result encoding, and rollback rules once for each checked
+   Wasm pattern. Each consuming export checks its own bytecode shape and
+   discharges the premises for its exact artifact. Reuse the exact Pool
+   arithmetic and accounting lemmas across every writer in the same family.
+3. Keep contract work independent. Assign endpoint groups to separate
+   checkouts and give one integrator ownership of shared modules, review
+   digests, and the gate. Publish checked units while other proofs continue.
+4. Iterate with focused kernel, axiom, artifact, and enforcing replay checks
+   on the already built pinned Lean dependency. Run the full gate from an
+   immutable Git checkpoint when integrating a group of changes. Count an
+   export only after its branch list and full evidence pass.
+5. Continue Protocol 28 metered correspondence alongside the endpoint work.
+   Bind the native budgets, request decoding, and committed effects to the
+   modeled invocation before making a production claim.
 
 The candidate gate is rerunnable from [run.sh](run.sh). The evidence inventory
 records the claim and boundary of each proof and replay. The

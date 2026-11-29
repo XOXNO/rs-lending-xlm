@@ -1159,6 +1159,29 @@
     ]
   },
   {
+    "id": "controller-app-version-linked-key-and-public-outcome",
+    "exports": ["controller.get_app_version"],
+    "property": "checked_key_construction_and_typed_public_outcomes",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked getter constructs the exact AppVersion symbol and vector, then reads and returns the stored U32 or the default one. An admitted invocation commits the projected read effects and no events. An insufficient model step bound rolls back.",
+    "boundary": "The release checker verifies the exact artifact and initialized memory. The statement assumes the admitted read footprint, direct release executable entries, and an absent or U32 AppVersion slot. Other storage shapes and typed-state reachability remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/AppVersionKey.lean",
+        "symbols": ["loaded_app_version_f68_builds_key", "loaded_app_version_complete_getter_trace"]
+      },
+      {
+        "path": "verification/soroban/controller-endpoints/AppVersionEndpoint.lean",
+        "symbols": ["loaded_app_version_linked_endpoint"]
+      },
+      {
+        "path": "verification/soroban/controller-endpoints/AppVersionRelease.lean",
+        "symbols": ["pinned_controller_app_version", "normalized_ordinary_slot", "normalized_pinned_entries"]
+      }
+    ]
+  },
+  {
     "id": "controller-app-version-replay",
     "exports": ["controller.get_app_version"],
     "property": "default_and_stored_values_without_effects",

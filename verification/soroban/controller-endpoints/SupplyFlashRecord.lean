@@ -44,14 +44,14 @@ theorem checked_flash_record {wasm : Module} (checked : controllerFlashRecordChe
 /-- The released f333 wrapper stores the symbol word, builds the linked
     singleton vector, and returns the successful status and key handle in
     the output record. The original guest stack pointer is restored. -/
-theorem loaded_flash_vector_writes_record {bytes : ByteArray} (artifact : Contract.Loaded bytes 28)
+theorem loaded_singleton_symbol_vector_writes_record {bytes : ByteArray} (artifact : Contract.Loaded bytes 28)
     (checked : controllerFlashRecordChecked artifact.core = true)
     (balance : BalanceRequest.controllerBalanceRequestsChecked artifact.core = true)
     (imported : BalanceRequest.controllerBalanceVectorImportChecked artifact.core = true)
     (memoryVisible : artifact.core.exports.any (fun entry => entry.name == "memory" &&
       entry.kind == .memory && entry.index == 0) = true)
     (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
-    (state : VM.State GuestLedger.State) (pointer destination : BitVec 32) (word : Word) (memory : MemoryState)
+    (state : VM.State GuestLedger.State) (pointer destination : BitVec 32) (word : Word) (symbolBytes : ByteArray) (memory : MemoryState)
     (decl : Global) (globalFound : artifact.core.globals[0]? = some decl) (mutable : decl.mutable = true)
     (typed : decl.init.type = .i32) (stackValue : state.inst.globals[0]? = some (.i32 pointer))
     (visible : state.inst.memory = some memory)
@@ -59,15 +59,15 @@ theorem loaded_flash_vector_writes_record {bytes : ByteArray} (artifact : Contra
     (address : (pointer - 16 + 8).toNat = (pointer - 16).toNat + 8)
     (wireFits : (pointer - 16 + 8).toNat + 8 < 2^32)
     (outputFits : destination.toNat + 16 ≤ memory.bytes.size)
-    (symbol : GuestInt256.decode state.host.objects word = .ok (.symbol SupplyFlashSymbol.label))
+    (symbol : GuestInt256.decode state.host.objects word = .ok (.symbol symbolBytes))
     (capacity : 2 ≤ limits.locals) (room : state.host.objects.size < 2^31)
     (caller : VM.Frame) (callers : List VM.Frame) (saved : state.callers = caller :: callers) :
     let callback := LinkedLedger.contractFrameHost 28 artifact.core ctx nested
     let handle := GuestObjects.reference state.host.objects.size 75
-    let objects := state.host.objects.push (.vector [⟨.symbol SupplyFlashSymbol.label, some word⟩])
+    let objects := state.host.objects.push (.vector [⟨.symbol symbolBytes, some word⟩])
     ∃ contents,
       contents.size = memory.bytes.size ∧
-      GuestInt256.decode objects handle = .ok SupplyFlashSymbol.key ∧
+      GuestInt256.decode objects handle = .ok (.vector [.symbol symbolBytes]) ∧
       Memory.loadU 64 8 contents destination 0 = .ok 0 ∧
       Memory.loadU 64 8 contents destination 8 = .ok handle ∧
       (∀ boundary, (pointer - 16).toNat + 16 ≤ boundary → destination.toNat + 16 ≤ boundary →
@@ -125,8 +125,8 @@ theorem loaded_flash_vector_writes_record {bytes : ByteArray} (artifact : Contra
     simpa [step, atVector, vector, vectorBase, SupplyFlashVector.vectorEntryState, savedVector, stored, loc,
       ReceiptSubtraction.frame, SorobanLean.Wasm.Value.type, Nat.not_lt.mpr capacity, layout, code,
       allocated, atGlobal, entry, recordEntry] using called
-  obtain ⟨decoded, madeVector⟩ := SupplyFlashVector.loaded_flash_vector_returns artifact vectorChecked balance
-    imported memoryVisible ctx nested limits vectorBase start word room visibleWord symbol savedVector state.callers rfl
+  obtain ⟨decoded, madeVector⟩ := SupplyFlashVector.loaded_singleton_symbol_vector_returns artifact vectorChecked balance
+    imported memoryVisible ctx nested limits vectorBase start word symbolBytes room visibleWord symbol savedVector state.callers rfl
   let withObjects := {stored with «host» := {state.host with objects}}
   let after := frame withObjects loc afterVector [.i64 handle]
   have atResult : VM.Advances step atVector after := .next enters madeVector
@@ -208,6 +208,46 @@ theorem loaded_flash_vector_writes_record {bytes : ByteArray} (artifact : Contra
         (PauseKeyBuilder.store_agreesFrom highStored outer))
   exact ⟨contents, sameSize, decoded, outputHead, readHigh, preserves, vectorResult.trans (record.trans done)⟩
 
+theorem loaded_flash_vector_writes_record {bytes : ByteArray} (artifact : Contract.Loaded bytes 28)
+    (checked : controllerFlashRecordChecked artifact.core = true)
+    (balance : BalanceRequest.controllerBalanceRequestsChecked artifact.core = true)
+    (imported : BalanceRequest.controllerBalanceVectorImportChecked artifact.core = true)
+    (memoryVisible : artifact.core.exports.any (fun entry => entry.name == "memory" &&
+      entry.kind == .memory && entry.index == 0) = true)
+    (ctx : GuestLedger.Context) (nested : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (pointer destination : BitVec 32) (word : Word) (memory : MemoryState)
+    (decl : Global) (globalFound : artifact.core.globals[0]? = some decl) (mutable : decl.mutable = true)
+    (typed : decl.init.type = .i32) (stackValue : state.inst.globals[0]? = some (.i32 pointer))
+    (visible : state.inst.memory = some memory)
+    (scratchFits : (pointer - 16).toNat + 16 ≤ memory.bytes.size)
+    (address : (pointer - 16 + 8).toNat = (pointer - 16).toNat + 8)
+    (wireFits : (pointer - 16 + 8).toNat + 8 < 2^32)
+    (outputFits : destination.toNat + 16 ≤ memory.bytes.size)
+    (symbol : GuestInt256.decode state.host.objects word = .ok (.symbol SupplyFlashSymbol.label))
+    (capacity : 2 ≤ limits.locals) (room : state.host.objects.size < 2^31)
+    (caller : VM.Frame) (callers : List VM.Frame) (saved : state.callers = caller :: callers) :
+    let callback := LinkedLedger.contractFrameHost 28 artifact.core ctx nested
+    let handle := GuestObjects.reference state.host.objects.size 75
+    let objects := state.host.objects.push (.vector [⟨.symbol SupplyFlashSymbol.label, some word⟩])
+    ∃ contents,
+      contents.size = memory.bytes.size ∧
+      GuestInt256.decode objects handle = .ok SupplyFlashSymbol.key ∧
+      Memory.loadU 64 8 contents destination 0 = .ok 0 ∧
+      Memory.loadU 64 8 contents destination 8 = .ok handle ∧
+      (∀ boundary, (pointer - 16).toNat + 16 ≤ boundary → destination.toNat + 16 ≤ boundary →
+        PauseKeyBuilder.agreesFrom memory.bytes contents boundary) ∧
+      VM.Advances (VM.step artifact.core callback limits) (recordEntry state destination word)
+        {state with
+          «host» := {state.host with objects}
+          frame := caller
+          callers
+          inst := {state.inst with memory := some {memory with bytes := contents}}} :=
+  loaded_singleton_symbol_vector_writes_record artifact checked balance imported memoryVisible ctx nested limits
+    state pointer destination word SupplyFlashSymbol.label memory decl globalFound mutable typed stackValue visible
+    scratchFits address wireFits outputFits symbol capacity room caller callers saved
+
 end LendingController.SupplyFlashRecord
 
 #audit_soroban_theorem LendingController.SupplyFlashRecord.loaded_flash_vector_writes_record
+
+#audit_soroban_theorem LendingController.SupplyFlashRecord.loaded_singleton_symbol_vector_writes_record

@@ -665,6 +665,43 @@ theorem loaded_app_version_enters_key_builder {bytes : ByteArray}
     exact called
   exact allocates.trans (prepares.trans (.next enters (steps_advance (count := 2) rfl)))
 
+/-- The checked function export starts at exactly the getter trace's entry frame. -/
+theorem checked_app_version_export_entry {wasm : Module}
+    (checked : controllerAppVersionReadChecked wasm = true) :
+    ∃ entry signature fn,
+      (wasm.exports.find? fun item => item.name = "get_app_version" && item.kind = .func) = some entry ∧
+      VM.functionType wasm entry.index = .ok signature ∧ signature.params = #[] ∧
+      wasm.imports.size ≤ entry.index ∧
+      wasm.functions[entry.index - wasm.imports.size]? = some fn ∧
+      (∀ limits : VM.LimitsConfig, 3 ≤ limits.locals →
+        fn.locals.foldl (fun n (count, _) => n + count) 0 ≤ limits.locals) ∧
+      ∀ (inst : VM.Instance) (stateHost : GuestLedger.State),
+        (let locals := fn.locals.foldl (fun acc (count, kind) =>
+          acc ++ Array.replicate count kind.zero) #[]
+         ({ frame := { result := signature.result, locals, code := fn.body }
+            callers := [{ result := signature.result }]
+            inst := inst
+            «host» := stateHost } : VM.State GuestLedger.State)) = getterEntry inst stateHost := by
+  simp only [controllerAppVersionReadChecked, Bool.and_eq_true] at checked
+  obtain ⟨fn, defined, typed, found, layout, code⟩ := PauseKeyBuilder.checked_function checked.1.1.2
+  have foundName := checked.1.1.1.2
+  cases exportFound : (wasm.exports.find? fun entry =>
+      entry.name == "get_app_version" && entry.kind == .func) with
+  | none => simp [exportFound] at foundName
+  | some entry =>
+    have idx : entry.index = 377 := by simpa [exportFound] using foundName
+    refine ⟨entry, getterType, fn, ?_, ?_, rfl, ?_, ?_, ?_, ?_⟩
+    · rfl
+    · simpa only [idx] using typed
+    · simpa only [idx] using defined
+    · rw [idx]
+      exact found
+    · intro limits enough
+      rwa [layout]
+    · intro inst stateHost
+      rw [layout, code]
+      rfl
+
 end LendingController.AppVersionRead
 
 #audit_soroban_theorem LendingController.AppVersionRead.loaded_app_version_reader_reaches_record
@@ -672,3 +709,5 @@ end LendingController.AppVersionRead
 #audit_soroban_theorem LendingController.AppVersionRead.loaded_app_version_from_decoded_key
 
 #audit_soroban_theorem LendingController.AppVersionRead.loaded_app_version_enters_key_builder
+
+#audit_soroban_theorem LendingController.AppVersionRead.checked_app_version_export_entry

@@ -5523,9 +5523,13 @@
           {
             "path": "contracts/controller/src/lib.rs",
             "line": 818
+          },
+          {
+            "path": "contracts/controller/src/governance.rs",
+            "line": 65
           }
         ],
-        "description": "Returns the current app version."
+        "description": "Reads a present U32 AppVersion and returns that exact value. The getter requires no caller authorization and emits no events. The admitted direct-executable footprint is preserved."
       },
       {
         "id": "version_missing",
@@ -5536,7 +5540,7 @@
             "line": 66
           }
         ],
-        "description": "Return INITIAL_APP_VERSION when the instance has no app version entry."
+        "description": "Returns U32 one when AppVersion is absent. The getter requires no caller authorization and emits no events. The admitted direct-executable footprint is preserved."
       }
     ],
     "transfer_ownership": [
