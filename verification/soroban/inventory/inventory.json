@@ -1707,6 +1707,56 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "Starts after the key helper. The input wire must decode to TotalSupply, the slot must be absent, and two VM locals must fit the modeled limits. The public dispatch and commit remain open.",
+        "claim": "The loaded Wasm calls the instance-storage presence import and returns canonical U32 zero on the absent-counter branch. It preserves the VM instance and applies only the Host read projection.",
+        "exports": [
+          "position_nft.total_supply"
+        ],
+        "id": "nft-total-supply-absent-after-key",
+        "property": "instance_presence_and_canonical_zero_return",
+        "references": [
+          {
+            "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
+            "symbols": [
+              "loaded_total_supply_absent_after_key"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Two fixed XDR requests and ledgers with the default native cost models and cold module loading. The native counters have no general correspondence theorem with linked Lean.",
+        "claim": "The locked Protocol 28 enforcing Host returns the exact U32 count for absent and populated counters, preserves the read-only footprint and both TTLs, and enforces the observed CPU and memory boundaries. Linked Lean agrees on both returns and projected effects.",
+        "exports": [
+          "position_nft.total_supply"
+        ],
+        "id": "nft-total-supply-metered-fixtures",
+        "property": "metered_native_success_and_projected_linked_effects",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/position_nft_total_supply_metered.rs",
+            "symbols": [
+              "metered_position_nft_total_supply_reads_absent_and_present_counters"
+            ]
+          },
+          {
+            "path": "verification/soroban/production/PositionNftSupplyReplay.lean.in",
+            "symbols": []
+          },
+          {
+            "path": "verification/soroban/production/position-nft-supply-metering.sh",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
         "boundary": "Concrete Protocol 28 ledgers and source-account grants.",
         "claim": "Enforcing native and linked Lean replays compare exact query returns, ownership and enumeration changes, approval and transfer events, and exact failures with rollback.",
         "exports": [
@@ -2384,6 +2434,7 @@
       "tests/test-harness/tests/multiply_linked_wasm.rs": "f40aa9b4709be85c1e990e270891ac82ab88ddcbfac71e12124db44f7c39384c",
       "tests/test-harness/tests/pool_reserves_linked_wasm.rs": "319e2e18ad2738770a912526e1dd5e146c1bed0b44dd81597ed6557f389d83f6",
       "tests/test-harness/tests/position_nft_linked_wasm.rs": "a5ad60ae20a96291d05356fde6a406e6b4a0be06c78316058874887265f91914",
+      "tests/test-harness/tests/position_nft_total_supply_metered.rs": "2c3a87fc38151e0241e01a0da59af36f0afd42090cecfaa639f915cf4e1d16f8",
       "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs": "5cce12c61efc3294f3e40d8ada2a670c080156a869f7c1b2cbf1879b0f665b1b",
       "tests/test-harness/tests/price_aggregator_linked_wasm.rs": "8a7459c06a524cca4cd5f9fae80e33a2496024b1f43e7f3b77763ee8d60554c6",
       "tests/test-harness/tests/repay_linked_wasm.rs": "90ef7780a402a041b9d27b78c85871913f1e6606009818c8a9cdff276ac1688e",
@@ -2430,12 +2481,14 @@
       "verification/soroban/pool-endpoints/ReservesRead.lean": "aaf988059fe84aaa6f11db99fe345f61fffe429e93f04f6f1361d60a4a172f50",
       "verification/soroban/pool-endpoints/ReservesResult.lean": "07905ba00ccd146720bfee49382f07f20eebf4a09bd161179722485c387434a5",
       "verification/soroban/pool-endpoints/ReservesTypedUnpack.lean": "3d8f2ef726f54e7f2b0ab389d08755855da812238d852b8145d5f2e348d060a6",
-      "verification/soroban/position-nft/TotalSupplyReturn.lean": "fb1e4c42bf33c10a2af9eed2464b07bfde9b4fede4aa5a6306f631d4ee576728",
+      "verification/soroban/position-nft/TotalSupplyReturn.lean": "6cd8942a8420bce29e403ebda4ceeb081e81b3a6d2dfb76b91db6d9762d3a2ea",
       "verification/soroban/price-aggregator/DeploymentCreation.lean": "b4d37466cfd82613ece366313ba3d1d92902ae863e8bc36d6716192f1e72b67e",
       "verification/soroban/price-aggregator/OwnerRenewal.lean": "9ec4d5a5c95e61c0bbbbb35562a8531d2217e86cee0d977980e4976ee4bede8a",
       "verification/soroban/price-aggregator/OwnerReturn.lean": "b237b244f1888a8cc0490a1cb251ee4220c8d1c2598e2f773a48acd44f70885f",
       "verification/soroban/price-aggregator/PriceResolutionError.lean": "ed5ad745b29b3ac0a0584499e241106e0e4afb71b84014361c3009041f5878fd",
       "verification/soroban/price-aggregator/PublicEntry.lean": "3c1be0aef8c6dda3266070e3601209a332768262e2551158229288b5e2d55cfd",
+      "verification/soroban/production/PositionNftSupplyReplay.lean.in": "de6ac31111d86ab6be4c3b6ebdde531f2d2c4e6fc66a43d3df784964a5d4faa7",
+      "verification/soroban/production/position-nft-supply-metering.sh": "f00162600b492b7b7c94ba1dc9aa7080df6ceb5c8479fd2f1259854422a19f14",
       "verification/soroban/repay/ControllerRepayEntry.lean": "af644382971512125a817084d973c6fca7e326fb60d6b68e7ea536cba6003609",
       "verification/soroban/repay/PoolRepayLoopPayout.lean": "2bbbefd26f06877f6d8a0f96c439cc96969db07a8591952eead0e464e34a9bd1",
       "verification/soroban/repay/PoolRepayRefund.lean": "26aa0e628f563c03cf9a25e6ef17700ecd7cb2015d88cae88dc0055f95b78e53",

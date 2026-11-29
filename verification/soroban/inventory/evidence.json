@@ -1145,6 +1145,44 @@
     ]
   },
   {
+    "id": "nft-total-supply-absent-after-key",
+    "exports": ["position_nft.total_supply"],
+    "property": "instance_presence_and_canonical_zero_return",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The loaded Wasm calls the instance-storage presence import and returns canonical U32 zero on the absent-counter branch. It preserves the VM instance and applies only the Host read projection.",
+    "boundary": "Starts after the key helper. The input wire must decode to TotalSupply, the slot must be absent, and two VM locals must fit the modeled limits. The public dispatch and commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
+        "symbols": ["loaded_total_supply_absent_after_key"]
+      }
+    ]
+  },
+  {
+    "id": "nft-total-supply-metered-fixtures",
+    "exports": ["position_nft.total_supply"],
+    "property": "metered_native_success_and_projected_linked_effects",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "The locked Protocol 28 enforcing Host returns the exact U32 count for absent and populated counters, preserves the read-only footprint and both TTLs, and enforces the observed CPU and memory boundaries. Linked Lean agrees on both returns and projected effects.",
+    "boundary": "Two fixed XDR requests and ledgers with the default native cost models and cold module loading. The native counters have no general correspondence theorem with linked Lean.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/position_nft_total_supply_metered.rs",
+        "symbols": ["metered_position_nft_total_supply_reads_absent_and_present_counters"]
+      },
+      {
+        "path": "verification/soroban/production/PositionNftSupplyReplay.lean.in",
+        "symbols": []
+      },
+      {
+        "path": "verification/soroban/production/position-nft-supply-metering.sh",
+        "symbols": []
+      }
+    ]
+  },
+  {
     "id": "nft-query-and-approval-replays",
     "exports": [
       "position_nft.name",

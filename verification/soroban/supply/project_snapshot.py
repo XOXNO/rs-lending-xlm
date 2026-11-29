@@ -10,10 +10,15 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("initial", type=Path)
 parser.add_argument("artifacts", type=Path)
 parser.add_argument("extra_contracts", nargs="*")
+parser.add_argument("--position-nft-only", action="store_true")
 parser.add_argument("--after", nargs=2, metavar=("LEAN_NAME", "SNAPSHOT"), action="append", default=[])
 args = parser.parse_args()
 initial = json.loads(args.initial.read_text())
-contract_names = ("controller", "pool", "position_nft", "price_aggregator", *args.extra_contracts)
+if args.position_nft_only and args.extra_contracts:
+    parser.error("--position-nft-only cannot be combined with extra contracts")
+contract_names = (("position_nft",) if args.position_nft_only else
+                  ("controller", "pool", "position_nft", "price_aggregator", *args.extra_contracts))
+entry_contract = "position_nft" if args.position_nft_only else "controller"
 hash_to_name = {
     hashlib.sha256((args.artifacts / (name + ".wasm")).read_bytes()).hexdigest(): name
     for name in contract_names
@@ -135,8 +140,9 @@ if initial["network_id"] != "00" * 32:
     raise ValueError("expected the supply fixture's network id")
 for name, ident in ids.items():
     print(f"def {name}Id : Auth.ContractId := {ident}")
-print(f"def usdcId : Auth.ContractId := {asset_ids[9]}")
-print(f"def alternateId : Auth.ContractId := {asset_ids[10]}")
+if not args.position_nft_only:
+    print(f"def usdcId : Auth.ContractId := {asset_ids[9]}")
+    print(f"def alternateId : Auth.ContractId := {asset_ids[10]}")
 if "mock_oracle" in ids and 11 in asset_ids:
     print(f"def freshLegId : Auth.ContractId := {asset_ids[11]}")
 
@@ -170,7 +176,7 @@ def context (source : SacClassic.AccountId) : GuestLedger.Context :=
     protocolVersion := {initial['protocol_version']}, sequence := {initial['sequence_number']},
     timestamp := {initial['timestamp']}, networkId := Vector.replicate 32 0, maxEntryTtl := {initial['max_entry_ttl']}
   }}
-  {{ storage := openStorage controllerId
+  {{ storage := openStorage {entry_contract}Id
     time := ⟨{initial['sequence_number']}, {initial['sequence_number']+initial['max_entry_ttl']-1}⟩
     source
     ttlContext := openStorage ()

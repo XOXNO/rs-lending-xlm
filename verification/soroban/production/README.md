@@ -36,3 +36,29 @@ replays a reserved public call with the locked enforcing Host and exact
 release artifact. It checks XDR admission, CPU and memory boundary behavior,
 the exact rejection, and the absence of guest execution and committed
 effects. General native-to-Lean correspondence remains open.
+
+### Position NFT supply reads
+
+The Position NFT fixture deploys the pinned Wasm on Protocol 28, then
+queries `total_supply` with a read-only footprint containing the contract
+instance and its Wasm code. The second input is captured after two
+authorized mints. The enforcing Host decodes the call from XDR and runs
+with the locked default cost models, diagnostics off, and no module cache.
+
+```sh
+verification/soroban/production/position-nft-supply-metering.sh \
+  /path/to/built/pinned/soroban-lean /path/to/v2.1.0-wasm
+```
+
+| Supply counter | XDR return | CPU instructions | Metered memory bytes | Wasm instruction charge iterations |
+| --- | --- | ---: | ---: | ---: |
+| Absent | `U32(0)` | 2,118,212 | 471,543 | 1,541 |
+| Present after two mints | `U32(2)` | 2,125,329 | 472,285 | 1,619 |
+
+Both exact budget boundaries admit the invocation. Reducing either limit by
+one reports `Budget/ExceededLimit` with no committed changes or events. The
+successful calls preserve both input TTLs and emit no events. Linked Lean
+replays the same two projected input ledgers and checks the return values and
+observable effects. The native checks use the locked Host budget counters.
+A general relation between those counters and the linked Lean model remains
+open. [Native fixture](../../../tests/test-harness/tests/position_nft_total_supply_metered.rs)
