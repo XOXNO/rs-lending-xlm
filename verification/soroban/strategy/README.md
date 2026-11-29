@@ -98,3 +98,18 @@ The [extracted same-market settlement theorem](../../aeneas/lean/PoolAeneas/Proo
 gives the exact decrease in both share balances with Pool cash
 preserved. The compiled `repay_debt_with_collateral` dispatch and
 return path still need to connect to that result.
+
+
+### Pinned flash loan replay
+
+The enforcing native Host and linked Lean run the Controller and Pool
+Wasm with a locally compiled receiver. A one-unit principal with a
+positive fee rate charges a one-unit minimum fee. The replay checks cash,
+revenue shares, token balances, allowance, events, and guard cleanup.
+If the receiver approves one unit less than principal plus fee, the Pool
+returns contract error 402 and the outer transaction restores the ledger.
+
+The [extracted fee proofs](../../aeneas/lean/PoolAeneas/Proofs/Flash.lean)
+cover half-up fee rounding and the exact floor-rounded revenue shares,
+capped by signed i128 capacity. The compiled settlement path and general
+callback behavior still need symbolic composition.

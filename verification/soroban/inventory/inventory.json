@@ -2126,12 +2126,57 @@
           "v2.1.0"
         ],
         "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Concrete Protocol 28 source-account fixture, Stellar Asset Contract, and compiled test receiver. General callback behavior, symbolic arithmetic composition, and production metering remain open.",
+        "claim": "The enforcing Host and linked Lean agree on the one-unit minimum fee, exact principal and fee collection, cash and revenue accounting, and rollback after a one-unit allowance shortfall returns contract error 402.",
+        "exports": [
+          "controller.flash_loan",
+          "pool.flash_loan"
+        ],
+        "id": "flash-loan-minimum-fee-and-shortfall-replay",
+        "property": "minimum_fee_accounting_and_late_rollback",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/flash_loan_linked_wasm.rs",
+            "symbols": [
+              "flash_loan_compiled_minimum_fee_and_shortfall_rollback"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Successful extracted arithmetic under the stated market, decimal and signed range bounds. Token transfers, allowance, callback, compiled balance guards and the final market ceiling remain separate.",
+        "claim": "The extracted fee terms use half-up basis-point rounding with a one-unit minimum for a positive fee rate. The extracted booking increases cash by the fee and mints the exact floor-converted revenue shares capped by signed i128 capacity.",
+        "exports": [
+          "pool.flash_loan"
+        ],
+        "id": "flash-loan-exact-fee-and-revenue-rounding",
+        "property": "exact_bps_fee_and_capped_floor_revenue_shares",
+        "references": [
+          {
+            "path": "verification/aeneas/lean/PoolAeneas/Proofs/Flash.lean",
+            "symbols": [
+              "terms_spec",
+              "book_fee_exact_spec"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "source_theorem"
       }
     ],
     "reference_sha256": {
       "tests/test-harness/src/wasm/linked_wasm.rs": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336",
       "tests/test-harness/src/wasm/linked_wasm/enforcing.rs": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad",
       "tests/test-harness/tests/borrow_linked_wasm.rs": "bdcdbeee8f893a0a09471edbcd93ed862f7a303dba3f9fc5fd7f4213ec05558f",
+      "tests/test-harness/tests/flash_loan_linked_wasm.rs": "e7479b2ba0167f152bffa81376d6f8deeb912889ea1e56e1abc5c2b235f06fd0",
       "tests/test-harness/tests/liquidation_linked_wasm.rs": "f7536687572f59abb038528bebcfbe1f45842aca703629a101fdefdc3e16a12b",
       "tests/test-harness/tests/pool_reserves_linked_wasm.rs": "319e2e18ad2738770a912526e1dd5e146c1bed0b44dd81597ed6557f389d83f6",
       "tests/test-harness/tests/position_nft_linked_wasm.rs": "a5ad60ae20a96291d05356fde6a406e6b4a0be06c78316058874887265f91914",
@@ -2145,6 +2190,7 @@
       "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean": "e16ccd80e7eca8a94ccd559e48a05321d26ad0f23e05c9cafec2e15f889a9217",
       "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean": "27f76da1b9697d44669c1e50c4b60547bdcc3fb9284e0d37841ac0b48a3e12ca",
       "verification/aeneas/lean/ControllerAeneas/Proofs/Totals.lean": "162d2227cc4537adbe06645ff345c719a09fd7789d9f561080f3813fab88a6a8",
+      "verification/aeneas/lean/PoolAeneas/Proofs/Flash.lean": "81ae2cc2bcc07e8483bc9e9072682615cb5584806e0fc4502bab951a8b3689c0",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean": "ee3986ebb7a7757b50cc09ea77828310c969688241643f8baec25cfea55a6ea7",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean": "2c38b5d89fb9ff99a86da674c2079a9314227432fd1a111ca06629a3aa1dab30",
       "verification/aeneas/lean/PoolAeneas/Proofs/NetSettlementReconciliation.lean": "2e37db9969921b35050172306ce40a9549ea9a42f1583cba5e4d1a7bcdc0d286",

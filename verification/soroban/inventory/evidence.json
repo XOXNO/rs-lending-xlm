@@ -1573,5 +1573,49 @@
         ]
       }
     ]
+  },
+  {
+    "id": "flash-loan-minimum-fee-and-shortfall-replay",
+    "exports": [
+      "controller.flash_loan",
+      "pool.flash_loan"
+    ],
+    "property": "minimum_fee_accounting_and_late_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree on the one-unit minimum fee, exact principal and fee collection, cash and revenue accounting, and rollback after a one-unit allowance shortfall returns contract error 402.",
+    "boundary": "Concrete Protocol 28 source-account fixture, Stellar Asset Contract, and compiled test receiver. General callback behavior, symbolic arithmetic composition, and production metering remain open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/flash_loan_linked_wasm.rs",
+        "symbols": [
+          "flash_loan_compiled_minimum_fee_and_shortfall_rollback"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "flash-loan-exact-fee-and-revenue-rounding",
+    "exports": [
+      "pool.flash_loan"
+    ],
+    "property": "exact_bps_fee_and_capped_floor_revenue_shares",
+    "scope": "source_theorem",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The extracted fee terms use half-up basis-point rounding with a one-unit minimum for a positive fee rate. The extracted booking increases cash by the fee and mints the exact floor-converted revenue shares capped by signed i128 capacity.",
+    "boundary": "Successful extracted arithmetic under the stated market, decimal and signed range bounds. Token transfers, allowance, callback, compiled balance guards and the final market ceiling remain separate.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/Flash.lean",
+        "symbols": [
+          "terms_spec",
+          "book_fee_exact_spec"
+        ]
+      }
+    ]
   }
 ]

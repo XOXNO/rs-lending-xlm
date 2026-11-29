@@ -140,6 +140,59 @@ Never aborts under the hypotheses.
 
 Hypotheses: INV-ACCT-01, `supply_index > 0`, `decimals < 27` (listed assets
 have at most 18), the fee's RAY value and `cash + F` fit `i128`. -/
+theorem book_fee_exact_spec (c : market_cache.Cache) (fee : Std.I128)
+    (hinv : SharesInv c) (hidx : 0 < c.supply_index.val) (hfee : 0 ≤ fee.val)
+    (hdec : c.params.asset_decimals.val < 27)
+    (hA : fee.val * 10^(27 - c.params.asset_decimals.val) < 2^127)
+    (hcash : c.cash.val + fee.val < 2^127) :
+    ops.flash.book_fee c fee ⦃ c' =>
+      SharesInv c' ∧ c'.cash.val = c.cash.val + fee.val ∧
+      ∃ s : Int, 0 ≤ s ∧ c'.revenue.val = c.revenue.val + s ∧
+        c'.supplied.val = c.supplied.val + s ∧
+        (∀ q, IsFloor (fee.val * 10^(27 - c.params.asset_decimals.val) * 10^27)
+          c.supply_index.val q →
+          s = min (min (2^127 - 1) q) (2^127 - 1 - c.supplied.val)) ∧
+        c' = { c with cash := c'.cash, revenue := c'.revenue, supplied := c'.supplied } ⦄ := by
+  unfold ops.flash.book_fee
+  simp only [market_cache.Cache.impl.env, market_cache.Cache.impl.params, bind_ok]
+  have hp : (0 : Int) ≤ 10^(27 - c.params.asset_decimals.val) := by positivity
+  step with from_asset_spec c.env fee c.params.asset_decimals hdec
+    ⟨by nlinarith, hA⟩ as ⟨pf, hpf⟩
+  step with add_protocol_revenue_spec c pf hinv hidx (by rw [hpf]; positivity) as ⟨c1, hc1, hz, hnz⟩
+  have hc1eq : c1.cash = c.cash ∧ (∃ s : Int, 0 ≤ s ∧ c1.revenue.val = c.revenue.val + s ∧
+      c1.supplied.val = c.supplied.val + s ∧
+      (∀ q, IsFloor (pf.val * 10^27) c.supply_index.val q →
+        s = min (min (2^127 - 1) q) (2^127 - 1 - c.supplied.val)) ∧
+      c1 = { c with revenue := c1.revenue, supplied := c1.supplied }) := by
+    by_cases h0 : pf.val = 0
+    · rw [hz h0]
+      refine ⟨rfl, 0, le_refl _, by simp, by simp, ?_, rfl⟩
+      intro q rounded
+      have zero := isFloor_ediv (pf.val * 10^27) c.supply_index.val hidx
+      have quotient := IsFloor.unique (ne_of_gt hidx) rounded zero
+      rw [h0, zero_mul, Int.zero_ediv] at quotient
+      have cap : 0 ≤ 2^127 - 1 - c.supplied.val := by have := (i128_bounds c.supplied).2; omega
+      rw [quotient, min_eq_right (by norm_num : (0 : Int) ≤ 2^127 - 1), min_eq_left cap]
+    · obtain ⟨s, hs0, rounded, hr, hs, heq⟩ := hnz h0
+      refine ⟨by rw [heq], s, hs0, hr, hs, rounded, heq⟩
+  obtain ⟨hcc, s, hs0, hr, hs, rounded, heq⟩ := hc1eq
+  have hok : ∃ c2, market_cache.cash.Cache.credit_cash c1 fee = ok c2 :=
+    (credit_cash_spec c1 fee).1.mpr ⟨hfee, by rw [hcc]; exact hcash⟩
+  obtain ⟨c2, hc2⟩ := hok
+  obtain ⟨hcv, hc2eq⟩ := (credit_cash_spec c1 fee).2 c2 hc2
+  rw [hc2]
+  simp only [WP.spec_ok]
+  have hrev : c2.revenue = c1.revenue := by rw [hc2eq]
+  have hsup : c2.supplied = c1.supplied := by rw [hc2eq]
+  have hbor : c2.borrowed = c1.borrowed := by rw [hc2eq]
+  refine ⟨?_, by rw [hcv, hcc], s, hs0, by rw [hrev, hr], by rw [hsup, hs], ?_, ?_⟩
+  · unfold SharesInv at *; rw [hrev, hsup, hbor]; exact hc1
+  · intro q floor
+    exact rounded q (by rwa [hpf])
+  · rw [hc2eq, heq]
+
+
+/-- Preserve the cash and share projection for existing callers. -/
 theorem book_fee_spec (c : market_cache.Cache) (fee : Std.I128)
     (hinv : SharesInv c) (hidx : 0 < c.supply_index.val) (hfee : 0 ≤ fee.val)
     (hdec : c.params.asset_decimals.val < 27)
@@ -150,31 +203,8 @@ theorem book_fee_spec (c : market_cache.Cache) (fee : Std.I128)
       ∃ s : Int, 0 ≤ s ∧ c'.revenue.val = c.revenue.val + s ∧
         c'.supplied.val = c.supplied.val + s ∧
         c' = { c with cash := c'.cash, revenue := c'.revenue, supplied := c'.supplied } ⦄ := by
-  unfold ops.flash.book_fee
-  simp only [market_cache.Cache.impl.env, market_cache.Cache.impl.params, bind_ok]
-  have hp : (0 : Int) ≤ 10^(27 - c.params.asset_decimals.val) := by positivity
-  step with from_asset_spec c.env fee c.params.asset_decimals hdec
-    ⟨by nlinarith, hA⟩ as ⟨pf, hpf⟩
-  step with add_protocol_revenue_spec c pf hinv hidx (by rw [hpf]; positivity) as ⟨c1, hc1, hz, hnz⟩
-  have hc1eq : c1.cash = c.cash ∧ (∃ s : Int, 0 ≤ s ∧ c1.revenue.val = c.revenue.val + s ∧
-      c1.supplied.val = c.supplied.val + s ∧
-      c1 = { c with revenue := c1.revenue, supplied := c1.supplied }) := by
-    by_cases h0 : pf.val = 0
-    · rw [hz h0]; exact ⟨rfl, 0, le_refl _, by simp, by simp, rfl⟩
-    · obtain ⟨s, hs0, _, hr, hs, heq⟩ := hnz h0
-      refine ⟨by rw [heq], s, hs0, hr, hs, heq⟩
-  obtain ⟨hcc, s, hs0, hr, hs, heq⟩ := hc1eq
-  have hok : ∃ c2, market_cache.cash.Cache.credit_cash c1 fee = ok c2 :=
-    (credit_cash_spec c1 fee).1.mpr ⟨hfee, by rw [hcc]; exact hcash⟩
-  obtain ⟨c2, hc2⟩ := hok
-  obtain ⟨hcv, hc2eq⟩ := (credit_cash_spec c1 fee).2 c2 hc2
-  rw [hc2]
-  simp only [WP.spec_ok]
-  have hrev : c2.revenue = c1.revenue := by rw [hc2eq]
-  have hsup : c2.supplied = c1.supplied := by rw [hc2eq]
-  have hbor : c2.borrowed = c1.borrowed := by rw [hc2eq]
-  refine ⟨?_, by rw [hcv, hcc], s, hs0, by rw [hrev, hr], by rw [hsup, hs], ?_⟩
-  · unfold SharesInv at *; rw [hrev, hsup, hbor]; exact hc1
-  · rw [hc2eq, heq]
+  step with book_fee_exact_spec c fee hinv hidx hfee hdec hA hcash as ⟨next, inv, cash, s, nonneg,
+    revenue, supplied, _, shape⟩
+  exact ⟨inv, cash, s, nonneg, revenue, supplied, shape⟩
 
 end PoolAeneas.Proofs
