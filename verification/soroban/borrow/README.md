@@ -8,6 +8,16 @@ on success and a trap with the original host state when the caller lacks
 source authorization. The theorem starts at the helper frame, where the
 caller account is already represented by an object handle.
 
+The Pool release check locates its `borrow` export and the exact call to
+the common owner helper. Three Lean theorems follow the Wasm steps after
+the owner getter returns. They check the presence flag and load the owner
+address word from linear memory. The linked frame accepts the Controller
+as a direct invoker when that address matches the owner, and traps if a
+different invoker has no matching owner grant. The theorems assume that
+the getter has written the owner record. Connecting the getter to the
+Pool's instance storage and proving the remaining return steps are still
+open.
+
 The native test runs the released Controller, Pool, Position NFT, and Price
 Aggregator in a fresh host using Stellar Asset Contracts and a Wasm oracle
 fixture. It supplies USDC collateral in setup, then borrows two ETH legs that
