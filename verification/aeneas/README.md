@@ -75,7 +75,8 @@ returns (does not panic) and its result satisfies `P`. "Never aborts" means
 * The borrow index never decreases and is capped (INV-IDX-01). Supplier
   rewards plus the protocol fee equal the accrued interest (INV-IDX-05).
 
-**Pool accounting** (`PoolAeneas`, [pool accounting](docs/pool.md))
+**Pool accounting** (`PoolAeneas`, [pool accounting](docs/pool.md),
+[repay vertical summary](docs/repay-vertical.md))
 
 The Aeneas-first Borrow slice and its exact Soroban boundary are recorded in
 [Borrow: Aeneas proof and Soroban boundary](docs/borrow-vertical.md).

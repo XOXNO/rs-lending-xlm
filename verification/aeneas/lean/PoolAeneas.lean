@@ -45,6 +45,7 @@ import PoolAeneas.Proofs.NetSettlementReconciliation
 import PoolAeneas.Proofs.Summaries
 import PoolAeneas.Proofs.NoFit
 import PoolAeneas.Proofs.WithdrawSourceSummary
+import PoolAeneas.Proofs.RepayVertical
 -- The market value ceiling as a stored-state invariant of every leg.
 import PoolAeneas.Proofs.ValueCeiling
 -- Aeneas-first Borrow vertical slice: source-level success and first errors.
