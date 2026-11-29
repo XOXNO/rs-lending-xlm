@@ -18,7 +18,7 @@ through the native Stellar Asset Contract.
 
 `PoolRepayRefund.lean` checks the Pool artifact's SHA-256 and loads it under
 Protocol 28. It checks the shared owner-gate call and the refund call site in
-the released `repay` loop. Two audited theorems cover VM slices.
+the released `repay` loop. The audited VM proofs cover three slices.
 
 - A refund with zero in both amount limbs returns from the refund helper
   without a token call and preserves the VM instance and host state.
@@ -27,11 +27,15 @@ the released `repay` loop. Two audited theorems cover VM slices.
   `transfer(pool, payer, amount)` through the Soroban Lean linked host. The
   VM result follows the actual child evaluator, including its trap or the
   encoded returned value and state.
+- From the call instruction with those operands ready, the wrapper enters
+  the linked call and checks the returned low-byte tag. A Void tag resumes
+  the caller with its previous locals, code, and remaining stack. A different
+  tag traps with `unreachable`, and a child trap skips the tag test. The
+  theorem describes the host state and VM memory at the trap boundary,
+  before any rollback by an enclosing invocation.
 
-The call-site check does not yet connect the refund amount, payer word, and
-asset address loaded by the repay loop to the typed wrapper inputs. The
-proof also leaves Pool accounting and the final Void tag assertion outside
-these slices.
+Linking the loop's asset, payer, and refund amount to the typed wrapper
+inputs remains open, along with the bridge to Pool accounting.
 
 Run the checker with Soroban Lean at
 `fe3adafc05e488480b75301739e9157120ee400a` and the checked artifact paths from

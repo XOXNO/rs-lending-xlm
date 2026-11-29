@@ -170,13 +170,17 @@ private def refundCallImport : Import := ⟨"d", "_", 5⟩
 
 private def refundCallType : FuncType := ⟨#[.i64, .i64, .i64], some .i64⟩
 
+private def transferWrapperType : FuncType := ⟨refundCallType.params, none⟩
+
 private def transferSymbol : GuestObjects.Word := 65154533130155790
 
 private def transferForward : List Instr := [.localGet 0, .localGet 1, .localGet 2]
 
+private def voidBranch : Instr := .ite none [.unreachable] []
+
 private def transferGuard : List Instr :=
   [.const (.i64 255), .numeric (.bin .i64 .and), .const (.i64 2),
-    .numeric (.rel .i64 .ne), .ite none [.unreachable] []]
+    .numeric (.rel .i64 .ne), voidBranch]
 
 private def checkedTransferWrapper : List Instr → Bool
   | [.localGet 0, .localGet 1, .localGet 2, .call 27, .const (.i64 mask), .numeric (.bin .i64 .and),
@@ -198,7 +202,8 @@ private def hasTransferHelpers (body : List Instr) : Bool :=
 forwarding wrapper, and linked import used for a nonzero Pool refund. -/
 def poolRepayTransferChecked (wasm : Module) : Bool :=
   (functionAt wasm 58).any (hasTransferHelpers ∘ Function.body) &&
-  (functionAt wasm 138).any (checkedTransferWrapper ∘ Function.body) &&
+  (functionAt wasm 138).any (fun fn => fn.locals.isEmpty && checkedTransferWrapper fn.body) &&
+  (VM.functionType wasm 138).toOption == some transferWrapperType &&
   decide (27 < wasm.imports.size ∧ wasm.imports[27]? = some refundCallImport ∧
     (VM.functionType wasm 27).toOption = some refundCallType) &&
   wasm.exports.any (fun entry => entry.name == "memory" && entry.kind == .memory && entry.index == 0)
@@ -297,7 +302,9 @@ theorem poolRepayRefundDispatch
         | .ok word => .next (continuation word.toList) := by
   dsimp only
   simp only [poolRepayTransferChecked, Bool.and_eq_true] at checked
-  obtain ⟨⟨⟨_, wrapper⟩, importCheck⟩, memoryCheck⟩ := checked
+  obtain ⟨⟨⟨⟨_, wrapper⟩, _⟩, importCheck⟩, memoryCheck⟩ := checked
+  have wrapperBody : (functionAt pool.core 138).any (checkedTransferWrapper ∘ Function.body) = true := by
+    cases shape : functionAt pool.core 138 <;> simp_all
   obtain ⟨inImports, foundImport, signature⟩ := of_decide_eq_true importCheck
   have foundType : VM.functionType pool.core 27 = .ok refundCallType := by
     cases ty : VM.functionType pool.core 27 <;> simp_all [Except.toOption]
@@ -320,7 +327,7 @@ theorem poolRepayRefundDispatch
     asset vector decoded external)
   have step := VM.call_import_step pool.core guestHost limits atImport transferGuard 27 refundCallType
     refundCallImport inImports foundImport foundType
-  refine ⟨transferBody_of_checked _ wrapper, .next rfl (.next rfl (.next rfl .refl)), ?_⟩
+  refine ⟨transferBody_of_checked _ wrapperBody, .next rfl (.next rfl (.next rfl .refl)), ?_⟩
   dsimp [atImport, transferFrame, refundCallType] at step
   have typedArgs : #[SorobanLean.Wasm.Value.i64 asset, .i64 transferSymbol, .i64 vector].map
       SorobanLean.Wasm.Value.type = #[ValType.i64, .i64, .i64] := by
@@ -348,10 +355,225 @@ theorem poolRepayRefundDispatch
         simp only [SorobanLean.Wasm.Value.type, Option.map_some]
         rfl
 
+
+private def testRefundWord (state : VM.State σ) (word : GuestObjects.Word) : VM.State σ :=
+  { state with frame := { state.frame with code := transferGuard, stack := [.i64 word] } }
+
+private def voidTestState (state : VM.State σ) (flag : BitVec 32) : VM.State σ :=
+  { state with frame := { state.frame with code := [voidBranch], stack := [.i32 flag] } }
+
+private theorem advanceRefundTagTest (wasm : Module) (guestHost : VM.Host σ)
+    (limits : VM.LimitsConfig) (state : VM.State σ) (word : GuestObjects.Word) :
+    VM.Advances (VM.step wasm guestHost limits) (testRefundWord state word)
+      (voidTestState state (Integer.evalRel .ne (word &&& 255) 2)) :=
+  .next rfl (.next rfl (.next rfl (.next rfl .refl)))
+
+private def voidTailState (state : VM.State σ) : VM.State σ :=
+  { state with frame := { state.frame with code := [], stack := [] } }
+
+private def invalidReturnState (state : VM.State σ) : VM.State σ :=
+  let label : VM.Label := ⟨.block, none, [], []⟩
+  let labels := label :: state.frame.labels
+  { state with frame := { state.frame with code := [.unreachable], stack := [], labels } }
+
+private theorem accepts_refund_word (wasm : Module) (guestHost : VM.Host σ)
+    (limits : VM.LimitsConfig) (state : VM.State σ) (word : GuestObjects.Word)
+    (accepted : word &&& 255 = 2) :
+    VM.Advances (VM.step wasm guestHost limits) (testRefundWord state word)
+      (voidTailState state) := by
+  have flag : Integer.evalRel .ne (word &&& 255) 2 = 0 := by
+    rw [accepted]
+    rfl
+  have tagSteps := advanceRefundTagTest wasm guestHost limits state word
+  rw [flag] at tagSteps
+  exact tagSteps.trans (.next rfl (.next rfl .refl))
+
+private theorem rejects_refund_word (wasm : Module) (guestHost : VM.Host σ)
+    (limits : VM.LimitsConfig) (state : VM.State σ) (word : GuestObjects.Word)
+    (rejected : word &&& 255 ≠ 2) :
+    ∃ count, VM.Terminates (VM.step wasm guestHost limits) (testRefundWord state word)
+      count (.error .unreachable) (invalidReturnState state) := by
+  have flag : Integer.evalRel .ne (word &&& 255) 2 = 1 := by
+    have neq : ((word &&& 255) != (2 : BitVec 64)) = true := bne_iff_ne.mpr rejected
+    simp only [Integer.evalRel, neq]
+    rfl
+  have tagSteps := advanceRefundTagTest wasm guestHost limits state word
+  rw [flag] at tagSteps
+  exact tagSteps.thenTerminates (.next rfl (.done rfl))
+
+
+private theorem wrapperEntry_of_checked (wasm : Module)
+    (checked : poolRepayTransferChecked wasm = true) :
+    ∃ fn, wasm.imports.size ≤ 138 ∧ wasm.functions[138 - wasm.imports.size]? = some fn ∧
+      VM.functionType wasm 138 = .ok transferWrapperType ∧ fn.locals = #[] ∧
+      fn.body = transferForward ++ .call 27 :: transferGuard := by
+  simp only [poolRepayTransferChecked, Bool.and_eq_true, beq_iff_eq] at checked
+  obtain ⟨⟨⟨⟨_, wrapper⟩, checkedType⟩, _⟩, _⟩ := checked
+  have isDefined : wasm.imports.size ≤ 138 := by
+    by_cases isImport : 138 < wasm.imports.size
+    · simp [functionAt, isImport] at wrapper
+    · exact Nat.le_of_not_gt isImport
+  have validType : VM.functionType wasm 138 = .ok transferWrapperType := by
+    cases signature : VM.functionType wasm 138 <;> simp_all [Except.toOption]
+  simp [functionAt, Nat.not_lt.mpr isDefined] at wrapper
+  cases found : wasm.functions[138 - wasm.imports.size]? with
+  | none => simp [found] at wrapper
+  | some fn =>
+    have ⟨noLocals, body⟩ : fn.locals.isEmpty = true ∧ checkedTransferWrapper fn.body = true := by
+      simpa [found] using wrapper
+    have projected : functionAt wasm 138 = some fn := by
+      simpa [functionAt, Nat.not_lt.mpr isDefined] using found
+    have exactBody := transferBody_of_checked wasm (by simpa [projected] using body)
+    exact ⟨fn, isDefined, rfl, validType, Array.empty_of_isEmpty noLocals,
+      Option.some.inj (by simpa [projected] using exactBody)⟩
+
+private theorem dispatchReply_ok_word (runChild : LinkedLedger.Nested) (request : GuestCall.Request)
+    (state : GuestLedger.State) (memory : Option MemoryState)
+    (value : Option SorobanLean.Wasm.Value)
+    (successful : (dispatchReply runChild request state memory).result = .ok value) :
+    ∃ word, value = some (.i64 word) := by
+  unfold dispatchReply at successful
+  cases returned : runChild request state with
+  | mk result next =>
+    rw [returned] at successful
+    cases result with
+    | error trap => contradiction
+    | ok result =>
+      dsimp only at successful
+      cases encoded : (GuestError.checkReturn result).bind (GuestInt256.encode state.objects) with
+      | error trap =>
+        rw [encoded] at successful
+        contradiction
+      | ok value =>
+        rw [encoded] at successful
+        rcases value with ⟨word, _⟩
+        exact ⟨word, (Except.ok.inj successful).symm⟩
+
+private def refundCaller (state : VM.State σ) (rest : List Instr)
+    (stack : List SorobanLean.Wasm.Value) : VM.Frame :=
+  { state.frame with code := rest, stack }
+
+private def refundCallStack (asset vector : GuestObjects.Word)
+    (stack : List SorobanLean.Wasm.Value) : List SorobanLean.Wasm.Value :=
+  [.i64 vector, .i64 transferSymbol, .i64 asset] ++ stack
+
+private def applyRefundReply (state : VM.State GuestLedger.State)
+    (reply : VM.HostReply GuestLedger.State) : VM.State GuestLedger.State :=
+  { state with
+    «host» := reply.state
+    inst := { state.inst with memory := reply.memory } }
+
+private theorem enter_refund_wrapper (pool : Module) (guestHost : VM.Host σ)
+    (checked : poolRepayTransferChecked pool = true) (limits : VM.LimitsConfig)
+    (localsAvailable : 3 ≤ limits.locals) (state : VM.State σ)
+    (rest : List Instr) (stack : List SorobanLean.Wasm.Value)
+    (asset vector : GuestObjects.Word) :
+    let parent := refundCaller state rest stack
+    let before := { state with frame := { parent with
+      code := .call 138 :: rest, stack := refundCallStack asset vector stack } }
+    let activated := { state with
+      frame := { result := none }
+      callers := parent :: state.callers }
+    VM.step pool guestHost limits before =
+      .next (transferFrame activated asset vector (transferForward ++ .call 27 :: transferGuard)) := by
+  obtain ⟨fn, defined, found, typed, noLocals, body⟩ := wrapperEntry_of_checked pool checked
+  let parent := refundCaller state rest stack
+  let caller := { state with frame := { parent with stack := refundCallStack asset vector stack } }
+  have step := VM.call_defined_step pool guestHost limits caller rest 138 transferWrapperType fn
+    defined found typed
+  have bound : ¬ limits.locals < 3 := Nat.not_lt.mpr localsAvailable
+  have inputs : (List.take #[ValType.i64, .i64, .i64].size
+      (refundCallStack asset vector stack)).reverse.toArray =
+      #[.i64 asset, .i64 transferSymbol, .i64 vector] := rfl
+  have dropped : (refundCallStack asset vector stack).drop 3 = stack := rfl
+  dsimp [transferWrapperType, refundCallType, caller, parent] at step
+  rw [inputs] at step
+  simpa [SorobanLean.Wasm.Value.type, noLocals, body, bound, dropped, refundCaller, transferFrame]
+    using step
+
+/-- From the checked call instruction, the linked refund wrapper passes the
+child result through the real Void tag assertion. Void resumes the parent
+with its previous stack, code, and locals. A non-Void word traps with
+unreachable. A child trap leaves before the assertion. Both failure outcomes
+give the exact VM memory and host state at this frame boundary.
+
+The typed transfer arguments must be ready on the stack at the start. These
+effects precede any rollback by an enclosing invocation. -/
+theorem poolRepayRefundReturnsToCaller
+    {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (checked : poolRepayTransferChecked pool.core = true)
+    (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context) (fuel depth : Nat)
+    (limits : VM.LimitsConfig) (localsAvailable : 3 ≤ limits.locals)
+    (state : VM.State GuestLedger.State) (rest : List Instr)
+    (stack : List SorobanLean.Wasm.Value)
+    (asset vector : GuestObjects.Word) (assetId : Auth.ContractId)
+    (payer : StellarAsset.Address) (amount : BitVec 128)
+    (target : GuestObjects.readAddress state.host.objects (GuestObjects.canonicalObjectWord asset) =
+      .ok (.contractAddress assetId))
+    (arguments : GuestObjects.readVector state.host.objects (GuestObjects.canonicalObjectWord vector) =
+      .ok [.contractAddress ctx.contractId, payer.value, .int128 .signed amount]) :
+    let parent := refundCaller state rest stack
+    let before := { state with frame := { parent with
+      code := .call 138 :: rest, stack := refundCallStack asset vector stack } }
+    let runChild := LinkedLedger.runChild registry ctx fuel depth
+    let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
+    let step := VM.step pool.core guestHost limits
+    let reply := dispatchReply runChild (refundRequest assetId ctx.contractId payer amount)
+      state.host state.inst.memory
+    let resumed := applyRefundReply { state with frame := parent } reply
+    let stops := fun trap => ∃ count final,
+      VM.Terminates step before count (.error trap) final ∧
+        final.inst = resumed.inst ∧ final.host = resumed.host
+    match reply.result with
+    | .error trap => stops trap
+    | .ok (some (.i64 word)) =>
+      if word &&& 255 = 2 then VM.Advances step before resumed else stops .unreachable
+    | _ => False := by
+  let parent := refundCaller state rest stack
+  let activated := { state with
+    frame := { result := none }
+    callers := parent :: state.callers }
+  let runChild := LinkedLedger.runChild registry ctx fuel depth
+  let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
+  let reply := dispatchReply runChild (refundRequest assetId ctx.contractId payer amount)
+    state.host state.inst.memory
+  have entered := enter_refund_wrapper pool.core guestHost checked limits localsAvailable
+    state rest stack asset vector
+  have execution := poolRepayRefundDispatch pool checked registry ctx fuel depth limits
+    activated asset vector assetId payer amount target arguments
+  dsimp only at entered execution ⊢
+  obtain ⟨_, forwarded, invoked⟩ := execution
+  have preCall := VM.Advances.next entered forwarded
+  have replyResult : (dispatchReply runChild (refundRequest assetId ctx.contractId payer amount)
+      activated.host activated.inst.memory).result = reply.result := rfl
+  rw [replyResult] at invoked
+  cases outcome : reply.result with
+  | error trap =>
+    rw [outcome] at invoked
+    obtain ⟨count, run⟩ := preCall.thenTerminates (.done invoked)
+    exact ⟨count, _, run, rfl, rfl⟩
+  | ok added =>
+    obtain ⟨word, rfl⟩ := dispatchReply_ok_word runChild
+      (refundRequest assetId ctx.contractId payer amount) state.host state.inst.memory added outcome
+    rw [outcome] at invoked
+    let ready := transferFrame (applyRefundReply activated reply) asset vector [] []
+    have advanced : VM.Advances (VM.step pool.core guestHost limits) _ (testRefundWord ready word) :=
+      preCall.trans (.next invoked .refl)
+    dsimp only
+    split
+    · rename_i accepted
+      have guard := accepts_refund_word pool.core guestHost limits ready word accepted
+      exact advanced.trans (guard.trans (.next rfl .refl))
+    · rename_i rejected
+      obtain ⟨_, guard⟩ := rejects_refund_word pool.core guestHost limits ready word rejected
+      obtain ⟨count, run⟩ := advanced.thenTerminates guard
+      exact ⟨count, _, run, rfl, rfl⟩
+
 end LendingRepay
 
 #audit_soroban_theorem LendingRepay.poolRepayZeroRefundSkipsToken
 #audit_soroban_theorem LendingRepay.poolRepayRefundDispatch
+#audit_soroban_theorem LendingRepay.poolRepayRefundReturnsToCaller
 
 open SorobanLean.Wasm SorobanLean.Host in
 def main (args : List String) : IO Unit := do
