@@ -515,7 +515,7 @@ theorem advances_to_pool_amount_encoder (module : Module) (host : VM.Host σ) (l
 
 private def matchesInstruction : Instr → Instr → Bool
   | .localGet i, .localGet j | .localTee i, .localTee j | .localSet i, .localSet j | .brIf i, .brIf j
-  | .call i, .call j => decide (i = j)
+  | .call i, .call j | .globalGet i, .globalGet j | .globalSet i, .globalSet j => decide (i = j)
   | .const x, .const y => decide (x = y)
   | .numeric x, .numeric y => decide (x = y)
   | .memory x, .memory y => decide (x = y)

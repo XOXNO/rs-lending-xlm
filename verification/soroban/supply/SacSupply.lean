@@ -1,6 +1,7 @@
 import SorobanLean.Host.LinkedLedger
 import Init.Data.String.Lemmas.Pattern.TakeDrop.String
 import ReceiptSubtraction
+import BalanceRequest
 
 namespace LendingSupply
 
@@ -652,6 +653,41 @@ def invokeSupplyChild (registry : LinkedLedger.Registry protocol) (ctx : GuestLe
   GuestCall.invokeKeepingState (·.objects) (fun state objects => { state with objects })
     (LinkedLedger.runChild registry ctx fuel (depth + 1))
 
+
+/-- The release's exact balance operands dispatch the linked SAC and marshal
+the returned i128 into the caller's existing object table. -/
+theorem linked_sac_balance_call_success (registry : LinkedLedger.Registry protocol)
+    (ctx : GuestLedger.Context) (fuel depth typeIndex : Nat) (parent next : GuestLedger.State)
+    (token pool : Auth.ContractId) (tokenWire vectorWire wire : BitVec 64)
+    (value : BitVec 128) (objects : GuestObjects.Table) (memory : Option MemoryState)
+    (decoded : GuestCall.decodeRequest parent.objects
+      [.i64 tokenWire, .i64 BalanceRequest.balanceSymbol, .i64 vectorWire] =
+        .ok (BalanceRequest.balanceRequest token pool))
+    (returned : LinkedLedger.runChild registry ctx fuel (depth + 1)
+      (sacBalanceRequest token pool) parent = (.ok (.int128 .signed value), next))
+    (encoded : GuestInt256.encode parent.objects (.int128 .signed value) = .ok (wire, objects)) :
+    invokeSupplyChild registry ctx fuel depth ⟨"d", "_", typeIndex⟩
+      #[.i64 tokenWire, .i64 BalanceRequest.balanceSymbol, .i64 vectorWire] memory parent =
+        ⟨.ok (some (.i64 wire)), memory, {next with objects}⟩ := by
+  unfold invokeSupplyChild GuestCall.invokeKeepingState
+  change (match GuestCall.decodeRequest parent.objects
+      [.i64 tokenWire, .i64 BalanceRequest.balanceSymbol, .i64 vectorWire] with
+    | .error trap => (⟨.error trap, memory, parent⟩ : VM.HostReply GuestLedger.State)
+    | .ok request => _) = _
+  rw [decoded]
+  have external : (BalanceRequest.balanceRequest token pool).functionName.startsWith "__" = false := by
+    change "balance".startsWith "__" = false
+    rw [String.startsWith_string_eq_false_iff]
+    decide
+  simp only [external, Bool.false_eq_true, ↓reduceIte]
+  change LinkedLedger.runChild registry ctx fuel (depth + 1)
+    (BalanceRequest.balanceRequest token pool) parent = _ at returned
+  rw [returned]
+  change (match GuestInt256.encode parent.objects (.int128 .signed value) with
+    | .error trap => (⟨.error trap, memory, parent⟩ : VM.HostReply GuestLedger.State)
+    | .ok (wire, table) => ⟨.ok (some (.i64 wire)), memory, {next with objects := table}⟩) = _
+  rw [encoded]
+
 /-- The Controller's plain call import dispatches `transfer(payer, pool, amount)`
     to the linked SAC. The replies expose the exact caller state after child
     commit or rollback, and the guest memory is preserved. -/
@@ -771,14 +807,14 @@ theorem loaded_controller_sac_call
     (sourceAuth : state.host.signedAuthorization = none)
     (decoded : GuestCall.decodeRequest state.host.objects [.i64 address, .i64 symbol, .i64 argVector] =
       .ok (sacSupplyRequest token payer pool amount)) :
-    let host := invokeSupplyChild registry ctx fuel depth
-    let reply := host controllerCallImport #[.i64 address, .i64 symbol, .i64 argVector] state.inst.memory state.host
+    let guestHost := invokeSupplyChild registry ctx fuel depth
+    let reply := guestHost controllerCallImport #[.i64 address, .i64 symbol, .i64 argVector] state.inst.memory state.host
     let before := { state with frame := { state.frame with code := .call 10 :: rest } }
     let after := { state with
-      host := reply.state
+      «host» := reply.state
       inst := { state.inst with memory := reply.memory }
       frame := { state.frame with code := rest } }
-    VM.step artifact.core host limits before =
+    VM.step artifact.core guestHost limits before =
       match reply.result with
       | .error trap => .done (.error trap) after
       | .ok value => .next { after with frame := { after.frame with stack := value.toList ++ tail } } := by
@@ -799,6 +835,38 @@ theorem loaded_controller_sac_call
   cases StellarAsset.transfer (sacContext ctx token)
     (LinkedLedger.enterChild state.host (sacSupplyRequest token payer pool amount) objects)
     (.account payer) (.contract pool) none amount.toInt <;> rfl
+
+
+/-- The Controller's d/_ call consumes the proved balance operand order
+and pushes the linked SAC's encoded i128 result above the scratch pointer. -/
+theorem loaded_controller_balance_import
+    {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
+    (checked : controllerSacImportChecked artifact.core = true)
+    (registry : LinkedLedger.Registry protocol) (ctx : GuestLedger.Context) (fuel depth : Nat)
+    (limits : VM.LimitsConfig) (state : VM.State GuestLedger.State) (next : GuestLedger.State)
+    (token pool : Auth.ContractId) (tokenWire vectorWire wire : BitVec 64)
+    (value : BitVec 128) (objects : GuestObjects.Table) (scratch : BitVec 32) (rest : List Instr)
+    (operands : state.frame.stack =
+      [.i64 vectorWire, .i64 BalanceRequest.balanceSymbol, .i64 tokenWire, .i32 scratch])
+    (decoded : GuestCall.decodeRequest state.host.objects
+      [.i64 tokenWire, .i64 BalanceRequest.balanceSymbol, .i64 vectorWire] =
+        .ok (BalanceRequest.balanceRequest token pool))
+    (returned : LinkedLedger.runChild registry ctx fuel (depth + 1)
+      (sacBalanceRequest token pool) state.host = (.ok (.int128 .signed value), next))
+    (encoded : GuestInt256.encode state.host.objects (.int128 .signed value) = .ok (wire, objects)) :
+    VM.step artifact.core (invokeSupplyChild registry ctx fuel depth) limits
+      {state with frame := {state.frame with code := .call 10 :: rest}} =
+        .next {state with
+          «host» := {next with objects}
+          frame := {state.frame with code := rest, stack := [.i64 wire, .i32 scratch]}} := by
+  obtain ⟨isImport, imported, accepted⟩ := of_decide_eq_true checked
+  have sig : VM.functionType artifact.core 10 = .ok supplyCallType := by
+    cases h : VM.functionType artifact.core 10 <;> simp_all [Except.toOption]
+  have step := VM.call_import_step artifact.core (invokeSupplyChild registry ctx fuel depth) limits
+    state rest 10 supplyCallType controllerCallImport isImport imported sig
+  have reply := linked_sac_balance_call_success registry ctx fuel depth 6 state.host next token pool
+    tokenWire vectorWire wire value objects state.inst.memory decoded returned encoded
+  simpa [supplyCallType, controllerCallImport, operands, Value.type, reply] using step
 
 private def releaseFunctionBody (wasm : Module) (index : Nat) : Option (List Instr) :=
   if index < wasm.imports.size then none
@@ -858,7 +926,7 @@ theorem loaded_controller_writes_checked_receipt
     {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
     (callsChecked : controllerMeasurementChecked artifact.core = true)
     (arithmeticChecked : controllerReceiptArithmeticChecked artifact.core = true)
-    (host : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
     (input : ReceiptSubtraction.Input) (memory : MemoryState) (postHi postLo : BitVec 64)
     (amount : BitVec 128) (visible : state.inst.memory = some memory)
     (loadedHigh : Memory.loadU 64 8 memory.bytes input.balancePtr 8 = .ok postHi)
@@ -870,7 +938,7 @@ theorem loaded_controller_writes_checked_receipt
       measuredTransferBody artifact.core = some (measurementCalls ++ receiptArithmetic ++ rest) ∧
       Memory.store memory.bytes input.resultPtr 0 8 (amount.extractLsb' 0 64) = .ok middle ∧
       Memory.store middle input.resultPtr 8 8 (amount.extractLsb' 64 64) = .ok written ∧
-      VM.Advances (VM.step artifact.core host limits)
+      VM.Advances (VM.step artifact.core guestHost limits)
         (ReceiptSubtraction.frame state input.locals (receiptArithmetic ++ rest))
         (ReceiptSubtraction.frame
           { state with inst := { state.inst with memory := some { memory with bytes := written } } }
@@ -888,7 +956,7 @@ theorem loaded_controller_writes_checked_receipt
   rw [safe] at measured
   have exactReceipt : (postHi ++ postLo) - (input.preHigh ++ input.preLow) = amount :=
     Option.some.inj measured
-  have step := ReceiptSubtraction.writes_checked_receipt artifact.core host limits state input memory
+  have step := ReceiptSubtraction.writes_checked_receipt artifact.core guestHost limits state input memory
     postHi postLo rest visible loadedHigh loadedLow bounds safe
   dsimp only at step
   rw [exactReceipt] at step
@@ -908,7 +976,7 @@ def controllerPoolAmountChecked (wasm : Module) : Bool :=
 theorem loaded_controller_passes_receipt_to_pool_encoder
     {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
     (checked : controllerPoolAmountChecked artifact.core = true)
-    (host : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
     (base scratch result : BitVec 32) (receipt : BitVec 128)
     (original middle written : Memory.LinearMemory) (encoderMemory : MemoryState)
     (visible : state.inst.memory = some encoderMemory)
@@ -921,7 +989,7 @@ theorem loaded_controller_passes_receipt_to_pool_encoder
       encoderMemory.bytes[index]? = written[index]?) :
     ∃ rest atEncoder,
       poolEncoderBody artifact.core = some (ReceiptSubtraction.poolReadAmount ++ .call 136 :: rest) ∧
-      VM.Advances (VM.step artifact.core host limits)
+      VM.Advances (VM.step artifact.core guestHost limits)
         (ReceiptSubtraction.frame state (ReceiptSubtraction.poolEncoderLocals result (base + 256) scratch)
           (ReceiptSubtraction.poolReadAmount ++ .call 136 :: rest)) atEncoder ∧
       atEncoder.frame.code = .call 136 :: rest ∧
@@ -947,7 +1015,7 @@ theorem loaded_controller_passes_receipt_to_pool_encoder
   obtain ⟨encodedLow, encodedHigh⟩ := ReceiptSubtraction.pool_amount_loads_after_receipt base written
     encoderMemory.bytes receipt noWrap (by omega) encoderBounds preserved readLow readHigh
   obtain ⟨atEncoder, advances, code, stack, memory, unchangedHost⟩ :=
-    ReceiptSubtraction.advances_to_pool_amount_encoder artifact.core host limits state result (base + 256)
+    ReceiptSubtraction.advances_to_pool_amount_encoder artifact.core guestHost limits state result (base + 256)
       scratch encoderMemory receipt rest visible encodedLow encodedHigh
   exact ⟨rest, atEncoder, body, advances, code, stack, memory, unchangedHost⟩
 
@@ -994,6 +1062,9 @@ def controllerSupplyCallSitesChecked (wasm : Module) : Bool :=
 
 end LendingSupply
 
+#audit_soroban_theorem LendingSupply.linked_sac_balance_call_success
+#audit_soroban_theorem LendingSupply.loaded_controller_balance_import
+
 open SorobanLean.Wasm in
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected the Controller Wasm file")
@@ -1003,6 +1074,9 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Controller call import differs from the checked SAC call signature")
   unless LendingSupply.controllerMeasurementChecked artifact.core do
     throw (IO.userError "Controller balance-transfer-balance branch differs from the checked instructions")
+  unless LendingSupply.BalanceRequest.controllerBalanceRequestsChecked artifact.core &&
+      LendingSupply.BalanceRequest.controllerBalanceVectorImportChecked artifact.core do
+    throw (IO.userError "Controller SAC balance request helpers differ from the checked instructions")
   unless LendingSupply.controllerReceiptArithmeticChecked artifact.core do
     throw (IO.userError "Controller receipt subtraction or writeback differs from the checked instructions")
   unless LendingSupply.controllerPoolAmountChecked artifact.core do
