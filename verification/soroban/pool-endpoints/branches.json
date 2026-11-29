@@ -61,6 +61,22 @@
           }
         ],
         "description": "Auth.InvalidAction. Address-based deployment from an account without an authorization grant fails before instance staging or constructor execution. No ledger changes or events are committed."
+      },
+      {
+        "id": "deployment_nonmatching_grant",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 94
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/lifecycle.rs",
+            "line": 215,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Auth.InvalidAction. A fresh account deployment with nonempty authorization grants whose roots do not match the full creation frame fails before staging or guest entry. The outer invocation preserves the ledger and commits no events."
       }
     ],
     "create_market": [

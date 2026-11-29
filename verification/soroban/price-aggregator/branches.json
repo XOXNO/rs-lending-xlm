@@ -17,6 +17,22 @@
         "description": "In the decoded Protocol 28 source-account CreateContractV2 path, an account deployer requests the pinned Price Aggregator executable with one typed account or contract owner address and no authorization grants. The Host returns Auth/InvalidAction (9,6) before staging the instance, consulting the executable, or calling the constructor. This preserves the entire initial ledger and returns no committed invocation or events."
       },
       {
+        "id": "deployment_nonmatching_grant",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/price-aggregator/src/lib.rs",
+            "line": 54
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/lifecycle.rs",
+            "line": 215,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Auth.InvalidAction. A fresh account deployment with nonempty authorization grants whose roots do not match the full creation frame fails before staging or guest entry. The outer invocation preserves the ledger and commits no events."
+      },
+      {
         "id": "guest_input_invalid",
         "outcome": "rejection",
         "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":54}],

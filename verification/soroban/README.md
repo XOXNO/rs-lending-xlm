@@ -1,8 +1,8 @@
-# Controller and Pool verification
+# Lending release verification
 
-The goal is to prove every Controller and Pool export against its reviewed
-specification, including calls between the contracts and calls to tokens.
-The proofs use the published
+The goal is to verify every Controller, Pool, Position NFT, and Price
+Aggregator export against its reviewed specification. The proof scope includes
+cross-contract calls and token effects. The proofs use the published
 [Soroban Lean](https://github.com/mihaieremia/soroban-lean) package for the
 linked Wasm, Host, storage, and authorization semantics.
 
@@ -20,6 +20,17 @@ release Wasm and mock oracle. This command checks hashes, builds the pinned
 Soroban Lean package and test-only strategy router, runs native fixtures,
 checks symbolic proof segments, and compares the Lean replays with the
 resulting ledgers and events. The router build uses the Stellar CLI.
+
+Run the whole-endpoint gate with the same inputs to audit pinned types,
+axioms, and enforcing native replays for registered branches.
+
+```sh
+verification/soroban/run.sh --release-gate --published /path/to/release-wasm v2.1.0
+```
+
+Exit status 3 means the gate found incomplete branch evidence or review. The
+[whole-endpoint inventory](inventory/README.md#whole-endpoint-gate) describes
+the evidence requirements and the separate metered production obligation.
 
 ## What counts as an end-to-end proof
 
@@ -43,7 +54,7 @@ ledger on failure. The runner audits this shared theorem before the replays.
 
 ## Work order
 
-1. Pin release artifacts and enumerate the Controller and Pool exports.
+1. Pin the release artifacts and enumerate all four contracts' exports.
    Record relevant specifications, required callees, and proof obligations
    for each export. Track release Wasm, Rust extraction, linked replays, and
    production correspondence separately.

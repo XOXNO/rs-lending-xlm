@@ -350,6 +350,7 @@ if [[ $scope == all ]]; then
     "$verification/price-aggregator/run-deployment.sh" "$foundation" "$artifacts"
     "$verification/price-aggregator/run-resolution.sh" "$foundation" "$artifacts"
     "${lakeproof[@]}" env lean -DwarningAsError=true "$verification/shared/ResolvedWasmChild.lean"
+    "${lakeproof[@]}" env lean -DwarningAsError=true "$verification/shared/DeploymentGrantMatching.lean"
 fi
 
 if "$release_gate"; then

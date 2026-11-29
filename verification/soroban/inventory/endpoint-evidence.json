@@ -72,7 +72,7 @@
       "lean_support": [
         {
           "path": "verification/soroban/price-aggregator/DeploymentCreation.lean",
-          "sha256": "23fac595b0f3b1ea8f3d14065c156ced80096bd4c2b6f6d074b3296a8f951d2c"
+          "sha256": "98a92751fcd8a3331b23cfa22da7c0ea4335a817a709776ecb2e51d8feb0e905"
         }
       ],
       "native_replay": {
@@ -81,7 +81,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs",
-            "sha256": "a8da364c19cab6031ab691abec420c791491e9068f70b4aba024fdd96f400c15"
+            "sha256": "d9f10b7c6ed47065d5ad722f3be9ec51dc92c0c924ebe3d4322b8424d353b3e0"
           }
         ]
       },
@@ -525,18 +525,18 @@
       "branch_sha256": "9b04d0835151eaf00926931c3605b0e4271b497bf7962fe2dcd1683b241b130e",
       "specification": {
         "path": "verification/soroban/shared/DeploymentAuthRejectionSpec.lean",
-        "sha256": "365c5c08f38cb4e4c5fd38dd2d0b27932469d34003de45874e74b97bdefff47d",
+        "sha256": "6bd52ebdd88e805033f569c9d0d53823d9136a1fd9a8b484c3611291bcb27383",
         "declaration": "LendingVerification.DeploymentAuthRejectionSpec.controller"
       },
       "proof": {
         "path": "verification/soroban/shared/DeploymentAuthRejectionProof.lean",
-        "sha256": "7a94cc9ca033ac39d687380fba84d26083d0986c2b3d49162478bf7bf4299407",
+        "sha256": "8a80eda808fc5ce5ebe0664efae97dda8be87244b2bdbc55467192ee2ecafda4",
         "declaration": "LendingVerification.DeploymentAuthRejectionProof.controller"
       },
       "lean_support": [
         {
           "path": "verification/soroban/price-aggregator/DeploymentCreation.lean",
-          "sha256": "23fac595b0f3b1ea8f3d14065c156ced80096bd4c2b6f6d074b3296a8f951d2c"
+          "sha256": "98a92751fcd8a3331b23cfa22da7c0ea4335a817a709776ecb2e51d8feb0e905"
         }
       ],
       "native_replay": {
@@ -545,7 +545,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs",
-            "sha256": "a8da364c19cab6031ab691abec420c791491e9068f70b4aba024fdd96f400c15"
+            "sha256": "d9f10b7c6ed47065d5ad722f3be9ec51dc92c0c924ebe3d4322b8424d353b3e0"
           }
         ]
       },
@@ -571,18 +571,18 @@
       "branch_sha256": "011264a2a2dfc43c7925b4aeceec6520893d5e4d7890320f157d548684852cee",
       "specification": {
         "path": "verification/soroban/shared/DeploymentAuthRejectionSpec.lean",
-        "sha256": "365c5c08f38cb4e4c5fd38dd2d0b27932469d34003de45874e74b97bdefff47d",
+        "sha256": "6bd52ebdd88e805033f569c9d0d53823d9136a1fd9a8b484c3611291bcb27383",
         "declaration": "LendingVerification.DeploymentAuthRejectionSpec.pool"
       },
       "proof": {
         "path": "verification/soroban/shared/DeploymentAuthRejectionProof.lean",
-        "sha256": "7a94cc9ca033ac39d687380fba84d26083d0986c2b3d49162478bf7bf4299407",
+        "sha256": "8a80eda808fc5ce5ebe0664efae97dda8be87244b2bdbc55467192ee2ecafda4",
         "declaration": "LendingVerification.DeploymentAuthRejectionProof.pool"
       },
       "lean_support": [
         {
           "path": "verification/soroban/price-aggregator/DeploymentCreation.lean",
-          "sha256": "23fac595b0f3b1ea8f3d14065c156ced80096bd4c2b6f6d074b3296a8f951d2c"
+          "sha256": "98a92751fcd8a3331b23cfa22da7c0ea4335a817a709776ecb2e51d8feb0e905"
         }
       ],
       "native_replay": {
@@ -591,7 +591,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs",
-            "sha256": "a8da364c19cab6031ab691abec420c791491e9068f70b4aba024fdd96f400c15"
+            "sha256": "d9f10b7c6ed47065d5ad722f3be9ec51dc92c0c924ebe3d4322b8424d353b3e0"
           }
         ]
       },
@@ -617,18 +617,18 @@
       "branch_sha256": "bb988ac8475b318934a88d5e79166cbd8b6469ce2ce27e7b6024a18f5a4b3f35",
       "specification": {
         "path": "verification/soroban/shared/DeploymentAuthRejectionSpec.lean",
-        "sha256": "365c5c08f38cb4e4c5fd38dd2d0b27932469d34003de45874e74b97bdefff47d",
+        "sha256": "6bd52ebdd88e805033f569c9d0d53823d9136a1fd9a8b484c3611291bcb27383",
         "declaration": "LendingVerification.DeploymentAuthRejectionSpec.positionNft"
       },
       "proof": {
         "path": "verification/soroban/shared/DeploymentAuthRejectionProof.lean",
-        "sha256": "7a94cc9ca033ac39d687380fba84d26083d0986c2b3d49162478bf7bf4299407",
+        "sha256": "8a80eda808fc5ce5ebe0664efae97dda8be87244b2bdbc55467192ee2ecafda4",
         "declaration": "LendingVerification.DeploymentAuthRejectionProof.positionNft"
       },
       "lean_support": [
         {
           "path": "verification/soroban/price-aggregator/DeploymentCreation.lean",
-          "sha256": "23fac595b0f3b1ea8f3d14065c156ced80096bd4c2b6f6d074b3296a8f951d2c"
+          "sha256": "98a92751fcd8a3331b23cfa22da7c0ea4335a817a709776ecb2e51d8feb0e905"
         }
       ],
       "native_replay": {
@@ -637,7 +637,191 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs",
-            "sha256": "a8da364c19cab6031ab691abec420c791491e9068f70b4aba024fdd96f400c15"
+            "sha256": "d9f10b7c6ed47065d5ad722f3be9ec51dc92c0c924ebe3d4322b8424d353b3e0"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        }
+      ]
+    },
+    {
+      "contract": "controller",
+      "export": "__constructor",
+      "branch": "deployment_nonmatching_grant",
+      "branch_sha256": "8e6d65ed5483fb5143bebae66658ef1c4e89416eeeaa8314b69c8e043e133d3a",
+      "specification": {
+        "path": "verification/soroban/shared/DeploymentAuthRejectionSpec.lean",
+        "sha256": "6bd52ebdd88e805033f569c9d0d53823d9136a1fd9a8b484c3611291bcb27383",
+        "declaration": "LendingVerification.DeploymentAuthRejectionSpec.controllerUnmatched"
+      },
+      "proof": {
+        "path": "verification/soroban/shared/DeploymentAuthRejectionProof.lean",
+        "sha256": "8a80eda808fc5ce5ebe0664efae97dda8be87244b2bdbc55467192ee2ecafda4",
+        "declaration": "LendingVerification.DeploymentAuthRejectionProof.controllerUnmatched"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/price-aggregator/DeploymentCreation.lean",
+          "sha256": "98a92751fcd8a3331b23cfa22da7c0ea4335a817a709776ecb2e51d8feb0e905"
+        }
+      ],
+      "native_replay": {
+        "path": "verification/soroban/price-aggregator/run-deployment-native.sh",
+        "sha256": "376802dead19d755fd495ec6b0dbd78b3cc5e359c5b58f8a5b9ade671ebf0b39",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs",
+            "sha256": "d9f10b7c6ed47065d5ad722f3be9ec51dc92c0c924ebe3d4322b8424d353b3e0"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        }
+      ]
+    },
+    {
+      "contract": "pool",
+      "export": "__constructor",
+      "branch": "deployment_nonmatching_grant",
+      "branch_sha256": "76e722bd95650be36f1b6fe372492db019d6a6271cce9f054e3fa96ced87cacb",
+      "specification": {
+        "path": "verification/soroban/shared/DeploymentAuthRejectionSpec.lean",
+        "sha256": "6bd52ebdd88e805033f569c9d0d53823d9136a1fd9a8b484c3611291bcb27383",
+        "declaration": "LendingVerification.DeploymentAuthRejectionSpec.poolUnmatched"
+      },
+      "proof": {
+        "path": "verification/soroban/shared/DeploymentAuthRejectionProof.lean",
+        "sha256": "8a80eda808fc5ce5ebe0664efae97dda8be87244b2bdbc55467192ee2ecafda4",
+        "declaration": "LendingVerification.DeploymentAuthRejectionProof.poolUnmatched"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/price-aggregator/DeploymentCreation.lean",
+          "sha256": "98a92751fcd8a3331b23cfa22da7c0ea4335a817a709776ecb2e51d8feb0e905"
+        }
+      ],
+      "native_replay": {
+        "path": "verification/soroban/price-aggregator/run-deployment-native.sh",
+        "sha256": "376802dead19d755fd495ec6b0dbd78b3cc5e359c5b58f8a5b9ade671ebf0b39",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs",
+            "sha256": "d9f10b7c6ed47065d5ad722f3be9ec51dc92c0c924ebe3d4322b8424d353b3e0"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        }
+      ]
+    },
+    {
+      "contract": "position_nft",
+      "export": "__constructor",
+      "branch": "deployment_nonmatching_grant",
+      "branch_sha256": "e20da2e4660e5f6691e7507c8e1206958b5976f377427ae9d94ce82534bf8473",
+      "specification": {
+        "path": "verification/soroban/shared/DeploymentAuthRejectionSpec.lean",
+        "sha256": "6bd52ebdd88e805033f569c9d0d53823d9136a1fd9a8b484c3611291bcb27383",
+        "declaration": "LendingVerification.DeploymentAuthRejectionSpec.positionNftUnmatched"
+      },
+      "proof": {
+        "path": "verification/soroban/shared/DeploymentAuthRejectionProof.lean",
+        "sha256": "8a80eda808fc5ce5ebe0664efae97dda8be87244b2bdbc55467192ee2ecafda4",
+        "declaration": "LendingVerification.DeploymentAuthRejectionProof.positionNftUnmatched"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/price-aggregator/DeploymentCreation.lean",
+          "sha256": "98a92751fcd8a3331b23cfa22da7c0ea4335a817a709776ecb2e51d8feb0e905"
+        }
+      ],
+      "native_replay": {
+        "path": "verification/soroban/price-aggregator/run-deployment-native.sh",
+        "sha256": "376802dead19d755fd495ec6b0dbd78b3cc5e359c5b58f8a5b9ade671ebf0b39",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs",
+            "sha256": "d9f10b7c6ed47065d5ad722f3be9ec51dc92c0c924ebe3d4322b8424d353b3e0"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        }
+      ]
+    },
+    {
+      "contract": "price_aggregator",
+      "export": "__constructor",
+      "branch": "deployment_nonmatching_grant",
+      "branch_sha256": "bb7e91995ec207b625425d7a6f0224ada2d45dd49759eb053a4bb787e9d19d03",
+      "specification": {
+        "path": "verification/soroban/shared/DeploymentAuthRejectionSpec.lean",
+        "sha256": "6bd52ebdd88e805033f569c9d0d53823d9136a1fd9a8b484c3611291bcb27383",
+        "declaration": "LendingVerification.DeploymentAuthRejectionSpec.priceAggregatorUnmatched"
+      },
+      "proof": {
+        "path": "verification/soroban/shared/DeploymentAuthRejectionProof.lean",
+        "sha256": "8a80eda808fc5ce5ebe0664efae97dda8be87244b2bdbc55467192ee2ecafda4",
+        "declaration": "LendingVerification.DeploymentAuthRejectionProof.priceAggregatorUnmatched"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/price-aggregator/DeploymentCreation.lean",
+          "sha256": "98a92751fcd8a3331b23cfa22da7c0ea4335a817a709776ecb2e51d8feb0e905"
+        }
+      ],
+      "native_replay": {
+        "path": "verification/soroban/price-aggregator/run-deployment-native.sh",
+        "sha256": "376802dead19d755fd495ec6b0dbd78b3cc5e359c5b58f8a5b9ade671ebf0b39",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs",
+            "sha256": "d9f10b7c6ed47065d5ad722f3be9ec51dc92c0c924ebe3d4322b8424d353b3e0"
           }
         ]
       },

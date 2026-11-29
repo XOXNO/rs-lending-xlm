@@ -17,6 +17,14 @@ const CREATION_LEDGER: u32 = 100;
 const MIN_LIVE_UNTIL: u32 = 109;
 const MAX_LIVE_UNTIL: u32 = 3_110_499;
 
+#[derive(Clone, Copy)]
+enum Grant {
+    Missing,
+    Exact,
+    WrongSalt,
+    WrongArguments,
+}
+
 struct Deployment {
     source: xdr::AccountId,
     owner: xdr::ScVal,
@@ -92,13 +100,14 @@ impl Deployment {
     }
 
     fn create(&self, owner: xdr::ScVal, grant: bool) -> InvokeHostFunctionResult {
+        let grant = if grant { Grant::Exact } else { Grant::Missing };
         self.create_with_args(vec![owner], grant)
     }
 
     fn create_with_args(
         &self,
         constructor_args: Vec<xdr::ScVal>,
-        grant: bool,
+        grant: Grant,
     ) -> InvokeHostFunctionResult {
         let args = xdr::CreateContractArgsV2 {
             contract_id_preimage: xdr::ContractIdPreimage::Address(
@@ -110,13 +119,30 @@ impl Deployment {
             executable: xdr::ContractExecutable::Wasm(self.code_hash.clone()),
             constructor_args: constructor_args.try_into().unwrap(),
         };
-        let entries = grant
+        let mut authorized_args = args.clone();
+        match grant {
+            Grant::Missing | Grant::Exact => {}
+            Grant::WrongSalt => {
+                let xdr::ContractIdPreimage::Address(preimage) =
+                    &mut authorized_args.contract_id_preimage
+                else {
+                    panic!("expected address-derived deployment");
+                };
+                preimage.salt = xdr::Uint256([52; 32]);
+            }
+            Grant::WrongArguments => {
+                let mut args = authorized_args.constructor_args.as_slice().to_vec();
+                args.push(xdr::ScVal::Void);
+                authorized_args.constructor_args = args.try_into().unwrap();
+            }
+        }
+        let entries = (!matches!(grant, Grant::Missing))
             .then(|| {
                 xdr_bytes(&xdr::SorobanAuthorizationEntry {
                     credentials: xdr::SorobanCredentials::SourceAccount,
                     root_invocation: xdr::SorobanAuthorizedInvocation {
                         function: xdr::SorobanAuthorizedFunction::CreateContractV2HostFn(
-                            args.clone(),
+                            authorized_args,
                         ),
                         sub_invocations: Default::default(),
                     },
@@ -250,7 +276,12 @@ fn price_aggregator_deployment_commits_owner_event_and_ttl() {
 fn lending_deployment_requires_exact_source_account_grant() {
     let text =
         |value: &str| xdr::ScVal::String(xdr::ScString(value.as_bytes().try_into().unwrap()));
-    for file in ["controller.wasm", "pool.wasm", "position_nft.wasm"] {
+    for file in [
+        "controller.wasm",
+        "pool.wasm",
+        "position_nft.wasm",
+        "price_aggregator.wasm",
+    ] {
         let fixture = Deployment::for_artifact(file);
         let mut args = vec![fixture.owner.clone()];
         if file == "position_nft.wasm" {
@@ -261,21 +292,23 @@ fn lending_deployment_requires_exact_source_account_grant() {
             ]);
         }
 
-        let rejected = fixture.create_with_args(args.clone(), false);
-        assert_eq!(
-            rejected.encoded_invoke_result.expect_err(file).error,
-            Error::from_type_and_code(xdr::ScErrorType::Auth, xdr::ScErrorCode::InvalidAction),
-        );
-        assert!(
-            rejected.ledger_changes.is_empty(),
-            "{file} changes after rejection"
-        );
-        assert!(
-            rejected.encoded_contract_events.is_empty(),
-            "{file} events after rejection"
-        );
+        for grant in [Grant::Missing, Grant::WrongSalt, Grant::WrongArguments] {
+            let rejected = fixture.create_with_args(args.clone(), grant);
+            assert_eq!(
+                rejected.encoded_invoke_result.expect_err(file).error,
+                Error::from_type_and_code(xdr::ScErrorType::Auth, xdr::ScErrorCode::InvalidAction),
+            );
+            assert!(
+                rejected.ledger_changes.is_empty(),
+                "{file} changes after rejection"
+            );
+            assert!(
+                rejected.encoded_contract_events.is_empty(),
+                "{file} events after rejection"
+            );
+        }
 
-        let admitted = fixture.create_with_args(args, true);
+        let admitted = fixture.create_with_args(args, Grant::Exact);
         let result = admitted.encoded_invoke_result.expect(file);
         assert_eq!(
             xdr::ScVal::from_xdr(result, Limits::none()).unwrap(),

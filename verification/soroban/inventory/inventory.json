@@ -1712,6 +1712,30 @@
         "scope": "source_theorem"
       },
       {
+        "boundary": "Protocol 28 linked Host authorization state for account deployers. Instance staging, guest constructor effects and final commit remain separate.",
+        "claim": "From a fresh decoded source-account creation frame, the Host consumes the first grant with the exact deployer, salt, executable and constructor arguments. Every other grant retains its order and carries only the unmatched frame.",
+        "exports": [
+          "controller.__constructor",
+          "pool.__constructor",
+          "position_nft.__constructor",
+          "price_aggregator.__constructor"
+        ],
+        "id": "constructor-first-matching-source-grant",
+        "property": "exact_first_matching_root_and_ordered_tracker_effects",
+        "references": [
+          {
+            "path": "verification/soroban/shared/DeploymentGrantMatching.lean",
+            "symbols": [
+              "account_creation_consumes_first_matching_root"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "host_theorem"
+      },
+      {
         "boundary": "Starts after the supply helper has returned. Loading and decoding the supply counter, the public commit, and rejection branches remain open.",
         "claim": "The checked Wasm return suffix encodes any reached U32 helper result in the canonical guest return type.",
         "exports": [
@@ -2482,7 +2506,7 @@
       "tests/test-harness/tests/pool_reserves_linked_wasm.rs": "319e2e18ad2738770a912526e1dd5e146c1bed0b44dd81597ed6557f389d83f6",
       "tests/test-harness/tests/position_nft_linked_wasm.rs": "a5ad60ae20a96291d05356fde6a406e6b4a0be06c78316058874887265f91914",
       "tests/test-harness/tests/position_nft_total_supply_metered.rs": "2c3a87fc38151e0241e01a0da59af36f0afd42090cecfaa639f915cf4e1d16f8",
-      "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs": "a8da364c19cab6031ab691abec420c791491e9068f70b4aba024fdd96f400c15",
+      "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs": "d9f10b7c6ed47065d5ad722f3be9ec51dc92c0c924ebe3d4322b8424d353b3e0",
       "tests/test-harness/tests/price_aggregator_linked_wasm.rs": "8a7459c06a524cca4cd5f9fae80e33a2496024b1f43e7f3b77763ee8d60554c6",
       "tests/test-harness/tests/repay_linked_wasm.rs": "90ef7780a402a041b9d27b78c85871913f1e6606009818c8a9cdff276ac1688e",
       "tests/test-harness/tests/strategy_linked_wasm.rs": "c19705e16db2a5caf04586e783f9880cbe00cfbe83520bea7f96aafc038b32d5",
@@ -2530,7 +2554,7 @@
       "verification/soroban/pool-endpoints/ReservesResult.lean": "07905ba00ccd146720bfee49382f07f20eebf4a09bd161179722485c387434a5",
       "verification/soroban/pool-endpoints/ReservesTypedUnpack.lean": "3d8f2ef726f54e7f2b0ab389d08755855da812238d852b8145d5f2e348d060a6",
       "verification/soroban/position-nft/TotalSupplyReturn.lean": "71041585ca0b802b57e1121653868e786e064df105c478c3704ea6a70dc1f7a1",
-      "verification/soroban/price-aggregator/DeploymentCreation.lean": "23fac595b0f3b1ea8f3d14065c156ced80096bd4c2b6f6d074b3296a8f951d2c",
+      "verification/soroban/price-aggregator/DeploymentCreation.lean": "98a92751fcd8a3331b23cfa22da7c0ea4335a817a709776ecb2e51d8feb0e905",
       "verification/soroban/price-aggregator/OwnerRenewal.lean": "9ec4d5a5c95e61c0bbbbb35562a8531d2217e86cee0d977980e4976ee4bede8a",
       "verification/soroban/price-aggregator/OwnerReturn.lean": "b237b244f1888a8cc0490a1cb251ee4220c8d1c2598e2f773a48acd44f70885f",
       "verification/soroban/price-aggregator/PriceResolutionError.lean": "ed5ad745b29b3ac0a0584499e241106e0e4afb71b84014361c3009041f5878fd",
@@ -2541,6 +2565,7 @@
       "verification/soroban/repay/PoolRepayLoopPayout.lean": "2bbbefd26f06877f6d8a0f96c439cc96969db07a8591952eead0e464e34a9bd1",
       "verification/soroban/repay/PoolRepayRefund.lean": "26aa0e628f563c03cf9a25e6ef17700ecd7cb2015d88cae88dc0055f95b78e53",
       "verification/soroban/shared/AccountIdDecoder.lean": "64fab6c69b3b65d1a366081fa4f3227029c86ca1ce383221aa4b3f95795e8805",
+      "verification/soroban/shared/DeploymentGrantMatching.lean": "384ff52507908c434fd21d4f682df66057ec8afa71527611844e61217c5457ee",
       "verification/soroban/shared/I128Order.lean": "b3486b72f55b78ae0ef8c57463ff2e8d3215f30aa76d48592ff6900fa0148ecb",
       "verification/soroban/shared/PoolPayout.lean": "64e5963dd1a3a2c3a3468a54c2277bafce07d5d7ca97e8202ce96d18af982d8d",
       "verification/soroban/shared/PoolPayoutAmount.lean": "bc038f95fe121c98c4da379cf310fc985e8c3cd6edb8c5d23a88c0e6cec0d0ae",

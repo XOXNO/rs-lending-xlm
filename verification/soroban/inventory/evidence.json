@@ -1140,6 +1140,22 @@
     ]
   },
   {
+    "id": "constructor-first-matching-source-grant",
+    "exports": ["controller.__constructor", "pool.__constructor", "position_nft.__constructor",
+      "price_aggregator.__constructor"],
+    "property": "exact_first_matching_root_and_ordered_tracker_effects",
+    "scope": "host_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "From a fresh decoded source-account creation frame, the Host consumes the first grant with the exact deployer, salt, executable and constructor arguments. Every other grant retains its order and carries only the unmatched frame.",
+    "boundary": "Protocol 28 linked Host authorization state for account deployers. Instance staging, guest constructor effects and final commit remain separate.",
+    "references": [
+      {
+        "path": "verification/soroban/shared/DeploymentGrantMatching.lean",
+        "symbols": ["account_creation_consumes_first_matching_root"]
+      }
+    ]
+  },
+  {
     "id": "nft-total-supply-return-segment",
     "exports": [
       "position_nft.total_supply"
