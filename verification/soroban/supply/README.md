@@ -92,6 +92,12 @@ spoke, overflow, a late missing trustline, and a stale price.
   accepts Void on success, and terminates with the child rollback state on a
   child trap. A separate theorem proves that a non-Void result traps at the
   wrapper assertion.
+- [`SupplyExport.lean`](SupplyExport.lean) starts at the public Controller
+  `supply` export on an instantiated Wasm module. The proof checks the caller's
+  wire tag and passes the original account ID word and scratch pointer to its
+  decoder. A malformed caller tag traps before any host call and preserves the
+  host state. Decoding the account ID and running the authorization check are
+  separate proof obligations.
 - [`SupplyLoopExit.lean`](SupplyLoopExit.lean) proves that the Controller's
   exhausted-iterator branch leaves the deposit loop and copies the exact
   accumulated vector from local 12 to the dispatch operand in local 3.

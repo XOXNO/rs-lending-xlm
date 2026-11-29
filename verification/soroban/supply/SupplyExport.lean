@@ -1,0 +1,311 @@
+import ReceiptSubtraction
+import SorobanLean.ProofAudit
+
+namespace LendingSupply.SupplyExport
+
+open SorobanLean.Wasm
+
+private def exportIndex : Nat := 420
+private def decoderIndex : Nat := 249
+
+private def entryType : FuncType := ⟨#[.i64, .i64, .i64, .i64], some .i64⟩
+private def decoderType : FuncType := ⟨#[.i32, .i64], none⟩
+
+private def supplyExport (wasm : Module) : Option Export :=
+  wasm.exports.find? (fun item => item.name = "supply" && item.kind = .func)
+
+private def functionAt (wasm : Module) (index : Nat) : Option Function :=
+  wasm.functions[index - wasm.imports.size]?
+
+private def allocation : List Instr :=
+  [.globalGet 0, .const (.i32 320), .numeric (.bin .i32 .sub), .localTee 4, .globalSet 0]
+
+private def callerTag : List Instr :=
+  [.localGet 0, .const (.i64 255), .numeric (.bin .i64 .and), .const (.i64 77),
+    .numeric (.rel .i64 .ne)]
+
+private def entryBodyChecked (code : List Instr) : Bool :=
+  ReceiptSubtraction.checksPrefix allocation (code.take allocation.length) &&
+    match code.drop allocation.length with
+    | [.block none body, .unreachable] =>
+      ReceiptSubtraction.checksPrefix (callerTag ++ [.brIf 0, .localGet 4, .localGet 1,
+        .call decoderIndex]) body
+    | _ => false
+
+/-- Validate the public export ABI, mutable stack pointer, caller-tag guard, and
+    the argument decoder's actual call target and locals. -/
+def controllerSupplyEntryChecked (wasm : Module) : Bool :=
+  decide ((supplyExport wasm).map (·.index) = some exportIndex ∧ wasm.imports.size ≤ decoderIndex ∧
+    wasm.imports.size ≤ exportIndex ∧
+    (VM.functionType wasm exportIndex).toOption = some entryType ∧
+    (VM.functionType wasm decoderIndex).toOption = some decoderType) &&
+  (wasm.globals[0]?).any (fun declaration => declaration.mutable && declaration.init.type == .i32) &&
+  (functionAt wasm exportIndex).any (fun fn => fn.locals == #[(2, .i32)] && entryBodyChecked fn.body) &&
+  (functionAt wasm decoderIndex).any (fun fn => fn.locals == #[(1, .i32), (1, .i64)])
+
+private theorem type_of_option {wasm : Module} {index : Nat} {type : FuncType}
+    (checked : (VM.functionType wasm index).toOption = some type) :
+    VM.functionType wasm index = .ok type := by
+  cases found : VM.functionType wasm index <;> simp_all [Except.toOption]
+
+private def guardedBody (rest : List Instr) : List Instr :=
+  callerTag ++ [.brIf 0, .localGet 4, .localGet 1, .call decoderIndex] ++ rest
+
+private def entryBody (rest : List Instr) : List Instr :=
+  allocation ++ [.block none (guardedBody rest), .unreachable]
+
+private theorem entry_body_shape {code : List Instr} (checked : entryBodyChecked code = true) :
+    ∃ rest, code = entryBody rest := by
+  obtain ⟨allocationMatches, branchMatches⟩ := Bool.and_eq_true_iff.mp checked
+  obtain ⟨extra, takeShape⟩ := ReceiptSubtraction.checked_has_prefix allocationMatches
+  have extraEmpty : extra = [] := by
+    have length := congrArg List.length takeShape
+    rw [List.length_take, List.length_append] at length
+    exact List.length_eq_zero_iff.mp (by omega)
+  split at branchMatches
+  next body dropped =>
+    obtain ⟨rest, bodyShape⟩ := ReceiptSubtraction.checked_has_prefix branchMatches
+    have join := List.take_append_drop allocation.length code
+    rw [takeShape, extraEmpty, List.append_nil, dropped, bodyShape] at join
+    exact ⟨rest, join.symm⟩
+  next => contradiction
+
+private structure EntryShape (wasm : Module) (entry : Export)
+    (fn decoder : Function) (stack : Global) (rest : List Instr) : Prop where
+  foundExport : supplyExport wasm = some entry
+  exportAtIndex : entry.index = exportIndex
+  exportedType : VM.functionType wasm entry.index = .ok entryType
+  exportDefined : wasm.imports.size ≤ entry.index
+  exportFunction : functionAt wasm entry.index = some fn
+  exportLocals : fn.locals = #[(2, .i32)]
+  body : fn.body = entryBody rest
+  stackGlobal : wasm.globals[0]? = some stack
+  stackMutable : stack.mutable = true
+  stackI32 : stack.init.type = .i32
+  decoderDefined : wasm.imports.size ≤ decoderIndex
+  decoderFunction : functionAt wasm decoderIndex = some decoder
+  decoderTypeMatches : VM.functionType wasm decoderIndex = .ok decoderType
+  decoderLocals : decoder.locals = #[(1, .i32), (1, .i64)]
+
+private theorem entry_shape {wasm : Module} (checked : controllerSupplyEntryChecked wasm = true) :
+    ∃ entry fn decoder stack rest, EntryShape wasm entry fn decoder stack rest := by
+  unfold controllerSupplyEntryChecked at checked
+  simp only [Bool.and_eq_true] at checked
+  obtain ⟨⟨⟨abi, stackChecked⟩, exportChecked⟩, decoderChecked⟩ := checked
+  obtain ⟨atIndex, decoderDefined, exportDefined, typed, decoderTyped⟩ := of_decide_eq_true abi
+  cases found : supplyExport wasm with
+  | none => simp [found] at atIndex
+  | some entry =>
+    have indexEq : entry.index = exportIndex := by simpa [found] using atIndex
+    cases fnFound : functionAt wasm exportIndex with
+    | none => simp [fnFound] at exportChecked
+    | some fn =>
+      cases decoderFound : functionAt wasm decoderIndex with
+      | none => simp [decoderFound] at decoderChecked
+      | some decoder =>
+        cases stackFound : wasm.globals[0]? with
+        | none => simp [stackFound] at stackChecked
+        | some stack =>
+          obtain ⟨mutable, stackType⟩ : stack.mutable = true ∧ stack.init.type = .i32 := by
+            simpa [stackFound, Bool.and_eq_true] using stackChecked
+          obtain ⟨localsEq, bodyChecked⟩ : fn.locals = #[(2, .i32)] ∧ entryBodyChecked fn.body = true := by
+            simpa [fnFound, Bool.and_eq_true] using exportChecked
+          have decoderEq : decoder.locals = #[(1, .i32), (1, .i64)] := by
+            simpa [decoderFound] using decoderChecked
+          obtain ⟨rest, matched⟩ := entry_body_shape bodyChecked
+          exact ⟨entry, fn, decoder, stack, rest, found, indexEq,
+            indexEq.symm ▸ type_of_option typed, indexEq.symm ▸ exportDefined,
+            indexEq.symm ▸ fnFound, localsEq, matched, stackFound, mutable, stackType,
+            decoderDefined, decoderFound, type_of_option decoderTyped, decoderEq⟩
+
+/-- Raw Soroban value words received by the Wasm export. -/
+structure Arguments where
+  caller : BitVec 64
+  account : BitVec 64
+  spoke : BitVec 64
+  assets : BitVec 64
+
+def Arguments.words (args : Arguments) : Array Value :=
+  #[.i64 args.caller, .i64 args.account, .i64 args.spoke, .i64 args.assets]
+
+private def locals (args : Arguments) (scratch : BitVec 32) : Array Value :=
+  args.words ++ #[.i32 scratch, .i32 0]
+
+/-- Initial frame selected by SorobanLean for the checked Supply export. -/
+def entryState (inst : VM.Instance) (initial : σ) (args : Arguments)
+    (rest : List Instr) : VM.State σ :=
+  { frame := { result := some .i64, locals := locals args 0, code := entryBody rest }
+    callers := [{ result := some .i64 }]
+    inst
+    «host» := initial }
+
+private def allocate (inst : VM.Instance) (scratch : BitVec 32) : VM.Instance :=
+  { inst with globals := inst.globals.setIfInBounds 0 (.i32 scratch) }
+
+private def active (inst : VM.Instance) (initial : σ) (args : Arguments) (scratch : BitVec 32)
+    (code : List Instr) (stack : List Value := []) (labels : List VM.Label := []) : VM.State σ :=
+  { frame := { result := some .i64, locals := locals args scratch, code, stack, labels }
+    callers := [{ result := some .i64 }]
+    inst
+    «host» := initial }
+
+private def onCallerGuard (rest : List Instr) : List Instr :=
+  .brIf 0 :: .localGet 4 :: .localGet 1 :: .call decoderIndex :: rest
+
+private def entryLabels : List VM.Label :=
+  [⟨.block, none, [], [.unreachable]⟩]
+
+private theorem advance_to_caller_guard
+    (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance)
+    (initial : σ) (args : Arguments) (rest : List Instr) (sp : BitVec 32) (stack : Global)
+    (stackValue : inst.globals[0]? = some (.i32 sp))
+    (stackGlobal : wasm.globals[0]? = some stack)
+    (stackMutable : stack.mutable = true) (stackI32 : stack.init.type = .i32) :
+    VM.Advances (VM.step wasm guestHost limits) (entryState inst initial args rest)
+      (active (allocate inst (sp - 320)) initial args (sp - 320) (onCallerGuard rest)
+        [.i32 (Integer.evalRel .ne (args.caller &&& 255) 77)] entryLabels) := by
+  let step := VM.step wasm guestHost limits
+  let scratch := sp - 320
+  let outer : List Instr := [.block none (guardedBody rest), .unreachable]
+  let setStack := .globalSet 0 :: outer
+  let save := .localTee 4 :: setStack
+  let afterSub := active inst initial args 0 save [.i32 scratch]
+  let afterTee := active inst initial args scratch setStack [.i32 scratch]
+  let allocated := allocate inst scratch
+  have readStack : step (entryState inst initial args rest) =
+      .next (active inst initial args 0
+        (.const (.i32 320) :: .numeric (.bin .i32 .sub) :: save) [.i32 sp]) := by
+    simpa [step, entryState, entryBody, allocation, active, save, setStack, outer, stackValue] using
+      VM.global_get_step wasm guestHost limits (entryState inst initial args rest)
+        (.const (.i32 320) :: .numeric (.bin .i32 .sub) :: save) 0
+  have subStack : step (active inst initial args 0 (.numeric (.bin .i32 .sub) :: save)
+      [.i32 320, .i32 sp]) = .next afterSub := rfl
+  have teeStack : step afterSub = .next afterTee := rfl
+  have writeStack : step afterTee = .next (active allocated initial args scratch outer) := by
+    have effect := VM.global_set_step wasm guestHost limits afterTee outer 0
+    have typed : stack.init.type = (.i32 scratch : Value).type := stackI32
+    simpa [step, afterTee, active, allocated, allocate, setStack, stackGlobal, stackMutable, typed]
+      using effect
+  exact .next readStack (.next rfl (.next subStack (.next teeStack (.next writeStack
+    (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl .refl))))))))))
+
+private def decoderCaller (args : Arguments) (scratch : BitVec 32) (rest : List Instr) : VM.Frame :=
+  { result := some .i64, locals := locals args scratch, code := rest, labels := entryLabels }
+
+private def entered (inst : VM.Instance) (initial : σ) (args : Arguments) (scratch : BitVec 32)
+    (rest decoderBody : List Instr) : VM.State σ :=
+  { frame := { result := none, locals := #[.i32 scratch, .i64 args.account, .i32 0, .i64 0], code := decoderBody }
+    callers := [decoderCaller args scratch rest, { result := some .i64 }]
+    inst
+    «host» := initial }
+
+/-- Defined body selected by the released Supply account decoder call. -/
+def accountDecoderBody (wasm : Module) : Option (List Instr) :=
+  if wasm.imports.size ≤ decoderIndex then (functionAt wasm decoderIndex).map (·.body)
+  else none
+
+/-- The decoder executes as a nested Wasm frame and resumes the original
+    Supply export on return. -/
+def accountDecoderState (inst : VM.Instance) (initial : σ) (args : Arguments) (sp : BitVec 32)
+    (rest decoderBody : List Instr) : VM.State σ :=
+  entered (allocate inst (sp - 320)) initial args (sp - 320) rest decoderBody
+
+private theorem run_export_root
+    (wasm : Module) (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance)
+    (initial : σ) (args : Arguments) (fuel : Nat) (localsRoom : 6 ≤ limits.locals)
+    (abi : EntryShape wasm entry fn decoder stack rest) :
+    VM.runExportOnInstance wasm inst guestHost initial "supply" args.words fuel limits =
+      (let (result, updated) := VM.run wasm guestHost limits fuel (entryState inst initial args rest)
+       (result, updated.host)) := by
+  have capacity : fn.locals.foldl (fun n (count, _) => n + count) args.words.size ≤ limits.locals := by
+    simpa [abi.exportLocals, Arguments.words] using localsRoom
+  have argumentTypes : args.words.map Value.type = entryType.params := by
+    simp [Arguments.words, entryType, Value.type]
+  have publicRun := VM.runExportOnInstance_defined wasm guestHost initial "supply" args.words fuel limits
+    entry entryType fn inst abi.foundExport abi.exportedType argumentTypes abi.exportDefined abi.exportFunction capacity
+  have zeros : Array.replicate 2 ValType.i32.zero = #[Value.i32 0, Value.i32 0] := rfl
+  simpa [abi.exportLocals, abi.body, locals, entryState, entryType, zeros] using publicRun
+
+/-- The released public function's actual defined export frame descends to
+    helper 249 with the untouched account word and its allocated output pointer.
+    The caller guard checks the wire tag. Address resolution belongs to the
+    later authorization call. -/
+theorem loaded_supply_enters_account_decoder {bytes : ByteArray}
+    (artifact : Contract.Loaded bytes protocol)
+    (checked : controllerSupplyEntryChecked artifact.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance)
+    (initial : σ) (args : Arguments) (sp : BitVec 32) (fuel : Nat)
+    (stackValue : inst.globals[0]? = some (.i32 sp))
+    (localsRoom : 6 ≤ limits.locals)
+    (callerTagged : args.caller &&& 255 = 77) :
+    ∃ rest decoderBody,
+      accountDecoderBody artifact.core = some decoderBody ∧
+      VM.runExportOnInstance artifact.core inst guestHost initial "supply" args.words fuel limits =
+        (let (result, updated) := VM.run artifact.core guestHost limits fuel (entryState inst initial args rest)
+         (result, updated.host)) ∧
+      VM.Advances (VM.step artifact.core guestHost limits) (entryState inst initial args rest)
+        (accountDecoderState inst initial args sp rest decoderBody) := by
+  obtain ⟨entry, fn, decoder, stack, rest, abi⟩ := entry_shape checked
+  have bodyFound : accountDecoderBody artifact.core = some decoder.body := by
+    simp [accountDecoderBody, abi.decoderDefined, abi.decoderFunction]
+  refine ⟨rest, decoder.body, bodyFound, run_export_root _ _ _ _ _ _ fuel localsRoom abi, ?_⟩
+  let allocated := allocate inst (sp - 320)
+  let scratch := sp - 320
+  let afterGuard := .localGet 4 :: .localGet 1 :: .call decoderIndex :: rest
+  let pending := active allocated initial args scratch (.call decoderIndex :: rest)
+    [.i64 args.account, .i32 scratch] entryLabels
+  have reachedGuard := advance_to_caller_guard artifact.core guestHost limits inst initial args rest sp stack
+    stackValue abi.stackGlobal abi.stackMutable abi.stackI32
+  have condition : Integer.evalRel .ne (args.caller &&& 255) 77 = 0 := by rw [callerTagged]; rfl
+  have skipped : VM.step artifact.core guestHost limits
+      (active allocated initial args scratch (.brIf 0 :: afterGuard) [.i32 0] entryLabels) =
+      .next (active allocated initial args scratch afterGuard [] entryLabels) := by
+    exact VM.branch_if_zero artifact.core guestHost limits
+      (active allocated initial args scratch [] [] entryLabels) 0 afterGuard
+  have called : VM.step artifact.core guestHost limits pending =
+      .next (entered allocated initial args scratch rest decoder.body) := by
+    have advance := VM.call_defined_step artifact.core guestHost limits pending rest decoderIndex decoderType decoder
+      abi.decoderDefined abi.decoderFunction abi.decoderTypeMatches
+    have enough : ¬ 4 > limits.locals := by omega
+    simpa [pending, active, entered, decoderCaller, decoderType, abi.decoderLocals, Value.type, ValType.zero, enough]
+      using advance
+  rw [condition] at reachedGuard
+  exact reachedGuard.trans (.next skipped (.next rfl (.next rfl (.next called .refl))))
+
+/-- An incorrectly tagged caller traps before the argument decoder, pause
+    check or authorization. The rejected run leaves the host state unchanged. -/
+theorem loaded_supply_rejects_caller_tag {bytes : ByteArray}
+    (artifact : Contract.Loaded bytes protocol)
+    (checked : controllerSupplyEntryChecked artifact.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (inst : VM.Instance)
+    (initial : σ) (args : Arguments) (sp : BitVec 32)
+    (stackValue : inst.globals[0]? = some (.i32 sp))
+    (localsRoom : 6 ≤ limits.locals)
+    (callerMalformed : args.caller &&& 255 ≠ 77) :
+    ∃ requiredFuel, ∀ fuel ≥ requiredFuel,
+      VM.runExportOnInstance artifact.core inst guestHost initial "supply" args.words fuel limits =
+        (.error .unreachable, initial) := by
+  obtain ⟨_, _, _, stack, rest, abi⟩ := entry_shape checked
+  have reachedGuard := advance_to_caller_guard artifact.core guestHost limits inst initial args rest sp stack
+    stackValue abi.stackGlobal abi.stackMutable abi.stackI32
+  have taggedFalse : (args.caller &&& 255 == 77) = false := beq_eq_false_iff_ne.mpr callerMalformed
+  have condition : Integer.evalRel .ne (args.caller &&& 255) 77 = 1 := by
+    change (BitVec.ofBool (!((args.caller &&& 255) == 77))).setWidth 32 = 1
+    rw [taggedFalse]
+    rfl
+  rw [condition] at reachedGuard
+  let allocated := allocate inst (sp - 320)
+  let stopped := active allocated initial args (sp - 320) [.unreachable]
+  let atGuard := active allocated initial args (sp - 320) (onCallerGuard rest) [.i32 1] entryLabels
+  have rejected : VM.step artifact.core guestHost limits atGuard = .next stopped := rfl
+  have terminated : VM.Terminates (VM.step artifact.core guestHost limits) stopped 1
+      (.error .unreachable) stopped := .done rfl
+  obtain ⟨steps, complete⟩ := (reachedGuard.trans (.next rejected .refl)).thenTerminates terminated
+  refine ⟨steps, fun fuel enough => ?_⟩
+  rw [run_export_root _ _ _ _ _ _ fuel localsRoom abi, complete.run_eq enough]
+  rfl
+
+end LendingSupply.SupplyExport
+
+#audit_soroban_theorem LendingSupply.SupplyExport.loaded_supply_enters_account_decoder
+#audit_soroban_theorem LendingSupply.SupplyExport.loaded_supply_rejects_caller_tag

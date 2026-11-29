@@ -2,6 +2,7 @@ import SorobanLean.Host.LinkedLedger
 import SorobanLean.ProofAudit
 import BalanceRequest
 import SupplyLoopExit
+import SupplyExport
 
 namespace LendingSupply.PoolSupplyDispatch
 
@@ -876,6 +877,8 @@ def main (args : List String) : IO Unit := do
   let poolBytes ← IO.FS.readBinFile poolPath
   let .ok controller := Contract.load controllerBytes 28 | throw (IO.userError "invalid Controller Wasm")
   let .ok pool := Contract.load poolBytes 28 | throw (IO.userError "invalid Pool Wasm")
+  unless LendingSupply.SupplyExport.controllerSupplyEntryChecked controller.core do
+    throw (IO.userError "Controller supply export and account decoder ABI differ from the checked release shape")
   unless LendingSupply.PoolSupplyDispatch.controllerSupplyDispatchChecked controller.core do
     throw (IO.userError "Controller supply call site differs from the checked release shape")
   unless controller.core.exports.any (fun entry => entry.name == "memory" &&
@@ -889,4 +892,4 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Controller iterator exit differs from the checked release shape")
   unless LendingSupply.PoolSupplyDispatch.poolSupplyExportChecked pool.core do
     throw (IO.userError "Pool supply export differs from the checked release shape")
-  IO.println "Controller supply iterator exit, exact argument store, call frames, and linked Pool export match."
+  IO.println "Controller supply export, decoder ABI, iterator exit, call frames, and linked Pool export match."
