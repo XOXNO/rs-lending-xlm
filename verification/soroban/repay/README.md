@@ -27,9 +27,33 @@ POOL_WASM_PATH="$wasm/pool.wasm" LENDING_PROOF_WASM_DIR="$wasm" \
   cargo test --locked -p test-harness --test repay_linked_wasm -- --ignored
 ```
 
-Set `LENDING_REPAY_SNAPSHOT_DIR` to an existing directory to capture the
-initial ledger and the committed snapshots and events after both successful
-calls. The fixture uses native test storage and unlimited native metering.
-The existing Aeneas `repay_accounting_spec` proves the extracted arithmetic.
-The link between that theorem and the full released Wasm invocation remains
-open, as does production correspondence with enforcing, metered execution.
+## Replay in Lean
+
+Set `LENDING_REPAY_SNAPSHOT_DIR` to an existing directory during the native
+run. This captures the initial ledger and the committed ledger and events
+after each successful call. Set `repay_snapshots` to that same directory and
+`soroban_lean` to a checkout of the [pinned Soroban Lean revision][foundation]
+with `SorobanLean.Host.LinkedArtifact` built.
+
+```sh
+replay_dir=$(mktemp -d)
+supply="$lending_root/verification/soroban/supply"
+repay="$lending_root/verification/soroban/repay"
+cat "$supply/LedgerProjection.lean.in" > "$replay_dir/Repay.lean"
+python3 "$supply/project_snapshot.py" "$repay_snapshots/repay-initial.json" "$wasm" \
+  --after nativePartial "$repay_snapshots/repay-partial.json" \
+  --after nativeRefunded "$repay_snapshots/repay-refunded.json" >> "$replay_dir/Repay.lean"
+cat "$supply/Supply.lean.in" "$repay/Replay.lean.in" >> "$replay_dir/Repay.lean"
+(cd "$soroban_lean" && lake env lean --run "$replay_dir/Repay.lean" \
+  "$wasm/controller.wasm" "$wasm/pool.wasm" "$wasm/position_nft.wasm" "$wasm/price_aggregator.wasm")
+```
+
+The Lean replay compares the projected ledger entries and TTLs, including
+deleted rows, and the committed events for both successful calls. It also
+checks the denied authorization error and the restored projected ledger.
+The native fixture uses test storage and unlimited metering. The existing
+Aeneas `repay_accounting_spec` proves the extracted arithmetic. The link
+between that theorem and the full released Wasm invocation remains open, as
+does production correspondence with enforcing, metered execution.
+
+[foundation]: https://github.com/mihaieremia/soroban-lean/tree/ea92e51df52c69f62843b8eb7db30478891b2ab5
