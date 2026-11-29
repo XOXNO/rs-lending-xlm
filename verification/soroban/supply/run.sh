@@ -41,7 +41,7 @@ proof_workspace="$scratch/lean"
 mkdir "$proof_workspace"
 cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,SacSupply.lean,OwnerStorage.lean,OwnerOfEntry.lean} \
     "$proof_workspace/"
-cp "$here/SupplyReceiptProof.lean" "$proof_workspace/"
+cp "$here"/{SupplyReceiptProof.lean,OwnerProofAudit.lean} "$proof_workspace/"
 cd "$proof_workspace"
 lakeproof=(elan run "$(cat lean-toolchain)" lake -K "sorobanLeanGit=$foundation_git")
 "${lakeproof[@]}" --keep-toolchain update soroban_lean
@@ -90,6 +90,7 @@ cat "$here/Supply.lean.in" "$here/PriceReplay.lean.in" >> "$scratch/Price.lean"
 
 cd "$proof_workspace"
 "${lakeproof[@]}" env lean SupplyReceiptProof.lean
+"${lakeproof[@]}" env lean OwnerProofAudit.lean
 if [[ $# -eq 3 ]]; then
     "${lakeproof[@]}" env lean --run SacSupply.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean --run OwnerOfEntry.lean "$artifacts/position_nft.wasm"

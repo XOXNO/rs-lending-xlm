@@ -1,0 +1,4 @@
+import OwnerOfEntry
+import SorobanLean.ProofAudit
+
+#audit_soroban_theorem LendingSupply.OwnerOfEntry.loaded_owner_vector_returns_key

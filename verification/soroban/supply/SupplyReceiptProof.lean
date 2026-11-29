@@ -64,5 +64,6 @@ theorem supply_writes_linked_sac_receipt
   exact steps
 
 #audit_soroban_theorem LendingSupply.supply_writes_linked_sac_receipt
+#audit_soroban_theorem LendingSupply.loaded_controller_passes_receipt_to_pool_encoder
 
 end LendingSupply

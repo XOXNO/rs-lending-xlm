@@ -525,6 +525,46 @@ private theorem checkedStorePair {code : List Instr} (checked : checkStorePair c
 def ownerStorePairChecked (wasm : Module) : Bool :=
   (afterPairAllocation wasm).any checkStorePair
 
+private def writerReturnCode : List Instr :=
+  [.localSet 1, .localGet 0, .const (.i64 0), .memory (.store .i64 8 3 0),
+    .localGet 0, .localGet 1, .memory (.store .i64 8 3 8), .localGet 3,
+    .const (.i32 16), .numeric (.bin .i32 .add), .globalSet 0]
+
+private def checkWriterReturn : List Instr → Bool
+  | [.localSet 1, .localGet 0, .const (.i64 zero), .memory (.store .i64 8 3 low),
+      .localGet 0, .localGet 1, .memory (.store .i64 8 3 high), .localGet 3,
+      .const (.i32 pop), .numeric (.bin .i32 .add), .globalSet 0] =>
+    decide (zero = 0 ∧ low = 0 ∧ high = 8 ∧ pop = 16)
+  | _ => false
+
+private theorem checkedWriterReturn {code : List Instr} (checked : checkWriterReturn code = true) :
+    code = writerReturnCode := by
+  unfold checkWriterReturn at checked
+  split at checked
+  · obtain ⟨rfl, rfl, rfl, rfl⟩ := of_decide_eq_true checked
+    rfl
+  · contradiction
+
+def ownerWriterReturnChecked (wasm : Module) : Bool :=
+  ((afterPairAllocation wasm).map (·.drop storePairCode.length)).any checkWriterReturn &&
+    wasm.globals[0]?.any (fun decl => decl.mutable && decide (decl.init.type = .i32))
+
+private theorem checked_owner_writer_return {wasm : Module} {rest : List Instr}
+    (found : afterPairAllocation wasm = some (storePairCode ++ rest))
+    (checked : ownerWriterReturnChecked wasm = true) :
+    rest = writerReturnCode ∧ ∃ decl, wasm.globals[0]? = some decl ∧
+      decl.mutable = true ∧ decl.init.type = .i32 := by
+  obtain ⟨body, global⟩ := Bool.and_eq_true_iff.mp checked
+  have tail : checkWriterReturn rest = true := by
+    simpa [found] using body
+  refine ⟨checkedWriterReturn tail, ?_⟩
+  cases foundGlobal : wasm.globals[0]? with
+  | none => simp [foundGlobal] at global
+  | some decl =>
+    have properties : decl.mutable = true ∧ decl.init.type = .i32 := by
+      simpa [foundGlobal] using global
+    exact ⟨decl, rfl, properties⟩
+
 private def pairFrame (state : VM.State σ) (memory : MemoryState) (resultPtr pointer : BitVec 32)
     (first second : BitVec 64) (code : List Instr) (stack : List Value := []) : VM.State σ :=
   { state with inst := { state.inst with memory := some memory }, frame := { state.frame with
@@ -563,6 +603,39 @@ private theorem step_store_i64 (module : Module) (host : VM.Host σ) (limits : V
   rw [evaluated]
   rfl
 
+private theorem read_words_of_written_bytes (memory : MemoryState) (pointer : BitVec 32)
+    (first second : BitVec 64)
+    (guestBounds : pointer.toNat + 16 < 2^32) (bounds : pointer.toNat + 16 ≤ memory.bytes.size)
+    (lowerWritten : ∀ i, i < 8 →
+      memory.bytes[pointer.toNat + i]? = some (BitVec.ofNat 8 (first.toNat / 256^i)))
+    (upperWritten : ∀ i, i < 8 →
+      memory.bytes[pointer.toNat + 8 + i]? = some (BitVec.ofNat 8 (second.toNat / 256^i))) :
+    SorobanLean.Host.GuestValueMemory.readWords (some memory) pointer.toNat 2 =
+      .ok [first, second] := by
+  have read (start : Nat) (word : BitVec 64) (fits : start + 8 ≤ memory.bytes.size)
+      (written : ∀ i, i < 8 →
+        memory.bytes[start + i]? = some (BitVec.ofNat 8 (word.toNat / 256^i))) :
+      Memory.readBytes memory.bytes start 8 = Memory.disassembleLE word.toNat 8 := by
+    apply List.ext_getElem?
+    intro i
+    by_cases inside : i < 8
+    · rw [Memory.readBytes_get fits inside, written i inside, Memory.disassembleLE_get _ inside]
+    · rw [List.getElem?_eq_none (by rw [Memory.readBytes_length fits]; omega),
+        List.getElem?_eq_none (by rw [Memory.disassembleLE_length]; omega)]
+  have range : SorobanLean.Host.GuestValueMemory.checkRange (some memory)
+      pointer.toNat 2 = .ok memory := by
+    simp [SorobanLean.Host.GuestValueMemory.checkRange, Nat.not_le_of_lt guestBounds,
+      Nat.not_lt_of_ge bounds]
+  unfold SorobanLean.Host.GuestValueMemory.readWords
+  rw [range]
+  change Except.ok [BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes memory.bytes pointer.toNat 8)),
+    BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes memory.bytes (pointer.toNat + 8) 8))] = _
+  rw [read pointer.toNat first (by omega) lowerWritten,
+    read (pointer.toNat + 8) second (by omega) upperWritten,
+    Memory.assemble_disassemble, Memory.assemble_disassemble]
+  simp only [show (256 : Nat)^8 = 2^64 from rfl, Nat.mod_eq_of_lt first.isLt,
+    Nat.mod_eq_of_lt second.isLt, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
 private theorem read_stored_pair (memory : MemoryState) (pointer : BitVec 32)
     (first second : BitVec 64) (upper both : Memory.LinearMemory)
     (guestBounds : pointer.toNat + 16 < 2^32) (bounds : pointer.toNat + 16 ≤ memory.bytes.size)
@@ -575,46 +648,38 @@ private theorem read_stored_pair (memory : MemoryState) (pointer : BitVec 32)
   simp only [Memory.effectiveAddress, show (8 : BitVec 32).toNat = 8 from rfl,
     show (0 : BitVec 32).toNat = 0 from rfl, Nat.add_zero] at upperWritten lowerWritten lowerFrame
   have bothBounds : pointer.toNat + 16 ≤ both.size := by omega
-  have lower : Memory.readBytes both pointer.toNat 8 = Memory.disassembleLE first.toNat 8 := by
-    apply List.ext_getElem?
-    intro i
-    have fits : pointer.toNat + 8 ≤ both.size := by omega
-    by_cases inside : i < 8
-    · rw [Memory.readBytes_get fits inside, lowerWritten i inside,
-        Memory.disassembleLE_get _ inside]
-    · rw [List.getElem?_eq_none (by rw [Memory.readBytes_length fits]; omega),
-        List.getElem?_eq_none (by rw [Memory.disassembleLE_length]; omega)]
-  have higher : Memory.readBytes both (pointer.toNat + 8) 8 = Memory.disassembleLE second.toNat 8 := by
-    apply List.ext_getElem?
-    intro i
-    have fits : pointer.toNat + 8 + 8 ≤ both.size := by omega
-    by_cases inside : i < 8
-    · rw [Memory.readBytes_get fits inside, lowerFrame _ (Or.inr (by omega)), upperWritten i inside,
-        Memory.disassembleLE_get _ inside]
-    · rw [List.getElem?_eq_none (by rw [Memory.readBytes_length fits]; omega),
-        List.getElem?_eq_none (by rw [Memory.disassembleLE_length]; omega)]
-  have range : SorobanLean.Host.GuestValueMemory.checkRange (some { memory with bytes := both })
-      pointer.toNat 2 = .ok { memory with bytes := both } := by
-    simp [SorobanLean.Host.GuestValueMemory.checkRange, Nat.not_le_of_lt guestBounds,
-      Nat.not_lt_of_ge bothBounds]
-  unfold SorobanLean.Host.GuestValueMemory.readWords
-  rw [range]
-  change Except.ok [BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes both pointer.toNat 8)),
-    BitVec.ofNat 64 (Memory.assembleLE (Memory.readBytes both (pointer.toNat + 8) 8))] = _
-  rw [lower, higher, Memory.assemble_disassemble, Memory.assemble_disassemble]
-  simp only [show (256 : Nat)^8 = 2^64 from rfl, Nat.mod_eq_of_lt first.isLt,
-    Nat.mod_eq_of_lt second.isLt, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  apply read_words_of_written_bytes _ pointer first second guestBounds bothBounds lowerWritten
+  intro i inside
+  rw [lowerFrame _ (Or.inr (by omega)), upperWritten i inside]
+
+private theorem read_stored_pair_lower_first (memory : MemoryState) (pointer : BitVec 32)
+    (first second : BitVec 64) (lower both : Memory.LinearMemory)
+    (guestBounds : pointer.toNat + 16 < 2^32) (bounds : pointer.toNat + 16 ≤ memory.bytes.size)
+    (storedFirst : Memory.store memory.bytes pointer 0 8 first = .ok lower)
+    (storedSecond : Memory.store lower pointer 8 8 second = .ok both) :
+    SorobanLean.Host.GuestValueMemory.readWords (some { memory with bytes := both }) pointer.toNat 2 =
+      .ok [first, second] := by
+  have ⟨lowerSize, lowerWritten, _⟩ := Memory.store_spec storedFirst
+  have ⟨bothSize, upperWritten, upperFrame⟩ := Memory.store_spec storedSecond
+  simp only [Memory.effectiveAddress, show (8 : BitVec 32).toNat = 8 from rfl,
+    show (0 : BitVec 32).toNat = 0 from rfl, Nat.add_zero] at lowerWritten upperWritten upperFrame
+  have bothBounds : pointer.toNat + 16 ≤ both.size := by omega
+  refine read_words_of_written_bytes _ pointer first second guestBounds bothBounds ?_ upperWritten
+  intro i inside
+  rw [upperFrame _ (Or.inl (by omega)), lowerWritten i inside]
 
 /-- After allocating its scratch space, the release vector writer stores the
     two arguments in host-readable order, then reaches the vector helper with
     the start pointer and count two. The range is valid for both Wasm and v/g. -/
-theorem loaded_owner_vector_writes_pair
+private theorem loaded_owner_vector_writes_pair_exact
     {bytes : ByteArray} {protocol : UInt32} (artifact : Contract.Loaded bytes protocol)
     (checked : ownerStorePairChecked artifact.core = true)
     (host : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
     (memory : MemoryState) (resultPtr pointer : BitVec 32) (first second : BitVec 64)
     (guestBounds : pointer.toNat + 16 < 2^32) (bounds : pointer.toNat + 16 ≤ memory.bytes.size) :
     ∃ code rest written, afterPairAllocation artifact.core = some code ∧
+      code = storePairCode ++ rest ∧
+      written.bytes.size = memory.bytes.size ∧
       VM.Advances (VM.step artifact.core host limits)
         (pairFrame state memory resultPtr pointer first second code)
         (pairFrame state written resultPtr pointer first second (.call 80 :: rest)
@@ -666,8 +731,26 @@ theorem loaded_owner_vector_writes_pair
     rw [lowerStep]
   have passArgs : takeSteps step 2 (afterBoth tail []) =
       some (afterBoth (.call 80 :: rest) [.i32 2, .i32 pointer]) := rfl
-  exact ⟨_, rest, _, found, takeSteps_advances (takeSteps_append (takeSteps_append writeUpper writeLower)
+  have sameSize := (Memory.store_spec storedFirst).1.trans (Memory.store_spec storedSecond).1
+  exact ⟨_, rest, _, found, rfl, sameSize, takeSteps_advances (takeSteps_append (takeSteps_append writeUpper writeLower)
     passArgs), read_stored_pair memory pointer first second upper both guestBounds bounds storedSecond storedFirst⟩
+
+theorem loaded_owner_vector_writes_pair
+    {bytes : ByteArray} {protocol : UInt32} (artifact : Contract.Loaded bytes protocol)
+    (checked : ownerStorePairChecked artifact.core = true)
+    (host : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (memory : MemoryState) (resultPtr pointer : BitVec 32) (first second : BitVec 64)
+    (guestBounds : pointer.toNat + 16 < 2^32) (bounds : pointer.toNat + 16 ≤ memory.bytes.size) :
+    ∃ code rest written, afterPairAllocation artifact.core = some code ∧
+      VM.Advances (VM.step artifact.core host limits)
+        (pairFrame state memory resultPtr pointer first second code)
+        (pairFrame state written resultPtr pointer first second (.call 80 :: rest)
+          [.i32 2, .i32 pointer]) ∧
+      SorobanLean.Host.GuestValueMemory.readWords (some written) pointer.toNat 2 = .ok [first, second] := by
+  obtain ⟨code, rest, written, found, _, _, advance, words⟩ :=
+    loaded_owner_vector_writes_pair_exact artifact checked host limits state memory
+      resultPtr pointer first second guestBounds bounds
+  exact ⟨code, rest, written, found, advance, words⟩
 
 private def vectorHelperType : FuncType := ⟨#[.i32, .i32], some .i64⟩
 
@@ -698,7 +781,7 @@ private theorem advances_trans {step : VM.State σ → VM.Step σ} {first middle
 
 /-- A single VM trace connects the guest writes to the vector import boundary.
     The helper call and its argument types are checked on the decoded module. -/
-theorem loaded_owner_vector_passes_pair_to_import
+private theorem loaded_owner_vector_passes_pair_exact
     {bytes : ByteArray} {protocol : UInt32} (artifact : Contract.Loaded bytes protocol)
     (writerChecked : ownerStorePairChecked artifact.core = true)
     (callChecked : ownerVectorCallChecked artifact.core = true)
@@ -707,16 +790,22 @@ theorem loaded_owner_vector_passes_pair_to_import
     (memory : MemoryState) (resultPtr pointer : BitVec 32) (first second : BitVec 64)
     (room : 2 ≤ limits.locals)
     (guestBounds : pointer.toNat + 16 < 2^32) (bounds : pointer.toNat + 16 ≤ memory.bytes.size) :
-    ∃ code written atImport, afterPairAllocation artifact.core = some code ∧
+    ∃ code rest written atImport, afterPairAllocation artifact.core = some code ∧
+      code = storePairCode ++ rest ∧
+      written.bytes.size = memory.bytes.size ∧
       VM.Advances (VM.step artifact.core host limits)
         (pairFrame state memory resultPtr pointer first second code) atImport ∧
       atImport.frame.code = [.call 11] ∧
       atImport.frame.stack = [.i64 (SorobanLean.Host.Value.fromU32 2),
         .i64 (SorobanLean.Host.Value.fromU32 pointer)] ∧
       atImport.host = state.host ∧ atImport.inst.memory = some written ∧
+      atImport.callers =
+        (pairFrame state written resultPtr pointer first second rest).frame :: state.callers ∧
+      atImport.frame.result = some .i64 ∧ atImport.frame.labels = [] ∧
+      atImport.inst.globals = state.inst.globals ∧
       SorobanLean.Host.GuestValueMemory.readWords (some written) pointer.toNat 2 = .ok [first, second] := by
-  obtain ⟨code, rest, written, found, writes, readWords⟩ :=
-    loaded_owner_vector_writes_pair artifact writerChecked host limits state memory resultPtr pointer
+  obtain ⟨code, rest, written, found, bodyShape, size, writes, readWords⟩ :=
+    loaded_owner_vector_writes_pair_exact artifact writerChecked host limits state memory resultPtr pointer
       first second guestBounds bounds
   obtain ⟨defined, signature, fn, foundFn, noLocals⟩ := owner_vector_call_abi callChecked
   let writer := pairFrame state written resultPtr pointer first second [] [.i32 2, .i32 pointer]
@@ -739,8 +828,31 @@ theorem loaded_owner_vector_passes_pair_to_import
   rw [encodedStart] at encoded
   let atImport := vectorImportFrame callee pointer 2 [.call 11]
     [.i64 (SorobanLean.Host.Value.fromU32 2), .i64 (SorobanLean.Host.Value.fromU32 pointer)]
-  exact ⟨code, written, atImport, found, advances_trans writes (.next calls encoded),
-    rfl, rfl, rfl, rfl, readWords⟩
+  exact ⟨code, rest, written, atImport, found, bodyShape, size,
+    advances_trans writes (.next calls encoded), rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, readWords⟩
+
+theorem loaded_owner_vector_passes_pair_to_import
+    {bytes : ByteArray} {protocol : UInt32} (artifact : Contract.Loaded bytes protocol)
+    (writerChecked : ownerStorePairChecked artifact.core = true)
+    (callChecked : ownerVectorCallChecked artifact.core = true)
+    (importChecked : ownerVectorImportChecked artifact.core = true)
+    (host : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (memory : MemoryState) (resultPtr pointer : BitVec 32) (first second : BitVec 64)
+    (room : 2 ≤ limits.locals)
+    (guestBounds : pointer.toNat + 16 < 2^32) (bounds : pointer.toNat + 16 ≤ memory.bytes.size) :
+    ∃ code written atImport, afterPairAllocation artifact.core = some code ∧
+      VM.Advances (VM.step artifact.core host limits)
+        (pairFrame state memory resultPtr pointer first second code) atImport ∧
+      atImport.frame.code = [.call 11] ∧
+      atImport.frame.stack = [.i64 (SorobanLean.Host.Value.fromU32 2),
+        .i64 (SorobanLean.Host.Value.fromU32 pointer)] ∧
+      atImport.host = state.host ∧ atImport.inst.memory = some written ∧
+      SorobanLean.Host.GuestValueMemory.readWords (some written) pointer.toNat 2 = .ok [first, second] := by
+  obtain ⟨code, _, written, atImport, found, _, _, advance, importCode, stack, sameHost, sameMemory,
+    _, _, _, _, words⟩ :=
+    loaded_owner_vector_passes_pair_exact artifact writerChecked callChecked importChecked host
+      limits state memory resultPtr pointer first second room guestBounds bounds
+  exact ⟨code, written, atImport, found, advance, importCode, stack, sameHost, sameMemory, words⟩
 
 private def vectorImportType : FuncType := ⟨#[.i64, .i64], some .i64⟩
 
@@ -766,7 +878,7 @@ private theorem owner_vector_import_found {wasm : Module}
 /-- From the start of the checked writer, the release VM stores the owner key
     words, calls the vector helper and v/g, and receives a handle that decodes
     to `[Owner, tokenId]`. Only the host object table changes. -/
-theorem loaded_owner_vector_allocates_key
+private theorem loaded_owner_vector_allocates_key_exact
     {bytes : ByteArray} {protocol : UInt32} (artifact : Contract.Loaded bytes protocol)
     (writerChecked : ownerStorePairChecked artifact.core = true)
     (callChecked : ownerVectorCallChecked artifact.core = true)
@@ -778,16 +890,22 @@ theorem loaded_owner_vector_allocates_key
     (localRoom : 2 ≤ limits.locals) (objectRoom : state.host.objects.size < 2^31)
     (guestBounds : pointer.toNat + 16 < 2^32) (bounds : pointer.toNat + 16 ≤ memory.bytes.size) :
     let host := SorobanLean.Host.GuestBytes.withVisibleMemory artifact.core (SorobanLean.Host.GuestLedger.invoke ctx)
-    ∃ code final wire objects, afterPairAllocation artifact.core = some code ∧
+    ∃ code rest final wire objects written, afterPairAllocation artifact.core = some code ∧
+      code = storePairCode ++ rest ∧ written.bytes.size = memory.bytes.size ∧
       VM.Advances (VM.step artifact.core host limits)
         (pairFrame state memory resultPtr pointer OwnerStorage.ownerSymbolWire
           (SorobanLean.Host.Value.fromU32 tokenId) code) final ∧
       final.frame.code = [] ∧ final.frame.stack = [.i64 wire] ∧
-      final.host = { state.host with objects } ∧
+      final.host = { state.host with objects } ∧ final.inst.memory = some written ∧
+      final.callers = (pairFrame state written resultPtr pointer OwnerStorage.ownerSymbolWire
+        (SorobanLean.Host.Value.fromU32 tokenId) rest).frame :: state.callers ∧
+      final.frame.result = some .i64 ∧ final.frame.labels = [] ∧
+      final.inst.globals = state.inst.globals ∧
       SorobanLean.Host.GuestInt256.decode objects wire = .ok (OwnerStorage.ownerKey tokenId) := by
   intro host
-  obtain ⟨code, written, atImport, found, advance, importCode, stack, sameHost, sameMemory, words⟩ :=
-    loaded_owner_vector_passes_pair_to_import artifact writerChecked callChecked importChecked
+  obtain ⟨code, rest, written, atImport, found, bodyShape, size, advance, importCode, stack,
+    sameHost, sameMemory, saved, calleeType, calleeLabels, globals, words⟩ :=
+    loaded_owner_vector_passes_pair_exact artifact writerChecked callChecked importChecked
       host limits state memory resultPtr pointer OwnerStorage.ownerSymbolWire
       (SorobanLean.Host.Value.fromU32 tokenId) localRoom guestBounds bounds
   obtain ⟨typeIndex, foundImport⟩ := owner_vector_import_found importChecked
@@ -821,7 +939,181 @@ theorem loaded_owner_vector_allocates_key
     dsimp only at step
     rw [setsCode] at step
     simpa [final, vectorImportType, stack, sameHost, sameMemory, visible, routed, Value.type] using step
-  exact ⟨code, final, wire, objects, found, advances_trans advance (.next ran .refl), rfl, rfl, rfl, decoded⟩
+  exact ⟨code, rest, final, wire, objects, written, found, bodyShape, size,
+    advances_trans advance (.next ran .refl), rfl, rfl, rfl, rfl, saved, calleeType, calleeLabels, globals, decoded⟩
+
+theorem loaded_owner_vector_allocates_key
+    {bytes : ByteArray} {protocol : UInt32} (artifact : Contract.Loaded bytes protocol)
+    (writerChecked : ownerStorePairChecked artifact.core = true)
+    (callChecked : ownerVectorCallChecked artifact.core = true)
+    (importChecked : ownerVectorImportChecked artifact.core = true)
+    (hostChecked : ownerVectorHostChecked artifact.core = true)
+    (ctx : SorobanLean.Host.GuestLedger.Context) (limits : VM.LimitsConfig)
+    (state : VM.State SorobanLean.Host.GuestLedger.State)
+    (memory : MemoryState) (resultPtr pointer tokenId : BitVec 32)
+    (localRoom : 2 ≤ limits.locals) (objectRoom : state.host.objects.size < 2^31)
+    (guestBounds : pointer.toNat + 16 < 2^32) (bounds : pointer.toNat + 16 ≤ memory.bytes.size) :
+    let host := SorobanLean.Host.GuestBytes.withVisibleMemory artifact.core (SorobanLean.Host.GuestLedger.invoke ctx)
+    ∃ code final wire objects, afterPairAllocation artifact.core = some code ∧
+      VM.Advances (VM.step artifact.core host limits)
+        (pairFrame state memory resultPtr pointer OwnerStorage.ownerSymbolWire
+          (SorobanLean.Host.Value.fromU32 tokenId) code) final ∧
+      final.frame.code = [] ∧ final.frame.stack = [.i64 wire] ∧
+      final.host = { state.host with objects } ∧
+      SorobanLean.Host.GuestInt256.decode objects wire = .ok (OwnerStorage.ownerKey tokenId) := by
+  intro host
+  obtain ⟨code, _, final, wire, objects, _, found, _, _, advance, done, stack, hostState,
+    _, _, _, _, _, key⟩ :=
+    loaded_owner_vector_allocates_key_exact artifact writerChecked callChecked importChecked
+      hostChecked ctx limits state memory resultPtr pointer tokenId localRoom objectRoom guestBounds bounds
+  exact ⟨code, final, wire, objects, found, advance, done, stack, hostState, key⟩
+
+
+private theorem owner_writer_return
+    (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (memory : MemoryState) (resultPtr scratch : BitVec 32) (first second wire : BitVec 64)
+    (caller : VM.Frame) (callers : List VM.Frame) (decl : Global)
+    (foundGlobal : module.globals[0]? = some decl)
+    (globalMutable : decl.mutable = true) (globalType : decl.init.type = .i32)
+    (writerVoid : state.frame.result = none) (writerLabels : state.frame.labels = [])
+    (hasCaller : state.callers = caller :: callers)
+    (guestBounds : resultPtr.toNat + 16 < 2^32)
+    (bounds : resultPtr.toNat + 16 ≤ memory.bytes.size) :
+    ∃ final written,
+      VM.Advances (VM.step module host limits)
+        (pairFrame state memory resultPtr scratch first second writerReturnCode [.i64 wire]) final ∧
+      final.frame = caller ∧ final.callers = callers ∧ final.host = state.host ∧
+      final.inst.memory = some written ∧
+      final.inst.globals = state.inst.globals.setIfInBounds 0 (.i32 (scratch + 16)) ∧
+      SorobanLean.Host.GuestValueMemory.readWords (some written) resultPtr.toNat 2 = .ok [0, wire] := by
+  obtain ⟨lower, storedLower⟩ : ∃ lower, Memory.store memory.bytes resultPtr 0 8 (0 : BitVec 64) = .ok lower := by
+    have fits : resultPtr.toNat + 8 ≤ memory.bytes.size := by omega
+    exact ⟨Memory.writeBytes memory.bytes resultPtr.toNat (Memory.disassembleLE 0 8),
+      by simp [Memory.store, Memory.effectiveAddress, fits]⟩
+  obtain ⟨both, storedUpper⟩ : ∃ both, Memory.store lower resultPtr 8 8 wire = .ok both := by
+    have sameSize := (Memory.store_spec storedLower).1
+    have fits : resultPtr.toNat + 8 + 8 ≤ lower.size := by omega
+    exact ⟨Memory.writeBytes lower (resultPtr.toNat + 8) (Memory.disassembleLE wire.toNat 8),
+      by simp [Memory.store, Memory.effectiveAddress, fits]⟩
+  let step := VM.step module host limits
+  let current := fun mem code stack => pairFrame state mem resultPtr scratch wire second code stack
+  let afterLower := fun code stack => current { memory with bytes := lower } code stack
+  let afterBoth := fun code stack => current { memory with bytes := both } code stack
+  let restore : List Instr := [.localGet 3, .const (.i32 16), .numeric (.bin .i32 .add), .globalSet 0]
+  let writeUpper := [.localGet 0, .localGet 1, .memory (.store .i64 8 3 8)] ++ restore
+  have lowerStep : step (current memory (.memory (.store .i64 8 3 0) :: writeUpper) [.i64 0, .i32 resultPtr]) =
+      .next (afterLower writeUpper []) :=
+    step_store_i64 _ _ _ (current memory [] []) memory resultPtr 0 0 writeUpper lower storedLower
+  have upperStep : step (afterLower (.memory (.store .i64 8 3 8) :: restore) [.i64 wire, .i32 resultPtr]) =
+      .next (afterBoth restore []) := by
+    have stored := step_store_i64 module host limits (afterLower [] []) { memory with bytes := lower }
+      resultPtr 8 wire restore both storedUpper
+    exact stored
+  have ranLower : takeSteps step 4
+      (pairFrame state memory resultPtr scratch first second writerReturnCode [.i64 wire]) =
+        some (afterLower writeUpper []) := by
+    change (match step (current memory (.memory (.store .i64 8 3 0) :: writeUpper) [.i64 0, .i32 resultPtr]) with
+      | .next next => some next
+      | .done .. => none) = _
+    rw [lowerStep]
+  have ranUpper : takeSteps step 3 (afterLower writeUpper []) = some (afterBoth restore []) := by
+    change (match step (afterLower (.memory (.store .i64 8 3 8) :: restore) [.i64 wire, .i32 resultPtr]) with
+      | .next next => some next
+      | .done .. => none) = _
+    rw [upperStep]
+  let done : VM.State σ := { afterBoth [] [] with
+    inst := { (afterBoth [] []).inst with globals := state.inst.globals.setIfInBounds 0 (.i32 (scratch + 16)) } }
+  have updateGlobal :
+      step (afterBoth [.globalSet 0] [.i32 (scratch + 16)]) = .next done := by
+    have update := VM.global_set_step module host limits
+      (afterBoth [] [.i32 (scratch + 16)]) [] 0
+    have types : decl.init.type = (Value.i32 (scratch + 16)).type := globalType
+    simpa [step, done, afterBoth, current, pairFrame, foundGlobal, globalMutable, types] using update
+  have ranRestore : takeSteps step 4 (afterBoth restore []) = some done := by
+    change (match step (afterBoth [.globalSet 0] [.i32 (scratch + 16)]) with
+      | .next next => some next
+      | .done .. => none) = _
+    rw [updateGlobal]
+  let final := { done with frame := caller, callers }
+  have returned : step done = .next final := by
+    have ended := VM.end_function_step module host limits done (by exact writerLabels)
+    simpa [step, final, done, afterBoth, current, pairFrame, writerVoid, hasCaller] using ended
+  exact ⟨final, { memory with bytes := both },
+    advances_trans (takeSteps_advances (takeSteps_append ranLower (takeSteps_append ranUpper ranRestore)))
+      (.next returned .refl),
+    rfl, rfl, rfl, rfl, rfl,
+    read_stored_pair_lower_first memory resultPtr 0 wire lower both guestBounds bounds storedLower storedUpper⟩
+
+
+/-- From the instruction following scratch allocation, the checked vector writer
+    builds and returns the owner key in its two-word output slot. The writer
+    restores its scratch stack pointer, resumes the caller without a stack
+    result, and changes only the host object table. -/
+theorem loaded_owner_vector_returns_key
+    {bytes : ByteArray} {protocol : UInt32} (artifact : Contract.Loaded bytes protocol)
+    (writerChecked : ownerStorePairChecked artifact.core = true)
+    (callChecked : ownerVectorCallChecked artifact.core = true)
+    (importChecked : ownerVectorImportChecked artifact.core = true)
+    (hostChecked : ownerVectorHostChecked artifact.core = true)
+    (returnChecked : ownerWriterReturnChecked artifact.core = true)
+    (ctx : SorobanLean.Host.GuestLedger.Context) (limits : VM.LimitsConfig)
+    (state : VM.State SorobanLean.Host.GuestLedger.State)
+    (memory : MemoryState) (resultPtr scratch tokenId : BitVec 32)
+    (caller : VM.Frame) (callers : List VM.Frame)
+    (writerVoid : state.frame.result = none) (writerLabels : state.frame.labels = [])
+    (hasCaller : state.callers = caller :: callers)
+    (scratchGlobal : state.inst.globals[0]? = some (.i32 scratch))
+    (localRoom : 2 ≤ limits.locals) (objectRoom : state.host.objects.size < 2^31)
+    (guestScratch : scratch.toNat + 16 < 2^32) (scratchBounds : scratch.toNat + 16 ≤ memory.bytes.size)
+    (guestResult : resultPtr.toNat + 16 < 2^32) (resultBounds : resultPtr.toNat + 16 ≤ memory.bytes.size) :
+    let host := SorobanLean.Host.GuestBytes.withVisibleMemory artifact.core (SorobanLean.Host.GuestLedger.invoke ctx)
+    ∃ code final wire objects written, afterPairAllocation artifact.core = some code ∧
+      VM.Advances (VM.step artifact.core host limits)
+        (pairFrame state memory resultPtr scratch OwnerStorage.ownerSymbolWire
+          (SorobanLean.Host.Value.fromU32 tokenId) code) final ∧
+      final.frame = caller ∧ final.callers = callers ∧ final.host = { state.host with objects } ∧
+      final.inst.memory = some written ∧ final.inst.globals[0]? = some (.i32 (scratch + 16)) ∧
+      SorobanLean.Host.GuestValueMemory.readWords (some written) resultPtr.toNat 2 = .ok [0, wire] ∧
+      SorobanLean.Host.GuestInt256.decode objects wire = .ok (OwnerStorage.ownerKey tokenId) := by
+  intro host
+  let step := VM.step artifact.core host limits
+  let second := SorobanLean.Host.Value.fromU32 tokenId
+  obtain ⟨code, rest, helperEnd, wire, objects, written, found, bodyShape, sameSize, advance,
+    helperCode, helperStack, helperHost, helperMemory, helperCallers, helperType, helperLabels,
+    helperGlobals, key⟩ :=
+    loaded_owner_vector_allocates_key_exact artifact writerChecked callChecked importChecked
+      hostChecked ctx limits state memory resultPtr scratch tokenId localRoom objectRoom guestScratch scratchBounds
+  obtain ⟨tail, decl, foundGlobal, globalMutable, globalType⟩ :=
+    checked_owner_writer_return (bodyShape ▸ found) returnChecked
+  subst rest
+  let writerState := { helperEnd with frame := state.frame, callers := state.callers }
+  let writerStart := pairFrame writerState written resultPtr scratch OwnerStorage.ownerSymbolWire
+    second writerReturnCode [.i64 wire]
+  have returned : step helperEnd = .next writerStart := by
+    have ended := VM.end_function_step artifact.core host limits helperEnd helperLabels
+    have emptyCode : { helperEnd with frame := { helperEnd.frame with code := [] } } = helperEnd := by
+      rw [← helperCode]
+    have savedMemory : { helperEnd.inst with memory := some written } = helperEnd.inst := by
+      rw [← helperMemory]
+    rw [emptyCode] at ended
+    simpa [step, writerStart, writerState, pairFrame, helperType, helperStack, helperCallers,
+      second, Value.type, savedMemory] using ended
+  have writtenBounds : resultPtr.toNat + 16 ≤ written.bytes.size := by simpa [sameSize] using resultBounds
+  obtain ⟨final, output, returnRun, finalFrame, finalCallers, finalHost, finalMemory, finalGlobals, words⟩ :=
+    owner_writer_return artifact.core host limits writerState written resultPtr scratch
+      OwnerStorage.ownerSymbolWire second wire caller callers decl foundGlobal globalMutable
+      globalType writerVoid writerLabels hasCaller guestResult writtenBounds
+  have globalExists : 0 < state.inst.globals.size := by
+    by_cases valid : 0 < state.inst.globals.size
+    · exact valid
+    · rw [Array.getElem?_eq_none (Nat.le_of_not_gt valid)] at scratchGlobal
+      contradiction
+  have restored : final.inst.globals[0]? = some (.i32 (scratch + 16)) := by
+    rw [finalGlobals]
+    change (helperEnd.inst.globals.setIfInBounds 0 (.i32 (scratch + 16)))[0]? = _
+    rw [helperGlobals, Array.getElem?_setIfInBounds_self_of_lt globalExists]
+  exact ⟨code, final, wire, objects, output, found, advances_trans advance (.next returned returnRun),
+    finalFrame, finalCallers, finalHost.trans helperHost, finalMemory, restored, words, key⟩
 
 end LendingSupply.OwnerOfEntry
 
@@ -845,4 +1137,6 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Position NFT vector helper differs from the checked call signature")
   unless LendingSupply.OwnerOfEntry.ownerVectorHostChecked artifact.core do
     throw (IO.userError "Position NFT vector import requires the checked signature and memory export")
-  IO.println "Position NFT owner_of wrapper, persistent TTL import, and vector import path match the symbolic proofs."
+  unless LendingSupply.OwnerOfEntry.ownerWriterReturnChecked artifact.core do
+    throw (IO.userError "Position NFT vector writer differs from the checked return sequence")
+  IO.println "Position NFT owner_of wrapper, persistent TTL import, and vector writer match the symbolic proofs."

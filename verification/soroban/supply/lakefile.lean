@@ -8,4 +8,4 @@ require soroban_lean from git
 
 @[default_target]
 lean_lib LendingSupply where
-  roots := #[`ReceiptSubtraction, `SacSupply, `OwnerStorage]
+  roots := #[`ReceiptSubtraction, `SacSupply, `OwnerStorage, `OwnerOfEntry]

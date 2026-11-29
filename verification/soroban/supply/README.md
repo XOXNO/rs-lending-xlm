@@ -103,16 +103,17 @@ vector helper, and executes `v/g` through `GuestLedger.invoke`. The trace
 assumes the writer receives the canonical `Owner` symbol and token ID word,
 and that the scratch range and local and object limits allow the call. The
 import changes only the host object table and returns a handle that decodes to
-the exact key. The release checks the helper and import signatures and the
-guest memory export used by this trace.
+the exact key. The vector writer stores the handle in its result slot, restores
+the scratch pointer, and returns to the caller. The release checks the helper
+and import signatures and the guest memory export used by this trace.
 
 The typed host proofs cover the read-only existence check, the owner address
 read, and the exact TTL update. Re-encoding the key for renewal preserves
 earlier object handles. Renewal preserves the owner and every other
 contract-data slot. The successful read and renewal require the appropriate
 footprint, object-table capacity, and a live owner slot. The caller's derivation
-of the two encoded words, the vector writer's return path, and composition
-with the storage and TTL imports through the linked host remain open.
+of the two encoded words and composition with the storage and TTL imports
+through the linked host remain open.
 
 The snapshots include the selected lending contracts and SACs. The native host
 uses test storage and unlimited metering, and Lean uses open footprints. The
