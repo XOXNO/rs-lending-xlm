@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+release_gate=false
+if [[ ${1:-} == --release-gate ]]; then
+    release_gate=true
+    shift
+fi
+
 scope=all
 if [[ ${1:-} == --supply-only ]]; then
     scope=supply
@@ -16,13 +22,17 @@ if [[ ${1:-} == --foundation-git ]]; then
     git_source=true
     shift
 fi
+if "$release_gate" && [[ $scope != all ]]; then
+    printf '%s\n' '--release-gate requires all four lending operations' >&2
+    exit 2
+fi
 if [[ $# -lt 1 || $# -gt 3 || (${3:-v2.1.0} != v2.1.0) ]] ||
    [[ $scope == all && $# -ne 3 ]]; then
     usage_args='/path/to/release-wasm v2.1.0'
     if [[ $scope == supply ]]; then
         usage_args='[/path/to/deploy-wasm [v2.1.0]]'
     fi
-    printf 'Usage: %s {--published | /path/to/soroban-lean | --foundation-git URL} %s\n' \
+    printf 'Usage: %s [--release-gate] {--published | /path/to/soroban-lean | --foundation-git URL} %s\n' \
         "$0" "$usage_args" >&2
     exit 2
 fi
@@ -191,4 +201,8 @@ if [[ $scope == all ]]; then
     "${lakeproof[@]}" env lean --run "$scratch/WithdrawRisk.lean" risk "${common[@]}" "$artifacts/mock_oracle.wasm"
     "${lakeproof[@]}" env lean --run "$scratch/Borrow.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"
     "${lakeproof[@]}" env lean --run "$scratch/Repay.lean" "${common[@]}"
+fi
+
+if "$release_gate"; then
+    python3 "$verification/inventory/check.py" --endpoint-requirements "$3"
 fi

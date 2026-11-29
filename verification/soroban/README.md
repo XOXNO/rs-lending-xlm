@@ -125,10 +125,17 @@ explicit balance, footprint, TTL, and limit hypotheses. The
 through the Wasm argument preparation for repayment refunds and withdrawals.
 Deriving them from public repay and withdraw accounting remains open.
 
-The runner checks the current evidence. The release gate requires both passing
-native replays on the candidate Wasm and complete linked success and rejection
-theorems from the exported entrypoints. The latter obligations are open for all
-four operations.
+Use strict release mode to check readiness against the same candidate.
+
+```sh
+verification/soroban/run.sh --release-gate --published /path/to/release-wasm v2.1.0
+```
+
+After the checks pass, strict mode lists the outstanding whole-endpoint
+success and rejection obligations for the four Controller and four Pool
+exports and exits with status 3. All 16 are open. Turning this gate green
+requires kernel-checked theorems bound to the exact Wasm and reviewed endpoint
+statements, alongside these replay results.
 
 The fixtures use Protocol 28 and explicit source-account authorization trees.
 For each lending invocation, the native harness records a footprint and

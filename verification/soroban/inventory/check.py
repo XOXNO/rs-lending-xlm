@@ -27,6 +27,7 @@ RELEASES = {
     },
 }
 BASELINE = "v2.1.0"
+LENDING_OPERATIONS = ("supply", "withdraw", "borrow", "repay")
 
 
 def require(condition, message):
@@ -259,12 +260,34 @@ def evidence_inventory(releases):
     return {"items": evidence, "reference_sha256": {path: sha256(data) for path, data in files.items()}}
 
 
+def report_endpoint_requirements(tag):
+    """List release obligations until their reviewed Lean types can be audited."""
+    recorded = json.loads((HERE / "inventory.json").read_text())
+    for contract in CONTRACTS:
+        for operation in LENDING_OPERATIONS:
+            require(operation in recorded["release_function_signatures"][contract],
+                    f"unknown release export {contract}.{operation}")
+            for outcome in ("success", "rejection"):
+                print(f"{tag} {contract}.{operation} {outcome}: whole-endpoint proof required",
+                      file=sys.stderr)
+    return 3
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for tag in RELEASES:
-        parser.add_argument(f"--{tag}", metavar="WASM_DIR", type=Path, required=True)
+        parser.add_argument(f"--{tag}", metavar="WASM_DIR", type=Path)
     parser.add_argument("--emit", action="store_true", help="print a fresh inventory to stdout")
+    parser.add_argument("--endpoint-requirements", choices=(BASELINE,),
+                        help="report open whole-endpoint proof obligations for the pinned release")
     args = vars(parser.parse_args())
+    if args["endpoint_requirements"]:
+        if args["emit"] or any(args[tag] is not None for tag in RELEASES):
+            parser.error("--endpoint-requirements cannot be combined with an inventory check")
+        sys.exit(report_endpoint_requirements(args["endpoint_requirements"]))
+    for tag in RELEASES:
+        if args[tag] is None:
+            parser.error(f"the following arguments are required: --{tag}")
 
     releases = {tag: release_inventory(tag, args[tag].resolve()) for tag in RELEASES}
     older = releases["v2.0.0"]["contracts"]
