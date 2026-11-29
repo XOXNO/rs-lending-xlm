@@ -55,7 +55,8 @@ party adding a leg, overflow, a late missing trustline, and a stale price.
 - The extracted Pool leg rejects positive receipts that round to zero after
   the load and backing checks pass. Under the protocol's market decimal and
   supply-index bounds, the exact share floor of a positive receipt is at least
-  one. The existing Pool success proof computes the share and cash deltas.
+  one. The Pool success proof computes the share and cash deltas. Successful
+  execution establishes that the rescaled receipt and the share floor fit `i128`.
 - The hash-pinned Controller's `d/_` call import is checked at index 10.
   Given stack words that decode to `transfer(payer, pool, amount)` for a
   resolved SAC using source-account authorization, Lean follows the import
@@ -75,10 +76,14 @@ party adding a leg, overflow, a late missing trustline, and a stale price.
   calls around the transfer in the positive-amount branch. Both balance
   calls read the token and recipient from the same locals. The runner also
   checks the measured-transfer call site, the following Pool action builder
-  call, and the Pool `supply` dispatch site in the Controller's deposit
-  helper. These instruction checks establish code shape. The proofs that
-  the WASM constructs the three SAC requests, implements the checked
-  subtraction, and passes its result in the Pool action remain open.
+  call, and the Pool `supply` dispatch site in the Controller's deposit helper.
+- [`SupplyReceiptProof.lean`](SupplyReceiptProof.lean) links the successful SAC
+  calls to the Controller's checked subtraction. Given the frame and balance
+  words after the reads, the released code writes the exact transfer amount
+  to guest memory. The proof also gives the payer's debit and Pool token
+  credit. A separate trace shows how the Pool action serializer reads those
+  bytes and passes them to its `i128` encoder, if the intervening steps
+  preserve the receipt.
 
 The Controller and Pool Aeneas libraries audit axiom dependencies. The replay
 checks the SAC theorem and the projection, share-floor, and conditional
@@ -112,8 +117,19 @@ with the storage and TTL imports through the linked host remain open.
 The snapshots include the selected lending contracts and SACs. The native host
 uses test storage and unlimited metering, and Lean uses open footprints. The
 comparison domain is the union of the projected native rows before and after
-each call. Proving full ledger agreement would additionally require proving
-that Lean can write no slot outside that domain. Symbolic correctness of all
-linked supply paths and production host correspondence remain open.
+each call.
+
+## Remaining proof work
+
+1. Connect the Controller's Wasm request construction and return decoding to
+   all three SAC calls. Carry the balance words through those calls into the
+   frame covered by the checked subtraction.
+2. Carry the receipt from Controller memory through the full Pool action
+   serialization and dispatch. Connect the Pool's exported Wasm to the
+   extracted Rust share and cash theorem.
+3. Compose the ownership and authorization checks into the exported supply
+   proof. Prove that successful runs can only write ledger slots in the
+   observed domain.
+4. Relate the composed proof to enforcing, metered production execution.
 
 [release]: https://github.com/XOXNO/rs-lending-xlm/releases/tag/v2.1.0

@@ -1,5 +1,6 @@
 import SorobanLean.Host.LinkedLedger
 import Init.Data.String.Lemmas.Pattern.TakeDrop.String
+import ReceiptSubtraction
 
 namespace LendingSupply
 
@@ -843,6 +844,113 @@ theorem loaded_controller_measurement_prefix {bytes : ByteArray} (artifact : Con
       exact ⟨_, rfl⟩
     · contradiction
 
+private def receiptArithmetic : List Instr :=
+  ReceiptSubtraction.calculation ++ .brIf 1 :: ReceiptSubtraction.writeback
+
+def controllerReceiptArithmeticChecked (wasm : Module) : Bool :=
+  (measuredTransferBody wasm).any fun code =>
+    ReceiptSubtraction.checksPrefix receiptArithmetic (code.drop measurementCalls.length)
+
+/-- The pinned Controller writes the proven SAC receipt after its second
+    balance read. The two loaded balance words and the saved pre-balance words
+    must represent the two values supplied to the linked measurement theorem. -/
+theorem loaded_controller_writes_checked_receipt
+    {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
+    (callsChecked : controllerMeasurementChecked artifact.core = true)
+    (arithmeticChecked : controllerReceiptArithmeticChecked artifact.core = true)
+    (host : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (input : ReceiptSubtraction.Input) (memory : MemoryState) (postHi postLo : BitVec 64)
+    (amount : BitVec 128) (visible : state.inst.memory = some memory)
+    (loadedHigh : Memory.loadU 64 8 memory.bytes input.balancePtr 8 = .ok postHi)
+    (loadedLow : Memory.loadU 64 8 memory.bytes input.balancePtr 0 = .ok postLo)
+    (bounds : input.resultPtr.toNat + 16 ≤ memory.bytes.size)
+    (measured : checkedSupplyReceipt (.int128 .signed (input.preHigh ++ input.preLow))
+      (.int128 .signed (postHi ++ postLo)) = some amount) :
+    ∃ rest middle written,
+      measuredTransferBody artifact.core = some (measurementCalls ++ receiptArithmetic ++ rest) ∧
+      Memory.store memory.bytes input.resultPtr 0 8 (amount.extractLsb' 0 64) = .ok middle ∧
+      Memory.store middle input.resultPtr 8 8 (amount.extractLsb' 64 64) = .ok written ∧
+      VM.Advances (VM.step artifact.core host limits)
+        (ReceiptSubtraction.frame state input.locals (receiptArithmetic ++ rest))
+        (ReceiptSubtraction.frame
+          { state with inst := { state.inst with memory := some { memory with bytes := written } } }
+          (input.afterCalculation postHi postLo) rest) := by
+  obtain ⟨afterCalls, found⟩ := loaded_controller_measurement_prefix artifact callsChecked
+  have checkedTail : ReceiptSubtraction.checksPrefix receiptArithmetic afterCalls = true := by
+    simpa [controllerReceiptArithmeticChecked, found] using arithmeticChecked
+  obtain ⟨rest, rfl⟩ := ReceiptSubtraction.checked_has_prefix checkedTail
+  change (if (postHi ++ postLo).ssubOverflow (input.preHigh ++ input.preLow) then none
+    else some ((postHi ++ postLo) - (input.preHigh ++ input.preLow))) = some amount at measured
+  have safe : (postHi ++ postLo).ssubOverflow (input.preHigh ++ input.preLow) = false := by
+    cases h : (postHi ++ postLo).ssubOverflow (input.preHigh ++ input.preLow) with
+    | false => rfl
+    | true => rw [h] at measured; contradiction
+  rw [safe] at measured
+  have exactReceipt : (postHi ++ postLo) - (input.preHigh ++ input.preLow) = amount :=
+    Option.some.inj measured
+  have step := ReceiptSubtraction.writes_checked_receipt artifact.core host limits state input memory
+    postHi postLo rest visible loadedHigh loadedLow bounds safe
+  dsimp only at step
+  rw [exactReceipt] at step
+  obtain ⟨middle, written, low, high, trace⟩ := step
+  exact ⟨rest, middle, written, by simpa [List.append_assoc] using found, low, high,
+    by simpa [receiptArithmetic, List.append_assoc] using trace⟩
+
+private def poolEncoderBody (wasm : Module) : Option (List Instr) := do
+  let body ← releaseFunctionBody wasm 277
+  return body.drop 5
+
+def controllerPoolAmountChecked (wasm : Module) : Bool :=
+  (poolEncoderBody wasm).any (ReceiptSubtraction.checksPrefix (ReceiptSubtraction.poolReadAmount ++ [.call 136]))
+
+/-- The Pool action serializer passes the written receipt to the `i128`
+    encoder. The intervening guest steps must preserve the receipt bytes. -/
+theorem loaded_controller_passes_receipt_to_pool_encoder
+    {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
+    (checked : controllerPoolAmountChecked artifact.core = true)
+    (host : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (base scratch result : BitVec 32) (receipt : BitVec 128)
+    (original middle written : Memory.LinearMemory) (encoderMemory : MemoryState)
+    (visible : state.inst.memory = some encoderMemory)
+    (noWrap : base.toNat + 288 ≤ 2^32)
+    (bounds : base.toNat + 288 ≤ original.size)
+    (encoderBounds : base.toNat + 288 ≤ encoderMemory.bytes.size)
+    (low : Memory.store original (base + 272) 0 8 (receipt.extractLsb' 0 64) = .ok middle)
+    (high : Memory.store middle (base + 272) 8 8 (receipt.extractLsb' 64 64) = .ok written)
+    (preserved : ∀ index, base.toNat + 272 ≤ index → index < base.toNat + 288 →
+      encoderMemory.bytes[index]? = written[index]?) :
+    ∃ rest atEncoder,
+      poolEncoderBody artifact.core = some (ReceiptSubtraction.poolReadAmount ++ .call 136 :: rest) ∧
+      VM.Advances (VM.step artifact.core host limits)
+        (ReceiptSubtraction.frame state (ReceiptSubtraction.poolEncoderLocals result (base + 256) scratch)
+          (ReceiptSubtraction.poolReadAmount ++ .call 136 :: rest)) atEncoder ∧
+      atEncoder.frame.code = .call 136 :: rest ∧
+      atEncoder.frame.stack = [.i64 (receipt.extractLsb' 64 64), .i64 (receipt.extractLsb' 0 64), .i32 (scratch + 8)] ∧
+      atEncoder.inst = state.inst ∧ atEncoder.host = state.host := by
+  have found : ∃ rest,
+      poolEncoderBody artifact.core = some (ReceiptSubtraction.poolReadAmount ++ .call 136 :: rest) := by
+    unfold controllerPoolAmountChecked at checked
+    cases body : poolEncoderBody artifact.core with
+    | none => simp [body] at checked
+    | some code =>
+      have prefixChecked : ReceiptSubtraction.checksPrefix (ReceiptSubtraction.poolReadAmount ++ [.call 136]) code =
+          true := by simpa [body] using checked
+      obtain ⟨rest, rfl⟩ := ReceiptSubtraction.checked_has_prefix prefixChecked
+      exact ⟨rest, by simp [List.append_assoc]⟩
+  obtain ⟨rest, body⟩ := found
+  have writtenSize := (Memory.store_spec high).1.trans (Memory.store_spec low).1
+  have resultPointer : (base + 272).toNat = base.toNat + 272 := by
+    rw [BitVec.toNat_add]
+    exact Nat.mod_eq_of_lt (by change base.toNat + 272 < 2^32; omega)
+  obtain ⟨readLow, readHigh⟩ := ReceiptSubtraction.reads_written_receipt original middle written (base + 272)
+    receipt (by rw [resultPointer]; omega) low high
+  obtain ⟨encodedLow, encodedHigh⟩ := ReceiptSubtraction.pool_amount_loads_after_receipt base written
+    encoderMemory.bytes receipt noWrap (by omega) encoderBounds preserved readLow readHigh
+  obtain ⟨atEncoder, advances, code, stack, memory, unchangedHost⟩ :=
+    ReceiptSubtraction.advances_to_pool_amount_encoder artifact.core host limits state result (base + 256)
+      scratch encoderMemory receipt rest visible encodedLow encodedHigh
+  exact ⟨rest, atEncoder, body, advances, code, stack, memory, unchangedHost⟩
+
 private def hasInstructionPrefix (test : List Instr → Bool) : List Instr → Bool
   | [] => false
   | instruction :: tail => test (instruction :: tail) || hasInstructionPrefix test tail
@@ -863,6 +971,13 @@ private def poolActionAfterReceipt : List Instr → Bool
     .call 276 :: _ => true
   | _ => false
 
+private def receiptPointerSetup : List Instr :=
+  [.localGet 5, .const (.i32 272), .numeric (.bin .i32 .add), .localSet 8]
+
+private def serializePoolAction : List Instr :=
+  [.localGet 5, .const (.i32 336), .numeric (.bin .i32 .add), .localGet 5, .const (.i32 256),
+    .numeric (.bin .i32 .add), .call 277]
+
 private def poolSupplyInvocation : List Instr → Bool
   | .const (.i64 symbol) :: .localGet 5 :: .const (.i32 ptr) :: .numeric (.bin .i32 .add) ::
       .const (.i32 count) :: .call 95 :: .call 263 :: _ =>
@@ -873,7 +988,9 @@ private def poolSupplyInvocation : List Instr → Bool
 def controllerSupplyCallSitesChecked (wasm : Module) : Bool :=
   let onBody := fun index test => (releaseFunctionBody wasm index).any (hasInstructionPath test 16)
   wasm.exports.any (fun entry => entry.name == "supply" && entry.kind == .func && entry.index == 420) &&
-    onBody 420 (callsFunction 275) && onBody 275 poolActionAfterReceipt && onBody 275 poolSupplyInvocation
+    onBody 420 (callsFunction 275) && onBody 275 (ReceiptSubtraction.checksPrefix receiptPointerSetup) &&
+    onBody 275 poolActionAfterReceipt && onBody 275 (ReceiptSubtraction.checksPrefix serializePoolAction) &&
+    onBody 275 poolSupplyInvocation
 
 end LendingSupply
 
@@ -886,6 +1003,10 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Controller call import differs from the checked SAC call signature")
   unless LendingSupply.controllerMeasurementChecked artifact.core do
     throw (IO.userError "Controller balance-transfer-balance branch differs from the checked instructions")
+  unless LendingSupply.controllerReceiptArithmeticChecked artifact.core do
+    throw (IO.userError "Controller receipt subtraction or writeback differs from the checked instructions")
+  unless LendingSupply.controllerPoolAmountChecked artifact.core do
+    throw (IO.userError "Controller Pool action serializer differs from the checked amount loads")
   unless LendingSupply.controllerSupplyCallSitesChecked artifact.core do
     throw (IO.userError "Controller supply or Pool call sites differ from the checked release shape")
-  IO.println "Controller SAC call import, measured transfer branch, and Pool supply call sites match."
+  IO.println "Controller SAC calls, checked receipt writeback, and Pool supply call sites match."
