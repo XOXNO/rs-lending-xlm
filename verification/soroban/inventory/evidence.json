@@ -912,6 +912,25 @@
     ]
   },
   {
+    "id": "repay-exact-measured-receipt-serialization",
+    "exports": ["controller.repay"],
+    "property": "checked_signed_balance_difference_and_receipt_serialization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The pinned repayment trace computes the representable signed difference of the supplied balance words and returns both limbs to its saved repayment caller. It preserves them across the market fields and writes the exact inline or boxed I128 wire to the serializer result slot, with only the specified object allocation.",
+    "boundary": "Requires the reached post-balance frame, its saved repayment continuation, correct balance-word inputs, signed representability, and resource bounds. The balance observations, earlier transfer, map and vector return, Pool settlement, and public commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/repay/RepayMeasuredHandoff.lean",
+        "symbols": ["loaded_repay_returns_measured_difference", "loaded_repay_serializes_exact_balance_difference"]
+      },
+      {
+        "path": "verification/soroban/repay/RepayMeasuredHandoffProbe.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
     "id": "repay-linked-caller-authorization",
     "exports": ["controller.repay"],
     "property": "source_account_authorization",

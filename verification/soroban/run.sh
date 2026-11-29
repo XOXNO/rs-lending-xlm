@@ -89,7 +89,7 @@ if [[ $scope == all ]]; then
     cp "$verification/strategy"/{PoolStrategy.lean,SwapGuard.lean,SwapGuardCheck.lean} "$proof_workspace/"
     cp "$verification/borrow"/{BorrowAuthorization.lean,PoolBorrowOwner.lean} \
         "$verification/shared"/{PoolPayoutAmount.lean,PoolPayout.lean} \
-        "$verification/repay"/{ControllerRepayEntry.lean,ControllerRepayEntryCheck.lean,PoolRepayRefund.lean,PoolRepayLoopPayout.lean,PoolRepayCheck.lean} \
+        "$verification/repay"/{ControllerRepayEntry.lean,ControllerRepayEntryCheck.lean,RepayMeasuredHandoff.lean,RepayMeasuredHandoffProbe.lean,PoolRepayRefund.lean,PoolRepayLoopPayout.lean,PoolRepayCheck.lean} \
         "$verification/config"/{LiquidationCurve.lean,SpokeAssetRisk.lean,SpokeStorage.lean,SpokeMap.lean,SpokeCheck.lean,SpokeInit.lean,SpokeCap.lean,PoolRateSlope.lean} \
         "$proof_workspace/"
     cp "$verification/pool-endpoints"/{MarketTtl.lean,ReservesHost.lean,MarketTtlLinked.lean,ReservesResult.lean} \
@@ -295,6 +295,8 @@ if [[ $scope == all ]]; then
         PoolRepayCheck.lean "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         ControllerRepayEntryCheck.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        RepayMeasuredHandoffProbe.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         LiquidationEntry.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \

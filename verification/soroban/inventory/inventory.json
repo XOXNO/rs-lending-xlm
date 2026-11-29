@@ -1423,6 +1423,32 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "Requires the reached post-balance frame, its saved repayment continuation, correct balance-word inputs, signed representability, and resource bounds. The balance observations, earlier transfer, map and vector return, Pool settlement, and public commit remain open.",
+        "claim": "The pinned repayment trace computes the representable signed difference of the supplied balance words and returns both limbs to its saved repayment caller. It preserves them across the market fields and writes the exact inline or boxed I128 wire to the serializer result slot, with only the specified object allocation.",
+        "exports": [
+          "controller.repay"
+        ],
+        "id": "repay-exact-measured-receipt-serialization",
+        "property": "checked_signed_balance_difference_and_receipt_serialization",
+        "references": [
+          {
+            "path": "verification/soroban/repay/RepayMeasuredHandoff.lean",
+            "symbols": [
+              "loaded_repay_returns_measured_difference",
+              "loaded_repay_serializes_exact_balance_difference"
+            ]
+          },
+          {
+            "path": "verification/soroban/repay/RepayMeasuredHandoffProbe.lean",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "Assumes the decoded source-account caller, no signed authorization state, and valid frame resources. Batch contents, flash-loan admission, Pool accounting and outer rollback remain separate obligations.",
         "claim": "The public Controller repay trace follows both accepted account-ID representations to the batch tag check and linked require_auth. If authorization succeeds, the tracker updates and execution reaches the flash-loan guard with the decoded ID preserved. A denied authorization traps with the original Host state.",
         "exports": [
@@ -2817,6 +2843,8 @@
       "verification/soroban/repay/ControllerRepayEntry.lean": "af644382971512125a817084d973c6fca7e326fb60d6b68e7ea536cba6003609",
       "verification/soroban/repay/PoolRepayLoopPayout.lean": "2bbbefd26f06877f6d8a0f96c439cc96969db07a8591952eead0e464e34a9bd1",
       "verification/soroban/repay/PoolRepayRefund.lean": "26aa0e628f563c03cf9a25e6ef17700ecd7cb2015d88cae88dc0055f95b78e53",
+      "verification/soroban/repay/RepayMeasuredHandoff.lean": "89cc74863d1f7d7214f38e005a1384fa1d479817323a6bf50089a41d17fc12bb",
+      "verification/soroban/repay/RepayMeasuredHandoffProbe.lean": "74e56db134f92934ae0e6f83cf28e7958c1a359dea27bbd143bb0324b750e352",
       "verification/soroban/shared/AccountIdDecoder.lean": "64fab6c69b3b65d1a366081fa4f3227029c86ca1ce383221aa4b3f95795e8805",
       "verification/soroban/shared/DeploymentGrantMatching.lean": "384ff52507908c434fd21d4f682df66057ec8afa71527611844e61217c5457ee",
       "verification/soroban/shared/I128Order.lean": "b3486b72f55b78ae0ef8c57463ff2e8d3215f30aa76d48592ff6900fa0148ecb",
