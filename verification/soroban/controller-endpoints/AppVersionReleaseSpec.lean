@@ -7,15 +7,10 @@ namespace LendingController.AppVersionReleaseSpec
 open SorobanLean.Host
 open LendingController.AppVersionRelease (controllerAppVersionReleaseChecked releaseHash)
 
-/-- Both supported public getter cases start with the Controller's direct
-    executable and registered Wasm code readable under the modeled footprint. -/
+/-- The Controller artifact may be loaded from a registered code marker or exact embedded
+    Wasm bytes, through a direct instance pointer or a reference resolving to its hash. -/
 def AdmittedExecutable (ctx : GuestLedger.Context) (ledger : GuestLedger.LedgerState) : Prop :=
-  Storage.enforce ctx.ttlContext (ContractTtl.slot (.instance ctx.contractId)) .readOnly = .ok () ∧
-  Storage.enforce ctx.ttlContext (ContractTtl.slot (.code releaseHash)) .readOnly = .ok () ∧
-  ∃ (instanceDeadline codeDeadline : Option UInt32),
-    ledger.contractTtl (ContractTtl.slot (.instance ctx.contractId)) =
-      some ⟨.instance (.wasm releaseHash), instanceDeadline⟩ ∧
-    ledger.contractTtl (ContractTtl.slot (.code releaseHash)) = some ⟨.wasmCode, codeDeadline⟩
+  LendingVerification.ResolvePinnedWasm.Admitted ctx ledger releaseHash LendingRelease.controller
 
 /-- With no AppVersion entry, the exact linked public call returns u32 1,
     emits no events, and commits the single read's executable-reference view. -/

@@ -1,5 +1,6 @@
 import AppVersionEndpoint
 import PublicExportArity
+import ResolvePinnedWasm
 
 namespace LendingController.AppVersionRelease
 
@@ -100,28 +101,14 @@ private theorem prepared (ctx : GuestLedger.Context) (ledger : GuestLedger.Ledge
 private theorem resolves_pinned (ctx : GuestLedger.Context) (ledger : GuestLedger.LedgerState)
     (registry : LinkedLedger.Registry 28) (artifact : LinkedLedger.Artifact 28) (initial : GuestLedger.State)
     (registryHit : registry.find? (·.hash == releaseHash) = some artifact)
+    (checked : controllerAppVersionReleaseChecked artifact = true)
+    (initialStore : initial.store = GuestLedger.startStorageFrame ledger.store)
     (initialTtl : initial.contractTtl = ledger.contractTtl)
-    (instanceAccess : Storage.enforce ctx.ttlContext (ContractTtl.slot (.instance ctx.contractId)) .readOnly = .ok ())
-    (codeAccess : Storage.enforce ctx.ttlContext (ContractTtl.slot (.code releaseHash)) .readOnly = .ok ())
-    (instanceDeadline codeDeadline : Option UInt32)
-    (instanceStored : ledger.contractTtl (ContractTtl.slot (.instance ctx.contractId)) =
-      some ⟨.instance (.wasm releaseHash), instanceDeadline⟩)
-    (codeStored : ledger.contractTtl (ContractTtl.slot (.code releaseHash)) = some ⟨.wasmCode, codeDeadline⟩) :
+    (admitted : LendingVerification.ResolvePinnedWasm.Admitted ctx ledger releaseHash artifact.bytes) :
     LinkedLedger.resolve registry ctx initial = .ok (.wasm artifact) := by
-  let references := GuestExecutableStorage.effectiveReferences initial.store initial.contractTtl
-  have instanceFound : references (ContractTtl.slot (.instance ctx.contractId)) =
-      some ⟨.instance (.wasm releaseHash), instanceDeadline⟩ := by
-    change initial.contractTtl (ContractTtl.slot (.instance ctx.contractId)) = _
-    exact initialTtl ▸ instanceStored
-  have codeFound : references (ContractTtl.slot (.code releaseHash)) = some ⟨.wasmCode, codeDeadline⟩ := by
-    change initial.contractTtl (ContractTtl.slot (.code releaseHash)) = _
-    exact initialTtl ▸ codeStored
-  have loadInstance := ContractTtl.load_instance_present ctx.ttlContext references ctx.contractId
-    (.wasm releaseHash) instanceDeadline instanceAccess instanceFound
-  have loadCode : Storage.getContractData ctx.ttlContext references .persistent (.code releaseHash) = .ok .wasmCode := by
-    simp [Storage.get_contract_data_spec, codeAccess, Storage.valueAt, codeFound]
-  simp [LinkedLedger.resolve, references, loadInstance, loadCode, registryHit, Bind.bind, Except.bind,
-    Pure.pure, Except.pure, Except.mapError]
+  have hash := artifact.hash_matches.trans (checked_release_hash artifact checked)
+  exact LendingVerification.ResolvePinnedWasm.resolves_admitted registry ctx ledger initial artifact
+    initialStore initialTtl (by simpa only [hash] using admitted) (by simpa only [hash] using registryHit)
 
 /-- Reconcile the two modeled executable-reference views after one absent-key
     read or two present-key reads, then commit the storage frame. -/
@@ -158,12 +145,7 @@ theorem pinned_controller_app_version
     (ledger : GuestLedger.LedgerState) (grants : List (Auth.Tree RuntimeVal))
     (artifact : LinkedLedger.Artifact 28) (accepted : controllerAppVersionReleaseChecked artifact = true)
     (registryHit : registry.find? (·.hash == releaseHash) = some artifact)
-    (instanceAccess : Storage.enforce ctx.ttlContext (ContractTtl.slot (.instance ctx.contractId)) .readOnly = .ok ())
-    (codeAccess : Storage.enforce ctx.ttlContext (ContractTtl.slot (.code releaseHash)) .readOnly = .ok ())
-    (instanceDeadline codeDeadline : Option UInt32)
-    (instanceStored : ledger.contractTtl (ContractTtl.slot (.instance ctx.contractId)) =
-      some ⟨.instance (.wasm releaseHash), instanceDeadline⟩)
-    (codeStored : ledger.contractTtl (ContractTtl.slot (.code releaseHash)) = some ⟨.wasmCode, codeDeadline⟩)
+    (admitted : LendingVerification.ResolvePinnedWasm.Admitted ctx ledger releaseHash artifact.bytes)
     (value : Option (BitVec 32)) (deadline : Option UInt32)
     (stored : ledger.store (ctx.storage.slot .instance AppVersionRead.key) =
       value.map (fun version => ⟨.u32 version, deadline⟩)) :
@@ -176,6 +158,7 @@ theorem pinned_controller_app_version
       (fuel < count → LinkedLedger.runExport registry ctx fuel maxChildDepth ledger call = .error .outOfFuel ∧
         Transaction.step (LinkedLedger.runExport registry ctx fuel maxChildDepth) ledger call = (.error .outOfFuel, ledger)) := by
   intro call result next
+  have checked := accepted
   simp only [controllerAppVersionReleaseChecked, Bool.and_eq_true] at accepted
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨_, getter⟩, key⟩, copy⟩, longSymbol⟩, vector⟩, balance⟩,
     imported⟩, memoryExport⟩, linked⟩, exported⟩, global⟩, initialized⟩ := accepted
@@ -183,8 +166,7 @@ theorem pinned_controller_app_version
   obtain ⟨inst, instantiated, stack, memory, visible, size, descriptor, literal⟩ := checked_initialized initialized
   obtain ⟨initial, preparation, objects, initialTtl, initialStore⟩ := prepared ctx ledger grants
   have room : initial.objects.size + 1 < 2^31 := by rw [objects]; decide
-  have resolution := resolves_pinned ctx ledger registry artifact initial registryHit initialTtl instanceAccess codeAccess
-    instanceDeadline codeDeadline instanceStored codeStored
+  have resolution := resolves_pinned ctx ledger registry artifact initial registryHit checked initialStore initialTtl admitted
   have validName : SymbolCodec.validateObject call.functionName.toUTF8 = .ok "get_app_version".toUTF8 := by rfl
   have endpoint := AppVersionEndpoint.loaded_app_version_linked_endpoint registry ctx fuel maxChildDepth
     ledger call artifact initial inst "get_app_version".toUTF8 getter key copy longSymbol vector balance imported
@@ -210,12 +192,7 @@ theorem pinned_controller_app_version_wrong_tag
     (ledger : GuestLedger.LedgerState) (grants : List (Auth.Tree RuntimeVal))
     (artifact : LinkedLedger.Artifact 28) (accepted : controllerAppVersionReleaseChecked artifact = true)
     (registryHit : registry.find? (·.hash == releaseHash) = some artifact)
-    (instanceAccess : Storage.enforce ctx.ttlContext (ContractTtl.slot (.instance ctx.contractId)) .readOnly = .ok ())
-    (codeAccess : Storage.enforce ctx.ttlContext (ContractTtl.slot (.code releaseHash)) .readOnly = .ok ())
-    (instanceDeadline codeDeadline : Option UInt32)
-    (instanceStored : ledger.contractTtl (ContractTtl.slot (.instance ctx.contractId)) =
-      some ⟨.instance (.wasm releaseHash), instanceDeadline⟩)
-    (codeStored : ledger.contractTtl (ContractTtl.slot (.code releaseHash)) = some ⟨.wasmCode, codeDeadline⟩)
+    (admitted : LendingVerification.ResolvePinnedWasm.Admitted ctx ledger releaseHash artifact.bytes)
     (value : RuntimeVal) (deadline : Option UInt32)
     (stored : ledger.store (ctx.storage.slot .instance AppVersionRead.key) = some ⟨value, deadline⟩)
     (wire : BitVec 64) (objects : GuestObjects.Table)
@@ -230,15 +207,15 @@ theorem pinned_controller_app_version_wrong_tag
         Transaction.step (LinkedLedger.runExport registry ctx fuel maxChildDepth) ledger call =
           (.error .outOfFuel, ledger)) := by
   intro call
+  have checked := accepted
   simp only [controllerAppVersionReleaseChecked, Bool.and_eq_true] at accepted
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨_, getter⟩, key⟩, copy⟩, longSymbol⟩, vector⟩, balance⟩,
     imported⟩, memoryExport⟩, linked⟩, exported⟩, global⟩, initialized⟩ := accepted
   obtain ⟨globalDecl, foundGlobal, mutable, typed⟩ := checked_global global
   obtain ⟨inst, instantiated, stack, memory, visible, size, descriptor, literal⟩ := checked_initialized initialized
-  obtain ⟨initial, preparation, empty, initialTtl, _⟩ := prepared ctx ledger grants
+  obtain ⟨initial, preparation, empty, initialTtl, initialStore⟩ := prepared ctx ledger grants
   have room : initial.objects.size + 1 < 2^31 := by rw [empty]; decide
-  have resolution := resolves_pinned ctx ledger registry artifact initial registryHit initialTtl instanceAccess codeAccess
-    instanceDeadline codeDeadline instanceStored codeStored
+  have resolution := resolves_pinned ctx ledger registry artifact initial registryHit checked initialStore initialTtl admitted
   have validName : SymbolCodec.validateObject call.functionName.toUTF8 = .ok "get_app_version".toUTF8 := by rfl
   have encoded : GuestInt256.encode (AppVersionKey.appVersionKeyObjects initial.objects) value = .ok (wire, objects) := by
     rwa [empty]
@@ -254,12 +231,7 @@ theorem pinned_controller_app_version_wrong_arity
     (ledger : GuestLedger.LedgerState) (grants : List (Auth.Tree RuntimeVal))
     (artifact : LinkedLedger.Artifact 28) (accepted : controllerAppVersionReleaseChecked artifact = true)
     (registryHit : registry.find? (·.hash == releaseHash) = some artifact)
-    (instanceAccess : Storage.enforce ctx.ttlContext (ContractTtl.slot (.instance ctx.contractId)) .readOnly = .ok ())
-    (codeAccess : Storage.enforce ctx.ttlContext (ContractTtl.slot (.code releaseHash)) .readOnly = .ok ())
-    (instanceDeadline codeDeadline : Option UInt32)
-    (instanceStored : ledger.contractTtl (ContractTtl.slot (.instance ctx.contractId)) =
-      some ⟨.instance (.wasm releaseHash), instanceDeadline⟩)
-    (codeStored : ledger.contractTtl (ContractTtl.slot (.code releaseHash)) = some ⟨.wasmCode, codeDeadline⟩)
+    (admitted : LendingVerification.ResolvePinnedWasm.Admitted ctx ledger releaseHash artifact.bytes)
     (args : List RuntimeVal) (argv : Array SorobanLean.Wasm.Value) (objects : GuestObjects.Table)
     (encoded : GuestLedger.encodeArgs args = .ok (argv, objects)) (nonzero : 0 < args.length) :
     let call : GuestLedger.Request := ⟨"get_app_version", args, grants⟩
@@ -267,8 +239,9 @@ theorem pinned_controller_app_version_wrong_arity
     LinkedLedger.runExport registry ctx fuel maxChildDepth ledger call = .error trap ∧
       Transaction.step (LinkedLedger.runExport registry ctx fuel maxChildDepth) ledger call = (.error trap, ledger) := by
   intro call trap
+  have checked := accepted
   simp only [controllerAppVersionReleaseChecked, Bool.and_eq_true] at accepted
-  have admitted : LinkedLedger.checkExport artifact.loaded.core "get_app_version" 0 = .ok () :=
+  have exportChecked : LinkedLedger.checkExport artifact.loaded.core "get_app_version" 0 = .ok () :=
     ok_unit_of_some accepted.1.1.2
   have linked : LinkedLedger.link artifact.loaded.core = .ok () := ok_unit_of_some accepted.1.1.1.2
   obtain ⟨inst, instantiated, _⟩ := checked_initialized accepted.2
@@ -279,12 +252,11 @@ theorem pinned_controller_app_version_wrong_arity
       objects, ledger.contractTtl, #[], ctx.initialPrng, none, [], ledger.classic, [], none⟩
   have preparation : GuestLedger.prepare ctx ledger.store call ledger.contractTtl ledger.classic = .ok (argv, initial) := by
     simp [GuestLedger.prepare, call, encoded, initial, Bind.bind, Except.bind, Pure.pure, Except.pure]
-  have resolution := resolves_pinned ctx ledger registry artifact initial registryHit rfl instanceAccess codeAccess
-    instanceDeadline codeDeadline instanceStored codeStored
+  have resolution := resolves_pinned ctx ledger registry artifact initial registryHit checked rfl rfl admitted
   have rejected : LinkedLedger.checkExport artifact.loaded.core "get_app_version" argv.size = .error trap := by
     rw [argumentCount]
     exact LendingVerification.PublicExportArity.checked_zero_rejects_positive
-      artifact.loaded.core "get_app_version" args.length admitted nonzero
+      artifact.loaded.core "get_app_version" args.length exportChecked nonzero
   have failed := LendingVerification.PublicExportArity.public_preflight_error_result
     registry ctx fuel maxChildDepth ledger call artifact argv initial inst "get_app_version".toUTF8 trap
     rfl (by change "get_app_version".startsWith "__" = false; rw [String.startsWith_string_eq_false_iff]; decide) preparation resolution linked instantiated rejected

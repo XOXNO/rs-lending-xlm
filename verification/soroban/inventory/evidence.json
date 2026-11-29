@@ -1165,7 +1165,7 @@
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
     "claim": "The checked getter constructs the exact AppVersion symbol and vector, then reads and returns the stored U32 or the default one. An admitted invocation commits the projected read effects and no events. An insufficient model step bound rolls back.",
-    "boundary": "The release checker verifies the exact artifact and initialized memory. The statement assumes the admitted read footprint, direct release executable entries, and an absent or U32 AppVersion slot. Other storage shapes and typed-state reachability remain open.",
+    "boundary": "The release checker verifies the exact artifact and initialized memory. The statement assumes that the initial executable references resolve to the pinned code and that the AppVersion slot is absent or U32. Typed-state reachability remains open.",
     "references": [
       {
         "path": "verification/soroban/controller-endpoints/AppVersionKey.lean",

@@ -17,16 +17,19 @@ private theorem positive_arity_rejects (registry : LinkedLedger.Registry 28)
     let trap := SorobanLean.Wasm.Trap.hostError 1 (if 32 < args.length then 2 else 9)
     LinkedLedger.runExport registry ctx fuel maxChildDepth ledger call = .error trap ∧
       Transaction.step (LinkedLedger.runExport registry ctx fuel maxChildDepth) ledger call = (.error trap, ledger) := by
-  obtain ⟨artifact, head, _⟩ := AppVersionRegistry.controller_at_head registry exactBytes
+  obtain ⟨artifact, head, bytes⟩ := AppVersionRegistry.controller_at_head registry exactBytes
   rw [head, Option.any_some] at checked
   have hit := AppVersionRegistry.checked_head_resolves registry artifact head checked
-  obtain ⟨instanceAccess, codeAccess, instanceDeadline, codeDeadline, instanceStored, codeStored⟩ := admitted
+  have admittedArtifact : LendingVerification.ResolvePinnedWasm.Admitted ctx ledger
+      AppVersionRelease.releaseHash artifact.bytes := by
+    rw [bytes]
+    exact admitted
   cases encoded : GuestLedger.encodeArgs args with
   | error err => simp [encoded, Except.toOption] at encodable
   | ok output =>
     obtain ⟨argv, objects⟩ := output
     exact AppVersionRelease.pinned_controller_app_version_wrong_arity registry ctx fuel maxChildDepth ledger grants
-      artifact checked hit instanceAccess codeAccess instanceDeadline codeDeadline instanceStored codeStored
+      artifact checked hit admittedArtifact
       args argv objects encoded positive
 
 theorem wrong_arity_rejects : AppVersionAritySpec.wrong_arity_rejects := by

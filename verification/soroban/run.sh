@@ -82,7 +82,7 @@ cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding
 targets=(SorobanLean LendingSupply)
 if [[ $scope == all ]]; then
     cp "$verification/controller-endpoints"/{AppVersionRead.lean,AppVersionKey.lean,AppVersionEndpoint.lean,AppVersionRelease.lean,AppVersionReadCheck.lean,AppVersionReleaseProbe.lean} "$proof_workspace/"
-    cp "$verification/shared/PublicExportArity.lean" "$proof_workspace/"
+    cp "$verification/shared"/{PublicExportArity.lean,ResolvePinnedWasm.lean} "$proof_workspace/"
     cp "$verification/position-nft"/{TotalSupplyReturn.lean,TotalSupplyReleaseProbe.lean} "$proof_workspace/"
     cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,PoolWithdrawPayout.lean,ResultGuard.lean,PoolCheck.lean} "$proof_workspace/"
     cp "$verification/liquidation"/{LiquidationEntry.lean,CreditReceiver.lean} "$proof_workspace/"

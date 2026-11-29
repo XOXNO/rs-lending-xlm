@@ -1738,7 +1738,7 @@
         "scope": "linked_model_segment"
       },
       {
-        "boundary": "The release checker verifies the exact artifact and initialized memory. The statement assumes the admitted read footprint, direct release executable entries, and an absent or U32 AppVersion slot. Other storage shapes and typed-state reachability remain open.",
+        "boundary": "The release checker verifies the exact artifact and initialized memory. The statement assumes that the initial executable references resolve to the pinned code and that the AppVersion slot is absent or U32. Typed-state reachability remains open.",
         "claim": "The checked getter constructs the exact AppVersion symbol and vector, then reads and returns the stored U32 or the default one. An admitted invocation commits the projected read effects and no events. An insufficient model step bound rolls back.",
         "exports": [
           "controller.get_app_version"
@@ -2761,7 +2761,7 @@
       "verification/soroban/controller-endpoints/AppVersionKey.lean": "983a9c98234d8b8f04c3b922d45ff019c4ce8e407f71f63dd2fbc2f38fc0a95b",
       "verification/soroban/controller-endpoints/AppVersionRead.lean": "044baab2021b0144efb90fdd1e3911be51f7d5377f5d97fd7bed31b44d5680c5",
       "verification/soroban/controller-endpoints/AppVersionReadCheck.lean": "6c2ea2f35936d73b7e8406acadd9eda743c022f63c9aa72d3605941870966dac",
-      "verification/soroban/controller-endpoints/AppVersionRelease.lean": "02dc3d2a0842367629d4bf3fc8f1558a3a02f110ea9e87a1e4500772d3447d82",
+      "verification/soroban/controller-endpoints/AppVersionRelease.lean": "40ed62a5f7f08da0d4c4b3b78ca617219daae2cd6aca9fb2dce9787d855c06e4",
       "verification/soroban/controller-endpoints/PauseKeyVector.lean": "22c9758a14f83933f6bc7dadc6e6177632a0f34c2e5821529ffb77eb10899e42",
       "verification/soroban/controller-endpoints/PauseReader.lean": "305a4ccaff4dd2cabedaf72dbcc2148ba62648087d19fae8b52d654add78b191",
       "verification/soroban/controller-endpoints/PauseStorage.lean": "f5d42a207aa1a31231d168ebf1e4cf2a6f2b7a798358e37e99ba27433bb5a434",

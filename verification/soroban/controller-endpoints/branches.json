@@ -5529,7 +5529,7 @@
             "line": 65
           }
         ],
-        "description": "Reads a present U32 AppVersion and returns that exact value. The getter requires no caller authorization and emits no events. The admitted direct-executable footprint is preserved."
+        "description": "Reads a present U32 AppVersion and returns that exact value. The getter requires no caller authorization, emits no events, and commits the exact Host read projection."
       },
       {
         "id": "version_missing",
@@ -5540,7 +5540,7 @@
             "line": 66
           }
         ],
-        "description": "Returns U32 one when AppVersion is absent. The getter requires no caller authorization and emits no events. The admitted direct-executable footprint is preserved."
+        "description": "Returns U32 one when AppVersion is absent. The getter requires no caller authorization, emits no events, and commits the exact Host read projection."
       },
       {
         "id": "version_wrong_tag",
