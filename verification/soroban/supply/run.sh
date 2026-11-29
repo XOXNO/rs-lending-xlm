@@ -1,25 +1,74 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+git_source=false
+if [[ ${1:-} == --foundation-git ]]; then
+    git_source=true
+    shift
+fi
 if [[ $# -lt 1 || $# -gt 3 || (${3:-v2.1.0} != v2.1.0) ]]; then
-    printf 'Usage: %s /path/to/soroban-lean [/path/to/deploy-wasm [v2.1.0]]\n' "$0" >&2
+    printf 'Usage: %s {/path/to/soroban-lean | --foundation-git URL} [/path/to/deploy-wasm [v2.1.0]]\n' "$0" >&2
     exit 2
 fi
 
 here="$(cd "$(dirname "$0")" && pwd)"
 lending="$(cd "$here/../../.." && pwd)"
-foundation="$(cd "$1" && pwd)"
-artifacts="$(cd "${2:-$lending/artifacts/wasm/deploy}" && pwd)"
+if "$git_source"; then
+    foundation_git="$1"
+else
+    foundation_git="$(git -C "$1" rev-parse --show-toplevel)"
+fi
+inputs="$(cd "${2:-$lending/artifacts/wasm/deploy}" && pwd)"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 
-common=("$artifacts/controller.wasm" "$artifacts/pool.wasm"
-        "$artifacts/position_nft.wasm" "$artifacts/price_aggregator.wasm")
+artifacts="$scratch/wasm"
+mkdir "$artifacts"
+files=(controller.wasm pool.wasm position_nft.wasm price_aggregator.wasm)
+for file in "${files[@]}" mock_oracle.wasm; do
+    cp "$inputs/$file" "$artifacts/$file"
+done
 if [[ $# -eq 3 ]]; then
     (cd "$artifacts" && shasum -a 256 -c "$here/v2.1.0.sha256")
 fi
-shasum -a 256 "${common[@]}" "$artifacts/mock_oracle.wasm"
-git -C "$foundation" rev-parse HEAD
+(cd "$artifacts" && shasum -a 256 "${files[@]}" mock_oracle.wasm)
+common=()
+for file in "${files[@]}"; do
+    common+=("$artifacts/$file")
+done
+
+proof_workspace="$scratch/lean"
+mkdir "$proof_workspace"
+cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,SacSupply.lean,OwnerStorage.lean,OwnerOfEntry.lean} \
+    "$proof_workspace/"
+cp "$here/SupplyReceiptProof.lean" "$proof_workspace/"
+cd "$proof_workspace"
+lakeproof=(elan run "$(cat lean-toolchain)" lake -K "sorobanLeanGit=$foundation_git")
+"${lakeproof[@]}" --keep-toolchain update soroban_lean
+revision="$(python3 - "$foundation_git" <<'PY'
+import json
+from pathlib import Path
+import re
+import sys
+
+packages = json.loads(Path("lake-manifest.json").read_text())["packages"]
+entry = next(package for package in packages if package["name"] == "soroban_lean")
+revision = entry["rev"]
+if (entry["type"] != "git" or entry["url"] != sys.argv[1]
+        or entry["inputRev"] != revision or not re.fullmatch(r"[0-9a-f]{40}", revision)):
+    sys.exit("Lake did not resolve SorobanLean from the requested Git source at its exact pin")
+print(revision)
+PY
+)"
+foundation="$proof_workspace/.lake/packages/soroban_lean"
+if [[ "$(git -C "$foundation" rev-parse HEAD)" != "$revision" ||
+      -n "$(git -C "$foundation" status --porcelain --untracked-files=all)" ]]; then
+    printf 'SorobanLean checkout differs from pinned commit %s\n' "$revision" >&2
+    exit 1
+fi
+cmp lean-toolchain "$foundation/lean-toolchain"
+printf 'Pinned SorobanLean commit %s\n' "$revision"
+"${lakeproof[@]}" build SorobanLean LendingSupply
 
 cd "$lending"
 LENDING_PROOF_WASM_DIR="$artifacts" POOL_WASM_PATH="$artifacts/pool.wasm" \
@@ -39,17 +88,11 @@ python3 "$here/project_snapshot.py" "$scratch/price.json" "$artifacts" mock_orac
     --after nativeSupplied "$scratch/price-supplied.json" >> "$scratch/Price.lean"
 cat "$here/Supply.lean.in" "$here/PriceReplay.lean.in" >> "$scratch/Price.lean"
 
-cd "$foundation"
-lake build SorobanLean
+cd "$proof_workspace"
+"${lakeproof[@]}" env lean SupplyReceiptProof.lean
 if [[ $# -eq 3 ]]; then
-    lake env lean --run "$here/SacSupply.lean" "$artifacts/controller.wasm"
-else
-    lake env lean "$here/SacSupply.lean"
+    "${lakeproof[@]}" env lean --run SacSupply.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean --run OwnerOfEntry.lean "$artifacts/position_nft.wasm"
 fi
-lake env lean -R "$here" -o "$scratch/OwnerStorage.olean" "$here/OwnerStorage.lean"
-if [[ $# -eq 3 ]]; then
-    LEAN_PATH="$scratch${LEAN_PATH:+:$LEAN_PATH}" \
-        lake env lean --run "$here/OwnerOfEntry.lean" "$artifacts/position_nft.wasm"
-fi
-lake env lean --run "$scratch/Basic.lean" "${common[@]}"
-lake env lean --run "$scratch/Price.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"
+"${lakeproof[@]}" env lean --run "$scratch/Basic.lean" "${common[@]}"
+"${lakeproof[@]}" env lean --run "$scratch/Price.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"

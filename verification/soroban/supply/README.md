@@ -17,10 +17,18 @@ directory. Build `mock-oracle` with the same Stellar CLI and put
 verification/soroban/supply/run.sh /path/to/soroban-lean /path/to/release-wasm v2.1.0
 ```
 
-The release argument verifies the four release hashes before running. Omit it
-to run against a different artifact set. The runner prints the input hashes and
-the foundation commit. Both runtimes use the protocol recorded in the fixture
-ledger, currently Protocol 28.
+The local SorobanLean checkout must contain the Git commit pinned in
+`lakefile.lean`. Lake fetches that commit into a fresh workspace, so the local
+branch and working-tree changes do not enter the proof. If you have a Git
+remote that serves the pinned commit, you can use the same runner with
+`--foundation-git <url>` in place of `/path/to/soroban-lean`.
+
+Install the Lean toolchain from `lean-toolchain` through Elan. The runner
+verifies the resolved Git revision and toolchain before replay. The release
+argument verifies the four release hashes. Omit it to run against a different
+artifact set. The runner also records the hash of the separately built mock
+oracle. Both runtimes use the protocol recorded in the fixture ledger,
+currently Protocol 28.
 
 ## Evidence
 
