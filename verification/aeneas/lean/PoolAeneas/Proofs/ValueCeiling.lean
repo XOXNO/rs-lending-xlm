@@ -249,6 +249,40 @@ theorem borrow_keeps_ceiling (env : Env) (entry : types.pool.PoolBorrowEntry)
     borrow_accounting_spec env entry c hsync hinv hdec hA r h
   exact ValueCeil.of_entry_guard env r.cache hinv' hceil
 
+/-- Successful borrow accounting satisfies the market utilization ceiling on
+ceiled debt and floored supply, including when the ceiling is one RAY. -/
+theorem borrow_accounting_utilization_bound (env : Env) (entry : types.pool.PoolBorrowEntry)
+    (c : market_cache.Cache) (hsync : ops.synced_market env entry.action.hub_asset = ok c)
+    (hinv : PoolInv c) (hdec : c.params.asset_decimals.val ≤ 18)
+    (hA : entry.action.amount.val * 10^(27 - c.params.asset_decimals.val) < 2^127)
+    (r : ops.borrow.BorrowOutcome) (h : ops.borrow.accounting env entry = ok r)
+    (minUtil : 0 ≤ r.cache.params.max_utilization.val)
+    (maxUtil : r.cache.params.max_utilization.val ≤ 10^27) :
+    ∃ B S : Int,
+      IsCeil (r.cache.borrowed.val * r.cache.borrow_index.val) (10^27) B ∧
+      IsFloor (r.cache.supplied.val * r.cache.supply_index.val) (10^27) S ∧
+      B * 10^27 ≤ r.cache.params.max_utilization.val * S := by
+  obtain ⟨_, _, _, _, minted, _, positiveMint, _, _, _, _, _, postInv, debtDelta, _,
+    cashAndDebt, utilizationCheck, entryCheck⟩ := borrow_accounting_spec env entry c hsync hinv hdec hA r h
+  have positiveDebt : 0 < r.cache.borrowed.val := by
+    have priorDebt := hinv.shares.2.2
+    omega
+  have nonnegativeSupply := le_trans postInv.shares.1 postInv.shares.2.1
+  have valueCeiling := ValueCeil.of_entry_guard env r.cache postInv entryCheck
+  obtain ⟨B, debtValue, debtFits⟩ := valueCeiling.2.fits_ceil (le_of_lt postInv.bi_pos) (le_refl _)
+  obtain ⟨S, supplyValue, supplyFits⟩ := valueCeiling.1.fits_floor (le_of_lt postInv.si_pos) (le_refl _)
+  let beforeDebit := { r.cache with cash := c.cash }
+  have beforeDebit_eq : beforeDebit = { c with borrowed := r.cache.borrowed } :=
+    congrArg (fun cache : market_cache.Cache => { cache with cash := c.cash }) cashAndDebt
+  have passed : UtilPass beforeDebit B S :=
+    (require_utilization_below_max_spec env beforeDebit B S (le_of_lt positiveDebt)
+      (le_of_lt postInv.bi_pos) nonnegativeSupply (le_of_lt postInv.si_pos) minUtil maxUtil
+      debtValue debtFits supplyValue supplyFits).mp (beforeDebit_eq ▸ utilizationCheck)
+  have supplyCheck := (require_supply_for_debt_spec env r.cache).mp
+    (borrow_accounting_supply_guard_ok env entry r h)
+  exact ⟨B, S, debtValue, supplyValue, utilization_bound_of_positive_debt
+    positiveDebt postInv.bi_pos supplyCheck debtValue passed⟩
+
 /-- **A strategy opening leaves the market within the value ceiling
 (INV-ACCT-11).** -/
 theorem strategy_keeps_ceiling (env : Env) (action : types.pool.PoolAction) (charge : Bool)

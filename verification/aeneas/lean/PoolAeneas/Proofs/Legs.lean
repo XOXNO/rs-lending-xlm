@@ -265,6 +265,20 @@ theorem ceil_le_of_index_ge_ray {A bi q : Int} (hA : 0 ≤ A) (hbi : 10^27 ≤ b
     have : (A + 1) * bi ≤ q * bi := mul_le_mul_of_nonneg_right (by omega) (by omega)
     nlinarith
 
+/-- A successful debt mint reaches and passes the final supply-for-debt guard
+on the cache it returns. -/
+theorem mint_debt_supply_guard_ok (env : Env) (c next : market_cache.Cache)
+    (position amount : Std.I128) (nextPosition : math.fp.Ray)
+    (h : ops.borrow.mint_debt env c position amount = ok (next, nextPosition)) :
+    ∃ u, guards.require_supply_for_debt env next = ok u := by
+  unfold ops.borrow.mint_debt at h
+  iterate 10
+    obtain ⟨_, _, h⟩ := bind_eq_ok h
+  obtain ⟨u, guarded, returned⟩ := bind_eq_ok h
+  simp only [ok.injEq, Prod.mk.injEq] at returned
+  rw [← returned.1]
+  exact ⟨u, guarded⟩
+
 /-- **`ops::borrow::mint_debt`** (shared by `borrow` and `strategy`).
 Whenever it returns `(c1, p1)`: `amount > 0` (`require_positive_amount`),
 `amount ≤ cash` (`require_reserves`), the liquidation-buffer guard passed on
@@ -388,6 +402,24 @@ theorem borrow_accounting_spec (env : Env) (entry : types.pool.PoolBorrowEntry)
     by rw [hbor2, ← hc1e]; exact hutil, ⟨uc, hceil2⟩⟩
   have hs2 : SharesInv c2 := by rw [hc2e]; exact hsh1
   refine hinv.of_eq hs2 (by rw [hcash2, hc1e]; simp; omega) ?_ ?_ <;> rw [hc2full]
+
+/-- The supply-for-debt assertion remains true on the committed borrow cache
+because the cash debit preserves both share totals. -/
+theorem borrow_accounting_supply_guard_ok (env : Env) (entry : types.pool.PoolBorrowEntry)
+    (r : ops.borrow.BorrowOutcome) (h : ops.borrow.accounting env entry = ok r) :
+    ∃ u, guards.require_supply_for_debt env r.cache = ok u := by
+  unfold ops.borrow.accounting at h
+  obtain ⟨⟨c, position⟩, _, h⟩ := bind_eq_ok h
+  obtain ⟨⟨minted, nextPosition⟩, mint, h⟩ := bind_eq_ok h
+  obtain ⟨debited, debit, h⟩ := bind_eq_ok h
+  rw [commit_eq, bind_ok, position_mutation_eq, bind_ok, ok.injEq] at h
+  subst r
+  have passed := mint_debt_supply_guard_ok env c minted position entry.action.amount nextPosition mint
+  have hasSupply := (require_supply_for_debt_spec env minted).mp passed
+  obtain ⟨_, _, cashOnly⟩ := (debit_cash_spec minted _).2 debited debit
+  apply (require_supply_for_debt_spec env debited).mpr
+  rw [cashOnly]
+  exact hasSupply
 
 /-! ## `repay` -/
 
