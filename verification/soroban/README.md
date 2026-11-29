@@ -68,10 +68,10 @@ proof or replay evidence and the boundary of each claim.
 
 | Operation | Checked linked Wasm segment |
 | --- | --- |
-| [Supply](supply/README.md) | Controller receipt encoding, a continuous action-to-entry vector trace, and handoff of the exhausted accumulator to linked Pool dispatch. |
-| [Withdraw](withdraw/README.md) | Controller request construction through linked Pool return or trap, and the exact error on a mutation-vector length mismatch. The full-close replay checks the owner payout and committed effects. |
+| [Supply](supply/README.md) | Public entry through the account decoder call, receipt encoding, action-to-entry vector creation, and handoff of the exhausted accumulator to linked Pool dispatch. |
+| [Withdraw](withdraw/README.md) | Public entry through the account decoder call, request construction through linked Pool return or trap, and the mutation-vector length error. The full-close replay checks the owner payout. |
 | [Borrow](borrow/README.md) | Controller caller authorization and Pool owner lookup, presence check, and authorization through the Borrow continuation. |
-| [Repay](repay/README.md) | A continuous Pool refund trace through the current-Pool lookup, signed encoding, argument construction, token dispatch, Void assertion, and return or trap. |
+| [Repay](repay/README.md) | The Pool refund helper links an ordinary issued-asset payout to the exact debit, credit, event, and Wasm caller return under stated conditions. |
 
 The [liquidation curve checks](config/LiquidationCurve.lean) cover the decoded
 target health factor interval `(1, 10]`, the positive max-bonus health factor
@@ -83,7 +83,9 @@ The [spoke initialization proof](config/SpokeInit.lean) checks that
 The [Spoke storage proof](config/SpokeStorage.lean) checks the persistent write
 of a prepared configuration and proves that it preserves other ordinary
 storage slots using Soroban Lean's validated typed storage theorem.
-Serialization, TTL extension, and outer commit are open.
+The [map proof](config/SpokeMap.lean) checks the exact configured value
+produced from the four typed field words. Connecting the original scratch
+values and storage key, TTL extension, and outer commit remains open.
 
 The [spoke asset risk check](config/SpokeAssetRisk.lean) binds the add and edit
 exports to their shared upsert routine. Its first numerical guard opens
@@ -118,8 +120,9 @@ from the linked ledger execution.
 The [Stellar Asset payout proof](SacPayout.lean) follows a resolved native
 asset child call from an unsigned direct contract invoker to the exact debit,
 credit, and transfer event for an authorized nonissuer trustline. It requires
-explicit balance, footprint, TTL, and limit hypotheses. Proving these
-hypotheses at the withdrawal and repayment call sites remains open.
+explicit balance, footprint, TTL, and limit hypotheses. Pool's refund proof
+transports these hypotheses through the Wasm argument preparation. Deriving
+them from public repay and withdraw accounting remains open.
 
 The runner checks the current evidence. The release gate requires both passing
 native replays on the candidate Wasm and complete linked success and rejection

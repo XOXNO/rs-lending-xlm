@@ -180,15 +180,13 @@ theorem loaded_spoke_write {bytes : ByteArray} (controller : Contract.Loaded byt
     simpa [before, frame, putType, SorobanLean.Wasm.Value.type, throughHost] using called
   exact .next rfl (.next advancesCall (.next rfl .refl))
 
+def checkArtifact (path : System.FilePath) : IO Unit := do
+  let bytes ← IO.FS.readBinFile path
+  let .ok artifact := Contract.load bytes 28 | throw (IO.userError "invalid Controller Wasm")
+  unless checked artifact.core do
+    throw (IO.userError "Controller Spoke write differs from the checked release")
+  IO.println "Controller f250 persistent Spoke write matches."
+
 end LendingConfig.SpokeStorage
 
 #audit_soroban_theorem LendingConfig.SpokeStorage.loaded_spoke_write
-
-open SorobanLean.Wasm in
-def main (args : List String) : IO Unit := do
-  let [path] := args | throw (IO.userError "expected Controller Wasm path")
-  let bytes ← IO.FS.readBinFile path
-  let .ok artifact := Contract.load bytes 28 | throw (IO.userError "invalid Controller Wasm")
-  unless LendingConfig.SpokeStorage.checked artifact.core do
-    throw (IO.userError "Controller Spoke write differs from the checked release")
-  IO.println "Controller f250 persistent Spoke write matches."

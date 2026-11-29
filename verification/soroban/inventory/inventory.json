@@ -409,6 +409,35 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "The traces begin with the instantiated Wasm and decoded call words. Executing account decoding and reaching authorization and operation accounting remain open.",
+        "claim": "Both released Controller exports allocate their exact scratch frame, check the caller Address tag, and enter the real account-ID decoder with the original ID word. Supply's wrong caller tag traps before any Host call.",
+        "exports": [
+          "controller.supply",
+          "controller.withdraw"
+        ],
+        "id": "controller-supply-withdraw-public-entry",
+        "property": "abi_entry",
+        "references": [
+          {
+            "path": "verification/soroban/supply/SupplyExport.lean",
+            "symbols": [
+              "loaded_supply_enters_account_decoder",
+              "loaded_supply_rejects_caller_tag"
+            ]
+          },
+          {
+            "path": "verification/soroban/withdraw/PoolRequest.lean",
+            "symbols": [
+              "loaded_withdraw_export_enters_account_decoder"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "The next spoke ID and scratch frame are prepared. The earlier counter operation and authorization, serialization, and commit remain open.",
         "claim": "The released add_spoke code stores the exact default liquidation configuration, proves it meets the numerical curve bounds, and enters the defined storage helper with that scratch record.",
         "exports": [
@@ -443,6 +472,29 @@
             "path": "verification/soroban/config/SpokeStorage.lean",
             "symbols": [
               "loaded_spoke_write"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "The typed field words, descriptor reads, and caller frame must be ready. Linking their provenance and the resulting persistent write remains open.",
+        "claim": "The released SpokeConfig serializer uses the actual descriptor table and dense map helper to convert four typed field words into the exact configuration and returns it to the saved caller.",
+        "exports": [
+          "controller.add_spoke",
+          "controller.set_spoke_liquidation_curve"
+        ],
+        "id": "controller-spoke-config-map",
+        "property": "serialization",
+        "references": [
+          {
+            "path": "verification/soroban/config/SpokeMap.lean",
+            "symbols": [
+              "checked_initial_spoke_keys",
+              "loaded_spoke_map_return"
             ]
           }
         ],
@@ -683,8 +735,8 @@
         "scope": "linked_model_segment"
       },
       {
-        "boundary": "The positive trace starts at the refund helper call with prepared amount limbs and handles. Amount calculation, the containing repayment loop, token registry resolution, and enclosing rollback remain open.",
-        "claim": "The released helper skips zero refunds. The positive path resolves the current Pool address, encodes the signed amount, prepares the arguments, dispatches the typed transfer, and returns to the original caller after checking Void or propagates the exact trap.",
+        "boundary": "The trace starts at the refund helper call with prepared amount limbs and handles. Amount calculation, the containing repayment loop, and enclosing rollback remain open.",
+        "claim": "The released helper skips zero refunds. The positive path calls the token with the correct Pool address, recipient and signed amount. For a resolved issued asset and authorized trustline, the helper returns after the exact debit, credit, and transfer event. The generic call trace also propagates the child trap.",
         "exports": [
           "pool.repay"
         ],
@@ -703,7 +755,8 @@
               "poolRepayRefundFromScratch",
               "poolRepayRefundFromCall",
               "poolRepayPositiveRefundPassesCurrentPool",
-              "poolRepayPositiveRefundFromCall"
+              "poolRepayPositiveRefundFromCall",
+              "poolRepayPositiveRefundPaysTrustline"
             ]
           }
         ],
@@ -882,24 +935,26 @@
       "verification/soroban/config/SpokeAssetRisk.lean": "1850959b44a96f85b9659ed132be5cc4bf74794c991460908b1888a6225230bd",
       "verification/soroban/config/SpokeCap.lean": "abca20ac79bee8bb280b173f8676566ceef904ce7e10408ae3cd0ad41583ee5a",
       "verification/soroban/config/SpokeInit.lean": "c7a7cb2984c30cf7f922a6d2e803adc49530fbb099c40dd20771c631a1315c98",
-      "verification/soroban/config/SpokeStorage.lean": "afcae8ba3d2b75d5283176764c065df37928ffad7310bff48862e785c3b0b391",
+      "verification/soroban/config/SpokeMap.lean": "4e1d74ed840a759fccef9821af725723533096823f05b07eb4ae9e7fc6fffff8",
+      "verification/soroban/config/SpokeStorage.lean": "e5d907859252d30e4d190774c3c9856f6c582a0aaac9253fc804ed8ff46e5459",
       "verification/soroban/repay/PoolRepayAmount.lean": "c7ff9498ffb1a341155bb5dfb710f472dc9fc785b3d0c8c45a1d45c2cb6b5c22",
-      "verification/soroban/repay/PoolRepayRefund.lean": "046658bd2eba82264ea81e49130a8e0a3aee5d7b329fc9721641b16fffc2c5a0",
+      "verification/soroban/repay/PoolRepayRefund.lean": "d2208d1eb2ee3dada20d80da7f99d59e62b16f422dce5f595a400cc1c472065f",
       "verification/soroban/shared/I128Order.lean": "b3486b72f55b78ae0ef8c57463ff2e8d3215f30aa76d48592ff6900fa0148ecb",
       "verification/soroban/supply/OwnerOfEntry.lean": "b18bddd577dd81cc986e70ec8f6f8dba9b71a8949464fe44b7897cf6359409bf",
       "verification/soroban/supply/OwnerStorage.lean": "e3d015d68af575d5e91d254048b7855c8aaa70391bc0c7f5ab4f500b14fcb014",
-      "verification/soroban/supply/PoolSupplyDispatch.lean": "fa31c9ab4844c0f34b584328a661b7cc0c4ca28f75c246246d76b9abd8c3fc61",
+      "verification/soroban/supply/PoolSupplyDispatch.lean": "947929380226f8e68559ab1924f832203232d5f5b5d7d4a58c1e2b0ece0a1c24",
       "verification/soroban/supply/ReceiptEncoding.lean": "3cb673bfefbad75b58de6d4bd20b2b78647022e27b6758a3b3cde77cf9e38f33",
       "verification/soroban/supply/SacSupply.lean": "52d92119e48fde038fad8e3c7d5df79e0523bccb71bf549d31b451a9e503d668",
       "verification/soroban/supply/SupplyActionAppend.lean": "87333d812efb461b68317e3d68f36caa1c8d737cba06adb01a036e376474ec00",
       "verification/soroban/supply/SupplyActionMap.lean": "5a1c126e61a01b23870fe8b609b9fd72dc25a2a7bbc578d4d45c9242d785223a",
       "verification/soroban/supply/SupplyActionReturn.lean": "95f25699a8feba4c220a5cbe0af5ad50035caba45491a46f6648658d9c813b70",
       "verification/soroban/supply/SupplyEntryVector.lean": "f4099c26d1e505e3d401cb650f4e85a3d815ddcfd896af2caf0571c56d0daa7d",
+      "verification/soroban/supply/SupplyExport.lean": "1b010428dafb5f595c823494c511f5f804cd1e6bc819f3bc5c235c8bc3839b67",
       "verification/soroban/supply/SupplyReceiptComposition.lean": "40c83ba620e2006c4bf36ab1a0e49f457f3d8afe84a6dfdd2518f55919f975d6",
       "verification/soroban/supply/SupplyReceiptProof.lean": "66d44db07aea17bc5ddd0a87ae5861c66d448568d9cbd37841f236197706940a",
       "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691",
       "verification/soroban/withdraw/PoolDispatch.lean": "ab9d528d8a66f7ed0ee3b2ffc6f5f15a8fd594f5e6a41aa0b39c61b04811f526",
-      "verification/soroban/withdraw/PoolRequest.lean": "9820cb25b2c02ec0c9f030a10010f555ef53106f881e02438db717f666d04622",
+      "verification/soroban/withdraw/PoolRequest.lean": "5b22265b350ce6deda21f02c79d27c97605559f709b2c4ff867cdd5f480cef41",
       "verification/soroban/withdraw/ResultGuard.lean": "8218efe976d2aee002f304fc1207c016536a9e14be9675cdcff525e71c27f216"
     }
   },

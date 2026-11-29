@@ -264,6 +264,25 @@
     ]
   },
   {
+    "id": "controller-supply-withdraw-public-entry",
+    "exports": ["controller.supply", "controller.withdraw"],
+    "property": "abi_entry",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "Both released Controller exports allocate their exact scratch frame, check the caller Address tag, and enter the real account-ID decoder with the original ID word. Supply's wrong caller tag traps before any Host call.",
+    "boundary": "The traces begin with the instantiated Wasm and decoded call words. Executing account decoding and reaching authorization and operation accounting remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyExport.lean",
+        "symbols": ["loaded_supply_enters_account_decoder", "loaded_supply_rejects_caller_tag"]
+      },
+      {
+        "path": "verification/soroban/withdraw/PoolRequest.lean",
+        "symbols": ["loaded_withdraw_export_enters_account_decoder"]
+      }
+    ]
+  },
+  {
     "id": "controller-spoke-default-initialization",
     "exports": ["controller.add_spoke"],
     "property": "initialization",
@@ -290,6 +309,21 @@
       {
         "path": "verification/soroban/config/SpokeStorage.lean",
         "symbols": ["loaded_spoke_write"]
+      }
+    ]
+  },
+  {
+    "id": "controller-spoke-config-map",
+    "exports": ["controller.add_spoke", "controller.set_spoke_liquidation_curve"],
+    "property": "serialization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released SpokeConfig serializer uses the actual descriptor table and dense map helper to convert four typed field words into the exact configuration and returns it to the saved caller.",
+    "boundary": "The typed field words, descriptor reads, and caller frame must be ready. Linking their provenance and the resulting persistent write remains open.",
+    "references": [
+      {
+        "path": "verification/soroban/config/SpokeMap.lean",
+        "symbols": ["checked_initial_spoke_keys", "loaded_spoke_map_return"]
       }
     ]
   },
@@ -442,12 +476,12 @@
     "property": "token_execution",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The released helper skips zero refunds. The positive path resolves the current Pool address, encodes the signed amount, prepares the arguments, dispatches the typed transfer, and returns to the original caller after checking Void or propagates the exact trap.",
-    "boundary": "The positive trace starts at the refund helper call with prepared amount limbs and handles. Amount calculation, the containing repayment loop, token registry resolution, and enclosing rollback remain open.",
+    "claim": "The released helper skips zero refunds. The positive path calls the token with the correct Pool address, recipient and signed amount. For a resolved issued asset and authorized trustline, the helper returns after the exact debit, credit, and transfer event. The generic call trace also propagates the child trap.",
+    "boundary": "The trace starts at the refund helper call with prepared amount limbs and handles. Amount calculation, the containing repayment loop, and enclosing rollback remain open.",
     "references": [
       {
         "path": "verification/soroban/repay/PoolRepayRefund.lean",
-        "symbols": ["poolRepayZeroRefundSkipsToken", "poolRepayRefundDispatch", "poolRepayRefundReturnsToCaller", "poolRepayBuildsRefundVector", "poolRepayRefundFromMemory", "poolRepayCopiesRefundWords", "poolRepayRefundFromScratch", "poolRepayRefundFromCall", "poolRepayPositiveRefundPassesCurrentPool", "poolRepayPositiveRefundFromCall"]
+        "symbols": ["poolRepayZeroRefundSkipsToken", "poolRepayRefundDispatch", "poolRepayRefundReturnsToCaller", "poolRepayBuildsRefundVector", "poolRepayRefundFromMemory", "poolRepayCopiesRefundWords", "poolRepayRefundFromScratch", "poolRepayRefundFromCall", "poolRepayPositiveRefundPassesCurrentPool", "poolRepayPositiveRefundFromCall", "poolRepayPositiveRefundPaysTrustline"]
       }
     ]
   },
