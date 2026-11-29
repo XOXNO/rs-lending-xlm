@@ -198,6 +198,16 @@ EXPECTED_THEOREMS = {
          "e77f2565d97d7961df6151c58a8ac862ac9ac32a9d404077c4fc95aa77204549"):
             ("ControllerAeneas.Proofs.health_after_hf_preserving",
              "ControllerAeneas.Proofs.health_after_target"),
+        ("verification/aeneas/lean/ControllerAeneas/Proofs/LiquidationVertical.lean",
+         "2260dd84055d601894bea5abe40b2acf86f878eb7325e4253b1610498126058e"):
+            ("ControllerAeneas.Proofs.liquidation_estimate_vertical_spec",
+             "ControllerAeneas.Proofs.liquidation_plan_vertical_spec",
+             "ControllerAeneas.Proofs.liquidation_measured_repayment_vertical_spec",
+             "ControllerAeneas.Proofs.liquidation_credit_success_requires_same_spoke",
+             "ControllerAeneas.Proofs.liquidation_credit_rejects_wrong_spoke_after_leg_checks",
+             "ControllerAeneas.Proofs.liquidation_credit_fee_vertical_spec",
+             "ControllerAeneas.Proofs.liquidation_bad_debt_vertical_eq",
+             "ControllerAeneas.Proofs.liquidation_hf_preserving_rate_vertical"),
     },
     "flash_loan": {
         ("verification/aeneas/lean/PoolAeneas/Proofs/Flash.lean",
