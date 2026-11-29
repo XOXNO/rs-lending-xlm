@@ -98,7 +98,8 @@ if [[ $scope == all ]]; then
         "$verification/pool-endpoints"/{PoolU64Result.lean,PoolU64ResultCheck.lean} \
         "$verification/pool-endpoints"/{PoolSupplyShares.lean,PoolSupplyCash.lean,PoolSupplyAccountingCheck.lean,PoolSupplyCeiling.lean,PoolSupplyCeilingCheck.lean} \
         "$proof_workspace/"
-    cp "$verification/pool-endpoints"/{PoolHalfUpArithmetic.lean,PoolHalfUpExecution.lean,PoolHalfUpHost.lean,PoolHalfUpValuation.lean,PoolHalfUpValuationCheck.lean,PoolHalfUpReplay.lean} \        "$verification/pool-endpoints"/{PoolMarketCommit.lean,PoolMarketCommitCheck.lean,PoolFlashMinimum.lean,PoolFlashMinimumCheck.lean} "$proof_workspace/"
+    cp "$verification/pool-endpoints"/{PoolHalfUpArithmetic.lean,PoolHalfUpExecution.lean,PoolHalfUpHost.lean,PoolHalfUpValuation.lean,PoolHalfUpValuationCheck.lean,PoolHalfUpReplay.lean} \
+        "$verification/pool-endpoints"/{PoolMarketCommit.lean,PoolMarketCommitCheck.lean,PoolFlashMinimum.lean,PoolFlashMinimumCheck.lean} "$proof_workspace/"
     targets+=(LendingControllerViews LendingPositionNft LendingWithdraw LendingRepay LendingLiquidation LendingStrategy LendingConfig LendingPoolEndpoints)
 fi
 cd "$proof_workspace"
@@ -304,7 +305,8 @@ if [[ $scope == all ]]; then
         ControllerRepayEntryCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         RepayMeasuredHandoffProbe.lean "$artifacts/controller.wasm"
-    LENDING_REPAY_CONTROLLER_WASM="$artifacts/controller.wasm" \        "${lakeproof[@]}" env lean -DwarningAsError=true RepaySacBalanceProbe.lean
+    LENDING_REPAY_CONTROLLER_WASM="$artifacts/controller.wasm" \
+        "${lakeproof[@]}" env lean -DwarningAsError=true RepaySacBalanceProbe.lean
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         LiquidationEntry.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
