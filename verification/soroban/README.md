@@ -169,12 +169,13 @@ Use strict release mode to check readiness against the same candidate.
 verification/soroban/run.sh --release-gate --published /path/to/release-wasm v2.1.0
 ```
 
-After the checks pass, strict mode lists the outstanding whole-endpoint
-success and rejection obligations for the Controller and Pool exports,
-including both liquidation modes and strategy funding, and exits with
-status 3. All 44 are open. Turning this gate green
-requires kernel-checked theorems bound to the exact Wasm and reviewed endpoint
-statements, alongside these replay results.
+After the baseline checks pass, strict mode runs the
+[whole-endpoint gate](inventory/README.md#whole-endpoint-gate). It exits with
+status 3 while reviewed branch inventories, proofs or enforcing native
+replays remain open. Every export in the four pinned artifacts is in scope,
+including deployment constructors. The original 44 Controller and Pool
+obligations remain viewable with
+`python3 verification/soroban/inventory/check.py --endpoint-requirements v2.1.0`.
 
 The fixtures use Protocol 28 and explicit source-account authorization trees.
 For each lending invocation, the native harness records a footprint and

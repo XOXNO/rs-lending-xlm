@@ -247,5 +247,6 @@ if [[ $scope == all ]]; then
 fi
 
 if "$release_gate"; then
-    python3 "$verification/inventory/check.py" --endpoint-requirements "$3"
+    python3 -B "$verification/inventory/gate.py" \
+        "$artifacts" "$revision" "$proof_workspace" "${lakeproof[@]}"
 fi

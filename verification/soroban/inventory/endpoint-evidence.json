@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "release": "v2.1.0",
+  "source_commit": "72879c0935502441d0ce2f9bcce4468c85d8b3b5",
+  "foundation_commit": "681b149eb63acc88f7688628dc5cf112d15c0900",
+  "protocol": 28,
+  "reviewed_branch_sha256": {},
+  "whole_endpoint_evidence": []
+}

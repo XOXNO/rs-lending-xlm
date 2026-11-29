@@ -54,3 +54,46 @@ Run the [linked proof and replay checks](../README.md#run-the-release-checks)
 for all four lending operations and the [Aeneas proof
 build](../../aeneas/README.md) for the extracted contracts and arithmetic.
 Each operation guide lists its remaining export-to-commit obligations.
+
+
+## Whole-endpoint gate
+
+`run.sh --release-gate` runs the existing linked checks and replays before
+auditing whole-endpoint evidence. The gate regenerates the export inventory
+from the hash-checked release Wasm and requires reviewed branch coverage for
+every export. Exit status 3 means coverage is incomplete. Invalid or stale
+evidence fails the gate.
+
+`endpoint-evidence.json` pins the release and foundation. A contract enters
+`reviewed_branch_sha256` only after its branch file has been reviewed against
+the release. Review includes transitive guards, exact first-error precedence,
+authorization modes, and which constructor paths run at deployment. A branch
+file can record source-level work in progress before this review is complete.
+
+For every branch, register its contract, export, branch ID, and canonical
+branch SHA-256 with the reviewed Lean specification, theorem, and enforcing
+native replay. The branch digest binds the evidence to the reviewed outcome. Both Lean
+references carry a repository-relative path, SHA-256 and declaration name.
+The replay reference carries its runner path and SHA-256 and the paths and
+hashes of its Rust tests. The runner receives the release Wasm directory
+as its first argument and must fail if any required fixture is skipped or
+differs from its expected result, state, authorization or events. List shared
+proof and replay inputs with their paths and SHA-256 in the evidence entry's
+`inputs` array.
+
+The gate compiles the registered Lean sources from scratch in the pinned
+workspace. The reviewed specification is a closed proposition definition in
+its own module. Its body applies `LinkedArtifact.Satisfies` to
+`[LendingRelease.controller, LendingRelease.pool, LendingRelease.positionNft,
+LendingRelease.priceAggregator]` at protocol 28. The gate generates those
+constants from the release bytes and checks their values against the files
+used for replay. It matches the theorem's full type against the reviewed
+statement, checks its kernel declaration and allowed axioms, and runs the
+registered native replays. Reviewers must check that the property inside
+`Satisfies` states the public invocation, the exact outcome and state
+transition, all authorization assumptions, and the bounds of external calls.
+Source segments and fixture-only evidence remain in `evidence.json`.
+
+Production correspondence requires its own metered Host theorem and
+verification. Passing the whole-endpoint gate alone establishes claims about
+the linked model and the named native fixtures.

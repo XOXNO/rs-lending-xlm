@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Audit whole-endpoint evidence for the pinned v2.1.0 Wasm."""
+
+import argparse
+from functools import lru_cache
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+
+from check import BASELINE, HERE, RELEASES, ROOT, canonical_json, check_candidate, command, require, sha256
+
+
+FOUNDATION = "681b149eb63acc88f7688628dc5cf112d15c0900"
+PROTOCOL = 28
+BRANCH_FILES = {
+    "controller": "controller-endpoints",
+    "pool": "pool-endpoints",
+    "position_nft": "position-nft",
+    "price_aggregator": "price-aggregator",
+}
+ARTIFACT_DECLARATIONS = {
+    "controller": "LendingRelease.controller",
+    "pool": "LendingRelease.pool",
+    "position_nft": "LendingRelease.positionNft",
+    "price_aggregator": "LendingRelease.priceAggregator",
+}
+LEAN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
+BRANCH_ID = re.compile(r"[a-z][a-z0-9_]*")
+DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
+def read_json(path):
+    return json.loads(path.read_text(), object_pairs_hook=unique_object)
+
+
+@lru_cache(maxsize=None)
+def read_release_source(path):
+    commit = RELEASES[BASELINE]["source_commit"]
+    return command("git", "show", f"{commit}:{path}").splitlines()
+
+
+@lru_cache(maxsize=1)
+def locked_crates():
+    lock = b"\n".join(read_release_source("Cargo.lock"))
+    packages = tomllib.loads(lock.decode())["package"]
+    return {(row["name"], f"{row['name']}-{row['version']}") for row in packages
+            if row.get("source", "").startswith("registry+") and DIGEST.fullmatch(row.get("checksum", ""))}
+
+
+def validate_source(ref, label):
+    path = Path(ref["path"])
+    line = ref["line"]
+    require(type(line) is int and line > 0, f"{label}: invalid source line")
+    require(not path.is_absolute() and path.parts and ".." not in path.parts,
+            f"{label}: invalid source path")
+    if "crate" in ref:
+        require((ref["crate"], path.parts[0]) in locked_crates(), f"{label}: crate is absent from tagged lock")
+    else:
+        require(line <= len(read_release_source(path)), f"{label}: source line exceeds tagged file")
+
+
+def branch_ids(contract, expected_exports, reviewed_digest):
+    path = HERE.parent / BRANCH_FILES[contract] / "branches.json"
+    if not path.is_file():
+        require(reviewed_digest is None, f"{contract}: reviewed branch inventory is missing")
+        return {}
+
+    pins = RELEASES[BASELINE]
+    inventory = read_json(path)
+    require(inventory["contract"] == contract
+            and inventory["source_commit"] == pins["source_commit"]
+            and inventory["artifact_sha256"] == pins[contract], f"{contract}: stale branch pins")
+    if reviewed_digest is not None:
+        require(sha256(path.read_bytes()) == reviewed_digest, f"{contract}: stale branch review")
+    exports = inventory["exports"]
+    require(exports.keys() <= expected_exports, f"{contract}: unknown branch inventory export")
+    if reviewed_digest is not None:
+        require(exports.keys() == expected_exports, f"{contract}: incomplete reviewed export inventory")
+    obligations = {}
+    for export, branches in exports.items():
+        require(isinstance(branches, list) and branches, f"{contract}.{export}: empty branch inventory")
+        for branch in branches:
+            branch_id = branch["id"]
+            require(BRANCH_ID.fullmatch(branch_id), f"{contract}.{export}: invalid branch ID {branch_id}")
+            key = (contract, export, branch_id)
+            require(key not in obligations, f"duplicate branch {'.'.join(key)}")
+            require(branch["outcome"] in ("success", "rejection") and branch["description"].strip()
+                    and branch["sources"], f"{'.'.join(key)}: missing outcome or source")
+            for ref in branch["sources"]:
+                validate_source(ref, ".".join(key))
+            obligations[key] = branch
+        require(any(branch["outcome"] == "success" for branch in branches),
+                f"{contract}.{export}: no success case")
+    return obligations
+
+
+def reviewed_file(reference, suffix=None, directory="verification/soroban"):
+    relative = Path(reference["path"])
+    require(not relative.is_absolute() and ".." not in relative.parts
+            and (suffix is None or relative.suffix == suffix), f"invalid reviewed path {relative}")
+    path = ROOT / relative
+    require(path.resolve().is_relative_to(ROOT / directory),
+            f"reviewed file is outside {directory}: {relative}")
+    require(sha256(path.read_bytes()) == reference["sha256"], f"stale reviewed file {relative}")
+    return path
+
+
+def lean_declaration(reference):
+    name = reference["declaration"]
+    require(LEAN_NAME.fullmatch(name), f"invalid Lean identifier {name}")
+    return reviewed_file(reference, ".lean"), name
+
+
+def write_artifact_module(workspace, artifacts):
+    source = workspace / "LendingRelease.lean"
+    require(not source.exists(), "candidate Lean module already exists")
+    with source.open("w") as handle:
+        handle.write("""namespace LendingRelease
+
+private def nibble (byte : UInt8) : UInt8 :=
+  if byte <= 57 then byte - 48 else byte - 87
+
+private def fromHex (text : String) : ByteArray :=
+  let bytes := text.toUTF8
+  (bytes.size / 2).fold (init := ByteArray.empty) fun index _ out =>
+    out.push (16 * nibble bytes[2 * index]! + nibble bytes[2 * index + 1]!)
+
+""")
+        for contract, name in ARTIFACT_DECLARATIONS.items():
+            encoded = (artifacts / f"{contract}.wasm").read_bytes().hex()
+            (workspace / f"{contract}.hex").write_text(encoded)
+            handle.write(f'def {name.split(".")[-1]} : ByteArray := '
+                         f'fromHex (include_str "{contract}.hex")\n')
+        handle.write("\nend LendingRelease\n")
+    return source
+
+
+def pinned_checks(artifacts, workspace, lake, entries):
+    output = workspace / ".lake/build/lib/lean"
+    output.mkdir(parents=True, exist_ok=True)
+    compiled = {}
+
+    def compile_module(source):
+        module = source.stem
+        require(LEAN_NAME.fullmatch(module) and "." not in module, f"invalid Lean module {module}")
+        if module in compiled:
+            require(compiled[module] == source, f"conflicting Lean modules named {module}")
+        else:
+            target = output / f"{module}.olean"
+            require(not target.exists(), f"proof module would replace an existing module: {module}")
+            staged = workspace / source.name
+            if source != staged:
+                require(not staged.exists(), f"proof source would replace an existing source: {module}")
+                shutil.copyfile(source, staged)
+            subprocess.run([*lake, "env", "lean", "-DwarningAsError=true", "-o", target, staged],
+                           cwd=workspace, check=True)
+            compiled[module] = source
+
+    compile_module(HERE / "EndpointAudit.lean")
+    compile_module(write_artifact_module(workspace, artifacts))
+    checks = []
+    replays = set()
+    pins = " ".join(ARTIFACT_DECLARATIONS.values())
+    for proof_path, proof_name, spec_path, spec_name, replay in entries:
+        compile_module(spec_path)
+        compile_module(proof_path)
+        checks.append(f"#audit_soroban_theorem {proof_name}")
+        checks.append(f"#audit_lending_endpoint {proof_name} from {proof_path.stem} "
+                      f"against {spec_name} from {spec_path.stem} for {pins}")
+        replays.add(replay)
+    script = workspace / "AuditPinnedEndpoints.lean"
+    with script.open("w") as handle:
+        for module in compiled:
+            handle.write(f"import {module}\n")
+        handle.write("\n" + "\n".join(checks))
+        handle.write("\n\ndef main (args : List String) : IO Unit := do\n")
+        handle.write('  let [directory] := args | throw (IO.userError "expected artifact directory")\n')
+        for contract, declaration in ARTIFACT_DECLARATIONS.items():
+            handle.write(f'  unless {declaration} == (← IO.FS.readBinFile '
+                         f'(System.FilePath.mk directory / "{contract}.wasm")) do\n')
+            handle.write(f'    throw (IO.userError "audited Lean bytes differ for {contract}.wasm")\n')
+    subprocess.run([*lake, "env", "lean", "-DwarningAsError=true", "--run", script, artifacts],
+                   cwd=workspace, check=True)
+    for replay in sorted(replays):
+        subprocess.run(["bash", replay, artifacts], cwd=ROOT, check=True)
+
+
+def gate(artifacts, revision, workspace, lake):
+    check_candidate(artifacts)
+    recorded = read_json(HERE / "inventory.json")
+    signatures = recorded["release_function_signatures"]
+    review = read_json(HERE / "endpoint-evidence.json")
+    require(review["schema_version"] == 1 and review["release"] == BASELINE
+            and review["source_commit"] == RELEASES[BASELINE]["source_commit"]
+            and review["foundation_commit"] == revision == FOUNDATION
+            and review["protocol"] == PROTOCOL, "endpoint review uses stale release or foundation pins")
+    reviewed = review["reviewed_branch_sha256"]
+    require(reviewed.keys() <= BRANCH_FILES.keys(), "unknown reviewed branch inventory")
+    require(all(isinstance(digest, str) and DIGEST.fullmatch(digest) for digest in reviewed.values()),
+            "invalid branch review digest")
+    obligations = {}
+    missing = []
+    for contract in BRANCH_FILES:
+        obligations.update(branch_ids(contract, signatures[contract].keys(), reviewed.get(contract)))
+        if contract not in reviewed:
+            missing.extend(f"{contract}.{export}: reviewed branch inventory required"
+                           for export in signatures[contract])
+    entries = []
+    covered = set()
+    declarations = set()
+    for row in review["whole_endpoint_evidence"]:
+        key = (row["contract"], row["export"], row["branch"])
+        require(key in obligations and key[0] in reviewed, f"unreviewed branch {'.'.join(key)}")
+        require(key not in covered, f"duplicate evidence for {'.'.join(key)}")
+        branch_digest = sha256(canonical_json(obligations[key]).encode())
+        require(row["branch_sha256"] == branch_digest, f"{'.'.join(key)}: stale branch evidence")
+        proof_path, proof_name = lean_declaration(row["proof"])
+        spec_path, spec_name = lean_declaration(row["specification"])
+        require(proof_path != spec_path and proof_name not in declarations and spec_name not in declarations
+                and proof_name != spec_name, f"{'.'.join(key)}: evidence must have distinct reviewed declarations")
+        replay_record = row["native_replay"]
+        replay = reviewed_file(replay_record, ".sh")
+        require(replay_record["tests"], f"{'.'.join(key)}: missing reviewed native tests")
+        for test in replay_record["tests"]:
+            reviewed_file(test, ".rs", "tests/test-harness/tests")
+        for dependency in row["inputs"]:
+            reviewed_file(dependency, directory="")
+        covered.add(key)
+        declarations.update((proof_name, spec_name))
+        entries.append((proof_path, proof_name, spec_path, spec_name, replay))
+
+    if entries:
+        require(workspace is not None and lake, "whole-endpoint audit requires the pinned Lean workspace")
+        pinned_checks(artifacts, workspace, lake, entries)
+
+    missing.extend(f"{'.'.join(key)}: whole-endpoint theorem and enforcing native replay required"
+                   for key in obligations.keys() - covered if key[0] in reviewed)
+    for message in sorted(missing):
+        print(message, file=sys.stderr)
+    print(f"{len(covered)} audited branch proofs; {len(missing)} open endpoint or branch obligations.",
+          file=sys.stderr)
+    return 3 if missing else 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("artifacts", type=Path)
+    parser.add_argument("foundation_commit")
+    parser.add_argument("workspace", type=Path)
+    parser.add_argument("lake", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    return gate(args.artifacts.resolve(), args.foundation_commit, args.workspace.resolve(), args.lake)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as error:
+        sys.exit(f"endpoint gate: {error}")

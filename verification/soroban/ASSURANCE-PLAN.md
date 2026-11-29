@@ -6,20 +6,21 @@ prices, apply risk parameters, and handle rejected price inputs.
 
 ## Baseline and release criteria
 
-At `46ad2b2a`, the Protocol 28 candidate has a passing native and Lean replay
-suite, 57 evidence registrations, and 44 open whole-endpoint obligations across
-22 export and mode combinations. The strict checker currently reports a fixed
-list and exits with status 3. The strategy replay covers distinct-asset
-`swap_debt` with a fixture router. Protocol 30 import coverage in Soroban Lean
-does not establish metered correspondence for this Protocol 28 release.
+The Protocol 28 `v2.1.0` candidate has 128 function exports including
+constructors across the Controller, Pool, Position NFT, and Price Aggregator.
+At `02570140`, 63 proof-segment and fixture records were registered and the
+legacy gate had 44 open whole-endpoint obligations. The enforcing replay
+suite includes a late `swap_debt` risk rejection with full rollback.
+Protocol 30 import coverage in Soroban Lean does not establish metered
+correspondence for this Protocol 28 release.
 
-The lending milestone passes when each of the 44 obligations has a reviewed
-endpoint statement, a kernel- and axiom-checked proof bound to the candidate
-artifacts, and the required enforcing Host replay. The proof starts at the
-public request and accounts for the return or exact rejection, ledger, token
-changes, authorization, and committed events. The strict gate must reject
-missing evidence and stale artifacts. Protocol-wide assurance also requires
-writer coverage beyond these exports and a production correspondence theorem.
+The lending milestone requires a reviewed branch inventory for every export
+and a kernel- and axiom-checked theorem and enforcing Host replay for every
+required branch. The proof starts at public invocation or deployment and
+accounts for exact outcome, authorization, ledger and token effects, and
+committed events. Review verifies that branch statements cover reachable
+requests, first-error precedence and rollback. Establish the metered
+production relation separately before claiming production verification.
 
 Each endpoint check should import its reviewed specification and require the
 proof to inhabit that exact type. Bind the proof entry to the export, mode,
@@ -33,7 +34,7 @@ internal frame earns its own inventory record.
 
 | Unit | Work and acceptance check |
 | --- | --- |
-| 1. Whole exports | Start from the existing Supply prefix and Pool dispatch proofs. For each endpoint, audit the assumptions at each handoff, then discharge them from the preceding trace. Prove at least one success branch and one exact late rejection before extending the statement to all specified branches. Keep the 44 strict obligations open until their reviewed types pass. Make the gate consume proof results as complete endpoint statements land. |
+| 1. Whole exports | Start from the existing Supply prefix and Pool dispatch proofs. For each endpoint, audit the assumptions at each handoff, then discharge them from the preceding trace. Prove at least one success branch and one exact late rejection before extending the statement to all specified branches. Keep every uncovered branch open until its reviewed type and enforcing replay pass the gate. |
 | 2. Universal coverage | Define valid starting ledgers and requests. Quantify over positions, token amounts, rounding boundaries, permitted assets, batch ordering, batch duplicates and authorization modes. Pair each branch family with a candidate-Wasm replay. Record which cases follow from a theorem and which are fixture evidence. |
 | 3. Production correspondence | Start with one Protocol 28 transaction and the exact native call boundary. Relate module resolution, Host imports, authorization, footprint and TTL, CPU and memory budget, nested traps, and committed output. Track the native-to-model relation separately from interpreter fuel and from Protocol 30 import coverage. Reuse that relation for later endpoints when its premises hold. |
 | 4. Reachable invariants | State ledger invariants for cash, indexed debt and supply shares, spoke usage, ownership, and parameters. Establish them at initialization and migrations. Prove preservation by each writer, including configuration changes, reserve and revenue paths, and liquidation. Discharge the admission and arithmetic range assumptions from the ledger relation. |
