@@ -44,8 +44,17 @@ the released `repay` loop. The audited VM proofs cover these slices.
 `poolRepayRefundFromScratch` composes the copy loop, vector construction,
 token dispatch, and wrapper return in one VM trace. It follows the actual
 child response. The proof starts with the sender, payer, and encoded
-amount in the source scratch slots. The earlier writes, signed amount
-encoder wrapper, and bridge to Pool accounting remain open.
+amount in the source scratch slots.
+
+`PoolRepayAmount.lean` checks the released `f133` amount wrapper and reuses
+the shared `f87` signed i128 encoder. `poolRepayAmountCall` proves that the
+wrapper passes the original low and high limbs to the encoder, returns the
+encoded signed value to its caller, and restores the stack global. The
+proof covers inline and object encodings, with two scratch writes and the
+corresponding object-table effect. `poolRepayAmountStatusOneTraps` proves
+that the wrapper traps when its status read returns one. The successful
+encoder path writes zero. Linking the wrapper into the source scratch
+writes and connecting the complete refund to Pool accounting remain open.
 
 Run the [shared verification runner](../README.md) to check the release
 hash, the linked proofs, and the replays using the pinned Soroban Lean
