@@ -1310,8 +1310,8 @@
         "scope": "source_theorem"
       },
       {
-        "boundary": "The extracted Pool strategy accounting leg on a synced market under the stated parameter and signed-range bounds. Linking the Controller and Pool Wasm to the accounting and token effects remains open.",
-        "claim": "Successful extracted fee-charging strategy accounting rounds the token fee half-up with a one-unit minimum at a positive rate. The exact floor-rounded fee shares are capped by signed share headroom and added equally to revenue and supply.",
+        "boundary": "The extracted Pool strategy accounting leg on a synced market with valid parameters. Linking the Controller and Pool Wasm to the accounting and token effects remains open.",
+        "claim": "Successful extracted fee-charging strategy accounting establishes the signed gross-amount scaling bound and rounds the token fee half-up with a one-unit minimum at a positive rate. It adds the exact floor-rounded fee shares capped by signed share headroom equally to revenue and supply. At a zero rate the payout and Pool cash debit equal the gross amount and no fee shares are booked.",
         "exports": [
           "pool.create_strategy",
           "controller.multiply"
@@ -1322,7 +1322,9 @@
           {
             "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategyOrigination.lean",
             "symbols": [
-              "strategy_origination_fee_and_shares_exact"
+              "strategy_success_amount_fits",
+              "strategy_origination_fee_and_shares_exact",
+              "strategy_zero_origination_rate_preserves_fee_fields"
             ]
           }
         ],
@@ -2498,7 +2500,7 @@
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean": "02d8296ac04f8d91388de51f3889ffb068de275f324f649f2e80316d0e673044",
       "verification/aeneas/lean/PoolAeneas/Proofs/NetSettlementReconciliation.lean": "2e37db9969921b35050172306ce40a9549ea9a42f1583cba5e4d1a7bcdc0d286",
       "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean": "a8cd3f385ab13412339f8d14b047a56801029cd0ac5ec2a5837e56f0684d1e7d",
-      "verification/aeneas/lean/PoolAeneas/Proofs/StrategyOrigination.lean": "babed87d75ad7c641b2a4e3b9a74fb75f948d4c46c049936e9739d540683c827",
+      "verification/aeneas/lean/PoolAeneas/Proofs/StrategyOrigination.lean": "1d50dfd196f68b8f9273b4670a540bb59c63f811e2b88ae3fbc4f1efe972f274",
       "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean": "59d07d8a36e2e657a900b98c3e5cece894854c395aeada586176130b30fde3f1",
       "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean": "b29457fe090ac2975b237fb8fc561244cd559a50ece2fb7b8649e3293e064c62",
       "verification/aeneas/lean/PoolAeneas/Proofs/ValueCeiling.lean": "45ea886754da6f2516e0dfcc0378de89107384685e2359832af11920981de1f2",

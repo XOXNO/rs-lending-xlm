@@ -841,12 +841,13 @@
     "property": "exact_origination_fee_and_revenue_shares",
     "scope": "source_theorem",
     "release_scope": ["v2.1.0"],
-    "claim": "Successful extracted fee-charging strategy accounting rounds the token fee half-up with a one-unit minimum at a positive rate. The exact floor-rounded fee shares are capped by signed share headroom and added equally to revenue and supply.",
-    "boundary": "The extracted Pool strategy accounting leg on a synced market under the stated parameter and signed-range bounds. Linking the Controller and Pool Wasm to the accounting and token effects remains open.",
+    "claim": "Successful extracted fee-charging strategy accounting establishes the signed gross-amount scaling bound and rounds the token fee half-up with a one-unit minimum at a positive rate. It adds the exact floor-rounded fee shares capped by signed share headroom equally to revenue and supply. At a zero rate the payout and Pool cash debit equal the gross amount and no fee shares are booked.",
+    "boundary": "The extracted Pool strategy accounting leg on a synced market with valid parameters. Linking the Controller and Pool Wasm to the accounting and token effects remains open.",
     "references": [
       {
         "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategyOrigination.lean",
-        "symbols": ["strategy_origination_fee_and_shares_exact"]
+        "symbols": ["strategy_success_amount_fits", "strategy_origination_fee_and_shares_exact",
+          "strategy_zero_origination_rate_preserves_fee_fields"]
       }
     ]
   },
