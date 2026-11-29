@@ -193,8 +193,8 @@
         "scope": "linked_model_segment"
       },
       {
-        "boundary": "The operand and dispatch segments assume a typed supply vector, successful child execution, and successful encoding of its mutation vector.",
-        "claim": "The Controller prepares the Pool supply operands, the live Wasm hash resolves to the pinned Pool, and the linked wrapper propagates the successful child result and state.",
+        "boundary": "The trace starts with encoded entries. Pool artifact resolution is checked separately. Successful child execution and encoding of its mutation vector are stated premises.",
+        "claim": "The checked Controller stores the encoded entries, builds the argument vector, follows the linked Pool import, checks the mutation result, and resumes the calling frame.",
         "exports": [
           "controller.supply",
           "pool.supply"
@@ -208,7 +208,8 @@
               "loaded_supply_operand_prefix",
               "supply_vector_decodes_request",
               "resolve_pool_artifact",
-              "loaded_controller_pool_dispatch"
+              "loaded_controller_pool_dispatch",
+              "loaded_supply_calls_linked_pool"
             ]
           }
         ],
@@ -306,17 +307,133 @@
           "v2.1.0"
         ],
         "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Four numeric steps from the unpacked bonus factor to the branch. The earlier parameter checks, error tail and storage effects require separate proof.",
+        "claim": "The checked Controller bytecode sets the rejection branch condition exactly when the bonus factor is outside the closed interval from 1 to 10,000 basis points.",
+        "exports": [
+          "controller.set_spoke_liquidation_curve"
+        ],
+        "id": "liquidation-curve-bonus-guard",
+        "property": "parameter_admission",
+        "references": [
+          {
+            "path": "verification/soroban/config/CurveBonus.lean",
+            "symbols": [
+              "curve_bonus_guard_condition",
+              "loaded_curve_bonus_guard"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "The released helper and its modeled source-account authorization state. The earlier execution from the Controller export and the Pool owner's authorization are separate.",
+        "claim": "The checked Controller helper invokes caller authorization and rejects a mismatched source account under the stated frame and authorization premises.",
+        "exports": [
+          "controller.borrow"
+        ],
+        "id": "borrow-caller-authorization",
+        "property": "authorization",
+        "references": [
+          {
+            "path": "verification/soroban/borrow/BorrowAuthorization.lean",
+            "symbols": [
+              "controllerBorrowCallerAuthorization",
+              "controllerBorrowRejectsWrongSource"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Concrete Protocol 28 ledgers and source-account trees with test storage and unlimited native metering.",
+        "claim": "Native and modeled replays compare an exactly-at-cap borrow and rejections for a missing spoke listing, a cap excess, inadequate collateral, a wrong source account, and an authenticated non-owner.",
+        "exports": [
+          "controller.borrow",
+          "pool.borrow"
+        ],
+        "id": "borrow-linked-fixtures",
+        "property": "accounting_and_rejection",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/borrow_linked_wasm.rs",
+            "symbols": [
+              "borrow_compiled_contracts_enforce_spoke_and_solvency"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Concrete Protocol 28 ledgers and source-account trees with test storage and unlimited native metering.",
+        "claim": "Native and modeled replays compare a full close and a late price rejection. The native fixture witnesses the outgoing transfer before rollback.",
+        "exports": [
+          "controller.withdraw",
+          "pool.withdraw"
+        ],
+        "id": "withdraw-linked-fixtures",
+        "property": "accounting_and_rejection",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/withdraw_linked_wasm.rs",
+            "symbols": [
+              "withdraw_compiled_full_close_pays_owner",
+              "withdraw_compiled_late_price_rejection_restores_ledger"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Concrete Protocol 28 ledgers and source-account trees with test storage and unlimited native metering.",
+        "claim": "Native and modeled replays compare partial third-party repayment, excess refund, and rollback after a late authorization rejection.",
+        "exports": [
+          "controller.repay",
+          "pool.repay"
+        ],
+        "id": "repay-linked-fixtures",
+        "property": "accounting_and_rejection",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/repay_linked_wasm.rs",
+            "symbols": [
+              "repay_compiled_contracts_refund_third_party_and_rollback_late_denial"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
       }
     ],
     "reference_sha256": {
-      "tests/test-harness/tests/supply_linked_wasm.rs": "c421d5f6fba3b55e0572aa47fc3ea5bf5cc339606e5b1c4ee4366b8cd7d779db",
+      "tests/test-harness/tests/borrow_linked_wasm.rs": "bdcdbeee8f893a0a09471edbcd93ed862f7a303dba3f9fc5fd7f4213ec05558f",
+      "tests/test-harness/tests/repay_linked_wasm.rs": "e63f0c7768bcb74b542649b9106a8d293809a9bc1f2fc96a7ce57250a05c89a7",
+      "tests/test-harness/tests/supply_linked_wasm.rs": "8af62872e058203ec652c92ddaa7b080fefedf948d482e98b228620bdf1df82c",
+      "tests/test-harness/tests/withdraw_linked_wasm.rs": "9b92ea7ef82013aecab207a89fedac299b17d310f683236ae6e6ca73f32f0412",
       "verification/aeneas/integration/PoolHostI256.lean": "f0e8c70dfb067bcab227222de983f4188455cfb479ee6c181af485a3c9575ba6",
       "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean": "27f76da1b9697d44669c1e50c4b60547bdcc3fb9284e0d37841ac0b48a3e12ca",
       "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean": "edb1e5e6a2cb071e7d0b1cb1b4fac5cb7301219f938e5afafa6126144a704a60",
       "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean": "b29457fe090ac2975b237fb8fc561244cd559a50ece2fb7b8649e3293e064c62",
-      "verification/soroban/supply/OwnerOfEntry.lean": "023fd6a53052d48ef7bd904146bf342e71b9150b57b104ffe2d2092df31d77c8",
+      "verification/soroban/borrow/BorrowAuthorization.lean": "360b42087223239ad0664cb03e1ad78d1ea5ee8a8cbfe9fcced5677c4ce517cd",
+      "verification/soroban/config/CurveBonus.lean": "023da5429224ffaefc7abe62c08b0ee1f9f8b3b3c2c2df020504fda2fc880adf",
+      "verification/soroban/supply/OwnerOfEntry.lean": "b18bddd577dd81cc986e70ec8f6f8dba9b71a8949464fe44b7897cf6359409bf",
       "verification/soroban/supply/OwnerStorage.lean": "e3d015d68af575d5e91d254048b7855c8aaa70391bc0c7f5ab4f500b14fcb014",
-      "verification/soroban/supply/PoolSupplyDispatch.lean": "026f6ddd0109bd6ed21812b80e66201a30f1430945e879865f6ad37e9940a6cb",
+      "verification/soroban/supply/PoolSupplyDispatch.lean": "e353a3c8ecc440aaa45453f61ef61e8abc232eae1fa59bd36e0125b14e939c25",
       "verification/soroban/supply/SacSupply.lean": "ad17abc2ac55813b6145b5c86b6ae9e1c702033d2f6187d24d026032661c9adf",
       "verification/soroban/supply/SupplyReceiptProof.lean": "66d44db07aea17bc5ddd0a87ae5861c66d448568d9cbd37841f236197706940a",
       "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691"

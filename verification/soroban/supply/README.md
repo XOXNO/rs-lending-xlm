@@ -8,6 +8,9 @@ entries use explicit source-account invocation trees.
 
 ## Run against v2.1.0
 
+To check all four lending operations in one run, use the
+[release checker](../README.md#run-the-release-checks).
+
 Put `controller.wasm`, `pool.wasm`, `position_nft.wasm`, and
 `price_aggregator.wasm` from the [v2.1.0 release][release] in an artifact
 directory. Build `mock-oracle` with the same Stellar CLI and put
@@ -90,10 +93,11 @@ party adding a leg, overflow, a late missing trustline, and a stale price.
   wrapper assertion.
 - [`PoolSupplyDispatch.lean`](PoolSupplyDispatch.lean) checks the Controller's
   Pool call operands and proves that the argument vector decodes to the
-  structured supply request. A live Pool Wasm hash resolves to the pinned
-  artifact. The Controller wrapper carries a successful child result and
-  committed child state back to its continuation, given the successful Pool
-  execution and result encoding.
+  structured supply request. A continuous trace starts with the encoded
+  entries, follows the linked frame's actual imports, and resumes the
+  Controller with the checked mutation vector and child state. It assumes
+  the Pool child outcome and result encoding. A separate lemma shows that
+  live instance and code entries select the pinned Pool artifact.
 - [`SupplyReceiptProof.lean`](SupplyReceiptProof.lean) links the successful SAC
   calls to the Controller's checked subtraction. Given the frame and balance
   words after the reads, the released code writes the exact transfer amount

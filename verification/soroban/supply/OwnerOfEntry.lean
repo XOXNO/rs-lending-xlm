@@ -773,13 +773,6 @@ private theorem owner_vector_call_abi {wasm : Module} (checked : ownerVectorCall
   | none => simp [found] at locals
   | some fn => exact ⟨fn, rfl, by simpa [found] using locals⟩
 
-private theorem advances_trans {step : VM.State σ → VM.Step σ} {first middle last : VM.State σ}
-    (advanced : VM.Advances step first middle) (suffix : VM.Advances step middle last) :
-    VM.Advances step first last := by
-  induction advanced with
-  | refl => exact suffix
-  | next one _ ih => exact .next one (ih suffix)
-
 /-- A single VM trace connects the guest writes to the vector import boundary.
     The helper call and its argument types are checked on the decoded module. -/
 private theorem loaded_owner_vector_passes_pair_exact
@@ -830,7 +823,7 @@ private theorem loaded_owner_vector_passes_pair_exact
   let atImport := vectorImportFrame callee pointer 2 [.call 11]
     [.i64 (SorobanLean.Host.Value.fromU32 2), .i64 (SorobanLean.Host.Value.fromU32 pointer)]
   exact ⟨code, rest, written, atImport, found, bodyShape, size,
-    advances_trans writes (.next calls encoded), rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, readWords⟩
+    writes.trans (.next calls encoded), rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, readWords⟩
 
 theorem loaded_owner_vector_passes_pair_to_import
     {bytes : ByteArray} {protocol : UInt32} (artifact : Contract.Loaded bytes protocol)
@@ -941,7 +934,7 @@ private theorem loaded_owner_vector_allocates_key_exact
     rw [setsCode] at step
     simpa [final, vectorImportType, stack, sameHost, sameMemory, visible, routed, Value.type] using step
   exact ⟨code, rest, final, wire, objects, written, found, bodyShape, size,
-    advances_trans advance (.next ran .refl), rfl, rfl, rfl, rfl, saved, calleeType, calleeLabels, globals, decoded⟩
+    advance.trans (.next ran .refl), rfl, rfl, rfl, rfl, saved, calleeType, calleeLabels, globals, decoded⟩
 
 theorem loaded_owner_vector_allocates_key
     {bytes : ByteArray} {protocol : UInt32} (artifact : Contract.Loaded bytes protocol)
@@ -1040,7 +1033,7 @@ private theorem owner_writer_return
     have ended := VM.end_function_step module host limits done (by exact writerLabels)
     simpa [step, final, done, afterBoth, current, pairFrame, writerVoid, hasCaller] using ended
   exact ⟨final, { memory with bytes := both },
-    advances_trans (takeSteps_advances (takeSteps_append ranLower (takeSteps_append ranUpper ranRestore)))
+    (takeSteps_advances (takeSteps_append ranLower (takeSteps_append ranUpper ranRestore))).trans
       (.next returned .refl),
     rfl, rfl, rfl, rfl, rfl,
     read_stored_pair_lower_first memory resultPtr 0 wire lower both guestBounds bounds storedLower storedUpper⟩
@@ -1113,7 +1106,7 @@ theorem loaded_owner_vector_returns_key
     rw [finalGlobals]
     change (helperEnd.inst.globals.setIfInBounds 0 (.i32 (scratch + 16)))[0]? = _
     rw [helperGlobals, Array.getElem?_setIfInBounds_self_of_lt globalExists]
-  exact ⟨code, final, wire, objects, output, found, advances_trans advance (.next returned returnRun),
+  exact ⟨code, final, wire, objects, output, found, advance.trans (.next returned returnRun),
     finalFrame, finalCallers, finalHost.trans helperHost, finalMemory, restored, words, key⟩
 
 private def ownerStorageGetType : FuncType := ⟨#[.i64, .i64], some .i64⟩
@@ -1308,7 +1301,7 @@ theorem loaded_owner_read_reaches_ttl
     rw [visible] at ran
     simpa [step, ownerResultFrame, readState, Value.type] using ran
   exact ⟨code, rest, wire, objects, found, decoded,
-    advances_trans (takeSteps_advances prepared)
+    (takeSteps_advances prepared).trans
       (.next called (owner_result_supplies_ttl_parameters _ host limits readState keyPtr stackPtr keyWire wire rest tag))⟩
 
 end LendingSupply.OwnerOfEntry

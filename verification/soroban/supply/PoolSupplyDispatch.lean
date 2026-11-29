@@ -218,10 +218,9 @@ private def invokePool (registry : LinkedLedger.Registry protocol) (ctx : GuestL
   GuestCall.invokeKeepingState (·.objects) (fun next objects => {next with objects})
     (LinkedLedger.runChild registry ctx fuel (depth + 1))
 
-private def supplyPoolHost (registry : LinkedLedger.Registry protocol) (ctx : GuestLedger.Context)
-    (fuel depth : Nat) : VM.Host GuestLedger.State := fun imported args memory state =>
-  if GuestCall.supports imported then invokePool registry ctx fuel depth imported args memory state
-  else GuestLedger.invoke ctx imported args memory state
+private def supplyPoolHost (wasm : Module) (registry : LinkedLedger.Registry protocol)
+    (ctx : GuestLedger.Context) (fuel depth : Nat) : VM.Host GuestLedger.State :=
+  LinkedLedger.contractFrameHost protocol wasm ctx (LinkedLedger.runChild registry ctx fuel (depth + 1))
 
 private theorem call_reply (registry : LinkedLedger.Registry protocol)
     (ctx : GuestLedger.Context) (fuel depth : Nat) (parent next : GuestLedger.State)
@@ -257,6 +256,8 @@ theorem loaded_controller_pool_dispatch
     {bytes poolBytes : ByteArray} (controller : Contract.Loaded bytes protocol)
     (poolCode : Contract.Loaded poolBytes protocol)
     (checked : controllerSupplyDispatchChecked controller.core = true)
+    (memoryExported : controller.core.exports.any (fun entry => entry.name == "memory" &&
+      entry.kind == .memory && entry.index == 0) = true)
     (ctx : GuestLedger.Context) (fuel depth : Nat) (limits : VM.LimitsConfig)
     (state : VM.State GuestLedger.State) (next : GuestLedger.State) (pool : Auth.ContractId)
     (entries : List SupplyEntry) (address vectorWire wire : Word) (mutations : List RuntimeVal)
@@ -266,7 +267,7 @@ theorem loaded_controller_pool_dispatch
     (returned : LinkedLedger.runChild [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel (depth + 1)
       (poolSupplyRequest pool entries) state.host = (.ok (.vector mutations), next))
     (encoded : GuestInt256.encode state.host.objects (.vector mutations) = .ok (wire, objects)) :
-    let guestHost := supplyPoolHost [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
+    let guestHost := supplyPoolHost controller.core [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
     let locals := #[.i64 address, .i64 supplySymbol, .i64 vectorWire]
     ∃ rest, bodyAt controller.core 263 = some (forward ++ .call 10 :: rest) ∧
       VM.Advances (VM.step controller.core guestHost limits)
@@ -281,7 +282,7 @@ theorem loaded_controller_pool_dispatch
   obtain ⟨isImport, imported, accepted⟩ := of_decide_eq_true importChecked
   have signature : VM.functionType controller.core 10 = .ok callType := by
     cases h : VM.functionType controller.core 10 <;> simp_all [Except.toOption]
-  let guestHost := supplyPoolHost [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
+  let guestHost := supplyPoolHost controller.core [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
   let locals : Array SorobanLean.Wasm.Value := #[.i64 address, .i64 supplySymbol, .i64 vectorWire]
   let atImport := frame state locals (.call 10 :: rest) [.i64 vectorWire, .i64 supplySymbol, .i64 address]
   have step := VM.call_import_step controller.core guestHost limits atImport rest 10 callType callImport
@@ -289,8 +290,12 @@ theorem loaded_controller_pool_dispatch
   have reply := call_reply _ ctx fuel depth state.host next pool entries address vectorWire wire
     state.inst.memory mutations objects decoded returned encoded
   have adapted : guestHost callImport #[.i64 address, .i64 supplySymbol, .i64 vectorWire]
-      state.inst.memory state.host = ⟨.ok (some (.i64 wire)), state.inst.memory, {next with objects}⟩ :=
-    reply
+      state.inst.memory state.host = ⟨.ok (some (.i64 wire)), state.inst.memory, {next with objects}⟩ := by
+    have routed := LinkedLedger.contractFrameHost_call protocol controller.core ctx
+      (LinkedLedger.runChild [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel (depth + 1))
+      callImport #[.i64 address, .i64 supplySymbol, .i64 vectorWire] state.inst.memory state.host
+      memoryExported (by decide)
+    exact routed.trans reply
   refine ⟨rest, body, .next rfl (.next rfl (.next rfl (.next ?_ .refl)))⟩
   simpa [frame, atImport, locals, callType, SorobanLean.Wasm.Value.type, adapted] using step
 
@@ -397,12 +402,6 @@ private theorem store_supply_argument (memory : MemoryState) (base : BitVec 32) 
   rw [Nat.mod_eq_of_lt (by simpa using entriesWire.isLt)]
   simp
 
-private theorem trace_append {step : VM.State σ → VM.Step σ}
-    (first : VM.Advances step a b) (second : VM.Advances step b c) : VM.Advances step a c := by
-  induction first with
-  | refl => exact second
-  | next one _ ih => exact .next one (ih second)
-
 private theorem supplies_argument_store (wasm : Module) (guestHost : VM.Host σ)
     (limits : VM.LimitsConfig) (state : VM.State σ) (locals : Array SorobanLean.Wasm.Value)
     (rest : List Instr) (memory : MemoryState) (written : Memory.LinearMemory)
@@ -500,6 +499,8 @@ theorem loaded_supply_calls_linked_pool
     {bytes poolBytes : ByteArray} (controller : Contract.Loaded bytes protocol)
     (poolCode : Contract.Loaded poolBytes protocol)
     (checked : controllerSupplyDispatchChecked controller.core = true)
+    (memoryExported : controller.core.exports.any (fun entry => entry.name == "memory" &&
+      entry.kind == .memory && entry.index == 0) = true)
     (framesChecked : controllerSupplyFramesChecked controller.core = true)
     (vectorChecked : BalanceRequest.controllerBalanceRequestsChecked controller.core = true)
     (vectorImportChecked : BalanceRequest.controllerBalanceVectorImportChecked controller.core = true)
@@ -523,7 +524,7 @@ theorem loaded_supply_calls_linked_pool
         (.ok (.vector mutations), next))
     (encoded : GuestInt256.encode (supplyArguments state.host.objects entries entriesWire)
       (.vector mutations) = .ok (wire, objects)) :
-    let guestHost := supplyPoolHost [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
+    let guestHost := supplyPoolHost controller.core [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
     ∃ code nested tail rest written,
       bodyAt controller.core 275 = some code ∧ nested ∈ nestedBodies 16 code ∧
       tail ∈ suffixes nested ∧ tail = supplySite ++ rest ∧
@@ -537,7 +538,7 @@ theorem loaded_supply_calls_linked_pool
   dsimp only
   let wasm := controller.core
   let registry := [LinkedLedger.Artifact.ofLoaded poolCode]
-  let guestHost := supplyPoolHost registry ctx fuel depth
+  let guestHost := supplyPoolHost wasm registry ctx fuel depth
   let step := VM.step wasm guestHost limits
   let address := GuestObjects.reference poolIndex 77
   let count : BitVec 32 := 1
@@ -564,7 +565,15 @@ theorem loaded_supply_calls_linked_pool
   have reply : guestHost BalanceRequest.vectorImport
       #[.i64 (Value.fromU32 start), .i64 (Value.fromU32 count)] storedState.inst.memory storedState.host =
         ⟨.ok (some (.i64 argWire)), storedState.inst.memory, argState⟩ := by
-    exact vectorReply
+    let argv : Array SorobanLean.Wasm.Value := #[.i64 (Value.fromU32 start), .i64 (Value.fromU32 count)]
+    have notSigned : storedState.host.signedAuthorization.bind (fun _ =>
+        GuestAuth.decodeRequest storedState.host.objects BalanceRequest.vectorImport argv) = none := by
+      cases storedState.host.signedAuthorization <;> rfl
+    have routed := LinkedLedger.contractFrameHost_ledger protocol wasm ctx
+      (LinkedLedger.runChild registry ctx fuel (depth + 1)) BalanceRequest.vectorImport argv
+      storedState.inst.memory storedState.host memoryExported (by decide) (by decide)
+      (.inl (by decide)) (by decide) notSigned
+    exact routed.trans vectorReply
   obtain ⟨vectorFn, vectorDefined, vectorType, vectorFunction, vectorNoLocals⟩ :=
     checked_helper (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp
       (Bool.and_eq_true_iff.mp framesChecked).1).1).1
@@ -614,7 +623,7 @@ theorem loaded_supply_calls_linked_pool
     simpa [step, atPool, frame, poolState, poolCaller, poolLocals, poolNoLocals,
       callType, SorobanLean.Wasm.Value.type, enough] using trace
   obtain ⟨poolRest, poolShape, called⟩ :=
-    loaded_controller_pool_dispatch controller poolCode checked ctx fuel depth limits poolState
+    loaded_controller_pool_dispatch controller poolCode checked memoryExported ctx fuel depth limits poolState
       next pool entries address argWire wire mutations objects decoded returned encoded
   have poolBody : bodyAt wasm 263 = some poolFn.body := by
     simp [wasm, bodyAt, Nat.not_lt.mpr poolDefined, poolFunction]
@@ -642,10 +651,10 @@ theorem loaded_supply_calls_linked_pool
       SorobanLean.Wasm.Value.type] using finished
   refine ⟨code, nested, tail, rest, written, found, nestedMember, tailMember, shape, stored, ?_⟩
   have poolTrace : VM.Advances step atPool resumed :=
-    .next enterPool (trace_append ranPool (trace_append ranGuard (.next leavePool .refl)))
+    .next enterPool (ranPool.trans (ranGuard.trans (.next leavePool .refl)))
   have vectorTrace : VM.Advances step atVector resumed :=
-    .next enterVector (trace_append ranVector (.next leaveVector poolTrace))
-  exact trace_append storeTrace (trace_append placed vectorTrace)
+    .next enterVector (ranVector.trans (.next leaveVector poolTrace))
+  exact storeTrace.trans (placed.trans vectorTrace)
 
 end LendingSupply.PoolSupplyDispatch
 
@@ -664,6 +673,9 @@ def main (args : List String) : IO Unit := do
   let .ok pool := Contract.load poolBytes 28 | throw (IO.userError "invalid Pool Wasm")
   unless LendingSupply.PoolSupplyDispatch.controllerSupplyDispatchChecked controller.core do
     throw (IO.userError "Controller supply call site differs from the checked release shape")
+  unless controller.core.exports.any (fun entry => entry.name == "memory" &&
+      entry.kind == .memory && entry.index == 0) do
+    throw (IO.userError "Controller memory is hidden from the checked vector and call imports")
   unless LendingSupply.PoolSupplyDispatch.controllerSupplyFramesChecked controller.core &&
       LendingSupply.BalanceRequest.controllerBalanceRequestsChecked controller.core &&
       LendingSupply.BalanceRequest.controllerBalanceVectorImportChecked controller.core do

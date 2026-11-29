@@ -6,6 +6,20 @@ The proofs use the published
 [Soroban Lean](https://github.com/mihaieremia/soroban-lean) package for the
 linked Wasm, Host, storage, and authorization semantics.
 
+## Run the release checks
+
+From the lending root, run the native and Lean replays for all four
+operations against the same `v2.1.0` artifacts.
+
+```sh
+verification/soroban/run.sh --published /path/to/release-wasm v2.1.0
+```
+
+Use the [artifact setup](supply/README.md#run-against-v210) to prepare the
+release Wasm and mock oracle. This command checks hashes, builds the pinned
+Soroban Lean package, runs native fixtures, checks symbolic proof segments,
+and compares the Lean replays with the resulting ledgers and events.
+
 ## What counts as an end-to-end proof
 
 An end-to-end theorem starts at the exported function of a hash-pinned Wasm
@@ -46,13 +60,17 @@ Pool function exports with the embedded Soroban specs and the tagged Rust
 signatures in both `v2.0.0` and `v2.1.0`. It records which supply properties have
 proof or replay evidence and the boundary of each claim.
 
-The [supply proof and replay](supply/README.md) check parts of the released
-Controller, Pool, Position NFT, and token call path, with fixture executions
-through the native and Lean runtimes. The
+The release replays cover [supply](supply/README.md), [withdraw](withdraw/README.md),
+[borrow](borrow/README.md), and [repay](repay/README.md). The symbolic checks
+include the Controller's linked Pool supply call through the actual frame
+dispatcher, the borrow caller authorization helper, and the liquidation
+curve bonus guard. The bonus guard checks that the decoded factor is between
+1 and 10,000 basis points. The
 [Aeneas proofs](../aeneas/README.md) cover specified arithmetic and accounting
 functions. The [host arithmetic bridge](../aeneas/integration/README.md)
 relates the extracted Pool's checked addition, subtraction, multiplication,
 division, and Euclidean remainder to Soroban Lean.
 
-The proof of the entire exported supply path and the production Host
-correspondence are open.
+The complete export theorems and production Host correspondence are open.
+The release gate will require the complete linked success and rejection
+theorems in addition to replay results.

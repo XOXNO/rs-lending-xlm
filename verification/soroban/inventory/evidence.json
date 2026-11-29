@@ -133,12 +133,12 @@
     "property": "composition",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The Controller prepares the Pool supply operands, the live Wasm hash resolves to the pinned Pool, and the linked wrapper propagates the successful child result and state.",
-    "boundary": "The operand and dispatch segments assume a typed supply vector, successful child execution, and successful encoding of its mutation vector.",
+    "claim": "The checked Controller stores the encoded entries, builds the argument vector, follows the linked Pool import, checks the mutation result, and resumes the calling frame.",
+    "boundary": "The trace starts with encoded entries. Pool artifact resolution is checked separately. Successful child execution and encoding of its mutation vector are stated premises.",
     "references": [
       {
         "path": "verification/soroban/supply/PoolSupplyDispatch.lean",
-        "symbols": ["loaded_supply_operand_prefix", "supply_vector_decodes_request", "resolve_pool_artifact", "loaded_controller_pool_dispatch"]
+        "symbols": ["loaded_supply_operand_prefix", "supply_vector_decodes_request", "resolve_pool_artifact", "loaded_controller_pool_dispatch", "loaded_supply_calls_linked_pool"]
       }
     ]
   },
@@ -199,6 +199,81 @@
       {
         "path": "tests/test-harness/tests/supply_linked_wasm.rs",
         "symbols": ["supply_compiled_contracts_with_atomic_rejections", "supply_new_indebted_leg_checks_compiled_price_aggregator"]
+      }
+    ]
+  },
+  {
+    "id": "liquidation-curve-bonus-guard",
+    "exports": ["controller.set_spoke_liquidation_curve"],
+    "property": "parameter_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Controller bytecode sets the rejection branch condition exactly when the bonus factor is outside the closed interval from 1 to 10,000 basis points.",
+    "boundary": "Four numeric steps from the unpacked bonus factor to the branch. The earlier parameter checks, error tail and storage effects require separate proof.",
+    "references": [
+      {
+        "path": "verification/soroban/config/CurveBonus.lean",
+        "symbols": ["curve_bonus_guard_condition", "loaded_curve_bonus_guard"]
+      }
+    ]
+  },
+  {
+    "id": "borrow-caller-authorization",
+    "exports": ["controller.borrow"],
+    "property": "authorization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Controller helper invokes caller authorization and rejects a mismatched source account under the stated frame and authorization premises.",
+    "boundary": "The released helper and its modeled source-account authorization state. The earlier execution from the Controller export and the Pool owner's authorization are separate.",
+    "references": [
+      {
+        "path": "verification/soroban/borrow/BorrowAuthorization.lean",
+        "symbols": ["controllerBorrowCallerAuthorization", "controllerBorrowRejectsWrongSource"]
+      }
+    ]
+  },
+  {
+    "id": "borrow-linked-fixtures",
+    "exports": ["controller.borrow", "pool.borrow"],
+    "property": "accounting_and_rejection",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "Native and modeled replays compare an exactly-at-cap borrow and rejections for a missing spoke listing, a cap excess, inadequate collateral, a wrong source account, and an authenticated non-owner.",
+    "boundary": "Concrete Protocol 28 ledgers and source-account trees with test storage and unlimited native metering.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/borrow_linked_wasm.rs",
+        "symbols": ["borrow_compiled_contracts_enforce_spoke_and_solvency"]
+      }
+    ]
+  },
+  {
+    "id": "withdraw-linked-fixtures",
+    "exports": ["controller.withdraw", "pool.withdraw"],
+    "property": "accounting_and_rejection",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "Native and modeled replays compare a full close and a late price rejection. The native fixture witnesses the outgoing transfer before rollback.",
+    "boundary": "Concrete Protocol 28 ledgers and source-account trees with test storage and unlimited native metering.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/withdraw_linked_wasm.rs",
+        "symbols": ["withdraw_compiled_full_close_pays_owner", "withdraw_compiled_late_price_rejection_restores_ledger"]
+      }
+    ]
+  },
+  {
+    "id": "repay-linked-fixtures",
+    "exports": ["controller.repay", "pool.repay"],
+    "property": "accounting_and_rejection",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "Native and modeled replays compare partial third-party repayment, excess refund, and rollback after a late authorization rejection.",
+    "boundary": "Concrete Protocol 28 ledgers and source-account trees with test storage and unlimited native metering.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/repay_linked_wasm.rs",
+        "symbols": ["repay_compiled_contracts_refund_third_party_and_rollback_late_denial"]
       }
     ]
   }
