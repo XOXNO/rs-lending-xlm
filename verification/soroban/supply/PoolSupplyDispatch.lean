@@ -233,17 +233,14 @@ private theorem call_reply (registry : LinkedLedger.Registry protocol)
     (encoded : GuestInt256.encode parent.objects (.vector mutations) = .ok (wire, objects)) :
     invokePool registry ctx fuel depth callImport #[.i64 address, .i64 supplySymbol, .i64 vectorWire]
       memory parent = ⟨.ok (some (.i64 wire)), memory, {next with objects}⟩ := by
-  unfold invokePool GuestCall.invokeKeepingState
-  change (match GuestCall.decodeRequest parent.objects [.i64 address, .i64 supplySymbol, .i64 vectorWire] with
-    | .error trap => (⟨.error trap, memory, parent⟩ : VM.HostReply GuestLedger.State)
-    | .ok _ => _) = _
-  rw [decoded]
-  dsimp only
   have publicName : (poolSupplyRequest pool entries).functionName.startsWith "__" = false := by
     change "supply".startsWith "__" = false
     rw [String.startsWith_string_eq_false_iff]
     decide
-  rw [publicName, returned]
+  unfold invokePool callImport
+  rw [GuestCall.call_public_request (index := 6) (·.objects) (fun child table => {child with objects := table})
+    (LinkedLedger.runChild registry ctx fuel (depth + 1)) #[.i64 address, .i64 supplySymbol, .i64 vectorWire]
+    memory parent (poolSupplyRequest pool entries) decoded publicName, returned]
   change (match GuestInt256.encode parent.objects (.vector mutations) with
     | .error trap => (⟨.error trap, memory, parent⟩ : VM.HostReply GuestLedger.State)
     | .ok (result, table) => ⟨.ok (some (.i64 result)), memory, {next with objects := table}⟩) = _
@@ -422,49 +419,12 @@ private theorem supplies_argument_store (wasm : Module) (guestHost : VM.Host σ)
       .next (frame state locals (.memory op :: rest) [.i64 wire, .i32 base]) := by
     simpa [frame, step, entryLocal] using
       VM.local_get_step wasm guestHost limits (frame state locals [] [.i32 base]) (.memory op :: rest) 3
-  have evaluated : Operands.evalMemory op state.inst.memory [.i64 wire, .i32 base] =
-      .ok (some {memory with bytes := written}, []) := by
-    rw [visible]
-    change (do
-      let contents ← (Memory.store memory.bytes base 160 8 wire).mapError Trap.memory
-      pure (some {memory with bytes := contents}, [])) = _
-    rw [stored]
-    rfl
   have wrote : step (frame state locals (.memory op :: rest) [.i64 wire, .i32 base]) =
       .next (frame {state with inst := {state.inst with memory := some {memory with bytes := written}}}
         locals rest) := by
-    let before := frame state locals (.memory op :: rest) [.i64 wire, .i32 base]
-    let execution : Except Trap (VM.Step σ) := do
-      let (memory, stack) ← Operands.evalMemory op state.inst.memory [.i64 wire, .i32 base]
-      return .next (frame {state with inst := {state.inst with memory}} locals rest stack)
-    change (match execution with
-      | .error trap => VM.Step.done (.error trap) before
-      | .ok result => result) = _
-    unfold execution
-    rw [evaluated]
-    rfl
+    simpa only [step, frame, op] using ReceiptSubtraction.step_store_i64 wasm guestHost limits
+      (frame state locals []) memory base 160 wire written rest visible stored
   exact .next loadBase (.next loadEntry (.next wrote .refl))
-
-private theorem encoded_vector_tag (table updated : GuestObjects.Table) (values : List RuntimeVal)
-    (wire : Word) (encoded : GuestInt256.encode table (.vector values) = .ok (wire, updated)) :
-    wire &&& 255 = 75 := by
-  change (GuestInt256.validateDecodedValue (.vector values) >>= fun _ =>
-    GuestObjects.alloc table (.vector (values.map fun value => ⟨value, none⟩))) = _ at encoded
-  cases valid : GuestInt256.validateDecodedValue (.vector values) with
-  | error err => simp [valid, Bind.bind, Except.bind] at encoded
-  | ok result =>
-    simp only [valid, Bind.bind, Except.bind, GuestObjects.alloc] at encoded
-    split at encoded
-    · have sameWire : GuestObjects.reference table.size 75 = wire :=
-        congrArg Prod.fst (Except.ok.inj encoded)
-      subst wire
-      apply BitVec.eq_of_toNat_eq
-      rw [BitVec.toNat_and]
-      have tag := congrArg BitVec.toNat (GuestObjects.rawTag_reference table.size 75)
-      change (GuestObjects.reference table.size 75).toNat &&& (2^8 - 1) = 75
-      rw [Nat.and_two_pow_sub_one_eq_mod]
-      exact tag
-    · contradiction
 
 private theorem checks_returned_pool_vector (wasm : Module) (guestHost : VM.Host σ)
     (limits : VM.LimitsConfig) (state : VM.State σ) (address vectorWire wire : Word)
@@ -641,7 +601,7 @@ theorem loaded_supply_calls_linked_pool
   let checkedPool := frame resultState #[.i64 wire, .i64 supplySymbol, .i64 argWire] [] [.i64 wire]
   have checkedWire :=
     checks_returned_pool_vector wasm guestHost limits resultState address argWire wire
-      (encoded_vector_tag _ _ _ _ encoded)
+      (GuestInt256.encoded_vector_tag _ _ _ _ encoded)
   have ranGuard : VM.Advances step final checkedPool := by
     simpa only [final, poolRestEq] using checkedWire
   let resumed := frame {storedState with «host» := {next with objects}} state.frame.locals rest [.i64 wire]

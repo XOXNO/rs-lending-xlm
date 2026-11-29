@@ -62,14 +62,12 @@ already encode the receiver, false flag, and entries. The Pool's ledger
 effects, the serialization of individual entries, and reachability from the
 Controller export remain separate obligations.
 
-From the pinned Soroban Lean checkout, check the Wasm shapes and audit the
-theorems with:
-
-```sh
-lake env lean -DwarningAsError=true --run \
-  /path/to/rs-lending-xlm/verification/soroban/withdraw/PoolRequest.lean \
-  /path/to/release/controller.wasm /path/to/release/pool.wasm
-```
+`PoolDispatch.lean` follows the prepared request through the actual linked
+Pool call. A child trap retains the child rollback state. Given a successful
+child result and encoding, the compiled tag check passes and the Controller
+resumes with the mutation vector and child effects. The
+[release checker](../README.md#run-the-release-checks) checks both proof modules
+against the same pinned artifacts.
 
 ## Proof boundary
 

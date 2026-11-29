@@ -57,8 +57,13 @@ done
 proof_workspace="$scratch/lean"
 mkdir "$proof_workspace"
 cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding.lean,ReceiptEncodingCheck.lean} \
-    "$here"/{BalanceRequest.lean,TransferRequest.lean,SacSupply.lean,SupplyReceiptProof.lean,PoolSupplyDispatch.lean} \
+    "$here"/{BalanceRequest.lean,TransferRequest.lean,SacSupply.lean,SupplyReceiptProof.lean,SupplyReceiptComposition.lean,PoolSupplyDispatch.lean} \
     "$here"/{OwnerStorage.lean,OwnerOfEntry.lean,OwnerProofAudit.lean} "$proof_workspace/"
+targets=(SorobanLean LendingSupply)
+if [[ $scope == all ]]; then
+    cp "$verification/withdraw"/{PoolRequest.lean,PoolDispatch.lean,PoolCheck.lean} "$proof_workspace/"
+    targets+=(LendingWithdraw)
+fi
 cd "$proof_workspace"
 lakeproof=(elan run "$(cat lean-toolchain)" lake -K "sorobanLeanGit=$foundation_git")
 "${lakeproof[@]}" --keep-toolchain update soroban_lean
@@ -85,7 +90,7 @@ if [[ "$(git -C "$foundation" rev-parse HEAD)" != "$revision" ||
 fi
 cmp lean-toolchain "$foundation/lean-toolchain"
 printf 'Pinned SorobanLean commit %s\n' "$revision"
-"${lakeproof[@]}" build SorobanLean LendingSupply
+"${lakeproof[@]}" build "${targets[@]}"
 
 cd "$lending"
 LENDING_PROOF_WASM_DIR="$artifacts" POOL_WASM_PATH="$artifacts/pool.wasm" \
@@ -145,7 +150,7 @@ if [[ $scope == all ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$verification/borrow/PoolBorrowOwner.lean" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
-        "$verification/withdraw/PoolRequest.lean" "$artifacts/controller.wasm" "$artifacts/pool.wasm"
+        PoolCheck.lean "$artifacts/controller.wasm" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$verification/repay/PoolRepayRefund.lean" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \

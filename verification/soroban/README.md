@@ -41,14 +41,15 @@ Host under the specified protocol.
    Record relevant specifications, required callees, and proof obligations
    for each export. Track release Wasm, Rust extraction, linked replays, and
    production correspondence separately.
-2. Complete the released supply invocation first. Compose Controller
-   authorization and NFT ownership with token request construction, debit
-   and credit, Pool dispatch, share rounding, and the committed effects.
-   Check missing authorization and the rollback after a late error.
-3. Reuse those call, storage, and accounting proofs for withdraw, borrow,
-   repay, net settlement, liquidation, and the rest of the exported methods.
-   Prove initialization and preservation of the invariants each method
-   assumes.
+2. Develop supply, withdraw, borrow, and repay in parallel. Reuse the linked
+   frame dispatcher, authorization, storage, and call-effect lemmas. For
+   each operation, connect the export to the linked child execution,
+   accounting, and committed effects. Check exact errors and rollback after
+   an earlier transfer or state change.
+3. Prove that configuration setters enforce the rate and risk assumptions,
+   and that initialization and the covered operations establish and
+   preserve the ledger invariants. Extend those proofs through net
+   settlement, liquidation, and the remaining exports.
 4. Bind the proofs to enforcing Host execution. Address authorization tree
    admission, ledger footprints and TTL, budget exhaustion, and publication
    at the outer transaction boundary.

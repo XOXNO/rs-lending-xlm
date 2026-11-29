@@ -133,12 +133,16 @@
     "property": "composition",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The checked Controller encoder converts the receipt limbs to the exact signed value in either representation, writes the result, and resumes the caller.",
-    "boundary": "The checked helper call given the receipt limbs and a writable result slot. The enclosing Pool entry map and vector still need to be constructed.",
+    "claim": "The checked Controller trace loads the saved receipt limbs, encodes the exact signed value in either representation, writes the result, and resumes the serializer.",
+    "boundary": "The serializer frame with the saved receipt preserved and writable scratch space. The enclosing Pool entry map and vector still need to be constructed.",
     "references": [
       {
         "path": "verification/soroban/supply/ReceiptEncoding.lean",
         "symbols": ["loaded_receipt_value", "loaded_receipt_call"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyReceiptComposition.lean",
+        "symbols": ["loaded_controller_encodes_saved_pool_receipt"]
       }
     ]
   },
@@ -253,12 +257,12 @@
     "property": "authorization",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The checked Pool helper selects the present-owner branch and invokes authorization through the linked host. A direct owner invoker succeeds and a different invoker without the required grant traps.",
-    "boundary": "The checked helper starts with the getter's scratch record. The instance storage read and return to the Pool export require separate proof.",
+    "claim": "The checked Pool getter reads the owner from instance storage and returns its scratch record. The owner gate admits a direct owner invoker and traps for a different invoker without the required grant.",
+    "boundary": "The getter starts with an encoded owner key and an existing owner slot. Key construction and the whole Pool export remain open.",
     "references": [
       {
         "path": "verification/soroban/borrow/PoolBorrowOwner.lean",
-        "symbols": ["poolOwnerSelectsPresentBranch", "poolOwnerAllowsDirectInvoker", "poolOwnerRejectsUngrantedInvoker"]
+        "symbols": ["poolOwnerReadWritesRecord", "poolOwnerSelectsPresentBranch", "poolOwnerAllowsDirectInvoker", "poolOwnerRejectsUngrantedInvoker"]
       }
     ]
   },
@@ -268,12 +272,16 @@
     "property": "composition",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The checked Controller helper builds the linked Pool withdraw request with the recipient, normal withdrawal flag, and supplied entries.",
-    "boundary": "The request builder starts after the arguments were stored in scratch memory. Controller reachability, Pool dispatch and accounting require separate proof.",
+    "claim": "The checked Controller helper builds the normal Pool withdraw request. The dispatch wrapper propagates child traps or checks and returns the successful mutation vector.",
+    "boundary": "Prepared scratch words and a decoded request at dispatch. Export reachability and the successful Pool accounting outcome remain open.",
     "references": [
       {
         "path": "verification/soroban/withdraw/PoolRequest.lean",
         "symbols": ["loaded_withdraw_vector_operands", "loaded_withdraw_builds_pool_request"]
+      },
+      {
+        "path": "verification/soroban/withdraw/PoolDispatch.lean",
+        "symbols": ["loaded_withdraw_pool_call", "loaded_withdraw_pool_child_rejects", "loaded_withdraw_pool_vector_returns"]
       }
     ]
   },
@@ -283,12 +291,12 @@
     "property": "token_execution",
     "scope": "linked_model_segment",
     "release_scope": ["v2.1.0"],
-    "claim": "The released helper skips zero refunds. For typed encoded operands, the wrapper dispatches the refund to the linked token contract and follows success or failure.",
-    "boundary": "The refund helpers. Calculation of the amount, operand construction, and the final Void assertion require separate proof.",
+    "claim": "The released helper skips zero refunds. The wrapper dispatches the typed refund, checks the Void tag, and resumes the caller or propagates the trap.",
+    "boundary": "The refund helper begins with encoded operands. Calculation of the amount, operand construction, and outer rollback require separate proof.",
     "references": [
       {
         "path": "verification/soroban/repay/PoolRepayRefund.lean",
-        "symbols": ["poolRepayZeroRefundSkipsToken", "poolRepayRefundDispatch"]
+        "symbols": ["poolRepayZeroRefundSkipsToken", "poolRepayRefundDispatch", "poolRepayRefundReturnsToCaller"]
       }
     ]
   },

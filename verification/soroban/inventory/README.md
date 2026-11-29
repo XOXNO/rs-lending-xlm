@@ -36,7 +36,7 @@ against `inventory.json` before replacing it.
 
 ## Read the evidence
 
-`evidence.json` registers selected supply-path evidence. Each entry names the
+`evidence.json` registers selected lending proof and replay evidence. Each entry names the
 property, relevant exports, exact declarations, and proof or replay boundary.
 The checker confirms that registered exports and declarations exist. It also
 checks the hashes of files that contain referenced declarations.

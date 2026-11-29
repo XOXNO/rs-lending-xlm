@@ -258,8 +258,7 @@ end LendingWithdraw
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_builds_pool_request
 
 open SorobanLean.Wasm in
-def main (args : List String) : IO Unit := do
-  let [controllerPath, poolPath] := args | throw (IO.userError "expected Controller and Pool Wasm paths")
+def LendingWithdraw.checkPoolRequestFiles (controllerPath poolPath : System.FilePath) : IO Unit := do
   let controllerBytes ← IO.FS.readBinFile controllerPath
   let poolBytes ← IO.FS.readBinFile poolPath
   unless SorobanLean.Host.LinkedLedger.codeHash controllerBytes =
