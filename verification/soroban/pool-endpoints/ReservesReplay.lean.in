@@ -1,0 +1,35 @@
+private def reservesContext : GuestLedger.Context :=
+  let ctx := context sourceOwner
+  { ctx with storage := { ctx.storage with currentContract := poolId } }
+
+private def reservesRequest (hub : BitVec 32) : GuestLedger.Request :=
+  { functionName := "get_reserves"
+    args := [.map [(.symbol "asset".toUTF8, .contractAddress usdcId),
+      (.symbol "hub_id".toUTF8, .u32 hub)]]
+    grants := [] }
+
+private def replayReserves (linked : LinkedLedger.Registry fixtureProtocol)
+    (label : String) (before after : SupplyLedgerProjection) (ledger : GuestLedger.LedgerState)
+    (cash : RuntimeVal) : IO GuestLedger.LedgerState := do
+  let (invocation, final) ← match
+      runObservedWrites linked reservesContext before after ledger (reservesRequest 1) with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"{label} failed: {repr trap}")
+  check s!"{label}: wrong cash result" (invocation.value = cash)
+  checkLedger label before after final
+  checkEvents label nativeRenewedEvents invocation
+  pure final
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let some cash := poolField initial "cash"
+    | throw (IO.userError "reserves fixture has no stored cash")
+  check "native reserve read emitted events" (nativeRenewedEvents = #[])
+  check "native missing market emitted events" (nativeMissingEvents = #[])
+  let renewed ← replayReserves linked "aged market" nativeInitial nativeRenewed initial cash
+  let warm ← replayReserves linked "warm market" nativeRenewed nativeRenewed renewed cash
+  let run := runObservedWrites linked reservesContext nativeRenewed nativeMissing
+  let (rejected, rolledBack) := Transaction.step run warm (reservesRequest 0xffffffff)
+  let .error trap := rejected | throw (IO.userError "missing market unexpectedly succeeded")
+  check "wrong error for missing market" (trap = .hostError 0 30)
+  checkLedger "missing market" nativeRenewed nativeMissing rolledBack
+  IO.println "Lean Pool reserves replay passed: cash, TTL renewal, fresh TTLs, and atomic missing-market rejection."

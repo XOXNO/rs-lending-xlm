@@ -5,5 +5,54 @@
   "foundation_commit": "681b149eb63acc88f7688628dc5cf112d15c0900",
   "protocol": 28,
   "reviewed_branch_sha256": {},
-  "whole_endpoint_evidence": []
+  "whole_endpoint_evidence": [
+    {
+      "contract": "price_aggregator",
+      "export": "__constructor",
+      "branch": "direct_constructor_call",
+      "branch_sha256": "6a9ef25d73780a8848f0d1f192d2a9f2e9dfed19d83beb13c09f5f7daa4c3b43",
+      "specification": {
+        "path": "verification/soroban/price-aggregator/PriceConstructorSpec.lean",
+        "sha256": "b6a46b12c04020b991e70854ab1f170e782de36a95a47ba962177f71739f41b3",
+        "declaration": "LendingPriceAggregator.PriceConstructorSpec.direct_constructor_call"
+      },
+      "proof": {
+        "path": "verification/soroban/price-aggregator/PriceConstructorProof.lean",
+        "sha256": "f4e5c86e25a1459860f837b95cf4beb3163d2ce3f98a6a0f7f94a755c414f47a",
+        "declaration": "LendingPriceAggregator.PriceConstructorProof.direct_constructor_call"
+      },
+      "native_replay": {
+        "path": "verification/soroban/price-aggregator/replay-native.sh",
+        "sha256": "67d1796108fcece83e28259d0be8802388adc69b2acc94192903ba3315c8661b",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/price_aggregator_linked_wasm.rs",
+            "sha256": "8a7459c06a524cca4cd5f9fae80e33a2496024b1f43e7f3b77763ee8d60554c6"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "tests/test-harness/src/test_env.rs",
+          "sha256": "04e4f5ffbe36ec29d4027a6d79a9b0f6d80d9abf523ac18dfbbb226d66c4e87f"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm/enforcing.rs",
+          "sha256": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad"
+        }
+      ]
+    }
+  ]
 }

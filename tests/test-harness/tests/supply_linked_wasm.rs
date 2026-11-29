@@ -498,3 +498,45 @@ fn supply_new_indebted_leg_checks_compiled_price_aggregator() {
         10_000
     );
 }
+
+/// The pause guard is reached before caller authorization and payment validation.
+#[test]
+#[ignore = "requires the deploy Wasm fixtures and the supply replay runner"]
+fn supply_compiled_pause_precedes_authorization_and_payment_validation() {
+    let fixture = LendingTest::new().standard_two_asset().build();
+    let setup = &fixture.env;
+    let pool = fixture.ctrl_client().get_pool_address();
+    fixture.pause();
+    for (contract, filename) in [
+        (&fixture.controller, "controller.wasm"),
+        (&pool, "pool.wasm"),
+        (&fixture.position_nft, "position_nft.wasm"),
+        (&fixture.price_aggregator, "price_aggregator.wasm"),
+    ] {
+        replace_executable(setup, contract, filename);
+    }
+
+    let env = env_from_ledger_snapshot(setup.to_ledger_snapshot());
+    let controller = xdr::ScAddress::from(&fixture.controller)
+        .try_into_val(&env)
+        .unwrap();
+    let requester = account(72);
+    let caller = address(&env, &account(73));
+    let payments = Vec::<(HubAssetKey, i128)>::new(&env);
+    let root: xdr::SorobanAuthorizedInvocation = (&MockAuthInvoke {
+        contract: &controller,
+        fn_name: "supply",
+        args: (caller, 0u64, HARNESS_SPOKE, payments).into_val(&env),
+        sub_invokes: &[],
+    })
+        .into();
+
+    let before = ledger(&env);
+    let cursor = event_cursor(&env);
+    capture_outcome(&env, "supply-paused-initial", cursor);
+    let outcome = invoke_source_account(&env, &requester, root);
+    assert_contract_error(outcome, errors::CONTRACT_PAUSED);
+    assert_eq!(ledger(&env), before);
+    assert!(committed_events(&env, cursor).0.is_empty());
+    capture_outcome(&env, "supply-paused-rejected", cursor);
+}

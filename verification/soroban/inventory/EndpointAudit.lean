@@ -4,6 +4,14 @@ open Lean Elab Command
 
 namespace LendingVerification
 
+open SorobanLean.Host
+
+/-- A property of any validated linked registry containing the exact ordered
+release artifacts. The runner also constructs such a registry from the pins. -/
+def ForExactRegistry (bytes : List ByteArray) (protocol : UInt32)
+    (property : LinkedLedger.Registry protocol → Prop) : Prop :=
+  ∀ registry, registry.map LinkedLedger.Artifact.bytes = bytes → property registry
+
 private def matchesArtifactConstants (artifacts : Expr) : List Name → Bool
   | [] => artifacts.isAppOfArity ``List.nil 1
   | name :: rest =>
@@ -33,7 +41,8 @@ elab "#audit_lending_endpoint " proof:ident " from " proofModule:ident
     throwErrorAt specification "expected a closed proposition"
   let [artifacts, protocol, _] := specInfo.value.getAppArgs.toList
     | throwErrorAt specification "expected a linked artifact statement"
-  unless specInfo.value.getAppFn.isConstOf ``SorobanLean.Host.LinkedArtifact.Satisfies do
+  let predicate := specInfo.value.getAppFn
+  unless predicate.isConstOf ``LinkedArtifact.Satisfies || predicate.isConstOf ``ForExactRegistry do
     throwErrorAt specification "expected a linked artifact statement"
   let expectedArtifacts := [controller.getId, pool.getId, positionNft.getId, priceAggregator.getId]
   unless matchesArtifactConstants artifacts expectedArtifacts do

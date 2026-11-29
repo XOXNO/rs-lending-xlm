@@ -12,7 +12,7 @@ lean_lib LendingSupply where
     `ReceiptEncoding, `SupplyReceiptComposition, `SupplyActionMap, `SupplyActionReturn,
     `SupplyEntryVector, `SupplyActionAppend, `SupplyLoopExit, `SupplyExport, `SupplyAggregation,
     `ThreeWordCopy, `ContractError,
-    `I128Order, `SacPayout, `PoolSupplyDispatch, `OwnerStorage, `OwnerOfEntry]
+    `I128Order, `SacPayout, `PoolSupplyDispatch, `OwnerStorage, `OwnerOfEntry, `SupplyPause, `PauseStorage]
 
 lean_lib LendingAccountIdDecoder where
   roots := #[`AccountIdDecoder]

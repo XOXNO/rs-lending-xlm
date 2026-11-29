@@ -1,0 +1,126 @@
+private structure NftReplayCase where
+  functionName : String
+  args : List RuntimeVal
+  expected : Except Trap RuntimeVal
+  ledger : SupplyLedgerProjection
+  events : GuestEvents.Buffer
+
+private def ownerAddress : RuntimeVal := .address sourceOwner
+private def operatorAddress : RuntimeVal := .address sourceDonor
+private def outsiderId : SacClassic.AccountId :=
+  0x4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a
+private def outsiderAddress : RuntimeVal := .address outsiderId
+
+private def runCase (registry : LinkedLedger.Registry fixtureProtocol)
+    (before : SupplyLedgerProjection) (scenario : NftReplayCase)
+    (source : SacClassic.AccountId) : IO SupplyLedgerProjection := do
+  let nftContext := { (context source) with storage := openStorage position_nftId }
+  let request : GuestLedger.Request := {
+    functionName := scenario.functionName
+    args := scenario.args
+    grants := [.node ⟨position_nftId, scenario.functionName, scenario.args⟩ []]
+  }
+  -- A transfer removes its temporary approval slot even when that slot is
+  -- absent in both snapshots. Such a deletion still needs a write footprint.
+  let approvalWrites : List (Storage.Slot Auth.ContractId RuntimeVal) :=
+    match scenario.functionName, scenario.args.getLast? with
+    | "transfer_from", some tokenId =>
+      [⟨position_nftId, .temporary, .vector [.symbol "Approval".toUTF8, tokenId]⟩]
+    | _, _ => []
+  let observed := observedWriteContext nftContext before scenario.ledger
+  let replayContext := { observed with storage := {
+    observed.storage with footprint := fun slot =>
+      if approvalWrites.contains slot then some .readWrite else observed.storage.footprint slot } }
+  let run := LinkedLedger.runExport registry replayContext 400000 32
+  let (result, actual) := Transaction.step run before.toLedger request
+  let label := s!"Position NFT {scenario.functionName} {repr scenario.args}"
+  match result, scenario.expected with
+  | .ok invocation, .ok expected =>
+    unless invocation.value = expected do
+      throw (IO.userError s!"{label}: returned {repr invocation.value}, expected {repr expected}")
+    unless invocation.events = scenario.events do
+      throw (IO.userError s!"{label}: committed events differ from native replay")
+  | .error trap, .error expected =>
+    unless trap = expected do
+      throw (IO.userError s!"{label}: rejected with {repr trap}, expected {repr expected}")
+    unless scenario.events.isEmpty do
+      throw (IO.userError s!"{label}: native rejection committed events")
+  | .ok invocation, .error expected =>
+    throw (IO.userError s!"{label}: returned {repr invocation.value}, expected rejection {repr expected}")
+  | .error trap, .ok expected =>
+    throw (IO.userError s!"{label}: rejected with {repr trap}, expected return {repr expected}")
+  checkLedger label before scenario.ledger actual
+  unless observationsMatch approvalWrites scenario.ledger.toLedger.store actual.store do
+    throw (IO.userError s!"{label}: token approval differs from native replay")
+  return scenario.ledger
+
+private def readCases : List NftReplayCase := [
+  ⟨"name", [], .ok (.string "Test Position".toUTF8), nft_name, nft_nameEvents⟩,
+  ⟨"symbol", [], .ok (.string "TPOS".toUTF8), nft_symbol, nft_symbolEvents⟩,
+  ⟨"total_supply", [], .ok (.u32 2), nft_supply, nft_supplyEvents⟩,
+  ⟨"balance", [ownerAddress], .ok (.u32 2), nft_balance_present, nft_balance_presentEvents⟩,
+  ⟨"balance", [outsiderAddress], .ok (.u32 0), nft_balance_absent, nft_balance_absentEvents⟩,
+  ⟨"owner_of", [.u32 1], .ok ownerAddress, nft_owner_present, nft_owner_presentEvents⟩,
+  ⟨"owner_of", [.u32 0], .error (.hostError 0 200), nft_owner_missing, nft_owner_missingEvents⟩,
+  ⟨"get_owner_token_id", [ownerAddress, .u32 0], .ok (.u32 1),
+    nft_owner_index_present, nft_owner_index_presentEvents⟩,
+  ⟨"get_owner_token_id", [ownerAddress, .u32 2], .error (.hostError 0 208),
+    nft_owner_index_missing, nft_owner_index_missingEvents⟩,
+  ⟨"get_token_id", [.u32 1], .ok (.u32 2), nft_global_index_present,
+    nft_global_index_presentEvents⟩,
+  ⟨"get_token_id", [.u32 2], .error (.hostError 0 209), nft_global_index_missing,
+    nft_global_index_missingEvents⟩,
+  ⟨"token_uri", [.u32 1], .ok (.string "https://test/nft/1?isStatic=true&chain=STELLAR".toUTF8),
+    nft_uri_present, nft_uri_presentEvents⟩,
+  ⟨"token_uri", [.u32 3], .error (.hostError 0 200), nft_uri_missing, nft_uri_missingEvents⟩,
+  ⟨"renew", [.u32 1], .ok .void, nft_renew, nft_renewEvents⟩,
+  ⟨"renew", [.u32 3], .error (.hostError 0 200), nft_renew_missing, nft_renew_missingEvents⟩,
+  ⟨"get_approved", [.u32 1], .ok .void, nft_approval_absent, nft_approval_absentEvents⟩,
+  ⟨"get_approved", [.u32 3], .error (.hostError 0 200), nft_approval_missing_token,
+    nft_approval_missing_tokenEvents⟩
+]
+
+private def authorizationCases : List (SacClassic.AccountId × NftReplayCase) := [
+  (outsiderId, ⟨"approve", [ownerAddress, operatorAddress, .u32 1, .u32 150],
+    .error (.hostError 9 6), nft_approval_unauthorized, nft_approval_unauthorizedEvents⟩),
+  (outsiderId, ⟨"approve", [outsiderAddress, operatorAddress, .u32 1, .u32 99],
+    .error (.hostError 0 203), nft_approval_invalid_approver, nft_approval_invalid_approverEvents⟩),
+  (sourceOwner, ⟨"approve", [ownerAddress, operatorAddress, .u32 1, .u32 99],
+    .error (.hostError 0 204), nft_approval_expiry_past, nft_approval_expiry_pastEvents⟩),
+  (sourceOwner, ⟨"approve", [ownerAddress, operatorAddress, .u32 1, .u32 100],
+    .ok .void, nft_approval_grant, nft_approval_grantEvents⟩),
+  (outsiderId, ⟨"get_approved", [.u32 1], .ok operatorAddress,
+    nft_approval_active, nft_approval_activeEvents⟩),
+  (sourceDonor, ⟨"transfer_from", [operatorAddress, ownerAddress, ownerAddress, .u32 1],
+    .ok .void, nft_transfer_delegate_self, nft_transfer_delegate_selfEvents⟩),
+  (outsiderId, ⟨"get_approved", [.u32 1], .ok .void,
+    nft_transfer_approval_cleared, nft_transfer_approval_clearedEvents⟩),
+  (sourceDonor, ⟨"transfer_from", [operatorAddress, ownerAddress, outsiderAddress, .u32 1],
+    .error (.hostError 0 202), nft_transfer_unapproved, nft_transfer_unapprovedEvents⟩),
+  (outsiderId, ⟨"is_approved_for_all", [ownerAddress, operatorAddress], .ok (.bool false),
+    nft_operator_absent, nft_operator_absentEvents⟩),
+  (sourceOwner, ⟨"approve_for_all", [ownerAddress, operatorAddress, .u32 120], .ok .void,
+    nft_operator_grant, nft_operator_grantEvents⟩),
+  (outsiderId, ⟨"is_approved_for_all", [ownerAddress, operatorAddress], .ok (.bool true),
+    nft_operator_active, nft_operator_activeEvents⟩),
+  (sourceDonor, ⟨"transfer_from", [operatorAddress, ownerAddress, outsiderAddress, .u32 1],
+    .ok .void, nft_transfer_operator, nft_transfer_operatorEvents⟩),
+  (outsiderId, ⟨"owner_of", [.u32 1], .ok outsiderAddress,
+    nft_transfer_new_owner, nft_transfer_new_ownerEvents⟩),
+  (outsiderId, ⟨"get_owner_token_id", [ownerAddress, .u32 0], .ok (.u32 2),
+    nft_transfer_swapped_source_tail, nft_transfer_swapped_source_tailEvents⟩),
+  (sourceOwner, ⟨"approve_for_all", [ownerAddress, operatorAddress, .u32 0], .ok .void,
+    nft_operator_revoke, nft_operator_revokeEvents⟩),
+  (outsiderId, ⟨"is_approved_for_all", [ownerAddress, operatorAddress], .ok (.bool false),
+    nft_operator_revoked, nft_operator_revokedEvents⟩)
+]
+
+def main (artifacts : List String) : IO Unit := do
+  let bytes ← artifacts.mapM (IO.FS.readBinFile ∘ System.FilePath.mk)
+  let .ok registry := LinkedArtifact.loadRegistry bytes fixtureProtocol
+    | throw (IO.userError "could not load Position NFT fixture registry")
+  let afterReads ← readCases.foldlM (fun before scenario => runCase registry before scenario outsiderId)
+    nativeInitial
+  let _ ← authorizationCases.foldlM (fun before (source, scenario) =>
+    runCase registry before scenario source) afterReads
+  IO.println s!"Position NFT native/Lean agreement on {readCases.length + authorizationCases.length} invocations."

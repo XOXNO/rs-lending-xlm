@@ -79,18 +79,22 @@ hashes of its Rust tests. The runner receives the release Wasm directory
 as its first argument and must fail if any required fixture is skipped or
 differs from its expected result, state, authorization or events. List shared
 proof and replay inputs with their paths and SHA-256 in the evidence entry's
-`inputs` array.
+`inputs` array. A reviewed branch can pass before review of its contract's
+complete inventory. The outstanding export review still blocks the release.
 
 The gate compiles the registered Lean sources from scratch in the pinned
 workspace. The reviewed specification is a closed proposition definition in
-its own module. Its body applies `LinkedArtifact.Satisfies` to
+its own module. Its body applies `LinkedArtifact.Satisfies` or
+`LendingVerification.ForExactRegistry` to
 `[LendingRelease.controller, LendingRelease.pool, LendingRelease.positionNft,
 LendingRelease.priceAggregator]` at protocol 28. The gate generates those
 constants from the release bytes and checks their values against the files
-used for replay. It matches the theorem's full type against the reviewed
+used for replay and decodes and validates the four artifacts as a registry.
+`ForExactRegistry` quantifies over every validated registry with those exact
+ordered bytes. The gate matches the theorem's full type against the reviewed
 statement, checks its kernel declaration and allowed axioms, and runs the
-registered native replays. Reviewers must check that the property inside
-`Satisfies` states the public invocation, the exact outcome and state
+registered native replays. Reviewers must check that the registry property
+states the public invocation, the exact outcome and state
 transition, all authorization assumptions, and the bounds of external calls.
 Source segments and fixture-only evidence remain in `evidence.json`.
 

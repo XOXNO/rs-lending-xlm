@@ -191,6 +191,9 @@ def pinned_checks(artifacts, workspace, lake, entries):
             handle.write(f'  unless {declaration} == (← IO.FS.readBinFile '
                          f'(System.FilePath.mk directory / "{contract}.wasm")) do\n')
             handle.write(f'    throw (IO.userError "audited Lean bytes differ for {contract}.wasm")\n')
+        names = ", ".join(ARTIFACT_DECLARATIONS.values())
+        handle.write(f"  let .ok _ := SorobanLean.Host.LinkedArtifact.loadRegistry [{names}] 28\n")
+        handle.write('    | throw (IO.userError "the pinned artifacts do not form a valid linked registry")\n')
     subprocess.run([*lake, "env", "lean", "-DwarningAsError=true", "--run", script, artifacts],
                    cwd=workspace, check=True)
     for replay in sorted(replays):
@@ -222,7 +225,7 @@ def gate(artifacts, revision, workspace, lake):
     declarations = set()
     for row in review["whole_endpoint_evidence"]:
         key = (row["contract"], row["export"], row["branch"])
-        require(key in obligations and key[0] in reviewed, f"unreviewed branch {'.'.join(key)}")
+        require(key in obligations, f"unknown branch {'.'.join(key)}")
         require(key not in covered, f"duplicate evidence for {'.'.join(key)}")
         branch_digest = sha256(canonical_json(obligations[key]).encode())
         require(row["branch_sha256"] == branch_digest, f"{'.'.join(key)}: stale branch evidence")

@@ -1548,6 +1548,237 @@
           "v2.1.0"
         ],
         "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Requires the paused reader trace, correct entry and sufficient resource premises. The separate storage proofs do not yet discharge the whole reader trace.",
+        "claim": "The linked public Supply path returns contract error 1000 and rolls back when the reached pause reader returns true. The false branch resumes the saved caller.",
+        "exports": [
+          "controller.supply"
+        ],
+        "id": "controller-supply-pause-segment",
+        "property": "pause_first_error_and_rollback",
+        "references": [
+          {
+            "path": "verification/soroban/controller-endpoints/SupplyPause.lean",
+            "symbols": [
+              "linked_supply_rejects_when_pause_reader_returns_true",
+              "loaded_supply_unpaused_resumes"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Starts at the admitted import call with the decoded key. The reader's surrounding Wasm key construction, branching and decoding remain open.",
+        "claim": "The pinned pause reader's Host calls check the instance slot and retrieve canonical Boolean values when present.",
+        "exports": [
+          "controller.supply"
+        ],
+        "id": "controller-pause-storage-segment",
+        "property": "pause_storage_host_calls",
+        "references": [
+          {
+            "path": "verification/soroban/controller-endpoints/PauseStorage.lean",
+            "symbols": [
+              "linked_pause_has_step",
+              "linked_pause_get_step"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Concrete Protocol 28 request and ledger.",
+        "claim": "Enforcing native and linked Lean replays return contract error 1000 with full rollback for a paused invocation with an empty batch and a different source account.",
+        "exports": [
+          "controller.supply"
+        ],
+        "id": "controller-supply-pause-replay",
+        "property": "pause_first_error_and_rollback",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/supply_linked_wasm.rs",
+            "symbols": [
+              "supply_compiled_pause_precedes_authorization_and_payment_validation"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Storage-model premises and the compiled call path are checked separately. Composition from the public export remains open.",
+        "claim": "On admitted live persistent market keys, TTL renewal preserves key contents, changes only the two deadlines and caps each new deadline at the ledger maximum. The checked compiled import arguments carry the corresponding threshold and bump.",
+        "exports": [
+          "pool.get_reserves"
+        ],
+        "id": "pool-market-ttl-segment",
+        "property": "market_storage_ttl",
+        "references": [
+          {
+            "path": "verification/soroban/pool-endpoints/MarketTtl.lean",
+            "symbols": [
+              "market_renewal_exact",
+              "loaded_market_renewal_wires"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Concrete Protocol 28 ledger with a seeded market. It covers renewal at the threshold and a warm read.",
+        "claim": "Enforcing native and linked Lean replays agree on returned cash, TTL changes and an exact missing-market error 30 with full rollback.",
+        "exports": [
+          "pool.get_reserves"
+        ],
+        "id": "pool-reserves-replay",
+        "property": "cash_return_market_ttl_and_rollback",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/pool_reserves_linked_wasm.rs",
+            "symbols": [
+              "reserves_compiled_pool_reads_cash_and_renews_market_ttl"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Starts after the supply helper has returned. Loading and decoding the supply counter, the public commit, and rejection branches remain open.",
+        "claim": "The checked Wasm return suffix encodes any reached U32 helper result in the canonical guest return type.",
+        "exports": [
+          "position_nft.total_supply"
+        ],
+        "id": "nft-total-supply-return-segment",
+        "property": "canonical_u32_result",
+        "references": [
+          {
+            "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
+            "symbols": [
+              "loaded_total_supply_returns_u32"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Concrete Protocol 28 ledgers and source-account grants.",
+        "claim": "Enforcing native and linked Lean replays compare exact query returns, ownership and enumeration changes, approval and transfer events, and exact failures with rollback.",
+        "exports": [
+          "position_nft.name",
+          "position_nft.symbol",
+          "position_nft.total_supply",
+          "position_nft.balance",
+          "position_nft.owner_of",
+          "position_nft.get_owner_token_id",
+          "position_nft.get_token_id",
+          "position_nft.token_uri",
+          "position_nft.get_approved",
+          "position_nft.is_approved_for_all",
+          "position_nft.approve",
+          "position_nft.approve_for_all",
+          "position_nft.transfer_from"
+        ],
+        "id": "nft-query-and-approval-replays",
+        "property": "indexed_ownership_approval_and_rollback",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/position_nft_linked_wasm.rs",
+            "symbols": [
+              "position_nft_compiled_queries_and_approvals"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
+        "boundary": "The theorem covers public dispatch in the linked model. The deployment constructor uses a separate entry path.",
+        "claim": "Direct public invocation of the reserved constructor returns Context/InvalidAction and leaves the ledger unchanged before resolving any contract.",
+        "exports": [
+          "price_aggregator.__constructor"
+        ],
+        "id": "price-aggregator-reserved-constructor-call",
+        "property": "reserved_public_constructor_rejection",
+        "references": [
+          {
+            "path": "verification/soroban/price-aggregator/PublicEntry.lean",
+            "symbols": [
+              "direct_constructor_call"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "host_theorem"
+      },
+      {
+        "boundary": "Assumes the prior frame supplied the owner and presence flag. Storage lookup, TTL, value decoding and the public commit remain open.",
+        "claim": "The checked getter return suffix selects the exact void wire when its presence flag is zero and preserves the supplied owner wire otherwise.",
+        "exports": [
+          "price_aggregator.get_owner"
+        ],
+        "id": "price-aggregator-owner-return-segment",
+        "property": "owner_or_void_return",
+        "references": [
+          {
+            "path": "verification/soroban/price-aggregator/OwnerReturn.lean",
+            "symbols": [
+              "loaded_selects_owner_or_void"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
+        "boundary": "Concrete Protocol 28 empty registry. Oracle provider execution and constructor deployment need separate evidence.",
+        "claim": "Enforcing native and linked Lean replay five exact query returns and five errors, including owner authorization precedence and reserved public constructor rejection.",
+        "exports": [
+          "price_aggregator.__constructor",
+          "price_aggregator.get_owner",
+          "price_aggregator.oracle",
+          "price_aggregator.prices",
+          "price_aggregator.quotes",
+          "price_aggregator.price_spread",
+          "price_aggregator.set_sanity_band"
+        ],
+        "id": "price-aggregator-registry-replays",
+        "property": "empty_registry_returns_first_errors_and_rollback",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/price_aggregator_linked_wasm.rs",
+            "symbols": [
+              "empty_registry_reads_and_owner_guard"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
       }
     ],
     "reference_sha256": {
@@ -1555,9 +1786,12 @@
       "tests/test-harness/src/wasm/linked_wasm/enforcing.rs": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad",
       "tests/test-harness/tests/borrow_linked_wasm.rs": "bdcdbeee8f893a0a09471edbcd93ed862f7a303dba3f9fc5fd7f4213ec05558f",
       "tests/test-harness/tests/liquidation_linked_wasm.rs": "f7536687572f59abb038528bebcfbe1f45842aca703629a101fdefdc3e16a12b",
+      "tests/test-harness/tests/pool_reserves_linked_wasm.rs": "319e2e18ad2738770a912526e1dd5e146c1bed0b44dd81597ed6557f389d83f6",
+      "tests/test-harness/tests/position_nft_linked_wasm.rs": "a5ad60ae20a96291d05356fde6a406e6b4a0be06c78316058874887265f91914",
+      "tests/test-harness/tests/price_aggregator_linked_wasm.rs": "8a7459c06a524cca4cd5f9fae80e33a2496024b1f43e7f3b77763ee8d60554c6",
       "tests/test-harness/tests/repay_linked_wasm.rs": "90ef7780a402a041b9d27b78c85871913f1e6606009818c8a9cdff276ac1688e",
       "tests/test-harness/tests/strategy_linked_wasm.rs": "c19705e16db2a5caf04586e783f9880cbe00cfbe83520bea7f96aafc038b32d5",
-      "tests/test-harness/tests/supply_linked_wasm.rs": "76bbb099b73269baf7320157b2e5da69cc3405b8e5886291c5c7aedfff3e74c3",
+      "tests/test-harness/tests/supply_linked_wasm.rs": "e1179f33c1e1f4bb15be112ed0ca91fd3b23b5279261dfd912b58ed78c6e80b3",
       "tests/test-harness/tests/withdraw_linked_wasm.rs": "9b92ea7ef82013aecab207a89fedac299b17d310f683236ae6e6ca73f32f0412",
       "verification/aeneas/integration/PoolHostI256.lean": "f0e8c70dfb067bcab227222de983f4188455cfb479ee6c181af485a3c9575ba6",
       "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean": "e16ccd80e7eca8a94ccd559e48a05321d26ad0f23e05c9cafec2e15f889a9217",
@@ -1579,8 +1813,14 @@
       "verification/soroban/config/SpokeInit.lean": "c7a7cb2984c30cf7f922a6d2e803adc49530fbb099c40dd20771c631a1315c98",
       "verification/soroban/config/SpokeMap.lean": "4e1d74ed840a759fccef9821af725723533096823f05b07eb4ae9e7fc6fffff8",
       "verification/soroban/config/SpokeStorage.lean": "e5d907859252d30e4d190774c3c9856f6c582a0aaac9253fc804ed8ff46e5459",
+      "verification/soroban/controller-endpoints/PauseStorage.lean": "f5d42a207aa1a31231d168ebf1e4cf2a6f2b7a798358e37e99ba27433bb5a434",
+      "verification/soroban/controller-endpoints/SupplyPause.lean": "6557838df6cd413750b3237e9f7a82dbd5f8e11f4b1b5e52f9ab0b930f2b0625",
       "verification/soroban/liquidation/CreditReceiver.lean": "a14274d52fe60df8d0452c33d23e99038197ca0d0d3cf6d071d07c4df8f53a16",
       "verification/soroban/liquidation/LiquidationEntry.lean": "224a947776385e4bee6387adb5c4ca7077402e617a62f458e770dae1fd9984fa",
+      "verification/soroban/pool-endpoints/MarketTtl.lean": "b20936485fe906cd16d95b1c8a0050759ea92d0f79bed3429ad610246c676100",
+      "verification/soroban/position-nft/TotalSupplyReturn.lean": "f339b9f5a2a9a95c424a88fca474a9542715f4f77d3713f025eb7a91628a6e03",
+      "verification/soroban/price-aggregator/OwnerReturn.lean": "b237b244f1888a8cc0490a1cb251ee4220c8d1c2598e2f773a48acd44f70885f",
+      "verification/soroban/price-aggregator/PublicEntry.lean": "3c1be0aef8c6dda3266070e3601209a332768262e2551158229288b5e2d55cfd",
       "verification/soroban/repay/ControllerRepayEntry.lean": "af644382971512125a817084d973c6fca7e326fb60d6b68e7ea536cba6003609",
       "verification/soroban/repay/PoolRepayLoopPayout.lean": "2bbbefd26f06877f6d8a0f96c439cc96969db07a8591952eead0e464e34a9bd1",
       "verification/soroban/repay/PoolRepayRefund.lean": "26aa0e628f563c03cf9a25e6ef17700ecd7cb2015d88cae88dc0055f95b78e53",

@@ -1,0 +1,11 @@
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let args : List RuntimeVal := [.address sourceDonor, .u64 0, .u32 1, .vector []]
+  let request : GuestLedger.Request :=
+    { functionName := "supply", args, grants := [.node ⟨controllerId, "supply", args⟩ []] }
+  let (outcome, restored) := Transaction.step (runSupply linked sourceOwner) initial request
+  match outcome with
+  | .ok _ => throw (IO.userError "paused supply unexpectedly succeeded")
+  | .error trap => check s!"paused supply: unexpected trap {repr trap}" (trap = .hostError 0 1000)
+  checkLedger "paused supply rollback" nativeInitial nativePaused restored
+  check "paused supply emitted no committed native event" nativePausedEvents.isEmpty
+  IO.println "Lean supply pause replay passed before caller authorization and payment validation."

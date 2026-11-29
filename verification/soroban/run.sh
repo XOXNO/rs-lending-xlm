@@ -66,6 +66,8 @@ done
 
 proof_workspace="$scratch/lean"
 mkdir "$proof_workspace"
+cp "$verification/controller-endpoints"/{SupplyPause.lean,SupplyPauseCheck.lean,PauseStorage.lean,PauseStorageCheck.lean} \
+    "$proof_workspace/"
 cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding.lean,ReceiptEncodingCheck.lean} \
     "$here"/{BalanceRequest.lean,TransferRequest.lean,SacSupply.lean,SupplyReceiptProof.lean,SupplyReceiptComposition.lean,PoolSupplyDispatch.lean} \
     "$here"/{SupplyActionMap.lean,SupplyActionMapCheck.lean,SupplyEntryVector.lean,SupplyEntryVectorCheck.lean} \
@@ -144,6 +146,9 @@ generate_replay "$scratch/Basic.lean" "$scratch/basic.json" "$here/Replay.lean.i
 generate_replay "$scratch/Price.lean" "$scratch/price.json" "$here/PriceReplay.lean.in" mock_oracle \
     --after nativeRefreshed "$scratch/price-refreshed.json" \
     --after nativeSupplied "$scratch/price-supplied.json"
+generate_replay "$scratch/Pause.lean" "$scratch/supply-paused-initial.json" \
+    "$verification/controller-endpoints/PauseReplay.lean.in" \
+    --after nativePaused "$scratch/supply-paused-rejected.json"
 
 if [[ $scope == all ]]; then
     stellar contract build --locked --package strategy-replay-router --optimize=false --out-dir "$artifacts"
@@ -153,9 +158,15 @@ if [[ $scope == all ]]; then
     export LENDING_REPAY_SNAPSHOT_DIR="$scratch"
     export LENDING_LIQUIDATION_SNAPSHOT_DIR="$scratch"
     export LENDING_STRATEGY_SNAPSHOT_DIR="$scratch"
+    export LENDING_POOL_RESERVES_SNAPSHOT_DIR="$scratch"
+    export LENDING_PRICE_AGGREGATOR_SNAPSHOT_DIR="$scratch"
+    export LENDING_POSITION_NFT_SNAPSHOTS="$scratch"
+    export POSITION_NFT_WASM_PATH="$artifacts/position_nft.wasm"
     cargo test --locked -p test-harness \
         --test withdraw_linked_wasm --test borrow_linked_wasm --test repay_linked_wasm \
-        --test liquidation_linked_wasm --test strategy_linked_wasm -- --ignored
+        --test liquidation_linked_wasm --test strategy_linked_wasm \
+        --test pool_reserves_linked_wasm --test position_nft_linked_wasm \
+        --test price_aggregator_linked_wasm -- --ignored
 
     generate_replay "$scratch/WithdrawClose.lean" "$scratch/basic-created.json" \
         "$verification/withdraw/Replay.lean.in" --after nativeWithdraw "$scratch/withdraw-full-close.json"
@@ -185,6 +196,29 @@ if [[ $scope == all ]]; then
         --after nativePartial "$scratch/strategy-refinance-partial.json" \
         --after nativeNoOutput "$scratch/strategy-refinance-no-output.json" \
         --after nativeInsolvent "$scratch/strategy-refinance-insolvent.json"
+    generate_replay "$scratch/PoolReserves.lean" "$scratch/pool-reserves-initial.json" \
+        "$verification/pool-endpoints/ReservesReplay.lean.in" \
+        --after nativeRenewed "$scratch/pool-reserves-renewed.json" \
+        --after nativeMissing "$scratch/pool-reserves-missing.json"
+    generate_replay "$scratch/PriceAggregator.lean" "$scratch/oracle-before.json" \
+        "$verification/price-aggregator/Replay.lean.in" \
+        --after directConstructor "$scratch/direct-constructor.json" \
+        --after readOwner "$scratch/read-owner.json" \
+        --after readOracle "$scratch/read-oracle.json" \
+        --after emptyPrices "$scratch/empty-prices.json" \
+        --after emptyQuotes "$scratch/empty-quotes.json" \
+        --after unknownQuotes "$scratch/unknown-quotes.json" \
+        --after unknownPrices "$scratch/unknown-prices.json" \
+        --after unknownSpread "$scratch/unknown-spread.json" \
+        --after unauthorizedBand "$scratch/unauthorized-band.json" \
+        --after unknownBand "$scratch/unknown-band.json"
+    nft_snapshots=()
+    for event_path in "$scratch"/nft_*.events.json; do
+        snapshot="$(basename "$event_path" .events.json)"
+        nft_snapshots+=(--after "$snapshot" "$scratch/$snapshot.json")
+    done
+    generate_replay "$scratch/PositionNft.lean" "$scratch/position-nft-initial.json" \
+        "$verification/position-nft/Replay.lean.in" "${nft_snapshots[@]}"
 fi
 
 cd "$proof_workspace"
@@ -199,9 +233,12 @@ if [[ $# -eq 3 ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyAggregationCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean --run PoolSupplyDispatch.lean "$artifacts/controller.wasm" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean --run OwnerOfEntry.lean "$artifacts/position_nft.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyPauseCheck.lean "$artifacts/controller.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run PauseStorageCheck.lean "$artifacts/controller.wasm"
 fi
 "${lakeproof[@]}" env lean --run "$scratch/Basic.lean" "${common[@]}"
 "${lakeproof[@]}" env lean --run "$scratch/Price.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"
+"${lakeproof[@]}" env lean -DwarningAsError=true --run "$scratch/Pause.lean" "${common[@]}"
 
 if [[ $scope == all ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
@@ -244,6 +281,17 @@ if [[ $scope == all ]]; then
         "$scratch/LiquidationExisting.lean" "${common[@]}" "$artifacts/mock_oracle.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$scratch/SwapDebt.lean" "${common[@]}" "$artifacts/mock_oracle.wasm" "$artifacts/strategy_replay_router.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        "$verification/pool-endpoints/MarketTtl.lean" "$artifacts/pool.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run "$scratch/PoolReserves.lean" "${common[@]}"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        "$verification/position-nft/TotalSupplyReturn.lean" "$artifacts/position_nft.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run "$scratch/PositionNft.lean" "${common[@]}"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        "$verification/price-aggregator/PublicEntry.lean" "$artifacts/price_aggregator.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+        "$verification/price-aggregator/OwnerReturn.lean" "$artifacts/price_aggregator.wasm"
+    "${lakeproof[@]}" env lean -DwarningAsError=true --run "$scratch/PriceAggregator.lean" "${common[@]}"
 fi
 
 if "$release_gate"; then
