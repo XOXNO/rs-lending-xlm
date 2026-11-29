@@ -53,8 +53,12 @@ encoded signed value to its caller, and restores the stack global. The
 proof covers inline and object encodings, with two scratch writes and the
 corresponding object-table effect. `poolRepayAmountStatusOneTraps` proves
 that the wrapper traps when its status read returns one. The successful
-encoder path writes zero. Linking the wrapper into the source scratch
-writes and connecting the complete refund to Pool accounting remain open.
+encoder path writes zero. `poolRepayWritesRefundSources` follows the `f58`
+call into the helper, the stack allocation, the `f133` call, and the stores
+of amount, payer, and Pool sender into its scratch slots. It reaches the
+following instruction in the released helper with the caller frame intact.
+The outer destination-initialization loop still needs to connect this trace
+to the inner copy, and Pool accounting still needs a Wasm proof.
 
 Run the [shared verification runner](../README.md) to check the release
 hash, the linked proofs, and the replays using the pinned Soroban Lean
