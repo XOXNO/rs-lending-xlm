@@ -343,6 +343,180 @@
           "sha256": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad"
         }
       ]
+    },
+    {
+      "contract": "controller",
+      "export": "__constructor",
+      "branch": "direct_constructor_call",
+      "branch_sha256": "833d9597e5f287b036ccfb239d7910b395cc01e26003bfac911ff5a162bd5b25",
+      "specification": {
+        "path": "verification/soroban/shared/ReservedConstructorSpec.lean",
+        "sha256": "3a09f3dc8e9407b20b913a776881f5351e389a2044190be2205491290dc25f13",
+        "declaration": "LendingVerification.ReservedConstructorSpec.controller"
+      },
+      "proof": {
+        "path": "verification/soroban/shared/ReservedConstructorProof.lean",
+        "sha256": "14f653e68787f0c0fda060908d01daa3fb05782d8aa2bbe78170bd16db9b7ada",
+        "declaration": "LendingVerification.ReservedConstructorProof.controller"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/price-aggregator/PriceConstructorSpec.lean",
+          "sha256": "b6a46b12c04020b991e70854ab1f170e782de36a95a47ba962177f71739f41b3"
+        },
+        {
+          "path": "verification/soroban/price-aggregator/PriceConstructorProof.lean",
+          "sha256": "f4e5c86e25a1459860f837b95cf4beb3163d2ce3f98a6a0f7f94a755c414f47a"
+        }
+      ],
+      "native_replay": {
+        "path": "verification/soroban/shared/replay-reserved-constructors.sh",
+        "sha256": "64aab3ad7b660c683410a932cd2620995e4bdd0744c746f6fabc2368fd37ffba",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/reserved_constructors_linked_wasm.rs",
+            "sha256": "df97056f630c9779da2ab82a57dd3879a19b069848c2acfe0f8801a7d80f0637"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "tests/test-harness/src/test_env.rs",
+          "sha256": "04e4f5ffbe36ec29d4027a6d79a9b0f6d80d9abf523ac18dfbbb226d66c4e87f"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm/enforcing.rs",
+          "sha256": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad"
+        }
+      ]
+    },
+    {
+      "contract": "pool",
+      "export": "__constructor",
+      "branch": "direct_reserved_export",
+      "branch_sha256": "245facd07b1605c3a86530ab42172657824f028e27c156ae5097441e9dcd7b50",
+      "specification": {
+        "path": "verification/soroban/shared/ReservedConstructorSpec.lean",
+        "sha256": "3a09f3dc8e9407b20b913a776881f5351e389a2044190be2205491290dc25f13",
+        "declaration": "LendingVerification.ReservedConstructorSpec.pool"
+      },
+      "proof": {
+        "path": "verification/soroban/shared/ReservedConstructorProof.lean",
+        "sha256": "14f653e68787f0c0fda060908d01daa3fb05782d8aa2bbe78170bd16db9b7ada",
+        "declaration": "LendingVerification.ReservedConstructorProof.pool"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/price-aggregator/PriceConstructorSpec.lean",
+          "sha256": "b6a46b12c04020b991e70854ab1f170e782de36a95a47ba962177f71739f41b3"
+        },
+        {
+          "path": "verification/soroban/price-aggregator/PriceConstructorProof.lean",
+          "sha256": "f4e5c86e25a1459860f837b95cf4beb3163d2ce3f98a6a0f7f94a755c414f47a"
+        }
+      ],
+      "native_replay": {
+        "path": "verification/soroban/shared/replay-reserved-constructors.sh",
+        "sha256": "64aab3ad7b660c683410a932cd2620995e4bdd0744c746f6fabc2368fd37ffba",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/reserved_constructors_linked_wasm.rs",
+            "sha256": "df97056f630c9779da2ab82a57dd3879a19b069848c2acfe0f8801a7d80f0637"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "tests/test-harness/src/test_env.rs",
+          "sha256": "04e4f5ffbe36ec29d4027a6d79a9b0f6d80d9abf523ac18dfbbb226d66c4e87f"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm/enforcing.rs",
+          "sha256": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad"
+        }
+      ]
+    },
+    {
+      "contract": "position_nft",
+      "export": "__constructor",
+      "branch": "direct_constructor_call",
+      "branch_sha256": "3f72e957aeab7b9a5c7aae5f59c6d17bd5e677c74b4d2c8429540d40939231a5",
+      "specification": {
+        "path": "verification/soroban/shared/ReservedConstructorSpec.lean",
+        "sha256": "3a09f3dc8e9407b20b913a776881f5351e389a2044190be2205491290dc25f13",
+        "declaration": "LendingVerification.ReservedConstructorSpec.positionNft"
+      },
+      "proof": {
+        "path": "verification/soroban/shared/ReservedConstructorProof.lean",
+        "sha256": "14f653e68787f0c0fda060908d01daa3fb05782d8aa2bbe78170bd16db9b7ada",
+        "declaration": "LendingVerification.ReservedConstructorProof.positionNft"
+      },
+      "lean_support": [
+        {
+          "path": "verification/soroban/price-aggregator/PriceConstructorSpec.lean",
+          "sha256": "b6a46b12c04020b991e70854ab1f170e782de36a95a47ba962177f71739f41b3"
+        },
+        {
+          "path": "verification/soroban/price-aggregator/PriceConstructorProof.lean",
+          "sha256": "f4e5c86e25a1459860f837b95cf4beb3163d2ce3f98a6a0f7f94a755c414f47a"
+        }
+      ],
+      "native_replay": {
+        "path": "verification/soroban/shared/replay-reserved-constructors.sh",
+        "sha256": "64aab3ad7b660c683410a932cd2620995e4bdd0744c746f6fabc2368fd37ffba",
+        "tests": [
+          {
+            "path": "tests/test-harness/tests/reserved_constructors_linked_wasm.rs",
+            "sha256": "df97056f630c9779da2ab82a57dd3879a19b069848c2acfe0f8801a7d80f0637"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "a092e4f7ffd7dfedb04916672e827032718d768cc23add8038267dfc2d4d0bc6"
+        },
+        {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        },
+        {
+          "path": "tests/test-harness/src/test_env.rs",
+          "sha256": "04e4f5ffbe36ec29d4027a6d79a9b0f6d80d9abf523ac18dfbbb226d66c4e87f"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+          "sha256": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336"
+        },
+        {
+          "path": "tests/test-harness/src/wasm/linked_wasm/enforcing.rs",
+          "sha256": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad"
+        }
+      ]
     }
   ]
 }

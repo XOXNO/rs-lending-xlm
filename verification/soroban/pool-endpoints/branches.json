@@ -37,9 +37,14 @@
           {
             "path": "contracts/pool/src/lib.rs",
             "line": 94
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/frame.rs",
+            "line": 1136,
+            "crate": "soroban-env-host"
           }
         ],
-        "description": "Context.InvalidAction. Ordinary contract invocation cannot call a reserved constructor export."
+        "description": "Context.InvalidAction. An ordinary invocation of the reserved constructor fails before the guest ABI or authorization is evaluated and leaves the ledger and committed events unchanged."
       }
     ],
     "create_market": [

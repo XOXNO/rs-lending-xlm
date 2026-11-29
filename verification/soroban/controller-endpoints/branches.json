@@ -14,6 +14,22 @@
           }
         ],
         "description": "Sets `admin` as owner. Initializes the maximum position limits, the default borrow collateral floor, and the app version. Leaves the contract paused."
+      },
+      {
+        "id": "direct_constructor_call",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 82
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/frame.rs",
+            "line": 1136,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Context.InvalidAction. An ordinary invocation of the reserved constructor fails before the guest ABI or authorization is evaluated and leaves the ledger and committed events unchanged."
       }
     ],
     "supply": [
