@@ -168,7 +168,7 @@ private def entryOperands : List Instr :=
   [.localGet 12, .const (.i32 20228), .const (.i32 1), .localGet 5, .const (.i32 328),
     .numeric (.bin .i32 .add), .const (.i32 1)]
 
-private def entrySite : List Instr := entryOperands ++ [.call 138, .call 9, .localSet 12]
+def entrySite : List Instr := entryOperands ++ [.call 138, .call 9, .localSet 12]
 
 private def nestedBodies : Nat → List Instr → List (List Instr)
   | 0, _ => []
@@ -230,17 +230,16 @@ private theorem entry_operands
   exact .next carriesVector (.next rfl (.next rfl (.next suppliesBase
     (.next rfl (.next rfl (.next rfl .refl))))))
 
-/-- At the checked loop site, the Controller wraps the action map as a
-SupplyEntry, appends it to the existing vector, and saves the resulting
-vector handle. The preceding copy of the action word and the live descriptor
-are premises. The trace changes the object table and the vector local. -/
-theorem loaded_wrap_and_append_supply_entry {bytes : ByteArray} (controller : Contract.Loaded bytes protocol)
+/-- Run the verified entry wrapper from a caller already positioned at its
+checked instruction sequence. This form composes with the preceding copy. -/
+theorem loaded_wrap_and_append_supply_entry_in_frame {bytes : ByteArray} (controller : Contract.Loaded bytes protocol)
     (checked : controllerSupplyEntryChecked controller.core = true)
     (mapChecked : SupplyActionMap.controllerActionMapChecked controller.core = true)
     (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested) (limits : VM.LimitsConfig)
     (state : VM.State GuestLedger.State) (memory : MemoryState) (base : BitVec 32)
     (action : RuntimeVal) (actionWire : Word) (vectorIndex : Nat) (previous : List GuestObjects.VectorEntry)
-    (tail : List SorobanLean.Wasm.Value)
+    (rest : List Instr) (tail : List SorobanLean.Wasm.Value)
+    (code : state.frame.code = entrySite ++ rest) (stack : state.frame.stack = tail)
     (vectorLocal : state.frame.locals[12]? = some (.i64 (GuestObjects.reference vectorIndex 75)))
     (baseLocal : state.frame.locals[5]? = some (.i32 base))
     (visible : state.inst.memory = some memory)
@@ -252,13 +251,10 @@ theorem loaded_wrap_and_append_supply_entry {bytes : ByteArray} (controller : Co
     (localRoom : 4 ≤ limits.locals) (objectRoom : state.host.objects.size + 1 < 2^31)
     (lengthRoom : previous.length + 1 < 2^32) :
     let frameHost := LinkedLedger.contractFrameHost protocol controller.core ctx runChild
-    ∃ fn body index rest wire objects,
-      controller.core.functions[275 - controller.core.imports.size]? = some fn ∧
-      body ∈ nestedBodies 12 fn.body ∧ body.drop index = entrySite ++ rest ∧
+    ∃ wire objects,
       GuestInt256.decode objects wire =
         .ok (.vector (previous.map (·.value) ++ [supplyEntryValue action])) ∧
-      VM.Advances (VM.step controller.core frameHost limits)
-        (frame state state.frame.locals (body.drop index) tail)
+      VM.Advances (VM.step controller.core frameHost limits) state
         (frame {state with «host» := {state.host with objects}}
           (state.frame.locals.setIfInBounds 12 (.i64 wire)) rest tail) := by
   dsimp only
@@ -277,7 +273,6 @@ theorem loaded_wrap_and_append_supply_entry {bytes : ByteArray} (controller : Co
   let objects := wrappedObjects.push (.vector finalItems)
   have startRoom : state.host.objects.size < 2^31 := by omega
   have wrappedRoom : wrappedObjects.size < 2^31 := by simpa [wrappedObjects] using objectRoom
-  obtain ⟨fn, body, index, rest, found, within, shape⟩ := matched_entry_site checked
   let afterWrap := .call 9 :: .localSet 12 :: rest
   let atMap := frame state state.frame.locals (.call 138 :: afterWrap)
     (.i32 1 :: .i32 valuesAt :: .i32 1 :: .i32 20228 :: .i64 vectorWire :: tail)
@@ -315,14 +310,58 @@ theorem loaded_wrap_and_append_supply_entry {bytes : ByteArray} (controller : Co
   have decodes : GuestInt256.decode objects wire =
       .ok (.vector (previous.map (·.value) ++ [supplyEntryValue action])) := by
     simpa [objects, wire, finalItems] using final_vector_decodes wrappedObjects finalItems wrappedRoom
-  refine ⟨fn, body, index, rest, wire, objects, found, within, shape, decodes, ?_⟩
-  rw [shape]
-  exact operands.trans (wrapped.trans (.next append (.next saved .refl)))
+  have start : frame state state.frame.locals (entrySite ++ rest) tail = state := by
+    simp only [ReceiptSubtraction.frame, ← code, ← stack]
+  have ran := operands.trans (wrapped.trans (.next append (.next saved .refl)))
+  exact ⟨wire, objects, decodes, start ▸ ran⟩
+
+/-- At the checked loop site, the Controller wraps the action map as a
+SupplyEntry, appends it to the existing vector, and saves the resulting
+vector handle. The preceding copy of the action word and the live descriptor
+are premises. The trace changes the object table and the vector local. -/
+theorem loaded_wrap_and_append_supply_entry {bytes : ByteArray} (controller : Contract.Loaded bytes protocol)
+    (checked : controllerSupplyEntryChecked controller.core = true)
+    (mapChecked : SupplyActionMap.controllerActionMapChecked controller.core = true)
+    (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (memory : MemoryState) (base : BitVec 32)
+    (action : RuntimeVal) (actionWire : Word) (vectorIndex : Nat) (previous : List GuestObjects.VectorEntry)
+    (tail : List SorobanLean.Wasm.Value)
+    (vectorLocal : state.frame.locals[12]? = some (.i64 (GuestObjects.reference vectorIndex 75)))
+    (baseLocal : state.frame.locals[5]? = some (.i32 base))
+    (visible : state.inst.memory = some memory)
+    (key : SymbolCodec.readSliceDescriptor memory 20228 0 = .ok "action".toUTF8)
+    (loaded : GuestValueMemory.readWords (some memory) (base + 328).toNat 1 = .ok [actionWire])
+    (decoded : GuestInt256.decode state.host.objects actionWire = .ok action)
+    (valid : SupplyActionMap.validReference state.host.objects actionWire)
+    (previousVector : state.host.objects[vectorIndex]? = some (.vector previous))
+    (localRoom : 4 ≤ limits.locals) (objectRoom : state.host.objects.size + 1 < 2^31)
+    (lengthRoom : previous.length + 1 < 2^32) :
+    let frameHost := LinkedLedger.contractFrameHost protocol controller.core ctx runChild
+    ∃ fn body index rest wire objects,
+      controller.core.functions[275 - controller.core.imports.size]? = some fn ∧
+      body ∈ nestedBodies 12 fn.body ∧ body.drop index = entrySite ++ rest ∧
+      GuestInt256.decode objects wire =
+        .ok (.vector (previous.map (·.value) ++ [supplyEntryValue action])) ∧
+      VM.Advances (VM.step controller.core frameHost limits)
+        (frame state state.frame.locals (body.drop index) tail)
+        (frame {state with «host» := {state.host with objects}}
+          (state.frame.locals.setIfInBounds 12 (.i64 wire)) rest tail) := by
+  dsimp only
+  obtain ⟨fn, body, index, rest, found, within, shape⟩ := matched_entry_site checked
+  let atEntry := frame state state.frame.locals (body.drop index) tail
+  obtain ⟨wire, objects, decoded, ran⟩ :=
+    loaded_wrap_and_append_supply_entry_in_frame controller checked mapChecked ctx runChild limits
+      atEntry memory base action actionWire vectorIndex previous rest tail shape rfl vectorLocal baseLocal
+      visible key loaded decoded valid previousVector localRoom objectRoom lengthRoom
+  exact ⟨fn, body, index, rest, wire, objects, found, within, shape, decoded, ran⟩
 
 def controllerSupplyEntryKeyChecked (wasm : Module) : Bool :=
   (VM.instantiate wasm).toOption.any fun inst => inst.memory.any fun memory =>
+    Memory.assembleLE (Memory.readBytes memory.bytes 20228 4) == 20220 &&
+    Memory.assembleLE (Memory.readBytes memory.bytes 20232 4) == 6 &&
     (SymbolCodec.readSliceDescriptor memory 20228 0).toOption.any (· == "action".toUTF8)
 
 end LendingSupply.SupplyEntryVector
 
+#audit_soroban_theorem LendingSupply.SupplyEntryVector.loaded_wrap_and_append_supply_entry_in_frame
 #audit_soroban_theorem LendingSupply.SupplyEntryVector.loaded_wrap_and_append_supply_entry

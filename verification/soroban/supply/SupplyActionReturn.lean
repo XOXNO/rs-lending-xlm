@@ -32,22 +32,25 @@ def serializerEnds : List Instr → Bool
       (body.drop (body.length - 4)) && exactOps serializerEnd tail
   | _ => false
 
-private def callerSite : List Instr := .call 277 :: copyAction ++ [.localGet 12, .const (.i32 20228)]
-
-private def hasCallerSite : Nat → List Instr → Bool
+private def hasCallerSite (expected : List Instr) : Nat → List Instr → Bool
   | 0, _ => false
   | depth + 1, body =>
-    (List.range body.length).any (fun offset => ReceiptSubtraction.checksPrefix callerSite (body.drop offset)) ||
+    (List.range body.length).any (fun offset => ReceiptSubtraction.checksPrefix expected (body.drop offset)) ||
     body.any (fun instr => match instr with
-      | .block _ code | .loop _ code => hasCallerSite depth code
-      | .ite _ first second => hasCallerSite depth first || hasCallerSite depth second
+      | .block _ code | .loop _ code => hasCallerSite expected depth code
+      | .ite _ first second => hasCallerSite expected depth first || hasCallerSite expected depth second
       | _ => false)
+
+/-- Check the deposit helper's result copy and the specified continuation together. -/
+def controllerSupplyCallerContinuationChecked (wasm : Module) (continuation : List Instr) : Bool :=
+  (wasm.functions[275 - wasm.imports.size]?).any fun fn =>
+    hasCallerSite (.call 277 :: copyAction ++ continuation) 12 fn.body
 
 def controllerSupplyActionReturnChecked (wasm : Module) : Bool :=
   decide (wasm.imports.size ≤ 275 ∧ (VM.functionType wasm 277).toOption = some ⟨#[.i32, .i32], none⟩) &&
     (wasm.globals[0]?).any (fun decl => decl.mutable && decide (decl.init.type = .i32)) &&
     (wasm.functions[277 - wasm.imports.size]?).any (fun fn => serializerEnds (fn.body.drop 16)) &&
-    (wasm.functions[275 - wasm.imports.size]?).any (fun fn => hasCallerSite 12 fn.body)
+    controllerSupplyCallerContinuationChecked wasm [.localGet 12, .const (.i32 20228)]
 
 private theorem checked_global {wasm : Module} (checked : controllerSupplyActionReturnChecked wasm = true) :
     ∃ global, wasm.globals[0]? = some global ∧ global.mutable = true ∧ global.init.type = .i32 := by
@@ -73,7 +76,8 @@ private theorem finish_writes
     ∃ withMap withStatus, Memory.store memory.bytes (base + 336) 8 8 wire = .ok withMap ∧
       Memory.store withMap (base + 336) 0 8 (0#64) = .ok withStatus ∧
       Memory.loadU 64 8 withStatus base 336 = .ok 0 ∧ Memory.loadU 64 8 withStatus base 344 = .ok wire ∧
-      base.toNat + 352 ≤ withStatus.size := by
+      withStatus.size = memory.bytes.size ∧
+      (∀ i, i < base.toNat + 328 → withStatus[i]? = memory.bytes[i]?) := by
   let out := base + 336
   have pointer : out.toNat = base.toNat + 336 := by
     change (base + 336).toNat = _
@@ -83,7 +87,7 @@ private theorem finish_writes
     simp [Memory.effectiveAddress, pointer]
     omega
   obtain ⟨withMap, mapStore⟩ := store_fits memory.bytes out 8 wire fit
-  have mapSize := (Memory.store_spec mapStore).1
+  obtain ⟨mapSize, _, mapOutside⟩ := Memory.store_spec mapStore
   have statusFits : Memory.effectiveAddress out 0 + 8 ≤ withMap.size := by
     simp [Memory.effectiveAddress, pointer, mapSize]
     omega
@@ -103,10 +107,13 @@ private theorem finish_writes
     simp [Memory.effectiveAddress, pointer]
   have mapAddress : Memory.effectiveAddress out 8 = Memory.effectiveAddress base 344 := by
     simp [Memory.effectiveAddress, pointer, Nat.add_assoc]
-  exact ⟨withMap, withStatus, mapStore, statusStore,
+  refine ⟨withMap, withStatus, mapStore, statusStore,
     by simpa only [Memory.loadU, Memory.load, statusAddress] using writtenStatus,
     by simpa only [Memory.loadU, Memory.load, mapAddress] using mapAfter,
-    by rw [statusSize, mapSize]; exact bounds⟩
+    statusSize.trans mapSize, ?_⟩
+  intro index below
+  exact (untouched index (.inl (by simp [Memory.effectiveAddress, pointer]; omega))).trans
+    (mapOutside index (.inl (by simp [Memory.effectiveAddress, pointer]; omega)))
 
 private theorem copied_word_is_readable
     (memory : MemoryState) (base : BitVec 32) (wire : Word)
@@ -160,7 +167,8 @@ private theorem returns_written_action
     (bounds : base.toNat + 352 ≤ memory.bytes.size) (noWrap : base.toNat + 352 < 2^32) :
     ∃ written,
       Memory.loadU 64 8 written base 336 = .ok 0 ∧ Memory.loadU 64 8 written base 344 = .ok wire ∧
-      base.toNat + 352 ≤ written.size ∧
+      written.size = memory.bytes.size ∧
+      (∀ i, i < base.toNat + 328 → written[i]? = memory.bytes[i]?) ∧
       VM.Advances (VM.step wasm frameHost limits) state
         { state with
           frame := caller
@@ -170,7 +178,7 @@ private theorem returns_written_action
             globals := state.inst.globals.setIfInBounds 0 (.i32 (scratch + 32)) } } := by
   let step := VM.step wasm frameHost limits
   let out := base + 336
-  obtain ⟨withMap, written, mapStore, statusStore, statusRead, mapRead, writtenFits⟩ :=
+  obtain ⟨withMap, written, mapStore, statusStore, statusRead, mapRead, writtenSize, below⟩ :=
     finish_writes memory base wire bounds noWrap
   let mapMemory : MemoryState := {memory with bytes := withMap}
   let outputMemory : MemoryState := {memory with bytes := written}
@@ -251,7 +259,7 @@ private theorem returns_written_action
       ReceiptSubtraction.frame, result, callers] using ended
   have finishes : VM.Advances step (frame withOutput adjusted restoreStack) returned :=
     .next loadsScratch (.next rfl (.next rfl (.next restoresGlobal (.next returns .refl))))
-  exact ⟨written, statusRead, mapRead, writtenFits,
+  exact ⟨written, statusRead, mapRead, writtenSize, below,
     .next writesMap (.next rfl (.next setsSuccess (.next closesBlock
       (.next loadsOutput (.next loadsStatus (.next writesStatus finishes))))))⟩
 
@@ -266,6 +274,8 @@ private theorem copies_action_after_return
     (bounds : base.toNat + 352 ≤ memory.bytes.size) (noWrap : base.toNat + 352 < 2^32) :
     ∃ written,
       GuestValueMemory.readWords (some {memory with bytes := written}) (base + 328).toNat 1 = .ok [wire] ∧
+      written.size = memory.bytes.size ∧
+      (∀ i, i < base.toNat + 328 → written[i]? = memory.bytes[i]?) ∧
       VM.Advances (VM.step wasm frameHost limits) state
         (frame {state with inst := {state.inst with memory := some {memory with bytes := written}}}
           state.frame.locals rest state.frame.stack) := by
@@ -310,7 +320,11 @@ private theorem copies_action_after_return
       memory base 328 wire written stack rest visible stored
   have copyRun : VM.Advances step (frame state locals copy stack) copied :=
     .next copyDestination (.next copySource (.next readsAction (.next storesCopy .refl)))
-  exact ⟨written, read, .next atStatus (.next checksStatus (.next rfl (.next rfl (.next rfl copyRun))))⟩
+  obtain ⟨writtenSize, _, outside⟩ := Memory.store_spec stored
+  have below (i : Nat) (before : i < base.toNat + 328) : written[i]? = memory.bytes[i]? :=
+    outside i (.inl before)
+  exact ⟨written, read, writtenSize, below,
+    .next atStatus (.next checksStatus (.next rfl (.next rfl (.next rfl copyRun))))⟩
 
 /-- Starting immediately after the checked action-map call, helper 277 writes
 its success result and restores its stack pointer. The suspended helper 275
@@ -343,11 +357,13 @@ theorem loaded_action_return_and_copy {bytes : ByteArray} (controller : Contract
         memory := some {memory with bytes := written}
         globals := state.inst.globals.setIfInBounds 0 (.i32 (scratch + 32))} ∧
       GuestValueMemory.readWords final.inst.memory (base + 328).toNat 1 = .ok [wire] ∧
+      written.size = memory.bytes.size ∧
+      (∀ i, i < base.toNat + 328 → written[i]? = memory.bytes[i]?) ∧
       GuestInt256.decode final.host.objects wire = .ok action := by
   dsimp only
   let wasm := controller.core
   let frameHost := LinkedLedger.contractFrameHost protocol wasm ctx runChild
-  obtain ⟨written, status, actionRead, writtenFits, returns⟩ :=
+  obtain ⟨written, status, actionRead, writtenSize, returnBelow, returns⟩ :=
     returns_written_action wasm frameHost limits checked state caller ancestors memory base scratch wire code stack
       labels result callers outputLocal scratchLocal statusLocal visible bounds noWrap
   let replyMemory : MemoryState := {memory with bytes := written}
@@ -357,11 +373,13 @@ theorem loaded_action_return_and_copy {bytes : ByteArray} (controller : Contract
     inst := {state.inst with
       memory := some replyMemory
       globals := state.inst.globals.setIfInBounds 0 (.i32 (scratch + 32))}}
-  obtain ⟨copied, readable, copy⟩ := copies_action_after_return wasm frameHost limits parent replyMemory
-    base wire rest rfl parentCode parentBase status actionRead writtenFits noWrap
+  have writtenFits : base.toNat + 352 ≤ replyMemory.bytes.size := by simpa [replyMemory, writtenSize] using bounds
+  obtain ⟨copied, readable, copiedSize, copyBelow, copy⟩ := copies_action_after_return wasm frameHost limits
+    parent replyMemory base wire rest rfl parentCode parentBase status actionRead writtenFits noWrap
   let final := frame {parent with inst := {parent.inst with memory := some {replyMemory with bytes := copied}}}
     caller.locals rest caller.stack
-  exact ⟨copied, final, returns.trans copy, rfl, rfl, rfl, rfl, readable, decoded⟩
+  exact ⟨copied, final, returns.trans copy, rfl, rfl, rfl, rfl, readable, copiedSize.trans writtenSize,
+    fun i below => (copyBelow i below).trans (returnBelow i below), decoded⟩
 
 /-- Build the action map in the Controller serializer, return to the deposit
 loop and leave that exact map at base + 328 for the SupplyEntry wrapper. The
@@ -394,29 +412,36 @@ theorem loaded_serialize_and_copy_supply_action {bytes : ByteArray}
     (localRoom : 4 ≤ limits.locals) (objectRoom : state.host.objects.size < 2^31)
     (bounds : base.toNat + 352 ≤ memory.bytes.size) (noWrap : base.toNat + 352 < 2^32) :
     let frameHost := LinkedLedger.contractFrameHost protocol controller.core ctx runChild
-    ∃ fn code index wire objects final,
+    ∃ fn code index wire objects written final,
       controller.core.functions[277 - controller.core.imports.size]? = some fn ∧
       .block none code ∈ fn.body ∧
       VM.Advances (VM.step controller.core frameHost limits)
         (frame state state.frame.locals (code.drop index)) final ∧
       final.frame = {caller with code := rest} ∧ final.callers = ancestors ∧
       final.host = {state.host with objects} ∧
+      SupplyActionMap.actionMapAllocation state.host.objects objects wire ∧
+      final.inst.memory = some {memory with bytes := written} ∧
       GuestValueMemory.readWords final.inst.memory (base + 328).toNat 1 = .ok [wire] ∧
+      written.size = memory.bytes.size ∧
+      (∀ i, i < base.toNat + 328 → written[i]? = memory.bytes[i]?) ∧
       GuestInt256.decode final.host.objects wire = .ok (SupplyActionMap.poolActionValue receipt asset position) := by
   dsimp only
-  obtain ⟨fn, code, index, wire, objects, found, contains, _, mapDecoded, serialized⟩ :=
+  obtain ⟨fn, code, index, wire, objects, found, contains, _, allocated, mapDecoded, serialized⟩ :=
     SupplyActionMap.loaded_action_map_at_serializer controller mapChecked siteChecked ctx runChild limits
       state memory (base + 336) valuesAt receipt asset position amountWire assetWire positionWire
       [] outputLocal valuesLocal visible keys loaded amount hub pos amountRef assetRef positionRef
       localRoom objectRoom
   let mapDone := frame {state with «host» := {state.host with objects}} state.frame.locals actionBlockEnd
     [.i64 wire, .i32 (base + 336)]
-  obtain ⟨_, final, copied, callerFrame, remainingCallers, finalHost, _, readable, decoded⟩ :=
+  obtain ⟨written, final, copied, callerFrame, remainingCallers, finalHost, finalInst, readable,
+      writtenSize, below, decoded⟩ :=
     loaded_action_return_and_copy controller returnChecked ctx runChild limits mapDone caller ancestors memory
       base scratch wire (SupplyActionMap.poolActionValue receipt asset position) rest rfl rfl labels result
       callers parentCode parentBase outputLocal scratchLocal statusLocal visible bounds noWrap mapDecoded
-  exact ⟨fn, code, index, wire, objects, final, found, contains, serialized.trans copied,
-    callerFrame, remainingCallers, finalHost, readable, decoded⟩
+  have finalMemory : final.inst.memory = some {memory with bytes := written} :=
+    congrArg VM.Instance.memory finalInst
+  exact ⟨fn, code, index, wire, objects, written, final, found, contains, serialized.trans copied,
+    callerFrame, remainingCallers, finalHost, allocated, finalMemory, readable, writtenSize, below, decoded⟩
 
 end LendingSupply.SupplyActionReturn
 

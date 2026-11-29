@@ -35,6 +35,11 @@ def actionKeys (memory : MemoryState) : Prop :=
 def validReference (table : Table) (wire : Word) : Prop :=
   (Value.rawTag wire).isObject = true → ∃ object, GuestObjects.lookup table wire = .ok object
 
+/-- A fresh action map keeps all earlier guest object handles valid. -/
+def actionMapAllocation (before after : Table) (wire : Word) : Prop :=
+  wire = GuestObjects.reference before.size 76 ∧
+    ∃ entries, after = before.push (.map entries)
+
 private theorem from_action_memory
     (table : Table) (memory : MemoryState) (valuesAt : BitVec 32)
     (receipt : BitVec 128) (asset position : RuntimeVal) (amountWire assetWire positionWire : Word)
@@ -357,7 +362,8 @@ theorem loaded_action_map_call {bytes : ByteArray} (controller : Contract.Loaded
     (positionRef : validReference state.host.objects positionWire)
     (localRoom : 4 ≤ limits.locals) (objectRoom : state.host.objects.size < 2^31) :
     let frameHost := LinkedLedger.contractFrameHost protocol controller.core ctx runChild
-    ∃ wire objects, GuestInt256.decode objects wire = .ok (poolActionValue receipt asset position) ∧
+    ∃ wire objects, actionMapAllocation state.host.objects objects wire ∧
+      GuestInt256.decode objects wire = .ok (poolActionValue receipt asset position) ∧
       VM.Advances (VM.step controller.core frameHost limits) state
         (frame {state with «host» := {state.host with objects}}
           state.frame.locals rest (.i64 wire :: tail)) := by
@@ -369,7 +375,7 @@ theorem loaded_action_map_call {bytes : ByteArray} (controller : Contract.Loaded
     amountWire assetWire positionWire keys loaded amount hub pos amountRef assetRef positionRef
   have ran := loaded_dense_map_call controller checked ctx runChild limits state memory
     20300 valuesAt 3 entries rest tail code stack visible mapRead localRoom objectRoom
-  exact ⟨wire, objects, map_wire_decodes _ _ _ _ _ _ _ objectRoom, ran⟩
+  exact ⟨wire, objects, ⟨rfl, entries, rfl⟩, map_wire_decodes _ _ _ _ _ _ _ objectRoom, ran⟩
 
 /-- Instructions after the map helper returns in the serializer block. -/
 def actionResultWrites : List Instr :=
@@ -464,6 +470,7 @@ theorem loaded_action_map_at_serializer {bytes : ByteArray} (controller : Contra
     ∃ fn code index wire objects,
       controller.core.functions[277 - controller.core.imports.size]? = some fn ∧
       .block none code ∈ fn.body ∧ code.drop index = mapCallSite ∧
+      actionMapAllocation state.host.objects objects wire ∧
       GuestInt256.decode objects wire = .ok (poolActionValue receipt asset position) ∧
       VM.Advances (VM.step controller.core frameHost limits)
         (frame state state.frame.locals (code.drop index) tail)
@@ -477,11 +484,11 @@ theorem loaded_action_map_at_serializer {bytes : ByteArray} (controller : Contra
     (.i32 3 :: .i32 valuesAt :: .i32 3 :: .i32 20300 :: .i32 out :: tail)
   have operands := puts_action_map_operands controller.core frameHost limits state out valuesAt
     continuation tail outputLocal valuesLocal
-  obtain ⟨wire, objects, decoded, returned⟩ :=
+  obtain ⟨wire, objects, allocated, decoded, returned⟩ :=
     loaded_action_map_call controller checked ctx runChild limits atCall memory valuesAt receipt
       asset position amountWire assetWire positionWire continuation (.i32 out :: tail) rfl rfl
       visible keys loaded amount hub pos amountRef assetRef positionRef localRoom objectRoom
-  refine ⟨fn, code, index, wire, objects, found, contains, shape, decoded, ?_⟩
+  refine ⟨fn, code, index, wire, objects, found, contains, shape, allocated, decoded, ?_⟩
   rw [shape]
   exact operands.trans returned
 
