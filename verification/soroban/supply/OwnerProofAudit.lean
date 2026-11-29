@@ -2,3 +2,4 @@ import OwnerOfEntry
 import SorobanLean.ProofAudit
 
 #audit_soroban_theorem LendingSupply.OwnerOfEntry.loaded_owner_vector_returns_key
+#audit_soroban_theorem LendingSupply.OwnerOfEntry.loaded_owner_read_reaches_ttl

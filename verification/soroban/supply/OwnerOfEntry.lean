@@ -1,3 +1,4 @@
+import Lean.Elab.Tactic
 import SorobanLean.Wasm.Contract
 import SorobanLean.Wasm.Execution
 import SorobanLean.Host.GuestValueMemory
@@ -1115,6 +1116,201 @@ theorem loaded_owner_vector_returns_key
   exact ⟨code, final, wire, objects, output, found, advances_trans advance (.next returned returnRun),
     finalFrame, finalCallers, finalHost.trans helperHost, finalMemory, restored, words, key⟩
 
+private def ownerStorageGetType : FuncType := ⟨#[.i64, .i64], some .i64⟩
+
+/-- Import 0 must be the persistent get import used in the checked branch. -/
+def ownerStorageGetChecked (wasm : Module) : Bool :=
+  (wasm.imports[0]?).any (fun decl => decide (decl.moduleName = "l" ∧ decl.fieldName = "1")) &&
+    decide ((VM.functionType wasm 0).toOption = some ownerStorageGetType)
+
+private theorem owner_storage_get_abi {wasm : Module}
+    (checked : ownerStorageGetChecked wasm = true) :
+    VM.functionType wasm 0 = .ok ownerStorageGetType ∧
+      ∃ ix, wasm.imports[0]? = some ⟨"l", "1", ix⟩ := by
+  obtain ⟨names, typeChecked⟩ := Bool.and_eq_true_iff.mp checked
+  have agrees := of_decide_eq_true typeChecked
+  have signature : VM.functionType wasm 0 = .ok ownerStorageGetType := by
+    cases result : VM.functionType wasm 0 <;> simp_all [Except.toOption]
+  refine ⟨signature, ?_⟩
+  cases found : wasm.imports[0]? with
+  | none => simp [found] at names
+  | some entry =>
+    cases entry with
+    | mk moduleName fieldName ix =>
+      have named : moduleName = "l" ∧ fieldName = "1" := by simpa [found] using names
+      obtain ⟨rfl, rfl⟩ := named
+      exact ⟨ix, rfl⟩
+
+private def ownerReadHostState (state : SorobanLean.Host.GuestLedger.State)
+    (objects : SorobanLean.Host.GuestObjects.Table) : SorobanLean.Host.GuestLedger.State :=
+  let store := SorobanLean.Host.GuestExecutableStorage.projectStorage state.contractTtl state.store
+  { state with
+    store := store
+    contractTtl := SorobanLean.Host.GuestExecutableStorage.projectReferences store state.contractTtl
+    objects := objects }
+
+open SorobanLean.Host in
+private theorem storage_owner_address_wire (table : GuestObjects.Table) (owner : RuntimeVal)
+    (room : table.size < 2^31)
+    (address : ∃ id, owner = .address id ∨ owner = .contractAddress id) :
+    ∃ wire objects, GuestInt256.encode table owner = .ok (wire, objects) ∧
+      GuestInt256.decode objects wire = .ok owner ∧
+      (wire &&& 255) = 77 := by
+  have decoded (object : GuestObjects.Object) (tag : object.tag = 77)
+      (accepts : (match (generalizing := false) object with
+        | .scalar (.address id) => Except.ok (.address id)
+        | .contractAddress id => Except.ok (.contractAddress id)
+        | _ => throw GuestObjects.invalidValue) = (Except.ok owner : Except Trap RuntimeVal)) :
+      GuestInt256.decode (table.push object) (GuestObjects.reference table.size 77) = .ok owner := by
+    have found := GuestObjects.alloc_lookup table object room
+    rw [tag] at found
+    unfold GuestInt256.decode
+    rw [GuestObjects.rawTag_reference]
+    change GuestObjects.readAddress (table.push object) (GuestObjects.reference table.size 77) = _
+    unfold GuestObjects.readAddress
+    rw [found]
+    cases object <;> simp_all [Bind.bind, Except.bind, Pure.pure, Except.pure]
+    rename_i scalar
+    cases scalar <;> simp_all
+  have mask : (GuestObjects.reference table.size 77 &&& 255) = 77 := by
+    rw [tag_mask, GuestObjects.rawTag_reference]
+    rfl
+  rcases address with ⟨id, rfl | rfl⟩
+  · exact ⟨_, _, by simp [GuestInt256.encode, GuestObjects.encode, GuestObjects.alloc, room,
+        GuestObjects.Object.tag],
+      decoded (.scalar (.address id)) rfl rfl, mask⟩
+  · exact ⟨_, _, by simp [GuestInt256.encode, GuestObjects.alloc, room, GuestObjects.Object.tag],
+      decoded (.contractAddress id) rfl rfl, mask⟩
+
+open SorobanLean.Host in
+private theorem read_owner_in_ledger
+    (ctx : GuestLedger.Context) (state : GuestLedger.State)
+    (typeIndex : Nat) (keyWire : BitVec 64) (tokenId : BitVec 32) (owner : RuntimeVal)
+    (source : Option GuestObjects.Word) (deadline : Option UInt32)
+    (key : GuestInt256.decode state.objects keyWire = .ok (OwnerStorage.ownerKey tokenId))
+    (room : state.objects.size < 2^31)
+    (address : ∃ id, owner = .address id ∨ owner = .contractAddress id)
+    (readable : Storage.enforce ctx.storage (ctx.storage.slot .persistent (OwnerStorage.ownerKey tokenId))
+      .readOnly = .ok ())
+    (existsOwner : state.store (ctx.storage.slot .persistent (OwnerStorage.ownerKey tokenId)) =
+      some ⟨⟨owner, source⟩, deadline⟩) :
+    ∃ wire objects, (∀ memory, GuestLedger.invoke ctx ⟨"l", "1", typeIndex⟩ #[.i64 keyWire, .i64 1#64]
+        memory state = ⟨.ok (some (.i64 wire)), memory, ownerReadHostState state objects⟩) ∧
+      GuestInt256.decode objects wire = .ok owner ∧ (wire &&& 255) = 77 := by
+  let store := GuestExecutableStorage.projectStorage state.contractTtl state.store
+  let slot := ctx.storage.slot .persistent (OwnerStorage.ownerKey tokenId)
+  have projected : store slot = state.store slot :=
+    GuestExecutableStorage.storage_projection_ordinary _ _ _ rfl
+  have found : store (ctx.storage.slot .persistent (OwnerStorage.ownerKey tokenId)) =
+      some ⟨⟨owner, source⟩, deadline⟩ := projected.trans existsOwner
+  have read : Storage.getContractData ctx.storage store .persistent (OwnerStorage.ownerKey tokenId) =
+      .ok ⟨owner, source⟩ := by
+    simp [Storage.get_contract_data_spec, readable, Storage.valueAt, found]
+  obtain ⟨wire, objects, encoded, decoded, tag⟩ := storage_owner_address_wire state.objects owner room address
+  refine ⟨wire, objects, ?_, decoded, tag⟩
+  intro memory
+  let frame : GuestStorage.WireState GuestObjects.Table GuestObjects.VectorEntry RuntimeVal Auth.ContractId :=
+    ⟨store, state.objects, state.inadmissibleInstanceKeys⟩
+  let validation := GuestExecutableStorage.validation ctx.ttlContext state.contractTtl
+    GuestObjects.VectorEntry.value
+  have reply :
+      GuestStorage.invokeStorageValidated ctx.storage ctx.time GuestInt256.decode GuestVector.readEntry
+        GuestLedger.returnStoredValue GuestLedger.admissibleStorageKey validation ⟨"l", "1", typeIndex⟩
+        #[.i64 keyWire, .i64 1#64] memory frame =
+        ⟨.ok (some (.i64 wire)), memory, { frame with objects }⟩ := by
+    have persistent : GuestStorage.decodeDurability 1#64 = .ok .persistent := rfl
+    -- Reduce the storage dispatch to its read while keeping the symbolic key and value.
+    run_tac
+      let goal ← Lean.Elab.Tactic.getMainGoal
+      goal.withContext do
+        let target ← Lean.Meta.whnf (← goal.getType)
+        let some (_, lhs, rhs) := target.eq? | throwError "Expected an equation"
+        let outer ← Lean.Meta.withTransparency .all (Lean.Meta.whnf lhs)
+        let some call := outer.getAppArgs.find? (fun arg =>
+          arg.getAppFn.constName?.any (fun n => n.toString.endsWith ".GuestStorage.execute"))
+          | throwError "Expected a storage operation"
+        let reduced ← Lean.Meta.withTransparency .all (Lean.Meta.whnf call)
+        let normalized := outer.replace fun e => if e == call then some reduced else none
+        let equation ← Lean.Meta.mkEq normalized rhs
+        let next ← goal.change equation
+        Lean.Elab.Tactic.replaceMainGoal [next]
+    simp [frame, key, persistent, read, GuestLedger.returnStoredValue, encoded, Bind.bind, Except.bind,
+      Except.mapError, Pure.pure, Except.pure] <;> rfl
+  have routed : GuestLedger.route ⟨"l", "1", typeIndex⟩ = some .storage := rfl
+  unfold GuestLedger.invoke
+  rw [routed]
+  simp only [validation, frame, store, reply, ownerReadHostState]
+
+private def ownerStorageGetPrefix : List Instr :=
+  [.localGet 2, .const (.i64 1#64), .call 0]
+
+open SorobanLean.Host in
+/-- On the checked existing-owner branch, the guest calls persistent storage
+    with a key that decodes to `[Owner, tokenId]`. The address from that slot is
+    saved for the return and the guest reaches the TTL helper with the original
+    key pointer and the fixed threshold and extension. The after-read host
+    state includes the ledger's normal reference-store projection. -/
+theorem loaded_owner_read_reaches_ttl
+    {bytes : ByteArray} {protocol : UInt32} (artifact : Contract.Loaded bytes protocol)
+    (getChecked : ownerStorageGetChecked artifact.core = true)
+    (ttlChecked : ownerOfTtlChecked artifact.core = true)
+    (ctx : GuestLedger.Context) (limits : VM.LimitsConfig) (state : VM.State GuestLedger.State)
+    (keyPtr stackPtr tokenId : BitVec 32) (keyWire : BitVec 64) (owner : RuntimeVal)
+    (source : Option GuestObjects.Word) (deadline : Option UInt32)
+    (key : GuestInt256.decode state.host.objects keyWire = .ok (OwnerStorage.ownerKey tokenId))
+    (room : state.host.objects.size < 2^31)
+    (address : ∃ id, owner = .address id ∨ owner = .contractAddress id)
+    (readable : Storage.enforce ctx.storage (ctx.storage.slot .persistent (OwnerStorage.ownerKey tokenId))
+      .readOnly = .ok ())
+    (existsOwner : state.host.store (ctx.storage.slot .persistent (OwnerStorage.ownerKey tokenId)) =
+      some ⟨⟨owner, source⟩, deadline⟩) :
+    let host := GuestBytes.withVisibleMemory artifact.core (GuestLedger.invoke ctx)
+    ∃ code rest wire objects, ownerAfterStorageGet artifact.core = some code ∧
+      GuestInt256.decode objects wire = .ok owner ∧
+      VM.Advances (VM.step artifact.core host limits)
+        (ownerResultFrame state keyPtr stackPtr keyWire (ownerStorageGetPrefix ++ code) [])
+        (ownerResultFrame { state with host := ownerReadHostState state.host objects } keyPtr stackPtr wire
+          (.call 26 :: rest) [.i32 518400, .i32 501120, .i32 keyPtr]) := by
+  intro host
+  let step := VM.step artifact.core host limits
+  obtain ⟨code, found, shape⟩ : ∃ code, ownerAfterStorageGet artifact.core = some code ∧
+      checkOwnerTtlCode code = true := by
+    unfold ownerOfTtlChecked at ttlChecked
+    cases result : ownerAfterStorageGet artifact.core with
+    | none => simp [result] at ttlChecked
+    | some code => exact ⟨code, rfl, by simpa [result] using ttlChecked⟩
+  obtain ⟨signature, typeIndex, importFound⟩ := owner_storage_get_abi getChecked
+  obtain ⟨rest, rfl⟩ := checkedOwnerTtlPrefix shape
+  let code := ownerResultPrefix ++ .call 26 :: rest
+  let importDecl : Import := ⟨"l", "1", typeIndex⟩
+  obtain ⟨wire, objects, invoke, decoded, tag⟩ := read_owner_in_ledger ctx state.host
+    typeIndex keyWire tokenId owner source deadline key room address readable existsOwner
+  have visible : host importDecl #[.i64 keyWire, .i64 1#64] state.inst.memory state.host =
+      ⟨.ok (some (.i64 wire)), state.inst.memory, ownerReadHostState state.host objects⟩ := by
+    dsimp only [host, importDecl, GuestBytes.withVisibleMemory]
+    split <;> (try dsimp only []) <;> rw [invoke]
+  let readState := { state with host := ownerReadHostState state.host objects }
+  let before := ownerResultFrame state keyPtr stackPtr keyWire [] [.i64 1#64, .i64 keyWire]
+  have isImport : 0 < artifact.core.imports.size := by
+    by_cases inside : 0 < artifact.core.imports.size
+    · exact inside
+    · rw [Array.getElem?_eq_none (Nat.le_of_not_gt inside)] at importFound
+      contradiction
+  have prepared :
+      takeSteps step 2 (ownerResultFrame state keyPtr stackPtr keyWire (ownerStorageGetPrefix ++ code) []) =
+        some (ownerResultFrame state keyPtr stackPtr keyWire (.call 0 :: code) [.i64 1#64, .i64 keyWire]) := rfl
+  have called : step (ownerResultFrame state keyPtr stackPtr keyWire (.call 0 :: code)
+      [.i64 1#64, .i64 keyWire]) =
+        .next (ownerResultFrame readState keyPtr stackPtr keyWire code [.i64 wire]) := by
+    have ran := VM.call_import_step artifact.core host limits before code 0 ownerStorageGetType
+      importDecl isImport importFound signature
+    simp [before, ownerResultFrame, ownerStorageGetType, Value.type] at ran
+    rw [visible] at ran
+    simpa [step, ownerResultFrame, readState, Value.type] using ran
+  exact ⟨code, rest, wire, objects, found, decoded,
+    advances_trans (takeSteps_advances prepared)
+      (.next called (owner_result_supplies_ttl_parameters _ host limits readState keyPtr stackPtr keyWire wire rest tag))⟩
+
 end LendingSupply.OwnerOfEntry
 
 open SorobanLean.Wasm in
@@ -1139,4 +1335,6 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Position NFT vector import requires the checked signature and memory export")
   unless LendingSupply.OwnerOfEntry.ownerWriterReturnChecked artifact.core do
     throw (IO.userError "Position NFT vector writer differs from the checked return sequence")
-  IO.println "Position NFT owner_of wrapper, persistent TTL import, and vector writer match the symbolic proofs."
+  unless LendingSupply.OwnerOfEntry.ownerStorageGetChecked artifact.core do
+    throw (IO.userError "Position NFT owner storage get differs from the checked l/1 call")
+  IO.println "Position NFT owner_of wrapper, owner storage read, persistent TTL import, and vector writer match the symbolic proofs."
