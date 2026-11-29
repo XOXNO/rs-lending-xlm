@@ -77,8 +77,16 @@ trace. A successful call restores the stack global and returns to the
 caller of `f57`. The trap cases preserve the child response at the VM trap
 boundary. The token call starts with the caller's ledger and authorization
 state. Its object table also contains the Pool address, the amount object
-when one is needed, and the refund argument vector. The caller's accounting
-and enclosing rollback remain open.
+when one is needed, and the refund argument vector.
+
+`poolRepayPositiveRefundPaysTrustline` connects that token input to the
+linked native SAC model. The proof covers a direct Pool invoker, an issued
+asset, a nonissuer trustline, and execution without a signed-credential
+authorization context. The footprint, available balance, trustline limits,
+and TTL conditions are explicit. The trace returns to the caller with the
+exact Pool debit, trustline credit, transfer event, and authorization state.
+It also preserves the payloads and TTLs of unrelated slots. The caller's
+accounting and enclosing rollback remain open.
 
 Run the [shared verification runner](../README.md) to check the release
 hash, the linked proofs, and the replays using the pinned Soroban Lean

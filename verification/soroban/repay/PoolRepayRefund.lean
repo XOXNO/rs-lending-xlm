@@ -2,6 +2,7 @@ import SorobanLean.Host.LinkedLedger
 import SorobanLean.ProofAudit
 import SorobanLean.Wasm.Execution
 import PoolRepayAmount
+import SacPayout
 import ThreeWordCopy
 
 namespace LendingRepay
@@ -1683,6 +1684,202 @@ theorem poolRepayPositiveRefundFromCall
   exact enteredRefund.trans ((completed word response tag).trans
     (.next returnedFromBranch (.next returnedFromHelper .refl)))
 
+open LendingVerification.SacPayout (tokenContext)
+
+/-- Ledger premises for an unsigned refund of an issued asset to an existing
+nonissuer trustline. The Pool in the active authorization frame is the direct
+invoker of the token. -/
+structure IssuedRefundConditions (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context)
+    (state : GuestLedger.State) (token : Auth.ContractId) (recipient : SacClassic.AccountId)
+    (amount : BitVec 128) where
+  invoker : Auth.Invocation RuntimeVal
+  ancestors : List (Auth.Invocation RuntimeVal)
+  issuer : SacClassic.AccountId
+  asset : ContractId.Asset
+  balance : SacContractBalance.BalanceValue
+  trustline : SacClassic.Trustline
+  metadata : SacMetadata.Text
+  bounds : Int × Int
+  renewed : GuestLedger.State
+  written : GuestLedger.FrameStore
+  debited : GuestLedger.FrameStore
+  available : state.auth.frames.any (fun frame => frame.isContractCall && frame.contract == token) = false
+  resolved : LinkedLedger.resolve registry (tokenContext ctx token) state = .ok .stellarAsset
+  unsigned : state.signedAuthorization = none
+  frames : state.auth.frames = invoker :: ancestors
+  contractCall : invoker.isContractCall = true
+  poolInvokes : invoker.contract = ctx.contractId
+  executableTtl : StellarAsset.extend (tokenContext ctx token) state = .ok renewed
+  positive : 0 < amount.toInt
+  amountFits : SacClassic.fitsI64 amount.toInt
+  identified : SacMetadata.asset (tokenContext ctx token).storage state.store = .ok asset
+  text : SacMetadata.metadata (tokenContext ctx token).storage state.store = .ok metadata
+  issued : SacClassic.issuer asset = some issuer
+  nonissuer : issuer ≠ recipient
+  source : SacContractBalance.read (tokenContext ctx token).storage state.store ctx.contractId = .ok (some balance)
+  sourceAuthorized : balance.authorized = true
+  funded : amount.toInt ≤ balance.amount
+  sourceFits : SacContractBalance.Fits (balance.amount - amount.toInt)
+  sourceWrite : Storage.putContractData (tokenContext ctx token).storage state.store .persistent
+    (SacContractBalance.key ctx.contractId)
+    ⟨SacContractBalance.encode {balance with amount := balance.amount - amount.toInt}, none⟩ = .ok written
+  balanceTtl : Storage.extendContractDataTtl (tokenContext ctx token).storage written ctx.time .persistent
+    (SacContractBalance.key ctx.contractId) SacContractBalance.balanceThreshold SacContractBalance.balanceExtension =
+      .ok debited
+  destination : state.classic.trustlines asset recipient = some trustline
+  destinationAuthorized : ((trustline.flags &&& 1) != 0) = true
+  destinationWrite : (StellarAsset.classicContext (tokenContext ctx token)).footprint
+    (.trustline asset recipient) = some .readWrite
+  destinationCap : SacClassic.trustlineBounds trustline = .ok bounds
+  destinationWithin : SacClassic.fitsI64 (trustline.balance + amount.toInt) ∧
+    bounds.1 ≤ trustline.balance + amount.toInt ∧ trustline.balance + amount.toInt ≤ bounds.2
+
+private theorem positiveRefundGuards (high low : Word) (positive : 0 < (high ++ low).toInt) :
+    0 ≤ high.toInt ∧ low ||| high ≠ 0 := by
+  constructor
+  · cases sign : high.msb with
+    | false => exact BitVec.toInt_nonneg_of_msb_false sign
+    | true =>
+      have negative := BitVec.toInt_neg_of_msb_true (x := high ++ low) (BitVec.msb_append.trans sign)
+      omega
+  · intro bothZero
+    obtain ⟨rfl, rfl⟩ := BitVec.or_eq_zero_iff.mp bothZero
+    simp at positive
+
+private theorem executableRenewalKeepsObjects (ctx : GuestLedger.Context) (state renewed : GuestLedger.State)
+    (objects : GuestObjects.Table) (renewal : StellarAsset.extend ctx state = .ok renewed) :
+    StellarAsset.extend ctx {state with objects} = .ok {renewed with objects} := by
+  let result := ContractTtl.extendBoth ctx.ttlContext
+    (GuestExecutableStorage.effectiveReferences state.store state.contractTtl) ctx.time ctx.contractId
+    (6 * 17280) (7 * 17280)
+  change (result.mapError GuestContractTtl.errorTrap).bind (fun updated =>
+    .ok {state with contractTtl := updated}) = .ok renewed at renewal
+  change (result.mapError GuestContractTtl.errorTrap).bind (fun updated =>
+    .ok {state with contractTtl := updated, objects}) = .ok {renewed with objects}
+  cases computed : result.mapError GuestContractTtl.errorTrap with
+  | error trap => simp [computed, Except.bind] at renewal
+  | ok updated =>
+    have same : {state with contractTtl := updated} = renewed := by
+      simpa [computed, Except.bind] using renewal
+    simp only [Except.bind, ← same]
+
+set_option maxHeartbeats 1450000 in
+/-- In the ordinary unsigned issued-asset case, the payout proved at the
+actual token input completes the released f57 refund and credits the
+specified trustline. The endpoint proof observes the same child state that
+is returned by the native SAC model. -/
+theorem poolRepayPositiveRefundPaysTrustline
+    {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (protocol : pool.interfaceVersion.protocol = 28)
+    (entryChecked : poolRepayPositiveRefundChecked pool.core = true)
+    (amountChecked : Amount.poolRepayAmountChecked pool.core = true)
+    (sourceChecked : Amount.poolRepaySourcesChecked pool.core = true)
+    (outerChecked : poolRepayOuterCopyChecked pool.core = true)
+    (returnChecked : poolRepayReturnChecked pool.core = true)
+    (transferChecked : poolRepayTransferChecked pool.core = true)
+    (vectorChecked : poolRepayVectorChecked pool.core = true)
+    (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context) (fuel depth : Nat)
+    (limits : VM.LimitsConfig) (localsRoom : 7 ≤ limits.locals)
+    (state : VM.State GuestLedger.State) (memory : MemoryState) (old : BitVec 32)
+    (asset payer low high : Word) (tail : List SorobanLean.Wasm.Value) (rest : List Instr)
+    (code : state.frame.code = .call 57 :: rest)
+    (stack : state.frame.stack = .i64 high :: .i64 low :: .i64 payer :: .i64 asset :: tail)
+    (pointer : state.inst.globals[0]? = some (.i32 old)) (visible : state.inst.memory = some memory)
+    (bounds : (old - 48).toNat + 48 ≤ memory.bytes.size)
+    (range : (old - 48).toNat + 48 < 2^32)
+    (amountBounds : (old - 48 - 16).toNat + 16 ≤ memory.bytes.size)
+    (room : state.host.objects.size + 2 < 2^31)
+    (assetIndex : Nat) (token : Auth.ContractId) (recipient : SacClassic.AccountId)
+    (assetWire : asset = GuestObjects.reference assetIndex 77)
+    (assetPresent : state.host.objects[assetIndex]? = some (.contractAddress token))
+    (payerTag : Value.rawTag payer = 77)
+    (decodedPayer : GuestInt256.decode state.host.objects payer = .ok (.address recipient))
+    (payout : IssuedRefundConditions registry ctx state.host token recipient (high ++ low)) :
+    let amount := high ++ low
+    let transferRequest := LendingVerification.SacPayout.request token ctx.contractId recipient amount
+    let runChild := LinkedLedger.runChild registry ctx fuel (depth + 1)
+    let step := VM.step pool.core (LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild) limits
+    let slot := (tokenContext ctx token).storage.slot .persistent (SacContractBalance.key ctx.contractId)
+    let debit := {payout.balance with amount := payout.balance.amount - amount.toInt}
+    let credit := {payout.trustline with balance := payout.trustline.balance + amount.toInt}
+    ∃ (childInput next : GuestLedger.State) (childMemory : Option MemoryState),
+      childInput = {state.host with objects := childInput.objects} ∧
+      runChild transferRequest childInput = (.ok .void, next) ∧
+      VM.Advances step state (applyRefundReply {state with frame := refundCaller state rest tail}
+        ⟨.ok (some (.i64 Value.fromVoid)), childMemory, next⟩) ∧
+      Storage.valueAt next.store slot = some ⟨SacContractBalance.encode debit, none⟩ ∧
+      next.classic = state.host.classic.putTrustline payout.asset recipient credit ∧
+      next.auth = (state.host.auth.pushFrame ⟨token, transferRequest.functionName, transferRequest.args⟩).popFrame ∧
+      next.signedAuthorization = none ∧
+      next.objects = childInput.objects ∧ next.contractTtl = payout.renewed.contractTtl ∧
+      next.events = GuestEvents.record state.host.events token
+        [SacMetadata.symbolValue "transfer", .contractAddress ctx.contractId, .address recipient, .string payout.metadata.name]
+        (StellarAsset.intValue amount.toInt) ∧
+      (∀ other, other ≠ slot →
+        (Storage.valueAt next.store other).map (·.value) = (Storage.valueAt state.host.store other).map (·.value) ∧
+        Storage.ttlAt next.store other = Storage.ttlAt state.host.store other) ∧
+      ∃ oldTtl currentTtl, Storage.ttlAt state.host.store slot = some oldTtl ∧
+        Storage.ttlAt next.store slot = some currentTtl ∧ oldTtl.toNat ≤ currentTtl.toNat := by
+  dsimp only
+  let amount := high ++ low
+  let runChild := LinkedLedger.runChild registry ctx fuel (depth + 1)
+  let request := LendingVerification.SacPayout.request token ctx.contractId recipient amount
+  obtain ⟨nonnegative, nonzero⟩ := positiveRefundGuards high low payout.positive
+  obtain ⟨childInput, _, childMemory, _, onlyAllocated, _, _, _, completes⟩ :=
+    poolRepayPositiveRefundFromCall pool protocol entryChecked amountChecked sourceChecked outerChecked
+      returnChecked transferChecked vectorChecked registry ctx fuel (depth + 1) limits localsRoom
+      state memory old asset payer low high tail rest code stack pointer visible bounds range amountBounds
+      nonnegative nonzero room assetIndex token (.account recipient) assetWire assetPresent payerTag decodedPayer
+  have onlyObjects : childInput = {state.host with objects := childInput.objects} := by
+    rw [onlyAllocated]
+    rfl
+  have sameStore : childInput.store = state.host.store := by
+    simpa only using congrArg GuestLedger.State.store onlyObjects
+  have sameClassic : childInput.classic = state.host.classic := by
+    simpa only using congrArg GuestLedger.State.classic onlyObjects
+  have sameAuth : childInput.auth = state.host.auth := by
+    simpa only using congrArg GuestLedger.State.auth onlyObjects
+  have sameUnsigned : childInput.signedAuthorization = state.host.signedAuthorization :=
+    by simpa only using congrArg GuestLedger.State.signedAuthorization onlyObjects
+  have resolved : LinkedLedger.resolve registry (tokenContext ctx token) childInput = .ok .stellarAsset := by
+    rw [onlyAllocated]
+    exact payout.resolved
+  let renewed := {payout.renewed with objects := childInput.objects}
+  have executableTtl : StellarAsset.extend (tokenContext ctx token) childInput = .ok renewed := by
+    have extended := executableRenewalKeepsObjects (tokenContext ctx token) state.host payout.renewed
+      childInput.objects payout.executableTtl
+    rwa [← onlyObjects] at extended
+  obtain ⟨next, executed, stored, credited, renewedTtl, restoredObjects, popped, unsigned, event,
+      unchanged, storageTtl⟩ :=
+    LendingVerification.SacPayout.linked_issued_asset_payout registry ctx fuel depth childInput renewed token
+      ctx.contractId recipient payout.issuer amount payout.invoker payout.ancestors payout.asset payout.balance
+      payout.trustline payout.metadata payout.bounds payout.written payout.debited
+      (by rw [sameAuth]; exact payout.available) resolved (sameUnsigned.trans payout.unsigned)
+      (by rw [sameAuth]; exact payout.frames) payout.contractCall payout.poolInvokes executableTtl payout.positive
+      payout.amountFits (by rw [sameStore]; exact payout.identified) (by rw [sameStore]; exact payout.text)
+      payout.issued payout.nonissuer (by rw [sameStore]; exact payout.source) payout.sourceAuthorized payout.funded
+      payout.sourceFits (by rw [sameStore]; exact payout.sourceWrite) payout.balanceTtl
+      (by rw [sameClassic]; exact payout.destination) payout.destinationAuthorized payout.destinationWrite
+      payout.destinationCap payout.destinationWithin
+  have execution : runChild request childInput = (.ok .void, next) := executed
+  have response : dispatchReply (LinkedLedger.runChild registry ctx fuel (depth + 1))
+      (refundRequest token ctx.contractId (.account recipient) (high ++ low)) childInput childMemory =
+      ⟨.ok (some (.i64 Value.fromVoid)), childMemory, next⟩ := by
+    change dispatchReply runChild request childInput childMemory = _
+    unfold dispatchReply
+    rw [execution]
+    change (⟨.ok (some (.i64 Value.fromVoid)), childMemory, {next with objects := childInput.objects}⟩ :
+      VM.HostReply GuestLedger.State) = _
+    rw [← restoredObjects]
+  have completed := completes Value.fromVoid (congrArg VM.HostReply.result response) rfl
+  rw [response] at completed
+  have sameEvents : childInput.events = state.host.events := by
+    simpa only using congrArg GuestLedger.State.events onlyObjects
+  exact ⟨childInput, next, childMemory, onlyObjects, execution, completed, stored,
+    by simpa only [sameClassic] using credited, by simpa only [sameAuth] using popped,
+    unsigned, restoredObjects, renewedTtl, by simpa only [sameEvents] using event,
+    by simpa only [sameStore] using unchanged, by simpa only [sameStore] using storageTtl⟩
+
 end LendingRepay
 
 #audit_soroban_theorem LendingRepay.poolRepayZeroRefundSkipsToken
@@ -1695,6 +1892,7 @@ end LendingRepay
 #audit_soroban_theorem LendingRepay.poolRepayRefundFromCall
 #audit_soroban_theorem LendingRepay.poolRepayPositiveRefundPassesCurrentPool
 #audit_soroban_theorem LendingRepay.poolRepayPositiveRefundFromCall
+#audit_soroban_theorem LendingRepay.poolRepayPositiveRefundPaysTrustline
 
 open SorobanLean.Wasm SorobanLean.Host in
 def main (args : List String) : IO Unit := do
