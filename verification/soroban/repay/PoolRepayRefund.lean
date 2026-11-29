@@ -188,15 +188,45 @@ private def checkedTransferWrapper : List Instr → Bool
     decide (mask = 255 ∧ voidTag = 2)
   | _ => false
 
-private def hasTransferHelpers (body : List Instr) : Bool :=
+private def refundVectorOperands : List Instr :=
+  [.localGet 0, .const (.i64 transferSymbol), .localGet 6, .const (.i32 24),
+    .numeric (.bin .i32 .add), .const (.i32 3)]
+
+private def refundCopyTail (body : List Instr) : Option (List Instr) :=
   match body.drop 16 with
-  | .loop none code :: _ => scan (fun
-    | .ite none (.const (.i32 zero) :: .localSet 5 :: .loop none _ ::
-        .localGet 0 :: .const (.i64 symbol) :: .localGet 6 :: .const (.i32 offset) ::
-        .numeric (.bin .i32 .add) :: .const (.i32 len) :: .call 75 :: .call 138 :: _) _ :: _ =>
-      decide (zero = 0 ∧ symbol = transferSymbol ∧ offset = 24 ∧ len = 3)
-    | _ => false) code
+  | .loop none [.localGet 5, .const (.i32 size), .numeric (.rel .i32 .eq),
+      .ite none (.const (.i32 start) :: .localSet 5 :: .loop none _ :: tail) _] :: _ =>
+    if size = 24 ∧ start = 0 then some tail else none
+  | _ => none
+
+private def checkedRefundVectorOperands : List Instr → Bool
+  | .localGet 0 :: .const (.i64 symbol) :: .localGet 6 :: .const (.i32 offset) ::
+      .numeric (.bin .i32 .add) :: .const (.i32 len) :: .call 75 :: .call 138 :: _ =>
+    decide (symbol = transferSymbol ∧ offset = 24 ∧ len = 3)
   | _ => false
+
+private def hasTransferHelpers (body : List Instr) : Bool :=
+  (refundCopyTail body).any checkedRefundVectorOperands
+
+private theorem refund_copy_tail_of_checked (wasm : Module)
+    (checked : (functionAt wasm 58).any (hasTransferHelpers ∘ Function.body) = true) :
+    ∃ fn rest, functionAt wasm 58 = some fn ∧
+      refundCopyTail fn.body = some (refundVectorOperands ++ .call 75 :: .call 138 :: rest) := by
+  cases found : functionAt wasm 58 with
+  | none => simp [found] at checked
+  | some fn =>
+    have accepted : (refundCopyTail fn.body).any checkedRefundVectorOperands = true := by
+      simpa [found, hasTransferHelpers] using checked
+    cases copy : refundCopyTail fn.body with
+    | none => simp [copy] at accepted
+    | some code =>
+      have shape : checkedRefundVectorOperands code = true := by simpa [copy] using accepted
+      unfold checkedRefundVectorOperands at shape
+      split at shape
+      · rename_i _ symbol offset len rest
+        obtain ⟨rfl, rfl, rfl⟩ := of_decide_eq_true shape
+        exact ⟨fn, rest, rfl, copy⟩
+      · contradiction
 
 /-- Check the transfer selector, three-word vector-construction call,
 forwarding wrapper, and linked import used for a nonzero Pool refund. -/
@@ -250,23 +280,14 @@ private theorem refundReply (runChild : LinkedLedger.Nested) (request : GuestCal
     GuestCall.invokeKeepingState (·.objects) (fun after objects => { after with objects })
       runChild refundCallImport #[.i64 asset, .i64 transferSymbol, .i64 vector] memory state =
         dispatchReply runChild request state memory := by
-  unfold GuestCall.invokeKeepingState
-  change (match GuestCall.decodeRequest state.objects [.i64 asset, .i64 transferSymbol, .i64 vector] with
-    | .error trap => (⟨.error trap, memory, state⟩ : VM.HostReply GuestLedger.State)
-    | .ok _ => _) = _
-  rw [decoded]
-  dsimp only
-  rw [external]
-  cases outcome : runChild request state with
-  | mk result after =>
-    cases result with
-    | error trap => simp [dispatchReply, outcome]; rfl
-    | ok value =>
-      cases accepted : GuestError.checkReturn value with
-      | error _ => simp [dispatchReply, outcome, accepted, Except.bind]; rfl
-      | ok value =>
-        cases encoded : GuestInt256.encode state.objects value <;>
-          simp [dispatchReply, outcome, accepted, encoded, Except.bind] <;> rfl
+  have shared := GuestCall.call_public_request (index := 5) (·.objects)
+    (fun after objects => { after with objects }) runChild #[.i64 asset, .i64 transferSymbol, .i64 vector]
+    memory state request decoded external
+  unfold refundCallImport
+  rw [shared]
+  unfold dispatchReply
+  cases runChild request state with
+  | mk result next => cases result <;> rfl
 
 /-- The checked Pool wrapper forwards the token, selector, and argument vector
 to the actual linked child dispatcher. With the typed refund operands already
@@ -569,11 +590,278 @@ theorem poolRepayRefundReturnsToCaller
       obtain ⟨count, run⟩ := advanced.thenTerminates guard
       exact ⟨count, _, run, rfl, rfl⟩
 
+
+private abbrev Word := GuestObjects.Word
+
+private def refundVectorImport : Import := ⟨"v", "g", 1⟩
+
+private def refundVectorImportType : FuncType := ⟨#[.i64, .i64], some .i64⟩
+
+private def refundVectorHelperType : FuncType := ⟨#[.i32, .i32], some .i64⟩
+
+private def packVectorU32 (localIndex : Nat) : List Instr :=
+  [.localGet localIndex, .numeric (.extendI32 false), .const (.i64 32),
+    .numeric (.bin .i64 .shl), .const (.i64 4), .numeric (.bin .i64 .or)]
+
+private def refundVectorHelper : List Instr :=
+  packVectorU32 0 ++ packVectorU32 1 ++ [.call 24]
+
+private def hasRefundVectorHelper : List Instr → Bool
+  | [.localGet 0, .numeric (.extendI32 false), .const (.i64 shiftA),
+      .numeric (.bin .i64 .shl), .const (.i64 tagA), .numeric (.bin .i64 .or),
+      .localGet 1, .numeric (.extendI32 false), .const (.i64 shiftB),
+      .numeric (.bin .i64 .shl), .const (.i64 tagB), .numeric (.bin .i64 .or), .call 24] =>
+    decide (shiftA = 32 ∧ tagA = 4 ∧ shiftB = 32 ∧ tagB = 4)
+  | _ => false
+
+/-- Check the refund's vector helper and its exact v/g import ABI. -/
+def poolRepayVectorChecked (wasm : Module) : Bool :=
+  (functionAt wasm 75).any (fun fn => fn.locals.isEmpty && hasRefundVectorHelper fn.body) &&
+  (VM.functionType wasm 75).toOption == some refundVectorHelperType &&
+  decide (24 < wasm.imports.size ∧ wasm.imports[24]? = some refundVectorImport ∧
+    (VM.functionType wasm 24).toOption = some refundVectorImportType)
+
+private theorem vectorHelper_of_checked (wasm : Module)
+    (checked : poolRepayVectorChecked wasm = true) :
+    ∃ fn, wasm.imports.size ≤ 75 ∧ wasm.functions[75 - wasm.imports.size]? = some fn ∧
+      VM.functionType wasm 75 = .ok refundVectorHelperType ∧ fn.locals = #[] ∧
+      fn.body = refundVectorHelper := by
+  simp only [poolRepayVectorChecked, Bool.and_eq_true, beq_iff_eq] at checked
+  obtain ⟨⟨helper, typeCheck⟩, _⟩ := checked
+  have defined : wasm.imports.size ≤ 75 := by
+    by_cases isImport : 75 < wasm.imports.size
+    · simp [functionAt, isImport] at helper
+    · exact Nat.le_of_not_gt isImport
+  have signature : VM.functionType wasm 75 = .ok refundVectorHelperType := by
+    cases ty : VM.functionType wasm 75 <;> simp_all [Except.toOption]
+  simp [functionAt, Nat.not_lt.mpr defined] at helper
+  cases found : wasm.functions[75 - wasm.imports.size]? with
+  | none => simp [found] at helper
+  | some fn =>
+    have ⟨empty, code⟩ : fn.locals.isEmpty = true ∧ hasRefundVectorHelper fn.body = true := by
+      simpa [found] using helper
+    refine ⟨fn, defined, rfl, signature, Array.empty_of_isEmpty empty, ?_⟩
+    unfold hasRefundVectorHelper at code
+    split at code
+    · rename_i _ shiftA tagA shiftB tagB concrete
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := of_decide_eq_true code
+      rw [concrete]
+      rfl
+    · contradiction
+
+private theorem packedVectorU32 (bits : BitVec 32) :
+    (bits.setWidth 64 <<< 32) ||| 4 = Value.fromU32 bits := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [Value.fromU32_nat, BitVec.toNat_or, BitVec.toNat_shiftLeft, BitVec.toNat_setWidth]
+  have input : bits.toNat < 2^32 := bits.isLt
+  have shifted : (bits.toNat <<< 32) < 2^64 := by
+    rw [Nat.shiftLeft_eq]
+    omega
+  rw [Nat.mod_eq_of_lt (by omega : bits.toNat < 2^64), Nat.mod_eq_of_lt shifted]
+  simp only [show (4 : BitVec 64).toNat = 4 from rfl]
+  rw [← Nat.shiftLeft_add_eq_or_of_lt (by decide : 4 < 2^32), Nat.shiftLeft_eq]
+
+private def encodedRefundArguments (pool : Auth.ContractId) (payer : StellarAsset.Address)
+    (amount : BitVec 128) (senderWire payerWire amountWire : Word) : List GuestObjects.VectorEntry :=
+  [⟨.contractAddress pool, some senderWire⟩, ⟨payer.value, some payerWire⟩,
+    ⟨.int128 .signed amount, some amountWire⟩]
+
+private theorem allocateRefundVector (ctx : GuestLedger.Context) (state : GuestLedger.State)
+    (memory : Option MemoryState) (start : BitVec 32) (assetIndex : Nat) (assetId : Auth.ContractId)
+    (payer : StellarAsset.Address) (amount : BitVec 128) (senderWire payerWire amountWire : Word)
+    (tokenPresent : state.objects[assetIndex]? = some (.contractAddress assetId))
+    (decodedSender : GuestInt256.decode state.objects senderWire = .ok (.contractAddress ctx.contractId))
+    (decodedPayer : GuestInt256.decode state.objects payerWire = .ok payer.value)
+    (decodedAmount : GuestInt256.decode state.objects amountWire = .ok (.int128 .signed amount))
+    (room : state.objects.size < 2^31)
+    (stored : GuestValueMemory.readWords memory start.toNat 3 = .ok [senderWire, payerWire, amountWire]) :
+    let entries := encodedRefundArguments ctx.contractId payer amount senderWire payerWire amountWire
+    let objects := state.objects.push (.vector entries)
+    let wire := GuestObjects.reference state.objects.size 75
+    GuestLedger.invoke ctx refundVectorImport #[.i64 (Value.fromU32 start), .i64 (Value.fromU32 (3#32))]
+        memory state = ⟨.ok (some (.i64 wire)), memory, { state with objects }⟩ ∧
+      GuestObjects.readAddress objects (GuestObjects.canonicalObjectWord
+        (GuestObjects.reference assetIndex 77)) = .ok (.contractAddress assetId) ∧
+      GuestObjects.readVector objects (GuestObjects.canonicalObjectWord wire) =
+        .ok [.contractAddress ctx.contractId, payer.value, .int128 .signed amount] := by
+  dsimp only
+  have contents : GuestVector.readFromMemory state.objects memory start.toNat (3#32).toNat =
+      .ok (encodedRefundArguments ctx.contractId payer amount senderWire payerWire amountWire) := by
+    simp [GuestVector.readFromMemory, stored, GuestVector.readEntry, decodedSender,
+      decodedPayer, decodedAmount, encodedRefundArguments, Bind.bind, Except.bind,
+      Except.mapError, Pure.pure]
+    rfl
+  have reply := GuestVector.new_from_memory_wire state.objects memory start (3#32) _ contents room
+  have routed : GuestLedger.route refundVectorImport = some .vector := rfl
+  have prior := Array.getElem?_eq_some_iff.mp tokenPresent
+  have tokenRoom : assetIndex < 2^31 := Nat.lt_trans prior.1 room
+  have tokenStillPresent :
+      (state.objects.push (.vector
+        (encodedRefundArguments ctx.contractId payer amount senderWire payerWire amountWire)))[assetIndex]? =
+        some (.contractAddress assetId) :=
+    (Array.getElem?_push_lt prior.1).trans (congrArg some prior.2)
+  refine ⟨?_, ?_, ?_⟩
+  · change GuestVector.invoke refundVectorImport _ _ _ = _ at reply
+    simp only [GuestLedger.invoke, routed, reply]
+  · simp [GuestObjects.readAddress, GuestObjects.lookup_reference _ _ _ tokenRoom,
+      tokenStillPresent, GuestObjects.Object.tag, Pure.pure, Except.pure]
+  · simp [GuestObjects.readVector, GuestObjects.vectorEntries, GuestObjects.lookup_reference _ _ _ room,
+      encodedRefundArguments, GuestObjects.Object.tag, Bind.bind, Except.bind, Except.map,
+      Pure.pure, Except.pure]
+
+
+private def vectorOperandFrame (state : VM.State σ) (code : List Instr)
+    (stack : List SorobanLean.Wasm.Value := []) : VM.State σ :=
+  { state with frame := { state.frame with code, stack } }
+
+private theorem placeRefundVectorOperands (wasm : Module) (guestHost : VM.Host σ)
+    (limits : VM.LimitsConfig) (state : VM.State σ) (rest : List Instr)
+    (asset : Word) (base : BitVec 32)
+    (assetLocal : state.frame.locals[0]? = some (.i64 asset))
+    (baseLocal : state.frame.locals[6]? = some (.i32 base)) :
+    VM.Advances (VM.step wasm guestHost limits)
+      (vectorOperandFrame state (refundVectorOperands ++ rest))
+      (vectorOperandFrame state rest [.i32 3, .i32 (base + 24), .i64 transferSymbol, .i64 asset]) := by
+  let following := [.const (SorobanLean.Wasm.Value.i32 24), .numeric (.bin .i32 .add),
+    .const (.i32 3)] ++ rest
+  let afterAsset := .const (.i64 transferSymbol) :: .localGet 6 :: following
+  have loadAsset : VM.step wasm guestHost limits
+      (vectorOperandFrame state (refundVectorOperands ++ rest)) =
+          .next (vectorOperandFrame state afterAsset [.i64 asset]) := by
+    have loaded := VM.local_get_step wasm guestHost limits (vectorOperandFrame state []) afterAsset 0
+    simpa [vectorOperandFrame, refundVectorOperands, afterAsset, following, assetLocal] using loaded
+  have loadBase : VM.step wasm guestHost limits
+      (vectorOperandFrame state (.localGet 6 :: following) [.i64 transferSymbol, .i64 asset]) =
+          .next (vectorOperandFrame state following [.i32 base, .i64 transferSymbol, .i64 asset]) := by
+    have loaded := VM.local_get_step wasm guestHost limits
+      (vectorOperandFrame state [] [.i64 transferSymbol, .i64 asset]) following 6
+    simpa [vectorOperandFrame, baseLocal] using loaded
+  exact .next loadAsset (.next rfl (.next loadBase (.next rfl (.next rfl (.next rfl .refl)))))
+
+private theorem runRefundVectorHelper (wasm : Module) (guestHost : VM.Host σ)
+    (checked : poolRepayVectorChecked wasm = true) (limits : VM.LimitsConfig)
+    (enough : 2 ≤ limits.locals) (state : VM.State σ) (rest : List Instr)
+    (start : BitVec 32) (asset vector : Word) (next : σ)
+    (reply : guestHost refundVectorImport #[.i64 (Value.fromU32 start), .i64 (Value.fromU32 (3#32))]
+      state.inst.memory state.host = ⟨.ok (some (.i64 vector)), state.inst.memory, next⟩) :
+    VM.Advances (VM.step wasm guestHost limits)
+      (vectorOperandFrame state (.call 75 :: rest)
+        [.i32 3, .i32 start, .i64 transferSymbol, .i64 asset])
+      (vectorOperandFrame { state with «host» := next } rest
+        [.i64 vector, .i64 transferSymbol, .i64 asset]) := by
+  let step := VM.step wasm guestHost limits
+  obtain ⟨fn, defined, found, signature, noLocals, body⟩ := vectorHelper_of_checked wasm checked
+  obtain ⟨isImport, imported, importChecked⟩ := of_decide_eq_true (Bool.and_eq_true_iff.mp checked).2
+  have importType : VM.functionType wasm 24 = .ok refundVectorImportType := by
+    cases type : VM.functionType wasm 24 <;> simp_all [Except.toOption]
+  let before := vectorOperandFrame state (.call 75 :: rest)
+    [.i32 3, .i32 start, .i64 transferSymbol, .i64 asset]
+  let parent := (vectorOperandFrame state rest [.i64 transferSymbol, .i64 asset]).frame
+  let locals : Array SorobanLean.Wasm.Value := #[.i32 start, .i32 3]
+  let activated : VM.State σ := { state with
+    frame := { result := some .i64, locals, code := refundVectorHelper }
+    callers := parent :: state.callers }
+  have entered : step before = .next activated := by
+    have enter := VM.call_defined_step wasm guestHost limits before rest 75
+      refundVectorHelperType fn defined found signature
+    have bound : ¬ 2 > limits.locals := Nat.not_lt.mpr enough
+    simpa [step, before, activated, parent, locals, vectorOperandFrame, refundVectorHelperType,
+      SorobanLean.Wasm.Value.type, bound, noLocals, body] using enter
+  let atImport := vectorOperandFrame activated [.call 24]
+    [.i64 (Value.fromU32 (3#32)), .i64 (Value.fromU32 start)]
+  have packed : VM.Advances step activated atImport := by
+    change VM.Advances step activated
+      (vectorOperandFrame activated [.call 24] [.i64 (Value.fromU32 (3#32)), .i64 (Value.fromU32 start)])
+    rw [← packedVectorU32 start]
+    exact .next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl
+      (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl (.next rfl .refl)))))))))))
+  let vectorDone := vectorOperandFrame { activated with «host» := next } [] [.i64 vector]
+  have called : step atImport = .next vectorDone := by
+    have call := VM.call_import_step wasm guestHost limits atImport [] 24
+      refundVectorImportType refundVectorImport isImport imported importType
+    have input : (List.take #[ValType.i64, .i64].size
+        [SorobanLean.Wasm.Value.i64 (Value.fromU32 (3#32)), .i64 (Value.fromU32 start)]).reverse.toArray =
+        #[.i64 (Value.fromU32 start), .i64 (Value.fromU32 (3#32))] := rfl
+    simpa [step, atImport, vectorDone, vectorOperandFrame, activated, refundVectorImportType,
+      input, reply, SorobanLean.Wasm.Value.type] using call
+  have returned : step vectorDone =
+      .next (vectorOperandFrame { state with «host» := next } rest
+        [.i64 vector, .i64 transferSymbol, .i64 asset]) := by
+    have ended := VM.end_function_step wasm guestHost limits vectorDone rfl
+    simpa [step, vectorDone, activated, parent, vectorOperandFrame,
+      SorobanLean.Wasm.Value.type] using ended
+  exact .next entered (packed.trans (.next called (.next returned .refl)))
+
+/-- Starting just after the checked refund copy loop, the Pool builds a fresh
+argument vector at its actual v/g call. The three individual guest-memory words
+decode as the Pool sender, payer, and signed i128 amount. The helper returns to
+the token-call instruction with the correct vector on the original stack. -/
+theorem poolRepayBuildsRefundVector
+    {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
+    (checked : poolRepayTransferChecked pool.core = true)
+    (vectorChecked : poolRepayVectorChecked pool.core = true)
+    (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context) (fuel depth : Nat)
+    (limits : VM.LimitsConfig) (enough : 2 ≤ limits.locals)
+    (state : VM.State GuestLedger.State) (base : BitVec 32)
+    (assetIndex : Nat) (assetId : Auth.ContractId) (payer : StellarAsset.Address)
+    (amount : BitVec 128) (senderWire payerWire amountWire : Word)
+    (baseLocal : state.frame.locals[6]? = some (.i32 base))
+    (assetLocal : state.frame.locals[0]? = some (.i64 (GuestObjects.reference assetIndex 77)))
+    (tokenPresent : state.host.objects[assetIndex]? = some (.contractAddress assetId))
+    (decodedSender : GuestInt256.decode state.host.objects senderWire = .ok (.contractAddress ctx.contractId))
+    (decodedPayer : GuestInt256.decode state.host.objects payerWire = .ok payer.value)
+    (decodedAmount : GuestInt256.decode state.host.objects amountWire = .ok (.int128 .signed amount))
+    (room : state.host.objects.size < 2^31)
+    (stored : GuestValueMemory.readWords state.inst.memory (base + 24).toNat 3 =
+      .ok [senderWire, payerWire, amountWire]) :
+    let runChild := LinkedLedger.runChild registry ctx fuel depth
+    let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
+    let asset := GuestObjects.reference assetIndex 77
+    ∃ fn rest vector next, functionAt pool.core 58 = some fn ∧
+      refundCopyTail fn.body = some (refundVectorOperands ++ .call 75 :: .call 138 :: rest) ∧
+      VM.Advances (VM.step pool.core guestHost limits)
+        (vectorOperandFrame state (refundVectorOperands ++ .call 75 :: .call 138 :: rest))
+        (vectorOperandFrame { state with «host» := next } (.call 138 :: rest)
+          [.i64 vector, .i64 transferSymbol, .i64 asset]) ∧
+      GuestObjects.readAddress next.objects (GuestObjects.canonicalObjectWord asset) =
+        .ok (.contractAddress assetId) ∧
+      GuestObjects.readVector next.objects (GuestObjects.canonicalObjectWord vector) =
+        .ok [.contractAddress ctx.contractId, payer.value, .int128 .signed amount] := by
+  have memoryExported := (Bool.and_eq_true_iff.mp checked).2
+  have helpers := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp
+    (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checked).1).1).1).1
+  obtain ⟨fn, rest, found, copyTail⟩ := refund_copy_tail_of_checked pool.core helpers
+  let runChild := LinkedLedger.runChild registry ctx fuel depth
+  let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
+  let start := base + 24
+  let argv : Array SorobanLean.Wasm.Value := #[.i64 (Value.fromU32 start), .i64 (Value.fromU32 (3#32))]
+  let asset := GuestObjects.reference assetIndex 77
+  let vector := GuestObjects.reference state.host.objects.size 75
+  let entries := encodedRefundArguments ctx.contractId payer amount senderWire payerWire amountWire
+  let next : GuestLedger.State := { state.host with objects := state.host.objects.push (.vector entries) }
+  obtain ⟨allocated, target, arguments⟩ := allocateRefundVector ctx state.host state.inst.memory
+    start assetIndex assetId payer amount senderWire payerWire amountWire
+    tokenPresent decodedSender decodedPayer decodedAmount room stored
+  have notSigned : state.host.signedAuthorization.bind (fun _ =>
+      GuestAuth.decodeRequest state.host.objects refundVectorImport argv) = none := by
+    cases state.host.signedAuthorization <;> rfl
+  have dispatched := LinkedLedger.contractFrameHost_ledger pool.interfaceVersion.protocol pool.core ctx
+    runChild refundVectorImport argv state.inst.memory state.host memoryExported (by decide)
+    (by decide) (.inl (by decide)) (by decide) notSigned
+  have reply : guestHost refundVectorImport argv state.inst.memory state.host =
+      ⟨.ok (some (.i64 vector)), state.inst.memory, next⟩ := dispatched.trans allocated
+  have operands := placeRefundVectorOperands pool.core guestHost limits state
+    (.call 75 :: .call 138 :: rest) asset base assetLocal baseLocal
+  have built := runRefundVectorHelper pool.core guestHost vectorChecked limits enough state
+    (.call 138 :: rest) start asset vector next reply
+  exact ⟨fn, rest, vector, next, found, copyTail, operands.trans built, target, arguments⟩
+
 end LendingRepay
 
 #audit_soroban_theorem LendingRepay.poolRepayZeroRefundSkipsToken
 #audit_soroban_theorem LendingRepay.poolRepayRefundDispatch
 #audit_soroban_theorem LendingRepay.poolRepayRefundReturnsToCaller
+#audit_soroban_theorem LendingRepay.poolRepayBuildsRefundVector
 
 open SorobanLean.Wasm SorobanLean.Host in
 def main (args : List String) : IO Unit := do
@@ -589,4 +877,6 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Pool repay refund helpers differ from the checked release")
   unless LendingRepay.poolRepayTransferChecked pool.core do
     throw (IO.userError "Pool repay transfer wrapper differs from the checked release")
+  unless LendingRepay.poolRepayVectorChecked pool.core do
+    throw (IO.userError "Pool repay refund vector helper differs from the checked release")
   IO.println "Pool repay owner gate, refund call site, and token transfer helpers match."
