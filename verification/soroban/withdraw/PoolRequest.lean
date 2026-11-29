@@ -44,7 +44,7 @@ private def batchForwardsMode (body : List Instr) : Bool :=
   | .localGet 2 :: .localGet 3 :: .localGet 5 :: .call 262 :: _ => true
   | _ => false
 
-private def afterCopy (wasm : Module) : Option (List Instr) := do
+def withdrawAfterCopy (wasm : Module) : Option (List Instr) := do
   let code ← bodyAt wasm 262
   let .loop (some .i64) outer :: _ := code.drop 17 | none
   let .ite (some .i64) copied _ :: _ := outer.drop 3 | none
@@ -56,7 +56,7 @@ private def helperCallsVectorImport (body : List Instr) : Bool :=
   | [.call 39] => true
   | _ => false
 
-private def vectorOperands : List Instr :=
+def withdrawVectorOperands : List Instr :=
   [.localGet 0, .const (.i64 withdrawSymbol), .localGet 4, .const (.i32 24),
     .numeric (.bin .i32 .add), .const (.i32 3)]
 
@@ -67,7 +67,7 @@ private def dispatchPrefix : List Instr → Bool
   | _ => false
 
 private theorem checked_dispatch {body : List Instr} (checked : dispatchPrefix body = true) :
-    ∃ rest, body = vectorOperands ++ .call 95 :: .call 263 :: rest := by
+    ∃ rest, body = withdrawVectorOperands ++ .call 95 :: .call 263 :: rest := by
   unfold dispatchPrefix at checked
   split at checked
   · simp only [Bool.and_eq_true, beq_iff_eq] at checked
@@ -85,7 +85,7 @@ def controllerWithdrawCallChecked (wasm : Module) : Bool :=
   (bodyAt wasm 279).any batchForwardsMode &&
   (bodyAt wasm 95).any helperCallsVectorImport &&
   vectorImportChecked wasm &&
-  (afterCopy wasm).any dispatchPrefix
+  (withdrawAfterCopy wasm).any dispatchPrefix
 
 def poolWithdrawExportChecked (wasm : Module) : Bool :=
   (wasm.exports.find? (·.name == "withdraw")).any (fun entry =>
@@ -106,13 +106,13 @@ theorem loaded_withdraw_vector_operands
     (guestHost : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
     (locals : Array SorobanLean.Wasm.Value) (base : BitVec 32) (poolWire : Word)
     (target : locals[0]? = some (.i64 poolWire)) (scratch : locals[4]? = some (.i32 base)) :
-    ∃ rest, afterCopy controller.core = some (vectorOperands ++ .call 95 :: .call 263 :: rest) ∧
+    ∃ rest, withdrawAfterCopy controller.core = some (withdrawVectorOperands ++ .call 95 :: .call 263 :: rest) ∧
       VM.Advances (VM.step controller.core guestHost limits)
-        (frame state locals (vectorOperands ++ .call 95 :: .call 263 :: rest))
+        (frame state locals (withdrawVectorOperands ++ .call 95 :: .call 263 :: rest))
         (frame state locals (.call 95 :: .call 263 :: rest)
           [.i32 3, .i32 (base + 24), .i64 withdrawSymbol, .i64 poolWire]) := by
   have dispatch := (Bool.and_eq_true_iff.mp checked).2
-  cases found : afterCopy controller.core with
+  cases found : withdrawAfterCopy controller.core with
   | none => simp [found] at dispatch
   | some body =>
     have shape : dispatchPrefix body = true := by simpa [found] using dispatch
@@ -121,10 +121,10 @@ theorem loaded_withdraw_vector_operands
     let continuation := [.const (.i32 24), .numeric (.bin .i32 .add), .const (.i32 3),
       .call 95, .call 263] ++ rest
     let next := VM.step controller.core guestHost limits
-    have getPool : next (frame state locals (vectorOperands ++ .call 95 :: .call 263 :: rest)) =
+    have getPool : next (frame state locals (withdrawVectorOperands ++ .call 95 :: .call 263 :: rest)) =
         .next (frame state locals (.const (.i64 withdrawSymbol) :: .localGet 4 :: continuation)
           [.i64 poolWire]) := by
-      simpa [next, vectorOperands, frame, continuation, target] using
+      simpa [next, withdrawVectorOperands, frame, continuation, target] using
         VM.local_get_step controller.core guestHost limits (frame state locals [])
           (.const (.i64 withdrawSymbol) :: .localGet 4 :: continuation) 0
     have getScratch : next (frame state locals (.localGet 4 :: continuation)
@@ -134,13 +134,23 @@ theorem loaded_withdraw_vector_operands
         (frame state locals [] [.i64 withdrawSymbol, .i64 poolWire]) continuation 4
     exact .next getPool (.next rfl (.next getScratch (.next rfl (.next rfl (.next rfl .refl)))))
 
-private def recipientValue : StrKey.Address → RuntimeVal
+def recipientValue : StrKey.Address → RuntimeVal
   | .account id => .address id
   | .contract id => .contractAddress id
 
 def poolWithdrawRequest (pool : Auth.ContractId) (recipient : StrKey.Address)
     (entries : List RuntimeVal) : GuestCall.Request :=
   ⟨pool, "withdraw", [recipientValue recipient, .bool false, .vector entries]⟩
+
+private def withdrawArgumentEntries (recipient : StrKey.Address) (entries : List RuntimeVal)
+    (recipientWire entriesWire : Word) : List GuestObjects.VectorEntry :=
+  [⟨recipientValue recipient, some recipientWire⟩,
+    ⟨.bool false, some (SorobanLean.Host.Value.fromBool false)⟩,
+    ⟨.vector entries, some entriesWire⟩]
+
+def withdrawArgumentObjects (objects : GuestObjects.Table) (recipient : StrKey.Address)
+    (entries : List RuntimeVal) (recipientWire entriesWire : Word) : GuestObjects.Table :=
+  objects.push (.vector (withdrawArgumentEntries recipient entries recipientWire entriesWire))
 
 /-- The released vector import turns the receiver, canonical false flag and
 encoded entries in the scratch buffer into the exact Pool request. The
@@ -156,24 +166,24 @@ theorem withdraw_vector_decodes_request
     (room : state.objects.size < 2^31)
     (stored : GuestValueMemory.readWords memory start.toNat 3 =
       .ok [recipientWire, SorobanLean.Host.Value.fromBool false, entriesWire]) :
-    ∃ vectorWire objects,
-      GuestLedger.invoke ctx vectorImport
+    let vectorWire := GuestObjects.reference state.objects.size 75
+    let objects := withdrawArgumentObjects state.objects recipient entries recipientWire entriesWire
+    GuestLedger.invoke ctx vectorImport
         #[.i64 (SorobanLean.Host.Value.fromU32 start), .i64 (SorobanLean.Host.Value.fromU32 3)]
         memory state = ⟨.ok (some (.i64 vectorWire)), memory, {state with objects}⟩ ∧
       GuestCall.decodeRequest objects
         [.i64 (GuestObjects.reference poolIndex 77), .i64 withdrawSymbol, .i64 vectorWire] =
           .ok (poolWithdrawRequest pool recipient entries) := by
-  let values : List GuestObjects.VectorEntry :=
-    [⟨recipientValue recipient, some recipientWire⟩, ⟨.bool false, some (SorobanLean.Host.Value.fromBool false)⟩,
-      ⟨.vector entries, some entriesWire⟩]
+  let values := withdrawArgumentEntries recipient entries recipientWire entriesWire
   let vectorWire := GuestObjects.reference state.objects.size 75
-  let objects := state.objects.push (.vector values)
+  let objects := withdrawArgumentObjects state.objects recipient entries recipientWire entriesWire
+  dsimp only
   have falseWord : GuestInt256.decode state.objects (SorobanLean.Host.Value.fromBool false) =
       .ok (.bool false) := rfl
   have contents : GuestVector.readFromMemory state.objects memory start.toNat (3#32).toNat =
       .ok values := by
     simp [GuestVector.readFromMemory, stored, GuestVector.readEntry, recipientDecoded, falseWord,
-      entriesDecoded, values, Bind.bind, Except.bind, Except.mapError, Pure.pure, Except.pure]
+      entriesDecoded, values, withdrawArgumentEntries, Bind.bind, Except.bind, Except.mapError, Pure.pure, Except.pure]
   have reply : GuestVector.invoke vectorImport
       #[.i64 (SorobanLean.Host.Value.fromU32 start), .i64 (SorobanLean.Host.Value.fromU32 3)]
       memory state.objects = ⟨.ok (some (.i64 vectorWire)), memory, objects⟩ :=
@@ -190,11 +200,12 @@ theorem withdraw_vector_decodes_request
   have findArguments : GuestObjects.readVector objects (GuestObjects.canonicalObjectWord vectorWire) =
       .ok [recipientValue recipient, .bool false, .vector entries] := by
     simp [vectorWire, GuestObjects.readVector, GuestObjects.vectorEntries, objects,
-      GuestObjects.lookup_reference _ _ _ room, values, GuestObjects.Object.tag,
+      GuestObjects.lookup_reference _ _ _ room, withdrawArgumentObjects, withdrawArgumentEntries, GuestObjects.Object.tag,
       Bind.bind, Except.bind, Except.map, Pure.pure, Except.pure]
-  refine ⟨vectorWire, objects, ?_, ?_⟩
+  refine ⟨?_, ?_⟩
   · have route : GuestLedger.route vectorImport = some .vector := rfl
     simp only [GuestLedger.invoke, route, reply]
+    rfl
   · exact GuestCall.decode_request _ _ _ _ _ _ "withdraw".toUTF8 _ findPool rfl (by decide) findArguments
 
 /-- With the scratch pointer and count packed on the vector helper's stack,
@@ -214,8 +225,9 @@ theorem loaded_withdraw_builds_pool_request
     (room : state.host.objects.size < 2^31)
     (stored : GuestValueMemory.readWords state.inst.memory start.toNat 3 =
       .ok [recipientWire, SorobanLean.Host.Value.fromBool false, entriesWire]) :
-    ∃ vectorWire objects,
-      VM.step controller.core (LinkedLedger.contractFrameHost 28 controller.core ctx child) limits
+    let vectorWire := GuestObjects.reference state.host.objects.size 75
+    let objects := withdrawArgumentObjects state.host.objects recipient entries recipientWire entriesWire
+    VM.step controller.core (LinkedLedger.contractFrameHost 28 controller.core ctx child) limits
         (frame state state.frame.locals [.call 39]
           [.i64 (SorobanLean.Host.Value.fromU32 3), .i64 (SorobanLean.Host.Value.fromU32 start)]) =
         .next (frame { state with «host» := { state.host with objects }}
@@ -227,10 +239,12 @@ theorem loaded_withdraw_builds_pool_request
   obtain ⟨isImport, imported, checkedType, memoryExported⟩ := of_decide_eq_true importChecked
   have signature : VM.functionType controller.core 39 = .ok vectorType := by
     cases found : VM.functionType controller.core 39 <;> simp_all [Except.toOption]
-  obtain ⟨vectorWire, objects, replied, decoded⟩ :=
+  let vectorWire := GuestObjects.reference state.host.objects.size 75
+  let objects := withdrawArgumentObjects state.host.objects recipient entries recipientWire entriesWire
+  obtain ⟨replied, decoded⟩ :=
     withdraw_vector_decodes_request ctx state.host state.inst.memory start pool poolIndex
       recipient entries recipientWire entriesWire poolPresent recipientDecoded entriesDecoded room stored
-  refine ⟨vectorWire, objects, ?_, decoded⟩
+  refine ⟨?_, decoded⟩
   let guestHost := LinkedLedger.contractFrameHost 28 controller.core ctx child
   let arguments := #[SorobanLean.Wasm.Value.i64 (SorobanLean.Host.Value.fromU32 start),
     .i64 (SorobanLean.Host.Value.fromU32 3)]
@@ -249,7 +263,7 @@ theorem loaded_withdraw_builds_pool_request
     (frame state state.frame.locals [.call 39]
       [.i64 (SorobanLean.Host.Value.fromU32 3), .i64 (SorobanLean.Host.Value.fromU32 start)]) = _
   dsimp [arguments] at adapted
-  simpa [before, frame, vectorType, adapted, SorobanLean.Wasm.Value.type] using step
+  simpa [before, frame, vectorType, adapted, vectorWire, objects, SorobanLean.Wasm.Value.type] using step
 
 end LendingWithdraw
 

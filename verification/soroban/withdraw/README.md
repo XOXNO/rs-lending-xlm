@@ -62,10 +62,13 @@ already encode the receiver, false flag, and entries. The Pool's ledger
 effects, the serialization of individual entries, and reachability from the
 Controller export remain separate obligations.
 
-`PoolDispatch.lean` follows the prepared request through the actual linked
-Pool call. A child trap retains the child rollback state. Given a successful
-child result and encoding, the compiled tag check passes and the Controller
-resumes with the mutation vector and child effects. The
+`PoolDispatch.lean` composes those steps from the end of the scratch copy
+loop. It enters and returns from the compiled vector helper, enters the
+linked call wrapper with the vector it just built, and checks the resulting
+continuation. A child trap carries the child rollback state and leaves guest
+memory intact. Given a successful child result and encoding, the compiled
+tag check passes and the same Controller frame resumes with the mutation
+vector and child effects. The
 [release checker](../README.md#run-the-release-checks) checks both proof modules
 against the same pinned artifacts.
 

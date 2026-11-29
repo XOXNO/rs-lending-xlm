@@ -1,4 +1,5 @@
 import PoolRequest
+import BalanceRequest
 
 namespace LendingWithdraw
 
@@ -73,7 +74,7 @@ private def withdrawChild (poolCode : Contract.Loaded bytes 28)
 
 private def withdrawHost (controller : Contract.Loaded bytes 28) (poolCode : Contract.Loaded poolBytes 28)
     (ctx : GuestLedger.Context) (fuel depth : Nat) : VM.Host GuestLedger.State :=
-  LinkedLedger.contractFrameHost controller.interfaceVersion.protocol controller.core ctx
+  LinkedLedger.contractFrameHost 28 controller.core ctx
     (withdrawChild poolCode ctx fuel depth)
 
 private def withdrawReply (runChild : LinkedLedger.Nested) (request : GuestCall.Request)
@@ -127,7 +128,7 @@ theorem loaded_withdraw_pool_call
     change "withdraw".startsWith "__" = false
     rw [String.startsWith_string_eq_false_iff]
     decide
-  have routed := LinkedLedger.contractFrameHost_call controller.interfaceVersion.protocol controller.core ctx
+  have routed := LinkedLedger.contractFrameHost_call 28 controller.core ctx
     runChild callImport (arguments address vector) state.inst.memory state.host memory (by decide)
   have replyEq : guestHost callImport (arguments address vector) state.inst.memory state.host =
       withdrawReply runChild request state.host state.inst.memory := by
@@ -254,12 +255,251 @@ theorem loaded_withdraw_pool_vector_returns
     simpa [step, finished, frame, afterCall, saved, returnType, SorobanLean.Wasm.Value.type] using ended
   exact atImport.trans (.next called (guardTrace.trans (.next resume .refl)))
 
+private def vectorHelperType : FuncType := ⟨#[.i32, .i32], some .i64⟩
+
+private def emptyHelperChecked (wasm : Module) (index : Nat) (expected : FuncType) : Bool :=
+  decide (wasm.imports.size ≤ index ∧ (VM.functionType wasm index).toOption = some expected) &&
+    (wasm.functions[index - wasm.imports.size]?).any (·.locals.isEmpty)
+
+private theorem checked_empty_helper {wasm : Module} {index : Nat} {expected : FuncType}
+    (checked : emptyHelperChecked wasm index expected = true) :
+    ∃ fn, wasm.imports.size ≤ index ∧ VM.functionType wasm index = .ok expected ∧
+      wasm.functions[index - wasm.imports.size]? = some fn ∧ fn.locals = #[] := by
+  obtain ⟨signature, noLocals⟩ := Bool.and_eq_true_iff.mp checked
+  obtain ⟨defined, typeChecked⟩ := of_decide_eq_true signature
+  have foundType : VM.functionType wasm index = .ok expected := by
+    cases found : VM.functionType wasm index <;> simp_all [Except.toOption]
+  cases found : wasm.functions[index - wasm.imports.size]? with
+  | none => simp [found] at noLocals
+  | some fn =>
+    exact ⟨fn, defined, foundType, rfl, by simpa [found, Array.isEmpty_iff] using noLocals⟩
+
+def controllerWithdrawFramesChecked (wasm : Module) : Bool :=
+  emptyHelperChecked wasm 95 vectorHelperType &&
+    emptyHelperChecked wasm 263 callType &&
+    (functionAt wasm 95).any (fun fn => fn.body.length == 13) &&
+    LendingSupply.BalanceRequest.controllerBalanceRequestsChecked wasm
+
+/-- The typed arguments and wire representation at the checked point after
+the Controller's scratch copy loop. -/
+structure PreparedWithdraw (state : VM.State GuestLedger.State) where
+  base : BitVec 32
+  poolIndex : Nat
+  pool : Auth.ContractId
+  recipient : StrKey.Address
+  entries : List RuntimeVal
+  recipientWire : Word
+  entriesWire : Word
+  baseLocal : state.frame.locals[4]? = some (.i32 base)
+  targetLocal : state.frame.locals[0]? = some (.i64 (GuestObjects.reference poolIndex 77))
+  poolPresent : state.host.objects[poolIndex]? = some (.contractAddress pool)
+  recipientDecoded : GuestInt256.decode state.host.objects recipientWire = .ok (recipientValue recipient)
+  entriesDecoded : GuestInt256.decode state.host.objects entriesWire = .ok (.vector entries)
+  room : state.host.objects.size < 2^31
+  stored : GuestValueMemory.readWords state.inst.memory (base + 24).toNat 3 =
+    .ok [recipientWire, SorobanLean.Host.Value.fromBool false, entriesWire]
+
+def PreparedWithdraw.request {state : VM.State GuestLedger.State} (prepared : PreparedWithdraw state) :
+    GuestCall.Request :=
+  poolWithdrawRequest prepared.pool prepared.recipient prepared.entries
+
+def PreparedWithdraw.argumentState {state : VM.State GuestLedger.State}
+    (prepared : PreparedWithdraw state) : GuestLedger.State :=
+  let objects := withdrawArgumentObjects state.host.objects prepared.recipient prepared.entries
+    prepared.recipientWire prepared.entriesWire
+  { state.host with objects }
+
+private def PreparedWithdraw.target {state : VM.State GuestLedger.State}
+    (prepared : PreparedWithdraw state) : Word :=
+  GuestObjects.reference prepared.poolIndex 77
+
+private def withdrawPreparedCode (rest : List Instr) : List Instr :=
+  withdrawVectorOperands ++ .call 95 :: .call 263 :: rest
+
+private def wrapperCaller (state : VM.State GuestLedger.State) (rest : List Instr) : VM.Frame :=
+  { state.frame with code := rest, stack := [] }
+
+private def wrapperEntry (state : VM.State GuestLedger.State) (prepared : PreparedWithdraw state)
+    (rest : List Instr) : VM.State GuestLedger.State := {
+  state with
+  «host» := prepared.argumentState
+  frame := {
+    result := some .i64
+    locals := arguments prepared.target (GuestObjects.reference state.host.objects.size 75)
+    code := wrapperCode }
+  callers := wrapperCaller state rest :: state.callers }
+
+/-- One trace starts after the copy loop, enters helper 95, builds the typed
+withdrawal vector through v/g, returns to the original frame, and enters
+helper 263 with the vector it just built. -/
+theorem loaded_withdraw_enters_pool_wrapper
+    {bytes poolBytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (poolCode : Contract.Loaded poolBytes 28)
+    (checked : controllerWithdrawDispatchChecked controller.core = true)
+    (framesChecked : controllerWithdrawFramesChecked controller.core = true)
+    (ctx : GuestLedger.Context) (fuel depth : Nat) (limits : VM.LimitsConfig)
+    (localRoom : 3 ≤ limits.locals)
+    (state : VM.State GuestLedger.State) (prepared : PreparedWithdraw state) :
+    let guestHost := withdrawHost controller poolCode ctx fuel depth
+    let vectorWire := GuestObjects.reference state.host.objects.size 75
+    ∃ rest,
+      withdrawAfterCopy controller.core = some (withdrawPreparedCode rest) ∧
+      VM.Advances (VM.step controller.core guestHost limits)
+        (frame state state.frame.locals (withdrawPreparedCode rest)) (wrapperEntry state prepared rest) ∧
+      GuestCall.decodeRequest prepared.argumentState.objects (arguments prepared.target vectorWire).toList =
+        .ok prepared.request := by
+  dsimp only
+  let wasm := controller.core
+  let guestHost := withdrawHost controller poolCode ctx fuel depth
+  let step := VM.step wasm guestHost limits
+  let start := prepared.base + 24
+  let vectorWire := GuestObjects.reference state.host.objects.size 75
+  let argState := prepared.argumentState
+  have checkedRequest := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checked).1).1
+  have checkedVector := Bool.and_eq_true_iff.mp framesChecked
+  have checkedLength := Bool.and_eq_true_iff.mp checkedVector.1
+  have checkedFrames := Bool.and_eq_true_iff.mp checkedLength.1
+  obtain ⟨rest, copyPath, placed⟩ :=
+    loaded_withdraw_vector_operands controller checkedRequest guestHost limits state state.frame.locals
+      prepared.base prepared.target prepared.targetLocal prepared.baseLocal
+  let continuation := .call 95 :: .call 263 :: rest
+  let atVector := frame state state.frame.locals continuation
+    [.i32 3, .i32 start, .i64 withdrawSymbol, .i64 prepared.target]
+  let vectorCaller := { state.frame with code := .call 263 :: rest, stack := [.i64 withdrawSymbol, .i64 prepared.target] }
+  obtain ⟨vectorFn, vectorDefined, vectorType, vectorFunction, vectorNoLocals⟩ :=
+    checked_empty_helper checkedFrames.1
+  let vectorState : VM.State GuestLedger.State := {
+    state with
+    frame := { result := some .i64, locals := #[.i32 start, .i32 3], code := vectorFn.body }
+    callers := vectorCaller :: state.callers }
+  have enterVector : step atVector = .next vectorState := by
+    have trace := VM.call_defined_step wasm guestHost limits atVector (.call 263 :: rest) 95
+      vectorHelperType vectorFn vectorDefined vectorFunction vectorType
+    have enough : ¬ 2 > limits.locals := by omega
+    simpa [step, atVector, frame, continuation, vectorState, vectorCaller, vectorNoLocals,
+      vectorHelperType, SorobanLean.Wasm.Value.type, enough] using trace
+  obtain ⟨vectorRest, vectorShape, packed⟩ :=
+    LendingSupply.BalanceRequest.loaded_vector_helper_count controller checkedVector.2 guestHost
+      limits vectorState start 3
+  have exactVectorFn : functionAt controller.core 95 = some vectorFn := by
+    simp [functionAt, Nat.not_lt.mpr vectorDefined, vectorFunction]
+  have exactVectorLength : vectorFn.body.length = 13 := by
+    simpa [exactVectorFn] using checkedLength.2
+  change (if 95 < controller.core.imports.size then none
+    else controller.core.functions[95 - controller.core.imports.size]?.map Function.body) = _ at vectorShape
+  rw [ite_eq_right (Nat.not_lt.mpr vectorDefined), vectorFunction] at vectorShape
+  have exactVectorCode := Option.some.inj vectorShape
+  have restLength := congrArg List.length exactVectorCode
+  simp only [List.length_append, List.length_cons] at restLength
+  change vectorFn.body.length = 12 + (vectorRest.length + 1) at restLength
+  have emptyRest : vectorRest = [] := List.length_eq_zero_iff.mp (by omega)
+  let atVectorImport := frame vectorState #[.i32 start, .i32 3] [.call 39]
+    [.i64 (SorobanLean.Host.Value.fromU32 3), .i64 (SorobanLean.Host.Value.fromU32 start)]
+  have packedVector : VM.Advances step vectorState atVectorImport := by
+    rw [← exactVectorCode, emptyRest] at packed
+    exact packed
+  let vectorDone := frame {vectorState with «host» := argState} #[.i32 start, .i32 3] [] [.i64 vectorWire]
+  obtain ⟨callVector, decoded⟩ :=
+    loaded_withdraw_builds_pool_request controller checkedRequest ctx (withdrawChild poolCode ctx fuel depth)
+      limits vectorState start prepared.pool prepared.poolIndex prepared.recipient prepared.entries
+      prepared.recipientWire prepared.entriesWire prepared.poolPresent prepared.recipientDecoded
+      prepared.entriesDecoded prepared.room prepared.stored
+  have builtVector : step atVectorImport = .next vectorDone := callVector
+  let atPool := frame {state with «host» := argState} state.frame.locals (.call 263 :: rest)
+    [.i64 vectorWire, .i64 withdrawSymbol, .i64 prepared.target]
+  have leaveVector : step vectorDone = .next atPool := by
+    have trace := VM.end_function_step wasm guestHost limits vectorDone rfl
+    simpa [step, atPool, vectorDone, vectorState, vectorCaller, frame, SorobanLean.Wasm.Value.type]
+      using trace
+  obtain ⟨poolFn, poolDefined, poolType, poolFunction, poolNoLocals⟩ :=
+    checked_empty_helper checkedFrames.2
+  have wrapper : (wrapperBody wasm).any wrapperShape = true :=
+    (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checked).1).2
+  have exactPoolFn : wrapperBody wasm = some poolFn.body := by
+    simp [wrapperBody, functionAt, wasm, Nat.not_lt.mpr poolDefined, poolFunction]
+  have exactPoolCode : poolFn.body = wrapperCode :=
+    Option.some.inj (exactPoolFn.symm.trans (checked_wrapper wrapper))
+  have enterPool : step atPool = .next (wrapperEntry state prepared rest) := by
+    have trace := VM.call_defined_step wasm guestHost limits atPool rest 263 callType poolFn
+      poolDefined poolFunction poolType
+    have enough : ¬ 3 > limits.locals := by omega
+    simp only [exactPoolCode] at trace
+    simpa [step, atPool, frame, wrapperEntry, wrapperCaller, arguments, poolNoLocals,
+      callType, vectorWire, argState, SorobanLean.Wasm.Value.type, enough] using trace
+  exact ⟨rest, copyPath, placed.trans
+    (.next enterVector (packedVector.trans (.next builtVector (.next leaveVector (.next enterPool .refl))))),
+    decoded⟩
+
+/-- The prepared scratch words drive a single Controller trace through both
+helpers and the linked Pool. On a successful child return, the exact mutation
+vector reaches the same continuation with the child's effects. -/
+theorem loaded_withdraw_prepared_pool_returns
+    {bytes poolBytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (poolCode : Contract.Loaded poolBytes 28)
+    (checked : controllerWithdrawDispatchChecked controller.core = true)
+    (framesChecked : controllerWithdrawFramesChecked controller.core = true)
+    (ctx : GuestLedger.Context) (fuel depth : Nat) (limits : VM.LimitsConfig)
+    (localRoom : 3 ≤ limits.locals)
+    (state : VM.State GuestLedger.State) (prepared : PreparedWithdraw state)
+    (mutations : List RuntimeVal) (after : GuestLedger.State) (resultWire : Word)
+    (objects : GuestObjects.Table)
+    (returned : LinkedLedger.runChild [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
+      prepared.request prepared.argumentState = (.ok (.vector mutations), after))
+    (encoded : GuestInt256.encode prepared.argumentState.objects (.vector mutations) =
+      .ok (resultWire, objects)) :
+    ∃ rest,
+      withdrawAfterCopy controller.core = some (withdrawPreparedCode rest) ∧
+      VM.Advances (VM.step controller.core (withdrawHost controller poolCode ctx fuel depth) limits)
+        (frame state state.frame.locals (withdrawPreparedCode rest))
+        (frame {state with «host» := {after with objects}} state.frame.locals rest [.i64 resultWire]) := by
+  obtain ⟨rest, copyPath, entered, decoded⟩ :=
+    loaded_withdraw_enters_pool_wrapper controller poolCode checked framesChecked ctx fuel depth
+      limits localRoom state prepared
+  let vectorWire := GuestObjects.reference state.host.objects.size 75
+  have resumed :=
+    loaded_withdraw_pool_vector_returns controller poolCode checked ctx fuel depth limits
+      (wrapperEntry state prepared rest) prepared.target vectorWire prepared.pool prepared.recipient
+      prepared.entries mutations after resultWire objects (wrapperCaller state rest) state.callers
+      rfl rfl rfl decoded returned encoded
+  exact ⟨rest, copyPath, entered.trans resumed⟩
+
+/-- A child rejection in the composed trace carries the exact linked trap
+and rollback state to the Controller VM. The transaction boundary is
+separate from this child-call rollback. -/
+theorem loaded_withdraw_prepared_pool_rejects
+    {bytes poolBytes : ByteArray} (controller : Contract.Loaded bytes 28)
+    (poolCode : Contract.Loaded poolBytes 28)
+    (checked : controllerWithdrawDispatchChecked controller.core = true)
+    (framesChecked : controllerWithdrawFramesChecked controller.core = true)
+    (ctx : GuestLedger.Context) (fuel depth : Nat) (limits : VM.LimitsConfig)
+    (localRoom : 3 ≤ limits.locals)
+    (state : VM.State GuestLedger.State) (prepared : PreparedWithdraw state)
+    (trap : Trap) (rolledBack : GuestLedger.State)
+    (rejected : LinkedLedger.runChild [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
+      prepared.request prepared.argumentState = (.error trap, rolledBack)) :
+    ∃ rest steps terminal,
+      withdrawAfterCopy controller.core = some (withdrawPreparedCode rest) ∧
+      VM.Terminates (VM.step controller.core (withdrawHost controller poolCode ctx fuel depth) limits)
+        (frame state state.frame.locals (withdrawPreparedCode rest)) steps (.error trap) terminal ∧
+      terminal.host = rolledBack ∧ terminal.inst = state.inst := by
+  obtain ⟨rest, copyPath, entered, decoded⟩ :=
+    loaded_withdraw_enters_pool_wrapper controller poolCode checked framesChecked ctx fuel depth
+      limits localRoom state prepared
+  let vectorWire := GuestObjects.reference state.host.objects.size 75
+  obtain ⟨_, terminal⟩ :=
+    loaded_withdraw_pool_child_rejects controller poolCode checked ctx fuel depth limits
+      (wrapperEntry state prepared rest) prepared.target vectorWire prepared.pool prepared.recipient
+      prepared.entries trap rolledBack decoded rejected
+  obtain ⟨steps, composed⟩ := entered.thenTerminates terminal
+  exact ⟨rest, steps, _, copyPath, composed, rfl, rfl⟩
+
 def checkPoolDispatchFiles (controllerPath poolPath : System.FilePath) : IO Unit := do
   let controllerBytes ← IO.FS.readBinFile controllerPath
   let poolBytes ← IO.FS.readBinFile poolPath
   let .ok controller := Contract.load controllerBytes 28 | throw (IO.userError "invalid Controller Wasm")
   let .ok pool := Contract.load poolBytes 28 | throw (IO.userError "invalid Pool Wasm")
-  unless controllerWithdrawDispatchChecked controller.core && poolWithdrawExportChecked pool.core do
+  unless controllerWithdrawDispatchChecked controller.core && controllerWithdrawFramesChecked controller.core &&
+      poolWithdrawExportChecked pool.core do
     throw (IO.userError "withdraw dispatcher differs from the checked release shape")
   IO.println "Controller withdraw dispatcher and Pool export match."
 
@@ -268,3 +508,6 @@ end LendingWithdraw
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_pool_call
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_pool_child_rejects
 #audit_soroban_theorem LendingWithdraw.loaded_withdraw_pool_vector_returns
+#audit_soroban_theorem LendingWithdraw.loaded_withdraw_enters_pool_wrapper
+#audit_soroban_theorem LendingWithdraw.loaded_withdraw_prepared_pool_returns
+#audit_soroban_theorem LendingWithdraw.loaded_withdraw_prepared_pool_rejects
