@@ -45,6 +45,32 @@ Its footprint allows the Controller to remove the absent borrow positions
 and delegate entries and the Position NFT to clear its absent approval.
 The replay checks that all three slots remain absent.
 
+## Pool request proof
+
+`PoolRequest.lean` checks the hashes of the Controller and Pool v2.1.0
+artifacts, loads them under Protocol 28, and checks the compiled call sites.
+The Controller's `withdraw` export passes the normal-withdrawal flag to
+its batch helper. The argument builder's checked operand instructions
+supply the target, the `withdraw` symbol, and a scratch pointer with a count
+of three. The linked VM step at the vector import then returns a handle
+that decodes to `Pool.withdraw(recipient, false, entries)` for either kind
+of Soroban address.
+
+The operand theorem starts after the scratch copy loop. The import theorem
+starts with the packed pointer and length, and assumes the scratch words
+already encode the receiver, false flag, and entries. The Pool's ledger
+effects, the serialization of individual entries, and reachability from the
+Controller export remain separate obligations.
+
+From the pinned Soroban Lean checkout, check the Wasm shapes and audit the
+theorems with:
+
+```sh
+lake env lean -DwarningAsError=true --run \
+  /path/to/rs-lending-xlm/verification/soroban/withdraw/PoolRequest.lean \
+  /path/to/release/controller.wasm /path/to/release/pool.wasm
+```
+
 ## Proof boundary
 
 The harness uses native test storage and unlimited native metering. These
