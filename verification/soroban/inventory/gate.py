@@ -252,7 +252,7 @@ def pinned_checks(artifacts, workspace, lake, entries):
         subprocess.run(["bash", replay, artifacts], cwd=ROOT, check=True)
 
 
-def gate(artifacts, revision, workspace, lake):
+def gate(artifacts, revision, workspace, lake, *, preflight=False):
     check_candidate(artifacts)
     recorded = read_json(HERE / "inventory.json")
     signatures = recorded["release_function_signatures"]
@@ -314,6 +314,10 @@ def gate(artifacts, revision, workspace, lake):
         entries.append(EndpointEvidence((proof_path, proof_name), (spec_path, spec_name), support,
                                         artifact_check, replay))
 
+    if preflight:
+        print(f"Validated artifact and reviewed file bindings for {len(entries)} branch registrations.")
+        return 0
+
     if entries:
         require(workspace is not None and lake, "whole-endpoint audit requires the pinned Lean workspace")
         pinned_checks(artifacts, workspace, lake, entries)
@@ -335,12 +339,15 @@ def gate(artifacts, revision, workspace, lake):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--preflight", action="store_true",
+                        help="validate reviewed file bindings before running the proof and replay suites")
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("foundation_commit")
     parser.add_argument("workspace", type=Path)
     parser.add_argument("lake", nargs=argparse.REMAINDER)
     args = parser.parse_args()
-    return gate(args.artifacts.resolve(), args.foundation_commit, args.workspace.resolve(), args.lake)
+    return gate(args.artifacts.resolve(), args.foundation_commit, args.workspace.resolve(), args.lake,
+                preflight=args.preflight)
 
 
 if __name__ == "__main__":

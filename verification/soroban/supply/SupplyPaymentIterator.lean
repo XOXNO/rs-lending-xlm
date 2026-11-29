@@ -132,7 +132,7 @@ theorem loaded_supply_enters_payment_iterator {bytes : ByteArray}
   refine .next getBase (.next rfl (.next subtract (.next keepOutput (.next getAgain ?_))))
   exact .next rfl (.next rfl (.next call .refl))
 
-private theorem packed_index (index : BitVec 32) :
+theorem packed_index (index : BitVec 32) :
     (Integer.extendI32U index <<< 32) ||| 4 = Value.fromU32 index := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_or, BitVec.toNat_shiftLeft, Integer.extendI32U_spec, Value.fromU32_nat]
@@ -143,7 +143,7 @@ private theorem packed_index (index : BitVec 32) :
     omega
   rw [Nat.mod_eq_of_lt bound, ← Nat.shiftLeft_add_eq_or_of_lt (by decide : 4 < 2^32), Nat.shiftLeft_eq]
 
-private theorem tag_index (index : BitVec 32) :
+theorem tag_index (index : BitVec 32) :
     GuestObjects.readU32 (Value.fromU32 index) = .ok index := by
   have canonical : Value.minor (Value.fromU32 index) = 0 := Value.minor_packFields _ _ _
   simp [GuestObjects.readU32, canonical, Pure.pure, Except.pure]

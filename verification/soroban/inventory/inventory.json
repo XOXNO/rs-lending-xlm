@@ -1463,6 +1463,29 @@
         "scope": "linked_model_segment"
       },
       {
+        "boundary": "Starts at the reached f329 call site with typed operands and sufficient Wasm locals. Reachability from f328, semantic field decoding, resumption, and public rollback remain open.",
+        "claim": "The checked Controller f329 call passes the actual tuple, tagged destination, and exact count two to the linked vector unpack import. It writes the translated key and amount words in order. Wrong arity returns Host error 4/9 ahead of destination or field processing with the original Host and instance.",
+        "exports": [
+          "controller.supply"
+        ],
+        "id": "controller-supply-tuple-unpack",
+        "property": "two_element_payment_tuple_unpack_and_arity_precedence",
+        "references": [
+          {
+            "path": "verification/soroban/supply/SupplyPaymentTuple.lean",
+            "symbols": [
+              "loaded_tuple_unpack_call",
+              "unpack_exact_fields",
+              "unpack_rejects_wrong_arity"
+            ]
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "linked_model_segment"
+      },
+      {
         "boundary": "Starts at the checked share write site with reachable operand and memory provenance still to establish. The supplied valuation result is a premise of the consumer theorem. Valuation execution, whole-export error precedence and outer rollback remain open.",
         "claim": "After both share writes in the loaded Supply loop, the market guard reads the newly updated total supply shares. An oversized count traps with Pool error 136 before valuation, debt reads, or cash credit and preserves the Host state from the reached frame. A count within bounds reaches the valuation call with the exact operands. The valuation consumer checks the presence tag and exact inclusive signed ceiling.",
         "exports": [
@@ -2973,11 +2996,12 @@
       "verification/soroban/supply/SupplyActionReturn.lean": "95f25699a8feba4c220a5cbe0af5ad50035caba45491a46f6648658d9c813b70",
       "verification/soroban/supply/SupplyAggregation.lean": "cd0420c459ddc73af0d9470f41468fa12f4d505f4d9d60053521b6abeaa80c98",
       "verification/soroban/supply/SupplyAggregationInit.lean": "d68f49e9baa54487392d6fe4808945a159ae20ff8b2ca059d774e3a113f54ff4",
-      "verification/soroban/supply/SupplyAggregationInitCheck.lean": "a4b14f13bf15a13b2668576dbf485d5a3cd4a6062dcd71e87f5f9c918fb26a2c",
+      "verification/soroban/supply/SupplyAggregationInitCheck.lean": "cc47174cf0c0ca128fe1350eb324047c4854189c854c75ca6f4dc0a8ac295c35",
       "verification/soroban/supply/SupplyCursor.lean": "94002160a0002f9a3b2ebedb6d88d43db60028965fdba48e3ec8a8a1462d1e38",
       "verification/soroban/supply/SupplyEntryVector.lean": "f4099c26d1e505e3d401cb650f4e85a3d815ddcfd896af2caf0571c56d0daa7d",
       "verification/soroban/supply/SupplyExport.lean": "d759987b9c6d6b69ffcf24de74934b7e984bf8734f900f5ee454cb14c50a21e7",
-      "verification/soroban/supply/SupplyPaymentIterator.lean": "784f2c5f046bacfdcbbceaf62303cfce23fe59d6ffeea017faae70f4cf9d9237",
+      "verification/soroban/supply/SupplyPaymentIterator.lean": "d1b136ea8314bb034374103a061b4641b9c32427a49ffac0e148ce4e6f4f110b",
+      "verification/soroban/supply/SupplyPaymentTuple.lean": "308bbeb6d3d0ca1b5e2cd11960a7a005f6f4c3b661c4f58f72be28e07cd82eb0",
       "verification/soroban/supply/SupplyReceiptComposition.lean": "40c83ba620e2006c4bf36ab1a0e49f457f3d8afe84a6dfdd2518f55919f975d6",
       "verification/soroban/supply/SupplyReceiptProof.lean": "66d44db07aea17bc5ddd0a87ae5861c66d448568d9cbd37841f236197706940a",
       "verification/soroban/supply/TransferRequest.lean": "7ac8b955c16b9ade9e790c71b920b7d32961c9f9b9786b71b3005d378a64c691",

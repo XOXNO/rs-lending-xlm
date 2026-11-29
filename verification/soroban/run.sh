@@ -76,7 +76,7 @@ cp "$here"/{lakefile.lean,lean-toolchain,ReceiptSubtraction.lean,ReceiptEncoding
     "$here"/{SupplyActionMap.lean,SupplyActionMapCheck.lean,SupplyEntryVector.lean,SupplyEntryVectorCheck.lean} \
     "$here"/{SupplyActionReturn.lean,SupplyActionReturnCheck.lean} \
     "$here"/{SupplyActionAppend.lean,SupplyLoopExit.lean,SupplyExport.lean,ThreeWordCopy.lean,ContractError.lean} \
-    "$here"/{SupplyAggregation.lean,SupplyAggregationCheck.lean,SupplyAggregationInit.lean,SupplyCursor.lean,SupplyPaymentIterator.lean,SupplyAggregationInitCheck.lean} \
+    "$here"/{SupplyAggregation.lean,SupplyAggregationCheck.lean,SupplyAggregationInit.lean,SupplyCursor.lean,SupplyPaymentIterator.lean,SupplyPaymentTuple.lean,SupplyAggregationInitCheck.lean} \
     "$verification/shared"/{AccountIdDecoder.lean,I128Order.lean} "$verification/SacPayout.lean" \
     "$here"/{OwnerStorage.lean,OwnerOfEntry.lean,OwnerProofAudit.lean} "$proof_workspace/"
 targets=(SorobanLean LendingSupply)
@@ -125,6 +125,9 @@ if [[ "$(git -C "$foundation" rev-parse HEAD)" != "$revision" ||
 fi
 cmp lean-toolchain "$foundation/lean-toolchain"
 printf 'Pinned SorobanLean commit %s\n' "$revision"
+if "$release_gate"; then
+    python3 -B "$verification/inventory/gate.py" --preflight "$artifacts" "$revision" "$proof_workspace"
+fi
 "${lakeproof[@]}" build "${targets[@]}"
 
 if [[ $scope == all ]]; then

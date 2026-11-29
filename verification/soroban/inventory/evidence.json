@@ -939,6 +939,21 @@
     ]
   },
   {
+    "id": "controller-supply-tuple-unpack",
+    "exports": ["controller.supply"],
+    "property": "two_element_payment_tuple_unpack_and_arity_precedence",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Controller f329 call passes the actual tuple, tagged destination, and exact count two to the linked vector unpack import. It writes the translated key and amount words in order. Wrong arity returns Host error 4/9 ahead of destination or field processing with the original Host and instance.",
+    "boundary": "Starts at the reached f329 call site with typed operands and sufficient Wasm locals. Reachability from f328, semantic field decoding, resumption, and public rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyPaymentTuple.lean",
+        "symbols": ["loaded_tuple_unpack_call", "unpack_exact_fields", "unpack_rejects_wrong_arity"]
+      }
+    ]
+  },
+  {
     "id": "pool-supply-share-count-ceiling",
     "exports": ["pool.supply"],
     "property": "updated_share_count_guard_and_exact_rejection",

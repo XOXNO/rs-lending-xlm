@@ -1,4 +1,4 @@
-import SupplyPaymentIterator
+import SupplyPaymentTuple
 
 open SorobanLean.Wasm in
 def main (args : List String) : IO Unit := do
@@ -11,4 +11,6 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Controller Supply payment cursor or first-payment call differs from the checked proof")
   unless LendingSupply.SupplyPaymentIterator.checked artifact.core do
     throw (IO.userError "Controller Supply payment iterator or vector read differs from the checked proof")
-  IO.println "Controller Supply accumulator initializers, payment cursor, and linked vector read match."
+  unless LendingSupply.SupplyPaymentTuple.checked artifact.core do
+    throw (IO.userError "Controller Supply payment tuple unpacker differs from the checked proof")
+  IO.println "Controller Supply accumulator initializers, payment iterator, and tuple unpacker match."

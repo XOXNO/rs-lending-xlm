@@ -268,7 +268,7 @@
         },
         {
           "path": "verification/soroban/supply/SupplyAggregation.lean",
-          "sha256": "943d19d6685469cd87954455332a0ffc36cc279919f311c68ae9ac872334b4a5"
+          "sha256": "cd0420c459ddc73af0d9470f41468fa12f4d505f4d9d60053521b6abeaa80c98"
         },
         {
           "path": "verification/soroban/controller-endpoints/SupplyUnpaused.lean",
@@ -410,7 +410,7 @@
         },
         {
           "path": "verification/soroban/supply/SupplyAggregation.lean",
-          "sha256": "943d19d6685469cd87954455332a0ffc36cc279919f311c68ae9ac872334b4a5"
+          "sha256": "cd0420c459ddc73af0d9470f41468fa12f4d505f4d9d60053521b6abeaa80c98"
         },
         {
           "path": "verification/soroban/controller-endpoints/SupplyUnpaused.lean",
