@@ -1,0 +1,74 @@
+private def collateralNetRequest (route : ByteArray) (close : Bool) : GuestLedger.Request :=
+  let market := hubAsset usdcId
+  let args := [.address sourceOwner, .u64 1, market, supplyAmount 100000000000,
+    market, .bytes route, .bool close]
+  { functionName := "repay_debt_with_collateral", args,
+    grants := [.node ⟨controllerId, "repay_debt_with_collateral", args⟩ []] }
+
+private def accountShare (ledger : GuestLedger.LedgerState) (side : String) : Option RuntimeVal := do
+  let key := RuntimeVal.vector [.symbol side.toUTF8, .u64 1]
+  let .map positions ← Storage.valueAt ledger.store ⟨controllerId, .persistent, key⟩ | none
+  let entry ← positions.find? (fun (market, _) => market == hubAsset usdcId)
+  contractField entry.2 "scaled_amount"
+
+private def spokeShare (ledger : GuestLedger.LedgerState) (side : String) : Option RuntimeVal := do
+  let key := RuntimeVal.vector [.symbol "SpokeUsage".toUTF8, .u32 1, hubAsset usdcId]
+  let usage ← Storage.valueAt ledger.store ⟨controllerId, .persistent, key⟩
+  contractField usage side
+
+private def tokenRow (ledger : GuestLedger.LedgerState) (owner : Auth.ContractId) : Option RuntimeVal :=
+  let key := RuntimeVal.vector [.symbol "Balance".toUTF8, .contractAddress owner]
+  Storage.valueAt ledger.store ⟨usdcId, .persistent, key⟩
+
+private def nftOwner (ledger : GuestLedger.LedgerState) : Option RuntimeVal :=
+  let key := RuntimeVal.vector [.symbol "Owner".toUTF8, .u32 1]
+  Storage.valueAt ledger.store ⟨position_nftId, .persistent, key⟩
+
+private def ray : Int := 10^27
+private def settledShares : Int := 10000 * ray
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let run := runObservedWrites linked (context sourceOwner) nativeInitial nativeSettled
+  let (receipt, final) ← match run initial (collateralNetRequest ByteArray.empty false) with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"collateral net settlement failed: {repr trap}")
+  check "same-market net settlement return" (receipt.value = .void)
+  checkLedger "same-market net settlement" nativeInitial nativeSettled final
+  checkEvents "same-market net settlement" nativeSettledEvents receipt
+  check "both pool indices stay at RAY" (
+    ∀ field ∈ ["supply_index", "borrow_index"],
+      poolField initial field = some (supplyAmount ray) ∧ poolField final field = some (supplyAmount ray))
+  for (label, get) in [
+    ("pool supply", fun ledger => poolField ledger "supplied"),
+    ("pool borrow", fun ledger => poolField ledger "borrowed"),
+    ("account collateral", fun ledger => accountShare ledger "SupplyPositions"),
+    ("account debt", fun ledger => accountShare ledger "BorrowPositions"),
+    ("spoke supply usage", fun ledger => spokeShare ledger "supplied_scaled_ray"),
+    ("spoke borrow usage", fun ledger => spokeShare ledger "borrowed_scaled_ray")
+  ] do
+    let some (.int128 .signed prior) := get initial | throw (IO.userError s!"missing initial {label}")
+    check s!"{label} share burn" (get final = some (supplyAmount (prior.toInt - settledShares)))
+  for field in ["cash", "revenue"] do
+    let some value := poolField initial field | throw (IO.userError s!"missing initial pool {field}")
+    check s!"unchanged pool {field}" (poolField final field = some value)
+  check "no USDC token events" (receipt.events.all (fun event => event.contractId != usdcId) = true)
+  check "original token trustline balance" (tokenBalance initial sourceOwner = some 300000000000)
+  check "unchanged source token balance" (tokenBalance final sourceOwner = tokenBalance initial sourceOwner)
+  let some poolTokenRow := tokenRow initial poolId | throw (IO.userError "missing initial Pool USDC token balance")
+  check "unchanged Pool token balance" (tokenRow final poolId = some poolTokenRow)
+  check "unchanged Controller token balance" (tokenRow final controllerId = tokenRow initial controllerId)
+  check "unchanged Position NFT ownership" (
+    nftOwner initial = some (.address sourceOwner) ∧ nftOwner final = some (.address sourceOwner))
+
+  for (label, request, expected, after, events) in [
+    ("nonempty same-market route", collateralNetRequest ⟨#[1]⟩ false, Trap.hostError 0 16,
+      nativeRouteRejected, nativeRouteRejectedEvents),
+    ("close with remaining debt", collateralNetRequest ByteArray.empty true, Trap.hostError 0 122,
+      nativeCloseRejected, nativeCloseRejectedEvents)
+  ] do
+    let (rejected, rolledBack) := Transaction.step run initial request
+    let .error trap := rejected | throw (IO.userError s!"{label} unexpectedly succeeded")
+    check s!"{label} exact first error" (trap = expected)
+    checkLedger s!"{label} rollback" nativeInitial after rolledBack
+    check s!"{label} committed native events" events.isEmpty
+  IO.println "Lean collateral net settlement replay passed: reconciled shares, no token movement, and two exact rollbacks."

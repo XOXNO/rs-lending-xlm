@@ -123,3 +123,21 @@ position to the source account. Both replays check the exact market and
 token deltas, ownership and events. Setting the requested collateral
 minimum one unit higher returns error 504 after the callback has returned
 and rolls back the debt, token transfers and provisional position.
+
+### Pinned collateral strategy and Blend migration replays
+
+The full candidate runner compares native Host snapshots with linked Lean
+execution for these concrete Protocol 28 source-account cases.
+
+| Path | Successful invocation | Rejection and rollback |
+| --- | --- | --- |
+| `multiply` | Books the origination fee, measures the collateral received, and opens the position. | Final solvency fails after the Pool accepts the collateral. |
+| `swap_collateral` | Closes the original collateral position, deposits the measured output, and refunds unused input. | The post-swap solvency check fails. |
+| Collateral repayment across markets | Repays the debt, refunds excess output, and closes the position. | Closing fails when debt remains after repayment. |
+| Collateral repayment within one market | Burns matching Pool, account, and spoke shares while preserving cash and token balances. | Rejects nonempty route input and rejects a close after partial settlement leaves debt. |
+| `migrate_from_blend` | Sweeps collateral from the pinned Blend v2 pool, books lending shares, and mints the position NFT. | Rejects empty requests and restores both ledgers when the spoke cap fails after the sweep. |
+
+The strategy fixtures use the supplied mock oracle and, for cross-market swaps,
+the locally compiled test router. The Blend path uses the real Blend v2 pool
+Wasm and a compiled backstop fixture. Quantified authorization, financial
+conversion, and endpoint composition remain in the proof inventory.

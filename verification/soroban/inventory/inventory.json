@@ -2216,15 +2216,144 @@
           "v2.1.0"
         ],
         "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+        "claim": "The enforcing Host and linked Lean agree on origination fee booking, measured collateral, ownership, and full rollback after the late solvency rejection.",
+        "exports": [
+          "controller.multiply"
+        ],
+        "id": "multiply-fee-and-solvency-replay",
+        "property": "accounting_and_rollback",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/multiply_linked_wasm.rs",
+            "symbols": [
+              "multiply_compiled_books_origination_fee_and_rolls_back_after_deposit"
+            ]
+          },
+          {
+            "path": "verification/soroban/strategy/MultiplyReplay.lean.in",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+        "claim": "The enforcing Host and linked Lean agree on closing the original collateral, redepositing the measured replacement, refunding unused input, and rolling back a late solvency rejection.",
+        "exports": [
+          "controller.swap_collateral"
+        ],
+        "id": "swap-collateral-close-and-solvency-replay",
+        "property": "accounting_and_rollback",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/swap_collateral_linked_wasm.rs",
+            "symbols": [
+              "swap_collateral_compiled_closes_source_and_rolls_back_insolvency"
+            ]
+          },
+          {
+            "path": "verification/soroban/strategy/SwapCollateralReplay.lean.in",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+        "claim": "The enforcing Host and linked Lean agree on measured cross-market repayment, the excess debt-token refund, full close, and rollback on a late remaining-debt rejection.",
+        "exports": [
+          "controller.repay_debt_with_collateral"
+        ],
+        "id": "collateral-repayment-cross-market-replay",
+        "property": "accounting_and_rollback",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/collateral_repayment_linked_wasm.rs",
+            "symbols": [
+              "collateral_repayment_compiled_closes_and_rolls_back_with_debt"
+            ]
+          },
+          {
+            "path": "verification/soroban/strategy/CollateralRepaymentReplay.lean.in",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+        "claim": "The enforcing Host and linked Lean agree that same-market settlement preserves cash and reconciles exact Pool, account, and spoke share deltas. Both reject unexpected route input and roll back a late remaining-debt rejection.",
+        "exports": [
+          "controller.repay_debt_with_collateral"
+        ],
+        "id": "collateral-repayment-same-market-replay",
+        "property": "accounting_and_rollback",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/collateral_net_settle_linked_wasm.rs",
+            "symbols": [
+              "collateral_net_settle_compiled_reconciles_shares_and_rolls_back"
+            ]
+          },
+          {
+            "path": "verification/soroban/strategy/CollateralNetSettleReplay.lean.in",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
+      },
+      {
+        "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+        "claim": "The enforcing Host and linked Lean agree on the real Blend v2 collateral sweep, exact lending balances and shares, NFT ownership, empty-request rejection, and full rollback after the post-sweep spoke-cap rejection.",
+        "exports": [
+          "controller.migrate_from_blend"
+        ],
+        "id": "blend-migration-collateral-sweep-replay",
+        "property": "accounting_and_rollback",
+        "references": [
+          {
+            "path": "tests/test-harness/tests/blend_migration_linked_wasm.rs",
+            "symbols": [
+              "blend_migration_compiled_sweeps_collateral_and_restores_late_rejection"
+            ]
+          },
+          {
+            "path": "verification/soroban/strategy/BlendMigrationReplay.lean.in",
+            "symbols": []
+          }
+        ],
+        "release_scope": [
+          "v2.1.0"
+        ],
+        "scope": "fixture_replay"
       }
     ],
     "reference_sha256": {
       "tests/test-harness/src/wasm/linked_wasm.rs": "fd04c86840f021f488cfe4c6b169ea9535a13e5cff781486c6c43b8a5acda336",
       "tests/test-harness/src/wasm/linked_wasm/enforcing.rs": "ee3fc0e8426e1b7293e7f352c56b126ed3adc6359379eee5396edb83025470ad",
+      "tests/test-harness/tests/blend_migration_linked_wasm.rs": "753d4ce0d9a0fbcb84f2c3426155aab79f90688d4f1f347eb66cc1ebda1dcab5",
       "tests/test-harness/tests/borrow_linked_wasm.rs": "bdcdbeee8f893a0a09471edbcd93ed862f7a303dba3f9fc5fd7f4213ec05558f",
+      "tests/test-harness/tests/collateral_net_settle_linked_wasm.rs": "f516156c0b0ca768c9355afceecc2d0153f3a2d44b84ae77398117c0cbb83398",
+      "tests/test-harness/tests/collateral_repayment_linked_wasm.rs": "4e05ffed5fcecb9ee49ec0a2b93810ddaa27ccadcd7870c719b2cc26afa048cb",
       "tests/test-harness/tests/flash_loan_linked_wasm.rs": "e7479b2ba0167f152bffa81376d6f8deeb912889ea1e56e1abc5c2b235f06fd0",
       "tests/test-harness/tests/flash_position_linked_wasm.rs": "9cd2ebb63a5fd55f4d7bea4a4daf77429f04127f471b26368f8745d5b4d05f68",
       "tests/test-harness/tests/liquidation_linked_wasm.rs": "f7536687572f59abb038528bebcfbe1f45842aca703629a101fdefdc3e16a12b",
+      "tests/test-harness/tests/multiply_linked_wasm.rs": "f40aa9b4709be85c1e990e270891ac82ab88ddcbfac71e12124db44f7c39384c",
       "tests/test-harness/tests/pool_reserves_linked_wasm.rs": "319e2e18ad2738770a912526e1dd5e146c1bed0b44dd81597ed6557f389d83f6",
       "tests/test-harness/tests/position_nft_linked_wasm.rs": "a5ad60ae20a96291d05356fde6a406e6b4a0be06c78316058874887265f91914",
       "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs": "5cce12c61efc3294f3e40d8ada2a670c080156a869f7c1b2cbf1879b0f665b1b",
@@ -2232,6 +2361,7 @@
       "tests/test-harness/tests/repay_linked_wasm.rs": "90ef7780a402a041b9d27b78c85871913f1e6606009818c8a9cdff276ac1688e",
       "tests/test-harness/tests/strategy_linked_wasm.rs": "c19705e16db2a5caf04586e783f9880cbe00cfbe83520bea7f96aafc038b32d5",
       "tests/test-harness/tests/supply_linked_wasm.rs": "e1179f33c1e1f4bb15be112ed0ca91fd3b23b5279261dfd912b58ed78c6e80b3",
+      "tests/test-harness/tests/swap_collateral_linked_wasm.rs": "0adaaba1ccf56962cc822e4f7ec8842e16e5fa1619c837e490986ef234a51c75",
       "tests/test-harness/tests/withdraw_linked_wasm.rs": "9b92ea7ef82013aecab207a89fedac299b17d310f683236ae6e6ca73f32f0412",
       "verification/aeneas/integration/PoolHostI256.lean": "f0e8c70dfb067bcab227222de983f4188455cfb479ee6c181af485a3c9575ba6",
       "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean": "e16ccd80e7eca8a94ccd559e48a05321d26ad0f23e05c9cafec2e15f889a9217",
@@ -2284,7 +2414,12 @@
       "verification/soroban/shared/PoolPayout.lean": "64e5963dd1a3a2c3a3468a54c2277bafce07d5d7ca97e8202ce96d18af982d8d",
       "verification/soroban/shared/PoolPayoutAmount.lean": "bc038f95fe121c98c4da379cf310fc985e8c3cd6edb8c5d23a88c0e6cec0d0ae",
       "verification/soroban/shared/ResolvedWasmChild.lean": "dc09992af2c0b7762614de3c35f6dcbca1ebd71d98c6d0a7a40feba06062415a",
+      "verification/soroban/strategy/BlendMigrationReplay.lean.in": "9be789d368ba6021985044f5ac2c66b4ab2d24979cd29d09b2f365deff08313b",
+      "verification/soroban/strategy/CollateralNetSettleReplay.lean.in": "7dc29b6c1f96718891517ed7aac98044494f3fd2a82afc4c86bdb7daf80306d3",
+      "verification/soroban/strategy/CollateralRepaymentReplay.lean.in": "d7575a6eb404f2d63a718048d24ccb05cec9a8dc65f884c1e6058e737e037c59",
+      "verification/soroban/strategy/MultiplyReplay.lean.in": "f16d2610d94b52f462243647201f9dec095888874276265d0e1bf8952be63c4c",
       "verification/soroban/strategy/PoolStrategy.lean": "c4750f801d52d37ce10b0911073aebe88f88b236a73f76ad948ef0a065d059bb",
+      "verification/soroban/strategy/SwapCollateralReplay.lean.in": "0f770d195c3b697fa36a72a5a4ec6e7ca5cea2c2dba41a403f31e94d6d15e61b",
       "verification/soroban/strategy/SwapGuard.lean": "75f94cf72883895bb764fe5c3b9c35d798e809d993fdfa0b61c3c2fd0288466a",
       "verification/soroban/supply/OwnerOfEntry.lean": "b18bddd577dd81cc986e70ec8f6f8dba9b71a8949464fe44b7897cf6359409bf",
       "verification/soroban/supply/OwnerStorage.lean": "e3d015d68af575d5e91d254048b7855c8aaa70391bc0c7f5ab4f500b14fcb014",

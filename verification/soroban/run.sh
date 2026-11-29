@@ -166,6 +166,9 @@ if [[ $scope == all ]]; then
     export LENDING_REPAY_SNAPSHOT_DIR="$scratch"
     export LENDING_LIQUIDATION_SNAPSHOT_DIR="$scratch"
     export LENDING_STRATEGY_SNAPSHOT_DIR="$scratch"
+    export LENDING_MULTIPLY_SNAPSHOT_DIR="$scratch"
+    export LENDING_SWAP_COLLATERAL_SNAPSHOTS="$scratch"
+    export LENDING_COLLATERAL_REPAYMENT_SNAPSHOTS="$scratch"
     export LENDING_FLASH_LOAN_SNAPSHOT_DIR="$scratch"
     export LENDING_FLASH_POSITION_SNAPSHOT_DIR="$scratch"
     export LENDING_POOL_RESERVES_SNAPSHOT_DIR="$scratch"
@@ -177,7 +180,8 @@ if [[ $scope == all ]]; then
         --test liquidation_linked_wasm --test strategy_linked_wasm \
         --test pool_reserves_linked_wasm --test position_nft_linked_wasm \
         --test price_aggregator_linked_wasm --test flash_loan_linked_wasm \
-        --test flash_position_linked_wasm -- --ignored
+        --test flash_position_linked_wasm --test multiply_linked_wasm \
+        --test swap_collateral_linked_wasm --test collateral_repayment_linked_wasm -- --ignored
 
     generate_replay "$scratch/WithdrawClose.lean" "$scratch/basic-created.json" \
         "$verification/withdraw/Replay.lean.in" --after nativeWithdraw "$scratch/withdraw-full-close.json"
@@ -207,6 +211,18 @@ if [[ $scope == all ]]; then
         --after nativePartial "$scratch/strategy-refinance-partial.json" \
         --after nativeNoOutput "$scratch/strategy-refinance-no-output.json" \
         --after nativeInsolvent "$scratch/strategy-refinance-insolvent.json"
+    generate_replay "$scratch/Multiply.lean" "$scratch/multiply-initial.json" \
+        "$verification/strategy/MultiplyReplay.lean.in" mock_oracle strategy_replay_router \
+        --after nativeMultiply "$scratch/multiply-opened.json" \
+        --after nativeInsolvent "$scratch/multiply-insolvent.json"
+    generate_replay "$scratch/SwapCollateral.lean" "$scratch/swap-collateral-initial.json" \
+        "$verification/strategy/SwapCollateralReplay.lean.in" mock_oracle strategy_replay_router \
+        --after nativeFullClose "$scratch/swap-collateral-full-close.json" \
+        --after nativeInsolvent "$scratch/swap-collateral-insolvent.json"
+    generate_replay "$scratch/CollateralRepayment.lean" "$scratch/collateral-repayment-initial.json" \
+        "$verification/strategy/CollateralRepaymentReplay.lean.in" mock_oracle strategy_replay_router \
+        --after nativeClosed "$scratch/collateral-repayment-close.json" \
+        --after nativeDebtRemains "$scratch/collateral-repayment-debt-remains.json"
     generate_replay "$scratch/FlashLoan.lean" "$scratch/flash-loan-initial.json" \
         "$verification/strategy/FlashLoanReplay.lean.in" flash_loan_receiver \
         --after feePaid "$scratch/flash-loan-minimum-fee.json" \
@@ -305,6 +321,12 @@ if [[ $scope == all ]]; then
         "$scratch/SwapDebt.lean" "${common[@]}" "$artifacts/mock_oracle.wasm" "$artifacts/strategy_replay_router.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$scratch/FlashLoan.lean" "${common[@]}" "$artifacts/flash_loan_receiver.wasm"
+    for strategy in Multiply SwapCollateral CollateralRepayment; do
+        "${lakeproof[@]}" env lean -DwarningAsError=true --run \
+            "$scratch/$strategy.lean" "${common[@]}" "$artifacts/mock_oracle.wasm" "$artifacts/strategy_replay_router.wasm"
+    done
+    "$verification/strategy/run-collateral-net-settle.sh" "$foundation" "$artifacts"
+    "$verification/strategy/run-blend-migration.sh" "$foundation" "$artifacts"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run \
         "$scratch/FlashPosition.lean" "${common[@]}" "$artifacts/mock_oracle.wasm" "$artifacts/flash_position_receiver.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run MarketTtl.lean "$artifacts/pool.wasm"

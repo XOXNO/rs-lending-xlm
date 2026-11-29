@@ -1663,5 +1663,130 @@
         ]
       }
     ]
+  },
+  {
+    "id": "multiply-fee-and-solvency-replay",
+    "exports": [
+      "controller.multiply"
+    ],
+    "property": "accounting_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree on origination fee booking, measured collateral, ownership, and full rollback after the late solvency rejection.",
+    "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/multiply_linked_wasm.rs",
+        "symbols": [
+          "multiply_compiled_books_origination_fee_and_rolls_back_after_deposit"
+        ]
+      },
+      {
+        "path": "verification/soroban/strategy/MultiplyReplay.lean.in",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "swap-collateral-close-and-solvency-replay",
+    "exports": [
+      "controller.swap_collateral"
+    ],
+    "property": "accounting_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree on closing the original collateral, redepositing the measured replacement, refunding unused input, and rolling back a late solvency rejection.",
+    "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/swap_collateral_linked_wasm.rs",
+        "symbols": [
+          "swap_collateral_compiled_closes_source_and_rolls_back_insolvency"
+        ]
+      },
+      {
+        "path": "verification/soroban/strategy/SwapCollateralReplay.lean.in",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "collateral-repayment-cross-market-replay",
+    "exports": [
+      "controller.repay_debt_with_collateral"
+    ],
+    "property": "accounting_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree on measured cross-market repayment, the excess debt-token refund, full close, and rollback on a late remaining-debt rejection.",
+    "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/collateral_repayment_linked_wasm.rs",
+        "symbols": [
+          "collateral_repayment_compiled_closes_and_rolls_back_with_debt"
+        ]
+      },
+      {
+        "path": "verification/soroban/strategy/CollateralRepaymentReplay.lean.in",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "collateral-repayment-same-market-replay",
+    "exports": [
+      "controller.repay_debt_with_collateral"
+    ],
+    "property": "accounting_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree that same-market settlement preserves cash and reconciles exact Pool, account, and spoke share deltas. Both reject unexpected route input and roll back a late remaining-debt rejection.",
+    "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/collateral_net_settle_linked_wasm.rs",
+        "symbols": [
+          "collateral_net_settle_compiled_reconciles_shares_and_rolls_back"
+        ]
+      },
+      {
+        "path": "verification/soroban/strategy/CollateralNetSettleReplay.lean.in",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "blend-migration-collateral-sweep-replay",
+    "exports": [
+      "controller.migrate_from_blend"
+    ],
+    "property": "accounting_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree on the real Blend v2 collateral sweep, exact lending balances and shares, NFT ownership, empty-request rejection, and full rollback after the post-sweep spoke-cap rejection.",
+    "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/blend_migration_linked_wasm.rs",
+        "symbols": [
+          "blend_migration_compiled_sweeps_collateral_and_restores_late_rejection"
+        ]
+      },
+      {
+        "path": "verification/soroban/strategy/BlendMigrationReplay.lean.in",
+        "symbols": []
+      }
+    ]
   }
 ]
