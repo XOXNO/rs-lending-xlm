@@ -531,6 +531,18 @@ private def refundOutcome (step : VM.State GuestLedger.State → VM.Step GuestLe
     else refundStops step before resumed .unreachable
   | _ => False
 
+private theorem acceptedRefund
+    {step : VM.State GuestLedger.State → VM.Step GuestLedger.State}
+    {before resumed : VM.State GuestLedger.State} {reply : VM.Result} {word : GuestObjects.Word}
+    (outcome : refundOutcome step before resumed reply)
+    (response : reply = .ok (some (.i64 word))) (tag : word &&& 255 = 2) :
+    VM.Advances step before resumed := by
+  subst reply
+  change (if word &&& 255 = 2 then VM.Advances step before resumed
+    else refundStops step before resumed .unreachable) at outcome
+  rw [ite_eq_left tag] at outcome
+  exact outcome
+
 private theorem prependRefundOutcome
     {step : VM.State GuestLedger.State → VM.Step GuestLedger.State}
     {before middle resumed : VM.State GuestLedger.State} {reply : VM.Result}
@@ -1172,17 +1184,51 @@ def poolRepayOuterCopyChecked (wasm : Module) : Bool :=
     LendingSupply.ThreeWordCopy.initLoopChecked 5 6 none
       (fn.body.drop Amount.refundSourceCode.length))
 
+private abbrev refundRelease : List Instr := Amount.releaseScratch 48 6
+
+private def refundReleaseChecked (tail : List Instr) : Bool :=
+  let remaining := tail.drop (refundVectorOperands.length + 2)
+  LendingSupply.ReceiptSubtraction.checksPrefix refundRelease remaining &&
+    decide (remaining.length = refundRelease.length)
+
+/-- Check f58's final scratch release and the absence of additional instructions. -/
+def poolRepayReturnChecked (wasm : Module) : Bool :=
+  (functionAt wasm 58).any (fun fn =>
+    decide (fn.body.length = Amount.refundSourceCode.length + 1) &&
+      (refundCopyTail fn.body).any refundReleaseChecked)
+
+private theorem refundReturnShape (wasm : Module) (fn : Function) (rest : List Instr)
+    (checked : poolRepayReturnChecked wasm = true) (found : functionAt wasm 58 = some fn)
+    (bodyTail : refundCopyTail fn.body = some (refundVectorOperands ++ .call 75 :: .call 138 :: rest)) :
+    fn.body.length = Amount.refundSourceCode.length + 1 ∧ rest = refundRelease := by
+  have accepts : decide (fn.body.length = Amount.refundSourceCode.length + 1) &&
+      refundReleaseChecked (refundVectorOperands ++ .call 75 :: .call 138 :: rest) = true := by
+    simpa [poolRepayReturnChecked, found, bodyTail] using checked
+  obtain ⟨bodySize, release⟩ := Bool.and_eq_true_iff.mp accepts
+  have drops : (refundVectorOperands ++ .call 75 :: .call 138 :: rest).drop
+      (refundVectorOperands.length + 2) = rest := rfl
+  unfold refundReleaseChecked at release
+  rw [drops] at release
+  obtain ⟨matched, length⟩ := Bool.and_eq_true_iff.mp release
+  obtain ⟨extra, shape⟩ := LendingSupply.ReceiptSubtraction.checked_has_prefix matched
+  have size := of_decide_eq_true length
+  rw [shape, List.length_append] at size
+  have empty : extra = [] := List.length_eq_zero_iff.mp (by omega)
+  exact ⟨of_decide_eq_true bodySize, by simp [shape, empty]⟩
+
 open LendingSupply.ThreeWordCopy in
 set_option maxHeartbeats 1400000 in
 /-- Follow the positive-refund f58 call from the input limbs through the
-actual encoder, both copy loops, and the linked token call. The trace ends
-at the transfer wrapper's return to f58 or at the corresponding VM trap. -/
+actual encoder, both copy loops, and the linked token call. On an accepted
+Void return, f58 restores its stack global and resumes the original caller.
+A rejected child result or an invalid returned tag takes the checked trap. -/
 theorem poolRepayRefundFromCall
     {bytes : ByteArray} (pool : Contract.Loaded bytes 28)
     (protocol : pool.interfaceVersion.protocol = 28)
     (amountChecked : Amount.poolRepayAmountChecked pool.core = true)
     (sourceChecked : Amount.poolRepaySourcesChecked pool.core = true)
     (outerChecked : poolRepayOuterCopyChecked pool.core = true)
+    (returnChecked : poolRepayReturnChecked pool.core = true)
     (checked : poolRepayTransferChecked pool.core = true)
     (vectorChecked : poolRepayVectorChecked pool.core = true)
     (registry : LinkedLedger.Registry 28) (ctx : GuestLedger.Context) (fuel depth : Nat)
@@ -1218,7 +1264,10 @@ theorem poolRepayRefundFromCall
       let reply := dispatchReply runChild
         (refundRequest assetId ctx.contractId payer (args.high ++ args.low)) next copied.inst.memory
       let resumed := applyRefundReply {copied with frame := refundCaller copied rest []} reply
-      refundOutcome (VM.step pool.core guestHost limits) state resumed reply.result := by
+      let returned := applyRefundReply {state with frame := refundCaller state callRest tail} reply
+      refundOutcome (VM.step pool.core guestHost limits) state resumed reply.result ∧
+      (∀ word, reply.result = .ok (some (.i64 word)) → word &&& 255 = 2 →
+        VM.Advances (VM.step pool.core guestHost limits) state returned) := by
   dsimp only
   let runChild := LinkedLedger.runChild registry ctx fuel depth
   let guestHost := LinkedLedger.contractFrameHost pool.interfaceVersion.protocol pool.core ctx runChild
@@ -1286,13 +1335,50 @@ theorem poolRepayRefundFromCall
     rw [copySegment] at tailShape
     exact List.cons.inj (Option.some.inj tailShape) |>.2
   subst copyTail
+  have refundTail : refundCopyTail fn.body = some (refundVectorOperands ++ .call 75 :: .call 138 :: rest) := by
+    simp [refundCopyTail, copySegment]
+  obtain ⟨exactBodyLength, restCode⟩ := refundReturnShape pool.core fn rest returnChecked function refundTail
+  have noOuterTail : outerTail = [] := by
+    rw [body, continuationShape, List.length_append, List.length_cons] at exactBodyLength
+    exact List.length_eq_zero_iff.mp (by omega)
+  subst rest
+  subst outerTail
   have initializedTrace : VM.Advances (VM.step pool.core guestHost limits) state inner := by
     have startTrace : VM.Advances (VM.step pool.core guestHost limits) state start := by
       simpa only [guestHost, protocol] using sourceTrace
     exact startTrace.trans initializer
-  exact ⟨fn, outerTail, rest, source, initialized, written, objects, next, function,
-    body.trans (congrArg (Amount.refundSourceCode ++ ·) continuationShape),
-    prependRefundOutcome initializedTrace called⟩
+  let step := VM.step pool.core guestHost limits
+  let copied := copyFrame {inner with inst := {inner.inst with memory := some written}}
+    inputs 24 [] [] inner.frame.labels
+  let reply := dispatchReply runChild (refundRequest assetId ctx.contractId payer (args.high ++ args.low))
+    next copied.inst.memory
+  let resumed := applyRefundReply {copied with frame := refundCaller copied refundRelease []} reply
+  let returned := applyRefundReply {state with frame := refundCaller state callRest tail} reply
+  have wrapperTrace : refundOutcome step state resumed reply.result := prependRefundOutcome initializedTrace called
+  have released := Amount.releasesScratch pool.core guestHost amountChecked limits resumed base 48 6 [] [] rfl
+  have putBack : base + 48 = old := BitVec.sub_add_cancel _ _
+  rw [putBack] at released
+  let releaseDone := vectorOperandFrame (Amount.setStackPointer resumed old) []
+  let afterIf := {releaseDone with frame := {releaseDone.frame with labels := releaseDone.frame.labels.drop 1}}
+  let afterLoop := {afterIf with frame := {afterIf.frame with labels := []}}
+  have endedIf : step releaseDone = .next afterIf := rfl
+  have endedLoop : step afterIf = .next afterLoop := rfl
+  let returnedWithGlobal := {afterLoop with frame := refundCaller state callRest tail, callers := state.callers}
+  have endedFunction : step afterLoop = .next returnedWithGlobal := rfl
+  have restored := Amount.reestablishStackPointer state old base pointer
+  have callerRestored : returnedWithGlobal = returned := by
+    change {returned with inst := {returned.inst with globals :=
+      (Amount.setStackPointer (Amount.setStackPointer state base) old).inst.globals} } = returned
+    rw [restored]
+    rfl
+  have completed : VM.Advances step resumed returned := by
+    rw [← callerRestored]
+    exact released.trans (.next endedIf (.next endedLoop (.next endedFunction .refl)))
+  refine ⟨fn, [], refundRelease, source, initialized, written, objects, next, function,
+    body.trans (congrArg (Amount.refundSourceCode ++ ·) continuationShape), wrapperTrace, ?_⟩
+  intro word wordResult accepted
+  have returnedFromWrapper := acceptedRefund wrapperTrace wordResult accepted
+  exact returnedFromWrapper.trans completed
 
 end LendingRepay
 
@@ -1329,4 +1415,6 @@ def main (args : List String) : IO Unit := do
     throw (IO.userError "Pool f58 refund argument sources differ from the checked release")
   unless pool.interfaceVersion.protocol == 28 && LendingRepay.poolRepayOuterCopyChecked pool.core do
     throw (IO.userError "Pool f58 scratch initializer or guest protocol differs from the checked release")
+  unless LendingRepay.poolRepayReturnChecked pool.core do
+    throw (IO.userError "Pool f58 scratch release differs from the checked release")
   IO.println "Pool repay owner gate, refund call site, and token transfer helpers match."

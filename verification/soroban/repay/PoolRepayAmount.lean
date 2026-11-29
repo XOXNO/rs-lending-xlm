@@ -25,8 +25,11 @@ private def statusGuard : Instr := .ite none [.unreachable] []
 
 private def loadWord : List Instr := [.localGet 2, .memory (.load .i64 8 false 3 8)]
 
-private def restoreScratch : List Instr :=
-  [.localGet 2, .const (.i32 16), .numeric (.bin .i32 .add), .globalSet 0]
+/-- Release a scratch allocation and write the previous stack pointer to global 0. -/
+def releaseScratch (size : BitVec 32) (localIndex : Nat) : List Instr :=
+  [.localGet localIndex, .const (.i32 size), .numeric (.bin .i32 .add), .globalSet 0]
+
+private abbrev restoreScratch : List Instr := releaseScratch 16 2
 
 private def returnCode : List Instr := loadWord ++ restoreScratch
 
@@ -106,7 +109,8 @@ private theorem checked_global {wasm : Module} (checked : poolRepayAmountChecked
 private def amountLocals (lo hi : Word) (scratch : BitVec 32) : Array SorobanLean.Wasm.Value :=
   #[.i64 lo, .i64 hi, .i32 scratch]
 
-private def setStackPointer (state : VM.State σ) (pointer : BitVec 32) : VM.State σ :=
+/-- Write the stack pointer in the Wasm instance. -/
+def setStackPointer (state : VM.State σ) (pointer : BitVec 32) : VM.State σ :=
   { state with inst := { state.inst with globals := state.inst.globals.setIfInBounds 0 (.i32 pointer) } }
 
 private theorem setsStackPointer (wasm : Module) (guestHost : VM.Host σ)
@@ -122,7 +126,8 @@ private theorem setsStackPointer (wasm : Module) (guestHost : VM.Host σ)
   have pointerType : (SorobanLean.Wasm.Value.i32 pointer).type = .i32 := rfl
   simpa [ReceiptSubtraction.frame, setStackPointer, found, mutable, type, pointerType] using write
 
-private theorem reestablishStackPointer (state : VM.State σ) (old scratch : BitVec 32)
+/-- Restoring an allocated stack pointer recovers the exact original globals array. -/
+theorem reestablishStackPointer (state : VM.State σ) (old scratch : BitVec 32)
     (found : state.inst.globals[0]? = some (.i32 old)) :
     (setStackPointer (setStackPointer state scratch) old).inst.globals = state.inst.globals := by
   have inBounds := (Array.getElem?_eq_some_iff.mp found).1
@@ -132,6 +137,25 @@ private theorem reestablishStackPointer (state : VM.State σ) (old scratch : Bit
   cases i with
   | zero => rw [Array.getElem?_setIfInBounds_self_of_lt inBounds, found]
   | succ i => exact Array.getElem?_setIfInBounds_ne (by omega)
+
+/-- Execute a stack release with the scratch address loaded from a checked local. -/
+theorem releasesScratch (wasm : Module) (guestHost : VM.Host σ)
+    (checked : poolRepayAmountChecked wasm = true) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (scratch size : BitVec 32) (localIndex : Nat)
+    (rest : List Instr) (stack : List SorobanLean.Wasm.Value)
+    (scratchLocal : state.frame.locals[localIndex]? = some (.i32 scratch)) :
+    VM.Advances (VM.step wasm guestHost limits)
+      (frame state state.frame.locals (releaseScratch size localIndex ++ rest) stack)
+      (frame (setStackPointer state (scratch + size)) state.frame.locals rest stack) := by
+  let step := VM.step wasm guestHost limits
+  let afterGet := [.const (.i32 size), .numeric (.bin .i32 .add), .globalSet 0] ++ rest
+  have loaded : step (frame state state.frame.locals (releaseScratch size localIndex ++ rest) stack) =
+      .next (frame state state.frame.locals afterGet (.i32 scratch :: stack)) := by
+    have read := VM.local_get_step wasm guestHost limits (frame state state.frame.locals [] stack)
+      afterGet localIndex
+    simpa [step, ReceiptSubtraction.frame, releaseScratch, afterGet, scratchLocal] using read
+  have restored := setsStackPointer wasm guestHost checked limits state rest (scratch + size) stack
+  exact .next loaded (.next rfl (.next rfl (.next restored .refl)))
 
 private theorem allocatesScratch (wasm : Module) (guestHost : VM.Host σ)
     (checked : poolRepayAmountChecked wasm = true) (limits : VM.LimitsConfig)
@@ -252,10 +276,10 @@ private theorem finishesAmount (wasm : Module) (guestHost : VM.Host σ)
   have load := ReceiptSubtraction.step_load_i64 wasm guestHost limits passed memory scratch 8
     wire [] restoreScratch visible valueLoaded
   have putBack : scratch + 16 = old := BitVec.sub_add_cancel _ _
-  have restore := setsStackPointer wasm guestHost checked limits passed [] (scratch + 16) [.i64 wire]
+  have restore := releasesScratch wasm guestHost checked limits passed scratch 16 2 [] [.i64 wire] rfl
   have continuation : VM.Advances step passed
       (frame (setStackPointer passed (scratch + 16)) passed.frame.locals [] [.i64 wire]) :=
-    .next rfl (.next load (.next rfl (.next rfl (.next rfl (.next restore .refl)))))
+    .next rfl (.next load restore)
   rw [putBack] at continuation
   exact read.trans (.next enters (.next leaves continuation))
 

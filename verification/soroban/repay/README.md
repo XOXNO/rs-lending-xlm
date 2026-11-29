@@ -61,10 +61,11 @@ following instruction in the released helper with the caller frame intact.
 `poolRepayRefundFromCall` runs that same trace into the outer scratch loop,
 which initializes three Void words and preserves the source words. It
 continues through the inner copy, argument-vector construction, and linked
-token call. The trace follows the child evaluator's actual result through
-the transfer wrapper's return to `f58` or through a VM trap. The rest of
-`f58` after the wrapper returns, the caller's accounting, and enclosing
-rollback remain outside this proof.
+token call. On an accepted Void return, `f58` restores the original stack
+global and returns control to its caller with the original remaining
+operands. On child rejection or a wrong return tag, the trace ends at the
+corresponding VM trap. The caller's accounting and enclosing rollback
+remain outside this proof.
 
 Run the [shared verification runner](../README.md) to check the release
 hash, the linked proofs, and the replays using the pinned Soroban Lean
