@@ -109,6 +109,12 @@ sites and proves the comparator's exact signed result from the quotient limbs.
 Connecting those limbs to the extracted kernel and proving the write remain
 open.
 
+The [share reconciliation lemmas](../aeneas/lean/PoolAeneas/Proofs/Reconciliation.lean)
+establish the empty-market invariant and preserve it for any batch with the
+same exact Controller, Pool, and spoke share deltas. The proofs work for
+reordered account rows. Each endpoint still needs to establish its deltas
+from the linked ledger execution.
+
 The [Stellar Asset payout proof](SacPayout.lean) follows a resolved native
 asset child call from an unsigned direct contract invoker to the exact debit,
 credit, and transfer event for an authorized nonissuer trustline. It requires
