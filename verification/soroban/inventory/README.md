@@ -139,3 +139,18 @@ Source segments and fixture-only evidence remain in `evidence.json`.
 Production correspondence requires its own metered Host theorem and
 verification. Passing the whole-endpoint gate alone establishes claims about
 the linked model and the named native fixtures.
+
+## Reviewed branch batches
+
+`branch-batch-evidence.json` records independently reviewed internal batches
+that passed their exact theorem-type build, pinned artifact checker, kernel and
+axiom audit, and same-hash enforcing replay. Run:
+
+```sh
+python3 -B verification/soroban/inventory/branch_batch_gate.py
+```
+
+This registry is deliberately separate from `endpoint-evidence.json`. Every
+entry must keep `whole_endpoint_credit` false and state its open composition
+boundary. Passing this check never completes an endpoint branch or export and
+never weakens `run.sh --release-gate`.

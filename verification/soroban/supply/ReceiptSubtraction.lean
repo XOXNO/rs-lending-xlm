@@ -325,6 +325,41 @@ theorem step_store_i64_with_tail (module : Module) (host : VM.Host σ) (limits :
   rw [evaluated]
   rfl
 
+theorem step_store_i32 (wasm : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (memory : MemoryState) (pointer offset word : BitVec 32)
+    (bytes : Memory.LinearMemory) (tail : List Value) (rest : List Instr)
+    (visible : state.inst.memory = some memory)
+    (written : Memory.store memory.bytes pointer offset 4 word = .ok bytes) :
+    VM.step wasm host limits
+      {state with frame := {state.frame with
+        code := .memory (.store .i32 4 2 offset) :: rest, stack := .i32 word :: .i32 pointer :: tail}} =
+      .next {state with
+        inst := {state.inst with memory := some {memory with bytes}}
+        frame := {state.frame with code := rest, stack := tail}} := by
+  let operation := MemoryOp.store .i32 4 2 offset
+  have evaluated : Operands.evalMemory operation state.inst.memory
+      (.i32 word :: .i32 pointer :: tail) = .ok (some {memory with bytes}, tail) := by
+    rw [visible]
+    change (do
+      let contents ← (Memory.store memory.bytes pointer offset 4 word).mapError Trap.memory
+      pure (some {memory with bytes := contents}, tail)) = _
+    rw [written]
+    rfl
+  let before := {state with frame := {state.frame with
+    code := .memory operation :: rest, stack := .i32 word :: .i32 pointer :: tail}}
+  let execution : Except Trap (VM.Step σ) := do
+    let (nextMemory, nextStack) ← Operands.evalMemory operation state.inst.memory
+      (.i32 word :: .i32 pointer :: tail)
+    return .next {state with
+      inst := {state.inst with memory := nextMemory}
+      frame := {state.frame with code := rest, stack := nextStack}}
+  change (match execution with
+    | .error trap => VM.Step.done (.error trap) before
+    | .ok result => result) = _
+  unfold execution
+  rw [evaluated]
+  rfl
+
 theorem step_store_i64 (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
     (state : VM.State σ) (memory : MemoryState) (pointer offset : BitVec 32) (word : BitVec 64)
     (bytes : Memory.LinearMemory) (rest : List Instr) (visible : state.inst.memory = some memory)
@@ -550,20 +585,76 @@ theorem advances_to_pool_amount_encoder (module : Module) (host : VM.Host σ) (l
   exact ⟨frame state adjusted (.call 136 :: rest) finalStack,
     (steps_advance first).trans (.next low (.next next (.next high .refl))), rfl, rfl, rfl, rfl⟩
 
-private def matchesInstruction : Instr → Instr → Bool
-  | .localGet i, .localGet j | .localTee i, .localTee j | .localSet i, .localSet j | .brIf i, .brIf j
+private def matchesLeaf : Instr → Instr → Bool
+  | .localGet i, .localGet j | .localTee i, .localTee j | .localSet i, .localSet j
+  | .br i, .br j | .brIf i, .brIf j
   | .call i, .call j | .globalGet i, .globalGet j | .globalSet i, .globalSet j => decide (i = j)
   | .const x, .const y => decide (x = y)
   | .numeric x, .numeric y => decide (x = y)
   | .memory x, .memory y => decide (x = y)
-  | .select, .select | .drop, .drop | .unreachable, .unreachable => true
+  | .select, .select | .drop, .drop | .unreachable, .unreachable | .ret, .ret => true
   | _, _ => false
+
+private theorem matched_leaf {expected actual : Instr}
+    (checked : matchesLeaf expected actual = true) : actual = expected := by
+  unfold matchesLeaf at checked
+  split at checked
+  all_goals first | contradiction | rfl | (have same := of_decide_eq_true checked; subst_vars; rfl)
+
+/-- Structured instructions compare their result type and complete nested
+lists. Exhausting the comparison bound rejects the match. -/
+private def matchesNestedCode : Nat → List Instr → List Instr → Bool
+  | 0, _, _ => false
+  | fuel + 1, expected, actual =>
+    match expected, actual with
+    | [], [] => true
+    | .block expectedType expectedBody :: expectedTail, .block actualType actualBody :: actualTail =>
+      decide (actualType = expectedType) && matchesNestedCode fuel expectedBody actualBody &&
+        matchesNestedCode fuel expectedTail actualTail
+    | .loop expectedType expectedBody :: expectedTail, .loop actualType actualBody :: actualTail =>
+      decide (actualType = expectedType) && matchesNestedCode fuel expectedBody actualBody &&
+        matchesNestedCode fuel expectedTail actualTail
+    | .ite expectedType expectedThen expectedElse :: expectedTail,
+        .ite actualType actualThen actualElse :: actualTail =>
+      decide (actualType = expectedType) && matchesNestedCode fuel expectedThen actualThen &&
+        matchesNestedCode fuel expectedElse actualElse && matchesNestedCode fuel expectedTail actualTail
+    | expected :: expectedTail, actual :: actualTail =>
+      matchesLeaf expected actual && matchesNestedCode fuel expectedTail actualTail
+    | _, _ => false
+
+private theorem matched_nested_code {fuel : Nat} {expected actual : List Instr}
+    (checked : matchesNestedCode fuel expected actual = true) : actual = expected := by
+  induction fuel generalizing expected actual with
+  | zero => contradiction
+  | succ fuel ih =>
+    simp only [matchesNestedCode] at checked
+    split at checked <;> subst_vars
+    · rfl
+    · simp only [Bool.and_eq_true] at checked
+      obtain ⟨⟨type, body⟩, tail⟩ := checked
+      rw [of_decide_eq_true type, ih body, ih tail]
+    · simp only [Bool.and_eq_true] at checked
+      obtain ⟨⟨type, body⟩, tail⟩ := checked
+      rw [of_decide_eq_true type, ih body, ih tail]
+    · simp only [Bool.and_eq_true] at checked
+      obtain ⟨⟨⟨type, thenCode⟩, elseCode⟩, tail⟩ := checked
+      rw [of_decide_eq_true type, ih thenCode, ih elseCode, ih tail]
+    · obtain ⟨head, tail⟩ := Bool.and_eq_true_iff.mp checked
+      rw [matched_leaf head, ih tail]
+    · contradiction
+
+private def matchesInstruction : Instr → Instr → Bool
+  | expected@(.block _ _), actual
+  | expected@(.loop _ _), actual
+  | expected@(.ite _ _ _), actual =>
+    matchesNestedCode 256 [expected] [actual]
+  | expected, actual => matchesLeaf expected actual
 
 private theorem matched_instruction {expected actual : Instr}
     (checked : matchesInstruction expected actual = true) : actual = expected := by
   unfold matchesInstruction at checked
   split at checked
-  all_goals first | contradiction | rfl | (have same := of_decide_eq_true checked; subst_vars; rfl)
+  all_goals first | exact (List.cons.inj (matched_nested_code checked)).1 | exact matched_leaf checked
 
 def checksPrefix : List Instr → List Instr → Bool
   | [], _ => true

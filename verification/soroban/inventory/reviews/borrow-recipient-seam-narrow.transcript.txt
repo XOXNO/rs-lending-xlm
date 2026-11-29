@@ -1,0 +1,26 @@
+PINNED INPUTS
+controller.wasm sha256=53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b
+soroban-lean=681b149eb63acc88f7688628dc5cf112d15c0900
+
+KERNEL AND AXIOM SOURCES
+ReceiptSubtraction.lean sha256=857640ee3899aa377760478829e295958452fdb7afd9fab24d97249cf61e90e1
+BorrowPublicRecipient.lean sha256=4f9008a148d926f3943fafc74319582e608d3b4369edf2a8fb176266b2b18cfe
+BorrowPublicRecipientExecution.lean sha256=aacc8e7b376ed9d649f242fb489008f0ac8bb5873e7330ac296d74b28ae4211f
+audited_registered_declarations=18
+custom_axioms=[]
+
+PORTABLE EXACT ARTIFACT CHECKER
+checker_sha256=2247bb1179d7b60195e63ea84d2f73c82612a56d3f79f9a5a5e4202e9637ef71
+command=LENDING_BORROW_CONTROLLER_WASM=/private/tmp/lending-supply-v210.EKixyb/controller.wasm LEAN_PATH="$PWD:/private/tmp/lending-production-fuel.Q9VWKD/foundation/.lake/build/lib/lean" elan run leanprover/lean4:v4.36.0-rc2 lean -DwarningAsError=true BorrowMatcherCheck.lean
+exit=0
+output=PASS pinned Controller f359 decoder and f358/f359 pipeline
+output=PASS changed nested f359 return rejected by both checkers
+
+MISSING-ENV NEGATIVE CONTROL
+exit=1
+output=LENDING_BORROW_CONTROLLER_WASM is required
+
+REPLAY STATUS
+native_same_hash_replay=absent
+linked_same_hash_replay=absent
+replay_credit=false

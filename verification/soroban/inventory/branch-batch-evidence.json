@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "release": "v2.1.0",
+  "protocol": 28,
+  "foundation_commit": "681b149eb63acc88f7688628dc5cf112d15c0900",
+  "entries": [
+    {
+      "id": "pool-flash-minimum-narrow",
+      "status": "reviewed_passing",
+      "source_commit": "b998723e2911dadcdf09accea4b48d55d17db1b3",
+      "contract": "pool",
+      "export": "flash_loan",
+      "related_endpoint_branches": [
+        "loan"
+      ],
+      "coverage_boundary": "Exact f134 to f132 to f180/f177 to f181 handoff, present-result limb copy, the one-unit floor for a nonzero rate and zero rounded limbs, and return to the saved public continuation. The f181 execution remains an explicit premise.",
+      "whole_endpoint_credit": false,
+      "arithmetic_formula_credit": false,
+      "production_correspondence": false,
+      "replay_credit": true,
+      "theorem": {
+        "source": {
+          "path": "verification/soroban/pool-endpoints/PoolFlashMinimum.lean",
+          "sha256": "8390592afce1eaa9e191119f9a12e03f47348c9da7f34da830dbd5ce3147679f"
+        },
+        "exact_type_declarations": [
+          "LendingVerification.PoolFlashMinimum.loaded_public_flash_fee_reaches_wide_arithmetic",
+          "LendingVerification.PoolFlashMinimum.loaded_wide_result_returns_flash_fee_to_public",
+          "LendingVerification.PoolFlashMinimum.loaded_public_flash_fee_rounding_handoff"
+        ]
+      },
+      "artifact_binding": {
+        "artifact": "pool.wasm",
+        "sha256": "808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928",
+        "checker": {
+          "path": "verification/soroban/pool-endpoints/PoolFlashMinimumCheck.lean",
+          "sha256": "36b1952fbca467c1475dd946102f7bf13881dce7a29d9e527397f51d06fed72d"
+        },
+        "release_manifest": {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        }
+      },
+      "axiom_audit": {
+        "audited_declarations": 6,
+        "custom_axioms": [],
+        "transcript": {
+          "path": "verification/soroban/inventory/reviews/pool-flash-minimum-narrow.transcript.txt",
+          "sha256": "8e97011766a54968dbcdee3eee74c639f489037192e24097702a2c312c4ca77c"
+        }
+      },
+      "enforcing_replay": {
+        "test": {
+          "path": "tests/test-harness/tests/flash_loan_linked_wasm.rs",
+          "sha256": "e7479b2ba0167f152bffa81376d6f8deeb912889ea1e56e1abc5c2b235f06fd0"
+        },
+        "test_name": "flash_loan_compiled_minimum_fee_and_shortfall_rollback",
+        "artifact_sha256": "808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928",
+        "result": "1 passed; 0 failed"
+      },
+      "independent_review": {
+        "reviewer": "/root/borrow_completion",
+        "decision": "approved",
+        "report": {
+          "path": "verification/soroban/inventory/reviews/pool-flash-minimum-narrow.md",
+          "sha256": "108d6ea21e64b3a35e6f8d17908205ba04517645f0c26c43a0330c0bf8fe5b4f"
+        }
+      },
+      "excluded": [
+        "f181 quotient and rounding formula",
+        "representability and overflow bounds",
+        "absent-result error 33 and outer rollback",
+        "callback and repayment",
+        "accounting and persistence",
+        "authorization",
+        "whole endpoint"
+      ]
+    },
+    {
+      "id": "flash-position-collateral-minimum-narrow",
+      "status": "reviewed_passing",
+      "source_commit": "b998723e2911dadcdf09accea4b48d55d17db1b3",
+      "contract": "controller",
+      "export": "flash_position",
+      "related_endpoint_branches": [
+        "admitted",
+        "callback_collateral_shortfall"
+      ],
+      "coverage_boundary": "The checked post-measurement f373 signed-i128 inclusive collateral-minimum decision: equality succeeds and a one-unit shortfall selects exact contract error 504. The callback and measurement prefix and every later finalization step remain outside the theorem batch.",
+      "whole_endpoint_credit": false,
+      "arithmetic_formula_credit": false,
+      "production_correspondence": false,
+      "replay_credit": true,
+      "theorem": {
+        "source": {
+          "path": "verification/soroban/controller-endpoints/FlashPositionMinimum.lean",
+          "sha256": "1d00b74f9363803227bbb3d51d2e751468530675898d4abb25a317ac6243d2c2"
+        },
+        "exact_type_declarations": [
+          "LendingStrategy.FlashPositionMinimum.min_flag_exact",
+          "LendingStrategy.FlashPositionMinimum.loaded_flash_position_accepts_collateral_minimum",
+          "LendingStrategy.FlashPositionMinimum.loaded_flash_position_rejects_collateral_shortfall"
+        ]
+      },
+      "artifact_binding": {
+        "artifact": "controller.wasm",
+        "sha256": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
+        "checker": {
+          "path": "verification/soroban/controller-endpoints/FlashPositionMinimumCheck.lean",
+          "sha256": "9951e5de5f3d2c0395b4fe4b524cc2b9e3c7a3a5a432a812d515a4a3888292be"
+        },
+        "release_manifest": {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        }
+      },
+      "axiom_audit": {
+        "audited_declarations": 3,
+        "custom_axioms": [],
+        "transcript": {
+          "path": "verification/soroban/inventory/reviews/flash-position-minimum-narrow.transcript.txt",
+          "sha256": "14918063e6e0d74024debf73cd53a347f299637c7719c56f4b127aaf3b4699c2"
+        }
+      },
+      "enforcing_replay": {
+        "test": {
+          "path": "tests/test-harness/tests/flash_position_linked_wasm.rs",
+          "sha256": "9cd2ebb63a5fd55f4d7bea4a4daf77429f04127f471b26368f8745d5b4d05f68"
+        },
+        "test_name": "flash_position_compiled_books_fee_free_debt_and_rolls_back_short_collateral",
+        "artifact_sha256": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
+        "result": "1 passed; 0 failed",
+        "lean_template": {
+          "path": "verification/soroban/strategy/FlashPositionReplay.lean.in",
+          "sha256": "cf017d7d69f2996fedc5607419f6a3a67d22cd2741df94d019c97f2ebcb971e6"
+        },
+        "generated_lean_sha256": "bbf1ef677827da58f87ddfa80f21c32d0f9e80faf17976e77daccb9630b5ca21"
+      },
+      "independent_review": {
+        "reviewer": "/root/borrow_completion",
+        "decision": "approved",
+        "report": {
+          "path": "verification/soroban/inventory/reviews/flash-position-minimum-narrow.md",
+          "sha256": "73ec68d2fa0ae167adf19160d057c362d3e32e721abe0b999d4ff613fe24addd"
+        }
+      },
+      "excluded": [
+        "callback and measurement prefix",
+        "ReceiptGate",
+        "Finalize, Risk, Health, Store, Reject and Rollback composition",
+        "f211, f149 and f194",
+        "deposit and persistence",
+        "collateral floor and LTV composition",
+        "whole endpoint",
+        "metered production correspondence"
+      ]
+    },
+    {
+      "id": "borrow-recipient-decoder-seam-narrow",
+      "status": "reviewed_kernel_artifact_seam",
+      "source_commit": "b998723e2911dadcdf09accea4b48d55d17db1b3",
+      "contract": "controller",
+      "export": "borrow",
+      "related_endpoint_branches": [
+        "admitted"
+      ],
+      "coverage_boundary": "Exact f359 Void, Address and invalid-tag decoder bodies and local VM executions, plus the checked f358 to f359 call/readback splice and local status-two rejection. Public entry and exact public error adaptation remain unproved.",
+      "whole_endpoint_credit": false,
+      "arithmetic_formula_credit": false,
+      "production_correspondence": false,
+      "replay_credit": false,
+      "theorem": {
+        "sources": [
+          {
+            "path": "verification/soroban/borrow/BorrowPublicRecipient.lean",
+            "sha256": "4f9008a148d926f3943fafc74319582e608d3b4369edf2a8fb176266b2b18cfe"
+          },
+          {
+            "path": "verification/soroban/borrow/BorrowPublicRecipientExecution.lean",
+            "sha256": "aacc8e7b376ed9d649f242fb489008f0ac8bb5873e7330ac296d74b28ae4211f"
+          }
+        ],
+        "exact_type_declarations": [
+          "LendingBorrow.PublicRecipient.checked_decoder_has_all_three_statuses",
+          "LendingBorrow.PublicRecipient.classify_void",
+          "LendingBorrow.PublicRecipient.classify_address",
+          "LendingBorrow.PublicRecipient.classify_invalid",
+          "LendingBorrow.PublicRecipient.void_decoder_writes_zero_and_returns",
+          "LendingBorrow.PublicRecipient.invalid_decoder_arm_writes_two_and_returns",
+          "LendingBorrow.PublicRecipient.present_decoder_tail_writes_payload_and_one",
+          "LendingBorrow.PublicRecipientExecution.checked_call_and_readback_site",
+          "LendingBorrow.PublicRecipientExecution.f358_enters_f359",
+          "LendingBorrow.PublicRecipientExecution.nonvoid_selects_address_arm",
+          "LendingBorrow.PublicRecipientExecution.address_tag_selects_present_tail",
+          "LendingBorrow.PublicRecipientExecution.invalid_tag_selects_invalid_arm",
+          "LendingBorrow.PublicRecipientExecution.present_tail_returns_to_f358",
+          "LendingBorrow.PublicRecipientExecution.invalid_arm_returns_to_f358",
+          "LendingBorrow.PublicRecipientExecution.address_call_returns_record",
+          "LendingBorrow.PublicRecipientExecution.invalid_call_returns_record",
+          "LendingBorrow.PublicRecipientExecution.void_call_returns_record",
+          "LendingBorrow.PublicRecipientExecution.status_two_rejects_before_admission"
+        ]
+      },
+      "artifact_binding": {
+        "artifact": "controller.wasm",
+        "sha256": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
+        "checker": {
+          "path": "verification/soroban/borrow/BorrowMatcherCheck.lean",
+          "sha256": "2247bb1179d7b60195e63ea84d2f73c82612a56d3f79f9a5a5e4202e9637ef71"
+        },
+        "release_manifest": {
+          "path": "verification/soroban/supply/v2.1.0.sha256",
+          "sha256": "514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06"
+        }
+      },
+      "axiom_audit": {
+        "audited_declarations": 18,
+        "custom_axioms": [],
+        "transcript": {
+          "path": "verification/soroban/inventory/reviews/borrow-recipient-seam-narrow.transcript.txt",
+          "sha256": "419bfef6567d343971d4896a113da5011703fe552bdd854c1327412b92485bdf"
+        }
+      },
+      "enforcing_replay": null,
+      "independent_review": {
+        "reviewer": "/root/borrow_completion",
+        "decision": "approved",
+        "report": {
+          "path": "verification/soroban/inventory/reviews/borrow-recipient-seam-narrow.md",
+          "sha256": "d02fe7d7f89c856580a915fcd017c13beb449d177ed1e3a7802aadd93bb54029"
+        }
+      },
+      "excluded": [
+        "public-entry reachability",
+        "authorization and ownership",
+        "Pool calls, payout and state effects",
+        "outer rollback adaptation",
+        "exact public error theorem",
+        "native same-hash replay",
+        "linked same-hash replay",
+        "whole endpoint",
+        "metered production correspondence"
+      ]
+    }
+  ]
+}

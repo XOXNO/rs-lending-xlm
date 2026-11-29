@@ -212,10 +212,14 @@ private theorem join_result (wasm : Module) (guestHost : VM.Host σ) (limits : V
   simpa [branchDone, label, ReceiptSubtraction.frame, SorobanLean.Wasm.Value.type] using
     VM.end_label_step wasm guestHost limits branchDone label state.frame.labels rfl
 
+def signedWire (table : GuestObjects.Table) (hi lo : Word) : Word :=
+  if needsObject hi lo = 0#32 then (lo <<< 8) ||| 11
+  else GuestObjects.reference table.size 69
+
 /-- The checked Wasm encoder computes an exact signed i128 Val. Only
 the object case adds to the object table. Neither branch changes memory or
 committed ledger state. This trace ends just before the ABI result stores. -/
-theorem loaded_signed_i128_value {bytes : ByteArray} (site : EncoderSite)
+theorem loaded_signed_i128_value_shape {bytes : ByteArray} (site : EncoderSite)
     (artifact : Contract.Loaded bytes protocol) (checked : signedI128EncoderChecked site artifact.core = true)
     (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested) (limits : VM.LimitsConfig)
     (state : VM.State GuestLedger.State) (out : BitVec 32) (hi lo : Word)
@@ -229,7 +233,8 @@ theorem loaded_signed_i128_value {bytes : ByteArray} (site : EncoderSite)
       VM.Advances (VM.step wasm guestHost limits)
         (frame state #[.i32 out, .i64 lo, .i64 hi] (encoderCode site))
         (frame {state with «host» := {state.host with objects}}
-          #[.i32 out, .i64 lo, .i64 hi] writeCode [.i64 wire]) := by
+          #[.i32 out, .i64 lo, .i64 hi] writeCode [.i64 wire]) ∧
+      wire = signedWire state.host.objects hi lo := by
   dsimp only
   let wasm := artifact.core
   let guestHost := LinkedLedger.contractFrameHost protocol wasm ctx runChild
@@ -257,7 +262,8 @@ theorem loaded_signed_i128_value {bytes : ByteArray} (site : EncoderSite)
       .next rfl (.next rfl (.next rfl (.next rfl (.next rfl .refl))))
     have unchanged : ({state.host with objects := state.host.objects} : GuestLedger.State) = state.host := by
       cases state.host <;> rfl
-    refine ⟨fn, wire, state.host.objects, found, shape, by simp [small], decoded, ?_⟩
+    refine ⟨fn, wire, state.host.objects, found, shape, by simp [small], decoded, ?_,
+      by simp [wire, signedWire, small]⟩
     rw [unchanged]
     exact prefixTrace.trans (.next enters (computed.trans (.next (join_result wasm guestHost limits state locals wire) .refl)))
   · let wire := GuestObjects.reference state.host.objects.size 69
@@ -287,9 +293,29 @@ theorem loaded_signed_i128_value {bytes : ByteArray} (site : EncoderSite)
       have reply := object_reply site protocol wasm ctx runChild state.host state.inst.memory hi lo (room small) visible
       simpa [step, atImport, guestHost, ReceiptSubtraction.frame, branchState, objectType, SorobanLean.Wasm.Value.type,
         reply, wire, objects, next, done] using trace
-    refine ⟨fn, wire, objects, found, shape, by simp [small, objects], decoded, ?_⟩
+    refine ⟨fn, wire, objects, found, shape, by simp [small, objects], decoded, ?_,
+      by simp [wire, signedWire, small]⟩
     exact prefixTrace.trans (.next enters (.next rfl (.next rfl (.next called
       (.next (join_result wasm guestHost limits next locals wire) .refl)))))
+
+theorem loaded_signed_i128_value {bytes : ByteArray} (site : EncoderSite)
+    (artifact : Contract.Loaded bytes protocol) (checked : signedI128EncoderChecked site artifact.core = true)
+    (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (out : BitVec 32) (hi lo : Word)
+    (room : needsObject hi lo ≠ 0#32 → state.host.objects.size < 2^31) :
+    let wasm := artifact.core
+    let guestHost := LinkedLedger.contractFrameHost protocol wasm ctx runChild
+    ∃ fn wire objects, wasm.functions[site.encoderIndex - wasm.imports.size]? = some fn ∧ fn.body = encoderCode site ∧
+      (objects = if needsObject hi lo = 0#32 then state.host.objects
+        else state.host.objects.push (.int128 .signed (hi ++ lo))) ∧
+      GuestInt256.decode objects wire = .ok (.int128 .signed (hi ++ lo)) ∧
+      VM.Advances (VM.step wasm guestHost limits)
+        (frame state #[.i32 out, .i64 lo, .i64 hi] (encoderCode site))
+        (frame {state with «host» := {state.host with objects}}
+          #[.i32 out, .i64 lo, .i64 hi] writeCode [.i64 wire]) := by
+  obtain ⟨fn, wire, objects, found, shape, allocated, decoded, executes, _⟩ :=
+    loaded_signed_i128_value_shape site artifact checked ctx runChild limits state out hi lo room
+  exact ⟨fn, wire, objects, found, shape, allocated, decoded, executes⟩
 
 private theorem receipt_store_step (wasm : Module) (guestHost : VM.Host σ)
     (limits : VM.LimitsConfig) (state : VM.State σ)
@@ -368,6 +394,68 @@ private theorem writes_result (wasm : Module) (guestHost : VM.Host σ) (limits :
 /-- Execute the checked helper call for two signed i128 limbs, write the zero
 discriminator and the exact Val to the output slot, then resume the caller.
 The result records the object table update and both eight-byte stores. -/
+theorem loaded_signed_i128_call_shape {bytes : ByteArray} (site : EncoderSite)
+    (artifact : Contract.Loaded bytes protocol) (checked : signedI128EncoderChecked site artifact.core = true)
+    (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (memory : MemoryState)
+    (out : BitVec 32) (hi lo : Word) (tail : List SorobanLean.Wasm.Value) (rest : List Instr)
+    (code : state.frame.code = .call site.encoderIndex :: rest)
+    (stack : state.frame.stack = .i64 hi :: .i64 lo :: .i32 out :: tail)
+    (visible : state.inst.memory = some memory) (bounds : out.toNat + 16 ≤ memory.bytes.size)
+    (localsRoom : 3 ≤ limits.locals)
+    (room : needsObject hi lo ≠ 0#32 → state.host.objects.size < 2^31) :
+    let wasm := artifact.core
+    let guestHost := LinkedLedger.contractFrameHost protocol wasm ctx runChild
+    ∃ wire objects written,
+      GuestInt256.decode objects wire = .ok (.int128 .signed (hi ++ lo)) ∧
+      Memory.loadU 64 8 written out 0 = .ok 0 ∧
+      Memory.loadU 64 8 written out 8 = .ok wire ∧
+      VM.Advances (VM.step wasm guestHost limits) state
+        (frame { state with
+          «host» := {state.host with objects}
+          inst := {state.inst with memory := some {memory with bytes := written}} }
+          state.frame.locals rest tail) ∧
+      (objects = if needsObject hi lo = 0#32 then state.host.objects
+        else state.host.objects.push (.int128 .signed (hi ++ lo))) ∧
+      wire = signedWire state.host.objects hi lo ∧
+      ∃ middle, Memory.store memory.bytes out 0 8 (0#64) = .ok middle ∧
+        Memory.store middle out 8 8 wire = .ok written := by
+  dsimp only
+  let wasm := artifact.core
+  let guestHost := LinkedLedger.contractFrameHost protocol wasm ctx runChild
+  let step := VM.step wasm guestHost limits
+  let before := frame state state.frame.locals (.call site.encoderIndex :: rest) (.i64 hi :: .i64 lo :: .i32 out :: tail)
+  let caller := {before.frame with code := rest, stack := tail}
+  let entered : VM.State GuestLedger.State := { before with
+    frame := { result := none, locals := #[.i32 out, .i64 lo, .i64 hi], code := encoderCode site }
+    callers := caller :: before.callers }
+  obtain ⟨fn, defined, type, atIndex, noLocals, shape⟩ := checked_encoder checked
+  have enter : step before = .next entered := by
+    have call := VM.call_defined_step wasm guestHost limits before rest site.encoderIndex encoderType fn defined atIndex type
+    have room : ¬ 3 > limits.locals := Nat.not_lt.mpr localsRoom
+    simpa [step, before, entered, caller, encoderType, ReceiptSubtraction.frame, noLocals, shape,
+      SorobanLean.Wasm.Value.type, room] using call
+  obtain ⟨_, wire, objects, _, _, allocated, decoded, encoded, wireExact⟩ :=
+    loaded_signed_i128_value_shape site artifact checked ctx runChild limits entered out hi lo room
+  let encodedState := { entered with «host» := {state.host with objects} }
+  obtain ⟨written, header, result, wrote, stores⟩ :=
+    writes_result wasm guestHost limits encodedState memory out hi lo wire visible bounds
+  let done := frame
+    {encodedState with inst := {encodedState.inst with memory := some {memory with bytes := written}}}
+    #[.i32 out, .i64 wire, .i64 hi] []
+  let resumed :=
+    frame { state with
+      «host» := {state.host with objects}
+      inst := {state.inst with memory := some {memory with bytes := written}} }
+      state.frame.locals rest tail
+  have leave : step done = .next resumed := by
+    have finished := VM.end_function_step wasm guestHost limits done rfl
+    simpa [step, done, resumed, encodedState, entered, caller, before, ReceiptSubtraction.frame] using finished
+  have actual : before = state := by
+    simp only [before, ReceiptSubtraction.frame, ← code, ← stack]
+  exact ⟨wire, objects, written, decoded, header, result,
+    actual ▸ .next enter (encoded.trans (wrote.trans (.next leave .refl))), allocated, wireExact, stores⟩
+
 theorem loaded_signed_i128_call {bytes : ByteArray} (site : EncoderSite)
     (artifact : Contract.Loaded bytes protocol) (checked : signedI128EncoderChecked site artifact.core = true)
     (ctx : GuestLedger.Context) (runChild : LinkedLedger.Nested) (limits : VM.LimitsConfig)
@@ -393,41 +481,10 @@ theorem loaded_signed_i128_call {bytes : ByteArray} (site : EncoderSite)
         else state.host.objects.push (.int128 .signed (hi ++ lo))) ∧
       ∃ middle, Memory.store memory.bytes out 0 8 (0#64) = .ok middle ∧
         Memory.store middle out 8 8 wire = .ok written := by
-  dsimp only
-  let wasm := artifact.core
-  let guestHost := LinkedLedger.contractFrameHost protocol wasm ctx runChild
-  let step := VM.step wasm guestHost limits
-  let before := frame state state.frame.locals (.call site.encoderIndex :: rest) (.i64 hi :: .i64 lo :: .i32 out :: tail)
-  let caller := {before.frame with code := rest, stack := tail}
-  let entered : VM.State GuestLedger.State := { before with
-    frame := { result := none, locals := #[.i32 out, .i64 lo, .i64 hi], code := encoderCode site }
-    callers := caller :: before.callers }
-  obtain ⟨fn, defined, type, atIndex, noLocals, shape⟩ := checked_encoder checked
-  have enter : step before = .next entered := by
-    have call := VM.call_defined_step wasm guestHost limits before rest site.encoderIndex encoderType fn defined atIndex type
-    have room : ¬ 3 > limits.locals := Nat.not_lt.mpr localsRoom
-    simpa [step, before, entered, caller, encoderType, ReceiptSubtraction.frame, noLocals, shape,
-      SorobanLean.Wasm.Value.type, room] using call
-  obtain ⟨_, wire, objects, _, _, allocated, decoded, encoded⟩ :=
-    loaded_signed_i128_value site artifact checked ctx runChild limits entered out hi lo room
-  let encodedState := { entered with «host» := {state.host with objects} }
-  obtain ⟨written, header, result, wrote, stores⟩ :=
-    writes_result wasm guestHost limits encodedState memory out hi lo wire visible bounds
-  let done := frame
-    {encodedState with inst := {encodedState.inst with memory := some {memory with bytes := written}}}
-    #[.i32 out, .i64 wire, .i64 hi] []
-  let resumed :=
-    frame { state with
-      «host» := {state.host with objects}
-      inst := {state.inst with memory := some {memory with bytes := written}} }
-      state.frame.locals rest tail
-  have leave : step done = .next resumed := by
-    have finished := VM.end_function_step wasm guestHost limits done rfl
-    simpa [step, done, resumed, encodedState, entered, caller, before, ReceiptSubtraction.frame] using finished
-  have actual : before = state := by
-    simp only [before, ReceiptSubtraction.frame, ← code, ← stack]
-  exact ⟨wire, objects, written, decoded, header, result,
-    actual ▸ .next enter (encoded.trans (wrote.trans (.next leave .refl))), allocated, stores⟩
+  obtain ⟨wire, objects, written, decoded, header, result, trace, allocated, _, stores⟩ :=
+    loaded_signed_i128_call_shape site artifact checked ctx runChild limits state memory out hi lo tail rest
+      code stack visible bounds localsRoom room
+  exact ⟨wire, objects, written, decoded, header, result, trace, allocated, stores⟩
 
 theorem loaded_receipt_value {bytes : ByteArray} (controller : Contract.Loaded bytes protocol)
     (checked : controllerReceiptEncoderChecked controller.core = true)
@@ -477,5 +534,7 @@ end LendingSupply.ReceiptEncoding
 
 #audit_soroban_theorem LendingSupply.ReceiptEncoding.loaded_signed_i128_value
 #audit_soroban_theorem LendingSupply.ReceiptEncoding.loaded_signed_i128_call
+#audit_soroban_theorem LendingSupply.ReceiptEncoding.loaded_signed_i128_value_shape
+#audit_soroban_theorem LendingSupply.ReceiptEncoding.loaded_signed_i128_call_shape
 #audit_soroban_theorem LendingSupply.ReceiptEncoding.loaded_receipt_value
 #audit_soroban_theorem LendingSupply.ReceiptEncoding.loaded_receipt_call

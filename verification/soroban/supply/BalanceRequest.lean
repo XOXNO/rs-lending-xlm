@@ -207,6 +207,50 @@ def controllerBalanceVectorImportChecked (wasm : Module) : Bool :=
   decide (39 < wasm.imports.size ∧ wasm.imports[39]? = some vectorImport ∧
     (VM.functionType wasm 39).toOption = some vectorType)
 
+def vectorHelperType : FuncType := ⟨#[.i32, .i32], some .i64⟩
+
+private def exactBody (expected actual : List Instr) : Bool :=
+  ReceiptSubtraction.checksPrefix expected actual &&
+    decide (actual.length = expected.length)
+
+private theorem exact_body {expected actual : List Instr}
+    (shape : exactBody expected actual = true) : actual = expected := by
+  obtain ⟨prefixOk, length⟩ := Bool.and_eq_true_iff.mp shape
+  obtain ⟨rest, formed⟩ := ReceiptSubtraction.checked_has_prefix prefixOk
+  rw [formed] at length ⊢
+  have empty : rest.length = 0 := by
+    have same := of_decide_eq_true length
+    simp only [List.length_append] at same
+    omega
+  have restNil : rest = [] := List.length_eq_zero_iff.mp empty
+  simp [restNil]
+
+/-- Exact f95 definition, independent of any one vector arity. -/
+def controllerVectorHelperChecked (wasm : Module) : Bool :=
+  decide (wasm.imports.size ≤ 95 ∧
+    (VM.functionType wasm 95).toOption = some vectorHelperType) &&
+  (wasm.functions[95 - wasm.imports.size]?).any fun fn =>
+    fn.locals.isEmpty && exactBody (vectorCode ++ [.call 39]) fn.body
+
+theorem checked_vector_helper_exact {wasm : Module}
+    (checked : controllerVectorHelperChecked wasm = true) :
+    ∃ fn, wasm.imports.size ≤ 95 ∧
+      VM.functionType wasm 95 = .ok vectorHelperType ∧
+      wasm.functions[95 - wasm.imports.size]? = some fn ∧
+      fn.locals = #[] ∧ fn.body = vectorCode ++ [.call 39] := by
+  obtain ⟨abi, implementation⟩ := Bool.and_eq_true_iff.mp checked
+  obtain ⟨defined, typed⟩ := of_decide_eq_true abi
+  have signature : VM.functionType wasm 95 = .ok vectorHelperType := by
+    cases actual : VM.functionType wasm 95 <;> simp_all [Except.toOption]
+  cases found : wasm.functions[95 - wasm.imports.size]? with
+  | none => simp [found] at implementation
+  | some fn =>
+    obtain ⟨locals, body⟩ : fn.locals.isEmpty = true ∧
+        exactBody (vectorCode ++ [.call 39]) fn.body = true := by
+      simpa [found] using implementation
+    exact ⟨fn, defined, signature, rfl, Array.isEmpty_iff.mp locals,
+      exact_body body⟩
+
 /-- Execute the checked vector helper with an arbitrary length and a host
 reply that preserves guest memory. -/
 theorem loaded_vector_reply
@@ -236,6 +280,68 @@ theorem loaded_vector_reply
       atImport rest 39 vectorType vectorImport isImport found sig
     simpa [atImport, frame, vectorType, SorobanLean.Wasm.Value.type, reply] using trace
   exact ⟨rest, code, advance_trans advanced (.next imported .refl)⟩
+
+/-- Execute f95 from the actual call instruction for an arbitrary vector
+    length, route the exact linked v/g reply, and return the produced handle to
+    the suspended caller frame. -/
+theorem loaded_vector_from_call_exact
+    {bytes : ByteArray} (artifact : Contract.Loaded bytes protocol)
+    (helperChecked : controllerVectorHelperChecked artifact.core = true)
+    (balanceChecked : controllerBalanceRequestsChecked artifact.core = true)
+    (importChecked : controllerBalanceVectorImportChecked artifact.core = true)
+    (guestHost : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (next : σ) (pointer count : BitVec 32)
+    (wire : Word) (rest : List Instr) (tail : List SorobanLean.Wasm.Value)
+    (code : state.frame.code = .call 95 :: rest)
+    (stack : state.frame.stack = .i32 count :: .i32 pointer :: tail)
+    (room : 2 ≤ limits.locals)
+    (reply : guestHost vectorImport
+      #[.i64 (Value.fromU32 pointer), .i64 (Value.fromU32 count)]
+      state.inst.memory state.host =
+      ⟨.ok (some (.i64 wire)), state.inst.memory, next⟩) :
+    VM.Advances (VM.step artifact.core guestHost limits) state
+      (frame {state with «host» := next} state.frame.locals rest (.i64 wire :: tail)) := by
+  obtain ⟨fn, defined, signature, found, locals, body⟩ :=
+    checked_vector_helper_exact helperChecked
+  let saved : VM.Frame := {state.frame with code := rest, stack := tail}
+  let active : VM.Frame := {result := some .i64, locals := #[.i32 pointer, .i32 count], code := vectorCode ++ [.call 39]}
+  let entered : VM.State σ := {state with frame := active, callers := saved :: state.callers}
+  let atCall := frame state state.frame.locals (.call 95 :: rest)
+    (.i32 count :: .i32 pointer :: tail)
+  have exactState : atCall = state := by
+    dsimp only [atCall, frame]
+    rw [← code, ← stack]
+  have enters : VM.step artifact.core guestHost limits state = .next entered := by
+    have call := VM.call_defined_step artifact.core guestHost limits atCall rest 95
+      vectorHelperType fn defined found signature
+    have enough : ¬ limits.locals < 2 := Nat.not_lt.mpr room
+    have normalized : VM.step artifact.core guestHost limits atCall =
+        .next entered := by
+      simpa [atCall, entered, active, saved, vectorHelperType, locals, body,
+        frame, SorobanLean.Wasm.Value.type, ValType.zero, enough] using call
+    rw [exactState] at normalized
+    exact normalized
+  obtain ⟨suffix, exactBody, bodyRun⟩ := loaded_vector_reply artifact balanceChecked
+    importChecked guestHost limits entered next pointer count wire reply
+  have suffixEmpty : suffix = [] := by
+    unfold helperBody at exactBody
+    rw [ite_eq_right (Nat.not_lt.mpr defined), found, Option.map_some, body,
+      Option.some.injEq] at exactBody
+    have lengths := congrArg List.length exactBody
+    simp only [List.length_append, List.length_cons, List.length_nil] at lengths
+    have empty : suffix.length = 0 := by omega
+    exact List.length_eq_zero_iff.mp empty
+  subst suffix
+  let returned := frame {state with «host» := next} state.frame.locals rest
+    (.i64 wire :: tail)
+  have leaves : VM.step artifact.core guestHost limits
+      (frame {entered with «host» := next} #[.i32 pointer, .i32 count] [] [.i64 wire]) =
+      .next returned := by
+    have finish := VM.end_function_step artifact.core guestHost limits
+      (frame {entered with «host» := next} #[.i32 pointer, .i32 count] [] [.i64 wire]) rfl
+    simpa [returned, entered, active, saved, frame,
+      SorobanLean.Wasm.Value.type] using finish
+  exact .next enters (bodyRun.trans (.next leaves .refl))
 
 /-- Starting at the release vector helper, the actual Wasm instructions pack
 the ABI words and execute v/g in the linked ledger model. The resulting
@@ -271,6 +377,8 @@ end LendingSupply.BalanceRequest
 
 #audit_soroban_theorem LendingSupply.BalanceRequest.loaded_vector_helper
 #audit_soroban_theorem LendingSupply.BalanceRequest.loaded_vector_reply
+#audit_soroban_theorem LendingSupply.BalanceRequest.checked_vector_helper_exact
+#audit_soroban_theorem LendingSupply.BalanceRequest.loaded_vector_from_call_exact
 #audit_soroban_theorem LendingSupply.BalanceRequest.loaded_balance_call_operands
 
 
