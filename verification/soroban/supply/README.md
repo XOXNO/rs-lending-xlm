@@ -92,13 +92,17 @@ spoke, overflow, a late missing trustline, and a stale price.
   accepts Void on success, and terminates with the child rollback state on a
   child trap. A separate theorem proves that a non-Void result traps at the
   wrapper assertion.
-- [`PoolSupplyDispatch.lean`](PoolSupplyDispatch.lean) checks the Controller's
-  Pool call operands and proves that the argument vector decodes to the
-  structured supply request. A continuous trace starts with the encoded
-  entries, follows the linked frame's actual imports, and resumes the
-  Controller with the checked mutation vector and child state. It assumes
-  the Pool child outcome and result encoding. A separate lemma shows that
-  live instance and code entries select the pinned Pool artifact.
+- [`SupplyLoopExit.lean`](SupplyLoopExit.lean) proves that the Controller's
+  exhausted-iterator branch leaves the deposit loop and copies the exact
+  accumulated vector from local 12 to the dispatch operand in local 3.
+- [`PoolSupplyDispatch.lean`](PoolSupplyDispatch.lean) checks that this loop
+  exit leads directly to the Pool call. The linked theorem begins at the
+  exhausted-iterator status, passes the same vector as the sole argument to
+  `supply`, and resumes the Controller with the checked mutation vector and
+  child state. It assumes the vector already decodes to the accumulated
+  entries and that the Pool child returns successfully and its result encodes.
+  A separate lemma shows that live instance and code entries select the pinned
+  Pool artifact.
 - [`SupplyReceiptProof.lean`](SupplyReceiptProof.lean) links the successful SAC
   calls to the Controller's checked subtraction. Given the frame and balance
   words after the reads, the released code writes the exact transfer amount
