@@ -1,5 +1,5 @@
 use common::types::HubAssetKey;
-use soroban_sdk::{Address, Error, IntoVal, TryIntoVal, Vec, testutils::MockAuthInvoke, xdr};
+use soroban_sdk::{testutils::MockAuthInvoke, xdr, Address, Error, IntoVal, TryIntoVal, Vec};
 use test_harness::{
     hub_asset, new_env,
     wasm::linked_wasm::{

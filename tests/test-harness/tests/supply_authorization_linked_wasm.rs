@@ -1,11 +1,11 @@
 use common::{errors::GenericError, types::HubAssetKey};
-use soroban_sdk::{Error, IntoVal, Vec, testutils::MockAuthInvoke, xdr};
+use soroban_sdk::{testutils::MockAuthInvoke, xdr, Error, IntoVal, Vec};
 use test_harness::{
-    HARNESS_SPOKE, LendingTest,
     wasm::linked_wasm::{
         account, address, committed_events, event_cursor, invoke_source_account, ledger,
         replace_executable,
     },
+    LendingTest, HARNESS_SPOKE,
 };
 
 #[test]

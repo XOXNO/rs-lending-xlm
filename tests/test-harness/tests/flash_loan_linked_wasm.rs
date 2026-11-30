@@ -2,14 +2,15 @@ use std::path::PathBuf;
 
 use flash_loan_receiver::{FlashLoanMode, FlashLoanRequest};
 use soroban_sdk::{
-    Address, IntoVal, TryIntoVal, testutils::MockAuthInvoke, token, xdr, xdr::ToXdr,
+    testutils::MockAuthInvoke, token, xdr, xdr::ToXdr, Address, IntoVal, TryIntoVal,
 };
 use test_harness::{
-    ALICE, LendingTest, env_from_ledger_snapshot, errors, hub_asset,
+    env_from_ledger_snapshot, errors, hub_asset,
     wasm::linked_wasm::{
         account, address, capture_outcome, committed_events, deploy_wasm, event_cursor,
         invoke_source_account, ledger, pool_state, replace_executable,
     },
+    LendingTest, ALICE,
 };
 
 const PRINCIPAL: i128 = 1;

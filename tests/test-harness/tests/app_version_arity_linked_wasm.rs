@@ -1,4 +1,4 @@
-use soroban_sdk::{Address, Error, IntoVal, TryIntoVal, Val, Vec, testutils::MockAuthInvoke, xdr};
+use soroban_sdk::{testutils::MockAuthInvoke, xdr, Address, Error, IntoVal, TryIntoVal, Val, Vec};
 use test_harness::{
     new_env,
     wasm::linked_wasm::{

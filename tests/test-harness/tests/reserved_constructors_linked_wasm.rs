@@ -1,5 +1,5 @@
 use soroban_sdk::{
-    Address, Error, IntoVal, String, TryIntoVal, Val, Vec, testutils::MockAuthInvoke, xdr,
+    testutils::MockAuthInvoke, xdr, Address, Error, IntoVal, String, TryIntoVal, Val, Vec,
 };
 use test_harness::{
     new_env,

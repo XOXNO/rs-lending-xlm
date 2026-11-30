@@ -1,5 +1,5 @@
 use common::types::ControllerKey;
-use soroban_sdk::{Address, IntoVal, Symbol, TryIntoVal, testutils::MockAuthInvoke, xdr};
+use soroban_sdk::{testutils::MockAuthInvoke, xdr, Address, IntoVal, Symbol, TryIntoVal};
 use test_harness::{
     new_env,
     wasm::linked_wasm::{

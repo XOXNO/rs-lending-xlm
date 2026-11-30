@@ -1,6 +1,6 @@
 use common::types::ControllerKey;
 use soroban_sdk::{
-    Address, Bytes, Error, IntoVal, TryIntoVal, Val, testutils::MockAuthInvoke, xdr,
+    testutils::MockAuthInvoke, xdr, Address, Bytes, Error, IntoVal, TryIntoVal, Val,
 };
 use test_harness::{
     new_env,

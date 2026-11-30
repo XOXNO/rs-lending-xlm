@@ -7,15 +7,16 @@ use common::{
 use controller::ControllerClient;
 use position_nft::PositionNftClient;
 use soroban_sdk::{
-    Address, Bytes, Env, IntoVal, Symbol, TryIntoVal, Vec, testutils::MockAuthInvoke, token, xdr,
+    testutils::MockAuthInvoke, token, xdr, Address, Bytes, Env, IntoVal, Symbol, TryIntoVal, Vec,
 };
 use test_harness::{
-    DEFAULT_TOLERANCE, HARNESS_SPOKE, LendingTest, env_from_ledger_snapshot, errors, hub_asset,
+    env_from_ledger_snapshot, errors, hub_asset,
     oracle::{reflector_single_spot_config, set_reflector_read_mode},
     wasm::linked_wasm::{
         account, address, capture_outcome, committed_events, deploy_wasm, event_cursor,
         invoke_source_account, ledger, pool_state, replace_executable, seed_trustline,
     },
+    LendingTest, DEFAULT_TOLERANCE, HARNESS_SPOKE,
 };
 
 const UNIT: i128 = 10_000_000;
@@ -241,11 +242,10 @@ fn collateral_net_settle_compiled_reconciles_shares_and_rolls_back() {
         let xdr::ScAddress::Contract(usdc_id) = xdr::ScAddress::from(&usdc) else {
             panic!("expected USDC contract");
         };
-        assert!(
-            committed_events(&env, cursor)
-                .0
-                .iter()
-                .all(|event| event.event.contract_id.as_ref() != Some(&usdc_id))
-        );
+        assert!(committed_events(&env, cursor).0.iter().all(|event| event
+            .event
+            .contract_id
+            .as_ref()
+            != Some(&usdc_id)));
     }
 }
