@@ -78,7 +78,7 @@ need an artifact environment variable.
 - Authoritative global build `99008` finished with the earlier
   `PoolFlashMinimum` and `SupplyFlashRead` failures cleared. Its remaining
   local-only failure was `SupplyWrongPaymentArity.lean`, together with its
-  untracked `SupplyPaymentDecoder` support modules. These uncompiled modules
+  untracked payment-decoder support modules. These uncompiled modules
   are not tracked or staged by the published runner and earn no evidence
   credit; integrate them only after the compiler errors are fixed and their
   exact theorem and replay gates pass.

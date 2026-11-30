@@ -59,7 +59,7 @@ Controller error theorems.
 A truthful whole-flow composition needs a Controller extraction/refinement
 lemma with the following substance:
 
-`flash_position_callback_measurement_links_pool_legs`:
+the proposed flash-position callback measurement lemma:
 
 1. the successful fee-free strategy result equals the Controller's measured
    debt-token receipt;

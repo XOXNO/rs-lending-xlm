@@ -9,7 +9,7 @@ with typed operands at the arithmetic layer.
 
 ## Replay
 
-Set `SOROBAN_LEAN_ROOT` to the absolute path of the pinned Soroban Lean
+Set the SOROBAN_LEAN_ROOT environment variable to the absolute path of the pinned Soroban Lean
 checkout. The bridge was checked at Soroban Lean commit
 `ea92e51df52c69f62843b8eb7db30478891b2ab5`. From the root of the lending
 checkout, run:
@@ -32,6 +32,6 @@ import PoolHostI256
 LEAN
 ```
 
-With the imports already built, start at `audit_dir` from
+With the imports already built, start at the temporary audit directory from
 `verification/aeneas/lean`. Both projects select their Lean version through
 their existing `lean-toolchain` files.

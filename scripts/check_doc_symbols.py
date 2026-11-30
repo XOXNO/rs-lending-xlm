@@ -59,6 +59,9 @@ EXTERNAL_SYMBOLS = {
     # mx-keyvault: the Azure credential env-var contract the keeper README
     # documents.
     "AZURE_IDENTITY_DISABLE_MANAGED_IDENTITY_CREDENTIAL",
+    # soroban-env-host 28.0.2: the internal contract-call dispatcher named by
+    # the pinned production-metering documentation.
+    "call_n_internal",
     # xoxno-contract-sdk (crates.io, MIT): the test fixture and its setup
     # methods, and the new-account constant, that the contracts skill cites.
     "LendingFixture", "NEW_ACCOUNT",

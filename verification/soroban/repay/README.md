@@ -137,7 +137,7 @@ POOL_WASM_PATH="$wasm/pool.wasm" LENDING_PROOF_WASM_DIR="$wasm" \
 
 Set `LENDING_REPAY_SNAPSHOT_DIR` to an existing directory during the native
 run. This captures the initial ledger and the committed ledger and events
-after each successful call. Set `repay_snapshots` to that same directory and
+after each successful call. Set the repay_snapshots shell variable to that same directory and
 `soroban_lean` to a checkout of the [pinned Soroban Lean revision][foundation]
 with `SorobanLean.Host.LinkedArtifact` built.
 
