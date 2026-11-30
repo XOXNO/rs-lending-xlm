@@ -1,10 +1,10 @@
-# Flash position: unelaborated Aeneas draft and Soroban boundary
+# Flash position: checked Aeneas Pool-leg draft and Soroban boundary
 
-Status: **unelaborated draft**. This checkpoint was authored under an explicit
-instruction not to run Lean, Lake, Cargo, native replay, or any prover. The
-module is intentionally not imported by `PoolAeneas.lean` and must receive
-zero checked-source, endpoint, and production credit until it passes later
-warning-as-error elaboration and the standard axiom audit.
+Status: **checked Pool-leg draft**. The module now elaborates, is imported by
+`PoolAeneas.lean`, and participates in the standard axiom audit. It still
+receives zero endpoint and production credit because the Controller callback,
+linked Wasm/Host, replay, and production-correspondence obligations below are
+not discharged.
 
 Draft module:
 `PoolAeneas/Proofs/FlashPositionVerticalDraft.lean`.
@@ -22,10 +22,10 @@ It proves the separate fee-charging `flash_loan` path. Reusing its fee booking
 or repayment-balance conclusions here would describe code that this endpoint
 does not call.
 
-## Draft theorem inventory
+## Checked theorem inventory
 
 `flash_position_debt_leg_draft_spec` specializes the existing strategy proof
-to `charge_fee = false`. If it elaborates, it establishes:
+to `charge_fee = false`. It establishes:
 
 * successful execution proves asset-to-Ray representability;
 * the fee and fee-share booking are exactly zero;
@@ -80,7 +80,7 @@ legs.
 
 ## Remaining linked Wasm/Host obligations
 
-Even after the draft elaborates, the exact pinned artifacts must still prove:
+Even with the source draft elaborated, the exact pinned artifacts must still prove:
 
 1. public argument decoding, caller authorization, account ownership or
    creation, Position NFT effects, spoke binding and mode checks;

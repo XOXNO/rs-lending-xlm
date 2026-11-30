@@ -3,12 +3,13 @@ import PoolAeneas.Proofs.SupplyVertical
 import PoolAeneas.Proofs.ValueCeiling
 
 /-!
-# Flash-position source accounting vertical — UNELABORATED DRAFT
+# Flash-position source accounting vertical — CHECKED POOL-LEG DRAFT
 
-This file was authored under an explicit no-prover instruction. It has not
-been elaborated by Lean and is not imported by `PoolAeneas.lean`. It therefore
-provides no checked theorem, endpoint credit, or production-verification
-credit until a later warning-as-error elaboration and audit succeeds.
+This file was initially authored under an explicit no-prover instruction. It
+is now elaborated and imported by `PoolAeneas.lean`, so its declarations are
+included in the standard axiom audit. It still provides no endpoint or
+production-verification credit because the Controller and linked Host
+composition obligations remain open.
 
 The Controller `flash_position` flow does **not** use `ops.flash.terms` or
 `ops.flash.finalize`. It calls `ops.strategy.accounting` with

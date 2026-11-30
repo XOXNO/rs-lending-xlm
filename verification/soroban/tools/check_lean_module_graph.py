@@ -21,6 +21,34 @@ import sys
 
 EXTERNAL_PREFIXES = ("Init", "Lake", "Lean", "SorobanLean")
 GENERATED_MODULES = {"LendingRelease"}
+DRAFT_ALL_EXCLUDED_PREFIXES = ("refinement/",)
+# The refinement overlay is a separate namespaced Lake package.  Flattening it
+# into the global draft workspace breaks its qualified imports, while compiling
+# its negative controls as ordinary roots would invert their meaning.  Keep the
+# inventory exact so a newly added refinement file cannot silently evade both
+# runners.  `verification/soroban/refinement/run.sh` checks every file below:
+# the library, positive contracts, and expected-to-fail negative controls.
+DRAFT_ALL_EXCLUDED_PATHS = {
+    "refinement/LendingVerification/Refinement/EndpointSpec.lean",
+    "refinement/LendingVerification/Refinement/FnSpec.lean",
+    "refinement/LendingVerification/Refinement/FunctionRefinement.lean",
+    "refinement/LendingVerification/Refinement/LinkedEndpoint.lean",
+    "refinement/LendingVerification/Refinement/PoolSupplySource.lean",
+    "refinement/LendingVerification/Refinement/ProofAudit.lean",
+    "refinement/LendingVerificationRefinement.lean",
+    "refinement/examples/AxiomAudit.lean",
+    "refinement/examples/EndpointSpecContract.lean",
+    "refinement/examples/FnSpecContract.lean",
+    "refinement/examples/FunctionRefinementContract.lean",
+    "refinement/examples/negative/EndpointSpecEmptyBranches.lean",
+    "refinement/examples/negative/EndpointSpecMissingBranch.lean",
+    "refinement/examples/negative/FnSpecFalsePre.lean",
+    "refinement/examples/negative/FunctionRefinementPrivateDomain.lean",
+    "refinement/examples/negative/FunctionRefinementReflexiveReturn.lean",
+    "refinement/examples/negative/FunctionRefinementSelfFulfillingProjection.lean",
+    "refinement/examples/negative/FunctionRefinementSpecDependentBinding.lean",
+    "refinement/examples/negative/FunctionRefinementWrongFunction.lean",
+}
 IGNORED_DIRECTORY_NAMES = {
     ".cache",
     ".git",
@@ -168,6 +196,33 @@ def transitive_modules(
     return [modules[module] for module in sorted(selected)]
 
 
+def draft_all_modules(report: dict[str, object]) -> list[dict[str, str]]:
+    """Select flat-workspace roots and fail closed on exclusion drift."""
+    modules = report["modules"]
+    paths = {entry["path"] for entry in modules}
+    excluded_scope = {
+        path for path in paths
+        if path.startswith(DRAFT_ALL_EXCLUDED_PREFIXES)
+    }
+    if excluded_scope != DRAFT_ALL_EXCLUDED_PATHS:
+        missing = sorted(DRAFT_ALL_EXCLUDED_PATHS - excluded_scope)
+        unexpected = sorted(excluded_scope - DRAFT_ALL_EXCLUDED_PATHS)
+        details: list[str] = []
+        if missing:
+            details.append("missing: " + ", ".join(missing))
+        if unexpected:
+            details.append("unreviewed: " + ", ".join(unexpected))
+        raise ValueError(
+            "draft-all refinement exclusion inventory drift ("
+            + "; ".join(details)
+            + ")"
+        )
+    return [
+        entry for entry in modules
+        if entry["path"] not in DRAFT_ALL_EXCLUDED_PATHS
+    ]
+
+
 def analyze(root: Path) -> dict[str, object]:
     paths = sorted(
         path for path in root.rglob("*.lean")
@@ -304,6 +359,14 @@ def main() -> int:
     )
     parser.add_argument("--emit-import-module", action="store_true")
     parser.add_argument(
+        "--draft-all",
+        action="store_true",
+        help=(
+            "select the exact flat-workspace draft inventory; the excluded "
+            "refinement package must be checked by its dedicated runner"
+        ),
+    )
+    parser.add_argument(
         "--relative-paths",
         action="store_true",
         help="emit repository-relative paths with --emit-copy-list",
@@ -332,9 +395,13 @@ def main() -> int:
         parser.error("--include-generated-roots requires --emit-lake-roots")
     report = analyze(args.root.resolve())
     try:
+        if args.module_root and args.draft_all:
+            parser.error("--module-root and --draft-all are mutually exclusive")
         selected_modules = (
             transitive_modules(report, args.module_root)
             if args.module_root
+            else draft_all_modules(report)
+            if args.draft_all
             else report["modules"]
         )
     except ValueError as error:

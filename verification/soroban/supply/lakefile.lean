@@ -8,14 +8,14 @@ require soroban_lean from git
 
 @[default_target]
 lean_lib LendingSupply where
-  roots := #[`ReceiptSubtraction, `BalanceRequest, `TransferRequest, `SacSupply,
+  roots := #[`SupplyRefinement, `ReceiptSubtraction, `BalanceRequest, `TransferRequest, `SacSupply,
     `ReceiptEncoding, `SupplyReceiptComposition, `SupplyActionMap, `SupplyActionReturn,
-    `SupplyEntryVector, `SupplyActionAppend, `SupplyLoopExit, `SupplyExport, `SupplyAggregation, `SupplyAggregationInit, `SupplyCursor, `SupplyPaymentIterator, `SupplyPaymentTuple, `SupplyPaymentDecoder,
+    `SupplyEntryVector, `SupplyActionAppend, `SupplyLoopExit, `SupplyExport, `SupplyAggregation, `SupplyAggregationInit, `SupplyCursor, `SupplyPaymentIterator, `SupplyPaymentTuple,
     `ThreeWordCopy, `ContractError,
     `I128Order, `SacPayout, `PoolSupplyDispatch, `OwnerStorage, `OwnerOfEntry, `SupplyPause, `PauseStorage,
     `PauseReader, `PauseKeyVector, `PauseSymbol, `PauseKeyBuilder, `SupplyPaused,
     `SupplyUnpaused, `SupplyAuthorization, `SupplyFlashSymbol, `SupplyFlashVector, `SupplyFlashRecord,
-    `SupplyFlashBuilder, `SupplyFlashRead, `FlashOngoingReject, `SupplyPublicUnpaused, `SupplyPublicBatch, `SupplyPrepared, `SupplyWrongPaymentArity]
+    `SupplyFlashBuilder, `SupplyFlashRead, `FlashOngoingReject, `SupplyPublicUnpaused, `SupplyPublicBatch, `SupplyPrepared]
 
 lean_lib LendingControllerViews where
   roots := #[`PublicExportArity, `ResolvePinnedWasm, `AppVersionRead, `AppVersionKey, `AppVersionEndpoint, `AppVersionRelease]

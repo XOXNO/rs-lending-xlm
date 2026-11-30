@@ -234,12 +234,15 @@ EXPECTED_THEOREMS = {
          "1d50dfd196f68b8f9273b4670a540bb59c63f811e2b88ae3fbc4f1efe972f274"):
             ("PoolAeneas.Proofs.strategy_origination_fee_and_shares_exact",),
         ("verification/aeneas/lean/PoolAeneas/Proofs/StrategyVertical.lean",
-         "1c8bc213d43890899c9ba5720cd95a91f689e663213b5e29f316e09627c2a9f6"):
+         "eb5f7fe8fb6320c72ac7870df69777a94591ecafe561b105399299a4240640c7"):
             ("PoolAeneas.Proofs.strategy_origination_vertical_spec",
              "PoolAeneas.Proofs.strategy_rejects_negative_amount_first",
              "PoolAeneas.Proofs.strategy_rejects_negative_position_first",
              "PoolAeneas.Proofs.strategy_propagates_renewal_failure_after_validation",
              "PoolAeneas.Proofs.strategy_propagates_fee_failure_after_renewal",
+             "PoolAeneas.Proofs.strategy_compute_fee_free_exact",
+             "PoolAeneas.Proofs.strategy_propagates_mint_failure",
+             "PoolAeneas.Proofs.strategy_fee_free_rejects_zero_after_sync",
              "PoolAeneas.Proofs.strategy_fee_rounding_negative_control"),
     },
     "swap_debt": {
@@ -247,7 +250,7 @@ EXPECTED_THEOREMS = {
          "59d07d8a36e2e657a900b98c3e5cece894854c395aeada586176130b30fde3f1"):
             ("PoolAeneas.Proofs.swap_debt_accounting_conserves_both_assets",),
         ("verification/aeneas/lean/PoolAeneas/Proofs/StrategyVertical.lean",
-         "1c8bc213d43890899c9ba5720cd95a91f689e663213b5e29f316e09627c2a9f6"):
+         "eb5f7fe8fb6320c72ac7870df69777a94591ecafe561b105399299a4240640c7"):
             ("PoolAeneas.Proofs.swap_debt_vertical_spec_nofit",),
     },
     "swap_collateral": {
@@ -255,7 +258,7 @@ EXPECTED_THEOREMS = {
          "59d07d8a36e2e657a900b98c3e5cece894854c395aeada586176130b30fde3f1"):
             ("PoolAeneas.Proofs.swap_collateral_accounting_conserves_both_assets",),
         ("verification/aeneas/lean/PoolAeneas/Proofs/StrategyVertical.lean",
-         "1c8bc213d43890899c9ba5720cd95a91f689e663213b5e29f316e09627c2a9f6"):
+         "eb5f7fe8fb6320c72ac7870df69777a94591ecafe561b105399299a4240640c7"):
             ("PoolAeneas.Proofs.swap_collateral_vertical_spec_nofit",),
     },
     "repay_debt_with_collateral": {
@@ -263,7 +266,7 @@ EXPECTED_THEOREMS = {
          "59d07d8a36e2e657a900b98c3e5cece894854c395aeada586176130b30fde3f1"):
             ("PoolAeneas.Proofs.collateral_repayment_accounting_conserves_both_assets",),
         ("verification/aeneas/lean/PoolAeneas/Proofs/StrategyVertical.lean",
-         "1c8bc213d43890899c9ba5720cd95a91f689e663213b5e29f316e09627c2a9f6"):
+         "eb5f7fe8fb6320c72ac7870df69777a94591ecafe561b105399299a4240640c7"):
             ("PoolAeneas.Proofs.repay_debt_with_collateral_vertical_spec_nofit",
              "PoolAeneas.Proofs.same_asset_net_settlement_vertical_spec"),
     },

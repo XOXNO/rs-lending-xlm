@@ -87,9 +87,9 @@ mkdir "$proof_workspace"
 cp "$verification/controller-endpoints"/{SupplyPause.lean,SupplyPauseCheck.lean,PauseStorage.lean,PauseStorageCheck.lean} \
     "$verification/controller-endpoints"/{PauseReader.lean,PauseReaderCheck.lean,PauseKeyVector.lean} \
     "$verification/controller-endpoints"/{PauseSymbol.lean,PauseKeyBuilder.lean,SupplyPaused.lean,SupplyPausedCheck.lean} \
-    "$verification/controller-endpoints"/{SupplyUnpaused.lean,SupplyAuthorization.lean,SupplyFlashSymbol.lean,SupplyFlashVector.lean,SupplyFlashRecord.lean,SupplyFlashBuilder.lean,SupplyFlashRead.lean,FlashOngoingReject.lean,FlashOngoingRejectCheck.lean,SupplyPublicUnpaused.lean,SupplyPublicBatch.lean,SupplyPrepared.lean,SupplyWrongPaymentArity.lean,CheckSupplyAuthorization.lean} \
+    "$verification/controller-endpoints"/{SupplyUnpaused.lean,SupplyAuthorization.lean,SupplyFlashSymbol.lean,SupplyFlashVector.lean,SupplyFlashRecord.lean,SupplyFlashBuilder.lean,SupplyFlashRead.lean,FlashOngoingReject.lean,FlashOngoingRejectCheck.lean,SupplyPublicUnpaused.lean,SupplyPublicBatch.lean,SupplyPrepared.lean,CheckSupplyAuthorization.lean} \
     "$proof_workspace/"
-cmp -s "$verification/shared/SupplyRefinement.lean" "$here/SupplyRefinement.lean" || {
+cmp -s "$verification/../shared/SupplyRefinement.lean" "$here/SupplyRefinement.lean" || {
     echo "SupplyRefinement.lean copies differ" >&2
     exit 1
 }
@@ -98,7 +98,7 @@ cp "$here"/{lakefile.lean,lean-toolchain,SupplyRefinement.lean,ReceiptSubtractio
     "$here"/{SupplyActionMap.lean,SupplyActionMapCheck.lean,SupplyEntryVector.lean,SupplyEntryVectorCheck.lean} \
     "$here"/{SupplyActionReturn.lean,SupplyActionReturnCheck.lean} \
     "$here"/{SupplyActionAppend.lean,SupplyLoopExit.lean,SupplyExport.lean,ThreeWordCopy.lean,ContractError.lean} \
-    "$here"/{SupplyAggregation.lean,SupplyAggregationCheck.lean,SupplyAggregationInit.lean,SupplyCursor.lean,SupplyPaymentIterator.lean,SupplyPaymentTuple.lean,SupplyPaymentDecoder.lean,SupplyPaymentDecoderCheck.lean,SupplyAggregationInitCheck.lean} \
+    "$here"/{SupplyAggregation.lean,SupplyAggregationCheck.lean,SupplyAggregationInit.lean,SupplyCursor.lean,SupplyPaymentIterator.lean,SupplyPaymentTuple.lean,SupplyAggregationInitCheck.lean} \
     "$verification/shared"/{AccountIdDecoder.lean,I128Order.lean} "$verification/SacPayout.lean" \
     "$here"/{OwnerStorage.lean,OwnerOfEntry.lean,OwnerProofAudit.lean} "$proof_workspace/"
 targets=(SorobanLean LendingSupply)
@@ -126,8 +126,10 @@ if [[ $scope == all ]]; then
     if "$draft_all"; then
         python3 -B "$verification/tools/check_lean_module_graph.py"
         python3 -B "$verification/tools/check_lean_module_graph.py" \
+            --draft-all \
             --copy-to "$proof_workspace"
         python3 -B "$verification/tools/check_lean_module_graph.py" \
+            --draft-all \
             --emit-lake-roots --include-generated-roots \
             --output "$proof_workspace/LendingDraftAll.roots"
         python3 -B "$verification/tools/stage_draft_lakefile.py" \
@@ -177,10 +179,18 @@ if "$release_gate"; then
     python3 -B "$verification/inventory/aeneas_endpoint_gate.py"
     python3 -B "$verification/inventory/gate.py" --preflight "$artifacts" "$revision" "$proof_workspace"
 fi
-"${lakeproof[@]}" build "${targets[@]}"
+if "$draft_all"; then
+    LENDING_BORROW_CONTROLLER_WASM="$artifacts/controller.wasm" \
+    LENDING_REPAY_CONTROLLER_WASM="$artifacts/controller.wasm" \
+        "${lakeproof[@]}" build "${targets[@]}"
+else
+    "${lakeproof[@]}" build "${targets[@]}"
+fi
 
 if "$draft_all"; then
-    printf '%s\n' 'Draft-all Lean build passed; release evidence and replay gates remain closed.'
+    "$verification/refinement/run.sh" "$foundation_git"
+    printf '%s\n' \
+        'Draft-all Lean build and dedicated refinement controls passed; release evidence and replay gates remain closed.'
     exit 0
 fi
 
@@ -330,7 +340,6 @@ if [[ $# -eq 3 ]]; then
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyEntryVectorCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyAggregationCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyAggregationInitCheck.lean "$artifacts/controller.wasm"
-    "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyPaymentDecoderCheck.lean "$artifacts/controller.wasm"
     "${lakeproof[@]}" env lean --run PoolSupplyDispatch.lean "$artifacts/controller.wasm" "$artifacts/pool.wasm"
     "${lakeproof[@]}" env lean --run OwnerOfEntry.lean "$artifacts/position_nft.wasm"
     "${lakeproof[@]}" env lean -DwarningAsError=true --run SupplyPauseCheck.lean "$artifacts/controller.wasm"

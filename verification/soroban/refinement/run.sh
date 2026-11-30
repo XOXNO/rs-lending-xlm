@@ -2,12 +2,16 @@
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
-    printf 'Usage: %s /path/to/soroban-lean-git\n' "$0" >&2
+    printf 'Usage: %s /path/to/soroban-lean-git-or-url\n' "$0" >&2
     exit 2
 fi
 
 here="$(cd "$(dirname "$0")" && pwd)"
-foundation_git="$(git -C "$1" rev-parse --show-toplevel)"
+if foundation_root="$(git -C "$1" rev-parse --show-toplevel 2>/dev/null)"; then
+    foundation_git="$foundation_root"
+else
+    foundation_git="$1"
+fi
 pin=681b149eb63acc88f7688628dc5cf112d15c0900
 cd "$here"
 

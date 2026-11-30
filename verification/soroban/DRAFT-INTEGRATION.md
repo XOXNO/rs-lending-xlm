@@ -31,12 +31,16 @@ After the graph is clean, these two static emitters provide patch-ready inputs
 for the existing `verification/soroban/run.sh` proof workspace:
 
 ```sh
-python3 -B verification/soroban/tools/check_lean_module_graph.py --emit-copy-list
-python3 -B verification/soroban/tools/check_lean_module_graph.py --emit-lake-roots
+python3 -B verification/soroban/tools/check_lean_module_graph.py --draft-all --emit-copy-list
+python3 -B verification/soroban/tools/check_lean_module_graph.py --draft-all --emit-lake-roots
 ```
 
-The copy list replaces the manually maintained `cp` groups. In `--draft-all`
-mode the emitted Lake roots replace the `LendingDraftAll` placeholder in the
+The default graph inventory covers every tracked Lean module, including the
+separately built `refinement/` package. The `--draft-all` selection is the
+reviewed flat-workspace inventory after those exact refinement exclusions: 194
+copied source modules and 195 Lake roots once the generated `LendingRelease`
+root is included. The copy list replaces the manually maintained `cp` groups.
+In `--draft-all` mode the emitted Lake roots replace the `LendingDraftAll` placeholder in the
 temporary Lakefile, allowing Lake to schedule every independent module in
 parallel. A single aggregator import is insufficient because Lake schedules
 library roots, not arbitrary source imports. `LendingRelease.lean` remains a
@@ -46,10 +50,23 @@ endpoint gate may be opened merely because this static check passes.
 
 The draft runner stages exactly this pruned inventory with `--copy-to`; it does
 not use an independent `find` traversal that could drift from the graph gate.
+The namespaced `refinement/` package is deliberately not flattened into that
+workspace. Its exact 19-file exclusion inventory is embedded in the graph
+checker, which fails if a refinement file is added, removed, or renamed without
+review. After the flat build passes, `--draft-all` runs
+`refinement/run.sh` against the same pinned Soroban Lean checkout. That runner
+builds the refinement library and positive contracts and requires every
+negative control to fail for its reviewed reason.
+
+`BorrowMatcherCheck.lean` and `RepaySacBalanceProbe.lean` remain ordinary
+draft roots. The draft build supplies both with the exact staged Controller
+artifact, so their compile-time checks cannot be skipped merely because they
+need an artifact environment variable.
 
 ## Frozen build-first orchestration
 
-- The global `LendingDraftAll` run is the only integrated build. Endpoint
+- The global `LendingDraftAll` run plus its mandatory dedicated refinement
+  package run form the integrated draft build. Endpoint
   owners fix their assigned compiler failure; blocker owners resolve shared
   imports or runner failures; a different owner performs semantic review.
 - Do not start new broad drafts. Route one authoritative global-build failure
@@ -59,19 +76,21 @@ not use an independent `find` traversal that could drift from the graph gate.
   replay, and independent review digest all pass. Batch registration grants no
   whole-endpoint credit and does not modify the release gate.
 - Authoritative global build `99008` finished with the earlier
-  `PoolFlashMinimum` and `SupplyFlashRead` failures cleared. Its exact remaining
-  integrated failure set is one module: `SupplyWrongPaymentArity.lean`. The
-  Supply owner has its three compiler errors; do not start another global build
-  until that owner reports the module green.
+  `PoolFlashMinimum` and `SupplyFlashRead` failures cleared. Its remaining
+  local-only failure was `SupplyWrongPaymentArity.lean`, together with its
+  untracked `SupplyPaymentDecoder` support modules. These uncompiled modules
+  are not tracked or staged by the published runner and earn no evidence
+  credit; integrate them only after the compiler errors are fixed and their
+  exact theorem and replay gates pass.
 - The independently reviewed `PoolFlashMinimum` registration remains limited
   to its narrow minimum-fee handoff. All wider Pool flash arithmetic, rollback,
   callback, repayment, accounting, authorization, and endpoint obligations
   remain open.
 - Authoritative build `52959` compiled every selected proof root and reached
   `[433/435]`; its sole failure was the old single-root aggregator not causing
-  Lake to schedule `BorrowAuthorization`. The runner now stages the exact 620
-  modules as actual `LendingDraftAll` library roots. This wiring fix awaits the
-  next sole authoritative rerun.
+  Lake to schedule `BorrowAuthorization`. The runner now stages every reviewed
+  flat-workspace module as an actual `LendingDraftAll` library root. This wiring
+  fix awaits the next sole authoritative rerun.
 - `BorrowPublicRecipient` remains unregistered: its pinned Controller checker
   rejects both decoder and pipeline shapes because the shared prefix matcher
   does not yet recognize the nested `ite`/`ret` body. Its native replay also
