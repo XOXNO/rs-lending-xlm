@@ -1,0 +1,60 @@
+def unlistedKey : RuntimeVal :=
+  .vector [.symbol "Ref".toUTF8, .symbol "Unlisted".toUTF8]
+
+def unknownQuoteStatus : RuntimeVal := .map [
+  (.symbol "deviation".toUTF8, .bool false),
+  (.symbol "error_code".toUTF8, .u32 216),
+  (.symbol "final_wad".toUTF8, supplyAmount 0),
+  (.symbol "price_timestamp".toUTF8, .u64 0),
+  (.symbol "primary_wad".toUTF8, supplyAmount 0),
+  (.symbol "secondary_wad".toUTF8, supplyAmount 0),
+  (.symbol "stale".toUTF8, .bool false),
+  (.symbol "valid".toUTF8, .bool false)]
+
+def checkOracleCase (linked : LinkedLedger.Registry fixtureProtocol) (label name : String)
+    (source : SacClassic.AccountId) (args : List RuntimeVal)
+    (expected : Except Trap RuntimeVal)
+    (nativeAfter : SupplyLedgerProjection) (nativeEvents : GuestEvents.Buffer) : IO Unit := do
+  let base := context source
+  let ctx := { base with storage := openStorage price_aggregatorId }
+  let request : GuestLedger.Request :=
+    ⟨name, args, [.node ⟨price_aggregatorId, name, args⟩ []]⟩
+  let (result, after) := Transaction.step (runObservedWrites linked ctx nativeInitial nativeAfter)
+    initial request
+  checkLedger label nativeInitial nativeAfter after
+  match expected, result with
+  | .ok wanted, .ok returned =>
+    check s!"{label}: expected {repr wanted}, got {repr returned.value}" (returned.value = wanted)
+    checkEvents label nativeEvents returned
+  | .error wanted, .error actual =>
+    check s!"{label}: expected {repr wanted}, got {repr actual}" (actual = wanted)
+    check s!"{label}: native rejection committed events" (nativeEvents = #[])
+  | _, _ => throw (IO.userError s!"{label}: expected {repr expected}, got {repr (result.map (·.value))}")
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let unknown : Except Trap RuntimeVal := .error (.hostError 0 216)
+  let noAuth : Except Trap RuntimeVal := .error (.hostError 9 6)
+  let reserved : Except Trap RuntimeVal := .error (.hostError 2 6)
+  let twoKeys : RuntimeVal := .vector [unlistedKey, unlistedKey]
+  let bandArgs := [unlistedKey, supplyAmount 2, supplyAmount 1]
+  checkOracleCase linked "direct constructor is reserved" "__constructor" sourceOwner
+    [.address sourceDonor] reserved directConstructor directConstructorEvents
+  checkOracleCase linked "public owner read" "get_owner" sourceDonor []
+    (.ok (.address sourceOwner)) readOwner readOwnerEvents
+  checkOracleCase linked "unregistered oracle" "oracle" sourceDonor [unlistedKey]
+    (.ok .void) readOracle readOracleEvents
+  checkOracleCase linked "empty prices" "prices" sourceDonor [.vector []]
+    (.ok (.map [])) emptyPrices emptyPricesEvents
+  checkOracleCase linked "empty quotes" "quotes" sourceDonor [.vector []]
+    (.ok (.map [])) emptyQuotes emptyQuotesEvents
+  checkOracleCase linked "duplicate unregistered quotes" "quotes" sourceDonor [twoKeys]
+    (.ok (.map [(unlistedKey, unknownQuoteStatus)])) unknownQuotes unknownQuotesEvents
+  checkOracleCase linked "unregistered prices" "prices" sourceDonor [twoKeys]
+    unknown unknownPrices unknownPricesEvents
+  checkOracleCase linked "unregistered spread" "price_spread" sourceDonor [unlistedKey]
+    unknown unknownSpread unknownSpreadEvents
+  checkOracleCase linked "owner authorization precedes registry lookup" "set_sanity_band" sourceDonor
+    bandArgs noAuth unauthorizedBand unauthorizedBandEvents
+  checkOracleCase linked "registry lookup precedes bounds validation" "set_sanity_band" sourceOwner
+    bandArgs unknown unknownBand unknownBandEvents
+  IO.println "Price Aggregator replay passed: five read outcomes and five exact rejections."

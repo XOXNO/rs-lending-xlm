@@ -1,0 +1,144 @@
+PINNED INPUTS
+controller.wasm sha256=53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b
+release_manifest sha256=514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06
+gate_source sha256=b5da1268b2d01bc5b97bcf6b95d049d32646049babc1eb6bb90dc991cd2e677b
+malformed_source sha256=70561f6fb76278a73a3cb402cdd64fb31a82dfbd851d412a3828ba225ba59238
+artifact_checker sha256=84443a59172bd1f41a0eaabff183bf62208890107417bef1fa7a8b18d83b8cb4
+artifact_loader sha256=23513cb9bb97e94889af35e3df604bc630ed5aae67f6b23a901175c0a60b677b
+native_test sha256=ca8d1bda417de7b657f3e7fac2e257425e9f4b47977caa967ffc0d7175b68ac0
+native_runner sha256=daedadaa889f266fd64a243474f0dd4362925b8dbede0642c9d6340e8210b654
+soroban-lean=681b149eb63acc88f7688628dc5cf112d15c0900
+lean=leanprover/lean4:v4.36.0-rc2
+
+LEAN KERNEL AND AXIOM AUDIT
+cwd=/private/tmp/lending-bad-debt-corrected-review.SH69DZ
+build=FLASH_LEAN_JOBS=2 python3 build.py BadDebtGate BadDebtPublicMalformed BadDebtGateCheck
+build_mode=isolated dependency closure with lean -DwarningAsError=true
+exit=0
+output=PASS BadDebtGate
+output=PASS BadDebtPublicMalformed
+output=PASS BadDebtGateCheck
+kernel=leanchecker --verbose BadDebtGate followed by leanchecker --verbose BadDebtPublicMalformed
+exit=0
+output=PASS BadDebtGate
+output=PASS BadDebtPublicMalformed
+audit=lean -DwarningAsError=true AuditBadDebtMalformed.lean
+exit=0
+audited_declarations=7
+custom_axioms=[]
+
+REPOSITORY ARTIFACT CHECKER
+command=lean -DwarningAsError=true --run source/BadDebtGateCheck.lean /private/tmp/lending-supply-v210.EKixyb/controller.wasm
+exit=0
+PASS clean_bad_debt exact body
+PASS force_socialize_bad_debt exact body
+PASS shared socialize_bad_debt exact body
+
+AGGREGATE CHECK AND MUTATIONS
+command=LENDING_BAD_DEBT_REVIEW_WASM=/private/tmp/lending-supply-v210.EKixyb/controller.wasm lean -DwarningAsError=true ReviewBadDebtGateMutations.lean
+review_script_sha256=b79c14b2002df5594603d11a7b4e1b169821ebd702421ebe0d437296f610f5b6
+exit=0
+PASS all exact bodies, export indices, and function types match
+PASS changed f362 wrong-caller branch depth rejected
+PASS changed f362 decoder branch depth rejected
+PASS removed f374 decoder trap rejected
+PASS spurious f267 post-block unreachable rejected
+
+EXACT BINDING OF REVIEWED LOCAL FRAGMENTS
+command=lean -DwarningAsError=true BadDebtPublicMalformedDiagnostic.lean
+review_script_sha256=c37050c9652e11e68063a5cfc34219e3d6ed68fd7186ea53cb9d6528f9633cf7
+binding=f362 outer block at offset 5 followed by unreachable, inner body, then inner suffix at offset 11
+binding=f374 suffix at offset 10
+exit=0
+PASS clean caller-tag branch directly matches the pinned Wasm
+PASS clean account decode failure directly matches the pinned Wasm
+PASS force account decode failure directly matches the pinned Wasm
+
+WRONG-ARTIFACT CONTROL
+input=/private/tmp/lending-supply-v210.EKixyb/pool.wasm
+exit=1
+reason=Controller Wasm differs from the v2.1.0 SHA-256 pin
+
+ENFORCING NATIVE REPLAY
+cwd=/private/tmp/lending-proof-pr293
+command=verification/soroban/controller-endpoints/run-bad-debt-malformed-native.sh /private/tmp/lending-supply-v210.EKixyb
+test_name=malformed_bad_debt_public_calls_trap_first_and_roll_back
+case_count=3
+expected_error=WasmVm.InvalidAction
+exit=0
+controller.wasm: OK
+pool.wasm: OK
+position_nft.wasm: OK
+price_aggregator.wasm: OK
+
+running 1 test
+test malformed_bad_debt_public_calls_trap_first_and_roll_back ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+
+CREDIT BOUNDARY
+replay_credit=true
+arithmetic_formula_credit=false
+whole_endpoint_credit=false
+production_correspondence=false
+registration_pending=explicit malformed argument branch IDs in each public export inventory
+
+EXACT REVIEWED THEOREM TYPES
+LendingVerification.BadDebtPublicMalformed.clean_wrong_caller_tag_traps_before_account_decode : ∀
+  (wasm : SorobanLean.Wasm.Module) (dispatch : SorobanLean.Wasm.VM.Host SorobanLean.Host.GuestLedger.State)
+  (limits : SorobanLean.Wasm.VM.LimitsConfig) (state : SorobanLean.Wasm.VM.State SorobanLean.Host.GuestLedger.State)
+  (caller account : LendingVerification.BadDebtPublicMalformed.Word✝) (scratch : BitVec 32),
+  caller &&& 255 ≠ 77 →
+    ∃ count final,
+      SorobanLean.Wasm.VM.Terminates (SorobanLean.Wasm.VM.step wasm dispatch limits)
+          (LendingVerification.BadDebtPublicMalformed.cleanOuterFrame✝ state caller account scratch) count
+          (Except.error SorobanLean.Wasm.Trap.unreachable) final ∧
+        final.host = state.host ∧ final.inst = state.inst
+LendingVerification.BadDebtPublicMalformed.clean_decoder_error_flag_traps_before_authorization : ∀
+  (wasm : SorobanLean.Wasm.Module) (dispatch : SorobanLean.Wasm.VM.Host SorobanLean.Host.GuestLedger.State)
+  (limits : SorobanLean.Wasm.VM.LimitsConfig) (state : SorobanLean.Wasm.VM.State SorobanLean.Host.GuestLedger.State)
+  (caller account : LendingVerification.BadDebtPublicMalformed.Word✝) (scratch : BitVec 32)
+  (memory : SorobanLean.Wasm.MemoryState),
+  state.inst.memory = some memory →
+    SorobanLean.Wasm.Memory.loadU 64 8 memory.bytes scratch 8 = Except.ok 1 →
+      ∃ count final,
+        SorobanLean.Wasm.VM.Terminates (SorobanLean.Wasm.VM.step wasm dispatch limits)
+            (LendingVerification.BadDebtPublicMalformed.cleanDecodedFrame✝ state caller account scratch) count
+            (Except.error SorobanLean.Wasm.Trap.unreachable) final ∧
+          final.host = state.host ∧ final.inst = state.inst
+LendingVerification.BadDebtPublicMalformed.force_decoder_error_flag_traps_before_owner_gate : ∀
+  (wasm : SorobanLean.Wasm.Module) (dispatch : SorobanLean.Wasm.VM.Host SorobanLean.Host.GuestLedger.State)
+  (limits : SorobanLean.Wasm.VM.LimitsConfig) (state : SorobanLean.Wasm.VM.State SorobanLean.Host.GuestLedger.State)
+  (account : LendingVerification.BadDebtPublicMalformed.Word✝) (scratch : BitVec 32)
+  (memory : SorobanLean.Wasm.MemoryState),
+  state.inst.memory = some memory →
+    SorobanLean.Wasm.Memory.loadU 64 8 memory.bytes scratch 8 = Except.ok 1 →
+      ∃ count final,
+        SorobanLean.Wasm.VM.Terminates (SorobanLean.Wasm.VM.step wasm dispatch limits)
+            (LendingVerification.BadDebtPublicMalformed.forceDecodedFrame✝ state account scratch) count
+            (Except.error SorobanLean.Wasm.Trap.unreachable) final ∧
+          final.host = state.host ∧ final.inst = state.inst
+@LendingVerification.BadDebtPublicMalformed.malformed_public_bad_debt_rolls_back : ∀ {α : Type}
+  (run :
+    SorobanLean.Host.GuestLedger.LedgerState →
+      SorobanLean.Host.GuestLedger.Request →
+        Except SorobanLean.Wasm.Trap (α × SorobanLean.Host.GuestLedger.LedgerState))
+  (ledger : SorobanLean.Host.GuestLedger.LedgerState) (request : SorobanLean.Host.GuestLedger.Request),
+  run ledger request = Except.error SorobanLean.Wasm.Trap.unreachable →
+    SorobanLean.Host.Transaction.step run ledger request = (Except.error SorobanLean.Wasm.Trap.unreachable, ledger)
+@LendingVerification.BadDebtGate.controller_bad_debt_entry_and_gate_order : ∀ {wasm : SorobanLean.Wasm.Module},
+  LendingVerification.BadDebtGate.controllerBadDebtGateChecked wasm = true →
+    LendingVerification.BadDebtGate.bodyAt✝ wasm LendingVerification.BadDebtGate.cleanEntry✝ =
+        some LendingVerification.BadDebtGate.cleanBody✝ ∧
+      LendingVerification.BadDebtGate.bodyAt✝ wasm LendingVerification.BadDebtGate.forceEntry✝ =
+          some LendingVerification.BadDebtGate.forceBody✝ ∧
+        LendingVerification.BadDebtGate.bodyAt✝ wasm LendingVerification.BadDebtGate.socialize✝ =
+          some LendingVerification.BadDebtGate.socializeBody✝
+LendingVerification.BadDebtGate.force_zero_high_admits_iff : ∀ (collateral debt : BitVec 64),
+  LendingVerification.BadDebtGate.Admits true collateral 0 debt 0 ↔
+    SorobanLean.Wasm.Integer.evalRel SorobanLean.Wasm.Integer.RelOp.gtU debt collateral ≠ 0
+LendingVerification.BadDebtGate.dust_zero_high_admits_iff : ∀ (collateral debt : BitVec 64),
+  LendingVerification.BadDebtGate.Admits false collateral 0 debt 0 ↔
+    SorobanLean.Wasm.Integer.evalRel SorobanLean.Wasm.Integer.RelOp.leU debt collateral = 0 ∧
+      SorobanLean.Wasm.Integer.evalRel SorobanLean.Wasm.Integer.RelOp.ltU collateral 5000000000000000001 ≠ 0

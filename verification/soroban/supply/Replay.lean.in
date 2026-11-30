@@ -1,0 +1,83 @@
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let request := supplyRequest sourceOwner 0 [(usdcId, 20), (usdcId, 30)] [(usdcId, 50)]
+  let (first, next) ← match
+      runObservedWrites linked (context sourceOwner) nativeInitial nativeCreated initial request with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"duplicate deposit failed: {repr trap}")
+  checkLedger "new account supply" nativeInitial nativeCreated next
+  checkEvents "new account supply" nativeCreatedEvents first
+  let .u64 id := first.value | throw (IO.userError "expected new account ID")
+  check "aggregated debit" (tokenBalance next sourceOwner = some 50)
+  let ownerKey := RuntimeVal.vector [.symbol "Owner".toUTF8, .u32 (id.setWidth 32)]
+  check "new NFT belongs to payer"
+    (Storage.valueAt next.store ⟨position_nftId, .persistent, ownerKey⟩ = some (.address sourceOwner))
+  let time := (context sourceOwner).time
+  let userDeadline := UInt32.ofNat (min (time.sequence.toNat + 120 * 17280) time.maxLiveUntil.toNat)
+  for (label, slot) in [
+    ("Controller account metadata", ⟨controllerId, .persistent,
+      .vector [.symbol "AccountMeta".toUTF8, .u64 id]⟩),
+    ("Controller supply positions", ⟨controllerId, .persistent,
+      .vector [.symbol "SupplyPositions".toUTF8, .u64 id]⟩),
+    ("NFT owner", ⟨position_nftId, .persistent, ownerKey⟩),
+    ("NFT balance", ⟨position_nftId, .persistent,
+      .vector [.symbol "Balance".toUTF8, .address sourceOwner]⟩)
+  ] do
+    check s!"{label}: expected new-account user TTL"
+      ((next.store slot).bind (·.liveUntilLedger) = some userDeadline)
+  let some (.int128 .signed cash) := poolField initial "cash" | throw (IO.userError "missing Pool cash")
+  check "Pool credited 50" (poolField next "cash" = some (supplyAmount (cash.toInt + 50)))
+  let (topUp, final) ← match runObservedWrites linked (context sourceDonor) nativeCreated nativeToppedUp next
+      (supplyRequest sourceDonor id [(usdcId, 7)] [(usdcId, 7)]) with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"third-party top-up failed: {repr trap}")
+  checkLedger "third-party top-up" nativeCreated nativeToppedUp final
+  checkEvents "third-party top-up" nativeToppedUpEvents topUp
+  check "top-up kept account" (topUp.value = .u64 id)
+  check "top-up cash" (poolField final "cash" = some (supplyAmount (cash.toInt + 57)))
+  check "top-up debit" (tokenBalance final sourceDonor = some 93)
+  let some (.int128 .signed shares) := claimShares next id
+    | throw (IO.userError "missing first supply position")
+  let some (.int128 .signed topUpShares) := claimShares final id
+    | throw (IO.userError "missing updated supply position")
+  check "top-up minted shares" (0 < shares.toInt ∧ shares.toInt < topUpShares.toInt)
+  check "initial shares match floor conversion" (expectedMintedShares next usdcId 50 = some shares.toInt)
+  check "top-up shares match floor conversion"
+    (expectedMintedShares final usdcId 7 = some (topUpShares.toInt - shares.toInt))
+  let netShares (ledger : GuestLedger.LedgerState) : Option Int := do
+    let .int128 .signed supplied ← poolField ledger "supplied" | none
+    let .int128 .signed revenue ← poolField ledger "revenue" | none
+    return supplied.toInt - revenue.toInt
+  let some before := netShares initial | throw (IO.userError "missing initial share totals")
+  check "Pool and account shares reconcile"
+    (netShares next = some (before + shares.toInt) ∧
+      netShares final = some (before + topUpShares.toInt))
+  let requestFromArgs (args : List RuntimeVal) : GuestLedger.Request :=
+    { functionName := "supply", args, grants := [.node ⟨controllerId, "supply", args⟩ []] }
+  let invalidSpoke (account : BitVec 64) :=
+    requestFromArgs [.address sourceDonor, .u64 account, .u64 0, .vector []]
+  for (label, request, expectedTrap) in [
+    ("invalid caller tag", requestFromArgs [.u32 0, .u64 id, .u32 1, .vector []], .hostError 1 6),
+    ("invalid spoke tag with inline ID", invalidSpoke id, .hostError 1 6),
+    ("invalid spoke tag with object ID", invalidSpoke (2^56 + 123), .hostError 1 6),
+    ("empty batch", supplyRequest sourceDonor id [] [], .hostError 0 16),
+    ("zero payment", supplyRequest sourceDonor id [(usdcId, 0)] [], .hostError 0 14),
+    ("negative duplicate", supplyRequest sourceDonor id [(usdcId, 3), (usdcId, -1)] [], .hostError 0 14),
+    ("missing NFT", supplyRequest sourceDonor (id + 100) [(usdcId, 1)] [], .hostError 0 24),
+    ("object-backed missing NFT", supplyRequest sourceDonor (2^56 + 123) [(usdcId, 1)] [], .hostError 0 24),
+    ("missing transfer grant", supplyRequest sourceDonor id [(usdcId, 1)] [], .hostError 9 6),
+    ("foreign leg", supplyRequest sourceDonor id [(alternateId, 1)] [], .hostError 0 44),
+    ("spoke supply cap", supplyRequest sourceDonor id [(usdcId, 2)] [(usdcId, 2)], .hostError 0 311),
+    ("asset unlisted in spoke", supplyRequest sourceDonor 0 [(usdcId, 1)] [(usdcId, 1)] (spoke := 2),
+      .hostError 0 307),
+    ("batch overflow", supplyRequest sourceDonor id [(usdcId, 2^127 - 1), (usdcId, 1)] [], .hostError 0 33),
+    ("late missing trustline", supplyRequest sourceDonor 0
+      [(usdcId, 1), (alternateId, 1)] [(usdcId, 1), (alternateId, 1)], .hostError 0 13)
+  ] do
+    let (outcome, reverted) := Transaction.step (runSupply linked sourceDonor) final request
+    match outcome with
+    | .ok _ => throw (IO.userError s!"{label}: unexpectedly succeeded")
+    | .error trap => check s!"{label}: unexpected trap {repr trap}" (trap = expectedTrap)
+    checkLedger label nativeToppedUp nativeToppedUp reverted
+    check s!"{label}: cash changed" (poolField reverted "cash" = poolField final "cash")
+    check s!"{label}: donor balance changed" (tokenBalance reverted sourceDonor = some 93)
+  IO.println "Lean supply replay passed: creation, top-up, and fourteen atomic rejections."

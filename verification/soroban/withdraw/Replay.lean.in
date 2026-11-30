@@ -1,0 +1,52 @@
+def withdrawRequest (payer : SacClassic.AccountId) (token : Auth.ContractId) :
+    GuestLedger.Request :=
+  let args : List RuntimeVal := [.address payer, .u64 1,
+    .vector [.vector [hubAsset token, supplyAmount (2^127 - 1)]], .void]
+  { functionName := "withdraw", args,
+    grants := [.node ⟨controllerId, "withdraw", args⟩ []] }
+
+/-- Full close deletes these slots even when they are already absent. The
+before/after snapshots therefore carry no row for them. -/
+def closeCleanupSlots : List (Storage.Slot Auth.ContractId RuntimeVal) :=
+  [⟨controllerId, .persistent, .vector [.symbol "BorrowPositions".toUTF8, .u64 1]⟩,
+    ⟨controllerId, .persistent, .vector [.symbol "Delegates".toUTF8, .u64 1]⟩,
+    ⟨position_nftId, .temporary, .vector [.symbol "Approval".toUTF8, .u32 1]⟩]
+
+def withdrawCloseContext (ctx : GuestLedger.Context) : GuestLedger.Context :=
+  let observed := observedWriteContext ctx nativeInitial nativeWithdraw
+  let footprint (key : Storage.Slot Auth.ContractId RuntimeVal) :=
+    if closeCleanupSlots.contains key then some Storage.Access.readWrite
+    else observed.storage.footprint key
+  { observed with storage := { observed.storage with footprint } }
+
+def replayWithdrawal (close : Bool) (linked : LinkedLedger.Registry fixtureProtocol) :
+    IO Unit := do
+  check "withdraw fixture protocol" (fixtureProtocol = 28)
+  let request := withdrawRequest sourceOwner usdcId
+  let ctx := context sourceOwner
+  if close then
+    let (result, ledger) ← match LinkedLedger.runExport linked (withdrawCloseContext ctx) 400000 32 initial request with
+      | .ok result => pure result
+      | .error trap => throw (IO.userError s!"released withdraw failed to close: {repr trap}")
+    checkLedger "withdraw full close" nativeInitial nativeWithdraw ledger
+    checkEvents "withdraw full close" nativeWithdrawEvents result
+    for slot in closeCleanupSlots do
+      check "withdraw close fixture leaves an absent cleanup slot absent"
+        (initial.store slot = none ∧ nativeWithdraw.toLedger.store slot = none ∧ ledger.store slot = none)
+    check "withdraw returned the actual payout"
+      (result.value = .vector [.vector [hubAsset usdcId, supplyAmount 50]])
+    IO.println "Lean withdraw replay passed the full close, its payout, and committed effects."
+  else
+    let (outcome, reverted) := Transaction.step
+      (runObservedWrites linked ctx nativeInitial nativeWithdraw) initial request
+    match outcome with
+    | .ok _ => throw (IO.userError "indebted full withdrawal unexpectedly succeeded")
+    | .error trap => check s!"withdraw expected NoLastPrice, got {repr trap}" (trap = .hostError 0 210)
+    check "native rejection committed no events" nativeWithdrawEvents.isEmpty
+    checkLedger "withdraw late rejection" nativeInitial nativeWithdraw reverted
+    IO.println "Lean withdraw replay passed the late price rejection and ledger rollback."
+
+def main : List String → IO UInt32
+  | "close" :: paths => withRegistry (replayWithdrawal true) paths
+  | "risk" :: paths => withRegistry (replayWithdrawal false) paths
+  | _ => throw (IO.userError "expected close or risk and the matching release Wasm artifacts")

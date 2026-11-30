@@ -1,0 +1,5765 @@
+{
+  "contract": "controller",
+  "source_commit": "72879c0935502441d0ce2f9bcce4468c85d8b3b5",
+  "artifact_sha256": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
+  "exports": {
+    "__constructor": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 82
+          }
+        ],
+        "description": "Sets `admin` as owner. Initializes the maximum position limits, the default borrow collateral floor, and the app version. Leaves the contract paused."
+      },
+      {
+        "id": "direct_constructor_call",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 82
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/frame.rs",
+            "line": 1136,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Context.InvalidAction. An ordinary invocation of the reserved constructor fails before the guest ABI or authorization is evaluated and leaves the ledger and committed events unchanged."
+      },
+      {
+        "id": "deployment_no_deployer_grant",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 82
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/lifecycle.rs",
+            "line": 215,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Auth.InvalidAction. Address-based deployment from an account without an authorization grant fails before instance staging or constructor execution. No ledger changes or events are committed."
+      },
+      {
+        "id": "deployment_nonmatching_grant",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 82
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/lifecycle.rs",
+            "line": 215,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Auth.InvalidAction. A fresh account deployment with nonempty authorization grants whose roots do not match the full creation frame fails before staging or guest entry. The outer invocation preserves the ledger and commits no events."
+      }
+    ],
+    "supply": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 93
+          }
+        ],
+        "description": "Supplies `assets` as collateral and returns the account id. `account_id = 0` creates an account in `spoke_id`. Third parties may only top up existing supply positions. Owners and delegates may add assets."
+      },
+      {
+        "id": "controller_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 92
+          },
+          {
+            "path": "stellar-contract-utils-0.8.0/src/pausable/storage.rs",
+            "line": 110,
+            "crate": "stellar-contract-utils"
+          }
+        ],
+        "description": "After successful public preparation, resolution, linking, instantiation and ABI checks, supply with an admitted address, inline or valid object-backed U64 account ID, U32 spoke and vector arguments raises contract error 1000 when the instance Paused slot contains canonical true and the trace fits the modeled VM budget. The pause check precedes caller authorization and payment validation. The invocation consumes no authorization and preserves prior events and classic state. The enclosing transaction rolls back the complete ledger."
+      },
+      {
+        "id": "source_account_caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "After admission and the inactive pause guard, an unsigned source-account authorization rejection halts the Supply caller check with Auth InvalidAction before flash or payment validation. It consumes no grant and commits no ledger or event change. Insufficient model fuel rolls back with outOfFuel."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "Cover caller authorization failures in the remaining signed and contract-account modes, including the relevant invocation tree checks and first error."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "source_account_empty_payments",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 92
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 38
+          }
+        ],
+        "description": "An admitted unsigned source-account Supply with a matching caller grant, canonical inactive pause state, readable absent flash guard, and a decoded empty payments vector reaches InvalidPayments (16) before position or Pool logic. With sufficient modeled resources the transaction restores the full ledger and commits no invocation or events."
+      },
+      {
+        "id": "empty_payments",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 38
+          }
+        ],
+        "description": "After earlier guards, an empty payments vector raises InvalidPayments."
+      },
+      {
+        "id": "nonpositive_payment",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "At the first nonpositive input payment, reject with AmountMustBePositive."
+      },
+      {
+        "id": "duplicate_sum_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/payments.rs",
+            "line": 89
+          }
+        ],
+        "description": "After strictly positive payments are processed in input order, a duplicate market sum beyond i128 raises MathOverflow."
+      },
+      {
+        "id": "third_party_new_leg",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/supply.rs",
+            "line": 92
+          }
+        ],
+        "description": "Third-party top-up of an existing account may only add to existing supply positions. The first new leg raises NotAuthorized."
+      },
+      {
+        "id": "create_account",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 95
+          }
+        ],
+        "description": "A zero requested ID creates a Normal-mode account and mints its owner NFT to the caller."
+      },
+      {
+        "id": "permissionless_existing_topup",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/supply.rs",
+            "line": 85
+          }
+        ],
+        "description": "An authenticated third party tops up existing legs without gaining ownership or delegation."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "An absent account at the mandatory load raises AccountNotFound."
+      },
+      {
+        "id": "new_slots_exceed_position_limit",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 110
+          }
+        ],
+        "description": "Admission of a new distinct position slot would exceed the relevant supply or debt position limit."
+      },
+      {
+        "id": "whole_unit_collateral_isolation",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 145
+          }
+        ],
+        "description": "Reject a new supply slot when a low-decimal collateral leg would coexist with another supply position."
+      },
+      {
+        "id": "spoke_deprecated",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/context.rs",
+            "line": 246
+          }
+        ],
+        "description": "Reject a deprecated spoke with SpokeDeprecated."
+      },
+      {
+        "id": "spoke_asset_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/context.rs",
+            "line": 222
+          }
+        ],
+        "description": "A required entry listing must exist in the account's spoke."
+      },
+      {
+        "id": "asset_cannot_collateralize",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 226
+          }
+        ],
+        "description": "Reject an otherwise admitted deposit listing that does not allow collateral with NotCollateral."
+      },
+      {
+        "id": "supply_cap",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/spoke_usage.rs",
+            "line": 156
+          }
+        ],
+        "description": "After the Pool's result, reject when the new scaled supply usage exceeds the converted spoke cap with SpokeSupplyCapReached."
+      },
+      {
+        "id": "inactive_entry_hub",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/spoke.rs",
+            "line": 91
+          }
+        ],
+        "description": "A new supply or debt entry to a market in an inactive or unknown hub raises HubNotActive."
+      },
+      {
+        "id": "entry_asset_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 267
+          }
+        ],
+        "description": "A listed entry market with its paused flag set raises SpokeAssetPaused before the freeze check."
+      },
+      {
+        "id": "entry_asset_frozen",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 268
+          }
+        ],
+        "description": "A listed entry market with its frozen flag set raises SpokeAssetFrozen after the pause check."
+      },
+      {
+        "id": "existing_account_wrong_spoke",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 153
+          }
+        ],
+        "description": "Reject an existing account whose stored spoke disagrees with the supplied spoke."
+      }
+    ],
+    "borrow": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 106
+          }
+        ],
+        "description": "Borrows against the collateral of `account_id` and pays `to` or the caller. Requires owner or delegate authorization and post-borrow solvency."
+      },
+      {
+        "id": "controller_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 105
+          }
+        ],
+        "description": "After successful ABI decoding, reject at the Stellar Pausable entry guard with contract error 1000 when the Controller is paused."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "empty_payments",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 38
+          }
+        ],
+        "description": "After earlier guards, an empty payments vector raises InvalidPayments."
+      },
+      {
+        "id": "nonpositive_payment",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "At the first nonpositive input payment, reject with AmountMustBePositive."
+      },
+      {
+        "id": "duplicate_sum_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/payments.rs",
+            "line": 89
+          }
+        ],
+        "description": "After strictly positive payments are processed in input order, a duplicate market sum beyond i128 raises MathOverflow."
+      },
+      {
+        "id": "account_entitlement",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 139
+          }
+        ],
+        "description": "Reject with NotAuthorized if the caller is neither the current NFT owner nor an active authorized delegate."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "An absent account at the mandatory load raises AccountNotFound."
+      },
+      {
+        "id": "protocol_recipient",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 38
+          }
+        ],
+        "description": "After caller and account checks, reject a recipient equal to the Pool or Controller with InvalidFlashloanReceiver."
+      },
+      {
+        "id": "ltv_debt_coverage",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 43
+          }
+        ],
+        "description": "For an indebted account, LTV-weighted collateral below debt raises InsufficientCollateral."
+      },
+      {
+        "id": "health_factor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 51
+          }
+        ],
+        "description": "After the LTV debt coverage check, a health factor below one WAD raises InsufficientCollateral."
+      },
+      {
+        "id": "borrow_collateral_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 57
+          }
+        ],
+        "description": "After debt coverage and minimum health factor pass, reject LTV-weighted collateral below the enabled WAD floor with MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "whole_unit_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 166
+          }
+        ],
+        "description": "A low-decimal collateral leg holding fewer than the minimum whole units raises MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "new_slots_exceed_position_limit",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 110
+          }
+        ],
+        "description": "Admission of a new distinct position slot would exceed the relevant supply or debt position limit."
+      },
+      {
+        "id": "spoke_deprecated",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/context.rs",
+            "line": 246
+          }
+        ],
+        "description": "Reject a deprecated spoke with SpokeDeprecated."
+      },
+      {
+        "id": "spoke_asset_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/context.rs",
+            "line": 222
+          }
+        ],
+        "description": "A required entry listing must exist in the account's spoke."
+      },
+      {
+        "id": "asset_cannot_borrow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 211
+          }
+        ],
+        "description": "Reject an otherwise admitted debt listing that disallows borrowing with AssetNotBorrowable."
+      },
+      {
+        "id": "borrow_cap",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/spoke_usage.rs",
+            "line": 156
+          }
+        ],
+        "description": "After the Pool's result, reject when the new scaled borrow usage exceeds the converted spoke cap with SpokeBorrowCapReached."
+      },
+      {
+        "id": "inactive_entry_hub",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/spoke.rs",
+            "line": 91
+          }
+        ],
+        "description": "A new supply or debt entry to a market in an inactive or unknown hub raises HubNotActive."
+      },
+      {
+        "id": "entry_asset_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 267
+          }
+        ],
+        "description": "A listed entry market with its paused flag set raises SpokeAssetPaused before the freeze check."
+      },
+      {
+        "id": "entry_asset_frozen",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 268
+          }
+        ],
+        "description": "A listed entry market with its frozen flag set raises SpokeAssetFrozen after the pause check."
+      }
+    ],
+    "withdraw": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 120
+          }
+        ],
+        "description": "Withdraws collateral to `to` or the caller and returns actual amounts in asset units. Amounts must be positive; an amount at or above the position, such as `i128::MAX`, withdraws all of it. Requires owner or delegate authorization and post-withdrawal solvency."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "empty_payments",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 38
+          }
+        ],
+        "description": "After earlier guards, an empty payments vector raises InvalidPayments."
+      },
+      {
+        "id": "nonpositive_payment",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "At the first nonpositive input payment, reject with AmountMustBePositive."
+      },
+      {
+        "id": "duplicate_sum_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/payments.rs",
+            "line": 89
+          }
+        ],
+        "description": "After strictly positive payments are processed in input order, a duplicate market sum beyond i128 raises MathOverflow."
+      },
+      {
+        "id": "account_entitlement",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 139
+          }
+        ],
+        "description": "Reject with NotAuthorized if the caller is neither the current NFT owner nor an active authorized delegate."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "An absent account at the mandatory load raises AccountNotFound."
+      },
+      {
+        "id": "protocol_recipient",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 38
+          }
+        ],
+        "description": "After caller and account checks, reject a recipient equal to the Pool or Controller with InvalidFlashloanReceiver."
+      },
+      {
+        "id": "ltv_debt_coverage",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 43
+          }
+        ],
+        "description": "For an indebted account, LTV-weighted collateral below debt raises InsufficientCollateral."
+      },
+      {
+        "id": "health_factor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 51
+          }
+        ],
+        "description": "After the LTV debt coverage check, a health factor below one WAD raises InsufficientCollateral."
+      },
+      {
+        "id": "borrow_collateral_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 57
+          }
+        ],
+        "description": "After debt coverage and minimum health factor pass, reject LTV-weighted collateral below the enabled WAD floor with MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "whole_unit_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 166
+          }
+        ],
+        "description": "A low-decimal collateral leg holding fewer than the minimum whole units raises MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "partial_payout",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/supply.rs",
+            "line": 167
+          }
+        ],
+        "description": "A solvent authorized withdrawal below the full position returns the Pool's actual partial payout in asset units."
+      },
+      {
+        "id": "full_payout",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/supply.rs",
+            "line": 167
+          }
+        ],
+        "description": "An authorized request at or above the position amount takes the complete-position withdrawal path, subject to final solvency."
+      },
+      {
+        "id": "collateral_position_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 300
+          }
+        ],
+        "description": "Reject when the requested market has no supply position."
+      },
+      {
+        "id": "exit_asset_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 271
+          }
+        ],
+        "description": "A listed exit or repayment market with its paused flag set raises SpokeAssetPaused."
+      }
+    ],
+    "repay": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 132
+          }
+        ],
+        "description": "Repays the debt of `account_id` with measured payments from the caller. Anyone may repay. The function refunds excess payments to the caller."
+      },
+      {
+        "id": "source_account_caller_mismatch",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "An admitted repay with a caller distinct from the unsigned transaction source fails with Auth InvalidAction before payment checks, including for inline and object-backed account IDs. The outer transaction rolls back the ledger and commits no events."
+      },
+      {
+        "id": "source_account_missing_grant",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "An admitted repay from the named unsigned transaction source fails with Auth InvalidAction when no source grant matches the current invocation. Authorization precedes payment checks, and the outer transaction commits no ledger or event changes."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "empty_payments",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 38
+          }
+        ],
+        "description": "After earlier guards, an empty payments vector raises InvalidPayments."
+      },
+      {
+        "id": "nonpositive_payment",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "At the first nonpositive input payment, reject with AmountMustBePositive."
+      },
+      {
+        "id": "duplicate_sum_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/payments.rs",
+            "line": 89
+          }
+        ],
+        "description": "After strictly positive payments are processed in input order, a duplicate market sum beyond i128 raises MathOverflow."
+      },
+      {
+        "id": "debt_position_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 312
+          }
+        ],
+        "description": "Reject when the requested market has no debt position."
+      },
+      {
+        "id": "exit_asset_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 271
+          }
+        ],
+        "description": "A listed exit or repayment market with its paused flag set raises SpokeAssetPaused."
+      },
+      {
+        "id": "metadata_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 54
+          }
+        ],
+        "description": "After aggregation, missing account metadata raises AccountNotInMarket before the NFT read."
+      },
+      {
+        "id": "owner_cannot_resolve",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 43
+          }
+        ],
+        "description": "Once the required meta row is loaded, an unresolved NFT owner raises AccountNotFound."
+      }
+    ],
+    "liquidate": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 144
+          }
+        ],
+        "description": "Repays debt and seizes collateral at a bonus that depends on the health factor. Any caller may liquidate, and self-liquidation is allowed. Requires liquidator authorization. The function socializes residual bad debt only at or below the collateral dust cap. `Transfer` pays pool cash and returns `0`. `Credit(id)` moves net supply shares to a different, authorized Normal-mode account on the same spoke. `Credit(0)` creates that account. Credit mode needs no free collateral liquidity and returns the receiving account id."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "liquidator_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/mod.rs",
+            "line": 43
+          }
+        ],
+        "description": "The Host rejects when the liquidator lacks authorization for the invocation."
+      },
+      {
+        "id": "empty_payments",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 38
+          }
+        ],
+        "description": "After earlier guards, an empty payments vector raises InvalidPayments."
+      },
+      {
+        "id": "nonpositive_payment",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "At the first nonpositive input payment, reject with AmountMustBePositive."
+      },
+      {
+        "id": "duplicate_sum_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/payments.rs",
+            "line": 89
+          }
+        ],
+        "description": "After strictly positive payments are processed in input order, a duplicate market sum beyond i128 raises MathOverflow."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "An absent account at the mandatory load raises AccountNotFound."
+      },
+      {
+        "id": "transfer",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 149
+          }
+        ],
+        "description": "Transfer mode pays net underlying collateral through Pool withdrawals and returns zero."
+      },
+      {
+        "id": "credit_create",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 149
+          }
+        ],
+        "description": "Credit(0) creates a new Normal-mode receiver in the liquidated account's spoke and credits net supply shares."
+      },
+      {
+        "id": "credit_existing",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 149
+          }
+        ],
+        "description": "Credit(id) adds net shares to a different Normal-mode receiver in the same spoke after owner/delegate authorization."
+      },
+      {
+        "id": "credit_self",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/mod.rs",
+            "line": 196
+          }
+        ],
+        "description": "Reject a nonzero Credit target equal to the liquidated account with SelfLiquidationNotAllowed."
+      },
+      {
+        "id": "credit_wrong_spoke",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/mod.rs",
+            "line": 203
+          }
+        ],
+        "description": "After the different-account guard and mandatory receiver load, reject a Credit target in another spoke with SpokeMismatch."
+      },
+      {
+        "id": "credit_wrong_mode",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/mod.rs",
+            "line": 208
+          }
+        ],
+        "description": "After the same-spoke guard, reject a Credit receiver outside Normal mode with AccountModeMismatch."
+      },
+      {
+        "id": "healthy_liquidation_target",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/plan.rs",
+            "line": 42
+          }
+        ],
+        "description": "After loading risk totals, reject an account at or above the liquidation health factor threshold with HealthFactorTooHigh."
+      },
+      {
+        "id": "exit_asset_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 271
+          }
+        ],
+        "description": "A listed exit or repayment market with its paused flag set raises SpokeAssetPaused."
+      },
+      {
+        "id": "seizure_halted",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 274
+          }
+        ],
+        "description": "A listed collateral leg can block seizure through the no-seize flag, raising SpokeAssetSeizureHalted."
+      },
+      {
+        "id": "liquidation_target_without_debt",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/plan.rs",
+            "line": 20
+          }
+        ],
+        "description": "Reject a target without debt positions with HealthFactorTooHigh before loading prices or checking repayment flags."
+      },
+      {
+        "id": "credit_receiver_entitlement",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 139
+          }
+        ],
+        "description": "After validating an existing Credit receiver's account, spoke, and mode, reject an unauthorized liquidator for that receiver."
+      }
+    ],
+    "clean_bad_debt": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 163
+          }
+        ],
+        "description": "Socializes insolvent debt into the supply index and removes the account when remaining collateral is at or below the dust cap. Any caller may call it. It requires caller authorization."
+      },
+      {
+        "id": "malformed_caller_tag",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 163
+          }
+        ],
+        "description": "A caller value whose public ABI tag is not Address rejects with WasmVm.InvalidAction before account decoding or authorization. The outer invocation preserves ledger entries and expirations and commits no events."
+      },
+      {
+        "id": "malformed_account_id",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 163
+          }
+        ],
+        "description": "An account-id value rejected by the checked decoder raises WasmVm.InvalidAction before caller authorization. The outer invocation preserves ledger entries and expirations and commits no events."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/mod.rs",
+            "line": 215
+          }
+        ],
+        "description": "The Host rejects when the cleanup caller lacks authorization for the invocation."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "An absent account at the mandatory load raises AccountNotFound."
+      },
+      {
+        "id": "no_bad_debt",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/mod.rs",
+            "line": 237
+          }
+        ],
+        "description": "A target without debt positions raises DebtPositionNotFound."
+      },
+      {
+        "id": "dust_capped_cleanup_gate",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/mod.rs",
+            "line": 253
+          }
+        ],
+        "description": "Reject with CannotCleanBadDebt when the account does not meet the insolvency and collateral dust cap predicates."
+      }
+    ],
+    "flash_loan": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 171
+          }
+        ],
+        "description": "Flash-loans `amount` of `asset` to a deployed Wasm `receiver` and invokes its callback with `data`. The pool recovers principal plus fee before the call returns. Any caller may call it. It requires caller authorization."
+      },
+      {
+        "id": "controller_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 170
+          }
+        ],
+        "description": "After successful ABI decoding, reject at the Stellar Pausable entry guard with contract error 1000 when the Controller is paused."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "nonpositive_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "A nonpositive requested principal or strategy amount raises AmountMustBePositive at input validation."
+      },
+      {
+        "id": "invalid_wasm_receiver",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 79
+          }
+        ],
+        "description": "Reject a receiver that is not a deployed Wasm contract."
+      },
+      {
+        "id": "inactive_hub",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/spoke.rs",
+            "line": 91
+          }
+        ],
+        "description": "Reject the principal market if its hub has no active configuration."
+      }
+    ],
+    "flash_position": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 189
+          }
+        ],
+        "description": "Mints `amount` of `debt` without a flash fee, forwards measured receipts, and invokes the `execute_flash_position` callback of the Wasm receiver. `collaterals` sets the minimum controller-balance increases to deposit. The function returns the balance increases of the listed `refund_assets` to the caller. Returns the id of the solvent account. `account_id = 0` creates the account. An existing account requires owner or delegate authorization and a matching mode."
+      },
+      {
+        "id": "controller_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 188
+          }
+        ],
+        "description": "After successful ABI decoding, reject at the Stellar Pausable entry guard with contract error 1000 when the Controller is paused."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "An absent account at the mandatory load raises AccountNotFound."
+      },
+      {
+        "id": "ltv_debt_coverage",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 43
+          }
+        ],
+        "description": "For an indebted account, LTV-weighted collateral below debt raises InsufficientCollateral."
+      },
+      {
+        "id": "health_factor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 51
+          }
+        ],
+        "description": "After the LTV debt coverage check, a health factor below one WAD raises InsufficientCollateral."
+      },
+      {
+        "id": "borrow_collateral_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 57
+          }
+        ],
+        "description": "After debt coverage and minimum health factor pass, reject LTV-weighted collateral below the enabled WAD floor with MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "whole_unit_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 166
+          }
+        ],
+        "description": "A low-decimal collateral leg holding fewer than the minimum whole units raises MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "nonpositive_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "A nonpositive requested principal or strategy amount raises AmountMustBePositive at input validation."
+      },
+      {
+        "id": "invalid_wasm_receiver",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 79
+          }
+        ],
+        "description": "Reject a receiver that is not a deployed Wasm contract."
+      },
+      {
+        "id": "inactive_hub",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/spoke.rs",
+            "line": 91
+          }
+        ],
+        "description": "Reject the principal market if its hub has no active configuration."
+      },
+      {
+        "id": "invalid_position_mode",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 67
+          }
+        ],
+        "description": "After amount and hub validation, reject a requested mode other than Multiply, Long, or Short."
+      },
+      {
+        "id": "controller_receiver",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 74
+          }
+        ],
+        "description": "Reject the Controller as receiver with InvalidFlashloanReceiver."
+      },
+      {
+        "id": "pool_receiver",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 82
+          }
+        ],
+        "description": "Reject the Pool as receiver with InvalidFlashloanReceiver."
+      },
+      {
+        "id": "flashloan_disabled",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 90
+          }
+        ],
+        "description": "Reject a debt market with flash loans disabled."
+      },
+      {
+        "id": "empty_collaterals",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 180
+          }
+        ],
+        "description": "Reject an empty collateral minimum vector with InvalidPayments."
+      },
+      {
+        "id": "collateral_vector_limit",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 185
+          }
+        ],
+        "description": "Reject a collateral minimum list longer than the configured supply-position limit with InvalidPayments."
+      },
+      {
+        "id": "negative_collateral_minimum",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 193
+          }
+        ],
+        "description": "Reject a negative per-token collateral minimum with AmountMustBePositive."
+      },
+      {
+        "id": "duplicate_collateral_token",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 196
+          }
+        ],
+        "description": "Reject a repeated collateral token, even across separate hub keys, with InvalidPayments."
+      },
+      {
+        "id": "no_positive_collateral_minimum",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 206
+          }
+        ],
+        "description": "If no collateral minimum is positive, reject with CollateralRequired."
+      },
+      {
+        "id": "refund_vector_limit",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 228
+          }
+        ],
+        "description": "Reject a refund list longer than the supply-position limit with InvalidPayments."
+      },
+      {
+        "id": "duplicate_refund_token",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 236
+          }
+        ],
+        "description": "Reject a duplicate refund token with InvalidPayments."
+      },
+      {
+        "id": "refund_collateral_overlap",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 251
+          }
+        ],
+        "description": "Reject a token that appears in both refund and collateral lists with InvalidPayments."
+      },
+      {
+        "id": "reported_debt_mismatch",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 282
+          }
+        ],
+        "description": "Reject a Pool-reported debt receipt different from the observed Controller balance increase with InternalError."
+      },
+      {
+        "id": "empty_mint_receipt",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 283
+          }
+        ],
+        "description": "Reject a nonpositive Controller receipt after an otherwise consistent Pool mint with AmountMustBePositive."
+      },
+      {
+        "id": "empty_receiver_receipt",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 293
+          }
+        ],
+        "description": "Reject a nonpositive balance increase at the receiver after forwarding with AmountMustBePositive."
+      },
+      {
+        "id": "callback_collateral_shortfall",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 339
+          }
+        ],
+        "description": "Reject with CollateralMinimumNotMet when a measured token increase is below its declared minimum."
+      },
+      {
+        "id": "no_callback_collateral",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 348
+          }
+        ],
+        "description": "Reject with CollateralMinimumNotMet when no measured token increase yields a deposit."
+      },
+      {
+        "id": "empty_or_debt_free",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 359
+          }
+        ],
+        "description": "Reject a resulting empty or debt-free account with FlashPositionClosed."
+      },
+      {
+        "id": "flash_debt_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 362
+          }
+        ],
+        "description": "Reject when the resulting account lacks a debt slot for the flash-position debt market with FlashPositionClosed."
+      },
+      {
+        "id": "flash_debt_or_collateral_empty",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/flash_position.rs",
+            "line": 367
+          }
+        ],
+        "description": "Reject a nonpositive resulting debt slot or an empty supply side with FlashPositionClosed."
+      },
+      {
+        "id": "existing_account_wrong_mode",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 108
+          }
+        ],
+        "description": "Reject an existing account whose stored mode disagrees with the mode required by the strategy."
+      },
+      {
+        "id": "existing_account_wrong_spoke",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 153
+          }
+        ],
+        "description": "Reject an existing account whose stored spoke disagrees with the supplied spoke."
+      },
+      {
+        "id": "existing_account_entitlement",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 139
+          }
+        ],
+        "description": "Reject a request to reuse an account unless the caller is its NFT owner or an active delegate approved by the owner."
+      }
+    ],
+    "multiply": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 225
+          }
+        ],
+        "description": "Borrows `debt_to_flash_loan`, swaps into `collateral`, and deposits the proceeds. An `initial_payment` in collateral joins the deposit. An `initial_payment` in debt joins `swap`. An `initial_payment` in a third asset requires `convert_swap`, or the call reverts with `ConvertStepsRequired`. Returns the account id. `account_id = 0` creates the account. An existing account requires owner or delegate authorization and a matching mode."
+      },
+      {
+        "id": "controller_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 224
+          }
+        ],
+        "description": "After successful ABI decoding, reject at the Stellar Pausable entry guard with contract error 1000 when the Controller is paused."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "An absent account at the mandatory load raises AccountNotFound."
+      },
+      {
+        "id": "ltv_debt_coverage",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 43
+          }
+        ],
+        "description": "For an indebted account, LTV-weighted collateral below debt raises InsufficientCollateral."
+      },
+      {
+        "id": "health_factor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 51
+          }
+        ],
+        "description": "After the LTV debt coverage check, a health factor below one WAD raises InsufficientCollateral."
+      },
+      {
+        "id": "borrow_collateral_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 57
+          }
+        ],
+        "description": "After debt coverage and minimum health factor pass, reject LTV-weighted collateral below the enabled WAD floor with MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "whole_unit_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 166
+          }
+        ],
+        "description": "A low-decimal collateral leg holding fewer than the minimum whole units raises MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "third_asset_missing_conversion",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/multiply.rs",
+            "line": 184
+          }
+        ],
+        "description": "When initial funds use a third token, missing conversion steps raise ConvertStepsRequired."
+      },
+      {
+        "id": "nonpositive_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "A nonpositive requested principal or strategy amount raises AmountMustBePositive at input validation."
+      },
+      {
+        "id": "invalid_position_mode",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/multiply.rs",
+            "line": 148
+          }
+        ],
+        "description": "Reject a requested mode other than Multiply, Long, or Short."
+      },
+      {
+        "id": "same_market_multiply",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/multiply.rs",
+            "line": 138
+          }
+        ],
+        "description": "Multiply mode rejects identical collateral and debt market keys with AssetsAreTheSame."
+      },
+      {
+        "id": "same_token_leverage",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/multiply.rs",
+            "line": 144
+          }
+        ],
+        "description": "Long and Short reject the same underlying collateral and debt token even across hubs with AssetsAreTheSame."
+      },
+      {
+        "id": "empty_external_route",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 22
+          }
+        ],
+        "description": "A router-backed strategy with an empty route raises InvalidPayments before invoking the router."
+      },
+      {
+        "id": "router_input_increase",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 42
+          }
+        ],
+        "description": "Reject a router call that increases the Controller input balance with RouterOverspend."
+      },
+      {
+        "id": "router_input_overspend",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 46
+          }
+        ],
+        "description": "Reject a measured input spend above the authorized strategy amount with RouterOverspend."
+      },
+      {
+        "id": "router_output_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 82
+          }
+        ],
+        "description": "Reject zero or negative measured router output with NoSwapOutput."
+      },
+      {
+        "id": "unspent_router_input",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 50
+          }
+        ],
+        "description": "Refund the measured unused portion of this swap's input to its beneficiary."
+      },
+      {
+        "id": "same_token_cross_hub",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 66
+          }
+        ],
+        "description": "For distinct market keys sharing the same underlying token, an empty route passes the measured input through."
+      },
+      {
+        "id": "same_token_nonempty_route",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 67
+          }
+        ],
+        "description": "When market keys share the same token, reject a nonempty passthrough route with InvalidPayments."
+      },
+      {
+        "id": "existing_account_wrong_mode",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 108
+          }
+        ],
+        "description": "Reject an existing account whose stored mode disagrees with the mode required by the strategy."
+      },
+      {
+        "id": "existing_account_wrong_spoke",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 153
+          }
+        ],
+        "description": "Reject an existing account whose stored spoke disagrees with the supplied spoke."
+      },
+      {
+        "id": "existing_account_entitlement",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 139
+          }
+        ],
+        "description": "Reject a request to reuse an account unless the caller is its NFT owner or an active delegate approved by the owner."
+      }
+    ],
+    "swap_debt": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 258
+          }
+        ],
+        "description": "Borrows `amount` of `new_debt`, converts it to `existing_debt` via `swap`, and repays with the proceeds. Requires owner or delegate authorization."
+      },
+      {
+        "id": "controller_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 257
+          }
+        ],
+        "description": "After successful ABI decoding, reject at the Stellar Pausable entry guard with contract error 1000 when the Controller is paused."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "account_entitlement",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 139
+          }
+        ],
+        "description": "Reject with NotAuthorized if the caller is neither the current NFT owner nor an active authorized delegate."
+      },
+      {
+        "id": "ltv_debt_coverage",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 43
+          }
+        ],
+        "description": "For an indebted account, LTV-weighted collateral below debt raises InsufficientCollateral."
+      },
+      {
+        "id": "health_factor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 51
+          }
+        ],
+        "description": "After the LTV debt coverage check, a health factor below one WAD raises InsufficientCollateral."
+      },
+      {
+        "id": "borrow_collateral_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 57
+          }
+        ],
+        "description": "After debt coverage and minimum health factor pass, reject LTV-weighted collateral below the enabled WAD floor with MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "whole_unit_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 166
+          }
+        ],
+        "description": "A low-decimal collateral leg holding fewer than the minimum whole units raises MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "debt_position_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 312
+          }
+        ],
+        "description": "Reject when the requested market has no debt position."
+      },
+      {
+        "id": "inactive_hub",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/spoke.rs",
+            "line": 91
+          }
+        ],
+        "description": "Reject the selected hub if its active configuration is missing or false."
+      },
+      {
+        "id": "same_debt_market",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap_debt.rs",
+            "line": 42
+          }
+        ],
+        "description": "Reject refinancing into the identical hub asset with AssetsAreTheSame after caller authorization."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "A missing account at the required lookup raises AccountNotFound."
+      },
+      {
+        "id": "nonpositive_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "A nonpositive requested principal or strategy amount raises AmountMustBePositive at input validation."
+      },
+      {
+        "id": "empty_external_route",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 22
+          }
+        ],
+        "description": "A router-backed strategy with an empty route raises InvalidPayments before invoking the router."
+      },
+      {
+        "id": "router_input_increase",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 42
+          }
+        ],
+        "description": "Reject a router call that increases the Controller input balance with RouterOverspend."
+      },
+      {
+        "id": "router_input_overspend",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 46
+          }
+        ],
+        "description": "Reject a measured input spend above the authorized strategy amount with RouterOverspend."
+      },
+      {
+        "id": "router_output_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 82
+          }
+        ],
+        "description": "Reject zero or negative measured router output with NoSwapOutput."
+      },
+      {
+        "id": "unspent_router_input",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 50
+          }
+        ],
+        "description": "Refund the measured unused portion of this swap's input to its beneficiary."
+      },
+      {
+        "id": "same_token_cross_hub",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 66
+          }
+        ],
+        "description": "For distinct market keys sharing the same underlying token, an empty route passes the measured input through."
+      },
+      {
+        "id": "same_token_nonempty_route",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 67
+          }
+        ],
+        "description": "When market keys share the same token, reject a nonempty passthrough route with InvalidPayments."
+      }
+    ],
+    "swap_collateral": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 283
+          }
+        ],
+        "description": "Withdraws `amount` of `current`, converts it to `new` via `swap`, and redeposits the proceeds. Requires owner or delegate authorization."
+      },
+      {
+        "id": "controller_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 282
+          }
+        ],
+        "description": "After successful ABI decoding, reject at the Stellar Pausable entry guard with contract error 1000 when the Controller is paused."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "account_entitlement",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 139
+          }
+        ],
+        "description": "Reject with NotAuthorized if the caller is neither the current NFT owner nor an active authorized delegate."
+      },
+      {
+        "id": "ltv_debt_coverage",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 43
+          }
+        ],
+        "description": "For an indebted account, LTV-weighted collateral below debt raises InsufficientCollateral."
+      },
+      {
+        "id": "health_factor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 51
+          }
+        ],
+        "description": "After the LTV debt coverage check, a health factor below one WAD raises InsufficientCollateral."
+      },
+      {
+        "id": "borrow_collateral_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 57
+          }
+        ],
+        "description": "After debt coverage and minimum health factor pass, reject LTV-weighted collateral below the enabled WAD floor with MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "whole_unit_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 166
+          }
+        ],
+        "description": "A low-decimal collateral leg holding fewer than the minimum whole units raises MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "collateral_position_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 300
+          }
+        ],
+        "description": "Reject when the requested market has no supply position."
+      },
+      {
+        "id": "same_collateral_market",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap_collateral.rs",
+            "line": 42
+          }
+        ],
+        "description": "Reject swapping the identical hub asset with AssetsAreTheSame after caller authorization."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "A missing account at the required lookup raises AccountNotFound."
+      },
+      {
+        "id": "nonpositive_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "A nonpositive requested principal or strategy amount raises AmountMustBePositive at input validation."
+      },
+      {
+        "id": "empty_external_route",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 22
+          }
+        ],
+        "description": "A router-backed strategy with an empty route raises InvalidPayments before invoking the router."
+      },
+      {
+        "id": "router_input_increase",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 42
+          }
+        ],
+        "description": "Reject a router call that increases the Controller input balance with RouterOverspend."
+      },
+      {
+        "id": "router_input_overspend",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 46
+          }
+        ],
+        "description": "Reject a measured input spend above the authorized strategy amount with RouterOverspend."
+      },
+      {
+        "id": "router_output_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 82
+          }
+        ],
+        "description": "Reject zero or negative measured router output with NoSwapOutput."
+      },
+      {
+        "id": "unspent_router_input",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 50
+          }
+        ],
+        "description": "Refund the measured unused portion of this swap's input to its beneficiary."
+      },
+      {
+        "id": "same_token_cross_hub",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 66
+          }
+        ],
+        "description": "For distinct market keys sharing the same underlying token, an empty route passes the measured input through."
+      },
+      {
+        "id": "same_token_nonempty_route",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 67
+          }
+        ],
+        "description": "When market keys share the same token, reject a nonempty passthrough route with InvalidPayments."
+      }
+    ],
+    "repay_debt_with_collateral": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 311
+          }
+        ],
+        "description": "Repays `debt` from `collateral`. For the same hub asset, the function nets directly and `swap` must be empty. Otherwise the function converts through `swap`. `close_position` withdraws all remaining collateral to the caller. It reverts with `CannotCloseWithRemainingDebt` if any debt remains. Requires owner or delegate authorization."
+      },
+      {
+        "id": "controller_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 310
+          }
+        ],
+        "description": "After successful ABI decoding, reject at the Stellar Pausable entry guard with contract error 1000 when the Controller is paused."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "account_entitlement",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 139
+          }
+        ],
+        "description": "Reject with NotAuthorized if the caller is neither the current NFT owner nor an active authorized delegate."
+      },
+      {
+        "id": "ltv_debt_coverage",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 43
+          }
+        ],
+        "description": "For an indebted account, LTV-weighted collateral below debt raises InsufficientCollateral."
+      },
+      {
+        "id": "health_factor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 51
+          }
+        ],
+        "description": "After the LTV debt coverage check, a health factor below one WAD raises InsufficientCollateral."
+      },
+      {
+        "id": "borrow_collateral_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 57
+          }
+        ],
+        "description": "After debt coverage and minimum health factor pass, reject LTV-weighted collateral below the enabled WAD floor with MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "whole_unit_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 166
+          }
+        ],
+        "description": "A low-decimal collateral leg holding fewer than the minimum whole units raises MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "collateral_position_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 300
+          }
+        ],
+        "description": "Reject when the requested market has no supply position."
+      },
+      {
+        "id": "debt_position_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 312
+          }
+        ],
+        "description": "Reject when the requested market has no debt position."
+      },
+      {
+        "id": "same_market_nonempty_swap",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/repay_debt_with_collateral.rs",
+            "line": 59
+          }
+        ],
+        "description": "Reject a nonempty swap payload on same-market net settlement with InvalidPayments."
+      },
+      {
+        "id": "remaining_debt_at_close",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/repay_debt_with_collateral.rs",
+            "line": 85
+          }
+        ],
+        "description": "A close request that still has debt after settlement raises CannotCloseWithRemainingDebt."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "A missing account at the required lookup raises AccountNotFound."
+      },
+      {
+        "id": "nonpositive_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "A nonpositive requested principal or strategy amount raises AmountMustBePositive at input validation."
+      },
+      {
+        "id": "empty_external_route",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 22
+          }
+        ],
+        "description": "A router-backed strategy with an empty route raises InvalidPayments before invoking the router."
+      },
+      {
+        "id": "router_input_increase",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 42
+          }
+        ],
+        "description": "Reject a router call that increases the Controller input balance with RouterOverspend."
+      },
+      {
+        "id": "router_input_overspend",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 46
+          }
+        ],
+        "description": "Reject a measured input spend above the authorized strategy amount with RouterOverspend."
+      },
+      {
+        "id": "router_output_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 82
+          }
+        ],
+        "description": "Reject zero or negative measured router output with NoSwapOutput."
+      },
+      {
+        "id": "unspent_router_input",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/swap.rs",
+            "line": 50
+          }
+        ],
+        "description": "Refund the measured unused portion of this swap's input to its beneficiary."
+      },
+      {
+        "id": "same_market_net",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/repay_debt_with_collateral.rs",
+            "line": 57
+          }
+        ],
+        "description": "Same-market collateral repayment nets the supply and debt sides directly with an empty swap payload."
+      },
+      {
+        "id": "close_debt_free",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/repay_debt_with_collateral.rs",
+            "line": 81
+          }
+        ],
+        "description": "After settlement clears debt, the selected close branch withdraws the remaining collateral."
+      }
+    ],
+    "migrate_from_blend": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 340
+          }
+        ],
+        "description": "Migrates the caller's position from an approved `blend_pool`. The function borrows `debt_caps`, repays Blend and unused borrowing, then deposits the withdrawn `collateral_assets` and `supply_assets`. Returns the account id. `account_id = 0` creates the account. An existing account requires owner or delegate authorization."
+      },
+      {
+        "id": "controller_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 339
+          }
+        ],
+        "description": "After successful ABI decoding, reject at the Stellar Pausable entry guard with contract error 1000 when the Controller is paused."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "An absent account at the mandatory load raises AccountNotFound."
+      },
+      {
+        "id": "ltv_debt_coverage",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 43
+          }
+        ],
+        "description": "For an indebted account, LTV-weighted collateral below debt raises InsufficientCollateral."
+      },
+      {
+        "id": "health_factor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 51
+          }
+        ],
+        "description": "After the LTV debt coverage check, a health factor below one WAD raises InsufficientCollateral."
+      },
+      {
+        "id": "borrow_collateral_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 57
+          }
+        ],
+        "description": "After debt coverage and minimum health factor pass, reject LTV-weighted collateral below the enabled WAD floor with MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "whole_unit_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 166
+          }
+        ],
+        "description": "A low-decimal collateral leg holding fewer than the minimum whole units raises MinBorrowCollateralNotMet."
+      },
+      {
+        "id": "empty_migration",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/migrate_blend.rs",
+            "line": 178
+          }
+        ],
+        "description": "Reject three empty migration leg lists with InvalidPayments."
+      },
+      {
+        "id": "unapproved_pool",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/migrate_blend.rs",
+            "line": 185
+          }
+        ],
+        "description": "After the nonempty migration check, reject a Blend pool without approval."
+      },
+      {
+        "id": "duplicate_blend_debt",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/strategies/migrate_blend.rs",
+            "line": 196
+          }
+        ],
+        "description": "Reject the first repeated debt asset with AssetsAreTheSame."
+      },
+      {
+        "id": "existing_account_wrong_spoke",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 153
+          }
+        ],
+        "description": "Reject an existing account whose stored spoke disagrees with the supplied spoke."
+      },
+      {
+        "id": "inactive_hub",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/spoke.rs",
+            "line": 91
+          }
+        ],
+        "description": "Reject an inactive destination hub before validating the migration request."
+      },
+      {
+        "id": "existing_account_entitlement",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 139
+          }
+        ],
+        "description": "Reject a request to reuse an account unless the caller is its NFT owner or an active delegate approved by the owner."
+      }
+    ],
+    "update_indexes": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 369
+          }
+        ],
+        "description": "Accrues pool borrow and supply indexes for `assets`. Any caller may call it. It requires caller authorization."
+      },
+      {
+        "id": "controller_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 368
+          }
+        ],
+        "description": "After successful ABI decoding, reject at the Stellar Pausable entry guard with contract error 1000 when the Controller is paused."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      }
+    ],
+    "claim_revenue": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 376
+          }
+        ],
+        "description": "Claims pool revenue and forwards measured receipts to the accumulator. Returns those amounts in asset units, in input order. Any caller may call it. It requires caller authorization."
+      },
+      {
+        "id": "controller_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 375
+          }
+        ],
+        "description": "After successful ABI decoding, reject at the Stellar Pausable entry guard with contract error 1000 when the Controller is paused."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "missing_accumulator",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/markets.rs",
+            "line": 175
+          }
+        ],
+        "description": "For the first processed asset requiring an accumulator when none is configured, reject with NoAccumulator."
+      },
+      {
+        "id": "forward_positive_receipt",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/markets.rs",
+            "line": 188
+          }
+        ],
+        "description": "Forward a positive measured Controller token receipt and emit a ClaimRevenueEvent."
+      },
+      {
+        "id": "no_receipt_to_forward",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/markets.rs",
+            "line": 188
+          }
+        ],
+        "description": "When no positive Controller balance increase is measured, do not call the accumulator token transfer or emit a ClaimRevenueEvent."
+      }
+    ],
+    "update_account_threshold": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 384
+          }
+        ],
+        "description": "Refreshes supply LTV snapshots. With `has_risks`, the function also refreshes gated liquidation parameters and requires a final health factor of at least 1.05 WAD. Any caller may call it. It requires caller authorization."
+      },
+      {
+        "id": "controller_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 383
+          }
+        ],
+        "description": "After successful ABI decoding, reject at the Stellar Pausable entry guard with contract error 1000 when the Controller is paused."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      }
+    ],
+    "recapitalize": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 391
+          }
+        ],
+        "description": "Covers a pool backing shortfall with measured receipts from `payer`. Refunds the excess and returns the amount applied in asset units. Any caller may call it. It requires payer authorization."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 14
+          }
+        ],
+        "description": "The Host rejects if the caller or payer has no matching invocation authorization."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "Reject with FlashLoanOngoing when the temporary flash-loan flag is set."
+      },
+      {
+        "id": "nonpositive_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "The authorized payer's nonpositive amount raises AmountMustBePositive before transfer."
+      }
+    ],
+    "renew_account": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 396
+          }
+        ],
+        "description": "Extends account storage TTL. Requires account-owner authorization."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 220
+          }
+        ],
+        "description": "The Host rejects a renewal without invocation authorization from the caller."
+      },
+      {
+        "id": "caller_is_not_nft_owner",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 146
+          }
+        ],
+        "description": "After caller authorization and an NFT owner read, a caller different from that owner raises AccountNotInMarket."
+      }
+    ],
+    "add_delegate": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 403
+          }
+        ],
+        "description": "Grants account access to an active, governance-approved position manager. Requires account-owner authorization."
+      },
+      {
+        "id": "controller_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 402
+          }
+        ],
+        "description": "After successful ABI decoding, reject at the Stellar Pausable entry guard with contract error 1000 when the Controller is paused."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 249
+          }
+        ],
+        "description": "The Host rejects a delegation change without invocation authorization from the caller."
+      },
+      {
+        "id": "caller_is_not_nft_owner",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 146
+          }
+        ],
+        "description": "After caller authorization and an NFT owner read, a caller different from that owner raises AccountNotInMarket."
+      },
+      {
+        "id": "inactive_position_manager",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 256
+          }
+        ],
+        "description": "After caller and NFT ownership checks, reject when the requested delegate lacks an active manager configuration."
+      },
+      {
+        "id": "delegate_changed",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 266
+          }
+        ],
+        "description": "Changing the current owner's delegate list commits the updated list and publishes the account delegate event."
+      },
+      {
+        "id": "delegate_unchanged",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 266
+          }
+        ],
+        "description": "Adding an already granted delegate or removing an absent delegate succeeds without emitting the account delegate event."
+      }
+    ],
+    "remove_delegate": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 408
+          }
+        ],
+        "description": "Revokes delegate access. Requires account-owner authorization."
+      },
+      {
+        "id": "caller_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 249
+          }
+        ],
+        "description": "The Host rejects a delegation change without invocation authorization from the caller."
+      },
+      {
+        "id": "caller_is_not_nft_owner",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 146
+          }
+        ],
+        "description": "After caller authorization and an NFT owner read, a caller different from that owner raises AccountNotInMarket."
+      },
+      {
+        "id": "delegate_changed",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 266
+          }
+        ],
+        "description": "Changing the current owner's delegate list commits the updated list and publishes the account delegate event."
+      },
+      {
+        "id": "delegate_unchanged",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/account.rs",
+            "line": 266
+          }
+        ],
+        "description": "Adding an already granted delegate or removing an absent delegate succeeds without emitting the account delegate event."
+      }
+    ],
+    "is_liquidatable": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 414
+          }
+        ],
+        "description": "Returns whether the account's health factor is below 1.0 WAD. A missing account fails with `AccountNotFound`."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "An absent account at the mandatory load raises AccountNotFound."
+      },
+      {
+        "id": "debt_free",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 39
+          }
+        ],
+        "description": "An existing debt-free account is never liquidatable."
+      }
+    ],
+    "get_health_factor": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 421
+          }
+        ],
+        "description": "Returns liquidation-weighted collateral divided by debt, in WAD; `i128::MAX` if the account has no debt. A missing account fails with `AccountNotFound`."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "An absent account at the mandatory load raises AccountNotFound."
+      },
+      {
+        "id": "debt_free",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 39
+          }
+        ],
+        "description": "A loaded debt-free account returns i128::MAX with no risk-total calculation."
+      }
+    ],
+    "get_total_collateral_usd": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 426
+          }
+        ],
+        "description": "Returns total supplied collateral in USD (WAD)."
+      },
+      {
+        "id": "missing_account",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 270
+          }
+        ],
+        "description": "Return zero when the account metadata is absent."
+      },
+      {
+        "id": "empty_side",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 274
+          }
+        ],
+        "description": "Return zero when the existing account has no positions on the queried side."
+      }
+    ],
+    "get_total_borrow_usd": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 431
+          }
+        ],
+        "description": "Returns total borrowed debt in USD (WAD)."
+      },
+      {
+        "id": "missing_account",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 288
+          }
+        ],
+        "description": "Return zero when the account metadata is absent."
+      },
+      {
+        "id": "empty_side",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 292
+          }
+        ],
+        "description": "Return zero when the existing account has no positions on the queried side."
+      }
+    ],
+    "get_collateral_amount": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 436
+          }
+        ],
+        "description": "Returns supplied `hub_asset` in asset units, or zero without a position."
+      },
+      {
+        "id": "missing_position",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 65
+          }
+        ],
+        "description": "Return zero when the account does not hold the queried market position."
+      },
+      {
+        "id": "indexed_amount",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 74
+          }
+        ],
+        "description": "Use the current simulated index and market decimals to return the half-up rounded underlying amount."
+      }
+    ],
+    "get_borrow_amount": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 441
+          }
+        ],
+        "description": "Returns borrowed `hub_asset` in asset units, or zero without a position."
+      },
+      {
+        "id": "missing_position",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 89
+          }
+        ],
+        "description": "Return zero when the account does not hold the queried market position."
+      },
+      {
+        "id": "indexed_amount",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 99
+          }
+        ],
+        "description": "Use the current simulated index and market decimals to return the half-up rounded underlying amount."
+      }
+    ],
+    "get_account_positions": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 447
+          }
+        ],
+        "description": "Returns supply and debt positions keyed by hub asset, or empty maps if the account does not exist."
+      },
+      {
+        "id": "missing_account",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 121
+          }
+        ],
+        "description": "Return two empty position maps for a missing account."
+      }
+    ],
+    "get_account_attributes": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 458
+          }
+        ],
+        "description": "Returns `account_id`'s spoke id and position mode."
+      },
+      {
+        "id": "missing_account",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 54
+          }
+        ],
+        "description": "Missing account metadata raises AccountNotInMarket."
+      }
+    ],
+    "account_exists": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 463
+          }
+        ],
+        "description": "Returns whether the account has stored metadata."
+      },
+      {
+        "id": "absent_metadata",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 109
+          }
+        ],
+        "description": "Return false when account metadata is absent."
+      },
+      {
+        "id": "present_metadata",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 109
+          }
+        ],
+        "description": "Return true when account metadata is present."
+      }
+    ],
+    "get_liquidation_estimate": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 470
+          }
+        ],
+        "description": "Estimates gross seizure, protocol fees, refunds, maximum payable debt in USD (WAD), and bonus (BPS). Seizure and fees use asset units for `Transfer` and RAY-scaled supply shares for `Credit`."
+      },
+      {
+        "id": "empty_payments",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 38
+          }
+        ],
+        "description": "After earlier guards, an empty payments vector raises InvalidPayments."
+      },
+      {
+        "id": "nonpositive_payment",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "At the first nonpositive input payment, reject with AmountMustBePositive."
+      },
+      {
+        "id": "duplicate_sum_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/payments.rs",
+            "line": 89
+          }
+        ],
+        "description": "After strictly positive payments are processed in input order, a duplicate market sum beyond i128 raises MathOverflow."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "An absent account at the mandatory load raises AccountNotFound."
+      },
+      {
+        "id": "credit_self",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/mod.rs",
+            "line": 196
+          }
+        ],
+        "description": "Reject a nonzero Credit target equal to the liquidated account with SelfLiquidationNotAllowed."
+      },
+      {
+        "id": "credit_wrong_spoke",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/mod.rs",
+            "line": 203
+          }
+        ],
+        "description": "After the different-account guard and mandatory receiver load, reject a Credit target in another spoke with SpokeMismatch."
+      },
+      {
+        "id": "credit_wrong_mode",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/mod.rs",
+            "line": 208
+          }
+        ],
+        "description": "After the same-spoke guard, reject a Credit receiver outside Normal mode with AccountModeMismatch."
+      },
+      {
+        "id": "healthy_liquidation_target",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/plan.rs",
+            "line": 42
+          }
+        ],
+        "description": "After loading risk totals, reject an account at or above the liquidation health factor threshold with HealthFactorTooHigh."
+      },
+      {
+        "id": "view_input_limit",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 27
+          }
+        ],
+        "description": "Reject an input vector with more than MAX_VIEW_INPUTS entries with InvalidPayments."
+      },
+      {
+        "id": "transfer_units",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 237
+          }
+        ],
+        "description": "Return gross seizure and protocol fees in underlying asset units in Transfer mode."
+      },
+      {
+        "id": "credit_units",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 238
+          }
+        ],
+        "description": "Return gross seizure and protocol fees in scaled shares after validating the receiver constraints for Credit mode."
+      },
+      {
+        "id": "exit_asset_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 271
+          }
+        ],
+        "description": "A listed exit or repayment market with its paused flag set raises SpokeAssetPaused."
+      },
+      {
+        "id": "seizure_halted",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/mod.rs",
+            "line": 274
+          }
+        ],
+        "description": "A listed collateral leg can block seizure through the no-seize flag, raising SpokeAssetSeizureHalted."
+      },
+      {
+        "id": "liquidation_target_without_debt",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/plan.rs",
+            "line": 20
+          }
+        ],
+        "description": "Reject a target without debt positions with HealthFactorTooHigh before loading prices or checking repayment flags."
+      }
+    ],
+    "get_liquidation_collateral": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 480
+          }
+        ],
+        "description": "Returns liquidation-threshold-weighted collateral in USD (WAD)."
+      },
+      {
+        "id": "missing_account",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 141
+          }
+        ],
+        "description": "Return zero when the account is absent."
+      }
+    ],
+    "get_ltv_collateral_usd": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 485
+          }
+        ],
+        "description": "Returns LTV-weighted collateral in USD (WAD), the borrowing limit."
+      },
+      {
+        "id": "missing_account",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 303
+          }
+        ],
+        "description": "Return zero when the account is absent."
+      }
+    ],
+    "get_pool_address": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 490
+          }
+        ],
+        "description": "Returns the deployed liquidity pool address."
+      },
+      {
+        "id": "pool_uninitialized",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/protocol.rs",
+            "line": 31
+          }
+        ],
+        "description": "A mandatory Pool address read with no initialized Pool raises PoolNotInitialized."
+      }
+    ],
+    "get_market_index": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 495
+          }
+        ],
+        "description": "Returns the current supply and borrow indexes (RAY) for `hub_asset`."
+      },
+      {
+        "id": "pool_uninitialized",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/protocol.rs",
+            "line": 31
+          }
+        ],
+        "description": "A mandatory Pool address read with no initialized Pool raises PoolNotInitialized."
+      }
+    ],
+    "get_market_indexes_detailed": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 502
+          }
+        ],
+        "description": "Returns the supply and borrow indexes (RAY) and the oracle price status for each hub asset. Reverts above `MAX_VIEW_INPUTS`."
+      },
+      {
+        "id": "view_input_limit",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 27
+          }
+        ],
+        "description": "Reject an input vector with more than MAX_VIEW_INPUTS entries with InvalidPayments."
+      },
+      {
+        "id": "no_assets",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 166
+          }
+        ],
+        "description": "Return an empty view vector and skip the price status invocation for an empty request."
+      },
+      {
+        "id": "missing_price_status",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/views.rs",
+            "line": 177
+          }
+        ],
+        "description": "For a token omitted from the returned price status map, use the unusable status while retaining its market index."
+      }
+    ],
+    "get_spoke": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 507
+          }
+        ],
+        "description": "Returns the configuration of spoke `spoke_id`."
+      },
+      {
+        "id": "spoke_not_found",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/spoke.rs",
+            "line": 13
+          }
+        ],
+        "description": "The requested spoke has no stored configuration."
+      }
+    ],
+    "get_spoke_asset": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 512
+          }
+        ],
+        "description": "Returns the spoke asset's configuration. Reverts if the asset is not listed."
+      },
+      {
+        "id": "listing_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 514
+          }
+        ],
+        "description": "The requested listing is absent and the getter raises AssetNotInSpoke."
+      }
+    ],
+    "get_spoke_usage": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 518
+          }
+        ],
+        "description": "Returns spoke supply and borrow usage, or zeroed usage if unrecorded."
+      },
+      {
+        "id": "usage_missing",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 519
+          }
+        ],
+        "description": "Return zeroed usage for a market without a recorded spoke usage row."
+      }
+    ],
+    "get_spoke_asset_flags_epoch": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 524
+          }
+        ],
+        "description": "Returns the flags epoch of the listing. A `relax_spoke_asset_flags` call must pass this value as `expected_epoch`. Returns 0 if the epoch was never written."
+      },
+      {
+        "id": "epoch_missing",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/spoke.rs",
+            "line": 55
+          }
+        ],
+        "description": "Return zero when the market has no flags epoch stored."
+      }
+    ],
+    "price_aggregator": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 529
+          }
+        ],
+        "description": "Returns the configured price aggregator contract address."
+      },
+      {
+        "id": "aggregator_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/protocol.rs",
+            "line": 64
+          }
+        ],
+        "description": "A mandatory aggregator address read with no configuration raises AggregatorNotSet."
+      }
+    ],
+    "get_min_borrow_collateral_usd": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 535
+          }
+        ],
+        "description": "Returns the LTV-weighted collateral floor in USD (WAD) for accounts with debt. Borrows, withdrawals, and strategies check it. Zero disables it."
+      }
+    ],
+    "is_blend_pool_approved": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 540
+          }
+        ],
+        "description": "Returns whether `pool` is approved as a Blend migration source."
+      }
+    ],
+    "set_swap_aggregator": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 549
+          }
+        ],
+        "description": "Sets the strategy swap aggregator address. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 548
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 548
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      }
+    ],
+    "set_price_aggregator": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 555
+          }
+        ],
+        "description": "Sets the oracle price aggregator address. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 554
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 554
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      }
+    ],
+    "set_accumulator": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 561
+          }
+        ],
+        "description": "Sets the recipient of claimed protocol revenue. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 560
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 560
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      }
+    ],
+    "set_position_limits": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 568
+          }
+        ],
+        "description": "Sets per-account supply and borrow position limits in `1..=POSITION_LIMIT_MAX`. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 567
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 567
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "limits_out_of_range",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/registry.rs",
+            "line": 56
+          }
+        ],
+        "description": "Reject when either supplied position limit falls outside one through POSITION_LIMIT_MAX."
+      }
+    ],
+    "set_min_borrow_collateral_usd": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 575
+          }
+        ],
+        "description": "Sets the non-negative LTV-weighted collateral floor in USD (WAD) for accounts with debt. Zero disables it. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 574
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 574
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "negative_floor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/registry.rs",
+            "line": 69
+          }
+        ],
+        "description": "A negative floor raises InvalidBorrowParams."
+      },
+      {
+        "id": "disable_floor",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/registry.rs",
+            "line": 69
+          }
+        ],
+        "description": "Store zero and emit the resulting event to disable the minimum LTV-weighted collateral floor."
+      }
+    ],
+    "set_position_manager": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 585
+          }
+        ],
+        "description": "Activates or deactivates a manager's eligibility for account delegation. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 584
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 584
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      }
+    ],
+    "approve_blend_pool": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 594
+          }
+        ],
+        "description": "Approves a Blend migration source. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 593
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 593
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      }
+    ],
+    "revoke_blend_pool": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 603
+          }
+        ],
+        "description": "Revokes a Blend migration source. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 602
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 602
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      }
+    ],
+    "create_hub": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 612
+          }
+        ],
+        "description": "Creates an active hub and returns its id. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 611
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 611
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "counter_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/protocol.rs",
+            "line": 169
+          }
+        ],
+        "description": "Reject if incrementing the existing u32 identifier counter overflows."
+      }
+    ],
+    "add_spoke": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 619
+          }
+        ],
+        "description": "Creates a spoke with the default liquidation curve and returns its id. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 618
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 618
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "counter_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/protocol.rs",
+            "line": 169
+          }
+        ],
+        "description": "Reject if incrementing the existing u32 identifier counter overflows."
+      }
+    ],
+    "remove_spoke": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 626
+          }
+        ],
+        "description": "Deprecates a spoke and blocks ordinary position entry. Requires owner authorization. Reverts if the spoke is already deprecated. Withdrawal, repayment, and liquidation remain available."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 625
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 625
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "spoke_not_found",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/spoke.rs",
+            "line": 13
+          }
+        ],
+        "description": "The requested spoke has no stored configuration."
+      },
+      {
+        "id": "already_deprecated",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/spoke.rs",
+            "line": 40
+          }
+        ],
+        "description": "Reject a second deprecation of the same spoke with SpokeDeprecated."
+      }
+    ],
+    "set_spoke_liquidation_curve": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 633
+          }
+        ],
+        "description": "Sets target and max-bonus health factors (WAD) and the bonus factor (BPS) for a spoke. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 632
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 632
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "spoke_not_found",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/spoke.rs",
+            "line": 13
+          }
+        ],
+        "description": "The requested spoke has no stored configuration."
+      },
+      {
+        "id": "target_health_factor_bound",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 124
+          }
+        ],
+        "description": "After earlier curve guards, reject when the target health factor falls outside the interval above one WAD through MAX_LIQUIDATION_TARGET_HF_WAD with InvalidLiquidationCurve."
+      },
+      {
+        "id": "max_bonus_health_factor_bound",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 129
+          }
+        ],
+        "description": "After earlier curve guards, reject when the max-bonus health factor is nonpositive or at least the target health factor with InvalidLiquidationCurve."
+      },
+      {
+        "id": "bonus_factor_bound",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 134
+          }
+        ],
+        "description": "After earlier curve guards, reject when the bonus factor is zero or exceeds BPS with InvalidLiquidationCurve."
+      }
+    ],
+    "add_asset_to_spoke": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 655
+          }
+        ],
+        "description": "Validates risk parameters and caps against pool decimals, then lists a spoke asset. Requires owner authorization. Rejects deprecated spokes and duplicate listings."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 654
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 654
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "spoke_not_found",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/spoke.rs",
+            "line": 13
+          }
+        ],
+        "description": "The requested spoke has no stored configuration."
+      },
+      {
+        "id": "deprecated_spoke",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 51
+          }
+        ],
+        "description": "Reject a new listing on a deprecated spoke."
+      },
+      {
+        "id": "listing_exists",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 55
+          }
+        ],
+        "description": "After the active spoke check, reject a market already listed in the spoke."
+      },
+      {
+        "id": "negative_cap",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 40
+          }
+        ],
+        "description": "Reject either negative cap with InvalidBorrowParams before reading the spoke."
+      },
+      {
+        "id": "low_decimal_borrow_or_fees",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 73
+          }
+        ],
+        "description": "Reject borrowing or nonzero liquidation fees on a market below the minimum borrowable decimal count with InvalidBorrowParams."
+      },
+      {
+        "id": "flags_epoch_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/spoke.rs",
+            "line": 62
+          }
+        ],
+        "description": "When the selected branch advances the flags epoch, an increment exceeding u64 raises MathOverflow."
+      },
+      {
+        "id": "liquidation_threshold_bounds",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 102
+          }
+        ],
+        "description": "Reject a liquidation threshold at or below LTV or above BPS with InvalidLiqThreshold."
+      },
+      {
+        "id": "threshold_bonus_bounds",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 107
+          }
+        ],
+        "description": "Reject when the ceiling-adjusted product of threshold and BPS plus bonus exceeds BPS, with InvalidLiqThreshold."
+      },
+      {
+        "id": "liquidation_fee_bounds",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 88
+          }
+        ],
+        "description": "Reject fees at or above BPS with InvalidLiqThreshold after validating threshold and bonus."
+      },
+      {
+        "id": "cap_rescale_decimal_limit",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 64
+          }
+        ],
+        "description": "Reject cap validation for a market whose decimals exceed RAY_DECIMALS with AssetDecimalsTooHigh."
+      },
+      {
+        "id": "asset_unit_cap_ceiling",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 68
+          }
+        ],
+        "description": "Reject the first supplied cap above the maximum asset-domain cap for the market's decimals with InvalidBorrowParams."
+      }
+    ],
+    "edit_asset_in_spoke": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 662
+          }
+        ],
+        "description": "Validates risk parameters and caps against pool decimals, then updates a listed spoke asset. Requires owner authorization. Rejects unlisted assets and cleared flags."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 661
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 661
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "spoke_not_found",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/spoke.rs",
+            "line": 13
+          }
+        ],
+        "description": "The requested spoke has no stored configuration."
+      },
+      {
+        "id": "listing_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 62
+          }
+        ],
+        "description": "Reject an edit for a market absent from the spoke."
+      },
+      {
+        "id": "flag_relaxation",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 192
+          }
+        ],
+        "description": "Reject clearing an existing paused, frozen, or no-seize flag through the tightening path."
+      },
+      {
+        "id": "negative_cap",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 40
+          }
+        ],
+        "description": "Reject either negative cap with InvalidBorrowParams before reading the spoke."
+      },
+      {
+        "id": "low_decimal_borrow_or_fees",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 73
+          }
+        ],
+        "description": "Reject borrowing or nonzero liquidation fees on a market below the minimum borrowable decimal count with InvalidBorrowParams."
+      },
+      {
+        "id": "flags_epoch_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/spoke.rs",
+            "line": 62
+          }
+        ],
+        "description": "When the selected branch advances the flags epoch, an increment exceeding u64 raises MathOverflow."
+      },
+      {
+        "id": "same_flags_epoch",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 92
+          }
+        ],
+        "description": "A valid edit with unchanged flags stores the new risk configuration without advancing the epoch."
+      },
+      {
+        "id": "tightened_flags_epoch",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 93
+          }
+        ],
+        "description": "A valid edit that tightens flags advances the flags epoch."
+      },
+      {
+        "id": "liquidation_threshold_bounds",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 102
+          }
+        ],
+        "description": "Reject a liquidation threshold at or below LTV or above BPS with InvalidLiqThreshold."
+      },
+      {
+        "id": "threshold_bonus_bounds",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 107
+          }
+        ],
+        "description": "Reject when the ceiling-adjusted product of threshold and BPS plus bonus exceeds BPS, with InvalidLiqThreshold."
+      },
+      {
+        "id": "liquidation_fee_bounds",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 88
+          }
+        ],
+        "description": "Reject fees at or above BPS with InvalidLiqThreshold after validating threshold and bonus."
+      },
+      {
+        "id": "cap_rescale_decimal_limit",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 64
+          }
+        ],
+        "description": "Reject cap validation for a market whose decimals exceed RAY_DECIMALS with AssetDecimalsTooHigh."
+      },
+      {
+        "id": "asset_unit_cap_ceiling",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "common/src/validation.rs",
+            "line": 68
+          }
+        ],
+        "description": "Reject the first supplied cap above the maximum asset-domain cap for the market's decimals with InvalidBorrowParams."
+      }
+    ],
+    "set_spoke_asset_flags": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 669
+          }
+        ],
+        "description": "Sets a spoke asset's paused, frozen, and no-seize flags. Requires owner authorization. Reverts with `SpokeAssetFlagRelaxation` if a set flag would clear."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 668
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 668
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "flag_relaxation",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 192
+          }
+        ],
+        "description": "Reject clearing an existing paused, frozen, or no-seize flag through the tightening path."
+      },
+      {
+        "id": "listing_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 123
+          }
+        ],
+        "description": "Reject a mandatory flag or listing operation when the market is absent from the spoke with AssetNotInSpoke."
+      },
+      {
+        "id": "flags_unchanged",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 128
+          }
+        ],
+        "description": "After ratchet validation, reject a request with all three flags unchanged."
+      },
+      {
+        "id": "flags_epoch_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/spoke.rs",
+            "line": 62
+          }
+        ],
+        "description": "When the selected branch advances the flags epoch, an increment exceeding u64 raises MathOverflow."
+      }
+    ],
+    "relax_spoke_asset_flags": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 688
+          }
+        ],
+        "description": "Sets a spoke asset's paused, frozen, and no-seize flags, including clearing a flag, when `expected_epoch` equals its flags epoch. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 687
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 687
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "listing_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 146
+          }
+        ],
+        "description": "Reject a mandatory flag or listing operation when the market is absent from the spoke with AssetNotInSpoke."
+      },
+      {
+        "id": "epoch_mismatch",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 150
+          }
+        ],
+        "description": "After the listing load, reject an expected flags epoch different from the stored or default epoch."
+      },
+      {
+        "id": "flags_epoch_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/spoke.rs",
+            "line": 62
+          }
+        ],
+        "description": "When the selected branch advances the flags epoch, an increment exceeding u64 raises MathOverflow."
+      }
+    ],
+    "remove_asset_from_spoke": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 713
+          }
+        ],
+        "description": "Removes a listed spoke asset with no supply or borrow usage. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 712
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 712
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "listing_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 201
+          }
+        ],
+        "description": "Reject a mandatory flag or listing operation when the market is absent from the spoke with AssetNotInSpoke."
+      },
+      {
+        "id": "listing_in_use",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/asset.rs",
+            "line": 207
+          }
+        ],
+        "description": "After the listing existence check, reject nonzero scaled supply or borrow usage."
+      }
+    ],
+    "deploy_pool": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 723
+          }
+        ],
+        "description": "Deploys the pool from `wasm_hash`, then stores and returns its address. Requires owner authorization. Rejects redeployment."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 722
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 722
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "pool_already_deployed",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/markets.rs",
+            "line": 29
+          }
+        ],
+        "description": "Reject an existing Pool configuration before deploying another contract."
+      }
+    ],
+    "deploy_position_nft": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 730
+          }
+        ],
+        "description": "Deploys the account-ownership NFT and returns its address. Requires owner authorization. Rejects redeployment."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 729
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 729
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "nft_already_deployed",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/markets.rs",
+            "line": 54
+          }
+        ],
+        "description": "Reject an existing Position NFT configuration before deploying another contract."
+      }
+    ],
+    "create_liquidity_pool": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 746
+          }
+        ],
+        "description": "Creates a pool market and returns the pool address. Requires owner authorization, an active hub, and `params.asset_id == asset`."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 745
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 745
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "pool_uninitialized",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/protocol.rs",
+            "line": 31
+          }
+        ],
+        "description": "A mandatory Pool address read with no initialized Pool raises PoolNotInitialized."
+      },
+      {
+        "id": "inactive_hub",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/config/spoke.rs",
+            "line": 91
+          }
+        ],
+        "description": "Reject the selected hub if its active configuration is missing or false."
+      },
+      {
+        "id": "market_asset_mismatch",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/markets.rs",
+            "line": 77
+          }
+        ],
+        "description": "After verifying the hub is active, reject when the requested asset differs from the market parameter asset."
+      }
+    ],
+    "upgrade_liquidity_pool_params": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 761
+          }
+        ],
+        "description": "Accrues market indexes before replacing the interest-rate model. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 760
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 760
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "pool_uninitialized",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/protocol.rs",
+            "line": 31
+          }
+        ],
+        "description": "A mandatory Pool address read with no initialized Pool raises PoolNotInitialized."
+      }
+    ],
+    "upgrade_pool": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 770
+          }
+        ],
+        "description": "Upgrades the pool to `new_wasm_hash`. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 769
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 769
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "pool_uninitialized",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/protocol.rs",
+            "line": 31
+          }
+        ],
+        "description": "A mandatory Pool address read with no initialized Pool raises PoolNotInitialized."
+      }
+    ],
+    "upgrade_position_nft": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 776
+          }
+        ],
+        "description": "Upgrades the position NFT to `new_wasm_hash`. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 775
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 775
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "nft_uninitialized",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/protocol.rs",
+            "line": 120
+          }
+        ],
+        "description": "A mandatory Position NFT address read with no configured NFT raises PositionNftNotSet."
+      }
+    ],
+    "force_socialize_bad_debt": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 783
+          }
+        ],
+        "description": "Socializes insolvent debt into the supply index and removes the account. It bypasses the permissionless collateral dust cap. Requires owner authorization."
+      },
+      {
+        "id": "malformed_account_id",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 783
+          }
+        ],
+        "description": "An account-id value rejected by the checked decoder raises WasmVm.InvalidAction before the owner lookup or authorization gate. The outer invocation preserves ledger entries and expirations and commits no events."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 782
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 782
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "account_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/storage/account.rs",
+            "line": 148
+          }
+        ],
+        "description": "An absent account at the mandatory load raises AccountNotFound."
+      },
+      {
+        "id": "no_bad_debt",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/mod.rs",
+            "line": 237
+          }
+        ],
+        "description": "A target without debt positions raises DebtPositionNotFound."
+      },
+      {
+        "id": "insolvency_gate",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/positions/liquidation/mod.rs",
+            "line": 253
+          }
+        ],
+        "description": "Reject with CannotCleanBadDebt unless total debt strictly exceeds total collateral, regardless of the collateral dust cap."
+      },
+      {
+        "id": "flash_in_progress",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/risk/validation.rs",
+            "line": 23
+          }
+        ],
+        "description": "After Controller owner authorization, reject while the temporary flash-loan flag is set."
+      }
+    ],
+    "pause": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 794
+          }
+        ],
+        "description": "Pauses guarded operations. Requires owner authorization. Withdrawal, repayment, liquidation, bad-debt cleanup, recapitalization, account renewal, and delegate removal remain available, subject to listing flags."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 793
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 793
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "already_paused",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/governance.rs",
+            "line": 71
+          }
+        ],
+        "description": "After owner authorization, a paused Controller raises EnforcedPause (contract error 1000)."
+      }
+    ],
+    "unpause": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 800
+          }
+        ],
+        "description": "Unpauses guarded operations. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 799
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 799
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "already_active",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/governance.rs",
+            "line": 76
+          }
+        ],
+        "description": "After owner authorization, an already active Controller raises ExpectedPause (contract error 1001)."
+      }
+    ],
+    "upgrade": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 807
+          }
+        ],
+        "description": "Pauses the controller if needed, then upgrades to `new_wasm_hash`. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 806
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 806
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "already_paused",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/governance.rs",
+            "line": 37
+          }
+        ],
+        "description": "With an already paused Controller, schedule Wasm replacement without issuing an additional pause event."
+      },
+      {
+        "id": "pause_before_upgrade",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/governance.rs",
+            "line": 38
+          }
+        ],
+        "description": "Pause an active Controller before scheduling Wasm replacement."
+      }
+    ],
+    "migrate": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 813
+          }
+        ],
+        "description": "Sets an app version strictly greater than the current version. Requires owner authorization."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 812
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 812
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      },
+      {
+        "id": "version_not_increasing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/governance.rs",
+            "line": 54
+          }
+        ],
+        "description": "A requested version less than or equal to the current or default version raises InternalError."
+      }
+    ],
+    "get_app_version": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 818
+          },
+          {
+            "path": "contracts/controller/src/governance.rs",
+            "line": 65
+          }
+        ],
+        "description": "Reads a present U32 AppVersion and returns that exact value. The getter requires no caller authorization, emits no events, and commits the exact Host read projection."
+      },
+      {
+        "id": "version_missing",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/governance.rs",
+            "line": 66
+          }
+        ],
+        "description": "Returns U32 one when AppVersion is absent. The getter requires no caller authorization, emits no events, and commits the exact Host read projection."
+      },
+      {
+        "id": "version_wrong_tag",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/governance.rs",
+            "line": 66
+          }
+        ],
+        "description": "An AppVersion value that the Host encodes with a non-U32 tag traps after the storage read with WasmVm InvalidAction. The outer transaction rolls back without committing an event."
+      },
+      {
+        "id": "wrong_arity",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 818
+          },
+          {
+            "path": "soroban-env-common-28.0.2/src/error.rs",
+            "line": 208,
+            "crate": "soroban-env-common"
+          }
+        ],
+        "description": "An encodable argument list of one through thirty-two values fails with WasmVm UnexpectedSize before guest entry. The outer transaction leaves the ledger unchanged and commits no event."
+      },
+      {
+        "id": "too_many_arguments",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "soroban-env-host-28.0.2/src/vm.rs",
+            "line": 316,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "An encodable argument list above thirty-two values fails with WasmVm InvalidInput before the zero-arity mismatch is checked. The outer transaction leaves the ledger unchanged and commits no event."
+      },
+      {
+        "id": "instance_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "soroban-env-host-28.0.2/src/host/data_helper.rs",
+            "line": 124,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "A missing instance within the read footprint fails with Storage MissingValue before code resolution. The outer transaction leaves the ledger unchanged and commits no event."
+      },
+      {
+        "id": "code_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "soroban-env-host-28.0.2/src/host/frame.rs",
+            "line": 1030,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "After a readable direct instance resolves to the pinned Controller hash, a missing code entry within the read footprint fails with Storage MissingValue. The outer transaction leaves the ledger unchanged and commits no event."
+      }
+    ],
+    "transfer_ownership": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 825
+          }
+        ],
+        "description": "Starts a two-step transfer to `new_owner`. Requires owner authorization. The pending grant expires at `live_until_ledger` unless the new owner accepts it."
+      },
+      {
+        "id": "owner_unset",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 824
+          }
+        ],
+        "description": "The Stellar Ownable guard raises OwnerNotSet (contract error 2100) when the owner entry is absent."
+      },
+      {
+        "id": "owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 824
+          }
+        ],
+        "description": "After reading the current owner, the Host rejects absent authorization for that owner and this invocation."
+      }
+    ],
+    "accept_ownership": [
+      {
+        "id": "admitted",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/controller/src/lib.rs",
+            "line": 833
+          }
+        ],
+        "description": "Completes the pending ownership transfer with the new owner's authorization."
+      },
+      {
+        "id": "missing_pending_owner",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/governance.rs",
+            "line": 98
+          }
+        ],
+        "description": "No pending owner entry raises NoPendingTransfer from Stellar Role Transfer."
+      },
+      {
+        "id": "pending_owner_expired",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/governance.rs",
+            "line": 98
+          }
+        ],
+        "description": "If the pending owner's transfer was not accepted by the configured ledger deadline, Stellar Role Transfer raises TransferExpired."
+      },
+      {
+        "id": "pending_owner_authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/controller/src/governance.rs",
+            "line": 98
+          }
+        ],
+        "description": "After the pending owner and deadline checks, the Host rejects an invocation lacking that pending owner's authorization."
+      }
+    ]
+  }
+}

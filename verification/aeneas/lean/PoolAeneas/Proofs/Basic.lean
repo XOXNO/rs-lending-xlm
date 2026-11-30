@@ -310,6 +310,70 @@ theorem mul_div_ceil_eq_ok (env : Env) (x y d q : Std.I128) (hd : d.val ≠ 0)
     | some r =>
       simp only [ok.injEq] at h
       rw [← hm, ← h]; exact ho1 r rfl
+/-- Every successful `mul_div_floor` returns the exact floor. -/
+theorem mul_div_floor_eq_ok (env : Env) (x y d q : Std.I128) (hd : d.val ≠ 0)
+    (h : math.fp_core.mul_div_floor env x y d = ok q) :
+    IsFloor (x.val * y.val) d.val q.val := by
+  have hbounds := i128_prod_bounds x y
+  have hd' : d ≠ 0#i128 := fun he => hd (by simp [he])
+  have wide : (do
+      let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
+      let nonneg ← math.fp_core.quotient_is_nonnegative x y d
+      let product ← aeneas_pool_shim.I256.mul x256 y256
+      let floor ← math.fp_core.div_floor_i256 env product d256 nonneg
+      math.fp_core.to_i128 env floor) = ok q → IsFloor (x.val * y.val) d.val q.val := by
+    intro hw
+    unfold math.fp_core.to_i256_operands at hw
+    simp only [aeneas_pool_shim.I256.from_i128, bind_ok] at hw
+    obtain ⟨nonneg, hnonneg, hw⟩ := bind_eq_ok hw
+    obtain ⟨product, hproduct, hw⟩ := bind_eq_ok hw
+    have hp := spec_ok_eq (aeneas_pool_shim.I256.mul_spec (x.val : Int) (y.val : Int) (by
+      simp only [aeneas_pool_shim.I256.InRange,
+        show aeneas_pool_shim.I256.MIN = -2^255 from rfl,
+        show aeneas_pool_shim.I256.MAX = 2^255 - 1 from rfl]; omega)) hproduct
+    obtain ⟨floor, hfloor, hw⟩ := bind_eq_ok hw
+    have hf := spec_ok_eq (div_floor_i256_spec env product d.val hd (by
+      rw [hp, show aeneas_pool_shim.I256.MIN = -2^255 from rfl,
+        show aeneas_pool_shim.I256.MAX = 2^255 - 1 from rfl]; omega)
+      nonneg (by rw [hp]; exact spec_ok_eq (quotient_is_nonnegative_spec x y d hd) hnonneg))
+      hfloor
+    rw [hp] at hf
+    unfold math.fp_core.to_i128 at hw
+    simp only [aeneas_pool_shim.I256.to_i128, bind_ok] at hw
+    have hfit := IScalar.tryMkOpt_eq .I128 floor
+    cases hcast : IScalar.tryMkOpt .I128 floor with
+    | none =>
+      rw [hcast] at hw
+      simp [core.option.Option.unwrap_or_else,
+        math.fp_core.to_i128.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at hw
+    | some value =>
+      rw [hcast] at hw hfit
+      simp only [core.option.Option.unwrap_or_else, ok.injEq] at hw
+      rw [← hw, hfit.1]
+      exact hf
+  unfold math.fp_core.mul_div_floor math.fp_core.require_nonzero_divisor at h
+  simp only [massert, hd', not_false_eq_true, ↓reduceIte, bind_ok, lift] at h
+  have hmul := I128.checked_mul_bv_spec x y
+  rw [show I128.checked_mul x y = core.num.checked_mul_IScalar x y from rfl] at h
+  cases hchecked : core.num.checked_mul_IScalar x y with
+  | none =>
+    rw [hchecked] at h
+    simp only [core.option.Option.and_then, bind_ok] at h
+    exact wide h
+  | some product =>
+    rw [hchecked] at hmul h
+    obtain ⟨_, _, hp, _⟩ := hmul
+    simp only [core.option.Option.and_then,
+      math.fp_core.mul_div_floor.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128.call_once] at h
+    obtain ⟨floor, hfloor, h⟩ := bind_eq_ok h
+    have hf := spec_ok_eq (div_floor_i128_spec product d hd) hfloor
+    cases floor with
+    | none => exact wide h
+    | some value =>
+      simp only [ok.injEq] at h
+      rw [← hp, ← h]
+      exact hf value rfl
+
 /-- `i128::saturating_sub` is plain subtraction when the difference fits. -/
 theorem sat_sub_val (x y : Std.I128) (h1 : -2^127 ≤ x.val - y.val) (h2 : x.val - y.val < 2^127) :
     (core.num.I128.saturating_sub x y).val = x.val - y.val := by

@@ -1,0 +1,94 @@
+private def migrationRequest (owner : SacClassic.AccountId) (withCollateral : Bool) : GuestLedger.Request :=
+  let assets := if withCollateral then [.contractAddress usdcId] else []
+  let args := [.address owner, .u64 0, .u32 1, .u32 1, .contractAddress blend_poolId,
+    .vector assets, .vector [], .vector []]
+  let withdraw : RuntimeVal := .map [
+    (.symbol "address".toUTF8, .contractAddress usdcId),
+    (.symbol "amount".toUTF8, supplyAmount (10^30)),
+    (.symbol "request_type".toUTF8, .u32 3)]
+  let submitArgs : List RuntimeVal := [.address owner, .contractAddress controllerId, .contractAddress controllerId, .vector [withdraw]]
+  let children : List (Auth.Tree RuntimeVal) :=
+    if withCollateral then [.node ⟨blend_poolId, "submit", submitArgs⟩ []] else []
+  { functionName := "migrate_from_blend", args,
+    grants := [.node ⟨controllerId, "migrate_from_blend", args⟩ children] }
+
+private def guardSlot : Storage.Slot Auth.ContractId RuntimeVal :=
+  ⟨controllerId, .temporary, .vector [.symbol "FlashLoanOngoing".toUTF8]⟩
+
+private def migrate (linked : LinkedLedger.Registry fixtureProtocol) (owner : SacClassic.AccountId) :=
+  let ctx := observedWriteContext (context owner) nativeInitial nativeMigrated
+  let transient : List (Storage.Slot Auth.ContractId RuntimeVal) := [
+    guardSlot,
+    ⟨controllerId, .persistent, .vector [.symbol "BorrowPositions".toUTF8, .u64 1]⟩,
+    ⟨position_nftId, .persistent, .vector [.symbol "Balance".toUTF8, .address owner]⟩,
+    ⟨position_nftId, .persistent, .vector [.symbol "OwnerTokens".toUTF8,
+      .map [(.symbol "index".toUTF8, .u32 0), (.symbol "owner".toUTF8, .address owner)]]⟩
+  ]
+  let footprint slot := if transient.contains slot then some .readWrite else ctx.storage.footprint slot
+  LinkedLedger.runExport linked { ctx with storage := { ctx.storage with footprint } } 500000 32
+
+private def blendCollateral (ledger : GuestLedger.LedgerState) (owner : SacClassic.AccountId) : Option RuntimeVal := do
+  let key := RuntimeVal.vector [.symbol "Positions".toUTF8, .address owner]
+  let positions ← Storage.valueAt ledger.store ⟨blend_poolId, .persistent, key⟩
+  contractField positions "collateral"
+
+private def contractBalance (ledger : GuestLedger.LedgerState) (owner : Auth.ContractId) : Option Int := do
+  let key := RuntimeVal.vector [.symbol "Balance".toUTF8, .contractAddress owner]
+  let value ← Storage.valueAt ledger.store ⟨usdcId, .persistent, key⟩
+  let .int128 .signed balance ← contractField value "amount" | none
+  return balance.toInt
+
+private def spokeUsage (ledger : GuestLedger.LedgerState) (field : String) : Option RuntimeVal := do
+  let key := RuntimeVal.vector [.symbol "SpokeUsage".toUTF8, .u32 1, hubAsset usdcId]
+  let usage ← Storage.valueAt ledger.store ⟨controllerId, .persistent, key⟩
+  contractField usage field
+
+private def collateralAmount : Int := 20000000000
+private def collateralShares : Int := 2000 * 10^27
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let run := migrate linked sourceOwner
+  let (receipt, final) ← match run initial (migrationRequest sourceOwner true) with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"collateral-only Blend migration failed: {repr trap}")
+  check "created account id" (receipt.value = .u64 1)
+  checkLedger "collateral-only Blend migration" nativeInitial nativeMigrated final
+  checkEvents "collateral-only Blend migration" nativeMigratedEvents receipt
+  check "initial Blend collateral" (
+    blendCollateral initial sourceOwner = some (.map [(.u32 0, supplyAmount collateralAmount)]))
+  check "Blend collateral completely swept" (blendCollateral final sourceOwner = some (.map []))
+  check "other Blend collateral unchanged" (blendCollateral final sourceDonor = blendCollateral initial sourceDonor)
+
+  let some (.int128 .signed oldPoolSupply) := poolField initial "supplied" | throw (IO.userError "missing Pool shares")
+  let some (.int128 .signed oldCash) := poolField initial "cash" | throw (IO.userError "missing Pool cash")
+  check "cash tracks measured Blend receipt" (poolField final "cash" = some (supplyAmount (oldCash.toInt + collateralAmount)))
+  check "exact Pool supply shares" (poolField final "supplied" = some (supplyAmount (oldPoolSupply.toInt + collateralShares)))
+  check "exact minted account shares" (claimShares final 1 = some (supplyAmount collateralShares))
+  check "exact new spoke supply usage" (spokeUsage final "supplied_scaled_ray" = some (supplyAmount collateralShares))
+  check "spoke debt stays zero" (spokeUsage final "borrowed_scaled_ray" = some (supplyAmount 0))
+  for field in ["borrowed", "revenue", "supply_index", "borrow_index"] do
+    check s!"unchanged Pool {field}" (poolField final field = poolField initial field)
+  let borrowKey := RuntimeVal.vector [.symbol "BorrowPositions".toUTF8, .u64 1]
+  check "no new account debt" (Storage.valueAt final.store ⟨controllerId, .persistent, borrowKey⟩ = none)
+  let ownerKey := RuntimeVal.vector [.symbol "Owner".toUTF8, .u32 1]
+  check "return NFT belongs to source" (
+    Storage.valueAt final.store ⟨position_nftId, .persistent, ownerKey⟩ = some (.address sourceOwner))
+  let some blendCash := contractBalance initial blend_poolId | throw (IO.userError "missing Blend cash")
+  let some poolCash := contractBalance initial poolId | throw (IO.userError "missing Pool token balance")
+  check "Blend transferred exact cash" (contractBalance final blend_poolId = some (blendCash - collateralAmount))
+  check "Pool received exact cash" (contractBalance final poolId = some (poolCash + collateralAmount))
+  check "Controller reserve unchanged" (contractBalance initial controllerId = some 77 ∧ contractBalance final controllerId = some 77)
+  check "source wallet unchanged" (tokenBalance initial sourceOwner = some 0 ∧ tokenBalance final sourceOwner = some 0)
+  check "temporary flash guard removed" (final.store guardSlot = none)
+
+  for (label, owner, withCollateral, expected, after, events) in [
+    ("empty migration", sourceOwner, false, Trap.hostError 0 16, nativeEmpty, nativeEmptyEvents),
+    ("post-sweep spoke cap", sourceDonor, true, Trap.hostError 0 311, nativeCap, nativeCapEvents)
+  ] do
+    let (result, rolledBack) := Transaction.step (migrate linked owner) initial (migrationRequest owner withCollateral)
+    let .error trap := result | throw (IO.userError s!"{label} unexpectedly succeeded")
+    check s!"{label} exact first error" (trap = expected)
+    checkLedger s!"{label} outer rollback" nativeInitial after rolledBack
+    check s!"{label} committed native events" events.isEmpty
+    check s!"{label} guard rolled back" (rolledBack.store guardSlot = none)
+  IO.println "Lean Blend migration replay passed: collateral sweep, exact Pool receipt, and two atomic rejections."

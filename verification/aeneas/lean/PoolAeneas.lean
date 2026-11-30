@@ -22,22 +22,41 @@ import PoolAeneas.Proofs.RatesCurveRates
 import PoolAeneas.Proofs.RatesIndex
 -- Pool proofs.
 import PoolAeneas.Proofs.Basic
+import PoolAeneas.Proofs.RatesAdmission
+import PoolAeneas.Proofs.Reconciliation
 import PoolAeneas.Proofs.Wrappers
 import PoolAeneas.Proofs.Shares
 import PoolAeneas.Proofs.Guards
+import PoolAeneas.Proofs.SupplyAdmission
 import PoolAeneas.Proofs.Cash
 import PoolAeneas.Proofs.Interest
 import PoolAeneas.Proofs.Flash
+import PoolAeneas.Proofs.FlashTermsOutcome
+import PoolAeneas.Proofs.FlashVertical
 import PoolAeneas.Proofs.Compound
 import PoolAeneas.Proofs.Accrual
 import PoolAeneas.Proofs.GlobalSync
 -- Operation legs and the Certora pool summaries.
 import PoolAeneas.Proofs.Legs
 import PoolAeneas.Proofs.Legs2
+import PoolAeneas.Proofs.StrategySwap
+import PoolAeneas.Proofs.StrategyOrigination
+import PoolAeneas.Proofs.StrategyVertical
+import PoolAeneas.Proofs.FlashPositionFunding
+import PoolAeneas.Proofs.FlashPositionComposition
+import PoolAeneas.Proofs.FlashPositionVerticalDraft
+import PoolAeneas.Proofs.NetSettlementReconciliation
+import PoolAeneas.Proofs.StrategyUserFlows
 import PoolAeneas.Proofs.Summaries
+import PoolAeneas.Proofs.SupplyVertical
+import PoolAeneas.Proofs.SupplyWasmRefinement
 import PoolAeneas.Proofs.NoFit
+import PoolAeneas.Proofs.WithdrawSourceSummary
+import PoolAeneas.Proofs.RepayVertical
 -- The market value ceiling as a stored-state invariant of every leg.
 import PoolAeneas.Proofs.ValueCeiling
+-- Aeneas-first Borrow vertical slice: source-level success and first errors.
+import PoolAeneas.Proofs.BorrowVertical
 import Audit
 
 -- Fails the build on any `sorry`, `native_decide` or added axiom in this

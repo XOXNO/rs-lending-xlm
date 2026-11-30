@@ -1,0 +1,1381 @@
+{
+  "contract": "price_aggregator",
+  "source_commit": "72879c0935502441d0ce2f9bcce4468c85d8b3b5",
+  "artifact_sha256": "a250d43bfca2867965910abdb39308a7b16173699edb12e6c9116eddd7c33542",
+  "exports": {
+    "__constructor": [
+      {
+        "id": "owner_initialized",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":54},{"path":"contracts/price-aggregator/src/lib.rs","line":55},{"path":"contracts/price-aggregator/src/lib.rs","line":56},{"path":"contracts/price-aggregator/src/lib.rs","line":57}],
+        "description": "The Host deploys a new instance, the constructor stores the supplied address as owner, emits OwnershipTransferCompleted, renews the instance TTL, and returns void. Deployment-authority checks belong to the Host."
+      },
+      {
+        "id": "deployment_no_deployer_grant",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":54}],
+        "description": "In the decoded Protocol 28 source-account CreateContractV2 path, an account deployer requests the pinned Price Aggregator executable with one typed account or contract owner address and no authorization grants. The Host returns Auth/InvalidAction (9,6) before staging the instance, consulting the executable, or calling the constructor. This preserves the entire initial ledger and returns no committed invocation or events."
+      },
+      {
+        "id": "deployment_nonmatching_grant",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/price-aggregator/src/lib.rs",
+            "line": 54
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/lifecycle.rs",
+            "line": 215,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Auth.InvalidAction. A fresh account deployment with nonempty authorization grants whose roots do not match the full creation frame fails before staging or guest entry. The outer invocation preserves the ledger and commits no events."
+      },
+      {
+        "id": "guest_input_invalid",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":54}],
+        "description": "Soroban export argument decoding rejects a malformed argument before entering the Rust function. The exact VM/Host outcome depends on the type and invalid encoding."
+      },
+      {
+        "id": "owner_already_set",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":55}],
+        "description": "The Ownable function rejects an existing owner slot with contract error 2102 before writing or emitting. Requires an entry state with an existing slot; reachability via canonical Host deployment remains to be decided."
+      },
+      {
+        "id": "direct_constructor_call",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":54}],
+        "description": "Ordinary public invocation rejects the reserved __constructor entry with Host Context/InvalidAction (2,6) before resolving the target or checking authorization. The ledger and committed events are unchanged. A Host-mediated deployment uses the constructor path."
+      }
+    ],
+    "get_owner": [
+      {
+        "id": "owner_present",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":64},{"path":"contracts/price-aggregator/src/lib.rs","line":65},{"path":"contracts/price-aggregator/src/lib.rs","line":66}],
+        "description": "Public, renews the instance lifetime and returns the stored owner Address. No registry write or application event."
+      },
+      {
+        "id": "owner_absent",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":64},{"path":"contracts/price-aggregator/src/lib.rs","line":66}],
+        "description": "Public, renews the instance lifetime and returns None (ScVal::Void) for a missing owner slot. Reachability from a successful constructor remains to be decided."
+      }
+    ],
+    "oracle": [
+      {
+        "id": "registered_oracle",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":103},{"path":"contracts/price-aggregator/src/lib.rs","line":104},{"path":"contracts/price-aggregator/src/registry.rs","line":35},{"path":"contracts/price-aggregator/src/registry.rs","line":38}],
+        "description": "Public, returns Some of the configured AssetOracle and renews instance and matching persistent entry TTL. No application event."
+      },
+      {
+        "id": "unregistered_oracle",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":103},{"path":"contracts/price-aggregator/src/registry.rs","line":37}],
+        "description": "Public, returns None (ScVal::Void) for a missing configuration. Instance TTL can renew; no registry write or application event."
+      },
+      {
+        "id": "guest_input_invalid",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":103}],
+        "description": "Soroban export argument decoding rejects a malformed argument before entering the Rust function. The exact VM/Host outcome depends on the type and invalid encoding."
+      }
+    ],
+    "prices": [
+      {
+        "id": "empty_prices",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":71},{"path":"contracts/price-aggregator/src/lib.rs","line":73},{"path":"contracts/price-aggregator/src/session.rs","line":166}],
+        "description": "Public empty request returns an empty map and can renew instance TTL. No provider call or application event."
+      },
+      {
+        "id": "single_source",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":115},{"path":"contracts/price-aggregator/src/engine.rs","line":196}],
+        "description": "For a valid one-source observation returns the WAD price, the observation timestamp, and the configured asset decimals. Public, subject to this and all other requested keys being accepted. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "two_sources",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":437},{"path":"contracts/price-aggregator/src/tolerance.rs","line":29},{"path":"contracts/price-aggregator/src/engine.rs","line":196}],
+        "description": "For two accepted readings returns the midpoint, using checked i128 sum followed by division by two truncated toward zero, the earlier old-sample timestamp, and the configured asset decimals. Public, subject to this and all other requested keys being accepted. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "cached_duplicate",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":74},{"path":"contracts/price-aggregator/src/engine.rs","line":247}],
+        "description": "On a previously resolved key returns its cached price and places one map entry under the duplicate key. Public, subject to every requested key being accepted. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "composition_depth",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":397},{"path":"contracts/price-aggregator/src/engine.rs","line":361}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. Resolution depth exceeds the limit before a cycle or missing-key check at that node. The exact contract error is 229. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "composition_cycle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":401},{"path":"contracts/price-aggregator/src/engine.rs","line":364}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. Depth passes and the key is on the current resolution stack. The exact contract error is 225. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "missing_oracle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":409},{"path":"contracts/price-aggregator/src/engine.rs","line":369}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. Depth and cycle checks pass and the registry key is absent. The exact contract error is 216. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "bad_source_count",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":519}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. A found oracle has a source count outside one or two. The exact contract error is 231. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "unreadable_sources",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":109},{"path":"contracts/price-aggregator/src/engine.rs","line":432},{"path":"contracts/price-aggregator/src/engine.rs","line":531},{"path":"contracts/price-aggregator/src/engine.rs","line":545}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. Composition otherwise returns no observations, establishing NoLastPrice. The exact contract error is 210. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "scaled_factor_range",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":659},{"path":"contracts/price-aggregator/src/engine.rs","line":663}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. A readable factor lies outside its configured bounds before quote resolution. The exact contract error is 230. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "scaled_product_unrepresentable",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":667},{"path":"contracts/price-aggregator/src/engine.rs","line":669}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. Factor and nested quote pass and the WAD multiplication cannot represent its result. The exact contract error is 217. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "aquarius_binding",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":77},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":78},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":81},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":84}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. The Aquarius binding, pool kind, share key, or reported decimals fail their ordered checks. The exact contract error is 210. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "aquarius_pool_read",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":87},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":90},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":92},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":109}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. Aquarius binding and nested prices pass. A required reserves, shares, or stable amplification read cannot be obtained, in their evaluation order. The exact contract error is 210. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "aquarius_liquidity_math",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":108},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":116}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. Aquarius reads and nested resolutions pass and the fair-price arithmetic or the pool value multiplication fails. The exact contract error is 217. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "aquarius_liquidity_low",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":117}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. Aquarius fair price and representable value succeed, but the value is below the configured minimum. The exact contract error is 235. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "curve_binding",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/curve.rs","line":70}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. Curve pool binding fails before constituent price resolution. The exact contract error is 236. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "curve_pool_read",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/curve.rs","line":80},{"path":"contracts/price-aggregator/src/providers/curve.rs","line":85}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. Curve pool binding and constituent prices pass but the virtual price or total supply cannot be read, in that order. The exact contract error is 210. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "curve_liquidity_low",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/curve.rs","line":90},{"path":"contracts/price-aggregator/src/providers/curve.rs","line":91}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. Curve reads and constituent prices pass but the floor-saturating value is below the configured minimum. The exact contract error is 237. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "stale_outcome",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":153},{"path":"contracts/price-aggregator/src/engine.rs","line":160},{"path":"contracts/price-aggregator/src/engine.rs","line":437},{"path":"contracts/price-aggregator/src/engine.rs","line":575}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. No carried error or missing oracle precedes staleness. A stale source or market-leg age spread makes the outcome stale before deviation is tested. The exact contract error is 206. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "unsafe_deviation",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":131},{"path":"contracts/price-aggregator/src/engine.rs","line":163},{"path":"contracts/price-aggregator/src/engine.rs","line":445}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. No earlier failure, including staleness. A fresh partial outcome or out-of-tolerance two-leg outcome is unsafe. The exact contract error is 205. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "nonpositive_outcome",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":166},{"path":"contracts/price-aggregator/src/tolerance.rs","line":29}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. No prior failure and final price is nonpositive, including the checked midpoint overflow sentinel if reached. The exact contract error is 217. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "outside_sanity_band",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":169}],
+        "description": "For prices, this is the first failing key in iteration order after warming and earlier key resolutions. No prior failure and final positive price is strictly outside the configured inclusive sanity bounds. The exact contract error is 223. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "guest_input_invalid",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":71}],
+        "description": "Soroban export argument decoding rejects a malformed argument before entering the Rust function. The exact VM/Host outcome depends on the type and invalid encoding."
+      }
+    ],
+    "quotes": [
+      {
+        "id": "empty_quotes",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":82},{"path":"contracts/price-aggregator/src/lib.rs","line":84},{"path":"contracts/price-aggregator/src/session.rs","line":166}],
+        "description": "Public empty request returns an empty map and can renew instance TTL. No provider call or application event."
+      },
+      {
+        "id": "valid_single_source",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":115},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "Public successful status for a usable single input copies the price into final and both leg fields, reports the observation timestamp, and is valid with no error code. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "valid_two_sources",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":437},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "Public successful status for two usable readings reports both legs, their checked-sum truncated midpoint and the earlier old-sample timestamp, valid with no error code. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "cached_duplicate",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":85},{"path":"contracts/price-aggregator/src/engine.rs","line":259}],
+        "description": "Public duplicate request uses the cached per-key status, including unusable statuses, and returns one map entry per distinct key. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "composition_depth",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":397},{"path":"contracts/price-aggregator/src/engine.rs","line":361},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "Resolution depth exceeds the limit before a cycle or missing-key check at that node. The public batch returns a per-key PriceStatus with valid false and error_code 229, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "composition_cycle",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":401},{"path":"contracts/price-aggregator/src/engine.rs","line":364},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "Depth passes and the key is on the current resolution stack. The public batch returns a per-key PriceStatus with valid false and error_code 225, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "missing_oracle",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":409},{"path":"contracts/price-aggregator/src/engine.rs","line":369},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "Depth and cycle checks pass and the registry key is absent. The public batch returns a per-key PriceStatus with valid false and error_code 216, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "bad_source_count",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":519},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "A found oracle has a source count outside one or two. The public batch returns a per-key PriceStatus with valid false and error_code 231, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "unreadable_sources",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":109},{"path":"contracts/price-aggregator/src/engine.rs","line":432},{"path":"contracts/price-aggregator/src/engine.rs","line":531},{"path":"contracts/price-aggregator/src/engine.rs","line":545},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "Composition otherwise returns no observations, establishing NoLastPrice. The public batch returns a per-key PriceStatus with valid false and error_code 210, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "scaled_factor_range",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":659},{"path":"contracts/price-aggregator/src/engine.rs","line":663},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "A readable factor lies outside its configured bounds before quote resolution. The public batch returns a per-key PriceStatus with valid false and error_code 230, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "scaled_product_unrepresentable",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":667},{"path":"contracts/price-aggregator/src/engine.rs","line":669},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "Factor and nested quote pass and the WAD multiplication cannot represent its result. The public batch returns a per-key PriceStatus with valid false and error_code 217, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "aquarius_binding",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":77},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":78},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":81},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":84},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "The Aquarius binding, pool kind, share key, or reported decimals fail their ordered checks. The public batch returns a per-key PriceStatus with valid false and error_code 210, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "aquarius_pool_read",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":87},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":90},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":92},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":109},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "Aquarius binding and nested prices pass. A required reserves, shares, or stable amplification read cannot be obtained, in their evaluation order. The public batch returns a per-key PriceStatus with valid false and error_code 210, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "aquarius_liquidity_math",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":108},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":116},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "Aquarius reads and nested resolutions pass and the fair-price arithmetic or the pool value multiplication fails. The public batch returns a per-key PriceStatus with valid false and error_code 217, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "aquarius_liquidity_low",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":117},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "Aquarius fair price and representable value succeed, but the value is below the configured minimum. The public batch returns a per-key PriceStatus with valid false and error_code 235, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "curve_binding",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/curve.rs","line":70},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "Curve pool binding fails before constituent price resolution. The public batch returns a per-key PriceStatus with valid false and error_code 236, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "curve_pool_read",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/curve.rs","line":80},{"path":"contracts/price-aggregator/src/providers/curve.rs","line":85},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "Curve pool binding and constituent prices pass but the virtual price or total supply cannot be read, in that order. The public batch returns a per-key PriceStatus with valid false and error_code 210, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "curve_liquidity_low",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/curve.rs","line":90},{"path":"contracts/price-aggregator/src/providers/curve.rs","line":91},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "Curve reads and constituent prices pass but the floor-saturating value is below the configured minimum. The public batch returns a per-key PriceStatus with valid false and error_code 237, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "stale_outcome",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":153},{"path":"contracts/price-aggregator/src/engine.rs","line":160},{"path":"contracts/price-aggregator/src/engine.rs","line":437},{"path":"contracts/price-aggregator/src/engine.rs","line":575},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "No carried error or missing oracle precedes staleness. A stale source or market-leg age spread makes the outcome stale before deviation is tested. The public batch returns a per-key PriceStatus with valid false and error_code 206, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "unsafe_deviation",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":131},{"path":"contracts/price-aggregator/src/engine.rs","line":163},{"path":"contracts/price-aggregator/src/engine.rs","line":445},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "No earlier failure, including staleness. A fresh partial outcome or out-of-tolerance two-leg outcome is unsafe. The public batch returns a per-key PriceStatus with valid false and error_code 205, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "nonpositive_outcome",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":166},{"path":"contracts/price-aggregator/src/tolerance.rs","line":29},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "No prior failure and final price is nonpositive, including the checked midpoint overflow sentinel if reached. The public batch returns a per-key PriceStatus with valid false and error_code 217, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "outside_sanity_band",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":169},{"path":"contracts/price-aggregator/src/engine.rs","line":223}],
+        "description": "No prior failure and final positive price is strictly outside the configured inclusive sanity bounds. The public batch returns a per-key PriceStatus with valid false and error_code 223, preserving raw outcome fields for outcome checks and zeroing them for carried resolution errors. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "guest_input_invalid",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":82}],
+        "description": "Soroban export argument decoding rejects a malformed argument before entering the Rust function. The exact VM/Host outcome depends on the type and invalid encoding."
+      }
+    ],
+    "price_spread": [
+      {
+        "id": "single_source_spread",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":93},{"path":"contracts/price-aggregator/src/engine.rs","line":115}],
+        "description": "Public successful single observation returns two equal WAD amounts, both the observation price. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "dual_source_spread_first_lower",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":95},{"path":"contracts/price-aggregator/src/lib.rs","line":97},{"path":"contracts/price-aggregator/src/engine.rs","line":437}],
+        "description": "Public successful two-source outcome returns (first WAD, second WAD) when first is at most second. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "dual_source_spread_second_lower",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":95},{"path":"contracts/price-aggregator/src/lib.rs","line":97},{"path":"contracts/price-aggregator/src/engine.rs","line":437}],
+        "description": "Public successful two-source outcome returns (second WAD, first WAD) when second is lower. Renews instance TTL and renews persistent registry TTL for each configuration found, including during warming and nested reads. Session caches are invocation-local. Provider call effects must be specified separately."
+      },
+      {
+        "id": "composition_depth",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":397},{"path":"contracts/price-aggregator/src/engine.rs","line":361}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. Resolution depth exceeds the limit before a cycle or missing-key check at that node. The exact contract error is 229. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "composition_cycle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":401},{"path":"contracts/price-aggregator/src/engine.rs","line":364}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. Depth passes and the key is on the current resolution stack. The exact contract error is 225. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "missing_oracle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":409},{"path":"contracts/price-aggregator/src/engine.rs","line":369}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. Depth and cycle checks pass and the registry key is absent. The exact contract error is 216. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "bad_source_count",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":519}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. A found oracle has a source count outside one or two. The exact contract error is 231. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "unreadable_sources",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":109},{"path":"contracts/price-aggregator/src/engine.rs","line":432},{"path":"contracts/price-aggregator/src/engine.rs","line":531},{"path":"contracts/price-aggregator/src/engine.rs","line":545}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. Composition otherwise returns no observations, establishing NoLastPrice. The exact contract error is 210. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "scaled_factor_range",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":659},{"path":"contracts/price-aggregator/src/engine.rs","line":663}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. A readable factor lies outside its configured bounds before quote resolution. The exact contract error is 230. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "scaled_product_unrepresentable",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":667},{"path":"contracts/price-aggregator/src/engine.rs","line":669}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. Factor and nested quote pass and the WAD multiplication cannot represent its result. The exact contract error is 217. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "aquarius_binding",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":77},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":78},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":81},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":84}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. The Aquarius binding, pool kind, share key, or reported decimals fail their ordered checks. The exact contract error is 210. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "aquarius_pool_read",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":87},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":90},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":92},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":109}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. Aquarius binding and nested prices pass. A required reserves, shares, or stable amplification read cannot be obtained, in their evaluation order. The exact contract error is 210. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "aquarius_liquidity_math",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":108},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":116}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. Aquarius reads and nested resolutions pass and the fair-price arithmetic or the pool value multiplication fails. The exact contract error is 217. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "aquarius_liquidity_low",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":117}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. Aquarius fair price and representable value succeed, but the value is below the configured minimum. The exact contract error is 235. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "curve_binding",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/curve.rs","line":70}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. Curve pool binding fails before constituent price resolution. The exact contract error is 236. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "curve_pool_read",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/curve.rs","line":80},{"path":"contracts/price-aggregator/src/providers/curve.rs","line":85}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. Curve pool binding and constituent prices pass but the virtual price or total supply cannot be read, in that order. The exact contract error is 210. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "curve_liquidity_low",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/curve.rs","line":90},{"path":"contracts/price-aggregator/src/providers/curve.rs","line":91}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. Curve reads and constituent prices pass but the floor-saturating value is below the configured minimum. The exact contract error is 237. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "stale_outcome",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":153},{"path":"contracts/price-aggregator/src/engine.rs","line":160},{"path":"contracts/price-aggregator/src/engine.rs","line":437},{"path":"contracts/price-aggregator/src/engine.rs","line":575}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. No carried error or missing oracle precedes staleness. A stale source or market-leg age spread makes the outcome stale before deviation is tested. The exact contract error is 206. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "unsafe_deviation",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":131},{"path":"contracts/price-aggregator/src/engine.rs","line":163},{"path":"contracts/price-aggregator/src/engine.rs","line":445}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. No earlier failure, including staleness. A fresh partial outcome or out-of-tolerance two-leg outcome is unsafe. The exact contract error is 205. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "nonpositive_outcome",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":166},{"path":"contracts/price-aggregator/src/tolerance.rs","line":29}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. No prior failure and final price is nonpositive, including the checked midpoint overflow sentinel if reached. The exact contract error is 217. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "outside_sanity_band",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":169}],
+        "description": "For price_spread, failure of the single key is forced before ordering the two legs. No prior failure and final positive price is strictly outside the configured inclusive sanity bounds. The exact contract error is 223. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "guest_input_invalid",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":93}],
+        "description": "Soroban export argument decoding rejects a malformed argument before entering the Rust function. The exact VM/Host outcome depends on the type and invalid encoding."
+      }
+    ],
+    "set_oracle": [
+      {
+        "id": "register_non_lp",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":110},{"path":"contracts/price-aggregator/src/admin.rs","line":84},{"path":"contracts/price-aggregator/src/admin.rs","line":98},{"path":"contracts/price-aggregator/src/admin.rs","line":101},{"path":"contracts/price-aggregator/src/registry.rs","line":55}],
+        "description": "Stored owner authorizes the exact call. A new non-LP config passes structural checks and provider attestation, and its soft probe has no configuration error. Store it, append its key to the index, structurally revalidate dependents, publish the config event, and return void."
+      },
+      {
+        "id": "replace_non_lp",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":110},{"path":"contracts/price-aggregator/src/admin.rs","line":85},{"path":"contracts/price-aggregator/src/admin.rs","line":98},{"path":"contracts/price-aggregator/src/admin.rs","line":101},{"path":"contracts/price-aggregator/src/registry.rs","line":55}],
+        "description": "Stored owner authorizes the exact call. An existing non-LP config retains asset decimals and passes all applicable checks. After storing it and revalidating dependents, emit the config event and return void. Existing index membership is retained."
+      },
+      {
+        "id": "register_lp",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":110},{"path":"contracts/price-aggregator/src/admin.rs","line":92},{"path":"contracts/price-aggregator/src/admin.rs","line":95},{"path":"contracts/price-aggregator/src/admin.rs","line":101},{"path":"contracts/price-aggregator/src/registry.rs","line":55}],
+        "description": "Stored owner authorizes the exact call. A new config passes structural checks and attestation, plus the LP hard probe. Store it, index it, revalidate dependents, publish the config event, and return void."
+      },
+      {
+        "id": "replace_lp",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":110},{"path":"contracts/price-aggregator/src/admin.rs","line":85},{"path":"contracts/price-aggregator/src/admin.rs","line":95},{"path":"contracts/price-aggregator/src/admin.rs","line":101},{"path":"contracts/price-aggregator/src/registry.rs","line":55}],
+        "description": "Stored owner authorizes the exact call. An existing LP config retains asset decimals and passes all applicable checks including the hard probe. Store it, retain index membership, revalidate dependents, publish the config event, and return void."
+      },
+      {
+        "id": "owner_not_set",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":110}],
+        "description": "If the instance has no recorded owner, the Ownable guard aborts with contract error 2100 before renewal or oracle work. Reachability from a successful constructor still needs proof."
+      },
+      {
+        "id": "owner_authorization_failed",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":110}],
+        "description": "The stored owner's require_auth fails at the Host before renewal or oracle work. In the missing matching-account-authorization case the result is Auth/InvalidAction (9,6). The remaining auth modes and exact Host failures require their own evidence."
+      },
+      {
+        "id": "replacement_decimals_changed",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":85},{"path":"contracts/price-aggregator/src/admin.rs","line":89}],
+        "description": "Authorized call finds an existing oracle with different asset decimals. Contract error 221 before validating the new shape."
+      },
+      {
+        "id": "invalid_source_count",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/properties.rs","line":190},{"path":"contracts/price-aggregator/src/validation.rs","line":27}],
+        "description": "Owner authorization and any replacement-decimals check pass. Source count outside one or two, before source properties are derived. Contract error 231; the outer invocation rolls back."
+      },
+      {
+        "id": "dependency_depth",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/properties.rs","line":203},{"path":"contracts/price-aggregator/src/validation.rs","line":35}],
+        "description": "Owner authorization and any replacement-decimals check pass. Depth exceeds the limit while collecting properties, before entering the node, or a derived property depth fails the subsequent limit. Contract error 229; the outer invocation rolls back."
+      },
+      {
+        "id": "dependency_cycle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/properties.rs","line":147},{"path":"contracts/price-aggregator/src/properties.rs","line":149},{"path":"contracts/price-aggregator/src/session.rs","line":91}],
+        "description": "Owner authorization and any replacement-decimals check pass. With depth admitted, structural traversal encounters a key already on its current path before looking it up. Contract error 225; the outer invocation rolls back."
+      },
+      {
+        "id": "dependency_missing",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/properties.rs","line":149},{"path":"contracts/price-aggregator/src/properties.rs","line":151}],
+        "description": "Owner authorization and any replacement-decimals check pass. After depth and cycle guards, a required registered dependency is absent. Contract error 216; the outer invocation rolls back."
+      },
+      {
+        "id": "sanity_bounds_invalid",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":164},{"path":"common/src/validation.rs","line":170}],
+        "description": "Owner authorization and any replacement-decimals check pass. Structure derivation passes, then positivity, strict bound order, or the max-WAD guard fails. Contract error 224; the outer invocation rolls back."
+      },
+      {
+        "id": "sanity_width_minimum",
+        "outcome": "rejection",
+        "sources": [{"path":"common/src/validation.rs","line":176},{"path":"common/src/validation.rs","line":182}],
+        "description": "Owner authorization and any replacement-decimals check pass. Bounds are valid but the basis point width rounded down is below the minimum. Contract error 224; the outer invocation rolls back."
+      },
+      {
+        "id": "sanity_width_single_cap",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":179},{"path":"common/src/validation.rs","line":198},{"path":"common/src/validation.rs","line":204}],
+        "description": "Owner authorization and any replacement-decimals check pass. Bounds and minimum width pass but the basis point width rounded up exceeds the cap for a non-exempt non-LP oracle. Contract error 226; the outer invocation rolls back."
+      },
+      {
+        "id": "sanity_width_lp_cap",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":173},{"path":"common/src/validation.rs","line":215},{"path":"common/src/validation.rs","line":221}],
+        "description": "Owner authorization and any replacement-decimals check pass. Bounds and minimum width pass but the basis point width rounded up exceeds the LP cap. Contract error 226; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_asset_decimals",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":186},{"path":"contracts/price-aggregator/src/validation.rs","line":193}],
+        "description": "Owner authorization and any replacement-decimals check pass. Sanity checks pass but token decimals are out of range or reference decimals are nonzero. Contract error 221; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_feed_decimals",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":113},{"path":"contracts/price-aggregator/src/validation.rs","line":115},{"path":"contracts/price-aggregator/src/validation.rs","line":171}],
+        "description": "Owner authorization and any replacement-decimals check pass. Earlier structural checks pass but a direct feed or scaled factor has out-of-range decimals. Contract error 221; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_feed_age",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":174}],
+        "description": "Owner authorization and any replacement-decimals check pass. Feed decimals pass but a direct feed or scaled factor has an out-of-range staleness limit. Contract error 218; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_reflector_asset_type",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":178}],
+        "description": "Owner authorization and any replacement-decimals check pass. Feed decimals and age pass but a Reflector source names a string asset. Contract error 204; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_twap_zero_records",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":182},{"path":"common/src/validation.rs","line":233}],
+        "description": "Owner authorization and any replacement-decimals check pass. Reflector shape passes and TWAP count is zero. Contract error 219; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_twap_max_records",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":182},{"path":"common/src/validation.rs","line":234}],
+        "description": "Owner authorization and any replacement-decimals check pass. Reflector shape passes and nonzero TWAP count exceeds the maximum. Contract error 228; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_twap_smoothing_records",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":183}],
+        "description": "Owner authorization and any replacement-decimals check pass. The basic count check passes, but the Reflector TWAP count is below the smoothing minimum. Contract error 219; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_factor_bounds",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":114},{"path":"contracts/price-aggregator/src/validation.rs","line":207}],
+        "description": "Owner authorization and any replacement-decimals check pass. Scaled factor feed shape passes but its price bounds fail positivity, order, or the maximum bound. Contract error 224; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_shared_factor_width",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":192},{"path":"contracts/price-aggregator/src/admin.rs","line":200}],
+        "description": "Owner authorization and any replacement-decimals check pass. Scaled source shape passes but a shared factor in an exempt dual pair exceeds the single-source sanity-width cap. Contract error 226; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_aquarius_decimals",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":135},{"path":"contracts/price-aggregator/src/validation.rs","line":139}],
+        "description": "Owner authorization and any replacement-decimals check pass. At an Aquarius source, reserve decimals are out of range before token binding checks. Contract error 221; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_aquarius_shape",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":142}],
+        "description": "Owner authorization and any replacement-decimals check pass. Aquarius reserve decimals pass, but token/key pairs or the minimum pool value fail a source shape check. Contract error 220; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_curve_shape",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":121}],
+        "description": "Owner authorization and any replacement-decimals check pass. The Curve source has an inadmissible coin count or nonpositive minimum pool value. Contract error 220; the outer invocation rolls back."
+      },
+      {
+        "id": "lp_requires_single_source",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":208}],
+        "description": "Owner authorization and any replacement-decimals check pass. All source shapes pass but the configured LP entry has a second source. Contract error 231; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_staleness_envelope",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":217},{"path":"contracts/price-aggregator/src/validation.rs","line":50}],
+        "description": "Owner authorization and any replacement-decimals check pass. Source shape and composition checks pass but the oracle staleness limit is out of bounds or looser source limits exceed it. Contract error 218; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_market_smoothing",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":218},{"path":"contracts/price-aggregator/src/validation.rs","line":60}],
+        "description": "Owner authorization and any replacement-decimals check pass. Earlier validation passes, a non-LP first source contains an unsmoothed market leg, and an optional second source supplies no smoothing backstop. Contract error 38; the outer invocation rolls back."
+      },
+      {
+        "id": "tolerance_bounds",
+        "outcome": "rejection",
+        "sources": [{"path":"common/src/validation.rs","line":145}],
+        "description": "Owner authorization and any replacement-decimals check pass. The bounds on the pair of tolerance ratios fail before checking the reciprocal. Contract error 208; the outer invocation rolls back."
+      },
+      {
+        "id": "tolerance_reciprocal",
+        "outcome": "rejection",
+        "sources": [{"path":"common/src/validation.rs","line":154},{"path":"common/src/validation.rs","line":157}],
+        "description": "Owner authorization and any replacement-decimals check pass. Tolerance bounds pass but the lower ratio differs from the rounded half-up BPS reciprocal. Contract error 208; the outer invocation rolls back."
+      },
+      {
+        "id": "source_independence",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":222},{"path":"contracts/price-aggregator/src/validation.rs","line":82},{"path":"contracts/price-aggregator/src/validation.rs","line":87}],
+        "description": "Owner authorization and any replacement-decimals check pass. Earlier structural checks pass and a dual-source independence declaration fails. Disjoint rejects any shared provider; AllowShared must be nonempty and cover the shared set, and must match it exactly where specified. Contract error 232; the outer invocation rolls back."
+      },
+      {
+        "id": "reflector_quote_mismatch",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":48},{"path":"contracts/price-aggregator/src/providers/reflector.rs","line":38},{"path":"contracts/price-aggregator/src/providers/reflector.rs","line":84}],
+        "description": "After structure validation, Reflector attestation rejects a mismatched base/key pairing with contract error 220, before attested decimals or resolution."
+      },
+      {
+        "id": "reflector_decimals_mismatch",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/reflector.rs","line":39},{"path":"contracts/price-aggregator/src/providers/reflector.rs","line":40}],
+        "description": "Reflector base passes but reported decimals disagree, contract error 221."
+      },
+      {
+        "id": "reflector_resolution",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/reflector.rs","line":45},{"path":"contracts/price-aggregator/src/providers/reflector.rs","line":51}],
+        "description": "Reflector base and decimals pass but the reported resolution or TWAP-age envelope is inadmissible, contract error 222."
+      },
+      {
+        "id": "fixed_provider_decimals",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":50},{"path":"contracts/price-aggregator/src/admin.rs","line":55}],
+        "description": "RedStone or Chainlink declared decimals disagree with that provider's constant, contract error 221."
+      },
+      {
+        "id": "xoxno_decimals_mismatch",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":60},{"path":"contracts/price-aggregator/src/admin.rs","line":63}],
+        "description": "The Xoxno provider reports decimals other than the configured value, contract error 221."
+      },
+      {
+        "id": "xoxno_submission_age",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":66}],
+        "description": "Xoxno provider decimals pass but max age is shorter than its reported submission window, contract error 218."
+      },
+      {
+        "id": "aquarius_attestation_binding",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":34},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":49}],
+        "description": "Aquarius share token binding fails, contract error 220."
+      },
+      {
+        "id": "aquarius_attestation_state",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":36},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":43}],
+        "description": "Aquarius binding passes but the pool kind, amplification, positive reserves, or positive shares fails in that order, contract error 234."
+      },
+      {
+        "id": "aquarius_attestation_decimals",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":52}],
+        "description": "Aquarius binding and pool checks pass but the reported decimals mismatch, contract error 221."
+      },
+      {
+        "id": "probe_depth",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":182},{"path":"contracts/price-aggregator/src/engine.rs","line":283}],
+        "description": "The soft probe carries a depth error. The outer invocation aborts with contract error 229 before committing the edited oracle."
+      },
+      {
+        "id": "probe_cycle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":182},{"path":"contracts/price-aggregator/src/engine.rs","line":283}],
+        "description": "The soft probe carries a cycle error. The outer invocation aborts with contract error 225 before committing the edited oracle."
+      },
+      {
+        "id": "probe_source_count",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":182},{"path":"contracts/price-aggregator/src/engine.rs","line":283}],
+        "description": "The soft probe carries an invalid source-count error. The outer invocation aborts with contract error 231 before committing the edited oracle."
+      },
+      {
+        "id": "probe_missing_dependency",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":182},{"path":"contracts/price-aggregator/src/engine.rs","line":283}],
+        "description": "The soft probe carries a missing configuration error. The outer invocation aborts with contract error 216 before committing the edited oracle."
+      },
+      {
+        "id": "hard_probe_composition_depth",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":397},{"path":"contracts/price-aggregator/src/engine.rs","line":361}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. Resolution depth exceeds the limit before a cycle or missing-key check at that node. The exact contract error is 229. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_composition_cycle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":401},{"path":"contracts/price-aggregator/src/engine.rs","line":364}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. Depth passes and the key is on the current resolution stack. The exact contract error is 225. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_missing_oracle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":409},{"path":"contracts/price-aggregator/src/engine.rs","line":369}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. Depth and cycle checks pass and the registry key is absent. The exact contract error is 216. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_bad_source_count",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":519}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. A found oracle has a source count outside one or two. The exact contract error is 231. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_unreadable_sources",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":109},{"path":"contracts/price-aggregator/src/engine.rs","line":432},{"path":"contracts/price-aggregator/src/engine.rs","line":531},{"path":"contracts/price-aggregator/src/engine.rs","line":545}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. Composition otherwise returns no observations, establishing NoLastPrice. The exact contract error is 210. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_scaled_factor_range",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":659},{"path":"contracts/price-aggregator/src/engine.rs","line":663}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. A readable factor lies outside its configured bounds before quote resolution. The exact contract error is 230. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_scaled_product_unrepresentable",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":667},{"path":"contracts/price-aggregator/src/engine.rs","line":669}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. Factor and nested quote pass and the WAD multiplication cannot represent its result. The exact contract error is 217. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_aquarius_binding",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":77},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":78},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":81},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":84}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. The Aquarius binding, pool kind, share key, or reported decimals fail their ordered checks. The exact contract error is 210. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_aquarius_pool_read",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":87},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":90},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":92},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":109}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. Aquarius binding and nested prices pass. A required reserves, shares, or stable amplification read cannot be obtained, in their evaluation order. The exact contract error is 210. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_aquarius_liquidity_math",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":108},{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":116}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. Aquarius reads and nested resolutions pass and the fair-price arithmetic or the pool value multiplication fails. The exact contract error is 217. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_aquarius_liquidity_low",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/aquarius.rs","line":117}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. Aquarius fair price and representable value succeed, but the value is below the configured minimum. The exact contract error is 235. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_curve_binding",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/curve.rs","line":70}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. Curve pool binding fails before constituent price resolution. The exact contract error is 236. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_curve_pool_read",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/curve.rs","line":80},{"path":"contracts/price-aggregator/src/providers/curve.rs","line":85}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. Curve pool binding and constituent prices pass but the virtual price or total supply cannot be read, in that order. The exact contract error is 210. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_curve_liquidity_low",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/providers/curve.rs","line":90},{"path":"contracts/price-aggregator/src/providers/curve.rs","line":91}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. Curve reads and constituent prices pass but the floor-saturating value is below the configured minimum. The exact contract error is 237. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_stale_outcome",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":153},{"path":"contracts/price-aggregator/src/engine.rs","line":160},{"path":"contracts/price-aggregator/src/engine.rs","line":437},{"path":"contracts/price-aggregator/src/engine.rs","line":575}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. No carried error or missing oracle precedes staleness. A stale source or market-leg age spread makes the outcome stale before deviation is tested. The exact contract error is 206. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_unsafe_deviation",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":131},{"path":"contracts/price-aggregator/src/engine.rs","line":163},{"path":"contracts/price-aggregator/src/engine.rs","line":445}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. No earlier failure, including staleness. A fresh partial outcome or out-of-tolerance two-leg outcome is unsafe. The exact contract error is 205. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_nonpositive_outcome",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":166},{"path":"contracts/price-aggregator/src/tolerance.rs","line":29}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. No prior failure and final price is nonpositive, including the checked midpoint overflow sentinel if reached. The exact contract error is 217. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "hard_probe_outside_sanity_band",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":169}],
+        "description": "For an LP configuration the hard probe fails after validation and attestation. No prior failure and final positive price is strictly outside the configured inclusive sanity bounds. The exact contract error is 223. A failed outer invocation commits no ledger or events."
+      },
+      {
+        "id": "dependent_missing",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":101},{"path":"contracts/price-aggregator/src/admin.rs","line":115},{"path":"contracts/price-aggregator/src/admin.rs","line":120}],
+        "description": "After storing and indexing, an index entry identified as a dependent has no stored config, contract error 216. The store, index update, TTL effects, and events roll back. Its reachability requires the registry invariant."
+      },
+      {
+        "id": "dependent_invalid_source_count",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/properties.rs","line":190},{"path":"contracts/price-aggregator/src/validation.rs","line":27}],
+        "description": "During final dependent revalidation after the edited config was written. Source count outside one or two, before source properties are derived. Contract error 231; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_dependency_depth",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/properties.rs","line":203},{"path":"contracts/price-aggregator/src/validation.rs","line":35}],
+        "description": "During final dependent revalidation after the edited config was written. Depth exceeds the limit while collecting properties, before entering the node, or a derived property depth fails the subsequent limit. Contract error 229; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_dependency_cycle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/properties.rs","line":147},{"path":"contracts/price-aggregator/src/properties.rs","line":149},{"path":"contracts/price-aggregator/src/session.rs","line":91}],
+        "description": "During final dependent revalidation after the edited config was written. With depth admitted, structural traversal encounters a key already on its current path before looking it up. Contract error 225; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_dependency_missing",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/properties.rs","line":149},{"path":"contracts/price-aggregator/src/properties.rs","line":151}],
+        "description": "During final dependent revalidation after the edited config was written. After depth and cycle guards, a required registered dependency is absent. Contract error 216; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_sanity_bounds_invalid",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":164},{"path":"common/src/validation.rs","line":170}],
+        "description": "During final dependent revalidation after the edited config was written. Structure derivation passes, then positivity, strict bound order, or the max-WAD guard fails. Contract error 224; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_sanity_width_minimum",
+        "outcome": "rejection",
+        "sources": [{"path":"common/src/validation.rs","line":176},{"path":"common/src/validation.rs","line":182}],
+        "description": "During final dependent revalidation after the edited config was written. Bounds are valid but the basis point width rounded down is below the minimum. Contract error 224; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_sanity_width_single_cap",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":179},{"path":"common/src/validation.rs","line":198},{"path":"common/src/validation.rs","line":204}],
+        "description": "During final dependent revalidation after the edited config was written. Bounds and minimum width pass but the basis point width rounded up exceeds the cap for a non-exempt non-LP oracle. Contract error 226; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_sanity_width_lp_cap",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":173},{"path":"common/src/validation.rs","line":215},{"path":"common/src/validation.rs","line":221}],
+        "description": "During final dependent revalidation after the edited config was written. Bounds and minimum width pass but the basis point width rounded up exceeds the LP cap. Contract error 226; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_asset_decimals",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":186},{"path":"contracts/price-aggregator/src/validation.rs","line":193}],
+        "description": "During final dependent revalidation after the edited config was written. Sanity checks pass but token decimals are out of range or reference decimals are nonzero. Contract error 221; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_feed_decimals",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":113},{"path":"contracts/price-aggregator/src/validation.rs","line":115},{"path":"contracts/price-aggregator/src/validation.rs","line":171}],
+        "description": "During final dependent revalidation after the edited config was written. Earlier structural checks pass but a direct feed or scaled factor has out-of-range decimals. Contract error 221; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_feed_age",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":174}],
+        "description": "During final dependent revalidation after the edited config was written. Feed decimals pass but a direct feed or scaled factor has an out-of-range staleness limit. Contract error 218; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_reflector_asset_type",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":178}],
+        "description": "During final dependent revalidation after the edited config was written. Feed decimals and age pass but a Reflector source names a string asset. Contract error 204; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_twap_zero_records",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":182},{"path":"common/src/validation.rs","line":233}],
+        "description": "During final dependent revalidation after the edited config was written. Reflector shape passes and TWAP count is zero. Contract error 219; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_twap_max_records",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":182},{"path":"common/src/validation.rs","line":234}],
+        "description": "During final dependent revalidation after the edited config was written. Reflector shape passes and nonzero TWAP count exceeds the maximum. Contract error 228; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_twap_smoothing_records",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":183}],
+        "description": "During final dependent revalidation after the edited config was written. The basic count check passes, but the Reflector TWAP count is below the smoothing minimum. Contract error 219; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_factor_bounds",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":114},{"path":"contracts/price-aggregator/src/validation.rs","line":207}],
+        "description": "During final dependent revalidation after the edited config was written. Scaled factor feed shape passes but its price bounds fail positivity, order, or the maximum bound. Contract error 224; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_shared_factor_width",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":192},{"path":"contracts/price-aggregator/src/admin.rs","line":200}],
+        "description": "During final dependent revalidation after the edited config was written. Scaled source shape passes but a shared factor in an exempt dual pair exceeds the single-source sanity-width cap. Contract error 226; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_aquarius_decimals",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":135},{"path":"contracts/price-aggregator/src/validation.rs","line":139}],
+        "description": "During final dependent revalidation after the edited config was written. At an Aquarius source, reserve decimals are out of range before token binding checks. Contract error 221; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_aquarius_shape",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":142}],
+        "description": "During final dependent revalidation after the edited config was written. Aquarius reserve decimals pass, but token/key pairs or the minimum pool value fail a source shape check. Contract error 220; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_curve_shape",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":121}],
+        "description": "During final dependent revalidation after the edited config was written. The Curve source has an inadmissible coin count or nonpositive minimum pool value. Contract error 220; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_lp_requires_single_source",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":208}],
+        "description": "During final dependent revalidation after the edited config was written. All source shapes pass but the configured LP entry has a second source. Contract error 231; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_staleness_envelope",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":217},{"path":"contracts/price-aggregator/src/validation.rs","line":50}],
+        "description": "During final dependent revalidation after the edited config was written. Source shape and composition checks pass but the oracle staleness limit is out of bounds or looser source limits exceed it. Contract error 218; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_invalid_market_smoothing",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":218},{"path":"contracts/price-aggregator/src/validation.rs","line":60}],
+        "description": "During final dependent revalidation after the edited config was written. Earlier validation passes, a non-LP first source contains an unsmoothed market leg, and an optional second source supplies no smoothing backstop. Contract error 38; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_tolerance_bounds",
+        "outcome": "rejection",
+        "sources": [{"path":"common/src/validation.rs","line":145}],
+        "description": "During final dependent revalidation after the edited config was written. The bounds on the pair of tolerance ratios fail before checking the reciprocal. Contract error 208; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_tolerance_reciprocal",
+        "outcome": "rejection",
+        "sources": [{"path":"common/src/validation.rs","line":154},{"path":"common/src/validation.rs","line":157}],
+        "description": "During final dependent revalidation after the edited config was written. Tolerance bounds pass but the lower ratio differs from the rounded half-up BPS reciprocal. Contract error 208; the outer invocation rolls back."
+      },
+      {
+        "id": "dependent_source_independence",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":222},{"path":"contracts/price-aggregator/src/validation.rs","line":82},{"path":"contracts/price-aggregator/src/validation.rs","line":87}],
+        "description": "During final dependent revalidation after the edited config was written. Earlier structural checks pass and a dual-source independence declaration fails. Disjoint rejects any shared provider; AllowShared must be nonempty and cover the shared set, and must match it exactly where specified. Contract error 232; the outer invocation rolls back."
+      },
+      {
+        "id": "guest_input_invalid",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":111}],
+        "description": "Soroban export argument decoding rejects a malformed argument before entering the Rust function. The exact VM/Host outcome depends on the type and invalid encoding."
+      }
+    ],
+    "set_sanity_band": [
+      {
+        "id": "tightened_and_committed",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":117},{"path":"contracts/price-aggregator/src/admin.rs","line":239},{"path":"contracts/price-aggregator/src/admin.rs","line":252},{"path":"contracts/price-aggregator/src/registry.rs","line":77}],
+        "description": "Stored owner authorizes the exact call. Found oracle's bounds are narrowed or unchanged, structural validation and soft probe pass, then store the two bounds and publish config event, returning void. Instance and entry TTL can renew."
+      },
+      {
+        "id": "owner_not_set",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":117}],
+        "description": "If the instance has no recorded owner, the Ownable guard aborts with contract error 2100 before renewal or oracle work. Reachability from a successful constructor still needs proof."
+      },
+      {
+        "id": "owner_authorization_failed",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":117}],
+        "description": "The stored owner's require_auth fails at the Host before renewal or oracle work. In the missing matching-account-authorization case the result is Auth/InvalidAction (9,6). The remaining auth modes and exact Host failures require their own evidence."
+      },
+      {
+        "id": "missing_oracle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":240},{"path":"contracts/price-aggregator/src/admin.rs","line":241}],
+        "description": "Owner authorization passes, the target is not registered, and contract error 216 precedes bounds validation. No state or events commit."
+      },
+      {
+        "id": "would_widen",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":243}],
+        "description": "After finding the oracle, new minimum is lower or new maximum is higher, contract error 227 before structural validation. The outer invocation rolls back."
+      },
+      {
+        "id": "invalid_source_count",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/properties.rs","line":190},{"path":"contracts/price-aggregator/src/validation.rs","line":27}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Source count outside one or two, before source properties are derived. Contract error 231; the outer invocation rolls back."
+      },
+      {
+        "id": "dependency_depth",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/properties.rs","line":203},{"path":"contracts/price-aggregator/src/validation.rs","line":35}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Depth exceeds the limit while collecting properties, before entering the node, or a derived property depth fails the subsequent limit. Contract error 229; the outer invocation rolls back."
+      },
+      {
+        "id": "dependency_cycle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/properties.rs","line":147},{"path":"contracts/price-aggregator/src/properties.rs","line":149},{"path":"contracts/price-aggregator/src/session.rs","line":91}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. With depth admitted, structural traversal encounters a key already on its current path before looking it up. Contract error 225; the outer invocation rolls back."
+      },
+      {
+        "id": "dependency_missing",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/properties.rs","line":149},{"path":"contracts/price-aggregator/src/properties.rs","line":151}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. After depth and cycle guards, a required registered dependency is absent. Contract error 216; the outer invocation rolls back."
+      },
+      {
+        "id": "sanity_bounds_invalid",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":164},{"path":"common/src/validation.rs","line":170}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Structure derivation passes, then positivity, strict bound order, or the max-WAD guard fails. Contract error 224; the outer invocation rolls back."
+      },
+      {
+        "id": "sanity_width_minimum",
+        "outcome": "rejection",
+        "sources": [{"path":"common/src/validation.rs","line":176},{"path":"common/src/validation.rs","line":182}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Bounds are valid but the basis point width rounded down is below the minimum. Contract error 224; the outer invocation rolls back."
+      },
+      {
+        "id": "sanity_width_single_cap",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":179},{"path":"common/src/validation.rs","line":198},{"path":"common/src/validation.rs","line":204}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Bounds and minimum width pass but the basis point width rounded up exceeds the cap for a non-exempt non-LP oracle. Contract error 226; the outer invocation rolls back."
+      },
+      {
+        "id": "sanity_width_lp_cap",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":173},{"path":"common/src/validation.rs","line":215},{"path":"common/src/validation.rs","line":221}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Bounds and minimum width pass but the basis point width rounded up exceeds the LP cap. Contract error 226; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_asset_decimals",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":186},{"path":"contracts/price-aggregator/src/validation.rs","line":193}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Sanity checks pass but token decimals are out of range or reference decimals are nonzero. Contract error 221; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_feed_decimals",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":113},{"path":"contracts/price-aggregator/src/validation.rs","line":115},{"path":"contracts/price-aggregator/src/validation.rs","line":171}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Earlier structural checks pass but a direct feed or scaled factor has out-of-range decimals. Contract error 221; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_feed_age",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":174}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Feed decimals pass but a direct feed or scaled factor has an out-of-range staleness limit. Contract error 218; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_reflector_asset_type",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":178}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Feed decimals and age pass but a Reflector source names a string asset. Contract error 204; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_twap_zero_records",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":182},{"path":"common/src/validation.rs","line":233}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Reflector shape passes and TWAP count is zero. Contract error 219; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_twap_max_records",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":182},{"path":"common/src/validation.rs","line":234}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Reflector shape passes and nonzero TWAP count exceeds the maximum. Contract error 228; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_twap_smoothing_records",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":183}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. The basic count check passes, but the Reflector TWAP count is below the smoothing minimum. Contract error 219; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_factor_bounds",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":114},{"path":"contracts/price-aggregator/src/validation.rs","line":207}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Scaled factor feed shape passes but its price bounds fail positivity, order, or the maximum bound. Contract error 224; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_shared_factor_width",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":192},{"path":"contracts/price-aggregator/src/admin.rs","line":200}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Scaled source shape passes but a shared factor in an exempt dual pair exceeds the single-source sanity-width cap. Contract error 226; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_aquarius_decimals",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":135},{"path":"contracts/price-aggregator/src/validation.rs","line":139}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. At an Aquarius source, reserve decimals are out of range before token binding checks. Contract error 221; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_aquarius_shape",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":142}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Aquarius reserve decimals pass, but token/key pairs or the minimum pool value fail a source shape check. Contract error 220; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_curve_shape",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/validation.rs","line":121}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. The Curve source has an inadmissible coin count or nonpositive minimum pool value. Contract error 220; the outer invocation rolls back."
+      },
+      {
+        "id": "lp_requires_single_source",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":208}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. All source shapes pass but the configured LP entry has a second source. Contract error 231; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_staleness_envelope",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":217},{"path":"contracts/price-aggregator/src/validation.rs","line":50}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Source shape and composition checks pass but the oracle staleness limit is out of bounds or looser source limits exceed it. Contract error 218; the outer invocation rolls back."
+      },
+      {
+        "id": "invalid_market_smoothing",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":218},{"path":"contracts/price-aggregator/src/validation.rs","line":60}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Earlier validation passes, a non-LP first source contains an unsmoothed market leg, and an optional second source supplies no smoothing backstop. Contract error 38; the outer invocation rolls back."
+      },
+      {
+        "id": "tolerance_bounds",
+        "outcome": "rejection",
+        "sources": [{"path":"common/src/validation.rs","line":145}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. The bounds on the pair of tolerance ratios fail before checking the reciprocal. Contract error 208; the outer invocation rolls back."
+      },
+      {
+        "id": "tolerance_reciprocal",
+        "outcome": "rejection",
+        "sources": [{"path":"common/src/validation.rs","line":154},{"path":"common/src/validation.rs","line":157}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Tolerance bounds pass but the lower ratio differs from the rounded half-up BPS reciprocal. Contract error 208; the outer invocation rolls back."
+      },
+      {
+        "id": "source_independence",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":222},{"path":"contracts/price-aggregator/src/validation.rs","line":82},{"path":"contracts/price-aggregator/src/validation.rs","line":87}],
+        "description": "The owner is authorized, the oracle exists, and the edit does not widen either bound. Earlier structural checks pass and a dual-source independence declaration fails. Disjoint rejects any shared provider; AllowShared must be nonempty and cover the shared set, and must match it exactly where specified. Contract error 232; the outer invocation rolls back."
+      },
+      {
+        "id": "probe_depth",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":182},{"path":"contracts/price-aggregator/src/engine.rs","line":283}],
+        "description": "The soft probe carries a depth error. The outer invocation aborts with contract error 229 before committing the edited oracle."
+      },
+      {
+        "id": "probe_cycle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":182},{"path":"contracts/price-aggregator/src/engine.rs","line":283}],
+        "description": "The soft probe carries a cycle error. The outer invocation aborts with contract error 225 before committing the edited oracle."
+      },
+      {
+        "id": "probe_source_count",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":182},{"path":"contracts/price-aggregator/src/engine.rs","line":283}],
+        "description": "The soft probe carries an invalid source-count error. The outer invocation aborts with contract error 231 before committing the edited oracle."
+      },
+      {
+        "id": "probe_missing_dependency",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":182},{"path":"contracts/price-aggregator/src/engine.rs","line":283}],
+        "description": "The soft probe carries a missing configuration error. The outer invocation aborts with contract error 216 before committing the edited oracle."
+      },
+      {
+        "id": "guest_input_invalid",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":118}],
+        "description": "Soroban export argument decoding rejects a malformed argument before entering the Rust function. The exact VM/Host outcome depends on the type and invalid encoding."
+      }
+    ],
+    "set_tolerance": [
+      {
+        "id": "tolerance_stored",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":124},{"path":"contracts/price-aggregator/src/admin.rs","line":261},{"path":"contracts/price-aggregator/src/admin.rs","line":269},{"path":"contracts/price-aggregator/src/admin.rs","line":273},{"path":"contracts/price-aggregator/src/registry.rs","line":77}],
+        "description": "Stored owner authorizes exact call. The target is non-LP, the new tolerance bounds and rounded reciprocity pass, and the soft probe has no configuration error. Store the updated config and publish the config event, returning void. Instance and entry TTL can renew."
+      },
+      {
+        "id": "owner_not_set",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":124}],
+        "description": "If the instance has no recorded owner, the Ownable guard aborts with contract error 2100 before renewal or oracle work. Reachability from a successful constructor still needs proof."
+      },
+      {
+        "id": "owner_authorization_failed",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":124}],
+        "description": "The stored owner's require_auth fails at the Host before renewal or oracle work. In the missing matching-account-authorization case the result is Auth/InvalidAction (9,6). The remaining auth modes and exact Host failures require their own evidence."
+      },
+      {
+        "id": "missing_oracle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":262},{"path":"contracts/price-aggregator/src/admin.rs","line":263}],
+        "description": "Owner authorization passes but the target is not registered, contract error 216 before source-type or ratio checks. The outer invocation rolls back."
+      },
+      {
+        "id": "lp_oracle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/admin.rs","line":264}],
+        "description": "A target was found but has an LP source, contract error 231 before tolerance validation. The outer invocation rolls back."
+      },
+      {
+        "id": "tolerance_bounds",
+        "outcome": "rejection",
+        "sources": [{"path":"common/src/validation.rs","line":145}],
+        "description": "The owner is authorized and a non-LP oracle exists. The bounds on the pair of tolerance ratios fail before checking the reciprocal. Contract error 208; the outer invocation rolls back."
+      },
+      {
+        "id": "tolerance_reciprocal",
+        "outcome": "rejection",
+        "sources": [{"path":"common/src/validation.rs","line":154},{"path":"common/src/validation.rs","line":157}],
+        "description": "The owner is authorized and a non-LP oracle exists. Tolerance bounds pass but the lower ratio differs from the rounded half-up BPS reciprocal. Contract error 208; the outer invocation rolls back."
+      },
+      {
+        "id": "probe_depth",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":182},{"path":"contracts/price-aggregator/src/engine.rs","line":283}],
+        "description": "The soft probe carries a depth error. The outer invocation aborts with contract error 229 before committing the edited oracle."
+      },
+      {
+        "id": "probe_cycle",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":182},{"path":"contracts/price-aggregator/src/engine.rs","line":283}],
+        "description": "The soft probe carries a cycle error. The outer invocation aborts with contract error 225 before committing the edited oracle."
+      },
+      {
+        "id": "probe_source_count",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":182},{"path":"contracts/price-aggregator/src/engine.rs","line":283}],
+        "description": "The soft probe carries an invalid source-count error. The outer invocation aborts with contract error 231 before committing the edited oracle."
+      },
+      {
+        "id": "probe_missing_dependency",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/engine.rs","line":182},{"path":"contracts/price-aggregator/src/engine.rs","line":283}],
+        "description": "The soft probe carries a missing configuration error. The outer invocation aborts with contract error 216 before committing the edited oracle."
+      },
+      {
+        "id": "guest_input_invalid",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":125}],
+        "description": "Soroban export argument decoding rejects a malformed argument before entering the Rust function. The exact VM/Host outcome depends on the type and invalid encoding."
+      }
+    ],
+    "upgrade": [
+      {
+        "id": "authorized_upgrade",
+        "outcome": "success",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":133},{"path":"contracts/price-aggregator/src/lib.rs","line":135},{"path":"contracts/price-aggregator/src/lib.rs","line":137}],
+        "description": "Stored owner authorizes the exact call, instance TTL renews, and the Host switches the current executable to the admitted uploaded Wasm hash, returning void and committing its system update event."
+      },
+      {
+        "id": "owner_not_set",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":133}],
+        "description": "If the instance has no recorded owner, the Ownable guard aborts with contract error 2100 before renewal or oracle work. Reachability from a successful constructor still needs proof."
+      },
+      {
+        "id": "owner_authorization_failed",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":133}],
+        "description": "The stored owner's require_auth fails at the Host before renewal or oracle work. In the missing matching-account-authorization case the result is Auth/InvalidAction (9,6). The remaining auth modes and exact Host failures require their own evidence."
+      },
+      {
+        "id": "unavailable_wasm",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":135},{"path":"contracts/price-aggregator/src/lib.rs","line":137}],
+        "description": "After owner authorization, the executable update cannot find or load the supplied 32-byte Wasm hash. An absent Wasm entry fails as Storage/MissingValue; rejected updates roll back renewal and executable changes."
+      },
+      {
+        "id": "guest_input_invalid",
+        "outcome": "rejection",
+        "sources": [{"path":"contracts/price-aggregator/src/lib.rs","line":134}],
+        "description": "Soroban export argument decoding rejects a malformed argument before entering the Rust function. The exact VM/Host outcome depends on the type and invalid encoding."
+      }
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+PINNED INPUTS
+controller.wasm sha256=53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b
+release_manifest sha256=514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06
+soroban-lean=681b149eb63acc88f7688628dc5cf112d15c0900
+source sha256=99280dbc0b37fe20ea28f29ddbe283b62859408f8e8ae80bd56aface9d9da824
+
+LEAN KERNEL AND AXIOM AUDIT
+cwd=/private/tmp/lending-proof-pr293/verification/soroban/borrow
+command=LEAN_PATH="$PWD:/private/tmp/lending-withdraw-validation.Thp1E1/matcher:/private/tmp/lending-production-fuel.Q9VWKD/foundation/.lake/build/lib/lean" elan run leanprover/lean4:v4.36.0-rc2 lean -DwarningAsError=true BorrowAuthorization.lean
+exit=0
+output=<empty>
+custom_axioms=[]
+audited_declarations=8
+
+EXACT ARTIFACT CHECKER
+cwd=/private/tmp/lending-proof-pr293/verification/soroban/borrow
+command=LEAN_PATH="$PWD:/private/tmp/lending-withdraw-validation.Thp1E1/matcher:/private/tmp/lending-production-fuel.Q9VWKD/foundation/.lake/build/lib/lean" elan run leanprover/lean4:v4.36.0-rc2 lean -DwarningAsError=true --run BorrowAuthorization.lean /private/tmp/lending-supply-v210.EKixyb/controller.wasm
+exit=0
+output=Controller borrow receiver continuation, pause guard and caller authorization match.
+
+NEGATIVE CONTROL
+checker=/private/tmp/lending-withdraw-validation.Thp1E1/matcher/BorrowAuthorizationNegativeCheck.lean
+checker_sha256=9c16ecf03741d2f0bf3c8a1154badca30845e87273e54bc09799e799a4aa1549
+mutation=replace Controller f226 body with unreachable
+exit=0
+output=PASS Controller Borrow checker rejects replaced f226
+
+REPLAY CREDIT
+same_hash_native_replay=false
+generated_lean_replay=false
+whole_endpoint=false
+fully_evidenced_borrow_branches=0/50

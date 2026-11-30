@@ -45,6 +45,22 @@ supply value. -/
 def UtilPass (c : market_cache.Cache) (B S : Int) : Prop :=
   c.supplied.val = 0 ∨ B = 0 ∨ B * 10^27 ≤ c.params.max_utilization.val * S
 
+/-- With positive debt and a positive borrow index, the supply-for-debt guard
+forces a passing utilization check to satisfy the cross-multiplied ceiling. -/
+theorem utilization_bound_of_positive_debt {c : market_cache.Cache} {B S : Int}
+    (debt : 0 < c.borrowed.val) (index : 0 < c.borrow_index.val)
+    (hasSupply : ¬ (c.supplied.val = 0 ∧ c.borrowed.val ≠ 0))
+    (rounded : IsCeil (c.borrowed.val * c.borrow_index.val) (10^27) B)
+    (passed : UtilPass c B S) : B * 10^27 ≤ c.params.max_utilization.val * S := by
+  have positiveValue := mul_pos debt index
+  unfold IsCeil at rounded
+  rw [ite_eq_left (by norm_num)] at rounded
+  have positiveRounded : 0 < B := by nlinarith [rounded.1]
+  rcases passed with noSupply | noDebt | within
+  · exact False.elim (hasSupply ⟨noSupply, ne_of_gt debt⟩)
+  · exact False.elim (ne_of_gt positiveRounded noDebt)
+  · exact within
+
 /-- **`require_utilization_below_max` passes exactly on `UtilPass`
 (INV-ACCT-08), at every ceiling including 100%, and divides nothing.** For the
 ceiled debt value `B` and floored supply value `S` the code computes, the

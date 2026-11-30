@@ -1,0 +1,118 @@
+PINNED INPUTS
+pool.wasm sha256=808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928
+release_manifest sha256=514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06
+operands_source sha256=7f63006668e96996ffa9fb5d7af84ca67ce163f409fc5e09df36177f0c174ffe
+artifact_checker sha256=a3f14effda87efdbf54ee1dec39c36b8a7cac3eacad81c0360dcecd08504e1a6
+soroban-lean=681b149eb63acc88f7688628dc5cf112d15c0900
+lean=leanprover/lean4:v4.36.0-rc2
+
+LEAN KERNEL AND AXIOM AUDIT
+cwd=/private/tmp/lending-pool-halfup-operands-review.5l1iUp
+build=FLASH_LEAN_JOBS=2 python3 build.py PoolHalfUpWideOperands PoolHalfUpValuationCheck
+build_mode=isolated dependency closure with lean -DwarningAsError=true
+exit=0
+output=PASS PoolHalfUpWideOperands
+kernel=leanchecker --verbose PoolHalfUpWideOperands
+exit=0
+output=replaying PoolHalfUpWideOperands
+audit=lean -DwarningAsError=true AuditPoolHalfUpWideOperands.lean
+exit=0
+audited_declaration=LendingVerification.PoolHalfUp.loaded_pool_boxes_rounding_operands
+audited_declarations=1
+custom_axioms=[]
+
+REPOSITORY ARTIFACT CHECKER
+command=lean -DwarningAsError=true --run source/PoolHalfUpValuationCheck.lean /private/tmp/lending-supply-v210.EKixyb/pool.wasm
+exit=0
+Checked the Pool valuation adapter, its input limbs, RAY denominator, option-return instructions, and wide arithmetic import bindings.
+
+INDEPENDENT ARTIFACT AND EXECUTION CONTROLS
+command=LENDING_POOL_REVIEW_WASM=/private/tmp/lending-supply-v210.EKixyb/pool.wasm lean -DwarningAsError=true ReviewPoolHalfUpOperands.lean
+review_script_sha256=4bf0bbc632e1a5878938f4e534270f3f5e4865edae407472f2ab8aa740d1acf8
+f169_mutation=replace instruction 12 i64.store offset 16 with i64.store offset 17
+f170_mutation=replace instruction 2 i64.shr_s with i64.shr_u
+host_mutation=replace import 36 i/g with i/x at the same type index
+witness_operands=-2^127, 2^127-1, 3 and -2^127, 2^127-1, 0
+exit=0
+PASS SHA256-pinned v2.1.0 Pool Wasm
+PASS pinned protocol 28 and execution checker
+PASS mutated f169 destination offset fails checker
+PASS mutated f170 sign extension fails checker
+PASS mutated i/g import binding fails checker
+PASS witness satisfies local/object/memory bounds
+PASS f169 resumes its saved parent stack
+PASS operand boxing leaves both outside memory ranges and the memory size intact
+PASS only three new object entries
+PASS exact signed widening and store at offset 0x00000000#32
+PASS exact signed widening and store at offset 0x00000008#32
+PASS exact signed widening and store at offset 0x00000010#32
+PASS witness satisfies local/object/memory bounds
+PASS f169 resumes its saved parent stack
+PASS operand boxing leaves both outside memory ranges and the memory size intact
+PASS only three new object entries
+PASS exact signed widening and store at offset 0x00000000#32
+PASS exact signed widening and store at offset 0x00000008#32
+PASS exact signed widening and store at offset 0x00000010#32
+
+WRONG-ARTIFACT CONTROL
+input=/private/tmp/lending-supply-v210.EKixyb/controller.wasm
+exit=1
+reason=SHA256-pinned v2.1.0 Pool Wasm
+
+CREDIT BOUNDARY
+replay_credit=false
+arithmetic_formula_credit=false
+whole_endpoint_credit=false
+production_correspondence=false
+
+EXACT REVIEWED THEOREM TYPE
+@LendingVerification.PoolHalfUp.loaded_pool_boxes_rounding_operands : ∀ {bytes : ByteArray}
+  (artifact : SorobanLean.Wasm.Contract.Loaded bytes 28),
+  LendingVerification.PoolHalfUp.executionChecked artifact.core = true →
+    ∀ (ctx : SorobanLean.Host.GuestLedger.Context) (nested : SorobanLean.Host.LinkedLedger.Nested)
+      (limits : SorobanLean.Wasm.VM.LimitsConfig) (state : SorobanLean.Wasm.VM.State SorobanLean.Host.GuestLedger.State)
+      (dest : BitVec 32) (xHigh xLow yHigh yLow dHigh dLow : LendingVerification.PoolHalfUp.Word✝)
+      (rest : List SorobanLean.Wasm.Instr) (saved : List LendingVerification.PoolHalfUp.Value✝),
+      7 ≤ limits.locals →
+        Array.size state.host.objects + 2 < 2 ^ 31 →
+          (artifact.core.exports.any fun entry =>
+                entry.name == "memory" && entry.kind == SorobanLean.Wasm.ExportKind.memory && entry.index == 0) =
+              true →
+            ∀ (memory : SorobanLean.Wasm.MemoryState),
+              state.inst.memory = some memory →
+                dest.toNat + 24 ≤ Array.size memory.bytes →
+                  have guestHost := SorobanLean.Host.LinkedLedger.contractFrameHost 28 artifact.core ctx nested;
+                  have x := xHigh ++ xLow;
+                  have y := yHigh ++ yLow;
+                  have d := dHigh ++ dLow;
+                  match LendingVerification.PoolHalfUp.operandWires state.host x y d with
+                  | (xWire, yWire, dWire) =>
+                    have objects := LendingVerification.PoolHalfUp.operandObjects state.host x y d;
+                    ∃ written,
+                      SorobanLean.Wasm.VM.Advances (SorobanLean.Wasm.VM.step artifact.core guestHost limits)
+                          (LendingVerification.PoolHalfUp.frame✝ state state.frame.locals
+                            (SorobanLean.Wasm.Instr.call 169 :: rest)
+                            (SorobanLean.Wasm.Value.i64 dHigh ::
+                              SorobanLean.Wasm.Value.i64 dLow ::
+                                SorobanLean.Wasm.Value.i64 yHigh ::
+                                  SorobanLean.Wasm.Value.i64 yLow ::
+                                    SorobanLean.Wasm.Value.i64 xHigh ::
+                                      SorobanLean.Wasm.Value.i64 xLow :: SorobanLean.Wasm.Value.i32 dest :: saved))
+                          (LendingVerification.PoolHalfUp.frame✝
+                            (LendingVerification.PoolHalfUp.withObjects
+                              (LendingVerification.PoolHalfUp.withBytes state memory written) objects)
+                            state.frame.locals rest saved) ∧
+                        SorobanLean.Wasm.Memory.loadU 64 8 written dest 0 = Except.ok xWire ∧
+                          SorobanLean.Wasm.Memory.loadU 64 8 written dest 8 = Except.ok yWire ∧
+                            SorobanLean.Wasm.Memory.loadU 64 8 written dest 16 = Except.ok dWire ∧
+                              SorobanLean.Host.GuestInt256.readInt256 objects SorobanLean.Host.IntSign.signed xWire =
+                                  Except.ok (LendingVerification.PoolHalfUp.widen x) ∧
+                                SorobanLean.Host.GuestInt256.readInt256 objects SorobanLean.Host.IntSign.signed yWire =
+                                    Except.ok (LendingVerification.PoolHalfUp.widen y) ∧
+                                  SorobanLean.Host.GuestInt256.readInt256 objects SorobanLean.Host.IntSign.signed
+                                        dWire =
+                                      Except.ok (LendingVerification.PoolHalfUp.widen d) ∧
+                                    Array.size written = Array.size memory.bytes ∧
+                                      ∀ (index : Nat),
+                                        index < dest.toNat ∨ dest.toNat + 24 ≤ index →
+                                          written[index]? = memory.bytes[index]?

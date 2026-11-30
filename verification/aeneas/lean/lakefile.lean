@@ -12,6 +12,9 @@ require aeneas from git
 package «lending-aeneas» where
   leanOptions := #[⟨`weak.linter.dupNamespace, false⟩]
 
+lean_lib «SupplyRefinement» where
+  srcDir := "../../shared"
+
 @[default_target] lean_lib «RatesAeneas» {}
 
 -- One library per extraction crate (see ../WRITING-PROOFS.md). Each root file
@@ -21,6 +24,7 @@ package «lending-aeneas» where
 lean_lib «PoolAeneas» {}
 lean_lib «ControllerAeneas» {}
 lean_lib «OracleAeneas» {}
+lean_lib «PositionNftModel» {}
 
 -- Rounding specifications (`IsFloor`, `IsCeil`, `IsHalfUp`) shared by the
 -- rates, pool and controller libraries: they import only Mathlib.

@@ -31,6 +31,11 @@ hypotheses and invariant IDs. To add or repair a proof, read
 crates, models and Aeneas workarounds are in
 [docs/extraction.md](docs/extraction.md).
 
+The [host arithmetic bridge](integration/README.md) checks that five Pool
+`I256` operations agree with Soroban Lean. The
+[linked supply replay](../soroban/supply/README.md) checks the released Wasm
+and the cross-contract proof segments.
+
 ## What is proved
 
 A theorem `f args ⦃ r => P r ⦄` says that, under its hypotheses, the call
@@ -50,9 +55,12 @@ returns (does not panic) and its result satisfies `P`. "Never aborts" means
   `unscale_supply_floor`, `unscale_borrow_ceil`) round in the direction
   [ADR-0003](../../docs/explanation/decisions.md#adr-0003) requires. At one
   index, a deposit is never claimed back for more than was paid in, and a
-  debt is never repaid for less than is owed. The half-up valuations
-  `scaled_to_original`, `unscale_supply` and `unscale_borrow` have no
-  theorem of their own.
+  debt is never repaid for less than is owed.
+* `scaled_to_original` rounds the indexed position to a Ray. `unscale_supply`
+  and `unscale_borrow` then round that Ray to the asset's precision.
+  Both valuation functions are nondecreasing as their index rises, for
+  nonnegative positions and indexes with fewer than 27 asset decimals
+  when the intermediate Ray fits signed 128 bits.
 * `resolve_withdrawal`, `resolve_repay` and `resolve_net_settle` never burn
   or pay more than the position holds.
 
@@ -67,7 +75,11 @@ returns (does not panic) and its result satisfies `P`. "Never aborts" means
 * The borrow index never decreases and is capped (INV-IDX-01). Supplier
   rewards plus the protocol fee equal the accrued interest (INV-IDX-05).
 
-**Pool accounting** (`PoolAeneas`, [pool accounting](docs/pool.md))
+**Pool accounting** (`PoolAeneas`, [pool accounting](docs/pool.md),
+[repay vertical summary](docs/repay-vertical.md))
+
+The Aeneas-first Borrow slice and its exact Soroban boundary are recorded in
+[Borrow: Aeneas proof and Soroban boundary](docs/borrow-vertical.md).
 
 * `revenue ≤ supplied` holds after every operation (INV-ACCT-01).
 * Accrual never aborts, for any elapsed time and any market size. Interest
@@ -78,6 +90,8 @@ returns (does not panic) and its result satisfies `P`. "Never aborts" means
   non-trivial postconditions are discharged. `withdraw` and `get_sync_data`
   are discharged only partly, and `flash_loan` only for its fee arithmetic.
   Two summaries are empty ([pool accounting](docs/pool.md)).
+  The exact Aeneas/Soroban split for flash loans is recorded in
+  [flash-loan verification boundary](docs/flash-vertical.md).
 * The withdraw and repay theorems hold without the fit hypotheses that
   substituted for INV-ACCT-10 (`NoFit.lean`).
 
@@ -156,7 +170,8 @@ production code is compiled verbatim through `#[path]` includes.
   repayments are modelled, not proved.
 * "A position is at most its market total" (INV-ACCT-10). It is proved
   nowhere. The withdraw and repay theorems have versions that do not need it
-  (`NoFit.lean`). The net-settlement theorems still assume it.
+  (`NoFit.lean`). The net-settlement theorems derive both valuation bounds
+  from a successful return.
 * The repayment-plan and health-after theorems assume that the opaque
   `repays_every_debt_leg` returns for every list and context. The real
   function can abort on a market the context has not cached.

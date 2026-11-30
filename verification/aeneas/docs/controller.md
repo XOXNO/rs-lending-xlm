@@ -24,7 +24,9 @@ valuation. They are stated against the generated
 | `contracts/controller/src/positions/liquidation/plan.rs` | `build_liquidation_plan` | seizure at most the held shares proved in [controller-seizure.md](controller-seizure.md#plan-builder-seizure-within-the-held-shares). That it returns is not proved |
 | `contracts/controller/src/positions/liquidation/curve.rs` | `LiquidationCurve::from_config` | extracted, not proved |
 | `contracts/controller/src/positions/liquidation/apply.rs` | `apply_liquidation_repayments`, `credited_shares`, `check_bad_debt_after_liquidation` | proved |
-| same | `apply_liquidation_seizures`, `apply_liquidation_share_credit`, `credit_supply_shares` | extracted, not proved (their observable effects are external calls) |
+| same | existing-account Credit arithmetic and same-spoke boundary | plan, scaling, exact share conservation, and rejection proved in [controller-existing-credit.md](controller-existing-credit.md); public effects remain linked-Wasm obligations |
+| same | Transfer liquidation action construction | exact ordered Pool withdraw batch proved up to opaque `apply_withdraw_batch` in [controller-transfer-seizure.md](controller-transfer-seizure.md) |
+| same | `apply_liquidation_seizures`, `apply_liquidation_share_credit`, `credit_supply_shares` observable effects | extracted, not proved (external calls, persistence, events, and rollback require linked execution) |
 | `contracts/controller/src/risk/totals.rs` | `calculate_account_risk_totals`, `calculate_ltv_collateral_wad`, `sum_debt_usd` (and `sum_debt_usd_loaded`, `portfolio_hub_keys`) | proved (exact sums, INV-RISK-02 conservativeness) |
 
 Every theorem is **total correctness** (`f args ⦃ r => P r ⦄`) over
@@ -213,6 +215,14 @@ Per entry of the respective map or list:
 `ControllerAeneas.lean` ends with `#assert_standard_axioms ControllerAeneas`
 ([what it enforces](../README.md#trusted-base)).
 
+## Payment aggregation
+
+`Proofs/SupplyPayments.lean` relates the complete extracted
+`aggregate_positive_payments` function to its two finite-list passes for
+arbitrary input lists. Separate lemmas establish empty-input rejection and
+exact merging of two positive duplicate payments, including overflow rejection.
+The repayment theorem takes the merged list as a hypothesis.
+
 ## Not covered
 
 * **`repays_every_debt_leg`**. It is opaque
@@ -227,8 +237,6 @@ Per entry of the respective map or list:
   plans): The pull amount comes from `Iterator::find`. The credited value is
   the same function of the receipt, but the theorem covers only
   `offered = None`.
-* **`aggregate_positive_payments`**. It is extracted verbatim. The repayment
-  theorem takes its merged list as a hypothesis.
 * **`build_liquidation_plan`**. Only its seizure bound is proved
   ([gaps](controller-seizure.md#not-covered)).
 

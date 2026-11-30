@@ -1,0 +1,32 @@
+private def multiplyRequest (paid : Int) : GuestLedger.Request :=
+  let route := ScValEncode.encode (.vector [.contractAddress alternateId, .contractAddress usdcId,
+    supplyAmount 0, supplyAmount paid, supplyAmount (paid + 1)])
+  let args := [.address sourceOwner, .u64 0, .u32 1, hubAsset usdcId, supplyAmount 10000000,
+    hubAsset alternateId, .u32 1, .bytes route, .void, .void]
+  { functionName := "multiply", args, grants := [.node ⟨controllerId, "multiply", args⟩ []] }
+
+private def guardSlot : Storage.Slot Auth.ContractId RuntimeVal :=
+  ⟨controllerId, .temporary, .vector [.symbol "FlashLoanOngoing".toUTF8]⟩
+
+private def runMultiply (linked : LinkedLedger.Registry fixtureProtocol) :=
+  let ctx := observedWriteContext (context sourceOwner) nativeInitial nativeMultiply
+  let footprint slot := if slot = guardSlot then some .readWrite else ctx.storage.footprint slot
+  LinkedLedger.runExport linked { ctx with storage := { ctx.storage with footprint } } 500000 32
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let run := runMultiply linked
+  let (receipt, final) ← match run initial (multiplyRequest 30000000000) with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"multiply failed: {repr trap}")
+  check "multiply return id" (receipt.value = .u64 1)
+  checkLedger "multiply origination fee and deposit" nativeInitial nativeMultiply final
+  checkEvents "multiply origination fee and deposit" nativeMultiplyEvents receipt
+  check "multiply left the guard active" (final.store guardSlot = none)
+
+  let (rejected, rolledBack) := Transaction.step run initial (multiplyRequest 10000000000)
+  let .error trap := rejected | throw (IO.userError "insolvent multiply unexpectedly succeeded")
+  check "late solvency first error" (trap = .hostError 0 100)
+  checkLedger "post-deposit solvency rollback" nativeMultiply nativeInsolvent rolledBack
+  check "insolvent multiply committed native events" nativeInsolventEvents.isEmpty
+  check "insolvent multiply left the guard active" (rolledBack.store guardSlot = none)
+  IO.println "Lean multiply replay passed: exact fee booking, measured collateral, and late solvency rollback."

@@ -1,0 +1,34 @@
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let request := supplyRequest sourceOwner 1 [(freshLegId, 10000)] [(freshLegId, 10000)]
+  let (rejected, reverted) := Transaction.step (runSupply linked sourceOwner) initial request
+  match rejected with
+  | .ok _ => throw (IO.userError "indebted account added a stale leg")
+  | .error trap => check s!"expected PriceFeedStale, got {repr trap}" (trap = .hostError 0 206)
+
+  checkLedger "stale leg rollback" nativeInitial nativeInitial reverted
+
+  let ctx := { context sourceOwner with storage := openStorage mock_oracleId }
+  let some info := ctx.ledgerInfo | throw (IO.userError "missing fixture ledger time")
+  let feedArgs := [RuntimeVal.vector [.symbol "Stellar".toUTF8, .contractAddress freshLegId],
+    supplyAmount (60000 * 10^18), .u64 info.timestamp]
+  let (refresh, refreshed) ← match runObservedWrites linked ctx nativeInitial nativeRefreshed initial
+      ⟨"set_price_at", feedArgs, []⟩ with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"fixture oracle update failed: {repr trap}")
+  checkLedger "oracle refresh" nativeInitial nativeRefreshed refreshed
+  checkEvents "oracle refresh" nativeRefreshedEvents refresh
+  match runObservedWrites linked (context sourceOwner) nativeRefreshed nativeSupplied refreshed request with
+  | .error trap => throw (IO.userError s!"fresh leg failed: {repr trap}")
+  | .ok (returned, ledger) =>
+    checkLedger "fresh leg" nativeRefreshed nativeSupplied ledger
+    checkEvents "fresh leg" nativeSuppliedEvents returned
+    check "fresh leg returned existing account" (returned.value = .u64 1)
+    let some positions := supplyPositions ledger 1
+      | throw (IO.userError "missing supply positions after fresh deposit")
+    let some (_, position) := positions.find? (fun (market, _) => market == hubAsset freshLegId)
+      | throw (IO.userError "fresh position did not persist")
+    let some (.int128 .signed shares) := contractField position "scaled_amount"
+      | throw (IO.userError "missing fresh position shares")
+    check "fresh shares match floor conversion"
+      (0 < shares.toInt ∧ expectedMintedShares ledger freshLegId 10000 = some shares.toInt)
+  IO.println "Lean supply replay passed: stale new leg rolled back, refreshed price admitted the same deposit."

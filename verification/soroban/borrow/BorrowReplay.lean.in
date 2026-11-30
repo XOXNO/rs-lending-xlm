@@ -1,0 +1,34 @@
+def borrowRequest (caller : SacClassic.AccountId) (id : BitVec 64)
+    (payments : List (Auth.ContractId × Int)) : GuestLedger.Request :=
+  let args : List RuntimeVal := [.address caller, .u64 id,
+    .vector (payments.map fun (token, amount) => .vector [hubAsset token, supplyAmount amount]),
+    .void]
+  { functionName := "borrow", args, grants := [.node ⟨controllerId, "borrow", args⟩ []] }
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let id := 1
+  let unit := 10000000
+  let debt := alternateId
+  let ctx := context sourceOwner
+  let request := borrowRequest sourceOwner id [(debt, unit / 2), (debt, unit / 2)]
+  let (borrowed, next) ← match runObservedWrites linked ctx nativeInitial nativeBorrowed initial request with
+  | .ok outcome => pure outcome
+  | .error trap => throw (IO.userError s!"borrow at cap failed: {repr trap}")
+  check "borrow returned Void" (borrowed.value = .void)
+  checkLedger "borrow at cap" nativeInitial nativeBorrowed next
+  checkEvents "borrow at cap" nativeBorrowedEvents borrowed
+  let run source := LinkedLedger.runExport linked (context source) 400000 32
+  for (label, source, rejectedRequest, expectedTrap) in [
+    ("unlisted market", sourceOwner, borrowRequest sourceOwner id [(freshLegId, 1)], .hostError 0 307),
+    ("spoke borrow cap", sourceOwner, borrowRequest sourceOwner id [(debt, 1)], .hostError 0 312),
+    ("insufficient collateral", sourceOwner,
+      borrowRequest sourceOwner id [(usdcId, 9000 * unit)], .hostError 0 100),
+    ("caller lacks source authorization", sourceDonor, borrowRequest sourceOwner id [(debt, 1)], .hostError 9 6),
+    ("caller does not own position", sourceDonor, borrowRequest sourceDonor id [(debt, 1)], .hostError 0 44)
+  ] do
+    let (outcome, reverted) := Transaction.step (run source) next rejectedRequest
+    match outcome with
+    | .ok _ => throw (IO.userError s!"{label}: unexpectedly succeeded")
+    | .error trap => check s!"{label}: unexpected trap {repr trap}" (trap = expectedTrap)
+    checkLedger label nativeBorrowed nativeBorrowed reverted
+  IO.println "Lean borrow replay passed: exact capital movement at the cap and five atomic rejections."

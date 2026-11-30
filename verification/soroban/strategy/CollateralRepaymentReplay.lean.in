@@ -1,0 +1,42 @@
+private def collateralRepaymentRequest (paid : Int) : GuestLedger.Request :=
+  let route := ScValEncode.encode (.vector [.contractAddress usdcId, .contractAddress alternateId,
+    supplyAmount 12345, supplyAmount paid, supplyAmount (paid + 1)])
+  let args := [.address sourceOwner, .u64 1, hubAsset usdcId, supplyAmount 30000000000,
+    hubAsset alternateId, .bytes route, .bool true]
+  { functionName := "repay_debt_with_collateral", args,
+    grants := [.node ⟨controllerId, "repay_debt_with_collateral", args⟩ []] }
+
+private def guardSlot : Storage.Slot Auth.ContractId RuntimeVal :=
+  ⟨controllerId, .temporary, .vector [.symbol "FlashLoanOngoing".toUTF8]⟩
+
+private def clearedApproval : Storage.Slot Auth.ContractId RuntimeVal :=
+  ⟨position_nftId, .temporary, .vector [.symbol "Approval".toUTF8, .u32 1]⟩
+
+private def clearedDelegates : Storage.Slot Auth.ContractId RuntimeVal :=
+  ⟨controllerId, .persistent, .vector [.symbol "Delegates".toUTF8, .u64 1]⟩
+
+private def runCollateralRepayment (linked : LinkedLedger.Registry fixtureProtocol) :=
+  let ctx := observedWriteContext (context sourceOwner) nativeInitial nativeClosed
+  -- The close clears approval and delegate keys even when they are absent.
+  let footprint slot :=
+    if [guardSlot, clearedApproval, clearedDelegates].contains slot then some .readWrite
+    else ctx.storage.footprint slot
+  LinkedLedger.runExport linked { ctx with storage := { ctx.storage with footprint } } 500000 32
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let run := runCollateralRepayment linked
+  let (receipt, final) ← match run initial (collateralRepaymentRequest 12000000) with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"collateral repayment failed: {repr trap}")
+  check "collateral repayment return" (receipt.value = .void)
+  checkLedger "full repayment and closure" nativeInitial nativeClosed final
+  checkEvents "full repayment and closure" nativeClosedEvents receipt
+  check "collateral repayment left the guard active" (final.store guardSlot = none)
+
+  let (rejected, rolledBack) := Transaction.step run initial (collateralRepaymentRequest 4000000)
+  let .error trap := rejected | throw (IO.userError "close with residual debt unexpectedly succeeded")
+  check "close with residual debt first error" (trap = .hostError 0 122)
+  checkLedger "close with residual debt rollback" nativeClosed nativeDebtRemains rolledBack
+  check "close with residual debt committed native events" nativeDebtRemainsEvents.isEmpty
+  check "close with residual debt left the guard active" (rolledBack.store guardSlot = none)
+  IO.println "Lean collateral repayment replay passed: excess refund, full close, and post-repay rollback."

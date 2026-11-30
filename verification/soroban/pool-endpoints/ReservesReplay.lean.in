@@ -1,0 +1,68 @@
+private def reservesContext : GuestLedger.Context :=
+  let ctx := context sourceOwner
+  { ctx with storage := { ctx.storage with currentContract := poolId } }
+
+private def reservesRequest (hub : BitVec 32) : GuestLedger.Request :=
+  { functionName := "get_reserves"
+    args := [.map [(.symbol "asset".toUTF8, .contractAddress usdcId),
+      (.symbol "hub_id".toUTF8, .u32 hub)]]
+    grants := [] }
+
+private def replayReserves (linked : LinkedLedger.Registry fixtureProtocol)
+    (label : String) (before after : SupplyLedgerProjection) (ledger : GuestLedger.LedgerState)
+    (cash : RuntimeVal) : IO GuestLedger.LedgerState := do
+  let (invocation, final) ← match
+      runObservedWrites linked reservesContext before after ledger (reservesRequest 1) with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"{label} failed: {repr trap}")
+  check s!"{label}: wrong cash result" (invocation.value = cash)
+  checkLedger label before after final
+  checkEvents label nativeRenewedEvents invocation
+  pure final
+
+private def replayElapsed (linked : LinkedLedger.Registry fixtureProtocol)
+    (warm : GuestLedger.LedgerState) : IO Unit := do
+  let some (.u64 last) := poolField warm "last_timestamp"
+    | throw (IO.userError "elapsed-time fixture has no stored accrual timestamp")
+  let base := last.toNat / 1000
+  check "aligned, nonzero accrual timestamp" (0 < base ∧ base * 1000 = last.toNat)
+  let request := { reservesRequest 1 with functionName := "get_delta_time" }
+  let inlineEdge := 2^56 / 1000
+  let maxSeconds := (2^64 - 1) / 1000
+  let elapsed (milliseconds : Nat) : Except Trap RuntimeVal :=
+    .ok (.u64 (BitVec.ofNat 64 milliseconds))
+  let cases : List (Nat × Except Trap RuntimeVal) := [
+    (base - 1, .ok (.u64 0)), (base, .ok (.u64 0)), (base + 42, .ok (.u64 42000)),
+    (base + inlineEdge, elapsed (inlineEdge * 1000)),
+    (base + inlineEdge + 1, elapsed ((inlineEdge + 1) * 1000)),
+    (maxSeconds, elapsed (maxSeconds * 1000 - last.toNat)),
+    (maxSeconds + 1, .error (.hostError 0 33))
+  ]
+  for (seconds, expected) in cases do
+    let ledgerInfo := reservesContext.ledgerInfo.map fun info =>
+      { info with timestamp := BitVec.ofNat 64 seconds }
+    let elapsedContext := { reservesContext with ledgerInfo }
+    let step := runObservedWrites linked elapsedContext nativeRenewed nativeRenewed
+    let (result, final) := Transaction.step step warm request
+    match expected, result with
+    | .ok value, .ok invocation =>
+      check "elapsed time result" (value = invocation.value)
+      check "elapsed time events" invocation.events.isEmpty
+    | .error expectedTrap, .error trap => check "elapsed time trap" (expectedTrap = trap)
+    | _, _ => throw (IO.userError s!"unexpected elapsed-time outcome at {seconds} seconds")
+    checkLedger "elapsed time ledger" nativeRenewed nativeRenewed final
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let some cash := poolField initial "cash"
+    | throw (IO.userError "reserves fixture has no stored cash")
+  check "native reserve read emitted events" (nativeRenewedEvents = #[])
+  check "native missing market emitted events" (nativeMissingEvents = #[])
+  let renewed ← replayReserves linked "aged market" nativeInitial nativeRenewed initial cash
+  let warm ← replayReserves linked "warm market" nativeRenewed nativeRenewed renewed cash
+  replayElapsed linked warm
+  let run := runObservedWrites linked reservesContext nativeRenewed nativeMissing
+  let (rejected, rolledBack) := Transaction.step run warm (reservesRequest 0xffffffff)
+  let .error trap := rejected | throw (IO.userError "missing market unexpectedly succeeded")
+  check "wrong error for missing market" (trap = .hostError 0 30)
+  checkLedger "missing market" nativeRenewed nativeMissing rolledBack
+  IO.println "Lean Pool reserves replay passed: cash, market TTLs, exact elapsed time, and atomic rejections."

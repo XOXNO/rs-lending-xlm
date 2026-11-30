@@ -275,19 +275,23 @@ and `indexOf c` is the returned index pair.
 | `renewed_market_ok` | `ops::renewed_market` | Returned `c` ⇒ `synced_market` returned `c` | none | |
 | `market_index_eq`, `position_mutation_eq`, `strategy_mutation_eq` | `Cache::{market_index, position_mutation, strategy_mutation}` | DTOs carry the given position/amounts, `indexOf c`, decimals | none | |
 | `nonneg_of_ok`, `positive_of_ok`, `massert_ok`, `sub_unwrap_eq_ok`, `ceil_le_of_index_ge_ray` | validation helpers, `checked_sub().unwrap_or_else(panic)` | Returned ⇒ the checked condition. The checked difference is exact. `⌈A·RAY/bi⌉ ≤ A` for `bi ≥ RAY` | as stated | |
-| `supply_apply_spec` | `ops::supply::apply` | (below) | `PoolInv c`, `dec ≤ 18`, `amount·10^k < 2^127`, floor fits | INV-ACCT-01/02/03/05/10/11, ADR-0003 |
+| `supply_apply_spec` | `ops::supply::apply` | (below) | `PoolInv c`, `dec ≤ 18` | INV-ACCT-01/02/03/05/10/11, ADR-0003 |
 | `mint_debt_ok` | `ops::borrow::mint_debt` | (below) | `PoolInv c`, `dec ≤ 18`, `amount·10^k < 2^127` | INV-ACCT-05/07/08/11 |
 | `borrow_accounting_spec` | `ops::borrow::accounting` | As `mint_debt_ok`. `actual_amount = amount`. Commits `c` with only `borrowed += m`, `cash -= amount`. `PoolInv`. Entry-ceiling guard passes | as above | INV-ACCT-01/02/05/07/08/10/11 |
 | `repay_accounting_spec` | `ops::repay::accounting` | (below) | `PoolInv c`, `dec ≤ 18`, `⌈position·bi/RAY⌉` fits | INV-ACCT-01/02/03/05/10, ADR-0003 |
 | `withhold_liquidation_fee_ok` | `withdraw::withhold_liquidation_fee` | No fee: `net = gross`, cache unchanged. Else `fee ≤ gross`, `net = gross − fee`, fee booked as `s ≥ 0` shares into `revenue` and `supplied`, `s·supply_index ≤ fee·10^k·RAY` | `SharesInv`, `si > 0`, `fee ≥ 0`, `dec < 27`, `gross·10^k < 2^127` | INV-ACCT-01 |
 | `gate_and_debit_ok` | `withdraw::gate_and_debit` | `0 ≤ net ≤ cash`. Exit utilization guard passed unless skipped. Not `supplied = 0 ∧ borrowed ≠ 0`. Only `cash -= net` | none | INV-ACCT-02/08/09 |
 | `withdraw_accounting_spec` | `ops::withdraw::accounting` | (below) | `PoolInv c`, `dec ≤ 18`, `hu(position·si, RAY)` fits (the exact abort condition of `resolve_withdrawal`) | INV-ACCT-01/02/05/09/10, ADR-0003 |
-| `net_settle_apply_spec` | `ops::net_settle::apply` | (below) | `PoolInv c`, `dec ≤ 18`, `⌊ss·si/RAY⌋`, `⌈ds·bi/RAY⌉` fit | INV-ACCT-01/02/05/09/10, ADR-0003 |
+| `net_settle_apply_spec` | `ops::net_settle::apply` | (below) | `PoolInv c`, `dec ≤ 18` | INV-ACCT-01/02/05/09/10, ADR-0003 |
 | `seize_apply_spec` | `ops::seize::apply` | Position `≥ 0`, cash unchanged, `PoolInv`. Deposit side: only `revenue += p`. Borrow side: only `borrowed -= p` and supply index written down (`≥ 10^24`, `≤ old`) | `PoolInv c`. Borrow side: `hu(supplied·si, RAY)` fits | INV-ACCT-01/10, INV-IDX-03 |
 | `backing_shortfall_nonneg` | `guards::backing_shortfall` | Returned ⇒ `≥ 0` | none | INV-ACCT-04 |
 | `recapitalize_accounting_spec` | `ops::recapitalize::accounting` | `amount ≥ 0`. `applied = min(amount, sf)`, shortfall `sf ≥ 0`. `refund = amount − applied`. Only `cash += applied`. `PoolInv` | `PoolInv c` | INV-ACCT-02/03/04 |
 | `compute_fee_ok` | `strategy::compute_fee` | `0 ≤ fee ≤ amount`. 0 without `charge_fee`. Otherwise the flash-loan fee | `amount ≥ 0`, `flashloan_fee ≤ 10000` | INV-FLASH-01 |
 | `strategy_accounting_spec` | `ops::strategy::accounting` | (below) | `PoolInv c`, `ParamsOk c`, `amount·10^k < 2^127` | INV-ACCT-01/02/05/07/10/11 |
+| `from_asset_returned_exact_within_i128` | `Ray::from_asset` | Successful conversion gives the exact product and establishes its signed `i128` bounds | `decimals < 27` | INV-ACCT-05 |
+| `mint_debt_success_amount_fits`, `strategy_success_amount_fits` | `ops::borrow::mint_debt`, `ops::strategy::accounting` | A successful call establishes that the gross asset-to-RAY conversion fits `i128` | `decimals < 27` in the synced market | INV-ACCT-05 |
+| `strategy_origination_fee_and_shares_exact` | `ops::strategy::accounting` with `charge_fee = true` | The token fee rounds half-up, with a one-unit minimum at a positive rate. Revenue and supplied shares increase by the floored fee shares capped at the remaining signed share capacity. Successful debt minting establishes gross amount representability | `PoolInv c`, `ParamsOk c` | INV-FLASH-01, INV-ACCT-01/05/10 |
+| `strategy_zero_origination_rate_preserves_fee_fields` | `ops::strategy::accounting` with `charge_fee = true` | The fee is zero. The payout and cash debit both equal the gross amount. Revenue and supply shares are unchanged | `PoolInv c`, `ParamsOk c`, fee rate zero | INV-FLASH-01, INV-ACCT-01/02/10 |
 | `revenue_accounting_spec` | `ops::revenue::accounting` | `burn_claimable_revenue` gave `(amt, c1)`, `ClaimResult c T amt c1`. `0 ≤ amt ≤ cash`. Exit utilization guard passed on `c1`. Commits `c1` with `cash -= amt`. `PoolInv`. Not `supplied = 0 ∧ borrowed ≠ 0` | `PoolInv c`, `dec ≤ 27`, `revenue·si < 2^127·RAY` | INV-ACCT-01/02/06/08/09 |
 | `load_ok` | `Cache::load` | Loaded share totals, indexes, cash, timestamp are the stored ones | `storedState k = ok st` | |
 | `synced_market_spec` | `ops::synced_market` | **Never aborts, for any elapsed time and market size**. `PoolInv` preserved. Cash, params unchanged. Indexes non-decreasing | load returned `c0`, `PoolInv c0`, `ValidRateModel c0.params` | INV-IDX-06, INV-IDX-01/02/04, INV-ACCT-01/02, audit S-04 |
@@ -319,11 +323,12 @@ and `indexOf c` is the returned index pair.
   * Only `supplied := supplied − burn + s`, `revenue += s`, `cash -= net`.
     `s = 0` without fee, and always `s ≤ burn`.
   * `PoolInv`, and not `supplied = 0 ∧ borrowed ≠ 0` after.
-* **`net_settle_apply_spec`**: `0 ≤ settled ≤ amount` (and `≤ F`, `≤ D` when
-  positive). `0 ≤ ns ≤ ss`, `0 ≤ nd ≤ ds`. `settled > 0` burns both sides, and
-  `= 0` burns neither. A full close happens only when exhausted. Partial burns
-  favour the protocol. Only `supplied -= ss − ns` and `borrowed -= ds − nd`
+* **`net_settle_apply_spec`**: `settled = max 0 (min (min amount F) D)`.
+  `0 ≤ ns ≤ ss` and `0 ≤ nd ≤ ds`. Positive settlement burns both sides.
+  Zero settlement burns neither. Settlement closes a side when it exhausts it.
+  Partial burns favour the protocol. Only `supplied -= ss − ns` and `borrowed -= ds − nd`
   change (no cash). `PoolInv` holds, and not `supplied = 0 ∧ borrowed ≠ 0`.
+  Both intermediate RAY valuations fit `i128` on every successful return.
 * **`strategy_accounting_spec`**: `amount > 0`. The buffer guard passes on the
   gross amount. `0 ≤ fee ≤ amount`. It mints `m > 0` (ceiling). Position
   `+= m`. `actual_amount = amount`, `amount_received = amount − fee`. Only
@@ -373,7 +378,7 @@ Each `<leg>_keeps_ceiling` is about its leg theorem's function and gives
 | `supply_keeps_ceiling`, `borrow_keeps_ceiling`, `strategy_keeps_ceiling` | No ceiling hypothesis (INV-ACCT-11) | entry-ceiling guard passes |
 | `repay_keeps_ceiling` | | debt shares only fall |
 | `withdraw_keeps_ceiling` | With or without a liquidation fee | fee shares minted `≤` supply shares burned |
-| `net_settle_keeps_ceiling` | | supply and debt shares only fall |
+| `net_settle_keeps_ceiling` | On every successful net settlement | supply and debt shares only fall |
 | `seize_keeps_ceiling` | Both sides (also INV-IDX-03) | deposit side reclassifies shares. Borrow side burns debt, lowers supply index |
 | `recapitalize_keeps_ceiling` | | only cash changes |
 | `revenue_keeps_ceiling` | | revenue and supply shares only fall |
@@ -390,14 +395,15 @@ Each `<leg>_keeps_ceiling` is about its leg theorem's function and gives
 | `isFloor_le_halfUp`, `isCeil_le_halfUp_succ` | `⌊n/RAY⌋ ≤ hu(n/RAY)` and `⌈n/RAY⌉ ≤ hu(n/RAY) + 1` | |
 | `withdraw_keeps_ceiling_of_position_le` | `withdraw_keeps_ceiling` with `position ≤ supplied` replacing the fit hypothesis | |
 | `repay_keeps_ceiling_of_position_le` | `repay_keeps_ceiling` with `position ≤ borrowed` replacing it | |
-| `net_settle_keeps_ceiling_of_position_le` | `net_settle_keeps_ceiling` with `supply position ≤ supplied`, `debt position ≤ borrowed` replacing both | |
+| `net_settle_keeps_ceiling_of_position_le` | Specialization for callers that already track position-to-market bounds | |
 
-So the position fit hypotheses (withdraw, repay, net settlement) reduce to
+So the remaining position fit hypotheses (withdraw and repay) reduce to
 one condition: **the caller's position is at most its market's total**. With
 no per-account book the pool cannot prove this condition. The condition is the
-pool-side shape of INV-ACCT-10, which the controller maintains. Entry legs keep hypotheses on
-the input *amount* (`amount·10^k` fits, and for supply the minted share count
-fits), not stored state.
+pool-side shape of INV-ACCT-10, which the controller maintains.
+For supply, success of the extracted scaling function establishes that the
+rescaled receipt and minted share count fit `i128`. The borrow proof still
+assumes the rescaled input amount fits `i128`.
 
 ### Certora summaries in their own terms (`Summaries.lean`)
 

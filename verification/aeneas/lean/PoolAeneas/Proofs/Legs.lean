@@ -26,6 +26,7 @@ import PoolAeneas.Proofs.Withdrawal
 import PoolAeneas.Proofs.GlobalSync
 import PoolAeneas.Proofs.Cash
 import PoolAeneas.Proofs.Guards
+import PoolAeneas.Proofs.SupplyAdmission
 import PoolAeneas.Proofs.Flash
 
 open Aeneas Aeneas.Std Result
@@ -177,14 +178,11 @@ theorem PoolInv.of_eq {c c' : market_cache.Cache} (h : PoolInv c)
 * the committed cache passes the entry-ceiling guard (INV-ACCT-11; its exact
   condition is `require_within_entry_ceiling_spec`).
 
-Hypotheses: `PoolInv c`, `decimals ≤ 18`; `amount·10^k` and its share
-floor fit `i128` (otherwise the conversion aborts). -/
+Hypotheses: `PoolInv c` and `decimals ≤ 18`. Successful scaling
+establishes the exact floor without a separate representability hypothesis. -/
 theorem supply_apply_spec (env : Env) (entry : types.pool.PoolSupplyEntry)
     (c : market_cache.Cache) (hsync : ops.synced_market env entry.action.hub_asset = ok c)
     (hinv : PoolInv c) (hdec : c.params.asset_decimals.val ≤ 18)
-    (hA : entry.action.amount.val * 10^(27 - c.params.asset_decimals.val) < 2^127)
-    (hfit : ∃ q : Int, IsFloor (entry.action.amount.val * 10^(27 - c.params.asset_decimals.val)
-      * 10^27) c.supply_index.val q ∧ q < 2^127)
     (r : types.pool.PoolPositionMutation × types.pool.MarketStateSnapshot)
     (h : ops.supply.apply env entry = ok r) :
     0 ≤ entry.action.amount.val ∧ 0 ≤ entry.action.position.scaled_amount.val ∧
@@ -216,17 +214,10 @@ theorem supply_apply_spec (env : Env) (entry : types.pool.PoolSupplyEntry)
   subst h
   -- the minted shares
   have hdec27 : c.params.asset_decimals.val < 27 := by omega
-  have hk := pow_pos (show (0:Int) < 10 by norm_num) (27 - c.params.asset_decimals.val)
-  obtain ⟨q, hq, hqlt⟩ := hfit
-  have hnum : 0 ≤ entry.action.amount.val * 10^(27 - c.params.asset_decimals.val) * 10^27 := by
-    positivity
-  have hq0 : 0 ≤ q := IsFloor.nonneg hinv.si_pos hnum hq
   unfold market_cache.scale.Cache.calculate_scaled_supply at hm
-  have hmv := spec_ok_eq (calculate_scaled_supply_spec c.env entry.action.amount
-    c.params.asset_decimals c.supply_index hdec27 hinv.si_pos ⟨by omega, hA⟩
-    ⟨q, hq, by omega, hqlt⟩) hm
-  have hmq : m.val = q := IsFloor.unique (by have := hinv.si_pos; omega) hmv hq
-  have hm0 : 0 ≤ m.val := by omega
+  have hmv := SupplyAdmission.calculate_scaled_supply_eq_ok c.env entry.action.amount
+    c.params.asset_decimals c.supply_index m hdec27 hinv.si_pos hm
+  have hm0 : 0 ≤ m.val := IsFloor.nonneg hinv.si_pos (by positivity) hmv
   have hmpos : 0 < entry.action.amount.val → 0 < m.val := by
     intro hpos'
     split at hif
@@ -273,6 +264,20 @@ theorem ceil_le_of_index_ge_ray {A bi q : Int} (hA : 0 ≤ A) (hbi : 10^27 ≤ b
   · by_contra hc
     have : (A + 1) * bi ≤ q * bi := mul_le_mul_of_nonneg_right (by omega) (by omega)
     nlinarith
+
+/-- A successful debt mint reaches and passes the final supply-for-debt guard
+on the cache it returns. -/
+theorem mint_debt_supply_guard_ok (env : Env) (c next : market_cache.Cache)
+    (position amount : Std.I128) (nextPosition : math.fp.Ray)
+    (h : ops.borrow.mint_debt env c position amount = ok (next, nextPosition)) :
+    ∃ u, guards.require_supply_for_debt env next = ok u := by
+  unfold ops.borrow.mint_debt at h
+  iterate 10
+    obtain ⟨_, _, h⟩ := bind_eq_ok h
+  obtain ⟨u, guarded, returned⟩ := bind_eq_ok h
+  simp only [ok.injEq, Prod.mk.injEq] at returned
+  rw [← returned.1]
+  exact ⟨u, guarded⟩
 
 /-- **`ops::borrow::mint_debt`** (shared by `borrow` and `strategy`).
 Whenever it returns `(c1, p1)`: `amount > 0` (`require_positive_amount`),
@@ -397,6 +402,24 @@ theorem borrow_accounting_spec (env : Env) (entry : types.pool.PoolBorrowEntry)
     by rw [hbor2, ← hc1e]; exact hutil, ⟨uc, hceil2⟩⟩
   have hs2 : SharesInv c2 := by rw [hc2e]; exact hsh1
   refine hinv.of_eq hs2 (by rw [hcash2, hc1e]; simp; omega) ?_ ?_ <;> rw [hc2full]
+
+/-- The supply-for-debt assertion remains true on the committed borrow cache
+because the cash debit preserves both share totals. -/
+theorem borrow_accounting_supply_guard_ok (env : Env) (entry : types.pool.PoolBorrowEntry)
+    (r : ops.borrow.BorrowOutcome) (h : ops.borrow.accounting env entry = ok r) :
+    ∃ u, guards.require_supply_for_debt env r.cache = ok u := by
+  unfold ops.borrow.accounting at h
+  obtain ⟨⟨c, position⟩, _, h⟩ := bind_eq_ok h
+  obtain ⟨⟨minted, nextPosition⟩, mint, h⟩ := bind_eq_ok h
+  obtain ⟨debited, debit, h⟩ := bind_eq_ok h
+  rw [commit_eq, bind_ok, position_mutation_eq, bind_ok, ok.injEq] at h
+  subst r
+  have passed := mint_debt_supply_guard_ok env c minted position entry.action.amount nextPosition mint
+  have hasSupply := (require_supply_for_debt_spec env minted).mp passed
+  obtain ⟨_, _, cashOnly⟩ := (debit_cash_spec minted _).2 debited debit
+  apply (require_supply_for_debt_spec env debited).mpr
+  rw [cashOnly]
+  exact hasSupply
 
 /-! ## `repay` -/
 

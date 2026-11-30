@@ -34,16 +34,26 @@ if ! awk '/^\[/ { section = $0 }
   exit 1
 fi
 
-# area -> crate dir, LLBC name, Lean library
-declare -A DIR=([rates]=. [pool]=pool [controller]=controller [oracle]=oracle)
-declare -A LLBC=([rates]=rates_aeneas [pool]=pool_aeneas [controller]=controller [oracle]=oracle_aeneas)
-declare -A LIB=([rates]=RatesAeneas [pool]=PoolAeneas [controller]=ControllerAeneas [oracle]=OracleAeneas)
+# Area -> crate directory, LLBC name and Lean library. Use an explicit mapping
+# instead of Bash 4 associative arrays so the CI runner is also reproducible
+# with the system Bash shipped by macOS.
+area_config() {
+  case "$1" in
+    rates) AREA_DIR=.; AREA_LLBC=rates_aeneas; AREA_LIB=RatesAeneas ;;
+    pool) AREA_DIR=pool; AREA_LLBC=pool_aeneas; AREA_LIB=PoolAeneas ;;
+    controller) AREA_DIR=controller; AREA_LLBC=controller; AREA_LIB=ControllerAeneas ;;
+    oracle) AREA_DIR=oracle; AREA_LLBC=oracle_aeneas; AREA_LIB=OracleAeneas ;;
+    *) echo "unknown Aeneas proof area: $1" >&2; return 2 ;;
+  esac
+}
 
 AREAS=("$@")
 [ ${#AREAS[@]} -eq 0 ] && AREAS=(rates pool controller oracle)
 
 extract() {
-  local area=$1 dir=${DIR[$1]} llbc=${LLBC[$1]} lib=${LIB[$1]}
+  local area=$1
+  area_config "$area"
+  local dir=$AREA_DIR llbc=$AREA_LLBC lib=$AREA_LIB
   echo "== extract $area"
   if [ "$area" = controller ]; then
     # Translates only the call graph of the proved functions (--start-from list).
@@ -69,7 +79,8 @@ extract() {
 drift=0
 for area in "${AREAS[@]}"; do
   extract "$area"
-  lib=${LIB[$area]}
+  area_config "$area"
+  lib=$AREA_LIB
   if git ls-files --error-unmatch "lean/$lib/Funs.lean" >/dev/null 2>&1 &&
     ! git diff --quiet -- "lean/$lib/Funs.lean" "lean/$lib/Types.lean"; then
     echo "extracted Lean for $area changed: the production code differs from what the proofs cover" >&2
@@ -87,7 +98,12 @@ lake exe cache get
 # cache: its last line, `#assert_standard_axioms`, also fails on a source
 # file that no root imports, and adding such a file does not invalidate the
 # cached root.
-for lib in FixedPoint $(for area in "${AREAS[@]}"; do echo "${LIB[$area]}"; done); do
+libraries=()
+for area in "${AREAS[@]}"; do
+  area_config "$area"
+  libraries+=("$AREA_LIB")
+done
+for lib in FixedPoint "${libraries[@]}" PositionNftModel; do
   echo "== build $lib"
   lake build "$lib" | grep -v 'declarations audited'
   lake env lean "$lib.lean"

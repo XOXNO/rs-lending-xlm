@@ -1,0 +1,4817 @@
+{
+  "contract": "pool",
+  "source_commit": "72879c0935502441d0ce2f9bcce4468c85d8b3b5",
+  "artifact_sha256": "808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928",
+  "exports": {
+    "__constructor": [
+      {
+        "id": "initialize_owner",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 94
+          }
+        ],
+        "description": "Host-mediated deployment stores the supplied admin as Ownable owner and returns Void."
+      },
+      {
+        "id": "owner_already_set",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 94
+          },
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 95
+          }
+        ],
+        "description": "OwnableError.OwnerAlreadySet (2102). Ownable setup rejects a preexisting owner. A deployment proof must show that its newly created instance excludes this case."
+      },
+      {
+        "id": "direct_reserved_export",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 94
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/frame.rs",
+            "line": 1136,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Context.InvalidAction. An ordinary invocation of the reserved constructor fails before the guest ABI or authorization is evaluated and leaves the ledger and committed events unchanged."
+      },
+      {
+        "id": "deployment_no_deployer_grant",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 94
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/lifecycle.rs",
+            "line": 215,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Auth.InvalidAction. Address-based deployment from an account without an authorization grant fails before instance staging or constructor execution. No ledger changes or events are committed."
+      },
+      {
+        "id": "deployment_nonmatching_grant",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 94
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/lifecycle.rs",
+            "line": 215,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Auth.InvalidAction. A fresh account deployment with nonempty authorization grants whose roots do not match the full creation frame fails before staging or guest entry. The outer invocation preserves the ledger and commits no events."
+      }
+    ],
+    "create_market": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "create",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "contracts/pool/src/ops/market.rs",
+            "line": 17
+          }
+        ],
+        "description": "Renews the instance and market TTLs, initializes both indexes to RAY and zero shares, debt, reserve cash and revenue at the checked ledger timestamp, emits market params, and returns Void."
+      },
+      {
+        "id": "asset_decimals_too_high",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 71
+          }
+        ],
+        "description": "CollateralError::AssetDecimalsTooHigh (132). Asset decimals exceed WAD_DECIMALS."
+      },
+      {
+        "id": "invalid_flash_decimals",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 76
+          }
+        ],
+        "description": "CollateralError::InvalidBorrowParams (116). Flash lending is enabled below the borrowable decimal minimum."
+      },
+      {
+        "id": "base_rate_negative",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 191
+          }
+        ],
+        "description": "CollateralError::BaseRateNegative (128). The base rate is negative."
+      },
+      {
+        "id": "slope_out_of_range",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 200
+          }
+        ],
+        "description": "CollateralError::SlopeNonMonotonic (129). An individual slope is negative or above the max rate."
+      },
+      {
+        "id": "max_rate_below_base",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 205
+          }
+        ],
+        "description": "CollateralError::MaxRateBelowBase (130). The max rate is less than or equal to the base rate."
+      },
+      {
+        "id": "max_rate_too_high",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 210
+          }
+        ],
+        "description": "CollateralError::MaxBorrowRateTooHigh (131). The max rate exceeds the protocol bound."
+      },
+      {
+        "id": "sum_slopes_excess",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 215
+          }
+        ],
+        "description": "CollateralError::SlopeNonMonotonic (129). Base plus the three slopes exceeds the max rate."
+      },
+      {
+        "id": "mid_utilization_nonpositive",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 220
+          }
+        ],
+        "description": "CollateralError::InvalidUtilRange (117). The mid kink is nonpositive."
+      },
+      {
+        "id": "optimal_utilization_order",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 225
+          }
+        ],
+        "description": "CollateralError::InvalidUtilRange (117). The optimal kink is no greater than the mid kink."
+      },
+      {
+        "id": "optimal_utilization_too_high",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 230
+          }
+        ],
+        "description": "CollateralError::OptUtilTooHigh (118). The optimal kink is at least one RAY."
+      },
+      {
+        "id": "max_utilization_out_of_range",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 233
+          }
+        ],
+        "description": "CollateralError::InvalidUtilRange (117). The max utilization lies outside [optimal, RAY]."
+      },
+      {
+        "id": "nonmonotone_kink_steepness",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 246
+          }
+        ],
+        "description": "CollateralError::SlopeNonMonotonic (129). Either ordered pair of adjacent slope/width quotients decreases."
+      },
+      {
+        "id": "invalid_reserve_factor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 251
+          }
+        ],
+        "description": "CollateralError::InvalidReserveFactor (119). The reserve factor is at least BPS."
+      },
+      {
+        "id": "invalid_flash_fee",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 256
+          }
+        ],
+        "description": "CollateralError::InvalidBorrowParams (116). The flash fee exceeds the protocol limit."
+      },
+      {
+        "id": "duplicate_market",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "contracts/pool/src/ops/market.rs",
+            "line": 29
+          }
+        ],
+        "description": "GenericError::AssetAlreadySupported (2). Rejects an existing params key after validation."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 106
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      }
+    ],
+    "update_params": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "replace",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "contracts/pool/src/ops/market.rs",
+            "line": 52
+          }
+        ],
+        "description": "Renews TTLs, accrues and commits under old settings, replaces the rate fields while preserving asset identity and decimals, validates, emits params, and returns Void."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      },
+      {
+        "id": "asset_decimals_too_high",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 71
+          }
+        ],
+        "description": "CollateralError::AssetDecimalsTooHigh (132). Asset decimals exceed WAD_DECIMALS."
+      },
+      {
+        "id": "invalid_flash_decimals",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 76
+          }
+        ],
+        "description": "CollateralError::InvalidBorrowParams (116). Flash lending is enabled below the borrowable decimal minimum."
+      },
+      {
+        "id": "base_rate_negative",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 191
+          }
+        ],
+        "description": "CollateralError::BaseRateNegative (128). The base rate is negative."
+      },
+      {
+        "id": "slope_out_of_range",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 200
+          }
+        ],
+        "description": "CollateralError::SlopeNonMonotonic (129). An individual slope is negative or above the max rate."
+      },
+      {
+        "id": "max_rate_below_base",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 205
+          }
+        ],
+        "description": "CollateralError::MaxRateBelowBase (130). The max rate is less than or equal to the base rate."
+      },
+      {
+        "id": "max_rate_too_high",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 210
+          }
+        ],
+        "description": "CollateralError::MaxBorrowRateTooHigh (131). The max rate exceeds the protocol bound."
+      },
+      {
+        "id": "sum_slopes_excess",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 215
+          }
+        ],
+        "description": "CollateralError::SlopeNonMonotonic (129). Base plus the three slopes exceeds the max rate."
+      },
+      {
+        "id": "mid_utilization_nonpositive",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 220
+          }
+        ],
+        "description": "CollateralError::InvalidUtilRange (117). The mid kink is nonpositive."
+      },
+      {
+        "id": "optimal_utilization_order",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 225
+          }
+        ],
+        "description": "CollateralError::InvalidUtilRange (117). The optimal kink is no greater than the mid kink."
+      },
+      {
+        "id": "optimal_utilization_too_high",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 230
+          }
+        ],
+        "description": "CollateralError::OptUtilTooHigh (118). The optimal kink is at least one RAY."
+      },
+      {
+        "id": "max_utilization_out_of_range",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 233
+          }
+        ],
+        "description": "CollateralError::InvalidUtilRange (117). The max utilization lies outside [optimal, RAY]."
+      },
+      {
+        "id": "nonmonotone_kink_steepness",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 246
+          }
+        ],
+        "description": "CollateralError::SlopeNonMonotonic (129). Either ordered pair of adjacent slope/width quotients decreases."
+      },
+      {
+        "id": "invalid_reserve_factor",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 251
+          }
+        ],
+        "description": "CollateralError::InvalidReserveFactor (119). The reserve factor is at least BPS."
+      },
+      {
+        "id": "invalid_flash_fee",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 115
+          },
+          {
+            "path": "common/src/types/pool.rs",
+            "line": 256
+          }
+        ],
+        "description": "CollateralError::InvalidBorrowParams (116). The flash fee exceeds the protocol limit."
+      }
+    ],
+    "upgrade": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 122
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 122
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "stage_executable",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 122
+          },
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 124
+          }
+        ],
+        "description": "Renews the instance and requests the Host replace the current executable with the supplied hash, including the Host's system event."
+      },
+      {
+        "id": "new_executable_host_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 122
+          },
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 126
+          }
+        ],
+        "description": "Host executable error. The update propagates the exact Host failure, including an unavailable target code, and rolls back renewal."
+      }
+    ],
+    "supply": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "empty_batch",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 67
+          },
+          {
+            "path": "contracts/pool/src/events.rs",
+            "line": 93
+          }
+        ],
+        "description": "With owner authorization, renews the instance and returns an empty vector with no market-event batch."
+      },
+      {
+        "id": "credit_zero",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/pool/src/ops/supply.rs",
+            "line": 31
+          }
+        ],
+        "description": "A zero-amount entry mints zero shares, renews and accrues the market, and returns a zero actual amount with the position unchanged."
+      },
+      {
+        "id": "credit_positive",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/pool/src/ops/supply.rs",
+            "line": 37
+          }
+        ],
+        "description": "An accepted entry credits supplied cash, adds floor-scaled market and position shares, and returns one mutation per input. Commits the market state batch in order."
+      },
+      {
+        "id": "negative_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 46
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The amount is negative."
+      },
+      {
+        "id": "negative_shares",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 47
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The prior scaled position is negative after the amount guard passes."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      },
+      {
+        "id": "duplicate_market",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 74
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 77
+          }
+        ],
+        "description": "GenericError::InvalidPayments (16). A repeated market rejects after its leg has executed successfully. Earlier mutations, TTL renewals, events and token calls roll back."
+      },
+      {
+        "id": "market_ceiling",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 64
+          }
+        ],
+        "description": "CollateralError::MarketCeilingReached (136). Scaled or half-up-valued supply or debt exceeds the allowed market ceiling."
+      },
+      {
+        "id": "mint_rounds_to_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/pool/src/ops/supply.rs",
+            "line": 34
+          }
+        ],
+        "description": "GenericError::SupplyRoundsToZeroShares (51). A positive deposit would mint zero shares."
+      }
+    ],
+    "borrow": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "empty_batch",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 67
+          },
+          {
+            "path": "contracts/pool/src/events.rs",
+            "line": 93
+          }
+        ],
+        "description": "With owner authorization, renews the instance and returns an empty vector with no market-event batch."
+      },
+      {
+        "id": "draw",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/ops/borrow.rs",
+            "line": 30
+          },
+          {
+            "path": "contracts/pool/src/ops/borrow.rs",
+            "line": 42
+          }
+        ],
+        "description": "Mints rounded-up debt shares, debits cash by the principal and transfers it to the receiver. Returns mutations and emits a market state batch in input order."
+      },
+      {
+        "id": "negative_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 46
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The amount is negative."
+      },
+      {
+        "id": "negative_shares",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 47
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The prior scaled position is negative after the amount guard passes."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      },
+      {
+        "id": "zero_principal",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/ops/borrow.rs",
+            "line": 68
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). A zero amount passes the earlier nonnegative checks and then fails at debt mint after cache load and accrual."
+      },
+      {
+        "id": "insufficient_reserves",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/cache/cash.rs",
+            "line": 19
+          }
+        ],
+        "description": "CollateralError::InsufficientLiquidity (112). Cash is below the stated draw."
+      },
+      {
+        "id": "liquidation_buffer",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 90
+          }
+        ],
+        "description": "CollateralError::InsufficientLiquidity (112). The draw would leave cash below the liquidation buffer after the reserves guard passes."
+      },
+      {
+        "id": "mint_rounds_to_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/ops/borrow.rs",
+            "line": 77
+          }
+        ],
+        "description": "GenericError::BorrowRoundsToZeroShares (47). The debt conversion leaves no minted shares."
+      },
+      {
+        "id": "market_ceiling",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 64
+          }
+        ],
+        "description": "CollateralError::MarketCeilingReached (136). Scaled or half-up-valued supply or debt exceeds the allowed market ceiling."
+      },
+      {
+        "id": "utilization_above_max",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 34
+          }
+        ],
+        "description": "CollateralError::UtilizationAboveMax (127). Debt exceeds the allowed supply-funded utilization at the enabled entry or exit guard."
+      },
+      {
+        "id": "debt_without_supply",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 130
+          }
+        ],
+        "description": "CollateralError::PoolInsolvent (123). The post-accounting market has nonzero debt shares and zero supply shares."
+      },
+      {
+        "id": "token_call_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/cache/cash.rs",
+            "line": 52
+          }
+        ],
+        "description": "Propagated token error. The admitted token call fails with its own exact error. The outer invocation restores prior committed ledger observations and emits no committed call events."
+      },
+      {
+        "id": "duplicate_market",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 142
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 74
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 77
+          }
+        ],
+        "description": "GenericError::InvalidPayments (16). A repeated market rejects after its leg has executed successfully. Earlier mutations, TTL renewals, events and token calls roll back."
+      }
+    ],
+    "withdraw": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "empty_batch",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 67
+          },
+          {
+            "path": "contracts/pool/src/events.rs",
+            "line": 93
+          }
+        ],
+        "description": "With owner authorization, renews the instance and returns an empty vector with no market-event batch."
+      },
+      {
+        "id": "partial",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "common/src/rates/scaling.rs",
+            "line": 110
+          }
+        ],
+        "description": "A request below the half-up position value burns ceiling-rounded supply shares and pays the requested gross amount before any fee."
+      },
+      {
+        "id": "full_close",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "common/src/rates/scaling.rs",
+            "line": 107
+          }
+        ],
+        "description": "A request at least the half-up position value burns the whole position and pays the floor-rounded value before any fee."
+      },
+      {
+        "id": "zero_net_full_close",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/ops/withdraw.rs",
+            "line": 38
+          },
+          {
+            "path": "contracts/pool/src/ops/withdraw.rs",
+            "line": 77
+          }
+        ],
+        "description": "A zero-net full close may attempt a zero token transfer and ignore its failure. An empty maximum-amount close bypasses the exit-utilization guard."
+      },
+      {
+        "id": "liquidation_fee",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/ops/withdraw.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/pool/src/interest.rs",
+            "line": 77
+          }
+        ],
+        "description": "A liquidation with a positive fee withholds it, mints floor-rounded revenue shares subject to the fee headroom cap, skips exit utilization and returns the gross actual amount."
+      },
+      {
+        "id": "liquidation_no_fee",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/ops/withdraw.rs",
+            "line": 132
+          },
+          {
+            "path": "contracts/pool/src/ops/withdraw.rs",
+            "line": 114
+          }
+        ],
+        "description": "Liquidation with zero fee skips exit utilization and the net payment equals gross."
+      },
+      {
+        "id": "negative_protocol_fee",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/ops/withdraw.rs",
+            "line": 62
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The protocol fee is negative, including in regular mode."
+      },
+      {
+        "id": "negative_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 46
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The amount is negative."
+      },
+      {
+        "id": "negative_shares",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 47
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The prior scaled position is negative after the amount guard passes."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      },
+      {
+        "id": "burn_rounds_to_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/ops/withdraw.rs",
+            "line": 98
+          }
+        ],
+        "description": "GenericError::WithdrawRoundsToZeroShares (49). A nonzero gross withdrawal would burn zero supply shares."
+      },
+      {
+        "id": "gross_below_liquidation_fee",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/ops/withdraw.rs",
+            "line": 138
+          }
+        ],
+        "description": "CollateralError::WithdrawLessThanFee (115). A positive liquidation fee exceeds the gross withdrawal."
+      },
+      {
+        "id": "insufficient_reserves",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/cache/cash.rs",
+            "line": 19
+          }
+        ],
+        "description": "CollateralError::InsufficientLiquidity (112). Cash is below the stated draw."
+      },
+      {
+        "id": "utilization_above_max",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 34
+          }
+        ],
+        "description": "CollateralError::UtilizationAboveMax (127). Debt exceeds the allowed supply-funded utilization at the enabled entry or exit guard."
+      },
+      {
+        "id": "debt_without_supply",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 130
+          }
+        ],
+        "description": "CollateralError::PoolInsolvent (123). The post-accounting market has nonzero debt shares and zero supply shares."
+      },
+      {
+        "id": "token_call_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/cache/cash.rs",
+            "line": 52
+          }
+        ],
+        "description": "Propagated token error. The admitted token call fails with its own exact error. The outer invocation restores prior committed ledger observations and emits no committed call events."
+      },
+      {
+        "id": "duplicate_market",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 156
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 74
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 77
+          }
+        ],
+        "description": "GenericError::InvalidPayments (16). A repeated market rejects after its leg has executed successfully. Earlier mutations, TTL renewals, events and token calls roll back."
+      }
+    ],
+    "repay": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "empty_batch",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 67
+          },
+          {
+            "path": "contracts/pool/src/events.rs",
+            "line": 93
+          }
+        ],
+        "description": "With owner authorization, renews the instance and returns an empty vector with no market-event batch."
+      },
+      {
+        "id": "partial",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "common/src/rates/scaling.rs",
+            "line": 179
+          }
+        ],
+        "description": "A payment below the ceil-valued debt burns floor-rounded debt shares, credits cash for all of the payment, and has no refund."
+      },
+      {
+        "id": "exact",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "common/src/rates/scaling.rs",
+            "line": 172
+          }
+        ],
+        "description": "The ceil-valued debt payment fully burns the position and credits that amount to cash, with no refund."
+      },
+      {
+        "id": "refund",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "contracts/pool/src/ops/repay.rs",
+            "line": 32
+          },
+          {
+            "path": "common/src/rates/scaling.rs",
+            "line": 172
+          }
+        ],
+        "description": "A payment above the ceil-valued debt fully burns the position and credits that debt amount to cash, returning the excess to the payer. Returns net mutations and emits a market state batch."
+      },
+      {
+        "id": "negative_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 46
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The amount is negative."
+      },
+      {
+        "id": "negative_shares",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 47
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The prior scaled position is negative after the amount guard passes."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      },
+      {
+        "id": "burn_rounds_to_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "contracts/pool/src/ops/repay.rs",
+            "line": 51
+          }
+        ],
+        "description": "GenericError::RepayRoundsToZeroShares (52). A nonzero net repayment would burn zero debt shares."
+      },
+      {
+        "id": "token_call_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "contracts/pool/src/cache/cash.rs",
+            "line": 52
+          }
+        ],
+        "description": "Propagated token error. The admitted token call fails with its own exact error. The outer invocation restores prior committed ledger observations and emits no committed call events."
+      },
+      {
+        "id": "duplicate_market",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 170
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 74
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 77
+          }
+        ],
+        "description": "GenericError::InvalidPayments (16). A repeated market rejects after its leg has executed successfully. Earlier mutations, TTL renewals, events and token calls roll back."
+      }
+    ],
+    "update_indexes": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 180
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 180
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "empty",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 180
+          },
+          {
+            "path": "contracts/pool/src/ops/market.rs",
+            "line": 66
+          }
+        ],
+        "description": "Renews the instance and returns Void without market state events for an empty list."
+      },
+      {
+        "id": "unchanged_timestamp",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 180
+          },
+          {
+            "path": "contracts/pool/src/ops/market.rs",
+            "line": 68
+          },
+          {
+            "path": "contracts/pool/src/interest.rs",
+            "line": 26
+          }
+        ],
+        "description": "Even with no elapsed time, each ordered market commits its stored values and emits its market state event."
+      },
+      {
+        "id": "accrue",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 180
+          },
+          {
+            "path": "contracts/pool/src/ops/market.rs",
+            "line": 68
+          },
+          {
+            "path": "contracts/pool/src/interest.rs",
+            "line": 30
+          }
+        ],
+        "description": "Accrues each positive time gap in bounded chunks, commits indexes, revenue, supply and timestamp, and emits one market state event per key. Repeated keys are processed in order."
+      },
+      {
+        "id": "accrue_value_capped",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 180
+          },
+          {
+            "path": "contracts/pool/src/interest.rs",
+            "line": 41
+          }
+        ],
+        "description": "A capped step still advances the timestamp and also emits a ceiling event for that accrual."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 180
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 180
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 180
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 180
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 180
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      }
+    ],
+    "recapitalize": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 189
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 189
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "all_applied",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 189
+          },
+          {
+            "path": "contracts/pool/src/ops/recapitalize.rs",
+            "line": 52
+          }
+        ],
+        "description": "Credits all offered asset units up to the measured backing shortfall, without refund. Emits market state and returns cash credited."
+      },
+      {
+        "id": "partial_or_zero_applied",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 189
+          },
+          {
+            "path": "contracts/pool/src/ops/recapitalize.rs",
+            "line": 52
+          }
+        ],
+        "description": "Credits the lesser amount of shortfall and offer and refunds the remaining offer. Emits market state and returns cash credited."
+      },
+      {
+        "id": "negative_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 189
+          },
+          {
+            "path": "contracts/pool/src/ops/recapitalize.rs",
+            "line": 49
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The offered amount is negative."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 189
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 189
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 189
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 189
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 189
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      },
+      {
+        "id": "token_call_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 189
+          },
+          {
+            "path": "contracts/pool/src/cache/cash.rs",
+            "line": 52
+          }
+        ],
+        "description": "Propagated token error. The admitted token call fails with its own exact error. The outer invocation restores prior committed ledger observations and emits no committed call events."
+      }
+    ],
+    "flash_loan": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "loan",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/ops/flash.rs",
+            "line": 40
+          }
+        ],
+        "description": "Checks amount, reserves, market flag and Wasm receiver; pays principal, checks balances around the callback and collection, pulls principal plus the half-up fee (minimum one for a positive bps rate), credits fee cash and fee shares, commits the market and returns the fee."
+      },
+      {
+        "id": "nonpositive_principal",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/ops/flash.rs",
+            "line": 77
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 19
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The offered principal is nonpositive."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "market_flash_disabled",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/ops/flash.rs",
+            "line": 83
+          }
+        ],
+        "description": "FlashLoanError::FlashloanNotEnabled (401). Flash loans are disabled on the accrued market."
+      },
+      {
+        "id": "insufficient_reserves",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/cache/cash.rs",
+            "line": 19
+          }
+        ],
+        "description": "CollateralError::InsufficientLiquidity (112). Cash is below the stated draw."
+      },
+      {
+        "id": "receiver_not_wasm",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 79
+          }
+        ],
+        "description": "FlashLoanError::InvalidFlashloanReceiver (412). Receiver has no Wasm executable."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      },
+      {
+        "id": "payout_balance",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/ops/flash.rs",
+            "line": 61
+          },
+          {
+            "path": "contracts/pool/src/ops/flash.rs",
+            "line": 190
+          }
+        ],
+        "description": "FlashLoanError::InvalidFlashloanRepay (402). Pool balance differs from pre-loan balance minus principal immediately after payout."
+      },
+      {
+        "id": "callback_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/ops/flash.rs",
+            "line": 153
+          }
+        ],
+        "description": "Propagated receiver error. Callback rejects or has an incompatible interface, before post-callback balance check."
+      },
+      {
+        "id": "callback_balance",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/ops/flash.rs",
+            "line": 66
+          },
+          {
+            "path": "contracts/pool/src/ops/flash.rs",
+            "line": 190
+          }
+        ],
+        "description": "FlashLoanError::InvalidFlashloanRepay (402). The successful callback altered the pool token balance relative to the exact post-payout value."
+      },
+      {
+        "id": "short_allowance",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/ops/flash.rs",
+            "line": 179
+          }
+        ],
+        "description": "FlashLoanError::InvalidFlashloanRepay (402). Receiver allowance is below principal plus fee before collection."
+      },
+      {
+        "id": "repaid_balance",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/ops/flash.rs",
+            "line": 182
+          },
+          {
+            "path": "contracts/pool/src/ops/flash.rs",
+            "line": 190
+          }
+        ],
+        "description": "FlashLoanError::InvalidFlashloanRepay (402). Pool balance after collection differs from pre-loan balance plus fee."
+      },
+      {
+        "id": "token_call_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/cache/cash.rs",
+            "line": 52
+          }
+        ],
+        "description": "Propagated token error. The admitted token call fails with its own exact error. The outer invocation restores prior committed ledger observations and emits no committed call events."
+      },
+      {
+        "id": "market_ceiling",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 203
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 64
+          }
+        ],
+        "description": "CollateralError::MarketCeilingReached (136). Scaled or half-up-valued supply or debt exceeds the allowed market ceiling."
+      }
+    ],
+    "create_strategy": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "no_fee",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/ops/strategy.rs",
+            "line": 98
+          }
+        ],
+        "description": "Mints principal debt and transfers out principal with no strategy fee."
+      },
+      {
+        "id": "with_fee",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/ops/strategy.rs",
+            "line": 68
+          }
+        ],
+        "description": "Mints principal debt, retains the half-up fee (minimum one for a positive bps rate) as protocol revenue, debits net principal from cash and transfers the net, emits market state and a fee event when positive, and returns the strategy mutation."
+      },
+      {
+        "id": "negative_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/ops/strategy.rs",
+            "line": 64
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The principal is negative."
+      },
+      {
+        "id": "negative_shares",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/ops/strategy.rs",
+            "line": 65
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The prior scaled position is negative."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      },
+      {
+        "id": "fee_above_principal",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/ops/strategy.rs",
+            "line": 102
+          }
+        ],
+        "description": "FlashLoanError::StrategyFeeExceeds (409). In the fee mode the computed fee exceeds the principal, before debt mint."
+      },
+      {
+        "id": "zero_principal",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/ops/borrow.rs",
+            "line": 68
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). Zero principal fails the positive amount check in debt mint."
+      },
+      {
+        "id": "insufficient_reserves",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/cache/cash.rs",
+            "line": 19
+          }
+        ],
+        "description": "CollateralError::InsufficientLiquidity (112). Cash is below the stated draw."
+      },
+      {
+        "id": "liquidation_buffer",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 90
+          }
+        ],
+        "description": "CollateralError::InsufficientLiquidity (112). The draw would leave cash below the liquidation buffer after the reserves guard passes."
+      },
+      {
+        "id": "mint_rounds_to_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/ops/borrow.rs",
+            "line": 77
+          }
+        ],
+        "description": "GenericError::BorrowRoundsToZeroShares (47). The debt conversion leaves no minted shares."
+      },
+      {
+        "id": "market_ceiling",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 64
+          }
+        ],
+        "description": "CollateralError::MarketCeilingReached (136). Scaled or half-up-valued supply or debt exceeds the allowed market ceiling."
+      },
+      {
+        "id": "utilization_above_max",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 34
+          }
+        ],
+        "description": "CollateralError::UtilizationAboveMax (127). Debt exceeds the allowed supply-funded utilization at the enabled entry or exit guard."
+      },
+      {
+        "id": "debt_without_supply",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 130
+          }
+        ],
+        "description": "CollateralError::PoolInsolvent (123). The post-accounting market has nonzero debt shares and zero supply shares."
+      },
+      {
+        "id": "token_call_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 217
+          },
+          {
+            "path": "contracts/pool/src/cache/cash.rs",
+            "line": 52
+          }
+        ],
+        "description": "Propagated token error. The admitted token call fails with its own exact error. The outer invocation restores prior committed ledger observations and emits no committed call events."
+      }
+    ],
+    "seize_positions": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 231
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 231
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "empty_batch",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 231
+          },
+          {
+            "path": "contracts/pool/src/ops/mod.rs",
+            "line": 67
+          }
+        ],
+        "description": "Renews the instance, returns Void and emits no market state batch for an empty request."
+      },
+      {
+        "id": "debt",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 231
+          },
+          {
+            "path": "contracts/pool/src/ops/seize.rs",
+            "line": 25
+          },
+          {
+            "path": "contracts/pool/src/interest.rs",
+            "line": 90
+          }
+        ],
+        "description": "Ceil-valued seized debt is socialized through the floored supply index and debt shares are burned. With zero supplied value the supply index stays unchanged. No tokens move."
+      },
+      {
+        "id": "deposit",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 231
+          },
+          {
+            "path": "contracts/pool/src/ops/seize.rs",
+            "line": 30
+          }
+        ],
+        "description": "Reclassifies seized deposit shares as protocol revenue without cash movement. Same-market entries may repeat, and market snapshots are emitted in order."
+      },
+      {
+        "id": "negative_shares",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 231
+          },
+          {
+            "path": "contracts/pool/src/ops/seize.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The seized position is negative."
+      },
+      {
+        "id": "revenue_exceeds_supply",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 231
+          },
+          {
+            "path": "contracts/pool/src/cache/shares.rs",
+            "line": 82
+          }
+        ],
+        "description": "GenericError::InternalError (34). Reclassification would put revenue shares above supplied shares."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 231
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 231
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 231
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 231
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 231
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      }
+    ],
+    "net_settle": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "no_overlap",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          },
+          {
+            "path": "common/src/rates/scaling.rs",
+            "line": 138
+          }
+        ],
+        "description": "Zero conservative overlap burns neither side; accrual, TTL and market state commit still run and cash is untouched."
+      },
+      {
+        "id": "burn_partial_or_close",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          },
+          {
+            "path": "common/src/rates/scaling.rs",
+            "line": 135
+          },
+          {
+            "path": "common/src/rates/scaling.rs",
+            "line": 142
+          }
+        ],
+        "description": "Burns the overlap of request, floor-rounded supply and ceil-rounded debt. Each exhausted side closes fully; partial burns use ceil supply and floor debt, each capped by its remaining position. Returns remaining positions and emits market state; no cash or tokens move."
+      },
+      {
+        "id": "negative_amount",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          },
+          {
+            "path": "contracts/pool/src/ops/net_settle.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The requested settled amount is negative."
+      },
+      {
+        "id": "negative_supply_shares",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          },
+          {
+            "path": "contracts/pool/src/ops/net_settle.rs",
+            "line": 29
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The supplied shares are negative after the amount guard."
+      },
+      {
+        "id": "negative_debt_shares",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          },
+          {
+            "path": "contracts/pool/src/ops/net_settle.rs",
+            "line": 30
+          },
+          {
+            "path": "common/src/validation.rs",
+            "line": 25
+          }
+        ],
+        "description": "GenericError::AmountMustBePositive (14). The debt shares are negative after the other two amount guards."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      },
+      {
+        "id": "burn_rounds_to_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          },
+          {
+            "path": "contracts/pool/src/ops/net_settle.rs",
+            "line": 42
+          }
+        ],
+        "description": "GenericError::NetSettleRoundsToZeroShares (50). Positive conservative overlap would burn zero shares on at least one side."
+      },
+      {
+        "id": "debt_without_supply",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 240
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 130
+          }
+        ],
+        "description": "CollateralError::PoolInsolvent (123). The post-accounting market has nonzero debt shares and zero supply shares."
+      }
+    ],
+    "claim_revenue": [
+      {
+        "id": "owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          }
+        ],
+        "description": "OwnableError.OwnerNotSet (2100). The injected owner lookup fails before operation work if the owner slot is missing. Reachability needs a state-invariant proof."
+      },
+      {
+        "id": "owner_auth_denied",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          }
+        ],
+        "description": "Auth.InvalidAction. The standard absent or mismatched transaction grant fails at the owner require_auth before operation work. Contract-account checks can propagate their own errors."
+      },
+      {
+        "id": "nothing_claimable",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          },
+          {
+            "path": "contracts/pool/src/cache/shares.rs",
+            "line": 57
+          },
+          {
+            "path": "contracts/pool/src/ops/revenue.rs",
+            "line": 25
+          }
+        ],
+        "description": "No positive claimable fees are paid. If the remaining guards pass, commits market state and returns the zero mutation."
+      },
+      {
+        "id": "pay_owner",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          },
+          {
+            "path": "contracts/pool/src/cache/shares.rs",
+            "line": 55
+          },
+          {
+            "path": "contracts/pool/src/ops/revenue.rs",
+            "line": 25
+          }
+        ],
+        "description": "Accrues and pays lesser of cash and floor-valued treasury shares to owner, burning either all treasury shares or ceiling-rounded partial shares and emitting market state."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      },
+      {
+        "id": "utilization_above_max",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 34
+          }
+        ],
+        "description": "CollateralError::UtilizationAboveMax (127). Debt exceeds the allowed supply-funded utilization at the enabled entry or exit guard."
+      },
+      {
+        "id": "debt_without_supply",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          },
+          {
+            "path": "contracts/pool/src/guards.rs",
+            "line": 130
+          }
+        ],
+        "description": "CollateralError::PoolInsolvent (123). The post-accounting market has nonzero debt shares and zero supply shares."
+      },
+      {
+        "id": "zero_share_burn",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          },
+          {
+            "path": "contracts/pool/src/cache/shares.rs",
+            "line": 70
+          }
+        ],
+        "description": "GenericError::InternalError (34). When the payable amount is positive, a zero rounded treasury share burn fails."
+      },
+      {
+        "id": "payout_owner_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          },
+          {
+            "path": "contracts/pool/src/ops/revenue.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::OwnerNotSet (32). A nonzero transfer rereads the owner. Whether missing owner can occur after the macro gate requires a reachability proof."
+      },
+      {
+        "id": "token_call_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 254
+          },
+          {
+            "path": "contracts/pool/src/cache/cash.rs",
+            "line": 52
+          }
+        ],
+        "description": "Propagated token error. The admitted token call fails with its own exact error. The outer invocation restores prior committed ledger observations and emits no committed call events."
+      }
+    ],
+    "get_utilisation": [
+      {
+        "id": "no_supply",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 262
+          },
+          {
+            "path": "common/src/rates/curve.rs",
+            "line": 122
+          }
+        ],
+        "description": "Returns zero when the supplied value is zero."
+      },
+      {
+        "id": "at_or_above_supply",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 262
+          },
+          {
+            "path": "common/src/rates/curve.rs",
+            "line": 128
+          }
+        ],
+        "description": "Returns one RAY when borrowed value is at least a positive supplied value."
+      },
+      {
+        "id": "fraction",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 262
+          },
+          {
+            "path": "common/src/rates/curve.rs",
+            "line": 131
+          }
+        ],
+        "description": "Returns the half-up-rounded debt-to-supply ratio for an intermediate utilization."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 262
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 262
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 262
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "market_ttl_host_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 262
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 98
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 103
+          }
+        ],
+        "description": "Host storage error. Extending params or state TTL propagates the exact Host failure, dependent on key presence, lifetime and footprint. Neither extension commits when the invocation fails."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 262
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 262
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      }
+    ],
+    "get_reserves": [
+      {
+        "id": "aged_market",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 267
+          },
+          {
+            "path": "contracts/pool/src/views.rs",
+            "line": 23
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 42
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 98
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 103
+          }
+        ],
+        "description": "Public view returns stored cash and bumps each market key at or below its TTL threshold, capped by the Host. No balances, values, code or events change."
+      },
+      {
+        "id": "fresh_market",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 267
+          },
+          {
+            "path": "contracts/pool/src/views.rs",
+            "line": 23
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 42
+          }
+        ],
+        "description": "Public view returns stored cash and leaves both TTLs above threshold unchanged. No contract event is committed."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 267
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "market_ttl_host_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 267
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 98
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 103
+          }
+        ],
+        "description": "Host storage error. Extending params or state TTL propagates the exact Host failure, dependent on key presence, lifetime and footprint. Neither extension commits when the invocation fails."
+      }
+    ],
+    "get_deposit_rate": [
+      {
+        "id": "zero_utilization",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 275
+          },
+          {
+            "path": "common/src/rates/curve.rs",
+            "line": 99
+          }
+        ],
+        "description": "Returns zero supplier APR at zero utilization after evaluating the annual borrow rate."
+      },
+      {
+        "id": "invalid_reserve_factor",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 275
+          },
+          {
+            "path": "common/src/rates/curve.rs",
+            "line": 103
+          }
+        ],
+        "description": "The deposit-rate helper returns zero for reserve factors outside its admissible interval. Reachability depends on initialization and updates preserving parameter validity."
+      },
+      {
+        "id": "below_mid",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 275
+          },
+          {
+            "path": "contracts/pool/src/views.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/rates/curve.rs",
+            "line": 33
+          }
+        ],
+        "description": "Returns the supplier APR after utilization and reserve-factor adjustment. Uses the base and proportional first slope."
+      },
+      {
+        "id": "below_optimal",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 275
+          },
+          {
+            "path": "contracts/pool/src/views.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/rates/curve.rs",
+            "line": 37
+          }
+        ],
+        "description": "Returns the supplier APR after utilization and reserve-factor adjustment. Uses the first slope plus the proportional second slope."
+      },
+      {
+        "id": "above_optimal",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 275
+          },
+          {
+            "path": "contracts/pool/src/views.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/rates/curve.rs",
+            "line": 49
+          }
+        ],
+        "description": "Returns the supplier APR after utilization and reserve-factor adjustment. Uses the first two slopes and proportional third slope."
+      },
+      {
+        "id": "capped",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 275
+          },
+          {
+            "path": "contracts/pool/src/views.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/rates/curve.rs",
+            "line": 58
+          }
+        ],
+        "description": "Returns the supplier APR after utilization and reserve-factor adjustment. Bounds the annual borrow rate by max_borrow_rate."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 275
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 275
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 275
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "market_ttl_host_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 275
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 98
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 103
+          }
+        ],
+        "description": "Host storage error. Extending params or state TTL propagates the exact Host failure, dependent on key presence, lifetime and footprint. Neither extension commits when the invocation fails."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 275
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 275
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      }
+    ],
+    "get_borrow_rate": [
+      {
+        "id": "below_mid",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 283
+          },
+          {
+            "path": "common/src/rates/curve.rs",
+            "line": 33
+          }
+        ],
+        "description": "Returns annual borrow APR. Uses the base and proportional first slope."
+      },
+      {
+        "id": "below_optimal",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 283
+          },
+          {
+            "path": "common/src/rates/curve.rs",
+            "line": 37
+          }
+        ],
+        "description": "Returns annual borrow APR. Uses the first slope plus the proportional second slope."
+      },
+      {
+        "id": "above_optimal",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 283
+          },
+          {
+            "path": "common/src/rates/curve.rs",
+            "line": 49
+          }
+        ],
+        "description": "Returns annual borrow APR. Uses the first two slopes and proportional third slope."
+      },
+      {
+        "id": "capped",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 283
+          },
+          {
+            "path": "common/src/rates/curve.rs",
+            "line": 58
+          }
+        ],
+        "description": "Returns annual borrow APR. Bounds the annual borrow rate by max_borrow_rate."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 283
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 283
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 283
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "market_ttl_host_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 283
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 98
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 103
+          }
+        ],
+        "description": "Host storage error. Extending params or state TTL propagates the exact Host failure, dependent on key presence, lifetime and footprint. Neither extension commits when the invocation fails."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 283
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 283
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      }
+    ],
+    "get_revenue": [
+      {
+        "id": "floor_value",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 292
+          },
+          {
+            "path": "contracts/pool/src/views.rs",
+            "line": 43
+          }
+        ],
+        "description": "Converts stored scaled revenue using the stored supply index and floors to base units."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 292
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 292
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 292
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "market_ttl_host_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 292
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 98
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 103
+          }
+        ],
+        "description": "Host storage error. Extending params or state TTL propagates the exact Host failure, dependent on key presence, lifetime and footprint. Neither extension commits when the invocation fails."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 292
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 292
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      }
+    ],
+    "get_supplied_amount": [
+      {
+        "id": "supplied_value",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 297
+          },
+          {
+            "path": "contracts/pool/src/views.rs",
+            "line": 49
+          }
+        ],
+        "description": "Converts stored supply shares using the stored supply index and half-up asset conversion."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 297
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 297
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 297
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "market_ttl_host_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 297
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 98
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 103
+          }
+        ],
+        "description": "Host storage error. Extending params or state TTL propagates the exact Host failure, dependent on key presence, lifetime and footprint. Neither extension commits when the invocation fails."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 297
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 297
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      }
+    ],
+    "get_borrowed_amount": [
+      {
+        "id": "borrowed_value",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 302
+          },
+          {
+            "path": "contracts/pool/src/views.rs",
+            "line": 55
+          }
+        ],
+        "description": "Converts stored debt shares using the stored borrow index and half-up asset conversion."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 302
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 302
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 302
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "market_ttl_host_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 302
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 98
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 103
+          }
+        ],
+        "description": "Host storage error. Extending params or state TTL propagates the exact Host failure, dependent on key presence, lifetime and footprint. Neither extension commits when the invocation fails."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 302
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 302
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      }
+    ],
+    "get_delta_time": [
+      {
+        "id": "elapsed",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 307
+          },
+          {
+            "path": "contracts/pool/src/cache/mod.rs",
+            "line": 135
+          }
+        ],
+        "description": "Returns checked current ledger milliseconds minus last accrual timestamp, saturating at zero."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 307
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 307
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 307
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "market_ttl_host_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 307
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 98
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 103
+          }
+        ],
+        "description": "Host storage error. Extending params or state TTL propagates the exact Host failure, dependent on key presence, lifetime and footprint. Neither extension commits when the invocation fails."
+      }
+    ],
+    "get_sync_data": [
+      {
+        "id": "stored_data",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 312
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 49
+          }
+        ],
+        "description": "Returns the stored params and state and renews market TTLs. Params are read before state. Ledger values and events remain unchanged."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 312
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 312
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "market_ttl_host_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 312
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 98
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 103
+          }
+        ],
+        "description": "Host storage error. Extending params or state TTL propagates the exact Host failure, dependent on key presence, lifetime and footprint. Neither extension commits when the invocation fails."
+      }
+    ],
+    "get_bulk_indexes": [
+      {
+        "id": "empty",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 320
+          },
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 321
+          }
+        ],
+        "description": "After checked clock conversion, returns an empty vector for an empty request."
+      },
+      {
+        "id": "stored_indexes",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 320
+          },
+          {
+            "path": "common/src/rates/simulate.rs",
+            "line": 212
+          }
+        ],
+        "description": "For each ordered input whose elapsed time is zero, returns stored indexes. Reads and renews its market TTLs, including repeats."
+      },
+      {
+        "id": "simulated_indexes",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 320
+          },
+          {
+            "path": "common/src/rates/simulate.rs",
+            "line": 225
+          },
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 325
+          }
+        ],
+        "description": "Returns chunked accrued indexes for each positive elapsed time, respecting value ceilings. Reads and renews market TTLs but does not commit state values or events."
+      },
+      {
+        "id": "ledger_time_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 320
+          },
+          {
+            "path": "contracts/pool/src/time.rs",
+            "line": 18
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). The checked ledger timestamp conversion to milliseconds overflows u64."
+      },
+      {
+        "id": "params_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 320
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 27
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent params read is absent."
+      },
+      {
+        "id": "state_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 320
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 37
+          }
+        ],
+        "description": "GenericError::PoolNotInitialized (30). The persistent state read is absent after preceding reads, if any."
+      },
+      {
+        "id": "market_ttl_host_failure",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 320
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 98
+          },
+          {
+            "path": "contracts/pool/src/storage.rs",
+            "line": 103
+          }
+        ],
+        "description": "Host storage error. Extending params or state TTL propagates the exact Host failure, dependent on key presence, lifetime and footprint. Neither extension commits when the invocation fails."
+      },
+      {
+        "id": "checked_math",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 320
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 20
+          },
+          {
+            "path": "common/src/math/fp.rs",
+            "line": 27
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 117
+          }
+        ],
+        "description": "GenericError::MathOverflow (33). A checked fixed-point conversion, accrual or accounting operation rejects an unrepresentable result. Each call site still needs a range or first-error proof."
+      },
+      {
+        "id": "division_by_zero",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/pool/src/lib.rs",
+            "line": 320
+          },
+          {
+            "path": "common/src/math/fp_core.rs",
+            "line": 28
+          }
+        ],
+        "description": "GenericError::DivisionByZero (55). A fixed-point division rejects a zero divisor. Reachability needs a positive-index and valid-parameter invariant proof."
+      }
+    ]
+  }
+}

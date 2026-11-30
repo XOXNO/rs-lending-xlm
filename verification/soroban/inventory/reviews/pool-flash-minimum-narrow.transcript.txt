@@ -1,0 +1,25 @@
+PINNED INPUTS
+pool.wasm sha256=808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928
+soroban-lean=681b149eb63acc88f7688628dc5cf112d15c0900
+
+LEAN KERNEL AND AXIOM AUDIT
+cwd=/private/tmp/lending-flash-lean-wave.NisCEu
+command=LEAN_PATH="$PWD/lib:$PWD/upstream/.lake/build/lib/lean" lean +leanprover/lean4:v4.36.0-rc2 -DwarningAsError=true source/PoolFlashMinimum.lean
+exit=0
+output=<empty>
+custom_axioms=[]
+audited_declarations=6
+
+EXACT ARTIFACT CHECKER
+cwd=/private/tmp/lending-flash-lean-wave.NisCEu
+command=LEAN_PATH="$PWD/lib:$PWD/upstream/.lake/build/lib/lean" lean +leanprover/lean4:v4.36.0-rc2 -DwarningAsError=true --run /private/tmp/lending-proof-pr293/verification/soroban/pool-endpoints/PoolFlashMinimumCheck.lean /private/tmp/lending-supply-v210.EKixyb/pool.wasm
+exit=0
+output=Pool flash fee wrapper matches the exact wide-division caller and minimum suffix.
+
+ENFORCING NATIVE REPLAY
+cwd=/private/tmp/lending-proof-pr293
+command=LENDING_PROOF_WASM_DIR=/private/tmp/lending-flash-release-replay.M2Gf05 POOL_WASM_PATH=/private/tmp/lending-flash-release-replay.M2Gf05/pool.wasm LENDING_FLASH_LOAN_SNAPSHOT_DIR=/private/tmp/lending-flash-release-replay.M2Gf05 cargo test --locked -p test-harness --test flash_loan_linked_wasm -- --ignored
+exit=0
+result=flash_loan_compiled_minimum_fee_and_shortfall_rollback ... ok
+summary=1 passed; 0 failed
+artifact_manifest=all four v2.1.0 hashes OK in source and replay directories

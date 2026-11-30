@@ -1,0 +1,36 @@
+private def liquidator : SacClassic.AccountId :=
+  0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c
+
+private def liquidationRequest (mode : RuntimeVal) (grantPayment : Bool) : GuestLedger.Request :=
+  let amount := supplyAmount 10_000_000
+  let args := [.address liquidator, .u64 1, .vector [.vector [hubAsset alternateId, amount]], mode]
+  let payment := Auth.Tree.node
+    ⟨alternateId, "transfer", [.address liquidator, .contractAddress poolId, amount]⟩ []
+  let grants := if grantPayment then [payment] else []
+  { functionName := "liquidate", args, grants := [.node ⟨controllerId, "liquidate", args⟩ grants] }
+
+private def creditMode (receiver : BitVec 64) : RuntimeVal :=
+  .vector [.symbol "Credit".toUTF8, .u64 receiver]
+
+private def replayLiquidation (linked : LinkedLedger.Registry fixtureProtocol)
+    (label : String) (mode : RuntimeVal) (after : SupplyLedgerProjection)
+    (events : GuestEvents.Buffer) (receiver : BitVec 64) : IO Unit := do
+  let request := liquidationRequest mode true
+  let runner := runObservedWrites linked (context liquidator) nativeInitial after
+  let (invocation, final) ← match runner initial request with
+    | .ok returned => pure returned
+    | .error trap => throw (IO.userError s!"{label} failed: {repr trap}")
+  check s!"{label} returned the wrong receiver" (invocation.value = .u64 receiver)
+  checkLedger label nativeInitial after final
+  checkEvents label events invocation
+
+private def rejectLiquidation (linked : LinkedLedger.Registry fixtureProtocol)
+    (label : String) (mode : RuntimeVal) (grantPayment : Bool)
+    (writable reference : SupplyLedgerProjection) (nativeEvents : GuestEvents.Buffer)
+    (expected : Trap) : IO Unit := do
+  let run := runObservedWrites linked (context liquidator) nativeInitial writable
+  let (outcome, final) := Transaction.step run initial (liquidationRequest mode grantPayment)
+  let .error trap := outcome | throw (IO.userError s!"{label} unexpectedly succeeded")
+  check s!"{label} returned the wrong trap" (trap = expected)
+  checkLedger label writable reference final
+  check s!"{label} committed a native event" nativeEvents.isEmpty

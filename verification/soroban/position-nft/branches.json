@@ -1,0 +1,1520 @@
+{
+  "contract": "position_nft",
+  "source_commit": "72879c0935502441d0ce2f9bcce4468c85d8b3b5",
+  "artifact_sha256": "74ff76ca61f8e62de42fc3fdf5fd68fe969b6974fa362081ae1f4ffef5e2cffb",
+  "exports": {
+    "__constructor": [
+      {
+        "id": "initialize",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 56
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 608,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/utils/sequential/storage.rs",
+            "line": 31,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Deploys with no Position NFT require_auth, stores Controller and metadata, and advances the initial sequential counter from 0 to 1. Returns void. The deployment Host boundary owns executable creation, deployment authorization and commit."
+      },
+      {
+        "id": "base_uri_too_long",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 609,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "URI exceeds 200 bytes. Returns contract error 211 and rolls back the earlier controller write and deployment."
+      },
+      {
+        "id": "name_too_long",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 613,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "URI passed and name exceeds 40 bytes. Returns contract error 213 and rolls back deployment."
+      },
+      {
+        "id": "symbol_too_long",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 617,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "URI and name passed and symbol exceeds 10 bytes. Returns contract error 214 and rolls back deployment."
+      },
+      {
+        "id": "id_counter_depleted",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/utils/sequential/storage.rs",
+            "line": 34,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After writing otherwise valid metadata, the preexisting counter is U32 max and increment returns contract error 206. Deployment must prove the counter begins absent in a fresh instance.",
+        "reachability": "requires_nonfresh_instance"
+      },
+      {
+        "id": "direct_constructor_call",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 56
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/frame.rs",
+            "line": 1136,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Context.InvalidAction. An ordinary invocation of the reserved constructor fails before the guest ABI or authorization is evaluated and leaves the ledger and committed events unchanged."
+      },
+      {
+        "id": "deployment_no_deployer_grant",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 56
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/lifecycle.rs",
+            "line": 215,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Auth.InvalidAction. Address-based deployment from an account without an authorization grant fails before instance staging or constructor execution. No ledger changes or events are committed."
+      },
+      {
+        "id": "deployment_nonmatching_grant",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 56
+          },
+          {
+            "path": "soroban-env-host-28.0.2/src/host/lifecycle.rs",
+            "line": 215,
+            "crate": "soroban-env-host"
+          }
+        ],
+        "description": "Auth.InvalidAction. A fresh account deployment with nonempty authorization grants whose roots do not match the full creation frame fails before staging or guest entry. The outer invocation preserves the ledger and commits no events."
+      }
+    ],
+    "approve": [
+      {
+        "id": "authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 351,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The Host rejects missing authorization for approver at the first require_auth. The enclosing call commits no changes or events."
+      },
+      {
+        "id": "missing_token",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 353,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 73,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The owner lookup finds no entry and returns contract error 200 (NonExistentToken). The enclosing call commits no changes or events."
+      },
+      {
+        "id": "invalid_approver",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 492,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After auth and token existence, neither current owner nor active owner-wide operator. Returns contract error 203 before expiry validation. No committed writes or events."
+      },
+      {
+        "id": "expiry_past",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 505,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Authorized owner or operator and nonzero expiry below the current ledger return contract error 204 (InvalidLiveUntilLedger). The enclosing call commits no changes or events."
+      },
+      {
+        "id": "expiry_above_maximum",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 505,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Authorized owner or operator and expiry above the maximum live-until ledger return contract error 204 (InvalidLiveUntilLedger). The enclosing call commits no changes or events."
+      },
+      {
+        "id": "owner_revoke",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 351,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 492,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 498,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Approver signs and is the current owner. Zero expiry removes the temporary approval entry. Can renew Owner TTL and emits Approve with exact supplied arguments. Returns void."
+      },
+      {
+        "id": "owner_grant",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 351,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 492,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 505,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Approver signs and is the current owner. Nonzero expiry in [current ledger, maximum live-until] writes the approved address and exact inclusive expiry, and extends the temporary entry TTL. Can renew Owner TTL and emits Approve with exact supplied arguments. Returns void."
+      },
+      {
+        "id": "operator_revoke",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 351,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 492,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 498,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Approver signs and is a distinct active owner-wide operator. Zero expiry removes the temporary approval entry. Can renew Owner TTL and emits Approve with exact supplied arguments. Returns void."
+      },
+      {
+        "id": "operator_grant",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 351,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 492,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 505,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Approver signs and is a distinct active owner-wide operator. Nonzero expiry in [current ledger, maximum live-until] writes the approved address and exact inclusive expiry, and extends the temporary entry TTL. Can renew Owner TTL and emits Approve with exact supplied arguments. Returns void."
+      }
+    ],
+    "approve_for_all": [
+      {
+        "id": "authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 385,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The Host rejects missing authorization for owner at the first require_auth. The enclosing call commits no changes or events."
+      },
+      {
+        "id": "expiry_past",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 398,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Signed owner and nonzero expiry below the current ledger return contract error 204 (InvalidLiveUntilLedger). The enclosing call commits no changes or events."
+      },
+      {
+        "id": "expiry_above_maximum",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 398,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Signed owner and expiry above the maximum live-until ledger return contract error 204 (InvalidLiveUntilLedger). The enclosing call commits no changes or events."
+      },
+      {
+        "id": "revoke",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 389,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Signed owner and zero expiry remove exactly the matching temporary operator key and emit ApproveForAll. Returns void."
+      },
+      {
+        "id": "grant",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 398,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Signed owner and nonzero expiry in [current ledger, maximum live-until] write that expiry at the owner/operator key and extend its temporary TTL. Emits ApproveForAll and returns void."
+      }
+    ],
+    "balance": [
+      {
+        "id": "absent",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 47,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Missing balance returns U32 zero, with no writes or events."
+      },
+      {
+        "id": "present",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 47,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Returns stored U32, including stored zero, and applies the OZ balance TTL renewal; no events."
+      }
+    ],
+    "burn": [
+      {
+        "id": "authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 90
+          }
+        ],
+        "description": "The Host rejects missing authorization for stored Controller, including a directly invoking Controller contract at the first require_auth. The enclosing call commits no changes or events."
+      },
+      {
+        "id": "missing_token",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 92
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 73,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The owner lookup finds no entry and returns contract error 200 (NonExistentToken). The enclosing call commits no changes or events."
+      },
+      {
+        "id": "owner_balance_underflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 583,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After a successful owner read an inconsistent owner balance of zero returns contract error 205 (MathOverflow). The enclosing call commits no changes or events.",
+        "reachability": "requires_balance_or_supply_invariant_failure"
+      },
+      {
+        "id": "owner_enumeration_index_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 521,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After owner and approval removal and Burn emission the inverse owner index is absent. Contract error 208 (TokenNotFoundInOwnerList). The enclosing call rolls back the prior writes and events.",
+        "reachability": "requires_enumeration_invariant_failure"
+      },
+      {
+        "id": "owner_enumeration_last_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 106,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "A required owner swap sees the last index missing. Contract error 208 (TokenNotFoundInOwnerList). The enclosing call rolls back the prior writes and events.",
+        "reachability": "requires_enumeration_invariant_failure"
+      },
+      {
+        "id": "supply_underflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 416,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After owner enumeration removal recorded total supply is zero. Contract error 205 (MathOverflow). The enclosing call commits no changes or events.",
+        "reachability": "requires_balance_or_supply_invariant_failure"
+      },
+      {
+        "id": "global_enumeration_index_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 593,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After total supply decrement the inverse global index is absent. Contract error 209 (TokenNotFoundInGlobalList). The enclosing call rolls back the prior writes and events.",
+        "reachability": "requires_enumeration_invariant_failure"
+      },
+      {
+        "id": "global_enumeration_last_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 129,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The required last global token is absent. Contract error 209 (TokenNotFoundInGlobalList). The enclosing call rolls back the prior writes and events.",
+        "reachability": "requires_enumeration_invariant_failure"
+      },
+      {
+        "id": "owner_tail",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 89
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 530,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 605,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Controller auth only. The removed token was the last owner token. Renews instance TTL, clears its approval and owner, decrements owner balance and total supply, removes the owner tail, performs the global swap-delete, emits Burn, returns void."
+      },
+      {
+        "id": "owner_swap",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 89
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 535,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 605,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Controller auth only. A different tail token is moved into the removed owner index and its inverse index is updated. Renews instance TTL, clears approval and owner, decrements balance and supply, performs global swap-delete, emits Burn, returns void."
+      }
+    ],
+    "get_approved": [
+      {
+        "id": "missing_token",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 92,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 73,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The owner lookup finds no entry and returns contract error 200 (NonExistentToken). The enclosing call commits no changes or events."
+      },
+      {
+        "id": "absent",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 90,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 118,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Token exists and no temporary approval entry is visible. Returns None after the owner TTL renewal, with no events."
+      },
+      {
+        "id": "expired",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 90,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 114,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Token exists and the stored approval expiry precedes current ledger. Returns None after the owner TTL renewal, with no events."
+      },
+      {
+        "id": "active",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 90,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 117,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Existing token and visible approval with expiry at or after current ledger. Returns that address after owner TTL renewal, with no events."
+      }
+    ],
+    "get_owner_token_id": [
+      {
+        "id": "present",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 102,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Returns U32 from OwnerTokens(owner,index) and applies OZ owner TTL renewal to that entry, with no events."
+      },
+      {
+        "id": "missing_index",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 106,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Missing owner/index returns contract error 208 (TokenNotFoundInOwnerList). No committed writes or events."
+      }
+    ],
+    "get_token_id": [
+      {
+        "id": "present",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 126,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Returns U32 from GlobalTokens(index) and applies OZ token TTL renewal to that entry, with no events."
+      },
+      {
+        "id": "missing_index",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 129,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Missing index returns contract error 209 (TokenNotFoundInGlobalList). No committed writes or events."
+      }
+    ],
+    "is_approved_for_all": [
+      {
+        "id": "absent",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 138,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. No temporary approval entry for the exact pair returns false; no writes or events."
+      },
+      {
+        "id": "expired",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 141,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Visible expiry strictly below current ledger returns false; no writes or events."
+      },
+      {
+        "id": "active",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 141,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Visible expiry at or after current ledger returns true; no writes or events."
+      }
+    ],
+    "mint": [
+      {
+        "id": "authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 69
+          }
+        ],
+        "description": "The Host rejects missing authorization for stored Controller, including a directly invoking Controller contract at the first require_auth. The enclosing call commits no changes or events."
+      },
+      {
+        "id": "id_counter_depleted",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 70
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/utils/sequential/storage.rs",
+            "line": 34,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After Controller auth and instance TTL renewal the sequential counter cannot increment. Returns contract error 206 and rolls back TTL renewal."
+      },
+      {
+        "id": "recipient_balance_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 563,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After sequential allocation the recipient balance increment would overflow. Returns contract error 205 and rolls back earlier state changes. The enclosing call commits no changes or events.",
+        "reachability": "requires_balance_or_supply_invariant_failure"
+      },
+      {
+        "id": "recipient_enumeration_balance_underflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 487,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After mint the append index sees zero recipient balance and returns contract error 205, rolling back earlier writes and Mint event. The enclosing call commits no changes or events.",
+        "reachability": "requires_balance_or_supply_invariant_failure"
+      },
+      {
+        "id": "total_supply_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 396,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After appending the owner enumeration, total supply increment would overflow. Returns contract error 206 and rolls back earlier writes and Mint event. The enclosing call commits no changes or events.",
+        "reachability": "requires_balance_or_supply_invariant_failure"
+      },
+      {
+        "id": "mint_next",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 68
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/utils/sequential/storage.rs",
+            "line": 31,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 435,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Controller auth only. Returns old sequential ID and increments counter. Sets owner, increments recipient balance and total supply, appends forward and reverse owner/global indexes, renews instance and user storage TTL, and emits Mint."
+      }
+    ],
+    "name": [
+      {
+        "id": "metadata",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 176,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Returns metadata name, with no writes or events."
+      },
+      {
+        "id": "unset_metadata",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 176,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 164,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Metadata lookup returns contract error 210 (UnsetMetadata). A proof of successful deployment and metadata preservation must rule this branch out for an initialized release instance.",
+        "reachability": "requires_missing_initialization_or_metadata_invariant_failure"
+      }
+    ],
+    "owner_of": [
+      {
+        "id": "existing_token",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 66,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Returns the exact owner address and applies the OZ owner TTL renewal only, with no events."
+      },
+      {
+        "id": "missing_token",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 133
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 73,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The owner lookup finds no entry and returns contract error 200 (NonExistentToken). The enclosing call commits no changes or events."
+      }
+    ],
+    "renew": [
+      {
+        "id": "existing_token",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 34
+          },
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 110
+          }
+        ],
+        "description": "Permissionless. Resolves owner then renews Owner, Balance and instance TTL using release thresholds. Returns void without changing stored ownership, balances, approvals, or events."
+      },
+      {
+        "id": "missing_token",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 113
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 73,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The owner lookup finds no entry and returns contract error 200 (NonExistentToken). The enclosing call commits no changes or events."
+      },
+      {
+        "id": "missing_balance",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 41
+          }
+        ],
+        "description": "With an Owner entry but no persistent Balance entry for that owner, the Balance TTL extension hits Host storage MissingValue after the Owner renewals. No effects commit.",
+        "reachability": "requires_balance_invariant_failure"
+      }
+    ],
+    "symbol": [
+      {
+        "id": "metadata",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 188,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Returns metadata symbol, with no writes or events."
+      },
+      {
+        "id": "unset_metadata",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 188,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 164,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Metadata lookup returns contract error 210 (UnsetMetadata). A proof of successful deployment and metadata preservation must rule this branch out for an initialized release instance.",
+        "reachability": "requires_missing_initialization_or_metadata_invariant_failure"
+      }
+    ],
+    "token_uri": [
+      {
+        "id": "existing_positive_id",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 130
+          },
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 140
+          },
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 156
+          }
+        ],
+        "description": "Permissionless. Existing nonzero token returns base URI followed by the full decimal U32 ID and the exact suffix ?isStatic=true&chain=STELLAR. Owner TTL may renew. No events."
+      },
+      {
+        "id": "existing_zero_id",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 61
+          },
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 156
+          }
+        ],
+        "description": "If token id zero existed, the digit loop would emit zero digits. The initialization and mint-writer proof must rule out the state for an initialized release instance.",
+        "reachability": "requires_initialization_or_token_id_invariant_failure"
+      },
+      {
+        "id": "missing_token",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 141
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 73,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The owner lookup finds no entry and returns contract error 200 (NonExistentToken). The enclosing call commits no changes or events."
+      },
+      {
+        "id": "unset_metadata",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 143
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 164,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Metadata lookup returns contract error 210 (UnsetMetadata). A proof of successful deployment and metadata preservation must rule this branch out for an initialized release instance.",
+        "reachability": "requires_missing_initialization_or_metadata_invariant_failure"
+      },
+      {
+        "id": "base_slice_bounds",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 147
+          }
+        ],
+        "description": "Metadata bypassing the constructor bound can exceed the 256-byte buffer and make the base copy slice trap. The actual first trap and rollback must be checked on Wasm or shown unreachable.",
+        "reachability": "requires_metadata_invariant_failure"
+      },
+      {
+        "id": "suffix_buffer_bounds",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 163
+          },
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 167
+          }
+        ],
+        "description": "Metadata bypassing the constructor bound can fit the base copy but overflow the buffer while digits or suffix are appended. The first trap and rollback must be checked on Wasm or shown unreachable.",
+        "reachability": "requires_metadata_invariant_failure"
+      }
+    ],
+    "total_supply": [
+      {
+        "id": "absent",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 84,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Missing TotalSupply instance entry returns U32 zero with no writes or events."
+      },
+      {
+        "id": "present",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 84,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Permissionless. Returns stored TotalSupply U32, including stored zero, with no writes or events."
+      }
+    ],
+    "transfer": [
+      {
+        "id": "authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 278,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The Host rejects missing authorization for from at the first require_auth. The enclosing call commits no changes or events."
+      },
+      {
+        "id": "missing_token",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 434,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 73,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The owner lookup finds no entry and returns contract error 200 (NonExistentToken). The enclosing call commits no changes or events."
+      },
+      {
+        "id": "incorrect_owner",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 438,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The owner recorded for the token differs from from after authorization and any spender-approval checks. Returns contract error 201 (IncorrectOwner), with no committed changes or events."
+      },
+      {
+        "id": "source_balance_underflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 583,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "A matching from has zero recorded balance. Decrement rejects with contract error 205 (MathOverflow). The enclosing call commits no changes or events.",
+        "reachability": "requires_balance_or_supply_invariant_failure"
+      },
+      {
+        "id": "destination_balance_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 563,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After the source decrement the destination increment would overflow U32. Returns contract error 205 (MathOverflow). The enclosing call commits no changes or events.",
+        "reachability": "requires_balance_or_supply_invariant_failure"
+      },
+      {
+        "id": "source_enumeration_index_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 521,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "A non-self transfer finds no inverse owner index. Contract error 208 (TokenNotFoundInOwnerList). The enclosing call rolls back the prior writes and events.",
+        "reachability": "requires_enumeration_invariant_failure"
+      },
+      {
+        "id": "source_enumeration_last_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 106,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "A non-self transfer requiring an owner-list swap finds no last token. Contract error 208 (TokenNotFoundInOwnerList). The enclosing call rolls back the prior writes and events.",
+        "reachability": "requires_enumeration_invariant_failure"
+      },
+      {
+        "id": "destination_enumeration_balance_underflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 487,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After a non-self transfer the destination enumeration sees a zero balance. Its append index computation returns contract error 205 (MathOverflow). The enclosing call commits no changes or events.",
+        "reachability": "requires_balance_or_supply_invariant_failure"
+      },
+      {
+        "id": "owner_self",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 278,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 432,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 337,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 530,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Signed from equals the current owner and to. Authorization is for from. Keeps the same owner, balances and enumerations, clears token approval, can renew owner and balance TTLs, and emits Transfer with identical from/to. Returns void."
+      },
+      {
+        "id": "owner_move",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 278,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 432,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 337,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 530,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Signed from equals the current owner and differs from to. Authorization is for from. Sets owner to to, decrements/increments owner balances, clears token approval, swap-removes or deletes the last source index, appends destination owner index, and emits Transfer. Global enumeration and supply remain unchanged. Returns void."
+      }
+    ],
+    "transfer_from": [
+      {
+        "id": "authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 310,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The Host rejects missing authorization for spender at the first require_auth. The enclosing call commits no changes or events."
+      },
+      {
+        "id": "missing_token",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 540,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 73,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The owner lookup finds no entry and returns contract error 200 (NonExistentToken). The enclosing call commits no changes or events."
+      },
+      {
+        "id": "insufficient_approval",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 537,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The signed spender matches neither from nor an active token or owner-wide approval. Contract error 202 precedes the actual owner-versus-from check, after verifying the token exists."
+      },
+      {
+        "id": "incorrect_owner",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 438,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "The owner recorded for the token differs from from after authorization and any spender-approval checks. Returns contract error 201 (IncorrectOwner), with no committed changes or events."
+      },
+      {
+        "id": "source_balance_underflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 583,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "A matching from has zero recorded balance. Decrement rejects with contract error 205 (MathOverflow). The enclosing call commits no changes or events.",
+        "reachability": "requires_balance_or_supply_invariant_failure"
+      },
+      {
+        "id": "destination_balance_overflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 563,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After the source decrement the destination increment would overflow U32. Returns contract error 205 (MathOverflow). The enclosing call commits no changes or events.",
+        "reachability": "requires_balance_or_supply_invariant_failure"
+      },
+      {
+        "id": "source_enumeration_index_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 521,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "A non-self transfer finds no inverse owner index. Contract error 208 (TokenNotFoundInOwnerList). The enclosing call rolls back the prior writes and events.",
+        "reachability": "requires_enumeration_invariant_failure"
+      },
+      {
+        "id": "source_enumeration_last_missing",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 106,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "A non-self transfer requiring an owner-list swap finds no last token. Contract error 208 (TokenNotFoundInOwnerList). The enclosing call rolls back the prior writes and events.",
+        "reachability": "requires_enumeration_invariant_failure"
+      },
+      {
+        "id": "destination_enumeration_balance_underflow",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 487,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "After a non-self transfer the destination enumeration sees a zero balance. Its append index computation returns contract error 205 (MathOverflow). The enclosing call commits no changes or events.",
+        "reachability": "requires_balance_or_supply_invariant_failure"
+      },
+      {
+        "id": "owner_self",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 310,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 432,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 372,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 530,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Signed spender equals from. The actual owner matches from. Authorization is for spender. Keeps the same owner, balances and enumerations, clears token approval, can renew owner and balance TTLs, and emits Transfer with identical from/to. Returns void."
+      },
+      {
+        "id": "owner_move",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 310,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 432,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 372,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 530,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Signed spender equals from. The actual owner matches from. Authorization is for spender. Sets owner to to, decrements/increments owner balances, clears token approval, swap-removes or deletes the last source index, appends destination owner index, and emits Transfer. Global enumeration and supply remain unchanged. Returns void."
+      },
+      {
+        "id": "token_delegate_self",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 310,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 432,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 372,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 530,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Signed spender differs from from and holds active token approval. The actual owner matches from. Authorization is for spender. Keeps the same owner, balances and enumerations, clears token approval, can renew owner and balance TTLs, and emits Transfer with identical from/to. Returns void."
+      },
+      {
+        "id": "token_delegate_move",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 310,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 432,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 372,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 530,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Signed spender differs from from and holds active token approval. The actual owner matches from. Authorization is for spender. Sets owner to to, decrements/increments owner balances, clears token approval, swap-removes or deletes the last source index, appends destination owner index, and emits Transfer. Global enumeration and supply remain unchanged. Returns void."
+      },
+      {
+        "id": "owner_operator_self",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 310,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 432,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 372,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 530,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Signed spender differs from from, lacks matching token approval, and holds active owner-wide approval from from. The actual owner matches from. Authorization is for spender. Keeps the same owner, balances and enumerations, clears token approval, can renew owner and balance TTLs, and emits Transfer with identical from/to. Returns void."
+      },
+      {
+        "id": "owner_operator_move",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 310,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/storage.rs",
+            "line": 432,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 372,
+            "crate": "stellar-tokens"
+          },
+          {
+            "path": "stellar-tokens-0.8.0/src/non_fungible/extensions/enumerable/storage.rs",
+            "line": 530,
+            "crate": "stellar-tokens"
+          }
+        ],
+        "description": "Signed spender differs from from, lacks matching token approval, and holds active owner-wide approval from from. The actual owner matches from. Authorization is for spender. Sets owner to to, decrements/increments owner balances, clears token approval, swap-removes or deletes the last source index, appends destination owner index, and emits Transfer. Global enumeration and supply remain unchanged. Returns void."
+      }
+    ],
+    "upgrade": [
+      {
+        "id": "authorization",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 122
+          }
+        ],
+        "description": "The Host rejects missing authorization for stored Controller, including a directly invoking Controller contract at the first require_auth. The enclosing call commits no changes or events."
+      },
+      {
+        "id": "uploaded_wasm",
+        "outcome": "success",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 121
+          },
+          {
+            "path": "stellar-contract-utils-0.8.0/src/upgradeable/storage.rs",
+            "line": 54,
+            "crate": "stellar-contract-utils"
+          }
+        ],
+        "description": "Controller auth only. Renews current instance TTL and requests the uploaded 32-byte Wasm hash as the new executable. The executable change commits only on outer success."
+      },
+      {
+        "id": "wasm_hash_not_uploaded",
+        "outcome": "rejection",
+        "sources": [
+          {
+            "path": "contracts/position-nft/src/contract.rs",
+            "line": 124
+          },
+          {
+            "path": "stellar-contract-utils-0.8.0/src/upgradeable/storage.rs",
+            "line": 54,
+            "crate": "stellar-contract-utils"
+          }
+        ],
+        "description": "After Controller auth and attempted TTL renewal the Host rejects a missing code hash. No new executable, TTL, or events commit."
+      }
+    ]
+  }
+}

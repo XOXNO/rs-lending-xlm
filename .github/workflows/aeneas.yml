@@ -7,6 +7,7 @@ on:
       - "common/src/**"
       - "contracts/pool/src/**"
       - "contracts/controller/src/**"
+      - "contracts/position-nft/src/**"
       - "Cargo.toml"
       - "verification/aeneas/**"
       - ".github/workflows/aeneas.yml"
@@ -16,6 +17,7 @@ on:
       - "common/src/**"
       - "contracts/pool/src/**"
       - "contracts/controller/src/**"
+      - "contracts/position-nft/src/**"
       - "Cargo.toml"
       - "verification/aeneas/**"
       - ".github/workflows/aeneas.yml"
@@ -47,7 +49,7 @@ jobs:
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: nightly-2026-09-17
-          components: rustc-dev, llvm-tools, rust-src
+          components: rustc-dev, llvm-tools, rust-src, miri
 
       - name: Install Aeneas
         run: |

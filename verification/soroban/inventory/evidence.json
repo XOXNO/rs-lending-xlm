@@ -1,0 +1,2319 @@
+[
+  {
+    "id": "supply-payment-plan",
+    "exports": ["controller.supply"],
+    "property": "accounting",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "The extracted aggregation matches an independent plan, with exact per-market sums in first-appearance order and rejection on the first invalid payment or overflow.",
+    "boundary": "The extracted Rust helper and its modeled inputs and environment.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/ControllerAeneas/Proofs/SupplyPayments.lean",
+        "symbols": ["aggregate_batch_matches_plan", "successful_batch_exact", "valid_batch_succeeds"]
+      }
+    ]
+  },
+  {
+    "id": "pool-supply-leg",
+    "exports": ["pool.supply"],
+    "property": "accounting",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "Successful extracted supply computes the exact share floor, updates the aggregate and position shares by that floor, and increases cash by the receipt. Admission rejects a positive receipt that would round to zero.",
+    "boundary": "The extracted Pool operation, its modeled market state, and its stated index, decimal, backing, and admission hypotheses.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/Legs.lean",
+        "symbols": ["supply_apply_spec"]
+      },
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/SupplyAdmission.lean",
+        "symbols": ["supply_apply_rejects_zero_share_receipt", "positive_receipt_has_positive_share_floor"]
+      }
+    ]
+  },
+  {
+    "id": "pool-i256-host-bridge",
+    "exports": ["pool.supply"],
+    "property": "accounting",
+    "scope": "source_host_bridge",
+    "release_scope": ["v2.1.0"],
+    "claim": "The extracted Pool's five checked I256 operations agree with Soroban Lean on signed results and arithmetic errors.",
+    "boundary": "Typed operands at the arithmetic layer. Connecting the Wasm accounting execution to the extracted model remains open.",
+    "references": [
+      {
+        "path": "verification/aeneas/integration/PoolHostI256.lean",
+        "symbols": ["pool_add_eq_host_add", "pool_sub_eq_host_sub", "pool_mul_eq_host_mul", "pool_div_eq_host_div", "pool_rem_eq_host_rem"]
+      }
+    ]
+  },
+  {
+    "id": "sac-transfer-import",
+    "exports": ["controller.supply"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The import resumes with Void and the exact SAC debit and credit, or traps with the child rollback state.",
+    "boundary": "The checked import and supplied transfer operands for an existing Pool balance, a nonissuer payer trustline, and the modeled source-account authorization path.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SacSupply.lean",
+        "symbols": ["loaded_controller_sac_call", "loaded_controller_transfer_wrapper", "linked_sac_supply_call_effect"]
+      }
+    ]
+  },
+  {
+    "id": "controller-transfer-arguments",
+    "exports": ["controller.supply"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Controller helpers prepare the transfer operands, and the vector import turns the payer, Pool, and signed amount words into the exact SAC request.",
+    "boundary": "The transfer helper after its copy loop and the vector helper given typed words in guest memory. Caller scratch writes and helper returns remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/TransferRequest.lean",
+        "symbols": ["loaded_transfer_vector_operands", "loaded_transfer_vector_import"]
+      }
+    ]
+  },
+  {
+    "id": "controller-transfer-assertion",
+    "exports": ["controller.supply"],
+    "property": "assertions_and_authorization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The transfer wrapper traps on a returned word whose tag is not Void.",
+    "boundary": "The Wasm continuation immediately after the call returns, before any outer rollback.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/TransferRequest.lean",
+        "symbols": ["loaded_transfer_rejects_nonvoid"]
+      }
+    ]
+  },
+  {
+    "id": "supply-measured-receipt",
+    "exports": ["controller.supply"],
+    "property": "composition",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "Two balance calls around a successful SAC transfer give the exact receipt, and the checked Controller subtraction writes that receipt to guest memory.",
+    "boundary": "The linked child calls and the supplied caller frame at checked subtraction. The theorem assumes that successful balance returns match the frame's saved words.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SacSupply.lean",
+        "symbols": ["linked_sac_measured_supply_receipt"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyReceiptProof.lean",
+        "symbols": ["supply_writes_linked_sac_receipt"]
+      }
+    ]
+  },
+  {
+    "id": "supply-pool-action-encoder",
+    "exports": ["controller.supply", "pool.supply"],
+    "property": "composition",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Controller serializer reads the two receipt words and supplies them to the i128 encoder.",
+    "boundary": "The serializer's input frame and its path to the encoder. The resulting Pool action and Pool Wasm accounting require further proof.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SacSupply.lean",
+        "symbols": ["loaded_controller_passes_receipt_to_pool_encoder"]
+      }
+    ]
+  },
+  {
+    "id": "supply-receipt-encoding",
+    "exports": ["controller.supply", "pool.supply"],
+    "property": "composition",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Controller trace loads the saved receipt limbs, encodes the exact signed value in either representation, writes the result, and resumes the serializer.",
+    "boundary": "The serializer frame with the saved receipt preserved and writable scratch space. The enclosing Pool entry map and vector still need to be constructed.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/ReceiptEncoding.lean",
+        "symbols": ["loaded_receipt_value", "loaded_receipt_call"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyReceiptComposition.lean",
+        "symbols": ["loaded_controller_encodes_saved_pool_receipt"]
+      }
+    ]
+  },
+  {
+    "id": "controller-pool-dispatch",
+    "exports": ["controller.supply", "pool.supply"],
+    "property": "composition",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "From the exhausted iterator, the checked Controller preserves the exact accumulated entries, builds the argument vector, follows the linked Pool import, checks the mutation result, and resumes the calling frame.",
+    "boundary": "The exhausted status and accumulated vector are prepared. Pool artifact resolution is checked separately. Successful child execution and encoding of its mutation vector are explicit premises.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/PoolSupplyDispatch.lean",
+        "symbols": ["loaded_supply_operand_prefix", "supply_vector_decodes_request", "resolve_pool_artifact", "loaded_controller_pool_dispatch", "loaded_supply_calls_linked_pool", "loaded_exhausted_supply_calls_linked_pool"]
+      }
+    ]
+  },
+  {
+    "id": "position-nft-owner-read",
+    "exports": ["controller.supply"],
+    "property": "ownership",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released Position NFT reads the account or contract owner from persistent storage and reaches the TTL helper with the expected parameters.",
+    "boundary": "The Position NFT Wasm segment assumes the canonical owner key, with the slot accessible and live. The Controller caller and TTL completion require separate proof.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/OwnerOfEntry.lean",
+        "symbols": ["loaded_owner_read_reaches_ttl"]
+      }
+    ]
+  },
+  {
+    "id": "position-nft-owner-storage",
+    "exports": ["controller.supply"],
+    "property": "ownership",
+    "scope": "host_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "Typed owner use checks existence, reads the address, and applies the specified TTL update while preserving owner values and unrelated data.",
+    "boundary": "The modeled host operations with typed inputs and footprint, object-table, and liveness hypotheses. Position NFT and its composition with Controller authorization require separate proof.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/OwnerStorage.lean",
+        "symbols": ["owner_exists", "owner_get_and_renew", "owner_renew_with_fresh_key"]
+      }
+    ]
+  },
+  {
+    "id": "supply-success-fixtures",
+    "exports": ["controller.supply", "pool.supply"],
+    "property": "composition",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "The native host and the Lean linked model compare projected ledgers, TTLs, and committed events for representative supply paths.",
+    "boundary": "Concrete Protocol 28 scenarios with an oracle fixture and an independently checked enforcing replay. The supply runner checks the Position NFT and Price Aggregator artifacts.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/supply_linked_wasm.rs",
+        "symbols": ["supply_compiled_contracts_with_atomic_rejections", "supply_new_indebted_leg_checks_compiled_price_aggregator"]
+      }
+    ]
+  },
+  {
+    "id": "supply-rejection-fixtures",
+    "exports": ["controller.supply", "pool.supply"],
+    "property": "assertions_and_authorization",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "Rejection scenarios include malformed caller and spoke tags, a nonexistent object-backed account ID, a missing SAC authorization, a third party adding a leg, exceeding the spoke supply cap, an asset missing from the spoke, overflow, a late missing trustline, and a stale price. Each fixture checks the error, ledger rollback, and committed events. The cap fixture observes the discarded Pool market update before rollback.",
+    "boundary": "The configured source-account invocation trees and ledger states for the named Protocol 28 fixtures.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/supply_linked_wasm.rs",
+        "symbols": ["supply_compiled_contracts_with_atomic_rejections", "supply_new_indebted_leg_checks_compiled_price_aggregator"]
+      }
+    ]
+  },
+  {
+    "id": "controller-supply-action-map",
+    "exports": ["controller.supply", "pool.supply"],
+    "property": "composition",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "A continuous released Controller trace builds the action map with the exact signed receipt, hub asset, and position, preserves the handle through the caller return and copy, wraps it, and appends exactly one SupplyEntry to the entries vector.",
+    "boundary": "The trace starts with the three typed words already in memory and the serializer frame ready. Their provenance and the final entries-vector handoff to Pool dispatch remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyActionMap.lean",
+        "symbols": ["loaded_action_map_call", "loaded_action_map_at_serializer"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyActionReturn.lean",
+        "symbols": ["loaded_action_return_and_copy"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyEntryVector.lean",
+        "symbols": ["loaded_wrap_and_append_supply_entry"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyActionAppend.lean",
+        "symbols": ["loaded_supply_action_to_appended_entry"]
+      }
+    ]
+  },
+  {
+    "id": "liquidation-curve-guards",
+    "exports": ["controller.set_spoke_liquidation_curve"],
+    "property": "parameter_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Controller code computes the target health factor condition for (1 WAD, 10 WAD], the positive max-bonus health factor below target, and the bonus factor condition for [1, 10000] basis points. Each numerical rejection reaches InvalidLiquidationCurve with unchanged Host state.",
+    "boundary": "The traces start with unpacked inputs and the checked block continuation. Export argument decoding, outer transaction rollback, and successful writes remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/config/LiquidationCurve.lean",
+        "symbols": ["curve_target_condition", "loaded_curve_target_guard", "curve_max_bonus_condition", "loaded_curve_max_bonus_guard", "curve_bonus_guard_condition", "loaded_curve_bonus_guard", "loaded_curve_rejects_parameters", "loaded_curve_rejects_health_factors", "loaded_curve_rejects_bonus"]
+      }
+    ]
+  },
+  {
+    "id": "controller-supply-withdraw-public-entry",
+    "exports": ["controller.supply", "controller.withdraw"],
+    "property": "abi_entry",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "Both released Controller exports allocate their exact scratch frame, check the caller Address tag, and enter the real account-ID decoder with the original ID word. Supply's wrong caller tag traps before any Host call.",
+    "boundary": "The traces begin with the instantiated Wasm and decoded call words. Executing account decoding and reaching authorization and operation accounting remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyExport.lean",
+        "symbols": ["loaded_supply_enters_account_decoder", "loaded_supply_rejects_caller_tag"]
+      },
+      {
+        "path": "verification/soroban/withdraw/PoolRequest.lean",
+        "symbols": ["loaded_withdraw_export_enters_account_decoder"]
+      }
+    ]
+  },
+  {
+    "id": "controller-account-decoder",
+    "exports": ["controller.supply", "controller.withdraw"],
+    "property": "abi_entry",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released Supply and Withdraw entries use the same decoder for inline and object-backed account IDs. It stores the exact u64 and success status, then resumes each original export frame with unchanged Host state. Withdraw reads the result, sets the account local, and enters the recipient decoder after the vector tag check.",
+    "boundary": "The caller has the Address tag and scratch memory is writable. For the object representation, the invocation-local U64 lookup must succeed. Later checks and accounting remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/shared/AccountIdDecoder.lean",
+        "symbols": ["inline_account_decoder_returns", "object_account_decoder_returns"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyExport.lean",
+        "symbols": ["loaded_supply_decodes_inline_account", "loaded_supply_decodes_object_account"]
+      },
+      {
+        "path": "verification/soroban/withdraw/PoolRequest.lean",
+        "symbols": ["loaded_withdraw_export_decodes_inline_account", "loaded_withdraw_export_decodes_object_account", "loaded_withdraw_export_accepts_decoded_account", "loaded_withdraw_export_enters_recipient_decoder"]
+      }
+    ]
+  },
+  {
+    "id": "controller-supply-pause-entry",
+    "exports": ["controller.supply"],
+    "property": "abi_entry",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released Supply entry and either U64 decoder continue through the admitted spoke and assets wire tags into the actual pause helper, preserving the decoded account ID and saved authorization continuation.",
+    "boundary": "Requires the checked caller and account encodings, expected spoke and assets tags, locals, and scratch space. Pause storage and authorization calls remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyExport.lean",
+        "symbols": ["loaded_supply_enters_pause_helper"]
+      }
+    ]
+  },
+  {
+    "id": "controller-supply-invalid-spoke-wire",
+    "exports": ["controller.supply"],
+    "property": "assertions_and_rollback",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "After either admitted account-ID encoding, the linked supply export rejects a malformed spoke tag with WasmVm InvalidAction when the trace fits the modeled fuel, or outOfFuel otherwise. Both outcomes preserve the input ledger.",
+    "boundary": "The caller word has an Address tag, account decoding succeeds, and linked preparation, resolution, ABI and scratch checks pass. The proof covers ABI validation before pause, authorization, and spoke membership.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyExport.lean",
+        "symbols": ["loaded_supply_rejects_malformed_spoke", "linked_supply_rejects_malformed_spoke"]
+      }
+    ]
+  },
+  {
+    "id": "controller-supply-invalid-caller",
+    "exports": ["controller.supply"],
+    "property": "assertions_and_rollback",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The linked Controller export returns WasmVm InvalidAction and preserves the entire input ledger when the caller word has the wrong tag.",
+    "boundary": "The invocation passes preparation, resolution, linking, instantiation, and ABI checks. The modeled VM has at least 13 steps of fuel.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyExport.lean",
+        "symbols": ["linked_supply_rejects_caller_tag"]
+      }
+    ]
+  },
+  {
+    "id": "controller-spoke-default-initialization",
+    "exports": ["controller.add_spoke"],
+    "property": "initialization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released add_spoke code stores the exact default liquidation configuration, proves it meets the numerical curve bounds, and enters the defined storage helper with that scratch record.",
+    "boundary": "The next spoke ID and scratch frame are prepared. The earlier counter operation and authorization, serialization, and commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/config/SpokeInit.lean",
+        "symbols": ["default_curve_accepted", "loaded_add_spoke_enters_setter"]
+      }
+    ]
+  },
+  {
+    "id": "controller-spoke-config-write",
+    "exports": ["controller.set_spoke_liquidation_curve"],
+    "property": "storage_preservation",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released helper sends the typed SpokeConfig to the persistent [Spoke, id] slot, preserves or initializes its TTL, and leaves all other ordinary data slots unchanged.",
+    "boundary": "The write starts with prepared encoded operands and a writable slot. The later explicit TTL extension, event and outer commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/config/SpokeStorage.lean",
+        "symbols": ["loaded_spoke_write"]
+      }
+    ]
+  },
+  {
+    "id": "controller-spoke-config-map",
+    "exports": ["controller.add_spoke", "controller.set_spoke_liquidation_curve"],
+    "property": "serialization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released SpokeConfig serializer uses the actual descriptor table and dense map helper to convert four typed field words into the exact configuration and returns it to the saved caller.",
+    "boundary": "The typed field words, descriptor reads, and caller frame must be ready. Linking their provenance and the resulting persistent write remains open.",
+    "references": [
+      {
+        "path": "verification/soroban/config/SpokeMap.lean",
+        "symbols": ["checked_initial_spoke_keys", "loaded_spoke_map_return"]
+      }
+    ]
+  },
+  {
+    "id": "spoke-asset-threshold-guard",
+    "exports": ["controller.add_asset_to_spoke", "controller.edit_asset_in_spoke"],
+    "property": "parameter_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The two released Controller exports use the same upsert helper. Its first risk gate admits exactly the decoded pairs with LTV below LLTV and LLTV at most 10000 basis points. Its second guard rejects a computed bonus-adjusted threshold above 10000.",
+    "boundary": "The first trace starts at the LTV and LLTV memory reads. The second reads the result of the ceiling division. Argument decoding, linking the ceiling calculation, fee validation, storage writes, and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/config/SpokeAssetRisk.lean",
+        "symbols": ["threshold_bit", "loaded_threshold_guard", "bonus_accepted", "loaded_bonus_result_guard", "bonus_threshold_ceiling"]
+      }
+    ]
+  },
+  {
+    "id": "pool-rate-steepness-kernel",
+    "exports": ["pool.update_params"],
+    "property": "parameter_admission",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "For a nonnegative signed current rise and a positive next width, comparing the rise to the extracted saturating floor quotient is equivalent to comparing the exact cross-products.",
+    "boundary": "The extracted Pool arithmetic kernel. The correspondence to the quotient consumed by the Wasm kink comparator, complete validation, and stored parameter preservation remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean",
+        "symbols": ["steepness_kernel_exact"]
+      }
+    ]
+  },
+  {
+    "id": "spoke-scaled-cap-arithmetic",
+    "exports": ["controller.supply", "controller.borrow"],
+    "property": "parameter_admission",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "Comparing a nonnegative proposed scaled total with the extracted saturating floor cap is exactly equivalent to comparing the cross-products. Equality admits the total.",
+    "boundary": "The shared extracted arithmetic for a positive market index and an in-domain asset-unit conversion. The Controller Wasm check, checked addition, usage storage, and outer effects remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/RatesAdmission.lean",
+        "symbols": ["scaled_cap_comparison_exact"]
+      }
+    ]
+  },
+  {
+    "id": "controller-spoke-cap-rejection",
+    "exports": ["controller.supply", "controller.borrow"],
+    "property": "parameter_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The shared Controller usage helper compares the signed i128 total against the signed cap. A total above the cap reaches the exact side-specific contract error with the current Host state and Wasm instance intact.",
+    "boundary": "The trace starts after the cap and usage computations populate scratch memory. Export reachability, operand provenance, and enclosing rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/config/SpokeCap.lean",
+        "symbols": ["loaded_spoke_cap_comparison", "loaded_spoke_cap_rejects"]
+      },
+      {
+        "path": "verification/soroban/shared/I128Order.lean",
+        "symbols": ["wasm_signed_le"]
+      }
+    ]
+  },
+  {
+    "id": "pool-rate-slope-comparator",
+    "exports": ["pool.update_params"],
+    "property": "parameter_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released update_params calls the model validator, which calls one comparator for both kinks. The signed comparison produces the exact result for the current rise and saturating quotient limbs.",
+    "boundary": "The trace begins with the limbs supplied to the comparator. Quotient correspondence, actual operand provenance, and stored parameter preservation remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/config/PoolRateSlope.lean",
+        "symbols": ["loaded_slope_comparison"]
+      }
+    ]
+  },
+  {
+    "id": "borrow-caller-authorization",
+    "exports": ["controller.borrow"],
+    "property": "authorization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Borrow call site passes the caller to the linked authorization helper. It reaches the flash-loan check on success and terminates with the exact mismatch trap on denial.",
+    "boundary": "The reached call site has a decoded source-account address, room for the helper local, and no signed authorization context. The public-entry prefix and flash-loan check remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/borrow/BorrowAuthorization.lean",
+        "symbols": ["controllerBorrowCallerAuthorization", "controllerBorrowRejectsWrongSource", "controllerBorrowLinkedCallerAuthorization", "controllerBorrowLinkedRejectsWrongSource"]
+      }
+    ]
+  },
+  {
+    "id": "pool-borrow-utilization-bound",
+    "exports": ["pool.borrow"],
+    "property": "utilization",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "After successful extracted Pool borrow accounting, the ceiling-rounded asset debt times RAY is at most the configured utilization ceiling times floor-rounded asset supply.",
+    "boundary": "The extracted function uses a synced cache satisfying the Pool invariant, asset decimals at most 18, a representable positive borrow amount at RAY scale, and a configured ceiling in [0,RAY]. The compiled borrow path remains open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/ValueCeiling.lean",
+        "symbols": ["borrow_accounting_utilization_bound"]
+      }
+    ]
+  },
+  {
+    "id": "borrow-pause-branch",
+    "exports": ["controller.borrow"],
+    "property": "pause_and_authorization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Borrow path enters the pause guard. The inner reader's zero return resumes to linked authorization. A one return traps with exact contract error 1000 before authorization.",
+    "boundary": "The symbolic branches assume the corresponding inner reader return and live caller or diagnostic memory. Instance-storage-to-reader correspondence and the earlier public ABI path remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/borrow/BorrowAuthorization.lean",
+        "symbols": ["controllerBorrowEntersPauseGuard", "controllerBorrowUnpausedReachesAuthorization", "controllerBorrowPausedRejectsBeforeAuthorization"]
+      }
+    ]
+  },
+  {
+    "id": "pool-borrow-owner-authorization",
+    "exports": ["pool.borrow"],
+    "property": "authorization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "In one linked trace, the Pool checks for the owner key, reads the owner, returns the scratch record, checks authorization, and resumes the Borrow continuation. A different invoker without a grant traps before that continuation executes.",
+    "boundary": "The composed trace starts with the decoded owner key. Key construction, export reachability, and the borrow accounting remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/borrow/PoolBorrowOwner.lean",
+        "symbols": ["poolOwnerReadWritesRecord", "poolOwnerSelectsPresentBranch", "poolOwnerPresenceSelectsGetter", "poolOwnerAllowsDirectInvoker", "poolOwnerRejectsUngrantedInvoker", "poolBorrowOwnerResumesAuthorized", "poolBorrowOwnerTrapsBeforeResume"]
+      }
+    ]
+  },
+  {
+    "id": "controller-pool-withdraw-request",
+    "exports": ["controller.withdraw", "pool.withdraw"],
+    "property": "composition",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "One continuous released Controller trace stores the receiver, false liquidation flag, and entries, initializes and copies scratch, builds and dispatches the Pool request, and returns the checked mutation vector. The rejecting trace uses the same preparation and propagates the exact child trap and rollback state.",
+    "boundary": "The traces begin at the scratch stores. Pool success and encoding or child failure are explicit hypotheses. Registry resolution, export reachability, Pool accounting, and enclosing rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/withdraw/PoolRequest.lean",
+        "symbols": ["loaded_withdraw_vector_operands", "loaded_withdraw_builds_pool_request", "loaded_withdraw_writes_scratch_source", "loaded_withdraw_initializes_scratch", "loaded_withdraw_copies_scratch"]
+      },
+      {
+        "path": "verification/soroban/withdraw/PoolDispatch.lean",
+        "symbols": ["loaded_withdraw_pool_call", "loaded_withdraw_pool_child_rejects", "loaded_withdraw_pool_vector_returns", "loaded_withdraw_enters_pool_wrapper", "loaded_withdraw_prepared_pool_returns", "loaded_withdraw_prepared_pool_rejects", "loaded_withdraw_copy_pool_returns", "loaded_withdraw_scratch_pool_returns", "loaded_withdraw_scratch_pool_rejects"]
+      }
+    ]
+  },
+  {
+    "id": "controller-withdraw-result-cardinality",
+    "exports": ["controller.withdraw"],
+    "property": "assertions",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Controller reads the request and mutation vector lengths through linked imports. The gate accepts equal lengths and otherwise traps with InternalError while preserving the current Host state and Wasm instance.",
+    "boundary": "The inputs are two live vector words in the caller. Mutation encoding, enclosing rollback, and final position writes remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/withdraw/ResultGuard.lean",
+        "symbols": ["loaded_withdraw_result_cardinality", "loaded_withdraw_mismatched_results_reaches_error", "loaded_withdraw_mismatched_results_traps"]
+      }
+    ]
+  },
+  {
+    "id": "pool-withdraw-trustline-payout",
+    "exports": ["pool.withdraw"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The positive Pool payout arm reads the asset and passes the ordered operands to the shared transfer helper. A resolved Stellar Asset payout to an authorized nonissuer trustline yields the exact debit, credit, event, and Pool continuation. The subsequent branch reaches the checked market loop when the live label matches the decoded block.",
+    "boundary": "Execution starts in the reached positive payout arm with prepared operands and the issued-asset transfer preconditions. Withdrawal amount calculation, the zero payout branch, and the enclosing commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/withdraw/PoolWithdrawPayout.lean",
+        "symbols": ["poolWithdrawPayoutOperands", "poolWithdrawPositivePayoutPaysTrustline", "poolWithdrawPayoutBranchResumesMarketLoop", "poolWithdrawPayoutContinuesAfterCall"]
+      }
+    ]
+  },
+  {
+    "id": "controller-repay-public-entry",
+    "exports": ["controller.repay"],
+    "property": "abi_entry",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released Controller repay entry checks the caller tag, decodes either valid U64 account encoding, and reads the account result. A Vec-tagged batch reaches the authorization helper. Malformed caller and batch tags trap with the same Host state.",
+    "boundary": "The proof starts at the instantiated public export with admitted ABI, initial stack global, and sufficient scratch space. The admitted trace ends at the caller authorization call. Vector contents, authorization, outer rollback and accounting remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/repay/ControllerRepayEntry.lean",
+        "symbols": ["loaded_controller_repay_enters_decoder", "loaded_controller_repay_decodes_account", "loaded_controller_repay_checks_batch"]
+      }
+    ]
+  },
+  {
+    "id": "pool-repay-refund-operands",
+    "exports": ["pool.repay"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "In the checked repay loop, the Wasm loads the asset from the market record places the payer and exact low and high refund words onto the operand stack in call order, and resumes the checked continuation after the linked SAC payout.",
+    "boundary": "The trace starts at the reached refund sequence with prepared locals and a readable market record. It requires the shared positive issued-asset payout conditions. Identifying the branch from public entry and proving the refund calculation remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/repay/PoolRepayRefund.lean",
+        "symbols": ["poolRepayRefundSite", "poolRepayRefundOperandsFromLoop"]
+      },
+      {
+        "path": "verification/soroban/repay/PoolRepayLoopPayout.lean",
+        "symbols": ["poolRepayLoopPaysTrustline"]
+      }
+    ]
+  },
+  {
+    "id": "pool-repay-refund",
+    "exports": ["pool.repay"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released helper skips zero refunds. The positive path calls the token with the correct Pool address, recipient and signed amount. For a resolved issued asset and authorized trustline, the helper returns after the exact debit, credit, and transfer event. The generic call trace also propagates the child trap.",
+    "boundary": "The trace starts at the refund helper call with prepared amount limbs and handles. Amount calculation, the containing repayment loop, and enclosing rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/shared/PoolPayout.lean",
+        "symbols": ["zeroPayoutSkipsToken", "payoutDispatch", "payoutReturnsToCaller", "buildsPayoutVector", "payoutFromMemory", "copiesPayoutWords", "payoutFromScratch", "payoutFromCall", "positivePayoutPassesCurrentPool", "positivePayoutFromCall", "positivePayoutPaysTrustline"]
+      }
+    ]
+  },
+  {
+    "id": "pool-repay-refund-amount",
+    "exports": ["pool.repay"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The Pool wrapper forwards both amount limbs to the shared signed encoder, returns their exact wire representation, and restores its stack pointer. The refund path writes the amount, recipient, and sender to the three source slots.",
+    "boundary": "The helper starts with the signed amount limbs. The upstream amount arithmetic remains open.",
+    "references": [
+      {
+        "path": "verification/soroban/shared/PoolPayoutAmount.lean",
+        "symbols": ["amountCall", "amountStatusOneTraps", "writesPayoutSources"]
+      }
+    ]
+  },
+  {
+    "id": "sac-payout-effects",
+    "exports": ["controller.withdraw", "pool.withdraw", "controller.repay", "pool.repay"],
+    "property": "token_execution",
+    "scope": "host_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "A resolved native Stellar Asset child from an unsigned direct contract invoker returns Void, debits the contract balance, credits the existing nonissuer trustline by the same amount, emits the transfer event, and preserves other ordinary storage slots.",
+    "boundary": "The theorem assumes registry resolution, reentry admissibility, authorization, sufficient funding and limits, writable entries, and executable and balance TTL conditions. Establishing these conditions at the lending call sites and production correspondence remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/SacPayout.lean",
+        "symbols": ["issued_asset_payout", "linked_issued_asset_payout"]
+      }
+    ]
+  },
+  {
+    "id": "lending-enforcing-native-replays",
+    "exports": ["controller.supply", "controller.withdraw", "controller.borrow", "controller.repay", "controller.liquidate", "pool.supply", "pool.withdraw", "pool.borrow", "pool.repay", "pool.seize_positions"],
+    "property": "authorization_and_committed_effects",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "The native enforcing Host, with a recorded footprint and its default budget, agrees with each SDK fixture call on return or exact error, committed events, and the complete resulting ledger including TTLs.",
+    "boundary": "Concrete Protocol 28 snapshots and explicit source-account trees. Native replay establishes agreement for these cases. General metered execution correspondence remains open.",
+    "references": [
+      {
+        "path": "tests/test-harness/src/wasm/linked_wasm/enforcing.rs",
+        "symbols": ["replay"]
+      },
+      {
+        "path": "tests/test-harness/src/wasm/linked_wasm.rs",
+        "symbols": ["invoke_source_account"]
+      }
+    ]
+  },
+  {
+    "id": "borrow-linked-fixtures",
+    "exports": ["controller.borrow", "pool.borrow"],
+    "property": "accounting_and_rejection",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "Native and modeled replays compare an exactly-at-cap borrow and rejections for a missing spoke listing, a cap excess, inadequate collateral, a wrong source account, and an authenticated non-owner.",
+    "boundary": "Concrete Protocol 28 ledgers and source-account trees with independently checked enforcing replay.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/borrow_linked_wasm.rs",
+        "symbols": ["borrow_compiled_contracts_enforce_spoke_and_solvency"]
+      }
+    ]
+  },
+  {
+    "id": "withdraw-linked-fixtures",
+    "exports": ["controller.withdraw", "pool.withdraw"],
+    "property": "accounting_and_rejection",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "Native and modeled replays compare a full close and a late price rejection. The native fixture witnesses the outgoing transfer before rollback.",
+    "boundary": "Concrete Protocol 28 ledgers and source-account trees with independently checked enforcing replay.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/withdraw_linked_wasm.rs",
+        "symbols": ["withdraw_compiled_full_close_pays_owner", "withdraw_compiled_late_price_rejection_restores_ledger"]
+      }
+    ]
+  },
+  {
+    "id": "controller-liquidation-public-entry",
+    "exports": ["controller.liquidate"],
+    "property": "abi_entry",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released liquidate export stores the original seizure-mode word, enters the actual shared decoder, and resumes the Controller frame with the exact account ID and success flag in both U64 forms.",
+    "boundary": "Requires valid caller and account wire representations, room for the declared locals, and scratch bounds. Mode admission, authorization and accounting remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/liquidation/LiquidationEntry.lean",
+        "symbols": ["loaded_liquidation_enters_account_decoder", "loaded_liquidation_decodes_inline_account", "loaded_liquidation_decodes_object_account"]
+      }
+    ]
+  },
+  {
+    "id": "controller-liquidation-mode-route",
+    "exports": ["controller.liquidate"],
+    "property": "mode_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The compiled Liquidate prologue passes the original mode word to f319. The caller reads a successful decoder result, and the checked selector routes tag zero to Transfer and one to Credit.",
+    "boundary": "The result-consumption proof assumes typed words returned by the mode decoder. Symbol decoding and the trace through intervening authorization and setup remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/liquidation/LiquidationEntry.lean",
+        "symbols": ["loaded_liquidation_enters_mode_decoder", "loaded_liquidation_consumes_mode_result", "loaded_liquidation_routes_decoded_mode"]
+      }
+    ]
+  },
+  {
+    "id": "liquidation-linked-credit-receiver-guard",
+    "exports": ["controller.liquidate"],
+    "property": "credit_receiver_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked existing Credit branch enters the account loader. After the loader supplies the receiver fields, same-spoke Normal accounts return to the saved frame and different-spoke accounts trap with exact contract error 310.",
+    "boundary": "Success assumes the saved caller and prepared scratch fields. The mismatch theorem starts after the account loader and preserves the guard's Host state and instance. The export-to-loader path, owner or delegate check, accounting, and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/liquidation/CreditReceiver.lean",
+        "symbols": ["loaded_credit_receiver_enters_load", "loaded_credit_receiver_accepts", "loaded_credit_receiver_rejects_other_spoke"]
+      }
+    ]
+  },
+  {
+    "id": "liquidation-extracted-credit-same-spoke",
+    "exports": ["controller.liquidate"],
+    "property": "credit_spoke_invariant",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "Successful nonempty execution of the extracted Controller share-credit application implies the receiver and liquidated account records have the same spoke.",
+    "boundary": "The extracted share-credit operation follows receiver resolution. The theorem applies to a nonempty seizure list and models the account records it receives.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean",
+        "symbols": ["applied_share_credit_requires_same_spoke"]
+      }
+    ]
+  },
+  {
+    "id": "controller-strategy-swap-output-guard",
+    "exports": ["controller.multiply", "controller.swap_debt", "controller.swap_collateral", "controller.repay_debt_with_collateral"],
+    "property": "swap_output_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released shared swap helper reads its two delta limbs and tests signed positivity. A nonpositive output traps with exact contract error 502, preserving the current Host state and Wasm instance.",
+    "boundary": "The trace starts after the balance-delta call has written the measured output. The earlier router, token balance and refund operations and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/strategy/SwapGuard.lean",
+        "symbols": ["checked_output_site", "loaded_swap_tests_output", "loaded_swap_rejects_nonpositive_output"]
+      }
+    ]
+  },
+  {
+    "id": "controller-strategy-swap-input-gain",
+    "exports": ["controller.multiply", "controller.swap_debt", "controller.swap_collateral", "controller.repay_debt_with_collateral"],
+    "property": "swap_input_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "At the released signed input comparison, an observed post-router input balance greater than the pre-router balance traps with contract error 501, preserving the current Host state and Wasm instance.",
+    "boundary": "Starts with the reached comparison operands and limb flags, and assumes the indicated branch label. Balance reads, the separate spend-limit guard, and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/strategy/SwapGuard.lean",
+        "symbols": ["checked_input_gain_site", "loaded_swap_rejects_input_gain"]
+      }
+    ]
+  },
+  {
+    "id": "pool-strategy-linked-payout",
+    "exports": ["pool.create_strategy"],
+    "property": "token_execution",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The reached released Pool strategy payout sends the selected token, receiver and amount to the shared linked payout. An admitted issued-asset transfer produces the exact debit, credit, event and resumed fee-event guard.",
+    "boundary": "Assumes the reached payout frame and funded issued-asset trustline conditions, memory, storage and TTL premises. Owner and accounting entry, subsequent fee events and outer commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/strategy/PoolStrategy.lean",
+        "symbols": ["poolStrategyPayoutOperands", "poolStrategyPositivePayoutPaysTrustline"]
+      }
+    ]
+  },
+  {
+    "id": "pool-strategy-same-market-settlement",
+    "exports": ["pool.net_settle", "controller.repay_debt_with_collateral"],
+    "property": "same_market_accounting",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "The extracted same-market settlement computes the exact clamped amount, burns the full share balance when a side is exhausted, rounds partial supply burns up and partial debt burns down exactly, and changes only aggregate supply and debt shares in the synced Pool cache.",
+    "boundary": "The extracted Pool operation and its valid synced market premises. The Controller dispatch, compiled Pool execution, and committed ledger remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/FloorCeilResolve.lean",
+        "symbols": ["resolve_net_settle_spec"]
+      },
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/Legs2.lean",
+        "symbols": ["net_settle_apply_spec"]
+      }
+    ]
+  },
+  {
+    "id": "strategy-origination-exact-fee-and-share-booking",
+    "exports": ["pool.create_strategy", "controller.multiply"],
+    "property": "exact_origination_fee_and_revenue_shares",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "Successful extracted fee-charging strategy accounting establishes the signed gross-amount scaling bound and rounds the token fee half-up with a one-unit minimum at a positive rate. It adds the exact floor-rounded fee shares capped by signed share headroom equally to revenue and supply. At a zero rate the payout and Pool cash debit equal the gross amount and no fee shares are booked.",
+    "boundary": "The extracted Pool strategy accounting leg on a synced market with valid parameters. Linking the Controller and Pool Wasm to the accounting and token effects remains open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategyOrigination.lean",
+        "symbols": ["strategy_success_amount_fits", "strategy_origination_fee_and_shares_exact",
+          "strategy_zero_origination_rate_preserves_fee_fields"]
+      }
+    ]
+  },
+  {
+    "id": "strategy-funded-swap-arithmetic",
+    "exports": ["pool.create_strategy", "controller.multiply"],
+    "property": "funding_and_swap_accounting",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "For a successful extracted Pool strategy leg funding an admitted measured swap, fee plus input spend plus unused-input refund equals the gross amount. The Pool cash debit equals spend plus refund, the Controller output delta is positive, and refund arithmetic leaves exactly the pre-router input balance less this swap's funding.",
+    "boundary": "One extracted funding leg supplies the budget. The theorem assumes exact balance observations and representable deltas. Compiled router execution and the public strategy composition remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+        "symbols": ["funded_strategy_swap_conserves_input"]
+      }
+    ]
+  },
+  {
+    "id": "strategy-swap-debt-accounting",
+    "exports": ["controller.swap_debt", "pool.create_strategy", "pool.repay"],
+    "property": "funding_swap_and_repayment_accounting",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "The composed Pool accounting preserves the funding asset through fee, measured spend, and input refund. The repayment asset splits into cash kept by the old market and any overpayment. Full repayment closes the old debt and partial repayment applies the floor share burn.",
+    "boundary": "Successful extracted Pool legs with admitted balances and exact receipt of measured swap output by the old market. Router and refund execution, Controller position writes and final solvency remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+        "symbols": ["swap_debt_accounting_conserves_both_assets"]
+      }
+    ]
+  },
+  {
+    "id": "supply-authorized-batch-guard",
+    "exports": ["controller.supply"],
+    "property": "batch_admission",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released post-authorization continuation calls the linked vector-length import on the original assets vector. A nonempty vector reaches aggregation. An empty vector returns contract error 16, preserving Host and memory from the reached continuation.",
+    "boundary": "The proof assumes successful pause and caller checks have returned, a reached frame, and a valid invocation-local vector. Export-to-authorization composition and outer rollback remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyAggregation.lean",
+        "symbols": ["loaded_supply_nonempty_batch_reaches_aggregation", "loaded_supply_empty_batch_rejects"]
+      }
+    ]
+  },
+  {
+    "id": "supply-nonempty-aggregation-initializers",
+    "exports": ["controller.supply"],
+    "property": "actual_batch_continuation_and_empty_accumulator_allocation",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The exact post-authorization continuation dispatches the original nonempty payment vector to the checked batch guard. The same f181 continuation creates the empty ordered vector and map through the linked Host and saves their exact handles without changing other Host fields or guest memory.",
+    "boundary": "Assumes a reached post-authorization frame and a decoded nonempty payment vector with sufficient local and object capacity. Folding payments, financial effects and public commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyAggregationInit.lean",
+        "symbols": ["loaded_supply_initializes_aggregation", "loaded_supply_nonempty_batch_initializes_accumulators"]
+      }
+    ]
+  },
+  {
+    "id": "supply-preparation-to-initialized-aggregation",
+    "exports": ["controller.supply"],
+    "property": "host_preparation_and_public_wasm_aggregation_prefix",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The actual Host preparation encodes the caller, both U64 account ID representations, the U32 spoke, and the exact payment vector. The checked public Wasm prefix reads inactive guards, consumes the admitted source grant, initializes both accumulators, and enters the payment loop with the original vector, zero index, exact length, and checked control labels. The actual iterator and linked vector read then fetch the original first entry, with an exact marshalling result and trap boundary.",
+    "boundary": "The composition assumes checked Wasm shape and initialized instance memory, admitted payment values and grant, inactive guard states, a nonempty batch, and modeled resource bounds. The public Host resolution, tuple decoding, remaining iteration, payment fold, financial effects, and commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/SupplyPrepared.lean",
+        "symbols": ["prepare_supply", "public_supply_initializes_nonempty_aggregation"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyAggregationInitCheck.lean",
+        "symbols": []
+      },
+      {
+        "path": "verification/soroban/supply/SupplyCursor.lean",
+        "symbols": ["loaded_supply_initializes_payment_cursor"]
+      },
+      {
+        "path": "verification/soroban/supply/SupplyPaymentIterator.lean",
+        "symbols": ["loaded_supply_enters_payment_iterator", "loaded_payment_iterator_fetches_in_range", "loaded_supply_fetches_first_payment"]
+      }
+    ]
+  },
+  {
+    "id": "controller-supply-tuple-unpack",
+    "exports": ["controller.supply"],
+    "property": "two_element_payment_tuple_unpack_and_arity_precedence",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Controller f329 call passes the actual tuple, tagged destination, and exact count two to the linked vector unpack import. It writes the translated key and amount words in order. Wrong arity returns Host error 4/9 ahead of destination or field processing with the original Host and instance.",
+    "boundary": "Starts at the reached f329 call site with typed operands and sufficient Wasm locals. Reachability from f328, semantic field decoding, resumption, and public rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/supply/SupplyPaymentTuple.lean",
+        "symbols": ["loaded_tuple_unpack_call", "unpack_exact_fields", "unpack_rejects_wrong_arity"]
+      }
+    ]
+  },
+  {
+    "id": "controller-repay-linked-sac-balance-and-transfer",
+    "exports": ["controller.repay"],
+    "property": "existing_native_asset_balance_and_authorized_transfer_effects",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "Both balance sites use the same checked helper. The exact linked call reads the existing Pool balance from a resolved Stellar Asset Contract and returns signed I128 limbs to the caller. From the reached transfer helper with a successful modeled transfer, payer authorization, exact trustline debit and Pool credit, and unrelated committed data slots are verified. The actual measurement orchestration places the two reads around the transfer and reaches receipt serialization when its three helper continuations return.",
+    "boundary": "Balance success uses explicit readable existing state, resolution, nonreentry and TTL premises. The transfer starts inside its checked helper and assumes successful modeled dispatch. Transfer entry and complete caller composition, exact event and authorization evolution, TTL effects, and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/repay/RepaySacBalanceImport.lean",
+        "symbols": ["linked_repay_existing_balance_succeeds"]
+      },
+      {
+        "path": "verification/soroban/repay/RepaySacBalanceFinish.lean",
+        "symbols": ["loaded_repay_balance_reads_existing_balance"]
+      },
+      {
+        "path": "verification/soroban/repay/RepaySacTransfer.lean",
+        "symbols": ["loaded_repay_transfer_wrapper_returns_with_effects"]
+      },
+      {
+        "path": "verification/soroban/repay/RepaySacCalls.lean",
+        "symbols": ["loaded_repay_measurement_calls_and_serialization"]
+      },
+      {
+        "path": "verification/soroban/repay/RepaySacBalanceProbe.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "flash-loan-exact-fee-terms-and-booking",
+    "exports": ["pool.flash_loan"],
+    "property": "half_up_fee_minimum_ordered_overflow_and_final_share_floor",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "Extracted Pool flash terms compute the half-up fee and positive-rate minimum, with exact signed check order and successful balance expressions. Fee booking credits exact cash and equal revenue and supplied share deltas. Successful finalization and the market-entry ceiling imply the uncapped floor and bounded remainder.",
+    "boundary": "Source extraction assumes admissible amounts, rate and market conditions. Native transfer, callback, storage, rollback and artifact composition remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/FlashTermsOutcome.lean",
+        "symbols": ["flash_fee_returns_exact", "flash_terms_exact_or_overflow", "flash_book_fee_exact_or_overflow", "flash_finalize_from_terms_exact"]
+      }
+    ]
+  },
+  {
+    "id": "liquidation-measured-full-close-offers-and-fees",
+    "exports": ["controller.liquidate"],
+    "property": "exact_offer_selection_receipt_credit_and_mode_rounding",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "The extracted repayment loop selects the first full-close offer matching the hub and asset, or the planned repayment on the partial path. Admitted modeled receipts determine exact credited USD and forwarded repayment amounts. The common seizure calculation floors scaled amounts and the Transfer fee. Credit rounds up the assessed bonus-share fee and conserves shares.",
+    "boundary": "Assumes a valid plan, explicit leg and seizure invariants, a measured-receipt stand-in and the external Pool batch. Actual token movement, refunds, authorization, dispatch and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Apply.lean",
+        "symbols": ["offered_amount_exact", "apply_liquidation_repayments_with_offers_eq", "liquidation_measured_seizures_with_offers_eq", "scaled_entry_credit_fee_exact"]
+      }
+    ]
+  },
+  {
+    "id": "pool-entry-valuation-half-up",
+    "exports": ["pool.supply"],
+    "property": "exact_ray_operands_and_linked_i256_half_up_arithmetic",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked Pool entry valuation wrapper passes the exact count and index limbs and the RAY divisor. The signed widening helper returns the exact I256 object. The linked I256 multiply, add and divide compute the mathematical half-up result without intermediate overflow, preserving memory and all non-object Host fields. Representability and narrowing are characterized exactly.",
+    "boundary": "The Wasm prefix stops at f181. The arithmetic proof starts with admitted decoded operands and object capacity. The four exact-artifact Lean replays exercise helper cases. Full Wasm narrow and wide execution, the adapter return, the enclosing endpoint, and enforcing native correspondence remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/PoolHalfUpValuation.lean",
+        "symbols": ["loaded_entry_guard_reaches_half_up", "loaded_valuation_calls_half_up"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolHalfUpHost.lean",
+        "symbols": ["loaded_pool_widens_signed_i128", "linked_half_up_arithmetic"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolHalfUpArithmetic.lean",
+        "symbols": ["host_half_up_narrows_exactly", "ray_rounding_bracket"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolHalfUpValuationCheck.lean",
+        "symbols": []
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolHalfUpReplay.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "pool-persistent-market-record-write",
+    "exports": ["pool.withdraw"],
+    "property": "linked_market_record_store_and_entry_ttl",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked f52 suffix writes the exact prepared market record to the persistent State slot. It preserves the existing entry TTL or uses the new-entry minimum, and frames unrelated ordinary storage, guest memory, object table, source authorization, events and classic state.",
+    "boundary": "Starts at a reached f52 frame with decoded key and value and admitted write footprint. Cache serialization, restoration and return, endpoint publication, and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/PoolMarketCommit.lean",
+        "symbols": ["loaded_market_commit_writes_persistent_state"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolMarketCommitCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "pool-flash-fee-wasm-minimum",
+    "exports": ["pool.flash_loan"],
+    "property": "nonzero_rate_and_zero_rounded_fee_minimum",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The loaded fee wrapper writes one unit exactly when the rate is nonzero and both rounded limbs are zero. Otherwise it preserves the rounded fee. The checked suffix frames Host state and memory outside the result pair.",
+    "boundary": "Starts after the rounding helper has written the two limbs. The arithmetic producer, return, token collection and booking, and endpoint rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/PoolFlashMinimum.lean",
+        "symbols": ["loaded_pool_flash_minimum_after_rounding"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolFlashMinimumCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "pool-withdraw-exact-cash-debit",
+    "exports": ["pool.withdraw"],
+    "property": "signed_cash_debit_and_exact_reserve_rejection",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The loaded Pool withdraw debits the exact net amount from cash and reaches persistent commit with the exact snapshot and cache pointers. Insufficient cash at the first reserve check traps with error 112 before utilization, solvency, debit, or commit. The debit helper rejects a negative amount with error 14 before cash reads and a nonnegative amount above cash with error 112 before writes.",
+    "boundary": "Starts in the checked withdrawal or debit continuation with reached amount and cache operands. Fee and share provenance, storage commit, token transfer and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/withdraw/PoolWithdrawDebit.lean",
+        "symbols": ["loaded_withdraw_debits_cash_before_cache_commit", "loaded_withdraw_rejects_insufficient_reserves_before_debit", "loaded_pool_debit_rejects_negative", "loaded_pool_debit_rejects_insufficient_reserves"]
+      },
+      {
+        "path": "verification/soroban/withdraw/PoolWithdrawDebitCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "pool-supply-share-count-ceiling",
+    "exports": ["pool.supply"],
+    "property": "updated_share_count_guard_and_exact_rejection",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "After both share writes in the loaded Supply loop, the market guard reads the newly updated total supply shares. An oversized count traps with Pool error 136 before valuation, debt reads, or cash credit and preserves the Host state from the reached frame. A count within bounds reaches the valuation call with the exact operands. The valuation consumer checks the presence tag and exact inclusive signed ceiling.",
+    "boundary": "Starts at the checked share write site with reachable operand and memory provenance still to establish. The supplied valuation result is a premise of the consumer theorem. Valuation execution, whole-export error precedence and outer rollback remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/PoolSupplyCeiling.lean",
+        "symbols": ["loaded_supply_share_updates_reach_count_ceiling", "loaded_pool_count_within_ceiling_calls_valuation", "loaded_pool_ceiling_consumes_valuation"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolSupplyCeilingCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "pool-supply-checked-share-and-cash-writes",
+    "exports": ["pool.supply"],
+    "property": "signed_i128_share_and_cash_writes_in_loaded_supply_loop",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The pinned Pool trace applies the same checked signed I128 delta to the position and market supply share words. A separate trace credits the exact nonnegative receipt to the cash words after the entry-ceiling check. The traces frame the rest of guest memory and the Host, and the signed share-add helper reaches the exact overflow error.",
+    "boundary": "The proofs start from reached Supply loop continuations with admitted limbs and sufficient resources. Share rounding, operand provenance, the intervening ceiling check, persistent writes, Controller prefunding and outer commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/PoolSupplyShares.lean",
+        "symbols": ["loaded_supply_writes_exact_share_deltas", "loaded_pool_checked_add_overflows"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolSupplyCash.lean",
+        "symbols": ["loaded_supply_loop_credits_exact_cash"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolSupplyAccountingCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "repay-exact-measured-receipt-serialization",
+    "exports": ["controller.repay"],
+    "property": "checked_signed_balance_difference_and_receipt_serialization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The pinned repayment trace computes the representable signed difference of the supplied balance words and returns both limbs to its saved repayment caller. It preserves them across the market fields and writes the exact inline or boxed I128 wire to the serializer result slot, with only the specified object allocation.",
+    "boundary": "Requires the reached post-balance frame, its saved repayment continuation, correct balance-word inputs, signed representability, and resource bounds. The balance observations, earlier transfer, map and vector return, Pool settlement, and public commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/repay/RepayMeasuredHandoff.lean",
+        "symbols": ["loaded_repay_returns_measured_difference", "loaded_repay_serializes_exact_balance_difference"]
+      },
+      {
+        "path": "verification/soroban/repay/RepayMeasuredHandoffProbe.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "repay-linked-caller-authorization",
+    "exports": ["controller.repay"],
+    "property": "source_account_authorization",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The public Controller repay trace follows both accepted account-ID representations to the batch tag check and linked require_auth. If authorization succeeds, the tracker updates and execution reaches the flash-loan guard with the decoded ID preserved. A denied authorization traps with the original Host state.",
+    "boundary": "Assumes the decoded source-account caller, no signed authorization state, and valid frame resources. Batch contents, flash-loan admission, Pool accounting and outer rollback remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/soroban/repay/ControllerRepayEntry.lean",
+        "symbols": ["loaded_controller_repay_authorizes_caller"]
+      }
+    ]
+  },
+  {
+    "id": "post-pool-valuation-exact-coverage",
+    "exports": ["controller.borrow", "controller.withdraw", "controller.swap_debt"],
+    "property": "post_pool_solvency",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "If the rounded debt passes the post-Pool LTV comparison on the extracted risk totals, the exact indexed debt is covered by both exact LTV-weighted and liquidation-threshold-weighted collateral.",
+    "boundary": "The extracted risk totals assume admitted prices, served positions and representable valuation sums. The result uses the LTV comparison as a premise. The Wasm guard and the provenance of its operands remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/ControllerAeneas/Proofs/Totals.lean",
+        "symbols": ["post_pool_ltv_implies_exact_coverage"]
+      }
+    ]
+  },
+  {
+    "id": "borrow-recipient-into-pause",
+    "exports": ["controller.borrow"],
+    "property": "recipient_decoding_and_pause_handoff",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "After the released receiver decoder returns an accepted flag and payload, Borrow reloads the decoded fields and enters the checked pause guard with the caller-authorization continuation saved. Host and memory are preserved across the handoff.",
+    "boundary": "Requires the reached Borrow caller frame and accepted receiver scratch record. Formation of that record and the pause storage lookup remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/borrow/BorrowAuthorization.lean",
+        "symbols": ["controllerBorrowAcceptedReceiverEntersPauseGuard"]
+      }
+    ]
+  },
+  {
+    "id": "withdraw-absent-recipient-return",
+    "exports": ["controller.withdraw"],
+    "property": "recipient_decoding",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The released public Withdraw trace follows the absent-recipient decoder and returns to the saved Controller frame with the success status and decoded account ID preserved.",
+    "boundary": "Requires the admitted entry conditions and writable recipient scratch status. Consumption of the returned status, authorization and payout remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/soroban/withdraw/PoolRequest.lean",
+        "symbols": ["loaded_withdraw_export_decodes_void_recipient"]
+      }
+    ]
+  },
+  {
+    "id": "strategy-swap-collateral-accounting",
+    "exports": ["controller.swap_collateral", "pool.withdraw", "pool.supply"],
+    "property": "withdrawal_swap_and_supply_accounting",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "The composed withdrawal and supply legs account for the measured spend and refund, increase destination cash by the measured output, and mint positive floor-rounded destination shares. If the withdrawal reaches the full-close threshold, clearing the old shares funds the swap and refund at the old position's floor value.",
+    "boundary": "Successful extracted Pool legs and admitted balance observations, with exact receipt of the net withdrawal and measured output. The linked Controller and router execution, observed balances and final risk check remain separate obligations.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+        "symbols": ["swap_collateral_accounting_conserves_both_assets"]
+      }
+    ]
+  },
+  {
+    "id": "strategy-swap-debt-linked-fixtures",
+    "exports": ["controller.swap_debt", "pool.create_strategy", "pool.repay"],
+    "property": "accounting_token_execution_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "Native and modeled execution replay full and partial refinancing using measured issued-asset output, with an unused-input refund and preserved Controller reserves. Zero actual output traps with code 502. Insufficient collateral traps with code 100, and the native trace contains a discarded Pool result showing full repayment and zero remaining shares. Both rejections roll back earlier effects.",
+    "boundary": "Concrete Protocol 28 fixture with source-account authorization, a test-only Wasm router and Wasm oracle. A universal refinement proof and correspondence with any deployed router remain open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/strategy_linked_wasm.rs",
+        "symbols": ["swap_debt_compiled_accounts_for_measured_output_and_refunds"]
+      }
+    ]
+  },
+  {
+    "id": "liquidation-linked-fixtures",
+    "exports": ["controller.liquidate", "pool.withdraw", "pool.seize_positions", "pool.repay"],
+    "property": "accounting_token_execution_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "The same starting ledger supports Transfer and Credit(0), with exact return values, token and share movements, fees, spoke usage, Position NFT state, and committed events. The existing receiver on the same spoke gains the exact shares while retaining ownership. An otherwise authorized different-spoke receiver returns error 310 with full rollback. Payment denial after a provisional mint also rolls back without committing an event.",
+    "boundary": "Concrete Protocol 28 ledgers, source-account trees, issued Stellar Asset Contracts and a Wasm oracle fixture. The exercised existing receiver is owned by the liquidator. Other receiver authorization and rejection branches and general production correspondence remain open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/liquidation_linked_wasm.rs",
+        "symbols": ["liquidate_compiled_transfer_credit_and_auth_rollback", "liquidate_compiled_existing_credit_checks_spoke_and_preserves_account"]
+      }
+    ]
+  },
+  {
+    "id": "repay-linked-fixtures",
+    "exports": ["controller.repay", "pool.repay"],
+    "property": "accounting_and_rejection",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "Native and modeled replays compare partial third-party repayment, exact payoff, excess refund, and a bulk batch with duplicate aggregation. Empty, zero, negative, overflowing, wrong-market, and late authorization failures return their exact errors and roll back.",
+    "boundary": "Concrete Protocol 28 ledgers and source-account trees with independently checked enforcing replay.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/repay_linked_wasm.rs",
+        "symbols": ["repay_compiled_contracts_refund_third_party_and_rollback_late_denial"]
+      }
+    ]
+  },
+  {
+    "id": "controller-supply-pause-segment",
+    "exports": [
+      "controller.supply"
+    ],
+    "property": "pause_first_error_and_rollback",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The linked public Supply path returns contract error 1000 and rolls back when the reached pause reader returns true. The false branch resumes the saved caller.",
+    "boundary": "Requires the paused reader trace, correct entry and sufficient resource premises. The separate storage proofs do not yet discharge the whole reader trace.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/SupplyPause.lean",
+        "symbols": [
+          "linked_supply_rejects_when_pause_reader_returns_true",
+          "loaded_supply_unpaused_resumes"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "controller-pause-storage-segment",
+    "exports": [
+      "controller.supply"
+    ],
+    "property": "pause_storage_host_calls",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The pinned pause reader's Host calls check the instance slot and retrieve canonical Boolean values when present.",
+    "boundary": "Starts at the admitted import call with the decoded key. The reader's surrounding Wasm key construction, branching and decoding remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/PauseStorage.lean",
+        "symbols": [
+          "linked_pause_has_step",
+          "linked_pause_get_step"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "controller-supply-pause-replay",
+    "exports": [
+      "controller.supply"
+    ],
+    "property": "pause_first_error_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "Enforcing native and linked Lean replays return contract error 1000 with full rollback for a paused invocation with an empty batch and a different source account.",
+    "boundary": "Concrete Protocol 28 request and ledger.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/supply_linked_wasm.rs",
+        "symbols": [
+          "supply_compiled_pause_precedes_authorization_and_payment_validation"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pool-market-ttl-segment",
+    "exports": [
+      "pool.get_reserves"
+    ],
+    "property": "market_storage_ttl",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "On admitted live persistent market keys, TTL renewal preserves key contents, changes only the two deadlines and caps each new deadline at the ledger maximum. The checked compiled import arguments carry the corresponding threshold and bump.",
+    "boundary": "Storage-model premises and the compiled call path are checked separately. Composition from the public export remains open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/MarketTtl.lean",
+        "symbols": [
+          "market_renewal_exact",
+          "loaded_market_renewal_wires"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pool-reserves-replay",
+    "exports": [
+      "pool.get_reserves"
+    ],
+    "property": "cash_return_market_ttl_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "Enforcing native and linked Lean replays agree on returned cash, TTL changes and an exact missing-market error 30 with full rollback.",
+    "boundary": "Concrete Protocol 28 ledger with a seeded market. It covers renewal at the threshold and a warm read.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/pool_reserves_linked_wasm.rs",
+        "symbols": [
+          "reserves_compiled_pool_reads_cash_and_renews_market_ttl"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "oracle-half-up-ratio-threshold",
+    "exports": ["price_aggregator.prices", "price_aggregator.quotes", "price_aggregator.price_spread"],
+    "property": "exact_wide_ratio_and_tolerance_threshold",
+    "scope": "source_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "The extracted BPS conversion returns the exact half-up ratio or none on invalid inputs or overflow. For valid WAD operands, comparison with a signed BPS threshold is equivalent to the exact strict cross-product bound including half-up ties.",
+    "boundary": "The shared extracted arithmetic wrapper used by the dual-source tolerance comparison. Provider admission, min and max selection, the surrounding engine, and the pinned Wasm handoff remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/OracleAeneas/Proofs/Fp.lean",
+        "symbols": ["Bps_try_from_fraction_spec", "Bps_try_from_fraction_le_threshold"]
+      }
+    ]
+  },
+  {
+    "id": "controller-app-version-entry-and-return",
+    "exports": ["controller.get_app_version"],
+    "property": "instance_counter_default_and_canonical_u32_return",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The pinned public entry reaches the AppVersion key-builder call. From the decoded key handoff, the linked storage reads return the exact stored U32 or the default one and preserve authorization and prior events.",
+    "boundary": "The key construction between the two traces and the public commit remain open. The Lean checker also executes the full linked guest for the absent case and three stored values.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/AppVersionRead.lean",
+        "symbols": ["loaded_app_version_enters_key_builder", "loaded_app_version_from_decoded_key"]
+      },
+      {
+        "path": "verification/soroban/controller-endpoints/AppVersionReadCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "controller-app-version-linked-key-and-public-outcome",
+    "exports": ["controller.get_app_version"],
+    "property": "checked_key_construction_and_typed_public_outcomes",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked getter constructs the exact AppVersion symbol and vector, then reads and returns the stored U32 or the default one. An admitted invocation commits the projected read effects and no events. An insufficient model step bound rolls back.",
+    "boundary": "The release checker verifies the exact artifact and initialized memory. The statement assumes that the initial executable references resolve to the pinned code and that the AppVersion slot is absent or U32. Typed-state reachability remains open.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/AppVersionKey.lean",
+        "symbols": ["loaded_app_version_f68_builds_key", "loaded_app_version_complete_getter_trace"]
+      },
+      {
+        "path": "verification/soroban/controller-endpoints/AppVersionEndpoint.lean",
+        "symbols": ["loaded_app_version_linked_endpoint"]
+      },
+      {
+        "path": "verification/soroban/controller-endpoints/AppVersionRelease.lean",
+        "symbols": ["pinned_controller_app_version", "normalized_ordinary_slot", "normalized_pinned_entries"]
+      }
+    ]
+  },
+  {
+    "id": "controller-app-version-replay",
+    "exports": ["controller.get_app_version"],
+    "property": "default_and_stored_values_without_effects",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "The enforcing Host and public linked Wasm invocation return the exact default one for an absent AppVersion, or the stored U32 at zero, thirty-one and U32 max. Neither call path changes stored values or emits events.",
+    "boundary": "Concrete Protocol 28 instance-storage fixtures. The quantified key-building bridge and all admitted public states remain open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/app_version_linked_wasm.rs",
+        "symbols": ["get_app_version_returns_default_or_exact_stored_value"]
+      },
+      {
+        "path": "verification/soroban/controller-endpoints/AppVersionReadCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "pool-delta-time-unsigned-saturation",
+    "exports": ["pool.get_delta_time"],
+    "property": "exact_saturating_elapsed_milliseconds",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The loaded Wasm computes the saturating timestamp difference, writes the canonical inline U64 or object wire, passes the return status guard, and returns a wire that decodes to the exact difference after restoring the stack pointer.",
+    "boundary": "Starts after loading the timestamps from the market cache. Cache loading, conversion overflow, and outer Host commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/ElapsedTime.lean",
+        "symbols": ["chosen_is_saturating", "loaded_delta_time_reaches_encoder", "loaded_delta_time_encodes_elapsed", "loaded_delta_time_returns_elapsed"]
+      }
+    ]
+  },
+  {
+    "id": "pool-canonical-u64-result-encoder",
+    "exports": ["pool.get_delta_time"],
+    "property": "exact_inline_and_object_encoding_and_caller_effects",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The loaded Pool helper encodes any admitted U64, writes a zero status and the canonical value into the result buffer, and resumes the caller. At and above the inline boundary the linked Host allocates exactly one U64 object.",
+    "boundary": "The checked internal call with sufficient result memory, local capacity and object capacity when boxing. The calling export supplies those premises.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/PoolU64Result.lean",
+        "symbols": ["loaded_pool_encoder_inline_u64", "loaded_pool_encoder_object_u64", "loaded_u64_encoder_call"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/PoolU64ResultCheck.lean",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "pool-delta-time-boundary-replay",
+    "exports": ["pool.get_delta_time"],
+    "property": "warm_market_exact_time_and_overflow_rejection",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "Native and linked Lean return zero for earlier and equal timestamps, 42000 for forty-two elapsed seconds, and exact U64 values across the inline and object encodings up to the last convertible timestamp. The next timestamp returns contract error 33. The warm market ledger and committed events remain unchanged.",
+    "boundary": "Concrete Pool state with synthetic Protocol 28 ledger timestamps and a warm market footprint.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/pool_reserves_linked_wasm.rs",
+        "symbols": ["reserves_compiled_pool_reads_cash_and_renews_market_ttl", "check_elapsed_market_time"]
+      },
+      {
+        "path": "verification/soroban/pool-endpoints/ReservesReplay.lean.in",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "constructor-first-matching-source-grant",
+    "exports": ["controller.__constructor", "pool.__constructor", "position_nft.__constructor",
+      "price_aggregator.__constructor"],
+    "property": "exact_first_matching_root_and_ordered_tracker_effects",
+    "scope": "host_theorem",
+    "release_scope": ["v2.1.0"],
+    "claim": "From a fresh decoded source-account creation frame, the Host consumes the first grant with the exact deployer, salt, executable and constructor arguments. Every other grant retains its order and carries only the unmatched frame.",
+    "boundary": "Protocol 28 linked Host authorization state for account deployers. Instance staging, guest constructor effects and final commit remain separate.",
+    "references": [
+      {
+        "path": "verification/soroban/shared/DeploymentGrantMatching.lean",
+        "symbols": ["account_creation_consumes_first_matching_root"]
+      }
+    ]
+  },
+  {
+    "id": "nft-total-supply-return-segment",
+    "exports": [
+      "position_nft.total_supply"
+    ],
+    "property": "canonical_u32_result",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The checked Wasm return suffix encodes any reached U32 helper result in the canonical guest return type.",
+    "boundary": "Starts after the supply helper has returned. Loading and decoding the supply counter, the public commit, and rejection branches remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
+        "symbols": [
+          "loaded_total_supply_returns_u32"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "nft-total-supply-absent-after-key",
+    "exports": ["position_nft.total_supply"],
+    "property": "instance_presence_and_canonical_zero_return",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The loaded Wasm calls the instance-storage presence import and returns canonical U32 zero on the absent-counter branch. It preserves the VM instance and applies only the Host read projection.",
+    "boundary": "Starts after the key helper. The input wire must decode to TotalSupply, the slot must be absent, and two VM locals must fit the modeled limits. The public dispatch and commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
+        "symbols": ["loaded_total_supply_absent_after_key"]
+      }
+    ]
+  },
+  {
+    "id": "nft-total-supply-present-after-key",
+    "exports": ["position_nft.total_supply"],
+    "property": "typed_instance_read_and_canonical_u32_return",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The loaded Wasm calls the instance-storage presence and get imports through the linked Host, then returns the exact stored U32 through the synthetic public result frame with only Host read projections.",
+    "boundary": "Starts after the key helper and requires a decoded TotalSupply wire, a present U32 instance entry, and two VM locals. The key construction and outer commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
+        "symbols": ["loaded_total_supply_present_after_key"]
+      }
+    ]
+  },
+  {
+    "id": "nft-total-supply-key-builder-entry-and-symbol",
+    "exports": ["position_nft.total_supply"],
+    "property": "checked_key_builder_entry_symbol_and_vector_imports",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The checked export reaches the key builder and selects the exact TotalSupply symbol. Linked Host execution allocates the symbol and the checked guest suffix reads the exact handle from its result buffer. The vector import separately decodes a prepared one-element buffer to the TotalSupply key.",
+    "boundary": "Requires the audited initialized memory and modeled local, memory and object capacity at the stated handoffs. Intermediate copies, complete key return and outer commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/position-nft/TotalSupplyReturn.lean",
+        "symbols": [
+          "loaded_total_supply_enters_key_builder",
+          "loaded_total_supply_initial_memory",
+          "loaded_total_supply_selects_key_symbol",
+          "loaded_total_supply_enters_symbol_import",
+          "loaded_total_supply_writes_symbol_result",
+          "loaded_total_supply_reads_symbol_for_copy",
+          "loaded_total_supply_vector_from_memory"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "nft-total-supply-public-outcomes",
+    "exports": ["position_nft.total_supply"],
+    "property": "checked_public_counter_read_and_model_fuel_rollback",
+    "scope": "linked_model_segment",
+    "release_scope": ["v2.1.0"],
+    "claim": "The exact linked getter constructs the TotalSupply key and returns zero for an absent slot or the exact stored U32. The reads emit no events and commit the precise executable-reference projection. Insufficient model fuel gives an exact rollback.",
+    "boundary": "The proof assumes readable direct instance and registered code entries and an absent or U32 TotalSupply slot. Other admitted executable representations, storage shapes, and quantitative production correspondence remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/position-nft/TotalSupplyRelease.lean",
+        "symbols": ["pinned_total_supply"]
+      },
+      {
+        "path": "verification/soroban/position-nft/TotalSupplyReleaseProof.lean",
+        "symbols": ["absent_returns_zero", "present_returns_stored_supply"]
+      }
+    ]
+  },
+  {
+    "id": "nft-total-supply-metered-fixtures",
+    "exports": ["position_nft.total_supply"],
+    "property": "metered_native_success_and_projected_linked_effects",
+    "scope": "fixture_replay",
+    "release_scope": ["v2.1.0"],
+    "claim": "The locked Protocol 28 enforcing Host returns the exact U32 count for absent and populated counters, preserves the read-only footprint and both TTLs, and enforces the observed CPU and memory boundaries. Linked Lean agrees on both returns and projected effects.",
+    "boundary": "Two fixed XDR requests and ledgers with the default native cost models and cold module loading. The native counters have no general correspondence theorem with linked Lean.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/position_nft_total_supply_metered.rs",
+        "symbols": ["metered_position_nft_total_supply_reads_absent_and_present_counters"]
+      },
+      {
+        "path": "verification/soroban/production/PositionNftSupplyReplay.lean.in",
+        "symbols": []
+      },
+      {
+        "path": "verification/soroban/production/position-nft-supply-metering.sh",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "nft-query-and-approval-replays",
+    "exports": [
+      "position_nft.name",
+      "position_nft.symbol",
+      "position_nft.total_supply",
+      "position_nft.balance",
+      "position_nft.owner_of",
+      "position_nft.get_owner_token_id",
+      "position_nft.get_token_id",
+      "position_nft.token_uri",
+      "position_nft.get_approved",
+      "position_nft.is_approved_for_all",
+      "position_nft.approve",
+      "position_nft.approve_for_all",
+      "position_nft.transfer_from"
+    ],
+    "property": "indexed_ownership_approval_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "Enforcing native and linked Lean replays compare exact query returns, including supply before and after minting, ownership and enumeration changes, approval and transfer events, and exact failures with rollback.",
+    "boundary": "Concrete Protocol 28 ledgers and source-account grants.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/position_nft_linked_wasm.rs",
+        "symbols": [
+          "position_nft_compiled_queries_and_approvals"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "price-aggregator-reserved-constructor-call",
+    "exports": [
+      "price_aggregator.__constructor"
+    ],
+    "property": "reserved_public_constructor_rejection",
+    "scope": "host_theorem",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "Direct public invocation of the reserved constructor returns Context/InvalidAction and leaves the ledger unchanged before resolving any contract.",
+    "boundary": "The theorem covers public dispatch in the linked model. The deployment constructor uses a separate entry path.",
+    "references": [
+      {
+        "path": "verification/soroban/price-aggregator/PublicEntry.lean",
+        "symbols": [
+          "direct_constructor_call"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "price-aggregator-owner-return-segment",
+    "exports": [
+      "price_aggregator.get_owner"
+    ],
+    "property": "owner_or_void_return",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The checked getter return suffix selects the exact void wire when its presence flag is zero and preserves the supplied owner wire otherwise.",
+    "boundary": "Assumes the prior frame supplied the owner and presence flag. Storage lookup, TTL, value decoding and the public commit remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/price-aggregator/OwnerReturn.lean",
+        "symbols": [
+          "loaded_selects_owner_or_void"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "price-aggregator-registry-replays",
+    "exports": [
+      "price_aggregator.__constructor",
+      "price_aggregator.get_owner",
+      "price_aggregator.oracle",
+      "price_aggregator.prices",
+      "price_aggregator.quotes",
+      "price_aggregator.price_spread",
+      "price_aggregator.set_sanity_band"
+    ],
+    "property": "empty_registry_returns_first_errors_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "Enforcing native and linked Lean replay five exact query returns and five errors, including owner authorization precedence and reserved public constructor rejection.",
+    "boundary": "Concrete Protocol 28 empty registry. Oracle provider execution and constructor deployment need separate evidence.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/price_aggregator_linked_wasm.rs",
+        "symbols": [
+          "empty_registry_reads_and_owner_guard"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "controller-pause-reader-linked-segment",
+    "exports": [
+      "controller.supply"
+    ],
+    "property": "exact_pause_selection",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The checked pause reader defaults an absent instance flag to false and returns the canonical stored Boolean for each present flag.",
+    "boundary": "Starts after key construction has returned the decoded singleton Paused key. Resource premises and malformed storage remain separate.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/PauseReader.lean",
+        "symbols": [
+          "loaded_pause_reader_returns_effective_flag"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "controller-pause-vector-linked-segment",
+    "exports": [
+      "controller.supply"
+    ],
+    "property": "pause_key_construction",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The checked vector constructor loads the canonical small-symbol wire from guest memory and produces the singleton Paused key with the exact object allocation.",
+    "boundary": "Requires the caller to have written the symbol wire in memory. The separate structural check locates the initialized Paused bytes.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
+        "symbols": [
+          "loaded_pause_key_vector",
+          "checked_pause_literal"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pool-market-ttl-linked-segment",
+    "exports": [
+      "pool.get_reserves"
+    ],
+    "property": "market_ttl_renewal_effects",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The linked Host steps renew the two market lifetimes in order, preserve both values and all other ordinary slots, and preserve auth and events.",
+    "boundary": "Starts from decoded admitted live market keys and specified VM import arguments. Public key construction and cash retrieval remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/MarketTtlLinked.lean",
+        "symbols": [
+          "linked_market_renewal_exact"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pool-cash-encoding-linked-segment",
+    "exports": [
+      "pool.get_reserves"
+    ],
+    "property": "signed_cash_result",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The checked reserve result suffix encodes the two cash limbs as an exact signed i128 and restores the stack while preserving prior effects.",
+    "boundary": "Starts at the checked final frame with both cash words. The theorem does not derive the words from the market storage read.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/ReservesResult.lean",
+        "symbols": [
+          "loaded_reserves_result"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "strategy-collateral-repayment-accounting",
+    "exports": [
+      "controller.repay_debt_with_collateral",
+      "pool.withdraw",
+      "pool.repay"
+    ],
+    "property": "withdrawal_swap_and_repayment_accounting",
+    "scope": "source_theorem",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "Successful extracted withdrawal and repayment legs preserve both Pool invariants and reconcile their cash and share deltas. Spent, refunded and received amounts fit signed i128. The full withdrawal pays the floor value. Partial withdrawal burns ceiling-rounded supply shares, and partial repayment burns floor-rounded debt shares.",
+    "boundary": "Distinct-token path with admitted router observations, full transfer of measured output, and explicit intermediate range bounds. Compiled calls, same-market netting, optional final withdrawal, and Controller risk checks remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/StrategySwap.lean",
+        "symbols": [
+          "collateral_repayment_accounting_conserves_both_assets"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "price-aggregator-deployment-host-segments",
+    "exports": [
+      "price_aggregator.__constructor"
+    ],
+    "property": "deployment_auth_staging_and_commit",
+    "scope": "host_theorem",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The source-account creation path rejects absent authorization before staging. With an exact grant and admitted ledger it stages the instance. Given the linked child result it commits a void return or rolls back a recoverable trap.",
+    "boundary": "The commit and child-trap cases require the resulting linked child frame. Signed and custom-account deployment remain separate.",
+    "references": [
+      {
+        "path": "verification/soroban/price-aggregator/DeploymentCreation.lean",
+        "symbols": [
+          "no_deployer_grant",
+          "source_account_stage",
+          "commits_void_constructor",
+          "recoverable_constructor_failure_rolls_back"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "price-aggregator-deployment-replays",
+    "exports": [
+      "price_aggregator.__constructor"
+    ],
+    "property": "deployment_return_owner_event_lifetimes_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing native Host and linked model agree on the derived address, stored owner, ownership event, and expiry of the exact release code and instance. Missing authorization and a U32 owner argument return the expected errors and roll back.",
+    "boundary": "Three Protocol 28 creation calls with the exact source-account fixture and its admitted footprint.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/price_aggregator_deployment_linked_wasm.rs",
+        "symbols": [
+          "price_aggregator_deployment_commits_owner_event_and_ttl"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "price-aggregator-owner-lifetime-segment",
+    "exports": [
+      "price_aggregator.get_owner"
+    ],
+    "property": "instance_and_code_renewal",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The pinned renewal helper invokes l.8 with the exact threshold and target. The linked step returns Void and projects the new lifetimes, or maps the exact lifetime failure and preserves the input frame.",
+    "boundary": "Starts at the admitted renewal import with its two operands. Owner look-up, the earlier entry prefix, and outer commit are separate.",
+    "references": [
+      {
+        "path": "verification/soroban/price-aggregator/OwnerRenewal.lean",
+        "symbols": [
+          "loaded_owner_renewal_shape",
+          "owner_ttl_import_step"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pool-reserves-missing-segment",
+    "exports": [
+      "pool.get_reserves"
+    ],
+    "property": "first_missing_market_error",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "For the admitted absent persistent state slot, the compiled existence helper, false branch, and contract error wrapper return error 30.",
+    "boundary": "Starts with the encoded market state key and admitted storage access. Public ABI and key construction remain separate.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/ReservesMissing.lean",
+        "symbols": [
+          "loaded_reserves_missing_from_state_key"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pool-market-key-vector-segment",
+    "exports": [
+      "pool.get_reserves"
+    ],
+    "property": "canonical_market_key_vector",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "From the two encoded key words, the compiled helper allocates the exact market key vector and preserves the surrounding frame effects.",
+    "boundary": "Starts with the two encoded words written to guest memory. The public key preparation remains separate.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/ReservesKeyVector.lean",
+        "symbols": [
+          "loaded_market_key_vector"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pool-market-state-read-segment",
+    "exports": [
+      "pool.get_reserves"
+    ],
+    "property": "typed_market_state_read",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The linked storage read yields the exact ordered seven-field Pool state map from the admitted present market key.",
+    "boundary": "Starts at the active helper branch with the encoded key. The result specifies guest object allocation and storage reference projection. Public key preparation and extraction of the cash words remain separate.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/ReservesRead.lean",
+        "symbols": [
+          "loaded_reserves_read_present"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "controller-supply-paused-public",
+    "exports": [
+      "controller.supply"
+    ],
+    "property": "public_pause_first_error",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "For an admitted public Supply invocation of the pinned Controller, the Wasm trace reads the canonical true pause slot and reaches contract error 1000 before consuming authorization or changing prior events. The transaction rolls back the entire ledger.",
+    "boundary": "Requires admitted ABI inputs and a canonical true pause slot. The outer result assumes modeled fuel at least equal to the witnessed trace length. Other Supply branches remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/SupplyPaused.lean",
+        "symbols": [
+          "loaded_supply_paused",
+          "linked_supply_paused"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "same-market-net-settlement-reconciliation",
+    "exports": [
+      "controller.repay_debt_with_collateral",
+      "pool.net_settle"
+    ],
+    "property": "no_cash_movement_and_share_reconciliation",
+    "scope": "source_theorem",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "A successful extracted net settlement preserves market cash and revenue. It preserves market and spoke share reconciliation when the Controller commits the returned balances and their exact deltas on the account's spoke.",
+    "boundary": "The pre-state reconciles. The Controller replacement row and usage updates are the prescribed projection. The compiled Controller writes and their correspondence to the Pool return remain open.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/NetSettlementReconciliation.lean",
+        "symbols": [
+          "net_settle_reconciles_one_position"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "resolved-wasm-child-bridge",
+    "exports": [
+      "price_aggregator.__constructor"
+    ],
+    "property": "resolved_nested_wasm_commit_and_rollback",
+    "scope": "host_theorem",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "For an admitted, instantiable linked Wasm child, the actual Host dispatch uses the selected Wasm instance and ordinary contract frame callbacks. Its exact VM outcome controls the linked child commit or rollback.",
+    "boundary": "Assumes resolution, linking, instantiation, nonreentry, argument encoding and ABI checks. The particular constructor instruction trace and outer commit remain separate.",
+    "references": [
+      {
+        "path": "verification/soroban/shared/ResolvedWasmChild.lean",
+        "symbols": [
+          "run_child_resolved_wasm"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "price-aggregator-missing-oracle-trap-segments",
+    "exports": [
+      "price_aggregator.prices",
+      "price_aggregator.price_spread"
+    ],
+    "property": "compiled_missing_oracle_trap",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The compiled void lookup selects the missing-oracle path. From the checked hard-error tail, the deployed error encoder maps 216 and the linked Host fail import traps with that precise contract error.",
+    "boundary": "Requires the void lookup or initialized hard-error tail frame. The preceding registry read, the bridge between these segments, and outer transaction effects remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/price-aggregator/PriceResolutionError.lean",
+        "symbols": [
+          "loaded_absent_oracle_selects_missing_path",
+          "loaded_oracle_not_configured_traps"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pool-market-state-cash-wire",
+    "exports": [
+      "pool.get_reserves"
+    ],
+    "property": "exact_cash_wire_from_typed_market_row",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The checked map unpack marshals all typed market fields and loads the exact signed i128 cash wire from guest memory.",
+    "boundary": "Requires the typed map, allocated descriptors, writable scratch range and sufficient object table capacity. Composing the surrounding frame and public commit remains open.",
+    "references": [
+      {
+        "path": "verification/soroban/pool-endpoints/ReservesTypedUnpack.lean",
+        "symbols": [
+          "loaded_typed_state_unpack"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "flash-loan-minimum-fee-and-shortfall-replay",
+    "exports": [
+      "controller.flash_loan",
+      "pool.flash_loan"
+    ],
+    "property": "minimum_fee_accounting_and_late_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree on the one-unit minimum fee, exact principal and fee collection, cash and revenue accounting, and rollback after a one-unit allowance shortfall returns contract error 402.",
+    "boundary": "Concrete Protocol 28 source-account fixture, Stellar Asset Contract, and compiled test receiver. General callback behavior, symbolic arithmetic composition, and production metering remain open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/flash_loan_linked_wasm.rs",
+        "symbols": [
+          "flash_loan_compiled_minimum_fee_and_shortfall_rollback"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "flash-loan-exact-fee-and-revenue-rounding",
+    "exports": [
+      "pool.flash_loan"
+    ],
+    "property": "exact_bps_fee_and_capped_floor_revenue_shares",
+    "scope": "source_theorem",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The extracted fee terms use half-up basis-point rounding with a one-unit minimum for a positive fee rate. The extracted booking increases cash by the fee and mints the exact floor-converted revenue shares capped by signed i128 capacity.",
+    "boundary": "Successful extracted arithmetic under the stated market, decimal and signed range bounds. Token transfers, allowance, callback, compiled balance guards and the final market ceiling remain separate.",
+    "references": [
+      {
+        "path": "verification/aeneas/lean/PoolAeneas/Proofs/Flash.lean",
+        "symbols": [
+          "terms_spec",
+          "book_fee_exact_spec"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "controller-supply-source-account-batch",
+    "exports": [
+      "controller.supply"
+    ],
+    "property": "authorization_guard_order_and_exact_empty_batch_rejection",
+    "scope": "linked_model_segment",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "An admitted source-account Supply crosses the public ABI, pause read, exact source-account authorization and absent flash guard. An empty decoded batch reaches contract error 16 and rolls back. A nonempty batch enters the deployed aggregator with the original vector.",
+    "boundary": "Requires the documented canonical inactive guards, admitted caller grant and sufficient modeled resources. Other authorization modes and the rest of the successful endpoint remain open.",
+    "references": [
+      {
+        "path": "verification/soroban/controller-endpoints/SupplyPublicBatch.lean",
+        "symbols": [
+          "linked_supply_source_account_empty_batch_rejects",
+          "loaded_supply_source_account_reaches_nonempty_aggregation"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "flash-position-fee-free-and-post-callback-rollback",
+    "exports": [
+      "controller.flash_position",
+      "pool.create_strategy",
+      "pool.supply",
+      "position_nft.mint"
+    ],
+    "property": "fee_free_debt_measured_collateral_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree on fee-free debt, measured collateral deposit, position ownership, and committed effects. Increasing the requested collateral minimum by one returns error 504 after the callback returns and rolls back the entire invocation.",
+    "boundary": "Concrete Protocol 28 ledgers and source-account authorization with a compiled test receiver and oracle. Provider and callback behavior outside the fixture remain open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/flash_position_linked_wasm.rs",
+        "symbols": [
+          "flash_position_compiled_books_fee_free_debt_and_rolls_back_short_collateral"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "multiply-fee-and-solvency-replay",
+    "exports": [
+      "controller.multiply"
+    ],
+    "property": "accounting_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree on origination fee booking, measured collateral, ownership, and full rollback after the late solvency rejection.",
+    "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/multiply_linked_wasm.rs",
+        "symbols": [
+          "multiply_compiled_books_origination_fee_and_rolls_back_after_deposit"
+        ]
+      },
+      {
+        "path": "verification/soroban/strategy/MultiplyReplay.lean.in",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "swap-collateral-close-and-solvency-replay",
+    "exports": [
+      "controller.swap_collateral"
+    ],
+    "property": "accounting_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree on closing the original collateral, redepositing the measured replacement, refunding unused input, and rolling back a late solvency rejection.",
+    "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/swap_collateral_linked_wasm.rs",
+        "symbols": [
+          "swap_collateral_compiled_closes_source_and_rolls_back_insolvency"
+        ]
+      },
+      {
+        "path": "verification/soroban/strategy/SwapCollateralReplay.lean.in",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "collateral-repayment-cross-market-replay",
+    "exports": [
+      "controller.repay_debt_with_collateral"
+    ],
+    "property": "accounting_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree on measured cross-market repayment, the excess debt-token refund, full close, and rollback on a late remaining-debt rejection.",
+    "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/collateral_repayment_linked_wasm.rs",
+        "symbols": [
+          "collateral_repayment_compiled_closes_and_rolls_back_with_debt"
+        ]
+      },
+      {
+        "path": "verification/soroban/strategy/CollateralRepaymentReplay.lean.in",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "collateral-repayment-same-market-replay",
+    "exports": [
+      "controller.repay_debt_with_collateral"
+    ],
+    "property": "accounting_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree that same-market settlement preserves cash and reconciles exact Pool, account, and spoke share deltas. Both reject unexpected route input and roll back a late remaining-debt rejection.",
+    "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/collateral_net_settle_linked_wasm.rs",
+        "symbols": [
+          "collateral_net_settle_compiled_reconciles_shares_and_rolls_back"
+        ]
+      },
+      {
+        "path": "verification/soroban/strategy/CollateralNetSettleReplay.lean.in",
+        "symbols": []
+      }
+    ]
+  },
+  {
+    "id": "blend-migration-collateral-sweep-replay",
+    "exports": [
+      "controller.migrate_from_blend"
+    ],
+    "property": "accounting_and_rollback",
+    "scope": "fixture_replay",
+    "release_scope": [
+      "v2.1.0"
+    ],
+    "claim": "The enforcing Host and linked Lean agree on the real Blend v2 collateral sweep, exact lending balances and shares, NFT ownership, empty-request rejection, and full rollback after the post-sweep spoke-cap rejection.",
+    "boundary": "Concrete Protocol 28 source-account scenarios and fixture callees. Quantified endpoint behavior remains open.",
+    "references": [
+      {
+        "path": "tests/test-harness/tests/blend_migration_linked_wasm.rs",
+        "symbols": [
+          "blend_migration_compiled_sweeps_collateral_and_restores_late_rejection"
+        ]
+      },
+      {
+        "path": "verification/soroban/strategy/BlendMigrationReplay.lean.in",
+        "symbols": []
+      }
+    ]
+  }
+]

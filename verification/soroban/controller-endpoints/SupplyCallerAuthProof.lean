@@ -1,0 +1,9 @@
+import SupplyCallerAuthSpec
+
+namespace LendingController.SupplyCallerAuthProof
+
+theorem source_account_caller_rejected : SupplyCallerAuthSpec.source_account_caller_rejected := by
+  intro registry _ artifact _ _
+  exact SupplyPublicAuthorization.linked_supply_source_account_rejects_authorization registry artifact
+
+end LendingController.SupplyCallerAuthProof

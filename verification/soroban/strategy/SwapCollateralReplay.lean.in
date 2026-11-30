@@ -1,0 +1,33 @@
+private def swapCollateralRequest (paid : Int) : GuestLedger.Request :=
+  let route := ScValEncode.encode (.vector [.contractAddress usdcId, .contractAddress freshLegId,
+    supplyAmount 12345, supplyAmount paid, supplyAmount (paid + 1)])
+  let args := [.address sourceOwner, .u64 1, hubAsset usdcId, supplyAmount 100000000000,
+    hubAsset freshLegId, .bytes route]
+  { functionName := "swap_collateral", args,
+    grants := [.node ⟨controllerId, "swap_collateral", args⟩ []] }
+
+private def guardSlot : Storage.Slot Auth.ContractId RuntimeVal :=
+  ⟨controllerId, .temporary, .vector [.symbol "FlashLoanOngoing".toUTF8]⟩
+
+private def runSwapCollateral (linked : LinkedLedger.Registry fixtureProtocol) :=
+  let ctx := observedWriteContext (context sourceOwner) nativeInitial nativeFullClose
+  let footprint slot := if slot = guardSlot then some .readWrite else ctx.storage.footprint slot
+  LinkedLedger.runExport linked { ctx with storage := { ctx.storage with footprint } } 500000 32
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let run := runSwapCollateral linked
+  let (receipt, final) ← match run initial (swapCollateralRequest 1000000) with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"collateral swap failed: {repr trap}")
+  check "collateral swap return" (receipt.value = .void)
+  checkLedger "close original collateral and deposit measured replacement" nativeInitial nativeFullClose final
+  checkEvents "close original collateral and deposit measured replacement" nativeFullCloseEvents receipt
+  check "collateral swap left the guard active" (final.store guardSlot = none)
+
+  let (rejected, rolledBack) := Transaction.step run initial (swapCollateralRequest 200000)
+  let .error trap := rejected | throw (IO.userError "insolvent collateral swap unexpectedly succeeded")
+  check "collateral swap final solvency error" (trap = .hostError 0 100)
+  checkLedger "collateral swap insolvency rollback" nativeFullClose nativeInsolvent rolledBack
+  check "insolvent collateral swap committed native events" nativeInsolventEvents.isEmpty
+  check "insolvent collateral swap left the guard active" (rolledBack.store guardSlot = none)
+  IO.println "Lean swap_collateral replay passed: full close, measured redeposit, refund, and late rollback."

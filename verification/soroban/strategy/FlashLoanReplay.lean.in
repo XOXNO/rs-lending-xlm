@@ -1,0 +1,31 @@
+private def flashLoanRequest (mode : BitVec 32) : GuestLedger.Request :=
+  let data := ScValEncode.encode (.map [(.symbol "mode".toUTF8, .u32 mode)])
+  let args := [.address sourceOwner, hubAsset usdcId, supplyAmount 1,
+    .contractAddress flash_loan_receiverId, .bytes data]
+  { functionName := "flash_loan", args, grants := [.node ⟨controllerId, "flash_loan", args⟩ []] }
+
+private def guardSlot : Storage.Slot Auth.ContractId RuntimeVal :=
+  ⟨controllerId, .temporary, .vector [.symbol "FlashLoanOngoing".toUTF8]⟩
+
+private def runFlashLoan (linked : LinkedLedger.Registry fixtureProtocol) :=
+  let ctx := observedWriteContext (context sourceOwner) nativeInitial feePaid
+  let footprint slot := if slot = guardSlot then some .readWrite else ctx.storage.footprint slot
+  LinkedLedger.runExport linked { ctx with storage := { ctx.storage with footprint } } 500000 32
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let run := runFlashLoan linked
+  let (settled, final) ← match run initial (flashLoanRequest 0) with
+    | .ok receipt => pure receipt
+    | .error trap => throw (IO.userError s!"minimum-fee flash loan failed: {repr trap}")
+  check "flash loan returned a value" (settled.value = .void)
+  checkLedger "minimum fee and repayment" nativeInitial feePaid final
+  checkEvents "minimum fee and repayment" feePaidEvents settled
+  check "flash loan left the guard active" (final.store guardSlot = none)
+
+  let (rejected, rolledBack) := Transaction.step run initial (flashLoanRequest 2)
+  let .error trap := rejected | throw (IO.userError "underfunded allowance unexpectedly succeeded")
+  check "shortfall first error" (trap = .hostError 0 402)
+  checkLedger "shortfall rollback" feePaid shortfall rolledBack
+  check "shortfall committed native events" shortfallEvents.isEmpty
+  check "shortfall left the guard active" (rolledBack.store guardSlot = none)
+  IO.println "Lean flash loan replay passed: minimum fee, exact repayment, and shortfall rollback."

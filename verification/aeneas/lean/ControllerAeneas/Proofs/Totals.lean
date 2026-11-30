@@ -801,6 +801,35 @@ theorem calculate_account_risk_totals_conservative (env : Env) (ctx : context.Co
   · rw [htc]; exact lsum_le (fun e he => (B e he).2.2.1)
   · rw [htd, lsum_mul_right]; exact lsum_le (fun e he => (D e he).1)
 
+/-- If the post-Pool LTV comparison passes on the extracted risk totals,
+the exact indexed debt is covered by both LTV- and liquidation-threshold-
+weighted collateral. These inequalities use the same positive scaling on
+both sides and require the admitted price and representability hypotheses
+of the extracted totals. -/
+theorem post_pool_ltv_implies_exact_coverage (env : Env) (ctx : context.Context)
+    (supply : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw)
+    (borrow : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw)
+    (hs : ∀ e ∈ supply, RawSupplyOK ctx e) (hb : ∀ e ∈ borrow, RawDebtOK ctx e)
+    (hsfit : lsum (rCeil ctx) supply < 2^127) (hbfit : lsum (rDebt .Ceil ctx) borrow < 2^127) :
+    risk.totals.calculate_account_risk_totals env ctx supply borrow ⦃ r =>
+      r.1.total_debt.val ≤ r.1.ltv_collateral.val →
+      lsum (rDebtExact ctx) borrow * 10^4 ≤ lsum (fun e => rEffLTV e * rExact ctx e) supply ∧
+      lsum (rDebtExact ctx) borrow * 10^4 ≤ lsum (fun e => rLT e * rExact ctx e) supply ⦄ := by
+  apply WP.spec_mono
+    (calculate_account_risk_totals_conservative env ctx supply borrow hs hb hsfit hbfit)
+  rintro r ⟨weighted, ltv, ltvLeWeighted, _, _, _, debt⟩ admitted
+  let scale : Int := 10^4 * (10^27 * 10^9 * 10^18)
+  have scaleNonnegative : 0 ≤ scale := by positivity
+  have exactDebt : lsum (rDebtExact ctx) borrow * 10^4 ≤ r.1.total_debt.val * scale := by
+    calc
+      _ ≤ (r.1.total_debt.val * (10^27 * 10^9 * 10^18)) * 10^4 :=
+        mul_le_mul_of_nonneg_right debt (by norm_num)
+      _ = _ := by dsimp [scale]; ring
+  have roundedLtv := mul_le_mul_of_nonneg_right admitted scaleNonnegative
+  have roundedWeighted := mul_le_mul_of_nonneg_right ltvLeWeighted scaleNonnegative
+  exact ⟨exactDebt.trans (roundedLtv.trans ltv),
+    exactDebt.trans (roundedLtv.trans (roundedWeighted.trans weighted))⟩
+
 /-- **`calculate_ltv_collateral_wad` is the exact LTV-weighted floor sum.**
 For a context serving every supply entry (then `load_markets` changes
 nothing), the call returns `Σ ⌊fv · min(LTV, LT) / BPS⌋`, the same value as

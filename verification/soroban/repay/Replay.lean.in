@@ -1,0 +1,66 @@
+private def repayPayer : SacClassic.AccountId :=
+  0x5252525252525252525252525252525252525252525252525252525252525252
+
+private def repayRequest (id : BitVec 64)
+    (payments grants : List (Auth.ContractId × Int)) : GuestLedger.Request :=
+  let args := [.address repayPayer, .u64 id,
+    .vector (payments.map fun (token, amount) => .vector [hubAsset token, supplyAmount amount])]
+  let children := grants.map fun (token, amount) => Auth.Tree.node
+    ⟨token, "transfer", [.address repayPayer, .contractAddress poolId, supplyAmount amount]⟩ []
+  { functionName := "repay", args, grants := [.node ⟨controllerId, "repay", args⟩ children] }
+
+private def replayRepayment (linked : LinkedLedger.Registry 28)
+    (label : String) (before after : SupplyLedgerProjection) (ledger : GuestLedger.LedgerState)
+    (request : GuestLedger.Request) (events : GuestEvents.Buffer) : IO GuestLedger.LedgerState := do
+  let (invocation, final) ← match
+      runObservedWrites linked (context repayPayer) before after ledger request with
+    | .ok result => pure result
+    | .error trap => throw (IO.userError s!"{label} failed: {repr trap}")
+  check s!"{label} returned non-Void" (invocation.value = .void)
+  checkLedger label before after final
+  checkEvents label events invocation
+  pure final
+
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  -- The common projector names the ETH token alternateId. Find the WBTC token by SAC issuer.
+  let some (wbtc, _) := nativeInitial.storage.find? fun (slot, entry) =>
+    slot.durability == .instance && slot.key == SacMetadata.assetKey &&
+      match SacMetadata.decodeAsset entry.value with
+      | .ok (.credit4 _ issuer) => issuer == 11
+      | _ => false
+    | throw (IO.userError "missing fixture WBTC asset")
+  let denied := repayRequest 1 [(alternateId, 2_500_000), (wbtc.contract, 1)]
+    [(alternateId, 2_500_000)]
+  let run := runObservedWrites linked (context repayPayer) nativeInitial nativeInitial
+  let (rejected, rolledBack) := Transaction.step run initial denied
+  let .error trap := rejected | throw (IO.userError "repay unexpectedly authorized both transfers")
+  check "late repay denial returned wrong trap" (trap = .hostError 9 6)
+  checkLedger "late repay denial" nativeInitial nativeInitial rolledBack
+
+  for (label, payments, expected) in [
+    ("empty payments", [], .hostError 0 16),
+    ("zero payment", [(alternateId, 0)], .hostError 0 14),
+    ("negative payment", [(alternateId, -1)], .hostError 0 14),
+    ("overflowing payment total", [(alternateId, 2^127 - 1), (alternateId, 1)], .hostError 0 33),
+    ("market without debt", [(usdcId, 1)], .hostError 0 120)
+  ] do
+    let (outcome, reverted) := Transaction.step run initial (repayRequest 1 payments [])
+    let .error trap := outcome | throw (IO.userError s!"{label} unexpectedly succeeded")
+    check s!"{label} returned wrong trap" (trap = expected)
+    checkLedger label nativeInitial nativeInitial reverted
+
+  let bulk := repayRequest 1 [(alternateId, 1_250_000), (wbtc.contract, 100_000), (alternateId, 1_250_000)]
+    [(alternateId, 2_500_000), (wbtc.contract, 100_000)]
+  let _ ← replayRepayment linked "bulk repayment" nativeInitial nativeBulk initial bulk nativeBulkEvents
+
+  let mut ledger := initial
+  let mut before := nativeInitial
+  for (label, token, amount, after, events) in [
+    ("partial third-party repayment", alternateId, 2_500_000, nativePartial, nativePartialEvents),
+    ("third-party overpayment", alternateId, 20_000_000, nativeRefunded, nativeRefundedEvents),
+    ("exact third-party payoff", wbtc.contract, 100_000, nativeExact, nativeExactEvents)
+  ] do
+    let transfers := [(token, amount)]
+    ledger ← replayRepayment linked label before after ledger (repayRequest 1 transfers transfers) events
+    before := after
+  IO.println "Lean repay replay passed: bulk, partial, exact, excess refund, and six atomic rejections."

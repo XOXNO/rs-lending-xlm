@@ -1,0 +1,11 @@
+def main : List String → IO UInt32 := withRegistry fun linked => do
+  let transfer := RuntimeVal.vector [.symbol "Transfer".toUTF8]
+  let credit := creditMode 0
+  replayLiquidation linked "underlying collateral transfer" transfer nativeTransfer nativeTransferEvents 0
+  replayLiquidation linked "new collateral share receiver" credit nativeCredit nativeCreditEvents 2
+
+  -- The successful Credit snapshot exposes the writable rows for the provisional
+  -- account. They must also be writable before the payment is denied.
+  rejectLiquidation linked "liquidation authorization rollback" credit false
+    nativeCredit nativeRejected nativeRejectedEvents (.hostError 9 6)
+  IO.println "Lean liquidation replay passed: underlying transfer, share credit, and payment denial rollback."

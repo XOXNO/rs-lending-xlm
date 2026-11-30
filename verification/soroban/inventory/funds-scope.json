@@ -1,0 +1,476 @@
+{
+  "schema_version": 1,
+  "baseline_proof_commit": "9524b9809dfe7996622b50750a9e6b5c98963bcb",
+  "release": "v2.1.0",
+  "release_source_commit": "72879c0935502441d0ce2f9bcce4468c85d8b3b5",
+  "foundation_commit": "681b149eb63acc88f7688628dc5cf112d15c0900",
+  "protocol": 28,
+  "contracts": {
+    "controller": [
+      {
+        "kind": "financial",
+        "reason": "Collateral and debt positions, custody, and share reconciliation change.",
+        "exports": [
+          "supply",
+          "borrow",
+          "withdraw",
+          "repay"
+        ]
+      },
+      {
+        "kind": "financial",
+        "reason": "Seizure, repayment, cleanup, and loss allocation change financial claims.",
+        "exports": [
+          "liquidate",
+          "clean_bad_debt",
+          "force_socialize_bad_debt"
+        ]
+      },
+      {
+        "kind": "financial",
+        "reason": "Funding, measured router settlement, callbacks, and migration change claims or custody.",
+        "exports": [
+          "multiply",
+          "swap_debt",
+          "swap_collateral",
+          "repay_debt_with_collateral",
+          "flash_loan",
+          "flash_position",
+          "migrate_from_blend"
+        ]
+      },
+      {
+        "kind": "financial",
+        "reason": "Accrual, position thresholds, revenue, recapitalization, and market setup change the financial relation.",
+        "exports": [
+          "update_indexes",
+          "update_account_threshold",
+          "claim_revenue",
+          "recapitalize",
+          "create_liquidity_pool",
+          "upgrade_liquidity_pool_params"
+        ]
+      },
+      {
+        "kind": "dependency",
+        "reason": "Authorization and ownership determine who can change account positions, market parameters, or custody.",
+        "exports": [
+          "add_delegate",
+          "remove_delegate",
+          "set_position_manager",
+          "transfer_ownership",
+          "accept_ownership"
+        ]
+      },
+      {
+        "kind": "dependency",
+        "reason": "Risk, market eligibility, role, and destination configuration determine admitted funds transitions.",
+        "exports": [
+          "set_swap_aggregator",
+          "set_price_aggregator",
+          "set_accumulator",
+          "set_position_limits",
+          "set_min_borrow_collateral_usd",
+          "approve_blend_pool",
+          "revoke_blend_pool",
+          "create_hub",
+          "add_spoke",
+          "remove_spoke",
+          "set_spoke_liquidation_curve",
+          "add_asset_to_spoke",
+          "edit_asset_in_spoke",
+          "set_spoke_asset_flags",
+          "relax_spoke_asset_flags",
+          "remove_asset_from_spoke",
+          "pause",
+          "unpause"
+        ]
+      },
+      {
+        "kind": "dependency",
+        "reason": "Deployment, renewal, upgrade, and version migration bound initialization and lifecycle reachability.",
+        "exports": [
+          "__constructor",
+          "renew_account",
+          "deploy_pool",
+          "deploy_position_nft",
+          "upgrade_pool",
+          "upgrade_position_nft",
+          "upgrade",
+          "migrate"
+        ]
+      },
+      {
+        "kind": "frame",
+        "reason": "Read-only financial or configuration views require a frame summary for any shared entries or TTLs they touch.",
+        "exports": [
+          "account_exists",
+          "get_account_attributes",
+          "get_account_positions",
+          "get_app_version",
+          "get_borrow_amount",
+          "get_collateral_amount",
+          "get_health_factor",
+          "get_liquidation_collateral",
+          "get_liquidation_estimate",
+          "get_ltv_collateral_usd",
+          "get_market_index",
+          "get_market_indexes_detailed",
+          "get_min_borrow_collateral_usd",
+          "get_pool_address",
+          "get_spoke",
+          "get_spoke_asset",
+          "get_spoke_asset_flags_epoch",
+          "get_spoke_usage",
+          "get_total_borrow_usd",
+          "get_total_collateral_usd",
+          "is_blend_pool_approved",
+          "is_liquidatable",
+          "price_aggregator"
+        ]
+      }
+    ],
+    "pool": [
+      {
+        "kind": "financial",
+        "reason": "Custody, shares, cash, or revenue claims change.",
+        "exports": [
+          "supply",
+          "borrow",
+          "withdraw",
+          "repay",
+          "flash_loan",
+          "create_strategy",
+          "seize_positions",
+          "net_settle",
+          "claim_revenue",
+          "recapitalize"
+        ]
+      },
+      {
+        "kind": "financial",
+        "reason": "Establishes, accrues, or changes the market accounting and the parameters used to value claims.",
+        "exports": [
+          "create_market",
+          "update_params",
+          "update_indexes"
+        ]
+      },
+      {
+        "kind": "dependency",
+        "reason": "The Pool owner and pinned executable are lifecycle premises of every financial writer.",
+        "exports": [
+          "__constructor",
+          "upgrade"
+        ]
+      },
+      {
+        "kind": "dependency",
+        "reason": "Cross-contract market and index inputs feed financial context and can renew Params and State TTL.",
+        "exports": [
+          "get_sync_data",
+          "get_bulk_indexes"
+        ]
+      },
+      {
+        "kind": "frame",
+        "reason": "Display reads load market storage. Account for their precise frame and any TTL effects in reachable-state composition.",
+        "exports": [
+          "get_borrow_rate",
+          "get_borrowed_amount",
+          "get_delta_time",
+          "get_deposit_rate",
+          "get_reserves",
+          "get_revenue",
+          "get_supplied_amount",
+          "get_utilisation"
+        ]
+      }
+    ],
+    "position_nft": [
+      {
+        "kind": "dependency",
+        "reason": "Position ownership, authorization, creation, removal, renewal, and executable changes affect Controller rights and reachability.",
+        "exports": [
+          "__constructor",
+          "owner_of",
+          "mint",
+          "burn",
+          "renew",
+          "approve",
+          "approve_for_all",
+          "transfer",
+          "transfer_from",
+          "upgrade"
+        ]
+      },
+      {
+        "kind": "frame",
+        "reason": "Ownership and approval queries can observe or touch storage used by the authority relation. The token URI override reads and renews the token owner entry.",
+        "exports": [
+          "balance",
+          "get_approved",
+          "get_owner_token_id",
+          "get_token_id",
+          "is_approved_for_all",
+          "total_supply",
+          "token_uri"
+        ]
+      },
+      {
+        "kind": "release_only",
+        "reason": "Presentation metadata without an identified financial caller or authority field.",
+        "exports": [
+          "name",
+          "symbol"
+        ]
+      }
+    ],
+    "price_aggregator": [
+      {
+        "kind": "dependency",
+        "reason": "Oracle authority, source selection, quote admission and economic inputs affect the financial risk relation.",
+        "exports": [
+          "__constructor",
+          "oracle",
+          "prices",
+          "set_oracle",
+          "set_sanity_band",
+          "set_tolerance",
+          "upgrade"
+        ]
+      },
+      {
+        "kind": "frame",
+        "reason": "Quote and owner views observe prices or controlling authority. They require frame and TTL summaries; the detailed Controller view also consumes quotes.",
+        "exports": [
+          "get_owner",
+          "quotes",
+          "price_spread"
+        ]
+      }
+    ]
+  },
+  "external_dependencies": [
+    {
+      "name": "stellar_asset_contract_and_tokens",
+      "obligation": "Prove custody, actual transfers and refunds, frames and budgets for pinned SAC. Identify and discharge the semantic class for other tokens."
+    },
+    {
+      "name": "oracles",
+      "obligation": "Assume admitted prices are economically correct. Prove admission, scaling, consumption, and rejection from the actual quote interfaces."
+    },
+    {
+      "name": "strategy_routers_and_receivers",
+      "obligation": "Quantify admitted callbacks within actual authorization and reentry rules. Discharge measured spending, receipt and rollback premises."
+    },
+    {
+      "name": "blend",
+      "obligation": "Identify supported external implementations and prove the measured funding, repayment, withdrawal, and refund effects used by migration."
+    },
+    {
+      "name": "replacement_artifacts",
+      "obligation": "Prove the authorized upgrade boundary. Subsequent invariant preservation requires the replacement Wasm and migration to satisfy the financial relation."
+    }
+  ],
+  "dependency_edges": [
+    {
+      "caller": "controller.supply",
+      "callee": "position_nft.mint",
+      "condition": "New position creation.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/positions/supply.rs",
+          "line": 50
+        },
+        {
+          "path": "contracts/controller/src/account.rs",
+          "line": 63
+        }
+      ]
+    },
+    {
+      "caller": "controller.supply",
+      "callee": "position_nft.owner_of",
+      "condition": "Existing position authorization and owner resolution.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/positions/supply.rs",
+          "line": 86
+        },
+        {
+          "path": "contracts/controller/src/storage/account.rs",
+          "line": 37
+        }
+      ]
+    },
+    {
+      "caller": "controller.supply",
+      "callee": "price_aggregator.prices",
+      "condition": "A new collateral leg on an indebted account requires an admitted price.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/positions/supply.rs",
+          "line": 122
+        },
+        {
+          "path": "contracts/controller/src/external/price_aggregator.rs",
+          "line": 20
+        }
+      ]
+    },
+    {
+      "caller": "controller.supply",
+      "callee": "pool.get_sync_data",
+      "condition": "New collateral legs can require the whole-unit isolation valuation before measured transfers.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/positions/mod.rs",
+          "line": 239
+        },
+        {
+          "path": "contracts/controller/src/risk/validation.rs",
+          "line": 137
+        },
+        {
+          "path": "contracts/controller/src/context.rs",
+          "line": 97
+        },
+        {
+          "path": "contracts/controller/src/external/pool.rs",
+          "line": 146
+        }
+      ]
+    },
+    {
+      "caller": "controller.supply",
+      "callee": "external.stellar_asset_contract_and_tokens",
+      "condition": "Measure the actual Pool receipt before constructing each supply entry.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/positions/supply.rs",
+          "line": 128
+        }
+      ]
+    },
+    {
+      "caller": "controller.supply",
+      "callee": "pool.supply",
+      "condition": "Apply the measured entries and reconcile the returned mutations.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/positions/supply.rs",
+          "line": 142
+        }
+      ]
+    },
+    {
+      "caller": "controller.create_liquidity_pool",
+      "callee": "pool.create_market",
+      "condition": "After hub and asset admission, establish the market.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/markets.rs",
+          "line": 80
+        }
+      ]
+    },
+    {
+      "caller": "controller.upgrade_liquidity_pool_params",
+      "callee": "pool.update_indexes",
+      "condition": "Accrue under prior parameters before replacing them.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/markets.rs",
+          "line": 98
+        }
+      ]
+    },
+    {
+      "caller": "controller.upgrade_liquidity_pool_params",
+      "callee": "pool.update_params",
+      "condition": "Replace parameters after accruing.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/markets.rs",
+          "line": 100
+        }
+      ]
+    },
+    {
+      "caller": "controller.update_indexes",
+      "callee": "pool.update_indexes",
+      "condition": "Accrue the authorized market batch.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/markets.rs",
+          "line": 124
+        }
+      ]
+    },
+    {
+      "caller": "controller.recapitalize",
+      "callee": "external.stellar_asset_contract_and_tokens",
+      "condition": "Measure recapitalization prefunding.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/markets.rs",
+          "line": 154
+        }
+      ]
+    },
+    {
+      "caller": "controller.recapitalize",
+      "callee": "pool.recapitalize",
+      "condition": "Credit only the measured amount and return the accepted repair amount.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/markets.rs",
+          "line": 163
+        }
+      ]
+    },
+    {
+      "caller": "controller.claim_revenue",
+      "callee": "pool.claim_revenue",
+      "condition": "Collect each market’s available revenue before forwarding it.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/markets.rs",
+          "line": 184
+        }
+      ]
+    },
+    {
+      "caller": "controller.claim_revenue",
+      "callee": "external.stellar_asset_contract_and_tokens",
+      "condition": "Measure the Controller receipt and forward positive proceeds to the configured accumulator.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/markets.rs",
+          "line": 182
+        },
+        {
+          "path": "contracts/controller/src/markets.rs",
+          "line": 189
+        }
+      ]
+    },
+    {
+      "caller": "controller.get_market_indexes_detailed",
+      "callee": "price_aggregator.quotes",
+      "condition": "Read quote details for the caller-facing market view.",
+      "sources": [
+        {
+          "path": "contracts/controller/src/views.rs",
+          "line": 169
+        },
+        {
+          "path": "contracts/controller/src/external/price_aggregator.rs",
+          "line": 34
+        }
+      ]
+    }
+  ],
+  "dependency_edges_review_complete": false
+}

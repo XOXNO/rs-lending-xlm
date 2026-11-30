@@ -22,6 +22,14 @@ import ControllerAeneas.Proofs.RepayPlan
 import ControllerAeneas.Proofs.HealthAfterPlan
 -- Plan builder: seizure within the held shares (docs/controller-seizure.md)
 import ControllerAeneas.Proofs.Plan
+-- Existing-account Credit composition: plan bound, short-delivery scaling,
+-- exact fee/receiver conservation, and the same-spoke ownership boundary.
+import ControllerAeneas.Proofs.ExistingCredit
+-- Transfer liquidation: exact ordered Pool action construction up to the
+-- intentionally opaque external withdraw batch.
+import ControllerAeneas.Proofs.TransferSeizure
+import ControllerAeneas.Proofs.SupplyPayments
+import ControllerAeneas.Proofs.LiquidationVertical
 import Audit
 
 -- Fails the build on any `sorry`, `native_decide` or added axiom in this

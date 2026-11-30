@@ -1,0 +1,29 @@
+private def replayQuery (registry : LinkedLedger.Registry fixtureProtocol)
+    (snapshot : SupplyLedgerProjection) (expected : BitVec 32) : IO Unit := do
+  let source : SacClassic.AccountId :=
+    0x4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a
+  let base := context source
+  let lifecycleSlots := snapshot.lifecycle.map (fun row => ContractTtl.slot row.1)
+  let queryContext := { base with
+    storage := { base.storage with footprint := fun _ => none }
+    ttlContext := { base.ttlContext with footprint := fun slot =>
+      if (lifecycleSlots.contains slot) then some .readOnly else none }
+    classic := base.classic.map (fun config => { config with footprint := fun _ => none }) }
+  let request : GuestLedger.Request := ⟨"total_supply", [], []⟩
+  let (result, final) := Transaction.step (LinkedLedger.runExport registry queryContext 400000 32)
+    snapshot.toLedger request
+  let receipt ← match result with
+    | .ok receipt => pure receipt
+    | .error trap => throw (IO.userError s!"total_supply rejected: {repr trap}")
+  unless receipt.value == .u32 expected && receipt.events.isEmpty do
+    throw (IO.userError s!"total_supply result or events differ from native for {expected}")
+  checkLedger "total_supply effects" snapshot snapshot final
+
+def main (args : List String) : IO UInt32 := do
+  let bytes ← args.mapM (IO.FS.readBinFile ∘ System.FilePath.mk)
+  let .ok registry := LinkedArtifact.loadRegistry bytes fixtureProtocol
+    | throw (IO.userError "could not load the pinned release registry")
+  replayQuery registry nativeInitial 0
+  replayQuery registry nativePopulated 2
+  IO.println "Lean total_supply replay matches both metered native success cases."
+  return 0
