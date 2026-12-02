@@ -331,7 +331,7 @@ flow_production_operator
                 self.assertEqual(market, by_name[market['name']])
             self.assertEqual(b['references'], a['references'])
             full_spokes, spokes = load(full_dir, 'spokes.json'), load(filtered_dir, 'spokes.json')
-            self.assertEqual(list(spokes), ['1', '5', '8', '9'])
+            self.assertEqual(list(spokes), ['1', '5', '6', '8', '9'])
             for config_id, spoke in spokes.items():
                 self.assertEqual({k: v for k, v in spoke.items() if k != 'assets'},
                                  {k: v for k, v in full_spokes[config_id].items() if k != 'assets'})

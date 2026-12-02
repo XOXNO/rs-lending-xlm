@@ -1,0 +1,16 @@
+{
+  "kind": "controller",
+  "op_id": "570eb1bdf113252b5b6928d6a1dfcfe423f2d0fbb6b339178a3ca2591c367660",
+  "network": "mainnet",
+  "target": "CAUCMIN5KSXEVZ7NMXR3LZATGD5EFIEUI5XWTFLYRO2R5OTXI22WE5JX",
+  "function": "upgrade_position_nft",
+  "args": [
+    {
+      "bytes": "74ff76ca61f8e62de42fc3fdf5fd68fe969b6974fa362081ae1f4ffef5e2cffb"
+    }
+  ],
+  "predecessor": "0000000000000000000000000000000000000000000000000000000000000000",
+  "salt": "733e381e97b417e25c2671a87abeb9e3667a44373330b93d5485e8f7ec2da2f5",
+  "cli_executable": true,
+  "executed": true
+}

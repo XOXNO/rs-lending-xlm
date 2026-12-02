@@ -763,6 +763,7 @@
       },
       "XAUMUSDC_LP": {
         "hub_id": 3,
+        "enabled": false,
         "can_be_collateral": true,
         "can_be_borrowed": false,
         "ltv": 5000,

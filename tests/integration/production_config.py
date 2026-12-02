@@ -221,7 +221,7 @@ def fixture_price(root, key):
     return resolve(key)
 
 
-CALLER_MARKETS = ('XLM', 'USDC', 'USDT0', 'SolvBTC', 'XAUM', 'USST', 'AQUA', 'XAUMUSDC_LP')
+CALLER_MARKETS = ('XLM', 'USDC', 'USDT0', 'SolvBTC', 'XAUM', 'USST', 'AQUA', 'XLMUSDC_LP')
 
 
 def restrict_markets(markets, only):

@@ -1,0 +1,12 @@
+{
+  "kind": "controller",
+  "op_id": "ce17c82fe287e3e53416ac1b84a1365b63aac5c678f15311c0237e12c626f640",
+  "network": "mainnet",
+  "target": "CAUCMIN5KSXEVZ7NMXR3LZATGD5EFIEUI5XWTFLYRO2R5OTXI22WE5JX",
+  "function": "unpause",
+  "args": [],
+  "predecessor": "0000000000000000000000000000000000000000000000000000000000000000",
+  "salt": "5c233f557f6f0a9b0c9905edd2c7c9b88e931cfd67509d4b2d15914913578a40",
+  "cli_executable": true,
+  "executed": true
+}
