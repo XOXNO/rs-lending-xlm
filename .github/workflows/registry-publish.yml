@@ -54,7 +54,7 @@ jobs:
     permissions:
       contents: write
       attestations: read
-    uses: stellar-registry/actions/.github/workflows/registry-publish-assets.yml@47720a92031afd0b30c1472af3626e2ec8a89855 # v2.1.1
+    uses: stellar-registry/actions/.github/workflows/registry-publish-assets.yml@a0b3c3481bccd7121be45eaef6d9a52ecc3e5fb5 # v2.1.2
     with:
       release_tag: ${{ needs.resolve.outputs.tag }}
       version: ${{ needs.resolve.outputs.tag }}
@@ -76,7 +76,7 @@ jobs:
     permissions:
       contents: write
       attestations: read
-    uses: stellar-registry/actions/.github/workflows/registry-publish-assets.yml@47720a92031afd0b30c1472af3626e2ec8a89855 # v2.1.1
+    uses: stellar-registry/actions/.github/workflows/registry-publish-assets.yml@a0b3c3481bccd7121be45eaef6d9a52ecc3e5fb5 # v2.1.2
     with:
       release_tag: ${{ needs.resolve.outputs.tag }}
       version: ${{ needs.resolve.outputs.tag }}
