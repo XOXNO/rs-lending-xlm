@@ -98,7 +98,7 @@ fn compute_fee(env: &Env, cache: &Cache, amount: i128, charge_fee: bool) -> i128
     if !charge_fee {
         return 0;
     }
-    let fee = Bps::from(i128::from(cache.params().flashloan_fee)).flash_loan_fee_on(env, amount);
+    let fee = Bps::from(cache.params().flashloan_fee).flash_loan_fee_on(env, amount);
     assert_with_error!(env, fee <= amount, FlashLoanError::StrategyFeeExceeds);
     fee
 }

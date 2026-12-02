@@ -20,10 +20,16 @@ These rules do not prove that part.
 | `core_sanity_rules.rs` | `pool-core-sanity` | Reachability witnesses for each family and the supply-index floor |
 
 Rules for the rate curve, compounding, index caps, and interest split are in
-`certora/common/spec/rate_index_accounting_rules.rs`.
+`certora/common/spec/rate_index_accounting_rules.rs`. Because `pool` Certora
+builds enable `common/certora`, `simulate_update_indexes_summary`
+(`certora/common/spec/summaries.rs`) stands in for `simulate_update_indexes`, so
+`isomorphism_rules.rs` excludes `get_bulk_indexes`.
 
-The first six confs keep `multi_assert_check: true`. Their rules carry many
-asserts, and a split per assert shows which one fails.
+The six multi-assert confs (`pool-state-invariant`, `position-accounting`,
+`seize-settle-accounting`, `fee-strategy-accounting`, `flash-loan-accounting`,
+and `pool-guards`) keep `multi_assert_check: true`; `pool-isomorphism` sets it
+to `false`. Their rules carry many asserts, and a split per assert shows which
+one fails.
 
 ## Properties
 
@@ -56,23 +62,25 @@ consistent.
 ## Fixture domain
 
 `fixture.rs` seeds one market per rule. `seed` writes both per-market keys,
-`PoolKey::Params` and `PoolKey::State` (`contracts/pool/src/storage.rs`), plus
+`PoolKey::Params` and `PoolKey::State` (defined in `common/src/types/pool.rs`
+and accessed through `contracts/pool/src/storage.rs`), plus
 the owner through the constructor. Unlike the controller, a seeded pool rule
 has no havoced storage left.
 
 | Field | Fixture | Production range | Symbolic in |
 |---|---|---|---|
-| `asset_decimals` | 7 | `MIN_ASSET_DECIMALS..=MAX_ASSET_DECIMALS` (3..=18) | state-invariant, seize/settle, position-accounting, lifecycle |
+| `asset_decimals` | 7 | `MIN_ASSET_DECIMALS..=MAX_ASSET_DECIMALS` (0..=18) | state-invariant, seize/settle, position-accounting, and `market_create_writes_zeroed_state` in `lifecycle` (the other three lifecycle rules pin 7) |
 | `reserve_factor` | 1_000 | `< BPS` | state-invariant, seize/settle |
 | rate curve | one mainnet-shaped curve | any curve `InterestRateModel::verify` accepts | fixed here; symbolic in the common rate rules |
 | `max_utilization` | `RAY` | `optimal_utilization..=RAY` | `params_with_max_util` sets `0.9 RAY` in the two utilization-cap rules |
-| `flashloan_fee`, `is_flashloanable` | per rule | `<= MAX_FLASHLOAN_FEE_BPS` | flash and strategy rules |
+| `flashloan_fee` | per rule | `<= MAX_FLASHLOAN_FEE_BPS` | flash and strategy rules (`is_flashloanable` is hardcoded `true` or `false` per rule) |
 
 The curve is fixed on purpose. A symbolic curve adds nonlinear terms to every
 accruing rule without changing the accounting claim.
 
-`fixture::state` sets `last_timestamp = e.ledger().timestamp() * 1_000`, the
-same checked product `time::now_ms` computes, so every seeded rule assumes
+`fixture::state` takes `timestamp_seconds: u64` (callers pass
+`e.ledger().timestamp()`) and computes unchecked `timestamp_seconds * 1_000`,
+matching the ledger time unit `time::now_ms` uses, so every seeded rule assumes
 `e.ledger().timestamp() <= u64::MAX / 1_000`. Without that assumption, Sunbeam silently
 drops the overflow panic path.
 

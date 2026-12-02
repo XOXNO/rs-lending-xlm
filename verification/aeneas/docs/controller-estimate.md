@@ -177,13 +177,16 @@ contract. Observations:
 
 ## Not covered
 
-* **The executed plan's real post-liquidation HF.** `HitsTarget` uses the
-  estimate's rate `δ`. The executed seizure goes through
+* **The executed plan's real post-liquidation HF (plan-level target gap).**
+  `HitsTarget` uses the estimate's rate `δ`. The executed seizure goes through
   `calculate_seized_collateral` (per-asset, `Context` prices) and
-  `whole_unit_repayment`. Separate theorems cover those two functions
-  ([controller-seizure.md](controller-seizure.md),
-  [controller-repayment.md](controller-repayment.md)), but no theorem chains
-  the estimate to them. The `#[cfg(test)]` mirror
+  `whole_unit_repayment`. In [controller-seizure.md](controller-seizure.md#post-liquidation-health-factor),
+  `HealthAfter.lean` (`health_after_target`) chains `HitsTarget` with per-leg
+  seizure and risk totals, and `HealthAfterPlan.lean` (`health_after_executed_plan`)
+  chains `normalize_repayment_plan`, `planLeg`, and `calculate_account_risk_totals`
+  for the HF-preserving cap; `hcap` is not yet discharged from
+  `estimate_liquidation_amount_contract`, and `health_after_target` is not yet
+  lifted to `normalize_repayment_plan`. The `#[cfg(test)]` mirror
   `calculate_post_liquidation_hf` is not extracted.
 * **Exact abort set of `estimate_liquidation_amount` outside `EstDomain`.**
   Only non-abort on `EstDomain` and the necessity counterexample are proved

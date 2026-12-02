@@ -41,19 +41,26 @@ consists of the generated code, the meanings in `FunsExternal.lean` and
 The files are under `lean/RatesAeneas/Proofs/`. "Fits" means that the value
 fits `i128`.
 
-### Specification lemmas (`FloorCeilSpec.lean`)
+### Specification lemmas (`FixedPoint/Spec.lean`, `FloorCeilSpec.lean`)
 
-| Lean name | Claim |
-|---|---|
-| `IsCeil` | Definition of `q = ⌈n/d⌉` |
-| `IsCeil.unique` | The ceiling is unique |
-| `IsFloor.le_IsCeil` | Floor ≤ ceiling for `d > 0` |
-| `truncCeil_isCeil` | Truncating division, plus one if inexact with agreeing signs, is `⌈n/d⌉` (`d ≠ 0`) |
+| Lean name | File | Claim |
+|---|---|---|
+| `IsFloor` | `FixedPoint/Spec.lean` | Definition of `q = ⌊n/d⌋` (`q*d ≤ n < q*d + d` for `d > 0`, mirrored for `d < 0`) |
+| `IsFloor.unique` | `FixedPoint/Spec.lean` | The floor is unique (`d ≠ 0`) |
+| `truncFloor_isFloor` | `FixedPoint/Spec.lean` | Truncating division, minus one when inexact with disagreeing signs, is `⌊n/d⌋` (`d ≠ 0`) |
+| `IsCeil` | `FloorCeilSpec.lean` | Definition of `q = ⌈n/d⌉` |
+| `IsCeil.unique` | `FloorCeilSpec.lean` | The ceiling is unique |
+| `IsFloor.le_IsCeil` | `FloorCeilSpec.lean` | Floor ≤ ceiling for `d > 0` |
+| `truncCeil_isCeil` | `FloorCeilSpec.lean` | Truncating division, plus one if inexact with agreeing signs, is `⌈n/d⌉` (`d ≠ 0`) |
 
 ### Arithmetic core
 
 | Lean name | File | Rust function | Claim | Hypotheses | Invariants |
 |---|---|---|---|---|---|
+| `div_floor_i256_spec` | `MulDiv.lean` | `math::fp_core::div_floor_i256` | `⌊n/d⌋` | `d ≠ 0`, `-2^255 < n ≤ 2^255 - 1`, correct `nonneg` hint | ADR-0003 |
+| `div_floor_i128_spec` | `MulDiv.lean` | `math::fp_core::div_floor_i128` | Never aborts. `Some q` is `⌊p/d⌋` | `d ≠ 0` | ADR-0003 |
+| `quotient_is_nonnegative_spec` | `MulDiv.lean` | `math::fp_core::quotient_is_nonnegative` | True implies `x*y/d ≥ 0` | `d ≠ 0` | — |
+| **`mul_div_floor_spec`** | `MulDiv.lean` | `math::fp_core::mul_div_floor` | `⌊x*y/d⌋`, both paths | `d ≠ 0`, result fits | ADR-0003, INV-RISK-02 |
 | `div_ceil_i256_spec` | `FloorCeilCore.lean` | `math::fp_core::div_ceil_i256` | `⌈n/d⌉` | `d ≠ 0`, `\|n\| ≤ 2^254` (any `i128` product), correct `nonneg` hint | ADR-0003 |
 | `div_ceil_i128_spec` | `FloorCeilCore.lean` | `math::fp_core::div_ceil_i128` | Never aborts. `Some q` is `⌈p/d⌉` | `d ≠ 0` | ADR-0003 |
 | **`mul_div_ceil_spec`** | `FloorCeilCore.lean` | `math::fp_core::mul_div_ceil` | `⌈x*y/d⌉`, both paths | `d ≠ 0`, result fits | ADR-0003, INV-RISK-02 |
@@ -67,10 +74,13 @@ fits `i128`.
 | **`rescale_ceil_down_spec`** | `FloorCeilRescale.lean` | `math::fp_core::rescale_ceil` | Downscale never aborts. `⌈a/10^(from-to)⌉` for every `a`. Overflowing factor returns `a > 0 ? 1 : 0` | `to < from` | INV-RISK-02 |
 | `rescale_ceil_eq`, `rescale_ceil_up_spec` | `FloorCeilRescale.lean` | `math::fp_core::rescale_ceil` | Identity / exact upscale | as `rescale_*` | — |
 
-### `Ray` wrappers and scaling (`FloorCeilScaling.lean`)
+### `Ray` wrappers and scaling (`FloorCeilScaling.lean`, `Scaling.lean`)
 
 | Lean name | Rust function | Claim | Hypotheses | Invariants |
 |---|---|---|---|---|
+| `from_asset_spec` (`Scaling.lean`) | `math::fp::Ray::from_asset` | Exact `amount*10^k` | `decimals < 27`, `A` fits | — |
+| **`calculate_scaled_supply_spec`** (`Scaling.lean`) | `rates::scaling::calculate_scaled_supply` | `⌊A*RAY/index⌋` | `decimals < 27`, `0 < index`, `A` and result fit | ADR-0003 |
+| **`calculate_scaled_supply_favours_protocol`** (`Scaling.lean`) | `rates::scaling::calculate_scaled_supply` | Minted shares valued at `index` never exceed deposit (`shares*index ≤ A*RAY`) | same | ADR-0003 |
 | `ray_mul_floor_spec` | `math::fp::Ray::mul_floor` | `⌊a*b/RAY⌋` | result fits | ADR-0003 |
 | `ray_mul_ceil_spec` | `math::fp::Ray::mul_ceil` | `⌈a*b/RAY⌉` | result fits | ADR-0003 |
 | `ray_div_floor_spec` | `math::fp::Ray::div_floor` | `⌊a*RAY/b⌋` | `b ≠ 0`, result fits | ADR-0003 |
@@ -132,8 +142,6 @@ The half-up typed wrappers (`Ray::try_div`, `Bps::div`,
 
 ### Withdrawal resolver (`Withdrawal.lean`)
 
-This file is the unbounded counterpart of the Kani harness
-`withdrawal_never_overpays`.
 Notation: `N = pos*index`, `r = hu(N, RAY)` (`Ray::mul`), `H = hu(r, 10^k)`
 (`Ray::to_asset`, together the half-up `unscale_supply` value the branch
 compares against), `F = ⌊N/P⌋` (`unscale_supply_floor`), `hu` as in the

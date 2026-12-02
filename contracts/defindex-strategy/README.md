@@ -27,7 +27,9 @@ The [endpoint reference](../../docs/reference/endpoints.md#defindex-strategy)
 lists signatures and returns. The constructor checks the spoke and its listing
 of the asset. `deposit` pulls tokens and calls controller `supply`. `withdraw`
 calls controller `withdraw` and pays `to`. `harvest` emits price per share (12 decimals, rounded
-down) with amount 0.
+down) with amount 0. `balance` also renews the instance TTL and the caller's
+existing `VaultAccount` TTL, so views are not strictly read-only. The adapter has
+no upgrade or rescue entrypoint.
 
 ## Storage and TTL
 

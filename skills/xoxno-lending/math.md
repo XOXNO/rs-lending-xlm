@@ -75,7 +75,7 @@ tokens half-up = 10_314_285_714   // what get_collateral_amount displays
 tokens ceil    = 10_314_285_715
 ```
 
-Withdrawing 500 USDC burns `ceil(5e9 × 10^20 × RAY / 1.083e27) = 461_680_517_082_179_132_040_627_885_504` shares (floor: `…503`). To close, request `≥ 10_314_285_714` (half-up) or `0`. The payout is `10_314_285_714`.
+Withdrawing 500 USDC burns `ceil(5e9 × 10^20 × RAY / 1.083e27) = 461_680_517_082_179_132_040_627_885_504` shares (floor: `…503`). To close, request `≥ 10_314_285_714` (half-up) or `i128::MAX`. The payout is `10_314_285_714`.
 
 ### Worked example: USST (18 decimals) debt
 
@@ -317,7 +317,7 @@ health_factor_wad = total_debt == 0 ? i128::MAX : floor(weighted_collateral × W
 | Convention | Formula | Liquidation boundary |
 |---|---|---|
 | Contract health factor | `weighted_collateral / total_debt` (WAD) | `< 1e18` |
-| UI health percentage (`xoxno-ui/src/modules/lending/utils.ts::getHealthPercentage`) | `total_debt / weighted_collateral × 100` | `> 100` |
+| Client health percentage (inverse ratio) | `total_debt / weighted_collateral × 100` | `> 100` |
 
 Borrow capacity (USD WAD) is `max(ltv_collateral − total_debt, 0)` after the
 LTV refresh.
@@ -429,9 +429,10 @@ ideal = (880 − 780) / (1.1 − 0.9126) = 533.617929562433297759 WAD;  remainin
 total_seizure_usd = half_up(repay_usd × one_plus_b / WAD)
 share_i           = half_up(value_i × WAD / C)
 seizure_usd_i     = half_up(total_seizure_usd × share_i / WAD)
-seizure_ray_i     = half_up(seizure_usd_i × WAD / price_i) × 10^9
+seizure_wad_i     = half_up(seizure_usd_i × WAD / price_i)
+seizure_ray_i     = seizure_wad_i × 10^9
 capped_ray        = min(seizure_ray_i, half_up(shares × supply_index / RAY));  full = capped_ray == held value
-base_ray          = floor(seizure_ray_i × RAY / (one_plus_b × 10^9))    // principal from the UNCAPPED seizure; ×10^9 is the exact WAD→RAY upscale
+base_ray          = floor(seizure_wad_i × WAD / one_plus_b) × 10^9     // floor at WAD first, then ×10^9 upscale, from the UNCAPPED seizure
 bonus_ray         = max(0, capped_ray − base_ray)
 fee_ray           = half_up(bonus_ray × liquidation_fees_bps / BPS)
 ```
@@ -461,7 +462,10 @@ below 3 decimals, the call reverts with `InvalidPayments`.
 
 Planning drops legs that round to zero tokens or shares. Collateral below 3
 decimals is the account's only supplied market. Full-debt repayment rounds
-seizure up to base units. Partial repayment rounds down and trims to backed value. A
+seizure up to base units. Partial repayment rounds down and trims to backed value. On
+an insolvent account (`C < D`) whose repayment reaches the collateral-backed quote
+(or falls short by at most one base unit per repaid debt leg), the round-up and
+round-down rules do not apply and the controller seizes the whole leg. A
 low-decimal plan with no seizure fails `InvalidPayments`. The 2-base-unit
 [post-action minimum](#post-action-risk-gate) does not apply to repayment or
 liquidation.
@@ -470,10 +474,10 @@ Example continued (repay 533.6179 USD, XLM at $0.25, supply index 1 RAY, fees 12
 
 ```text
 total_seizure_usd = 624_332_977_588_046_958_378 WAD ($624.33) → 2_497.331910352187833512 XLM (RAY 2_497_331_910_352_187_833_512_000_000_000)
-base_ray  = 2_134_471_718_249_733_191_035_897_435_897;  bonus_ray = 362_860_192_102_454_642_476_102_564_103
-fee_ray   = 43_543_223_052_294_557_097_132_307_692
+base_ray  = 2_134_471_718_249_733_191_035_000_000_000;  bonus_ray = 362_860_192_102_454_642_477_000_000_000
+fee_ray   = 43_543_223_052_294_557_097_240_000_000
 Transfer: seized 24_973_319_103 stroops (2,497.3319103 XLM), fee 435_432_230 stroops (43.543223 XLM), liquidator receives the difference
-Credit:   seized shares 2_497_331_910_352_187_833_512_000_000_000, fee shares 43_543_223_052_294_557_097_132_307_693, liquidator shares 2_453_788_687_299_893_276_414_867_692_307
+Credit:   seized shares 2_497_331_910_352_187_833_512_000_000_000, fee shares 43_543_223_052_294_557_097_240_000_000, liquidator shares 2_453_788_687_299_893_276_414_760_000_000
 ```
 
 ### Low-decimal collateral quotes

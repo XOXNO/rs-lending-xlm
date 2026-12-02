@@ -531,8 +531,10 @@ written by `../sync_copies.py`. `run.sh` fails if one is stale.
   opens `PoolAeneas.RatesProofs` for `ray_mul_spec` and `ray_to_asset_spec`.
 
 **Accrual copies.** `RatesHalfUpWrappers`, `RatesCurveBase`, `RatesCurve`,
-`RatesCurveRates`, `RatesIndex` copy `HalfUpWrappers`, `CurveBase`, `Curve`,
-`CurveRates`, `Index`, with the same renaming plus
+`RatesCurveRates`, `RatesIndex`, `RatesTypedWrappers` copy `HalfUpWrappers`,
+`CurveBase`, `Curve`, `CurveRates`, `Index`, `TypedWrappers` (where
+`RatesTypedWrappers` carries the specs `RatesCurve` needs for
+`Ray::mul_ray_ratio`), with the same renaming plus
 `types.MarketParams` to `types.pool.MarketParams`, in namespace
 `PoolAeneas.RatesProofs` because names clash with pool lemmas (for example
 `ray_checked_add_spec`, `ray_eq_eq`, `bps_val`). They supply

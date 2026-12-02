@@ -10,8 +10,10 @@ pricing.
 Each theorem is about that translation, Lean checks it, and it holds for every
 input that the hypotheses in its statement allow.
 
-* **Size:** There are five Lean libraries. To count the theorems, run this
-  command from this directory:
+* **Size:** There are five proof libraries (plus `Audit` for axiom checks).
+  To count theorems from this directory (note this also counts `private`
+  helpers and ~190+ copied `RatesAeneas` proofs across `PoolAeneas` and
+  `ControllerAeneas`), run:
 
   ```sh
   grep -rhE '^\s*(@\[[^]]*\]\s*)?(private |protected )?theorem ' --include='*.lean' \
@@ -21,12 +23,13 @@ input that the hypotheses in its statement allow.
 * **Hidden assumptions:** none. The proofs contain no `sorry`, `admit` or
   added axiom. The build fails if one appears.
 * **Run it:** Use `./run.sh`, described in [Running](#running). The
-  `Aeneas Proofs` CI workflow (`.github/workflows/aeneas.yml`) runs the script
-  on every pull request and every push to `main` that touches the covered
-  code.
+  `Aeneas Proofs` CI workflow (`.github/workflows/aeneas.yml`) runs on pushes
+  to `main` and same-repo pull requests targeting `master`, `main`, `feat/*`,
+  or `rc/*` that touch the covered code (fork PRs are skipped).
 
-The area documents below list every theorem with its Rust function,
-hypotheses and invariant IDs. To add or repair a proof, read
+The area documents below list the main theorems with their Rust function,
+hypotheses and invariant IDs (internal helper lemmas remain in the Lean files).
+To add or repair a proof, read
 [WRITING-PROOFS.md](WRITING-PROOFS.md). The controller and pool extraction
 crates, models and Aeneas workarounds are in
 [docs/extraction.md](docs/extraction.md).
@@ -74,10 +77,12 @@ returns (does not panic) and its result satisfies `P`. "Never aborts" means
   stops at the value ceiling instead of overflowing (INV-IDX-06).
 * Each guard passes exactly when its documented condition holds, and each
   operation books exactly the documented amounts.
-* The Certora pool summaries are checked against the code. The seven with
-  non-trivial postconditions are discharged. `withdraw` and `get_sync_data`
-  are discharged only partly, and `flash_loan` only for its fee arithmetic.
-  Two summaries are empty ([pool accounting](docs/pool.md)).
+* The Certora pool summaries are checked against the code. Seven of the ten
+  summaries with non-trivial postconditions are fully discharged.
+  `withdraw` (fixed in `certora/shared/summaries/pool.rs`, while `Summaries.lean`
+  still proves the pre-fix partial theorem) and `get_sync_data` are discharged
+  only partly, and `flash_loan` only for its fee arithmetic. Two summaries are
+  empty ([pool accounting](docs/pool.md)).
 * The withdraw and repay theorems hold without the fit hypotheses that
   substituted for INV-ACCT-10 (`NoFit.lean`).
 
@@ -114,7 +119,9 @@ returns (does not panic) and its result satisfies `P`. "Never aborts" means
   `D*−1 < D ≤ D*+5`, where `D*` is the exact root (`stableG_strict`,
   `post_brackets`).
 
-The fifth library, `FixedPoint`, defines the shared rounding specifications.
+The fifth library, `FixedPoint`, defines the shared rounding specifications
+for `RatesAeneas`, `PoolAeneas`, and `ControllerAeneas` (`OracleAeneas` defines
+its own in `OracleAeneas/Proofs/Spec.lean`).
 Each library has its own translation of `common`, so some math proofs exist
 once per library. `sync_copies.py` generates those copies.
 
@@ -179,7 +186,7 @@ None is exploitable. The area documents have the details and the examples.
 |---|---|
 | The borrow rate could fall across a breakpoint of the curve | Fixed. Monotonicity is proved (`calculate_annual_borrow_rate_monotone`) |
 | The deposit rate could exceed the borrow rate after bad debt | Fixed with audit finding S-03. Utilization is proved to stay in `[0, RAY]` (`utilization_spec`) |
-| The Certora `withdraw_summary` is false for a zero-amount withdrawal of dust | Open, in the spec (`withdraw_zero_amount_closes_dust`) |
+| The Certora `withdraw_summary` was false for a zero-amount withdrawal of dust | Fixed in `certora/shared/summaries/pool.rs` (`closes_dust` branch); `Summaries.lean` still proves the pre-fix partial theorem (`withdraw_zero_amount_closes_dust`) |
 | Two Certora estimate rules never reach the liquidation curve | Open, in the spec (`certora_estimate_rules`) |
 | The seizure budget rounds half up, not in the protocol's favour | Known. A liquidation has `1 + 3n` half-up steps for `n` collateral legs. The share and price steps scale with the budget and the price. The total is about 5·10⁻¹³ USD for a $1M liquidation against BTC |
 | At the exact bonus cap, the health factor can drop by 10⁻¹⁸ after a liquidation | Known (`ha_counterexample`) |

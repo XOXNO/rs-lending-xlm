@@ -101,7 +101,7 @@ cargo test -p test-harness --test smoke_test     # fast gate
 cargo test -p test-harness smoke
 cargo test -p test-harness --test controller test_supply_rejects_zero
 
-# Serialise while bisecting a suspected cross-test interaction, or for readable --nocapture output
+# Serialize while bisecting a suspected cross-test interaction, or for readable --nocapture output
 cargo test -p test-harness -- --test-threads=1   # or: make test TEST_THREADS=1
 
 make test-harness                                # this crate only
@@ -136,7 +136,6 @@ The builder knobs are `with_min_borrow_collateral_disabled()` (LTV-weighted borr
 
 ```rust
 let mut t = LendingTest::new().dual_source_two_asset(); // already built
-t.supply(ALICE, "USDC", 10_000.0);
 seed_liquidatable_usdc_eth(&mut t);
 ```
 

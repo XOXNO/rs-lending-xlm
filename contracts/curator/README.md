@@ -32,9 +32,10 @@ owner. This contract holds the governance `CURATOR` role. It also holds
 The endpoint reference lists the authority, the
 [flag rules](../../docs/reference/endpoints.md#curator-flag-rules), and the
 [proposal rules](../../docs/reference/endpoints.md#curator-proposal-rules).
-These actions are immediate: hub, spoke, and market creation, `tighten_flags`,
-`revoke_cap_grant`, and `cancel_proposal`. Listings, edits, rate changes, and
-flag relaxation go through `propose` and the timelock. No immediate editor
+These actions are immediate: hub, spoke, and market creation, `set_admin`,
+`set_roles`, `set_cap_grant`, `tighten_flags`, `revoke_cap_grant`, and
+`cancel_proposal`. Listings, edits, rate changes, and flag relaxation go through
+`propose` and the timelock. No immediate editor
 exists for listing fields. `create_market` needs a configured token oracle.
 Governance validates the parameters. To close a listing, freeze it with
 `tighten_flags`, then queue a cap-lowering edit.
@@ -121,8 +122,9 @@ and writes extend with `TTL_THRESHOLD_SHARED` / `TTL_BUMP_SHARED`.
 
 ## Events
 
-Every registry write publishes one `["curator", ...]` event from its storage
-setter. See [curator events](../../docs/reference/events.md#curator-events).
+Registry setters publish `["curator", ...]` events; `ProposedEvent` and
+`CancelledEvent` are published in `ops.rs`. See
+[curator events](../../docs/reference/events.md#curator-events).
 
 ## Operations
 
@@ -141,8 +143,8 @@ grants. Then open the first registrar:
 make testnet registerCuratorRegistrar <admin_address>
 ```
 
-`make help-deploy` lists the curator verbs. `curator.wasm` is not in the
-release set. Deploy and upgrade it from a local build, without `RELEASE_TAG`.
+`make help-deploy` lists the curator verbs. `curator.wasm` is part of
+`RELEASE_CONTRACTS` and supports `RELEASE_TAG` on deploy and upgrade.
 
 ## Layout
 

@@ -1,17 +1,19 @@
 # Formal verification
 
 This directory holds Certora Sunbeam rules for the arithmetic, accounting,
-solvency, liquidation, oracle, and strategy properties of the protocol.
+solvency, liquidation, oracle, and strategy properties of the protocol. Unbounded
+Lean 4 proofs over extracted `common`, `pool`, `controller`, and LP oracle Rust
+code live in [`verification/aeneas/README.md`](../verification/aeneas/README.md).
 
 A verdict holds only for the WASM it ran on. A compile, a submission, or an
 older report proves nothing about current code.
 
 | Directory | Proves |
 |---|---|
-| `common/` | Fixed-point math, rate curve, indexes, LP pricing. See [common/spec/README.md](common/spec/README.md) |
+| `common/` | Fixed-point math, rate curve, indexes, LP pricing, and `simulate_update_indexes_summary`. See [common/spec/README.md](common/spec/README.md) |
 | `pool/` | Shares, indexes, cash, revenue, bad debt, fees, flash loans. See [pool/spec/README.md](pool/spec/README.md) |
 | `controller/` | Entrypoint gates, authorization, solvency, liquidation, strategies. See [controller/spec/README.md](controller/spec/README.md) |
-| `price-aggregator/` | Source admission, freshness, tolerance, fail-closed pricing |
+| `price-aggregator/` | Source admission, freshness, tolerance, fail-closed pricing (`freshness_rules.rs`, `oracle_rules.rs`, `scaled_math_rules.rs`, `tolerance_math_rules.rs`, `summaries.rs`) |
 | `shared/summaries/` | Cross-contract summaries the controller rules assume |
 
 Each directory has confs in `confs/` and rules in `spec/`. To find the conf
@@ -66,10 +68,10 @@ stale artifact. To override these settings, use `CERTORA_JAVA_HEAP`,
 
 ## CI
 
-**`certora-local.yml`** runs on pull requests that touch `certora/**`,
-`common/src/**`, `contracts/**/src/**`, `Cargo.toml`, or `Cargo.lock`. It proves
-six default common and price-aggregator confs on the self-hosted runner, 900 s
-per rule. Controller and pool rules run hosted.
+**`certora-local.yml`** runs on same-repo pull requests (fork PRs are skipped)
+that touch `certora/**`, `common/src/**`, `contracts/**/src/**`, `Cargo.toml`, or
+`Cargo.lock`. It proves six default common and price-aggregator confs on the
+self-hosted runner, 900 s per rule. Controller and pool rules run hosted.
 
 - Fails on: violation, loop-unwind failure, `SANITY_FAILED`, missing or empty
   rule log, log without verdict, missing conf, or a dispatch rule the conf
@@ -84,8 +86,9 @@ per rule. Controller and pool rules run hosted.
 **`certora-fastRules.yml`** and **`certora-verification.yml`** submit hosted
 jobs on manual dispatch only.
 
-- `certora-fastRules.yml` proves a profile's confs in sequence and stops at
-  the first failure. `job_timeout_minutes` caps the run (default 720).
+- `certora-fastRules.yml` proves a profile's confs (`fast`, `core`, `heavy`,
+  `sanity`, or `all`; `flash-position` and `manual` are omitted) in sequence and
+  stops at the first failure. `job_timeout_minutes` caps the run (default 720).
 - With an empty `profile`, `certora-verification.yml` runs `sanity` with one
   job per conf. With a profile, it runs one job per (conf, rule) and writes one
   summary row per rule. The workflow refuses `all`, because a GitHub matrix
@@ -148,12 +151,14 @@ assumes, so a low bound cuts the search with no warning.
 
 | Class | `smt_timeout` | `prover_args` | `loop_iter` |
 |---|---|---|---|
-| Pure arithmetic | 600 | `-depth 5 -mediumTimeout 20` | the exact loop count: 1, or 8 where `compound_interest` is reached, or 6 where `isqrt_of_product` or another fixed loop is |
+| Pure arithmetic | 600 | `-depth 5 -mediumTimeout 20` (plus `-splitParallel true` in most confs) | the exact loop count: 1, or 8 where `compound_interest` is reached, or 6 for fixed-loop rules; `lp-math-stable` uses `loop_iter: 8` with `optimistic_loop: true` to bound its 255-iteration Newton loop |
 | Host state (pool, controller, aggregator) | 900 | `-depth 10 -splitParallel true -mediumTimeout 20` | measured, at least 28 |
-| `math-hard`, `rate-accounting-hard`, `fp-identities-bv`, `strategy-repay-collateral`, `bulk-borrow-duplicate-leg` | 1800 | as their class | as their class |
+| `math-hard`, `rate-accounting-hard`, `fp-identities-bv`, `strategy-repay-collateral` | 1800 | as their class | as their class |
 
-`pool-lifecycle` confs are host state at 300 s. Every conf sets its own
-`-maxBlockCount` and `-maxCommandCount`.
+`bulk-borrow-duplicate-leg` is a `core` `satisfy` conf (`smt_timeout: 1800`,
+`rule_sanity: none`, `loop_iter: 32`, `-dontStopAtFirstSplitTimeout true`,
+`-destructiveOptimizations twostage`). `pool-lifecycle` confs are host state at
+300 s. Every conf sets its own `-maxBlockCount` and `-maxCommandCount`.
 
 - A rule unsolved in 600 s will not solve in 2000 s. Change its shape, not
   the budget.
@@ -174,11 +179,17 @@ assumes, so a low bound cuts the search with no warning.
   `accrue_is_noop_when_no_time_elapsed` reports a rule-encoding error, and every
   `lp-math-stable` rule reports an internal error.
 - `isqrt_is_the_integer_floor_of_the_root` (`lp-math-isqrt.conf`) is
-  unprovable. The prover compares U256 values as "equal digests give 0, else
+  unprovable in Sunbeam. The prover compares U256 values as "equal digests give 0, else
   any of 1 or -1", so every comparison in `isqrt_of_product` is
   nondeterministic. Its counterexample (a = 0x55555555555556, b = 3) does not
   reproduce in Rust. The conf is in `heavy` only because every conf needs a
-  profile.
+  profile. (`isqrt_of_product` is proved exact for every `u128` pair in
+  [`verification/aeneas/docs/oracle.md`](../verification/aeneas/docs/oracle.md).)
+- `ideal_repayment_targets_curve_hf` and `estimate_leaves_no_sub_threshold_dust`
+  (`controller/spec/liquidation_rules.rs`) pin `total_collateral = total_debt`,
+  so both always take the full-close path and never exercise `liquidation_at_target`
+  or the dust check
+  ([Aeneas findings](../verification/aeneas/docs/controller-estimate.md#findings)).
 - The utilization bound is proved as two rules over
   `0 <= borrowed <= supplied <= 100 * RAY`, `supplied >= 1`, each on one
   arithmetic branch. `utilization_bounded_when_borrowed_lte_supplied_native`
@@ -202,7 +213,7 @@ not prove the arithmetic behind it.
 | Controller position books | Health, solvency, and some fixtures constrain stored positions. Frame rules may keep arbitrary state. Read the pre-state and well-formedness assumptions. |
 | Controller position limits | Fixture arrays derive from the limit. A compile-time assertion pins `POSITION_LIMIT_MAX == 5`. |
 | Pool summaries | Proof premises. Rate fields stay in the validated domain. Controller ghost caches reconcile index reads per market. |
-| Pool configuration | Decimals (3 to 18) and reserve factor are symbolic in some families. The rate curve is fixed. See the [pool fixture domain](pool/spec/README.md#fixture-domain). |
+| Pool configuration | Decimals (0 to 18) and reserve factor are symbolic in some families. The rate curve is fixed. See the [pool fixture domain](pool/spec/README.md#fixture-domain). |
 | Amount and price bounds | Bounds vary by family. A bound below the representable ceiling narrows the production domain. |
 
 The [controller fixtures](controller/spec/fixture.rs),
@@ -246,6 +257,14 @@ the pinned CLI accepts.
   verdict that reaches a summary is conditional on it. Token, swap aggregator,
   Blend, and flash-position receiver calls have no summary, so verdicts say
   nothing about them.
+- `common/spec/summaries.rs` (`simulate_update_indexes_summary`) replaces
+  `simulate_update_indexes` whenever `common/certora` is enabled (including `pool`
+  builds, so `pool/spec/isomorphism_rules.rs` excludes `get_bulk_indexes`),
+  returning nondeterministic monotone indexes up to the configured caps.
+- `price-aggregator/spec/summaries.rs` (`read_reflector_source_summary`,
+  `read_multi_feed_source_summary`, `read_chainlink_source_summary`) replaces
+  external provider reads with a nondeterministic positive
+  `Option<OracleObservation>` within future-skew bounds.
 - Controller valuation rules assume an accepted price unless the rule models a
   price failure.
 - Long batch loops and multi-year accrual, where no induction invariant
@@ -280,6 +299,7 @@ weakening the property.
 
 ## References
 
+- [Aeneas Lean proofs](../verification/aeneas/README.md)
 - [Protocol invariants](../docs/reference/invariants.md)
 - [Threat model](../docs/explanation/threat-model.md)
 - [Sunbeam documentation](https://docs.certora.com/en/latest/docs/sunbeam/index.html)

@@ -49,7 +49,9 @@ half-up and ceiling valuation chains of `position_value*`.
 One supply leg (`SzLeg`) has shares `s`, supply index `i`, price `p`, decimals
 `dec` and fee rate `f`, with `Dd = 10^(27−dec)`. A plan has total collateral
 `C`, budget `B`, `opb = W + bonus·10^14`, and flags `rad` (`repays_all_debt`)
-and `sa` (`seize_all`).
+and `sa` (`seize_all`). `Ed` and `ErrC` denote the debt and collateral rounding
+allowances defined in
+[The post-liquidation health factor, in plain words](#the-post-liquidation-health-factor-in-plain-words).
 
 | Closed form | Code |
 |---|---|

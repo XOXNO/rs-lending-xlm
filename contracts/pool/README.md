@@ -19,8 +19,8 @@ arrive as `ScaledPositionRaw` arguments and leave as `PoolPositionMutation` retu
 ## Authorization
 
 The controller deploys the pool with itself as constructor argument
-(`deploy_v2(wasm_hash, (env.current_contract_address(),))`). Migration uses
-`upgrade`. The pool does not re-check these upstream guarantees:
+(`deploy_contract(ContractExecutable::Wasm(wasm_hash), (env.current_contract_address(),))`).
+Migration uses `upgrade`. The pool does not re-check these upstream guarantees:
 
 | Guarantee | Enforced in |
 | --- | --- |
@@ -161,9 +161,9 @@ can round slightly high.
 | `require_reserves` | `borrow`, `create_strategy`, `withdraw`, `flash_loan`, `claim_revenue` | — | 112 |
 | `require_liquidation_buffer` | `borrow`, `create_strategy` | `withdraw`, `flash_loan` | 112 |
 | `require_utilization_below_max` | `borrow`, `create_strategy` | zero supply shares, zero debt value | 127 |
-| `require_exit_utilization_below_max` | non-liquidation `withdraw`, `claim_revenue` | a 100% ceiling, `net_settle`, `seize_positions`, liquidation | 127 |
+| `require_exit_utilization_below_max` | non-liquidation `withdraw`, `claim_revenue` | a 100% ceiling, `empty_close`, `net_settle`, `seize_positions`, liquidation | 127 |
 | `require_within_entry_ceiling` | `supply`, `borrow`, `create_strategy` (after the mint and again after the fee), `flash_loan` (after the fee) | every exit | 136 |
-| `require_supply_for_debt` | `withdraw`, `net_settle`, `claim_revenue` | — | 123 |
+| `require_supply_for_debt` | `borrow`, `create_strategy`, `withdraw`, `net_settle`, `claim_revenue` | — | 123 |
 
 The liquidation buffer (`LIQUIDATION_BUFFER_BPS`, [INV-ACCT-07](../../docs/reference/invariants.md#inv-acct-07))
 is flat, so a borrow can fail with 112 while cash exceeds the draw. [INV-ACCT-11](../../docs/reference/invariants.md#inv-acct-11) covers the entry

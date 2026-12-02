@@ -6,7 +6,7 @@ Every privileged change to them goes through this contract.
 | | |
 | --- | --- |
 | Owner | OZ `Ownable`, two-step |
-| Roles | `PROPOSER`, `CANCELLER`, `GUARDIAN`, `ORACLE`, and grantable `CURATOR_ROLE` |
+| Roles | `PROPOSER`, `CANCELLER`, `GUARDIAN`, `ORACLE`, and grantable `CURATOR` |
 | Client | [`interfaces/governance`](../../interfaces/governance). It drops `Env` |
 
 The [endpoint reference](../../docs/reference/endpoints.md#governance) lists
@@ -15,7 +15,13 @@ Recovery rules.
 
 ## Timelock model
 
-- Sensitive operations wait at least 120960 ledgers (about seven days). The
+- Compiled-in ledger constants (`contracts/governance/src/constants.rs`):
+  `TIMELOCK_MIN_DELAY_LEDGERS` = 34,560 (~2 days; floor for delay updates),
+  `TIMELOCK_MAX_DELAY_LEDGERS` = 241,920 (~14 days),
+  `TIMELOCK_SENSITIVE_MIN_DELAY_LEDGERS` = 120,960 (~7 days),
+  `TIMELOCK_OPERATION_GRACE_LEDGERS` = 120,960 (~7 days), and
+  `TIMELOCK_RECOVERY_MIN_DELAY_LEDGERS` = 518,400 (~30 days).
+- Sensitive operations wait at least 120,960 ledgers (about seven days). The
   floor is compiled in, and a longer configured minimum delay wins. The
   `short-timelock` feature lowers the floor to 12 ledgers for the end-to-end
   build only. No deploy or release artifact enables it. Its stamp makes the
@@ -39,7 +45,7 @@ Recovery rules.
 ## Entrypoint notes
 
 - `__constructor(admin, min_delay)` makes `admin` owner and access-control
-  admin with every default role. `CURATOR_ROLE` is not a default role.
+  admin with every default role. `CURATOR` is not a default role.
 - `deploy_price_aggregator` also registers the aggregator with an existing
   controller.
 - `accept_ownership` moves access-control admin and default roles to the new
@@ -59,7 +65,7 @@ Recovery rules.
 | Global controller pause | `pause` | `AdminOperation::Unpause` |
 | Listing flags `paused`, `frozen`, `no_seize` | `set_spoke_asset_flags`, tighten only | `AdminOperation::RelaxSpokeAssetFlags` at the listing's flags epoch |
 
-`set_spoke_asset_flags` also accepts `CURATOR_ROLE`. Clearing a flag through it
+`set_spoke_asset_flags` also accepts `CURATOR`. Clearing a flag through it
 or `EditAssetInSpoke` (which rewrites the whole listing) reverts
 `SpokeAssetFlagRelaxation`. Each flag change advances the epoch, so a
 relaxation proposed before a later guardian action reverts
@@ -76,15 +82,18 @@ relaxation proposed before a later guardian action reverts
 | `GovernanceKey::RecoveryOp(id)` | persistent | Marker for a pending canceller reset |
 | OpenZeppelin `stellar-access` keys | instance, persistent | Owner, pending owner, admin, role members |
 
-State-writing entrypoints renew the instance TTL (`renew_instance`,
-`TTL_THRESHOLD_INSTANCE`, `TTL_BUMP_INSTANCE`). Sidecars extend with
-`TTL_THRESHOLD_SHARED` / `TTL_BUMP_SHARED` when written. OpenZeppelin extends
-`OperationLedger` by 30 days on each read. `execute`, `execute_self`,
+State-writing entrypoints except `propose_canceller_reset` renew the instance
+TTL (`renew_instance`, `TTL_THRESHOLD_INSTANCE`, `TTL_BUMP_INSTANCE`). Sidecars
+extend with `TTL_THRESHOLD_SHARED` / `TTL_BUMP_SHARED` when written. OpenZeppelin
+extends `OperationLedger` by 30 days on each read. `execute`, `execute_self`,
 `execute_canceller_reset` and `cancel` remove the entry and its sidecars.
 
 ## Events
 
-Timelock, ownership, and role changes publish stock OpenZeppelin events
+Every `propose` and `propose_canceller_reset` publishes
+`OperationProposedEvent` (`["governance", "operation_proposed"]`), and
+deployments publish deploy events; timelock lifecycle, ownership, and role
+changes publish stock OpenZeppelin events
 ([governance events](../../docs/reference/events.md#governance-events)).
 
 ## Layout
@@ -98,7 +107,7 @@ contracts/governance/src/
   op.rs           # AdminOperation to target, function, args, delay tier
   constants.rs    # timelock delay floors and grace period
   storage.rs      # addresses and per-operation sidecars
-  events.rs       # deploy events
+  events.rs       # deploy events and OperationProposedEvent
   timelock/       # lifecycle, immediate, recovery; testing (feature-gated)
   validate/       # asset onboarding and oracle tolerance checks
 ```

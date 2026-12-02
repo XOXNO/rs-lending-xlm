@@ -50,7 +50,9 @@ and `upgrade`. The errors are the stock `NonFungibleTokenError` 200–214.
 
 `owner_of` and `get_approved` panic `NonExistentToken` for an id never minted
 or burned. To list a holder's positions, use `get_owner_token_id` and `balance`.
-To list all positions, use `get_token_id` and `total_supply`.
+To list all positions, use `get_token_id` and `total_supply`. For live tokens,
+`token_uri(token_id)` appends `?isStatic=true&chain=STELLAR` after `base_uri` and
+`token_id`.
 
 ## Storage and TTL
 

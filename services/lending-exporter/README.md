@@ -8,7 +8,10 @@ container, with one instance per network.
 
 ## Quick start
 
+Run from `services/lending-exporter`:
+
 ```bash
+cd services/lending-exporter
 cargo run -- --config config/testnet.yaml
 curl -s localhost:9110/metrics | grep lending_
 ```
@@ -50,8 +53,8 @@ All metric names start with the lending_ prefix. The exporter publishes no per-u
 
 ### Caps and closed markets
 
-A cap is always an enforced ceiling in asset units. No value means unlimited.
-A cap of `0` closes that side to new supply or borrows. Caps are independent of
+A cap is always an enforced ceiling in asset units. There is no sentinel value
+for unlimited. A cap of `0` closes that side to new supply or borrows. Caps are independent of
 the collateral and borrow flags. A `0` cap on a side still flagged enabled is a
 deliberate wind-down.
 
@@ -107,9 +110,12 @@ address.
 
 ## Deploy
 
-Config files carry their network's addresses, so you need no override.
+Config files carry their network's addresses, so you need no override. Run from
+`services/lending-exporter` (for storage/TTL maintenance, see
+[`services/keeper/README.md`](../keeper/README.md)):
 
 ```bash
+cd services/lending-exporter
 docker compose -f docker-compose.example.yaml up -d lending-exporter-testnet
 docker compose -f docker-compose.example.yaml --profile mainnet up -d lending-exporter-mainnet
 ```
@@ -129,7 +135,8 @@ Remove stored Chainlink config before you downgrade any of these to a release wi
 ### Dashboard
 
 Import `ops/grafana-dashboard.json`. The dashboard has these sections: Health
-status, Protocol, Markets, Oracles, Spokes, Exporter health, and Alerting.
+status, Protocol, Markets, Oracles, Spokes, Exporter health, and Alerting &
+alerted-but-unpanelled metrics.
 
 Public dashboards reject template variables and panels without a fixed
 datasource. So every query panel names one Prometheus datasource UID. Every
