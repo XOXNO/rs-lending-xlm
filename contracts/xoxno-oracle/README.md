@@ -54,20 +54,23 @@ time, in milliseconds (`lastprice` uses the package time in seconds).
 
 ## Storage and TTL
 
-All keys are variants of `DataKey` in [`src/storage/mod.rs`](src/storage/mod.rs).
+Contract-specific keys are variants of `DataKey` in
+[`src/storage/mod.rs`](src/storage/mod.rs).
 
 | Key | Tier | Holds |
 | --- | --- | --- |
 | `Signers`, `Threshold`, `MaxStaleSeconds`, `MaxSubmissionAgeSeconds`, `MaxRelativeSkewSeconds`, `MaxClusterSpreadBps`, `Resolution` | instance | Configuration |
+| OpenZeppelin `Ownable` owner | instance | The admin |
 | `LatestSubmission(feed_id, signer)` | persistent | A signer's latest `SignerSubmission` for a feed |
 | `SignerFeeds(signer)` | persistent | Feed ids a signer submitted for |
 | `CurrentAggregate(feed_id)`, `History(feed_id)` | persistent | Latest median, and one entry per resolution bucket ([History](#history)) |
 | `FeedMapping(asset)`, `FeedOwner(feed_id)` | persistent | SEP-40 asset to feed id, and back |
 | `AssetCount`, `AssetAt`, `AssetIndex`, `FeedCount`, `FeedAt`, `FeedIndex` | persistent | Swap-remove indexed asset and feed lists |
 
-Submissions, owner calls, and `upgrade` renew the instance TTL
-(`renew_instance`). Reads do not. Persistent writes and aggregate reads extend
-with `TTL_THRESHOLD_SHARED` / `TTL_BUMP_SHARED`.
+Submissions, custom owner calls, and `upgrade` renew the instance TTL
+(`renew_instance`). Reads and OpenZeppelin `Ownable` `transfer_ownership` /
+`accept_ownership` do not. Persistent writes and aggregate reads extend with
+`TTL_THRESHOLD_SHARED` / `TTL_BUMP_SHARED`.
 
 ## Events
 

@@ -46,14 +46,16 @@ Settlement overview:
    a residual exceeds its allowance.
 8. Publish `SwapEvent`.
 
-Version 1 sends all net output. Version 2 is reverse-only. The sender authorizes
-`total_in` as a maximum. The router sizes each hop backwards from the requested
-payout plus its output fees, executes the hops forwards, and refunds unspent
-source tokens to the sender before settling fees. The event reports actual
-input spent. Phoenix and Curve may yield extra atomic units. Final output dust
-joins the protocol fee, and intermediate dust is subject to the residual limit.
-Comet can supply a source hop. A missing venue quote or insufficient input
-cap reverts the entire swap.
+Version 1 sends all net output. Version 2 is reverse-only:
+
+- The sender authorizes `total_in` as a maximum input cap.
+- The router sizes each hop backwards from the requested payout plus its output
+  fees, executes the hops forwards, and refunds unspent source tokens to the
+  sender before settling fees. The event reports actual input spent.
+- Phoenix and Curve may yield extra atomic units: final output dust joins the
+  protocol fee, and intermediate dust is subject to the residual limit.
+- Comet can supply a source hop. A missing venue quote or insufficient input cap
+  reverts the entire swap.
 
 ## Fees
 
@@ -64,6 +66,14 @@ referral fee. The off-chain quote model matches. Version 1 charges on input
 unless only the output token is fee-whitelisted. Version 2 calculates both fees
 on the fixed payout and deducts them from gross output. Leftovers go to the
 admin bucket on every swap.
+
+`sweep_balance` sends only the balance above fee backing, read from the
+per-token `ReservedTotal` (sum of that token's fee buckets). **Do not upgrade
+in place from a build without this counter.** The counter then reads zero,
+`sweep_balance` treats fee backing as free, and fee claims fail
+`InternalInvariant`.
+
+### Operations
 
 For a 0.50% router fee, run `make mainnet setAggregatorFee 5` and
 `make mainnet addAggregatorReferral OWNER 45` with the admin signer
@@ -94,12 +104,6 @@ make view-id NETWORK=mainnet CONTRACT_ID=ROUTER \
   FN=referral_fee_balance ARGS='--id ID --token TOKEN'
 ```
 
-`sweep_balance` sends only the balance above fee backing, read from the
-per-token `ReservedTotal` (sum of that token's fee buckets). **Do not upgrade
-in place from a build without this counter.** The counter then reads zero,
-`sweep_balance` treats fee backing as free, and fee claims fail
-`InternalInvariant`.
-
 ## Entrypoints
 
 Signatures and authority are in the
@@ -121,10 +125,11 @@ All keys are variants of `DataKey` in [`src/types.rs`](src/types.rs).
 | `AdminFee(token)`, `ReferralFee(id, token)` | persistent | Fee buckets, in token amount |
 | `ReservedTotal(token)` | persistent | Sum of that token's fee buckets |
 
-The constructor and state-changing entrypoints renew the instance TTL
-(`renew_instance`). Persistent entries extend with `TTL_THRESHOLD_SHARED` /
-`TTL_BUMP_SHARED` on read and on fee-bucket change. An emptied bucket is
-removed.
+The constructor and contract state-changing entrypoints renew the instance TTL
+(`renew_instance`); OpenZeppelin `Ownable` `transfer_ownership` and
+`accept_ownership` do not. Persistent entries extend with
+`TTL_THRESHOLD_SHARED` / `TTL_BUMP_SHARED` on read and on fee-bucket change. An
+emptied bucket is removed.
 
 ## Events
 

@@ -865,7 +865,7 @@
               "quote": {
                 "Token": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75"
               },
-              "min_factor_wad": "61548000000000000",
+              "min_factor_wad": "56000000000000000",
               "max_factor_wad": "72252000000000000"
             }
           },
@@ -892,7 +892,7 @@
             "CA526Y2NQWGWVVQ7RFFPGAZMU66PSYJ3UC2MTVAV4ZU7OM5BOPHDXUSG"
           ]
         },
-        "min_sanity_price_wad": "61548000000000000",
+        "min_sanity_price_wad": "56000000000000000",
         "max_sanity_price_wad": "72252000000000000"
       },
       "market_params": {
@@ -1709,6 +1709,7 @@
     {
       "name": "XAUMUSDC_LP",
       "hub_id": 3,
+      "enabled": false,
       "asset_address": "CACO4IS27ANIDC45UN5LWTYZYEELSJWA3WVWGI6QAF6Q2ZY4ZMZFSJRW",
       "oracle": {
         "asset_decimals": 7,

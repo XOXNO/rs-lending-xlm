@@ -180,4 +180,5 @@ properties.rs   # write-time dependency walk
 providers/      # aquarius + curve (LP) + chainlink + multi_feed (bulk) + reflector
 ```
 
-The formal proofs for the price system are in [`certora/README.md`](../../certora/README.md).
+- XOXNO oracle feed: [`contracts/xoxno-oracle`](../xoxno-oracle/README.md)
+- Formal proofs for the price system: [`certora/README.md`](../../certora/README.md)

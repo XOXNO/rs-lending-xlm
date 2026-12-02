@@ -42,7 +42,7 @@ pub struct StrategyPayload {
 The payload is an `ScVal::Map` with the symbol keys `amounts`, `assets`, and
 `ops`, in that order. `#[contracttype]` derives this layout. The server and SDK
 encoders emit the same layout, and the aggregator's
-`tests/strategy_payload_abi.rs` checks it. `routeXdr` is the base64 of this
+`contracts/swap-aggregator/tests/unit/payload_wire_format.rs` checks it. `routeXdr` is the base64 of this
 map's XDR. Swap payloads encode quote paths, minimum output, and referral ID.
 Liquidity payloads come from the LP builders. Instructions use `u8` indices into both registries, and shared
 addresses appear once.
@@ -174,7 +174,7 @@ The router authorizes venue calls itself, with no extra sender signatures:
 | --- | --- |
 | Phoenix, Sushi, Aquarius, Curve (exchange and LP mint) | Exact nested router-to-pool transfer |
 | Curve one-coin LP burn | None. The pool burns the router's LP |
-| Comet | Approve input, authorize `transfer_from`, then clear the allowance |
+| Comet | Approve input, authorize the pool's nested `approve`, then clear the allowance |
 | Soroswap | Transfer input directly to the pool |
 
 A calling contract is the router's sender. Complete its reads first.

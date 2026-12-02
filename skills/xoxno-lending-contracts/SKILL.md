@@ -45,8 +45,12 @@ xoxno-contract-sdk = { version = "0.2", features = ["testutils"] }
 
 Verified crate `0.2.0` embeds protocol `v1.1.0`, commit `1053ae033`. Match
 the embedded release to the target deployment (the crate README has a
-compatibility table). Build with `stellar contract build`. `soroban-sdk` 28
-needs stellar-cli 25.2 or newer.
+compatibility table). Against `v2.x` deployments, `withdraw(0)` fails with
+`AmountMustBePositive` (`#14`), so callers on `0.2.x`–`0.3.0` must pass
+`i128::MAX` directly to `withdraw` or upgrade to `xoxno-contract-sdk >= 0.3.1`
+([positions.md#full-exit-with-the-wrapper](positions.md#full-exit-with-the-wrapper)).
+Build with `stellar contract build`. `soroban-sdk` 28 needs stellar-cli 25.2 or
+newer.
 
 The crate contains:
 

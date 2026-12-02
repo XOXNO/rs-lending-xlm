@@ -33,6 +33,11 @@ for D loops up to 255 times. `lp-math-isqrt` cannot be proved
 
 When a nonlinear step is too hard, split the rule instead of raising the
 budget. Use a native lemma for the `i128` fast path and a widened lemma for the
-`I256` path. Each lemma assumes its branch condition (names end in _native and
-_widened). Prove `math.conf` and
+`I256` path. Each lemma assumes its branch condition (names end in `*_native`
+and `*_widened`). Prove `math.conf` and
 `rates.conf` first ([proof order](../../controller/spec/README.md#proof-order)).
+
+`summaries.rs` defines `simulate_update_indexes_summary`, which replaces
+`simulate_update_indexes` whenever `common/certora` is enabled (including `pool`
+Certora builds, where `pool/spec/isomorphism_rules.rs` excludes
+`get_bulk_indexes`).

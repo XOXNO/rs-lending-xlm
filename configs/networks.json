@@ -46,8 +46,8 @@
     "controller": "CAUCMIN5KSXEVZ7NMXR3LZATGD5EFIEUI5XWTFLYRO2R5OTXI22WE5JX",
     "aggregator": "CCVENFSVCBYDHVOACFZXMNNYVOZ3LKXPZYU5LUI4N7KTXOKRVYD7F3TR",
     "accumulator": "GAVWFZK5BGCGBWH4O2CXAHXVRIYVAMGCTZJ24IPLVNLT2WQ2LJBDEEBP",
-    "pool_wasm_hash": "0be54b45afe46f40b82e66d8569074f421e872d0304c7c540db8dd14df528965",
-    "controller_wasm_hash": "52ed959d53933c4616b927cea04acb2dddc9a7b159c394e926978655ff17fd9b",
+    "pool_wasm_hash": "808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928",
+    "controller_wasm_hash": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
     "ledger_index": 64140891,
     "reflector_cex_oracle": "CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN",
     "reflector_dex_oracle": "CALI2BYU2JE6WVRUFYTS6MSBNEHGJ35P4AVCZYF3B6QOE3QKOB2PLE6M",
@@ -78,9 +78,9 @@
     },
     "price_aggregator": "CBGUF2G2Q7HCVCWYISDXBHPVBGMYNXA7PG2VET66YBZX6IKOOV27NSMV",
     "position_nft": "CAWCSG77AY2W24QZ6ZXLHZU4UXEFHZBM6EI4A4IF7JB5CTY4XND3TI6C",
-    "price_aggregator_wasm_hash": "7c38fc75e1774fbbdd459ccbfdfe2f224817db8707da6bafcf06561ecb5fee9b",
-    "position_nft_wasm_hash": "09a3970aca2d72a3195771441108f07330b46e1f8479064c9b727b7653c487ab",
-    "aggregator_wasm_hash": "39cf2442e9f8a4fd9122d0dc97ebf3616a625dc97619154c80bd215958ec4163",
-    "oracle_adapter_wasm_hash": "5a579a63eebef923becd21382eb49678c5119f8a23b6a0d0e9565a9b53d525f7"
+    "price_aggregator_wasm_hash": "a250d43bfca2867965910abdb39308a7b16173699edb12e6c9116eddd7c33542",
+    "position_nft_wasm_hash": "74ff76ca61f8e62de42fc3fdf5fd68fe969b6974fa362081ae1f4ffef5e2cffb",
+    "aggregator_wasm_hash": "b8ec4f8d59e71f1a8a1140295d2974b5a7723cf1d7b4ac5183c8bbe8b52ffff1",
+    "oracle_adapter_wasm_hash": "825a0d39a1564a61a740f0942f25f8740a5a5bbaa17fe6c2d629bece0d5b523f"
   }
 }

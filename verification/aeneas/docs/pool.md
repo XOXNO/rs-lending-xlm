@@ -454,7 +454,7 @@ the unextracted `MarketParamsRaw::verify`.
 | `nondet_market_index_raw` | Discharged | `indexOf_inRange`. Every leg's `PoolInv` of its committed cache. `synced_market_spec` (any elapsed time), `apply_bad_debt_spec`, `accrue_chunk_spec` | |
 | `supply_summary` | Discharged | `supply_summary_holds`, `supply_apply_spec` | Decimals `≥ 0` is by type (`u32`), `≤ 18` from `ParamsOk` |
 | `borrow_summary` | Discharged | `borrow_summary_holds`, `borrow_accounting_spec` | |
-| `withdraw_summary` | **Partial** | `withdraw_summary_partial`, `withdraw_accounting_spec`, `withdraw_zero_amount_closes_dust` | **The summary's `amount = 0 → new = position` is false** for dust positions ([finding 1](#findings-about-the-production-code)). All other clauses hold |
+| `withdraw_summary` | **Partial** (proof predates spec fix) | `withdraw_summary_partial`, `withdraw_accounting_spec`, `withdraw_zero_amount_closes_dust` | `certora/shared/summaries/pool.rs` was fixed (`closes_dust` branch) for the `amount = 0` dust case ([finding 1](#findings-about-the-production-code)); `Summaries.lean` still proves only the pre-fix partial theorem (`withdraw_summary_partial`). All other clauses hold |
 | `repay_summary` | Discharged | `repay_summary_holds`, `repay_accounting_spec` | |
 | `net_settle_summary` | Discharged | `net_settle_summary_holds`, `net_settle_apply_spec` | |
 | `update_indexes_summary` (empty) | Discharged | `synced_market_spec`, `global_sync_spec` | `ops::market::accrue` (loop over keys, events) not extracted |
@@ -510,9 +510,10 @@ use `accrue_step_within_ceiling` and `ValueCeiling.lean`.
 
 ## Findings about the production code
 
-1. **`withdraw_summary` is stricter than the code for zero-amount
-   withdrawals of dust** (summary unsound there, no economic impact). It
-   assumes `amount = 0 → new_scaled = position`. The code fully closes when
+1. **`withdraw_summary` was stricter than the code for zero-amount
+   withdrawals of dust (fixed in Certora spec; Lean proof un-updated)**
+   (no economic impact). The pre-fix summary assumed
+   `amount = 0 → new_scaled = position`. The code fully closes when
    the half-up value `H = hu(hu(pos·si, RAY), 10^k) ≤ amount`, so `amount = 0`
    with `H = 0` burns the whole position and pays `F = 0`. The case
    (`withdraw_dust_instance`, `withdraw_zero_amount_closes_dust`) has 0
@@ -522,9 +523,10 @@ use `accrue_step_within_ceiling` and `ValueCeiling.lean`.
    0, not 1 (worth `10^-27` units). User-facing `withdraw` rejects
    `amount = 0` (`aggregate_positive_payments`,
    `contracts/controller/src/payments.rs`), so only controller paths passing
-   a literal 0 reach it
-   (`execute_withdrawal` callers, unchecked). To fix the summary, allow
-   `new_scaled = 0` in the else-branch when `amount == 0` (or allow
-   `0 ≤ new_scaled ≤ position`).
+   a literal 0 reach it (`execute_withdrawal` callers, unchecked).
+   `certora/shared/summaries/pool.rs` now handles `amount == 0 &&
+   position.scaled_amount > 0` with `closes_dust: bool = nondet()` (allowing
+   `0` or `position.scaled_amount`); `PoolAeneas/Proofs/Summaries.lean` still
+   proves the pre-fix `withdraw_summary_partial`.
 
 No other counterexample was found.

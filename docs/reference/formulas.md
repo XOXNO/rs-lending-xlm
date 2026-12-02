@@ -340,11 +340,15 @@ The oldest used sample is `records - 1` rounds behind the newest. The newest
 sample is one `resolution` old when the next sample is due. With `max_stale`
 at the admission bound, a late or skipped sample makes the read stale.
 
-Reads fail on an empty answer (`ReflectorHistoryEmpty`, 212) and on a future
-used sample (`PriceFeedStale`, 206). Used samples closer than `resolution`,
-or spanning less than `(records - 1) * resolution`, fail with
-`TwapInsufficientObservations` (219). Used samples must be positive. The read
-does not check the samples that it ignores.
+Reads reject an empty answer (`ReflectorHistoryEmpty`, 212), an invalid
+resolution (`InvalidOracleResolution`, 222), a future used sample
+(`PriceFeedStale`, 206), used samples closer than `resolution` or spanning less
+than `(records - 1) * resolution` (`TwapInsufficientObservations`, 219), and
+nonpositive prices (`InvalidPrice`, 217). Used samples must be positive, and the
+read does not check the samples that it ignores. Runtime reads (`read_twap`)
+treat any rejected TWAP leg as unusable, so outer resolution reports
+`NoLastPrice`, `UnsafePriceNotAllowed`, or `PriceFeedStale` when the remaining
+leg is stale ([Price-status failures](errors.md#price-status-failures)).
 
 ```rust
 mean      = floor(sum(samples) / count(samples))

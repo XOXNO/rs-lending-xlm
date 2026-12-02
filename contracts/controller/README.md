@@ -24,14 +24,15 @@ signatures, caller authority, and pause behavior. The section
 covers the spoke-asset flags (`paused`, `frozen`, `no_seize`).
 
 **Owner** (`#[only_owner]`) is governance. Most owner calls pass its timelock.
-Through governance, a GUARDIAN calls `pause` and `set_spoke_asset_flags`
-without delay, and `create_hub` and `add_spoke` require `CURATOR_ROLE`
-([`timelock/immediate.rs`](../governance/src/timelock/immediate.rs)). Flag
-relaxation uses the timelocked `relax_spoke_asset_flags`
-([governance README](../governance/README.md)).
+Through governance, a `GUARDIAN` calls `pause`, `set_spoke_asset_flags`,
+`deactivate_position_manager`, and `revoke_blend_pool` without delay, and
+`create_hub`, `add_spoke`, and `create_liquidity_pool` require `CURATOR`
+([`timelock/immediate.rs`](../governance/src/timelock/immediate.rs);
+[`curator README`](../curator/README.md)). Flag relaxation uses the timelocked
+`relax_spoke_asset_flags` ([governance README](../governance/README.md)).
 
-**Global pause** (`#[when_not_paused]`) leaves exit and cleanup paths open,
-plus `renew_account` and `remove_delegate`.
+**Global pause** (`#[when_not_paused]`) leaves exit, cleanup, and
+`recapitalize` paths open, plus `renew_account` and `remove_delegate`.
 
 ## Entrypoint notes
 
@@ -53,15 +54,18 @@ plus `renew_account` and `remove_delegate`.
 
 ## Storage and TTL
 
-All persistent keys are variants of `ControllerKey` in
-[`common/src/types/controller.rs`](../../common/src/types/controller.rs).
+All instance and persistent keys are variants of `ControllerKey` in
+[`common/src/types/controller.rs`](../../common/src/types/controller.rs);
+`FlashLoanOngoing` is `SessionKey::FlashLoanOngoing` in
+[`src/storage/account.rs`](src/storage/account.rs).
 
 | Keys | Tier | TTL window |
 | --- | --- | --- |
 | `Pool`, `SwapAggregator`, `PriceAggregator`, `PositionNft`, `Accumulator`, `PositionLimits`, `MinBorrowCollateralUsd`, `AppVersion`, `LastHubId`, `LastSpokeId` | instance | `TTL_THRESHOLD_INSTANCE` / `TTL_BUMP_INSTANCE`, renewed by state-changing calls |
 | `Hub`, `Spoke`, `SpokeAsset`, `SpokeUsage`, `SpokeFlagsEpoch`, `PositionManager`, `BlendPoolAllowed` | persistent | `TTL_THRESHOLD_SHARED` / `TTL_BUMP_SHARED`, on read and write |
-| `AccountMeta`, `SupplyPositions`, `BorrowPositions`, `Delegates` | persistent | `TTL_THRESHOLD_USER` / `TTL_BUMP_USER`, on read and write. `renew_account` extends them on demand |
-| `FlashLoanOngoing` | temporary | Set only for the duration of a guarded external call |
+| `AccountMeta`, `Delegates` | persistent | `TTL_THRESHOLD_USER` / `TTL_BUMP_USER`, on read and write. `renew_account` extends all four user keys on demand |
+| `SupplyPositions`, `BorrowPositions` | persistent | `TTL_THRESHOLD_USER` / `TTL_BUMP_USER`, on read (position-map writes do not renew) |
+| `SessionKey::FlashLoanOngoing` | temporary | Set only for the duration of a guarded external call |
 
 The account owner lives in the position NFT, not here. See
 [`../position-nft/README.md`](../position-nft/README.md#storage-and-ttl).

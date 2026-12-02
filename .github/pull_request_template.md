@@ -8,7 +8,7 @@ floor".
 
 **Areas touched (check and explain each):**
 - [ ] Storage layout, keys, TTL or renewal, per-side maps (`SupplyPositions`/`BorrowPositions`), `HubAssetKey` or `PoolKey`
-- [ ] Oracle config, price resolution, tolerance, providers (Reflector, RedStone, Xoxno, or Aquarius), sanity or staleness checks, or call-site policy
+- [ ] Oracle config, price resolution, tolerance, providers (Reflector, RedStone, Xoxno, Chainlink, Aquarius, or Curve), sanity or staleness checks, or call-site policy
 - [ ] Risk params, LTV or liquidation curves, caps, position limits, min-borrow-collateral, or spoke overrides
 - [ ] Authorization, delegates, position managers, pause and freeze matrix, or governance, timelock, roles, or upgrade
 - [ ] Flash-loan or strategy reentrancy, callbacks, or balance-delta validation
@@ -22,15 +22,15 @@ floor".
 - Affected invariants (cite file:function or test):
 - Impact (for example solvency, oracle, liquidation, flash-loan, or storage):
 
-See [CONTRIBUTING.md](../CONTRIBUTING.md), the contract README and rustdoc, and
-the [invariants](../docs/reference/invariants.md).
+See [CONTRIBUTING.md](https://github.com/XOXNO/rs-lending-xlm/blob/main/CONTRIBUTING.md), the contract README and rustdoc, and
+the [invariants](https://github.com/XOXNO/rs-lending-xlm/blob/main/docs/reference/invariants.md).
 
 ## Verification
 
 **Baseline (must pass):**
 - [ ] `make fmt-check`
 - [ ] `make clippy`
-- [ ] `make build`, then `make test` (whole workspace)
+- [ ] `make deploy-artifacts`, then `make test` (whole workspace)
 - [ ] `make wasm-size-check`
 - [ ] `make docs-check` and `make access-control-check`
 

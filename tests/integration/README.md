@@ -122,9 +122,10 @@ Reports omit private keys.
 
 ### Resource budgets
 
-Live reports carry no budget numbers. Scenario scripts append
-[`appendix.md`](appendix.md) to each `report.md`. The appendix names the native
-tests that print the budget numbers.
+Live reports carry no budget numbers. The four scenario scripts (`full_e2e.sh`,
+`flash_position.sh`, `blend.sh`, `strategies.sh`) append
+[`appendix.md`](appendix.md) to each `report.md`; `production.sh` and `sdk.sh`
+do not. The appendix names the native tests that print the budget numbers.
 
 ## Release gate
 
@@ -291,7 +292,7 @@ Native tests prove them. Testnet cannot observe them over weeks.
   independent reference arithmetic.
 - `controlled.py` checks native test names and results and stamps the supplied
   candidate metadata. It does not attest which WASM each test loaded (native
-  or raw release image). The curator image is outside the stamp.
+  or raw release image).
 - `integration-sdk-validate` tests native RPC restore preparation, refreshed
   source sequence, and malformed simulations offline. It claims nothing about
   live archival, restoration, or automatic restore by the published SDK.

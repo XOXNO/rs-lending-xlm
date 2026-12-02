@@ -204,7 +204,7 @@ Each TTL tick discovers and renews these classes. A `[n]` marker refers to
    so an unrenewed `Owner` archives first.
 7. Governance notes:
    - The controller defines no access-control roles. Governance roles
-     (`PROPOSER`, `CANCELLER`, `ORACLE`, `GUARDIAN`,
+     (`PROPOSER`, `CANCELLER`, `ORACLE`, `GUARDIAN`, `CURATOR`,
      defined in `contracts/governance/src/access.rs`) come from governance
      `ExistingRoles`.
    - The governance instance bump covers `Controller`, `PriceAggregator`,
@@ -219,18 +219,18 @@ Each TTL tick discovers and renews these classes. A `[n]` marker refers to
 
 For the controller, pool, and governance boundary and the role model, see the
 contract rustdoc and
-[`skills/xoxno-lending/SKILL.md`](../../skills/xoxno-lending/SKILL.md).
+[`skills/xoxno-lending/SKILL.md`](../../skills/xoxno-lending/SKILL.md). For
+read-only Prometheus metrics, see
+[`services/lending-exporter/README.md`](../lending-exporter/README.md).
 
 ### Timelock operation entries
 
 `OperationLedger(BytesN<32>)` keys are persistent but not enumerable from
 storage (renewal would need event tracking), so the keeper skips them.
 
-- Cancel removes the entry. Execute rewrites it to the `stellar-governance`
-  `DONE_LEDGER` sentinel. The sentinel is permanent and unrenewed.
-- `is_operation_done` reads the entry. `execute` rejects a chained operation
-  with `UnexecutedPredecessor` when the predecessor is not done. An archived
-  predecessor marker blocks the chain until restored.
+- Cancel and execution (`execute`, `execute_self`, `execute_canceller_reset`)
+  both remove the entry and its sidecars. Governance stores no done sentinel and
+  always hashes operations with a zero predecessor.
 - Pending operations need TTL through their tier delay and execution window.
   Becoming ready does not execute or renew an operation.
 

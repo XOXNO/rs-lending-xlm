@@ -21,7 +21,7 @@ Unless a row adds a response, correct the named input or wait for governance to 
 | 8 `WrongToken` | `params.asset_id` differs from the listed asset. |
 | 10 `InvalidWasmHash` | Wasm hash is all zeros. |
 | 13 `AccountNotInMarket` | Account metadata missing, or caller fails the NFT-owner check (renewal and delegate writes need the owner). |
-| 14 `AmountMustBePositive` | Negative input, forbidden zero (including a zero withdrawal leg), or nonpositive measured receipt. Zero flash collateral minima are allowed. |
+| 14 `AmountMustBePositive` | Negative input, forbidden zero (including a zero withdrawal leg), negative or overflowing measured transfer delta, or a zero measured receipt on strategy borrow (`borrow_into_controller`), `flash_position` forwarding, or third-asset `multiply` initial-payment swaps (zero measured receipts on `supply`, `repay`, `recapitalize`, and collateral/debt-asset `multiply` initial payments do not raise it). Zero flash collateral minima are allowed. |
 | 16 `InvalidPayments` | Required list or route empty, forbidden route nonempty, input bound exceeded, duplicate or overlapping flash declarations, empty flash collateral list, or a pool `supply`/`borrow`/`withdraw`/`repay` batch repeating a market. Also a liquidation whose trimmed plan keeps no repayment leg, or whose debt token under-delivers while a seized leg is below 3 decimals. |
 | 18 `NotSmartContract` | Address is not a deployed Wasm contract. |
 | 24 `AccountNotFound` | Account or NFT owner unresolvable, or id beyond NFT u32. Some views return empty or zero instead. |
@@ -120,7 +120,7 @@ Unless a row adds a response, correct the named input or wait for governance to 
 | 236 `UnsupportedCurvePool` | Executable hash, LP binding, coin order or count, decimals, `precision` (must be WAD) or normalization rates differ from config, or a `pool_info`/`decimals` read failed. |
 | 237 `InsufficientCurveLiquidity` | Conservative pool value below `min_pool_value_wad`. |
 
-### Spoke errors (300–319)
+### Spoke errors (300–320)
 
 | Code and variant | Condition and response |
 | --- | --- |
@@ -173,7 +173,7 @@ These variants have no production construction in this tree; test or mock use do
 
 `quotes` returns an invalid `PriceStatus` with an `error_code` per failed resolution. Read that code first, because nested errors can zero the other fields, including the stale and deviation flags. `prices` and `price_spread` fail instead.
 
-Runtime Reflector TWAP errors (212, 219, 222) make the leg unusable. Outer resolution then reports `NoLastPrice`, `UnsafePriceNotAllowed`, or `PriceFeedStale` when the remaining leg is stale. Admission checks expose their own codes. Host, external-contract and resource failures are not universally caught.
+Runtime Reflector TWAP errors (206, 212, 217, 219, 222) make the leg unusable. Outer resolution then reports `NoLastPrice`, `UnsafePriceNotAllowed`, or `PriceFeedStale` when the remaining leg is stale. Admission checks expose their own codes. Host, external-contract and resource failures are not universally caught.
 
 ## Contract-local namespaces
 

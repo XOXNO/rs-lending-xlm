@@ -13,8 +13,9 @@ Default runs disable Soroban budget metering. Opt in with `LendingTest::new().wi
 
 `src/` holds `LendingTest`, builders, user ops, mocks, assertions, and the optional `BigRational` liquidation reference. The smaller helper modules are `admin.rs`,
 `assert.rs`, `context.rs`, `errors.rs`, `flash_loan.rs`, `multi_hub.rs`,
-`presets.rs`, `revenue.rs`, `script_runner.rs`, `time.rs`, `view.rs`,
-`freezable_token.rs`, `weird_token.rs`, `helpers/`, and `receivers/`.
+`presets.rs`, `revenue.rs`, `rwa_gated_token.rs`, `script_runner.rs`,
+`test_env.rs`, `time.rs`, `view.rs`, `wasm.rs`, `freezable_token.rs`,
+`weird_token.rs`, `helpers/`, and `receivers/`.
 
 ```text
 src/

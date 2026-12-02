@@ -1,0 +1,36 @@
+{
+  "kind": "controller",
+  "op_id": "98cb0eac09e0126664b01fb6aeb0a31ea1a4b40c8dec440bc1acb69684d56f62",
+  "network": "mainnet",
+  "target": "CAUCMIN5KSXEVZ7NMXR3LZATGD5EFIEUI5XWTFLYRO2R5OTXI22WE5JX",
+  "function": "remove_asset_from_spoke",
+  "args": [
+    {
+      "map": [
+        {
+          "key": {
+            "symbol": "asset"
+          },
+          "val": {
+            "address": "CACO4IS27ANIDC45UN5LWTYZYEELSJWA3WVWGI6QAF6Q2ZY4ZMZFSJRW"
+          }
+        },
+        {
+          "key": {
+            "symbol": "hub_id"
+          },
+          "val": {
+            "u32": 3
+          }
+        }
+      ]
+    },
+    {
+      "u32": 7
+    }
+  ],
+  "predecessor": "0000000000000000000000000000000000000000000000000000000000000000",
+  "salt": "cf36f54831149b45f6993f802811c681ecfe7da4bd8d6af6dad4559d16d049c0",
+  "cli_executable": true,
+  "executed": true
+}

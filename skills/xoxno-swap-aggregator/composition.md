@@ -60,8 +60,10 @@ a slippage-raised output ([formula](api.md#get-apiv1quote)). Check the encoded
 floor against the caller's requested output and withdraw the returned
 `amountIn`. For `multiply`, subtract the measured debt-asset initial payment
 before you gross up the remaining borrow. For `swap_debt`, gross up the full
-router input. The router has no maximum-input parameter. These statements are
-source evidence. Check hosted deployment behavior separately.
+router input. Version 1 routes have no maximum-input parameter; version 2
+reverse-execution routes cap input at `total_in` and refund unused input
+([payload.md](payload.md#execute_strategy-semantics-executemodrsrun)). These
+statements are source evidence. Check hosted deployment behavior separately.
 
 ## `amountIn` per lending verb
 
@@ -121,9 +123,7 @@ See these builder walkthroughs:
 The server's budget ladder (`build_attempt_ladder`) runs only when it
 simulates, which requires `sender`, so it never budget-checks a composed
 quote. The controller verb adds pool calls, oracle reads, and account updates
-around the swap. Keep `maxSplits` at 1 and `maxHops` at 2
-(`STELLAR_LENDING_QUOTE_MAX_HOPS` and `_MAX_SPLITS` in
-`xoxno-ui/src/modules/swap/soroswap.ts`). A 4-hop `swap_collateral` hit
+around the swap. Keep `maxSplits` at 1 and `maxHops` at 2. A 4-hop `swap_collateral` hit
 `Budget, ExceededLimit` on testnet. Re-quote with smaller limits when your
 simulation fails that way. The caps are in [api.md](api.md#get-apiv1quote) and
 [payload.md](payload.md#packed-program-ops--versions-1-and-2).

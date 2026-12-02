@@ -55,11 +55,6 @@ markets:
     }
   - {
       hub_id: 3,
-      asset: CACO4IS27ANIDC45UN5LWTYZYEELSJWA3WVWGI6QAF6Q2ZY4ZMZFSJRW,
-      symbol: XAUMUSDC_LP,
-    }
-  - {
-      hub_id: 3,
       asset: CD3EQXQGRYUKM7LZ6MZVTXSW74ROXU6YI2SXHJ6KTB5BQ425E5KXRDBC,
       symbol: PYUSDUSDC_LP,
     }

@@ -44,9 +44,9 @@ Follow these steps:
 4. Match that address against the deployment manifest and invoked contracts.
 5. Only then map `N` with the error reference.
 
-Do not keep a "non-user or collision" set that contains controller #101 or
-#114. `HealthFactorTooHigh` #101 is legitimate when a liquidation target has no
-debt or is no longer liquidatable. `CannotCleanBadDebt` #114 is legitimate when
+Treat controller `#101` (`HealthFactorTooHigh`) and `#114` (`CannotCleanBadDebt`)
+as normal domain outcomes, not internal errors: `#101` occurs when a liquidation
+target has no debt or is no longer liquidatable, and `#114` occurs when
 `clean_bad_debt` finds debt not above collateral or collateral above the dust
 cap. Either code can also collide with another contract's code.
 
@@ -160,7 +160,10 @@ Apply these interpretations:
 
 ## Reproduction and completion
 
-Use the narrowest harness target:
+For contributors reproducing failures against the protocol repository's test
+harness, use the narrowest harness target (external integrators without this
+repo can test against `xoxno-contract-sdk`'s `LendingFixture` in
+[testing.md](../xoxno-lending-contracts/testing.md)):
 
 ```bash
 make test-match PATTERN=<substring>

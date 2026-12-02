@@ -43,7 +43,11 @@ imports the other three.
 `D(k)` = ceiling-rounded debt in tokens (`debtTokens`),
 `legPay(l) = min(offered, D)`, `legUsd(l)` = the recorded value
 (controller.md, `calculate_repayment_amounts_spec`). `Σ` over a list of legs:
-`usdSum` (values), `amtSum` (amounts), `refSum` (refund amounts).
+`usdSum` (values), `amtSum` (amounts), `refSum` (refund amounts). In the
+theorems below, `REP` (`RepayLegOK`, defined in controller.md), `hwu`
+(`whole_unit_repayment` returns), and `hrep` (`repays_every_debt_leg` returns)
+are detailed in
+[Hypotheses and why they hold in production](#hypotheses-and-why-they-hold-in-production).
 
 ## The loop invariant of `process_excess_payment`
 
@@ -97,13 +101,13 @@ All of them concern `math.rs::process_excess_payment`.
 | `ceil_amount_spec`, `ceil_covered_arith`, `ceil_uncovered_arith` | kept amount, otherwise | `a ∈ [1, amount]`, `a = amount ∨ kept·W ≤ a·S·p` (ceiling covers the kept value) | as above, `rem > 0` |
 | `excess_loop_spec` | generated loop | preserves the [loop invariant](#the-loop-invariant-of-process_excess_payment), returns `ExcessPost` | `ExcessLegOK` per leg |
 | `process_excess_payment_spec` | `process_excess_payment` | never aborts. `ExcessPost` (below) | `\|L\| < 2^32`, `E ≥ 0`, `ExcessLegOK` |
-| `excess_tokens_conserved` | same | `amtSum out + refSum new = amtSum L`. New refunds appended after old | a shape |
-| `legFate_removed_iff` | same (per leg) | removed iff the refund is the whole amount (a trim refunds less) | a fate |
-| `excess_nonneg` | same | output amounts, values, new refunds `≥ 0` | a shape |
-| `excess_length_le`, `excess_sublist` | same | `\|out\| ≤ \|L\|`. `out` `LegLe`-paired with a sublist of `L` (same asset, feed and index, and only amount and value lowered) | a shape |
+| `excess_tokens_conserved` | same | `amtSum out + refSum new = amtSum L`. New refunds appended after old | `ExcessShape` |
+| `legFate_removed_iff` | same (per leg) | removed iff the refund is the whole amount (a trim refunds less) | `LegFate` |
+| `excess_nonneg` | same | output amounts, values, new refunds `≥ 0` | `ExcessShape` |
+| `excess_length_le`, `excess_sublist` | same | `\|out\| ≤ \|L\|`. `out` `LegLe`-paired with a sublist of `L` (same asset, feed and index, and only amount and value lowered) | `ExcessShape` |
 
-`ExcessPost` has the shape (fates) and `usdSum out ≤ usdSum L`. Without
-`keep`, `usdSum out ≥ usdSum L − E`. With `keep`, `usdSum out ≤ usdSum L − E`,
+`ExcessPost` has the shape (`ExcessShape` / `LegFate`) and `usdSum out ≤ usdSum L`. Without
+`keep_within_quote`, `usdSum out ≥ usdSum L − E`. With `keep_within_quote`, `usdSum out ≤ usdSum L − E`,
 or every leg was visited and every remaining leg has amount `≤ 0` or value
 `0`.
 
@@ -129,7 +133,7 @@ Then either `r = D` with `(D + U)·opb ≤ u·W` (floor test), or
 | `legUsd_zero_of_pay_nonpos`, `legPay_nonneg` | same | `legPay ≥ 0`. `legPay ≤ 0 → legUsd = 0` | `RepayLegOK` |
 | `calc_tokens_conserved` | same | `amtSum entries + refSum refunds = Σ offered` | the spec's entries and refunds |
 | `release_unbacked_repayment_spec` | `math.rs::release_unbacked_repayment` | releases at most `E`, exact refunds, flags cleared (below) | `\|legs\| < 2^32`, `ExcessLegOK false` per leg, `Σ usd < 2^127` |
-| `normalize_tail_spec` | `normalize_repayment_plan` after the ideal is known | trimming, total, `seize_all` and record of `NormSpec` | as stated in the file |
+| `normalize_tail_spec` | `normalize_repayment_plan` after the ideal is known | trimming, total, `seize_all` and record of `NormSpec` | see `RepayPlan.lean` |
 | `normalize_repayment_plan_spec` | `math.rs::normalize_repayment_plan` | never aborts. Plan satisfies `NormSpec` (below) | REP and `RepayLegTrimOK` per leg, `\|P\| < 2^32`, `Σ legUsd + Σ unit < 2^127`, `EstDomain`, `hwu`, `hrep` |
 | `repayment_plan_spec` | pipeline | per leg `repaid ≤ debt` and `≤ offered`, exact tokens, `repay_usd = Σ usd_wad` (below) | as `normalize_repayment_plan_spec` |
 | `whole_unit_returns` | `whole_unit_repayment` | discharges `hwu` | `WholeUnitAcctDom`, `max ≤ BPS·(BPS−1)` |
@@ -210,25 +214,25 @@ Helpers (all proved, doc comments in the files): `rp_huD_*`, `shape_*`,
 
 No counterexample to an intended property was found. Observations:
 
-* **Zero refunds.** This case arises without `keep_within_quote` and with a
-  remaining excess smaller than the value of one native unit of the trimmed
-  leg. Then the ceiling keeps the whole amount. The loop appends a refund of
-  `0` tokens and releases nothing. Example: a USDC-like leg with `dec = 6`,
-  `p = 10^18`, `amount = 100`, `usd = 10^14` and `rem = 1`. Then
-  `kept = 10^14 − 1` and `floor = 99`, which does not cover `kept`, so
-  `new_amount = min(100, 100) = 100`, the refund is `0`, and the value is
-  unchanged. Refunds of a partial plan are only reported (never pulled), so
-  the case is cosmetic. The theorems allow it (`trim` with `a = amount`).
-* **Dead branch with `keep_within_quote`.** The kept value is at most
-  `usd − rem` (`keep_amount_arith`), so `removed_usd ≥ remaining_excess_usd`
-  always holds. The `else` branch (`remaining − removed`) is never taken. The
-  loop proof shows it by contradiction. Harmless.
-* **Solvent trim rounds toward the liquidator.** As the Rust comment
-  documents, the solvent trim keeps the ceiling of the backed tokens (rounded
-  *up* to whole token units). The released value can be below the excess by
-  up to one native unit's value.
-  `release_unbacked_repayment` likewise releases *at most* the unbacked
-  part.
+1. **Zero refunds.** This case arises without `keep_within_quote` and with a
+   remaining excess smaller than the value of one native unit of the trimmed
+   leg. Then the ceiling keeps the whole amount. The loop appends a refund of
+   `0` tokens and releases nothing. Example: a USDC-like leg with `dec = 6`,
+   `p = 10^18`, `amount = 100`, `usd = 10^14` and `rem = 1`. Then
+   `kept = 10^14 − 1` and `floor = 99`, which does not cover `kept`, so
+   `new_amount = min(100, 100) = 100`, the refund is `0`, and the value is
+   unchanged. Refunds of a partial plan are only reported (never pulled), so
+   the case is cosmetic. The theorems allow it (`trim` with `a = amount`).
+2. **Dead branch with `keep_within_quote`.** The kept value is at most
+   `usd − rem` (`keep_amount_arith`), so `removed_usd ≥ remaining_excess_usd`
+   always holds. The `else` branch (`remaining − removed`) is never taken. The
+   loop proof shows it by contradiction. Harmless.
+3. **Solvent trim rounds toward the liquidator.** As the Rust comment
+   documents, the solvent trim keeps the ceiling of the backed tokens (rounded
+   *up* to whole token units). The released value can be below the excess by
+   up to one native unit's value.
+   `release_unbacked_repayment` likewise releases *at most* the unbacked
+   part.
 
 ## Not covered
 

@@ -64,8 +64,8 @@ Hand-written stand-ins:
   soroban-sdk 28.0.0 `src/lib.rs`).
 
 `oracle/providers/` is unused and not included. Other `fp.rs` methods are
-extracted but carry no theorem. The unused `pub(crate)` `Ray::to_wad_floor`
-and `to_wad_ceil` produce a dead-code warning. `#[cfg(test)]` `solve_stable_y`
+extracted but carry no theorem (`dead_code = "allow"` in `oracle/Cargo.toml`
+suppresses unused-method warnings). `#[cfg(test)]` `solve_stable_y`
 is not extracted.
 
 ## Trusted base additions

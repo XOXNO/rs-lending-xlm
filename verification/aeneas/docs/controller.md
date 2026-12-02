@@ -27,10 +27,14 @@ valuation. They are stated against the generated
 | same | `apply_liquidation_seizures`, `apply_liquidation_share_credit`, `credit_supply_shares` | extracted, not proved (their observable effects are external calls) |
 | `contracts/controller/src/risk/totals.rs` | `calculate_account_risk_totals`, `calculate_ltv_collateral_wad`, `sum_debt_usd` (and `sum_debt_usd_loaded`, `portfolio_hub_keys`) | proved (exact sums, INV-RISK-02 conservativeness) |
 
-Every theorem is **total correctness** (`f args ⦃ r => P r ⦄`) over
-unbounded `i128` inputs, subject only to its stated hypotheses. The
-specifications `IsFloor`, `IsCeil` and `IsHalfUp` (`lean/FixedPoint/Spec.lean`,
-`FloorCeilSpec.lean`, `HalfUpSpec.lean`) use multiplication only.
+Theorems in this document are **total correctness** (`f args ⦃ r => P r ⦄`) or
+whole-computation equations (`apply_liquidation_repayments_eq`,
+`check_bad_debt_after_liquidation_eq`) over the full `i128` range (the
+partial-correctness theorems for `build_liquidation_plan` live in
+[controller-seizure.md](controller-seizure.md)), subject only to their stated
+hypotheses. The specifications `IsFloor`, `IsCeil` and `IsHalfUp`
+(`lean/FixedPoint/Spec.lean`, `FloorCeilSpec.lean`, `HalfUpSpec.lean`) use
+multiplication only.
 
 ## Extraction and trusted base
 
@@ -65,55 +69,55 @@ Value-domain hypothesis **(VD)** for `scaled s`, `index i`, `price p`:
 `s,i,p ≥ 0`, `s·i + R ≤ 2^127·R` and `(s·i + 2RB)·p + WRB ≤ 2^127·WRB`
 (the exact value plus rounding slack fits `i128`).
 
-| Lean name | File | Rust function | Claim | Hypotheses | Invariants |
-|---|---|---|---|---|---|
-| `position_value_floor_spec` | `Proofs/Value.lean` | `common/src/rates/value.rs::position_value_floor` | returns `⌊⌊⌊s·i/R⌋/B⌋·p/W⌋` | VD | INV-RISK-02 |
-| `position_value_spec` | `Proofs/Value.lean` | `value.rs::position_value` | returns `hu(hu(hu(s·i/R)/B)·p/W)` | VD | INV-RISK-02 |
-| `position_value_ceil_spec` | `Proofs/Value.lean` | `value.rs::position_value_ceil` | returns `⌈⌈⌈s·i/R⌉/B⌉·p/W⌉` | VD | INV-RISK-02 |
-| `position_value_bracket` | `Proofs/Value.lean` | all three | all three return and `floor ≤ half-up ≤ ceil` | VD | INV-RISK-02 |
-| `position_value_floor_ceil_exact` | `Proofs/Value.lean` | floor, ceil | `floor·RBW ≤ s·i·p ≤ ceil·RBW`: floor never overstates and ceil never understates the exact value | VD | INV-RISK-02 |
-| `apply_to_wad_floor_spec` | `Proofs/Value.lean` | `common/src/math/fp.rs::Bps::apply_to_wad_floor` | returns `⌊v·rate/BPS⌋` (single downward rounding, with per-leg LTV and threshold weighting in `risk/totals.rs`) | `0 ≤ rate ≤ BPS`, `v ≥ 0` | INV-RISK-02 |
-| `is_socializable_bad_debt_spec` | `Proofs/Curve.lean` | `liquidation/curve.rs::is_socializable_bad_debt` | never aborts. True iff `coll < debt ∧ coll ≤ 5 WAD` | none | INV-LIQ-04 |
-| `max_bonus_for_threshold_spec` | `Proofs/Curve.lean` | `curve.rs::max_bonus_for_threshold` | `p ≤ 0` → 0. `p > 0` → `⌊BPS(BPS−e)/e⌋`, `e = clamp(⌈p·BPS/W⌉, 1, BPS)` | none (all `i128`) | INV-LIQ-02 |
-| `max_bonus_for_threshold_bound` | `Proofs/Curve.lean` | same | `0 ≤ m ≤ BPS(BPS−1)` and `(BPS+m)·p ≤ BPS·W` (`(1+bonus)·proportion ≤ 1`) | `0 < p ≤ W` | INV-LIQ-02 |
-| `max_bonus_for_threshold_antitone` | `Proofs/Curve.lean` | same | `0 < p₁ ≤ p₂` → `m(p₂) ≤ m(p₁)` | as stated | INV-LIQ-02 |
-| `bonus_scale_spec` | `Proofs/Curve.lean` | `curve.rs::LiquidationCurve::bonus_scale` | returns `min(hu((target−hf)·W/(target−hf_max)), W)` | `0 ≤ hf_max < target ≤ 10 WAD`, `0 ≤ hf ≤ target` | — |
-| `calculate_linear_bonus_spec` | `Proofs/Curve.lean` | `curve.rs::calculate_linear_bonus_with_target` | exact bonus `b` ([notes](#theorem-notes)). `base ≤ b ≤ max` | validated curve, `hf ≥ 0`, `0 ≤ base ≤ max` | INV-LIQ-02 |
-| `calculate_linear_bonus_antitone` | `Proofs/Curve.lean` | same | `0 ≤ hf₁ ≤ hf₂` → `bonus(hf₂) ≤ bonus(hf₁)` | as above | INV-LIQ-02 |
-| `calculate_linear_bonus_max_below_floor` | `Proofs/Curve.lean` | same | `hf ≤ hf_max`, factor = BPS → bonus = `max` | as above | INV-LIQ-02 |
-| `split_seized_shares_spec` | `Proofs/Shares.lean` | `liquidation/math.rs::split_seized_shares` | `fee = ⌈b·f/BPS⌉`, `fee + liq = S` exactly, both in range ([notes](#theorem-notes)) | `0 ≤ b ≤ S`, `f < BPS` | INV-LIQ-02 |
-| `scale_seizures_to_received_spec` | `Proofs/Seizure.lean` | `math.rs::scale_seizures_to_received` | on a short receipt, every entry scaled down by `received/planned` (`ScaledEntry`, [notes](#theorem-notes)) | `received ≥ 0`, entry domain ([notes](#theorem-notes)) | INV-LIQ-03 |
-| `ScaledEntry.proportional` | `Proofs/Seizure.lean` | same (per entry) | each scaled entry is proportional and no larger ([notes](#theorem-notes)) | `0 ≤ received < planned`, `shares, amount ≥ 0` | INV-LIQ-03 |
-| `mul_wad_ratio_floor_spec` | `Proofs/Wrappers.lean` | `common/src/math/fp.rs::Ray::mul_wad_ratio_floor` | returns `⌊x·n/d⌋` (one floor, and the WAD ratio is not quantised first) | `d ≠ 0`, the floor fits `i128` | INV-LIQ-03 |
-| `mul_wad_ratio_floor_le` | `Proofs/Wrappers.lean` | same | returns `⌊x·n/d⌋ ∈ [0, x]` | `x ≥ 0`, `0 ≤ n ≤ d`, `d > 0` | INV-LIQ-03 |
-| `apply_ratio_to_amount_floor_spec` | `Proofs/Wrappers.lean` | `fp.rs::Wad::apply_ratio_to_amount_floor` (`self = n`) | returns `⌊a·n/d⌋` | `d ≠ 0`, the floor fits `i128` | INV-LIQ-03 |
-| `apply_ratio_to_amount_floor_le` | `Proofs/Wrappers.lean` | same | returns `⌊a·n/d⌋ ∈ [0, a]` | `a ≥ 0`, `0 ≤ n ≤ d`, `d > 0` | INV-LIQ-03 |
-| `from_fraction_ceil_spec` | `Proofs/Wrappers.lean` | `fp.rs::Bps::from_fraction_ceil` | returns `⌈n·BPS/d⌉` | `d ≠ 0`, the ceiling fits `i128` | INV-LIQ-02 |
-| `from_fraction_ceil_nonneg` | `Proofs/Wrappers.lean` | same | returns `⌈n·BPS/d⌉ ≥ 0` | `n ≥ 0`, `d > 0`, `n·BPS ≤ (2^127−1)·d` | INV-LIQ-02 |
-| `apply_to_ray_ceil_spec` | `Proofs/Wrappers.lean` | `fp.rs::Bps::apply_to_ray_ceil` | returns `⌈v·b/BPS⌉` | the ceiling fits `i128` | INV-LIQ-02 |
-| `apply_to_ray_ceil_le` | `Proofs/Wrappers.lean` | same | returns `⌈v·b/BPS⌉ ∈ [0, v]` | `v ≥ 0`, `0 ≤ b ≤ BPS` | INV-LIQ-02 |
-| `mul_wad_ratio_floor_eq`, `apply_ratio_to_amount_floor_eq`, `from_fraction_ceil_eq`, `apply_to_ray_ceil_eq` | `Proofs/Wrappers.lean` | the four wrappers | each wrapper equals one raw call: `mul_div_floor(x, n, d)`, `mul_div_floor(a, n, d)`, `mul_div_ceil(n, BPS, d)`, `mul_div_ceil(v, b, BPS)` | none | — |
-| `sum_repaid_usd_spec` | `Proofs/Sum.lean` | `math.rs::sum_repaid_usd` | returns exactly `Σ usd_wad` | every prefix sum fits `i128` | INV-LIQ-02 |
-| `sum_repaid_usd_nonneg` | `Proofs/Sum.lean` | same | returns `Σ usd_wad ≥ 0` | all `usd_wad ≥ 0`, total `< 2^127` | INV-LIQ-02 |
-| `calculate_account_risk_totals_spec` | `Proofs/Totals.lean` | `risk/totals.rs::calculate_account_risk_totals` | exact sums of the four totals and the health factor, context unchanged ([notes](#theorem-notes)) | TOT | INV-RISK-02 |
-| `calculate_account_risk_totals_conservative` | `Proofs/Totals.lean` | same | collateral totals never overstate and debt never understates the exact value ([notes](#theorem-notes)) | TOT | INV-RISK-02 |
-| `calculate_ltv_collateral_wad_spec` | `Proofs/Totals.lean` | `totals.rs::calculate_ltv_collateral_wad` | returns `Σ ⌊fv·min(LTV,LT)/BPS⌋` (same as the totals' `ltv_collateral`), context unchanged | TOT (supply half) | INV-RISK-02 |
-| `sum_debt_usd_spec` | `Proofs/Totals.lean` | `totals.rs::sum_debt_usd` | returns `Σ huv` (borrow index) `≤ Σ cv`, context unchanged | TOT (debt half) | INV-RISK-02 |
-| `totals_loop_spec`, `ltv_loop_spec`, `debt_loop_spec` | `Proofs/Totals.lean` | the three generated loops | exact accumulation, context unchanged | per-leg TOT, accumulator + remaining ceiling sum `< 2^127` | INV-RISK-02 |
-| `calculate_repayment_amounts_spec` | `Proofs/Repayment.lean` | `liquidation/math.rs::calculate_repayment_amounts` | one capped entry per merged leg, exact refunds, total `= Σ legUsd` ([notes](#theorem-notes)) | REP. `aggregate_positive_payments` returned `P` | INV-LIQ-02 |
-| `repay_entry_le_debt` | `Proofs/Repayment.lean` | same (per entry) | `amount ≤ D` and `amount ≤ offered` | an entry of the spec | INV-LIQ-02 |
-| `repay_kept_plus_refund` | `Proofs/Repayment.lean` | same (per leg) | overpaid leg: `kept + refund = offered`. Otherwise `kept = offered` (excess refunded exactly) | an entry/refund of the spec | INV-LIQ-02 |
-| `repay_loop_spec`, `usd_value_wad_spec`, `from_token_spec` | `Proofs/Repayment.lean` | loop. `PriceFeed::usd_value_wad`. `Wad::from_token` | loop invariant. `hu(a·10^(18−dec)·p/W)`. Exact upscale `a·10^(18−dec)` | as stated | INV-LIQ-02 |
-| `apply_liquidation_repayments_eq` | `Proofs/Apply.lean` | `liquidation/apply.rs::apply_liquidation_repayments` (`offered = None`) | equation: repays the *received* amounts, returns `u = Σ legRecv` ([notes](#theorem-notes)) | APP | INV-LIQ-03 |
-| `legRecv_le_planned`, `recvLeg_bounds` | `Proofs/Apply.lean` | same | `0 ≤ u ≤ Σ usd_wad`. Per leg `0 ≤ legRecv ≤ usd_wad` and `legRecv·amount ≤ usd_wad·received` on a short receipt | APP | INV-LIQ-03 |
-| `underdelivery_scales_seizures` | `Proofs/Apply.lean` | `apply_liquidation_repayments` → `scale_seizures_to_received` | `u ≤ planned`. A short receipt floors every seizure by `u/planned` ([notes](#theorem-notes)) | APP ([notes](#theorem-notes)) | INV-LIQ-03 |
-| `credited_shares_spec` | `Proofs/Apply.lean` | `apply.rs::credited_shares` | returns `S − ⌈bonus·fee/BPS⌉ ∈ [0, S]` | `0 ≤ bonus ≤ S`, fee `< BPS` | INV-LIQ-02 |
-| `check_bad_debt_after_liquidation_eq` | `Proofs/Apply.lean` | `apply.rs::check_bad_debt_after_liquidation` | equation: socializes exactly when `coll < debt ∧ coll ≤ 5 WAD` ([notes](#theorem-notes)) | none | INV-LIQ-04 |
-| `seizure_budget_spec` | `Proofs/Apply.lean` | `math.rs::calculate_seized_collateral` (budget steps) | `total_seizure_usd = hu(repay·(BPS+bonus)/BPS)` ([notes](#theorem-notes)) | `repay ≥ 0`, `0 ≤ bonus ≤ BPS`, result fits | INV-LIQ-02 |
-| `seizure_budget_exceeds_exact` | `Proofs/Apply.lean` | same | concrete case `repay = 10`, bonus 5%: budget 11 > exact 10.5 (rounding not in the protocol's favour, by < 1 WAD unit) | none | INV-LIQ-02 |
-| `liq_bps_to_wad_val`, `div_floor_saturating_val` | `Proofs/Apply.lean`, `Proofs/Totals.lean` | `Bps::to_wad`, `Wad::div_floor_saturating` | `b·10^14`. `min(i128::MAX, ⌊a·W/b⌋)` for `a ≥ 0`, `b > 0` | as stated | — |
+| Lean name | File | Rust function | Claim | Hypotheses | Invariants | Certora |
+|---|---|---|---|---|---|---|
+| `position_value_floor_spec` | `Proofs/Value.lean` | `common/src/rates/value.rs::position_value_floor` | returns `⌊⌊⌊s·i/R⌋/B⌋·p/W⌋` | VD | INV-RISK-02 | — |
+| `position_value_spec` | `Proofs/Value.lean` | `value.rs::position_value` | returns `hu(hu(hu(s·i/R)/B)·p/W)` | VD | INV-RISK-02 | — |
+| `position_value_ceil_spec` | `Proofs/Value.lean` | `value.rs::position_value_ceil` | returns `⌈⌈⌈s·i/R⌉/B⌉·p/W⌉` | VD | INV-RISK-02 | — |
+| `position_value_bracket` | `Proofs/Value.lean` | all three | all three return and `floor ≤ half-up ≤ ceil` | VD | INV-RISK-02 | `position_value_ceil_ge_floor` (`hf_lemma_rules`, bounded) |
+| `position_value_floor_ceil_exact` | `Proofs/Value.lean` | floor, ceil | `floor·RBW ≤ s·i·p ≤ ceil·RBW`: floor never overstates and ceil never understates the exact value | VD | INV-RISK-02 | — |
+| `apply_to_wad_floor_spec` | `Proofs/Value.lean` | `common/src/math/fp.rs::Bps::apply_to_wad_floor` | returns `⌊v·rate/BPS⌋` (single downward rounding, with per-leg LTV and threshold weighting in `risk/totals.rs`) | `0 ≤ rate ≤ BPS`, `v ≥ 0` | INV-RISK-02 | — |
+| `is_socializable_bad_debt_spec` | `Proofs/Curve.lean` | `liquidation/curve.rs::is_socializable_bad_debt` | never aborts. True iff `coll < debt ∧ coll ≤ 5 WAD` | none | INV-LIQ-04 | — |
+| `max_bonus_for_threshold_spec` | `Proofs/Curve.lean` | `curve.rs::max_bonus_for_threshold` | `p ≤ 0` → 0. `p > 0` → `⌊BPS(BPS−e)/e⌋`, `e = clamp(⌈p·BPS/W⌉, 1, BPS)` | none (all `i128`) | INV-LIQ-02 | — |
+| `max_bonus_for_threshold_bound` | `Proofs/Curve.lean` | same | `0 ≤ m ≤ BPS(BPS−1)` and `(BPS+m)·p ≤ BPS·W` (`(1+bonus)·proportion ≤ 1`) | `0 < p ≤ W` | INV-LIQ-02 | `derived_bonus_respects_threshold` |
+| `max_bonus_for_threshold_antitone` | `Proofs/Curve.lean` | same | `0 < p₁ ≤ p₂` → `m(p₂) ≤ m(p₁)` | as stated | INV-LIQ-02 | — |
+| `bonus_scale_spec` | `Proofs/Curve.lean` | `curve.rs::LiquidationCurve::bonus_scale` | returns `min(hu((target−hf)·W/(target−hf_max)), W)` | `0 ≤ hf_max < target ≤ 10 WAD`, `0 ≤ hf ≤ target` | — | — |
+| `calculate_linear_bonus_spec` | `Proofs/Curve.lean` | `curve.rs::calculate_linear_bonus_with_target` | exact bonus `b` ([notes](#theorem-notes)). `base ≤ b ≤ max` | validated curve, `hf ≥ 0`, `0 ≤ base ≤ max` | INV-LIQ-02 | `bonus_bounded`, `bonus_is_base_at_or_above_target` |
+| `calculate_linear_bonus_antitone` | `Proofs/Curve.lean` | same | `0 ≤ hf₁ ≤ hf₂` → `bonus(hf₂) ≤ bonus(hf₁)` | as above | INV-LIQ-02 | `bonus_monotone_in_hf` |
+| `calculate_linear_bonus_max_below_floor` | `Proofs/Curve.lean` | same | `hf ≤ hf_max`, factor = BPS → bonus = `max` | as above | INV-LIQ-02 | `bonus_is_max_below_curve_floor` |
+| `split_seized_shares_spec` | `Proofs/Shares.lean` | `liquidation/math.rs::split_seized_shares` | `fee = ⌈b·f/BPS⌉`, `fee + liq = S` exactly, both in range ([notes](#theorem-notes)) | `0 ≤ b ≤ S`, `f < BPS` | INV-LIQ-02 | — |
+| `scale_seizures_to_received_spec` | `Proofs/Seizure.lean` | `math.rs::scale_seizures_to_received` | on a short receipt, every entry scaled down by `received/planned` (`ScaledEntry`, [notes](#theorem-notes)) | `received ≥ 0`, entry domain ([notes](#theorem-notes)) | INV-LIQ-03 | — |
+| `ScaledEntry.proportional` | `Proofs/Seizure.lean` | same (per entry) | each scaled entry is proportional and no larger ([notes](#theorem-notes)) | `0 ≤ received < planned`, `shares, amount ≥ 0` | INV-LIQ-03 | — |
+| `mul_wad_ratio_floor_spec` | `Proofs/Wrappers.lean` | `common/src/math/fp.rs::Ray::mul_wad_ratio_floor` | returns `⌊x·n/d⌋` (one floor, and the WAD ratio is not quantised first) | `d ≠ 0`, the floor fits `i128` | INV-LIQ-03 | — |
+| `mul_wad_ratio_floor_le` | `Proofs/Wrappers.lean` | same | returns `⌊x·n/d⌋ ∈ [0, x]` | `x ≥ 0`, `0 ≤ n ≤ d`, `d > 0` | INV-LIQ-03 | — |
+| `apply_ratio_to_amount_floor_spec` | `Proofs/Wrappers.lean` | `fp.rs::Wad::apply_ratio_to_amount_floor` (`self = n`) | returns `⌊a·n/d⌋` | `d ≠ 0`, the floor fits `i128` | INV-LIQ-03 | — |
+| `apply_ratio_to_amount_floor_le` | `Proofs/Wrappers.lean` | same | returns `⌊a·n/d⌋ ∈ [0, a]` | `a ≥ 0`, `0 ≤ n ≤ d`, `d > 0` | INV-LIQ-03 | — |
+| `from_fraction_ceil_spec` | `Proofs/Wrappers.lean` | `fp.rs::Bps::from_fraction_ceil` | returns `⌈n·BPS/d⌉` | `d ≠ 0`, the ceiling fits `i128` | INV-LIQ-02 | — |
+| `from_fraction_ceil_nonneg` | `Proofs/Wrappers.lean` | same | returns `⌈n·BPS/d⌉ ≥ 0` | `n ≥ 0`, `d > 0`, `n·BPS ≤ (2^127−1)·d` | INV-LIQ-02 | — |
+| `apply_to_ray_ceil_spec` | `Proofs/Wrappers.lean` | `fp.rs::Bps::apply_to_ray_ceil` | returns `⌈v·b/BPS⌉` | the ceiling fits `i128` | INV-LIQ-02 | — |
+| `apply_to_ray_ceil_le` | `Proofs/Wrappers.lean` | same | returns `⌈v·b/BPS⌉ ∈ [0, v]` | `v ≥ 0`, `0 ≤ b ≤ BPS` | INV-LIQ-02 | — |
+| `mul_wad_ratio_floor_eq`, `apply_ratio_to_amount_floor_eq`, `from_fraction_ceil_eq`, `apply_to_ray_ceil_eq` | `Proofs/Wrappers.lean` | the four wrappers | each wrapper equals one raw call: `mul_div_floor(x, n, d)`, `mul_div_floor(a, n, d)`, `mul_div_ceil(n, BPS, d)`, `mul_div_ceil(v, b, BPS)` | none | — | — |
+| `sum_repaid_usd_spec` | `Proofs/Sum.lean` | `math.rs::sum_repaid_usd` | returns exactly `Σ usd_wad` | every prefix sum fits `i128` | INV-LIQ-02 | — |
+| `sum_repaid_usd_nonneg` | `Proofs/Sum.lean` | same | returns `Σ usd_wad ≥ 0` | all `usd_wad ≥ 0`, total `< 2^127` | INV-LIQ-02 | — |
+| `calculate_account_risk_totals_spec` | `Proofs/Totals.lean` | `risk/totals.rs::calculate_account_risk_totals` | exact sums of the four totals and the health factor, context unchanged ([notes](#theorem-notes)) | TOT | INV-RISK-02 | — |
+| `calculate_account_risk_totals_conservative` | `Proofs/Totals.lean` | same | collateral totals never overstate and debt never understates the exact value ([notes](#theorem-notes)) | TOT | INV-RISK-02 | `position_value_ceil_ge_floor` (per leg, bounded) |
+| `calculate_ltv_collateral_wad_spec` | `Proofs/Totals.lean` | `totals.rs::calculate_ltv_collateral_wad` | returns `Σ ⌊fv·min(LTV,LT)/BPS⌋` (same as the totals' `ltv_collateral`), context unchanged | TOT (supply half) | INV-RISK-02 | — |
+| `sum_debt_usd_spec` | `Proofs/Totals.lean` | `totals.rs::sum_debt_usd` | returns `Σ huv` (borrow index) `≤ Σ cv`, context unchanged | TOT (debt half) | INV-RISK-02 | — |
+| `totals_loop_spec`, `ltv_loop_spec`, `debt_loop_spec` | `Proofs/Totals.lean` | the three generated loops | exact accumulation, context unchanged | per-leg TOT, accumulator + remaining ceiling sum `< 2^127` | INV-RISK-02 | — |
+| `calculate_repayment_amounts_spec` | `Proofs/Repayment.lean` | `liquidation/math.rs::calculate_repayment_amounts` | one capped entry per merged leg, exact refunds, total `= Σ legUsd` ([notes](#theorem-notes)) | REP. `aggregate_positive_payments` returned `P` | INV-LIQ-02 | `liquidation_does_not_increase_repaid_debt` (account level, bounded) |
+| `repay_entry_le_debt` | `Proofs/Repayment.lean` | same (per entry) | `amount ≤ D` and `amount ≤ offered` | an entry of the spec | INV-LIQ-02 | `liquidation_does_not_increase_repaid_debt` |
+| `repay_kept_plus_refund` | `Proofs/Repayment.lean` | same (per leg) | overpaid leg: `kept + refund = offered`. Otherwise `kept = offered` (excess refunded exactly) | an entry/refund of the spec | INV-LIQ-02 | — |
+| `repay_loop_spec`, `usd_value_wad_spec`, `from_token_spec` | `Proofs/Repayment.lean` | loop. `PriceFeed::usd_value_wad`. `Wad::from_token` | loop invariant. `hu(a·10^(18−dec)·p/W)`. Exact upscale `a·10^(18−dec)` | as stated | INV-LIQ-02 | — |
+| `apply_liquidation_repayments_eq` | `Proofs/Apply.lean` | `liquidation/apply.rs::apply_liquidation_repayments` (`offered = None`) | equation: repays the *received* amounts, returns `u = Σ legRecv` ([notes](#theorem-notes)) | APP | INV-LIQ-03 | — |
+| `legRecv_le_planned`, `recvLeg_bounds` | `Proofs/Apply.lean` | same | `0 ≤ u ≤ Σ usd_wad`. Per leg `0 ≤ legRecv ≤ usd_wad` and `legRecv·amount ≤ usd_wad·received` on a short receipt | APP | INV-LIQ-03 | — |
+| `underdelivery_scales_seizures` | `Proofs/Apply.lean` | `apply_liquidation_repayments` → `scale_seizures_to_received` | `u ≤ planned`. A short receipt floors every seizure by `u/planned` ([notes](#theorem-notes)) | APP ([notes](#theorem-notes)) | INV-LIQ-03 | `liquidation_does_not_increase_seized_collateral` (account level) |
+| `credited_shares_spec` | `Proofs/Apply.lean` | `apply.rs::credited_shares` | returns `S − ⌈bonus·fee/BPS⌉ ∈ [0, S]` | `0 ≤ bonus ≤ S`, fee `< BPS` | INV-LIQ-02 | — |
+| `check_bad_debt_after_liquidation_eq` | `Proofs/Apply.lean` | `apply.rs::check_bad_debt_after_liquidation` | equation: socializes exactly when `coll < debt ∧ coll ≤ 5 WAD` ([notes](#theorem-notes)) | none | INV-LIQ-04 | `bad_debt_socialization_threshold_boundary` |
+| `seizure_budget_spec` | `Proofs/Apply.lean` | `math.rs::calculate_seized_collateral` (budget steps) | `total_seizure_usd = hu(repay·(BPS+bonus)/BPS)` ([notes](#theorem-notes)) | `repay ≥ 0`, `0 ≤ bonus ≤ BPS`, result fits | INV-LIQ-02 | — |
+| `seizure_budget_exceeds_exact` | `Proofs/Apply.lean` | same | concrete case `repay = 10`, bonus 5%: budget 11 > exact 10.5 (rounding not in the protocol's favour, by < 1 WAD unit) | none | INV-LIQ-02 | — |
+| `liq_bps_to_wad_val`, `div_floor_saturating_val` | `Proofs/Apply.lean`, `Proofs/Totals.lean` | `Bps::to_wad`, `Wad::div_floor_saturating` | `b·10^14`. `min(i128::MAX, ⌊a·W/b⌋)` for `a ≥ 0`, `b > 0` | as stated | — | — |
 
-Certora counterparts exist only for the theorems named here. The other theorems have none. `position_value_bracket` pairs with `position_value_ceil_ge_floor` (hf_lemma_rules, bounded). `max_bonus_for_threshold_bound` pairs with `derived_bonus_respects_threshold`. `calculate_linear_bonus_spec` pairs with `bonus_bounded` and `bonus_is_base_at_or_above_target`. `calculate_linear_bonus_antitone` pairs with `bonus_monotone_in_hf`. `calculate_linear_bonus_max_below_floor` pairs with `bonus_is_max_below_curve_floor`. `calculate_account_risk_totals_conservative` pairs with `position_value_ceil_ge_floor` (per leg, bounded). `calculate_repayment_amounts_spec` pairs with `liquidation_does_not_increase_repaid_debt` (account level, bounded). `repay_entry_le_debt` pairs with `liquidation_does_not_increase_repaid_debt`. `underdelivery_scales_seizures` pairs with `liquidation_does_not_increase_seized_collateral` (account level). `check_bad_debt_after_liquidation_eq` pairs with `bad_debt_socialization_threshold_boundary`.
+Rows marked `—` have no Certora counterpart.
 
 ### Theorem notes
 

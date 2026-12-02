@@ -33,7 +33,8 @@ Out of scope: `mock/`, `tests/`, `certora/`, `vendor/`, `services/`, `skills/`,
 `scripts/`, `configs/`, `docs/`, CI, and code behind the `testing` cargo
 feature unless it reaches a deployable WASM (ADR-0017). A flaw wholly inside
 `soroban-sdk`, the Soroban host, OpenZeppelin Stellar contracts, Blend,
-Aquarius, Soroswap, Reflector, or RedStone belongs to that project.
+Aquarius, Soroswap, Reflector, RedStone, Curve, Chainlink, Phoenix, Comet,
+Sushi, or DeFindex belongs to that project.
 
 ## Attacker
 
@@ -42,8 +43,10 @@ also be its own delegate, liquidator, or Credit receiver, or be a flash-loan or
 flash-position receiver. It can name a router venue in a swap payload and hold
 any listed token. It can spread a sequence over many ledgers so interest
 accrues between steps. The following parties are trusted: governance keys, role
-holders (PROPOSER, GUARDIAN, ORACLE), an honest oracle signer quorum,
-standalone router and oracle administrators, and the Soroban host.
+holders (`PROPOSER`, `CANCELLER`, `GUARDIAN`, `ORACLE`), an honest oracle
+signer quorum, standalone router and oracle administrators, and the Soroban host.
+Curator registrars are trusted only within their own hubs, spokes, and live
+cap grants.
 
 ## Execution model
 
@@ -151,6 +154,12 @@ repay or liquidate anyone, and run maintenance. Look for:
   delay (INV-AUTH-04, INV-AUTH-05).
 - A pool mutator reachable without the controller as owner (INV-AUTH-01).
 - An NFT mint, burn, or upgrade without the stored controller.
+- In `contracts/curator`: proposal-time cap-grant bypasses, `ForeignPause`
+  escalation against another registrar's hub asset, stale roles or grants
+  surviving an admin-epoch change, or unauthorized `cancel_proposal`.
+- In `contracts/price-aggregator`: `CurveStableLp` re-validation bypasses
+  (executable hash, ordered coins, live decimals, precision/rates) or
+  Chainlink `latest_round` bounds and staleness bypasses.
 
 ### Chained atomic execution
 
@@ -249,7 +258,8 @@ Each item is documented and accepted. Report an item only when its impact goes
 beyond the cited text.
 
 - Anything that needs a compromised governance, role, oracle-signer, or
-  standalone-administrator key (STRIDE Spoof.1, Elevation.1..10).
+  standalone-administrator key (STRIDE Spoof.1, Elevation.1, Elevation.3,
+  Elevation.6, Elevation.7, Elevation.10).
 - Fail-closed price outages that block valuation-dependent actions, including
   liquidation, and the dust-leg and LP-leg variants (DoS.1). Paused debt or
   `no_seize` collateral that blocks liquidation (DoS.2).

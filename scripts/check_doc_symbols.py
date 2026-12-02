@@ -53,9 +53,9 @@ EXTERNAL_SYMBOLS = {
     # error enum and the enumerable storage keys the position-NFT docs describe.
     "ApproveForAll", "NonFungibleTokenError",
     "OwnerTokensIndex", "GlobalTokens", "GlobalTokensIndex",
-    # stellar-governance (OpenZeppelin timelock): storage keys and predicates
-    # the keeper README describes.
-    "DONE_LEDGER", "MinDelay", "is_operation_done", "UnexecutedPredecessor",
+    # stellar-governance (OpenZeppelin timelock): storage key the keeper README
+    # describes.
+    "MinDelay",
     # mx-keyvault: the Azure credential env-var contract the keeper README
     # documents.
     "AZURE_IDENTITY_DISABLE_MANAGED_IDENTITY_CREDENTIAL",
@@ -76,20 +76,27 @@ FILE_ALLOW = {
     # A compiler-rt intrinsic the prover models, cited while explaining i128
     # arithmetic in the WASM front-end.
     "certora/README.md": {"__modti3"},
+    # External quote-server identifiers referenced while documenting route XDR
+    # encoding and simulation behavior.
+    "skills/xoxno-swap-aggregator/payload.md": {
+        "PROGRAM_VERSION", "STELLAR_PROGRAM_VERSION", "lp_fee_for",
+    },
+    "skills/xoxno-swap-aggregator/composition.md": {"build_attempt_ladder"},
 }
 
 
-# Skill directories that document a service living in another repository: the
-# public REST API (the XOXNO public API) and the swap-aggregator quote server
+# Skill files that document a service living in another repository: the
+# public REST API (the XOXNO public API) and the swap-aggregator quote server API
 # (the XOXNO quote server). Their names -- NestJS DTOs and pipes, quote
 # server structs and env vars -- are real, but nothing in this repo defines
 # them, so the check cannot resolve them and there is no local code for them to
-# go stale against. Scoped to these two trees, not all of skills/: the other
-# skills cite this repo's contracts and stay gated. check_doc_links.py still
-# covers every file here.
+# go stale against. Scoped to the REST/quote API docs, not all of skills/: the
+# other skill files (including swap-aggregator SKILL.md, payload.md, and
+# composition.md) cite this repo's contracts and stay gated. check_doc_links.py
+# still covers every file here.
 EXTERNAL_DOC_DIRS = (
     "skills/xoxno-lending-data/",
-    "skills/xoxno-swap-aggregator/",
+    "skills/xoxno-swap-aggregator/api.md",
 )
 
 

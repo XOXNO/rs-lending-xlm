@@ -82,7 +82,7 @@ pub fn deposit(env: Env, from: Address, amount: i128) -> u64 {
     let cfg: Config = env.storage().instance().get(&Key::Config).unwrap();
     token::Client::new(&env, &cfg.market.asset).transfer(
         &from,
-        env.current_contract_address(),
+        &env.current_contract_address(),
         &amount,
     );
     let lending = XoxnoLending::new(&env, &cfg.lending);

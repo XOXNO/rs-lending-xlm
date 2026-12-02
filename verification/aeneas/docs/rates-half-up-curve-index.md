@@ -141,7 +141,7 @@ Production hypotheses:
 
 ```sh
 cd verification/aeneas/lean   # environment as in rates-floor-ceil.md
-lake build RatesAeneas.Proofs.HalfUpWrappers RatesAeneas.Proofs.CurveRates RatesAeneas.Proofs.Index
+lake build RatesAeneas.Proofs.HalfUpWrappers RatesAeneas.Proofs.CurveRates RatesAeneas.Proofs.Index RatesAeneas.Proofs.TypedWrappers
 ```
 
 The files are `lean/FixedPoint/HalfUpSpec.lean` and, in
@@ -159,5 +159,7 @@ The files are `lean/FixedPoint/HalfUpSpec.lean` and, in
   states its exact value.
 * **`rescale_half_up` upscaling** (that is `from_asset_spec`) and the
   `Wad`/`Bps::to_wad`/`apply_to_wad` wrappers.
-* **`compound_interest`**: not extracted (array iteration). Its growth-factor
-  bound for `update_borrow_index` is a hypothesis.
+* **`compound_interest`**: not extracted in `RatesAeneas` (array iteration);
+  extracted and proved in `PoolAeneas`
+  ([pool.md](pool.md#compound-interest-compoundlean-commonsrcratescompoundrs)).
+  Its growth-factor bound for `update_borrow_index` is a hypothesis here.
