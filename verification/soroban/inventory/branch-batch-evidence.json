@@ -19,10 +19,44 @@
       "production_correspondence": false,
       "replay_credit": true,
       "theorem": {
-        "source": {
-          "path": "verification/soroban/pool-endpoints/PoolFlashMinimum.lean",
-          "sha256": "8390592afce1eaa9e191119f9a12e03f47348c9da7f34da830dbd5ce3147679f"
-        },
+        "sources": [
+          {
+            "path": "verification/soroban/pool-endpoints/PoolFlashMinimum.lean",
+            "sha256": "8390592afce1eaa9e191119f9a12e03f47348c9da7f34da830dbd5ce3147679f"
+          },
+          {
+            "path": "verification/soroban/supply/BalanceRequest.lean",
+            "sha256": "6888b3d2787c5fa804579d719a47cad8ea95962390a8b09b1eb264e12f0ee506"
+          },
+          {
+            "path": "verification/soroban/supply/ContractError.lean",
+            "sha256": "8e011c9a8089f2ab86be033db875542ca2ddc2067392318203e33f320ecc6b93"
+          },
+          {
+            "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
+            "sha256": "22c9758a14f83933f6bc7dadc6e6177632a0f34c2e5821529ffb77eb10899e42"
+          },
+          {
+            "path": "verification/soroban/controller-endpoints/PauseStorage.lean",
+            "sha256": "f5d42a207aa1a31231d168ebf1e4cf2a6f2b7a798358e37e99ba27433bb5a434"
+          },
+          {
+            "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
+            "sha256": "090564748640065e09e69ce92e122691fc926d6e027452b2d8673ac01f1c28b8"
+          },
+          {
+            "path": "verification/soroban/shared/PoolPayoutAmount.lean",
+            "sha256": "bc038f95fe121c98c4da379cf310fc985e8c3cd6edb8c5d23a88c0e6cec0d0ae"
+          },
+          {
+            "path": "verification/soroban/supply/ReceiptEncoding.lean",
+            "sha256": "6d9997c50007eb1837b56459e0f0850a02b4e87371d379579ba466766ca49a08"
+          },
+          {
+            "path": "verification/soroban/supply/ReceiptSubtraction.lean",
+            "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
+          }
+        ],
         "exact_type_declarations": [
           "LendingVerification.PoolFlashMinimum.loaded_public_flash_fee_reaches_wide_arithmetic",
           "LendingVerification.PoolFlashMinimum.loaded_wide_result_returns_flash_fee_to_public",
@@ -45,14 +79,14 @@
         "audited_declarations": 6,
         "custom_axioms": [],
         "transcript": {
-          "path": "verification/soroban/inventory/reviews/pool-flash-minimum-narrow.transcript.txt",
-          "sha256": "8e97011766a54968dbcdee3eee74c639f489037192e24097702a2c312c4ca77c"
+          "path": "verification/soroban/inventory/reviews/release-v210-flash-rerun-14eebb77.transcript.txt",
+          "sha256": "4395697986c7d1ef0b207cc2fedd02018648ad4cc9f6f82922102ae04763e832"
         }
       },
       "enforcing_replay": {
         "test": {
           "path": "tests/test-harness/tests/flash_loan_linked_wasm.rs",
-          "sha256": "e7479b2ba0167f152bffa81376d6f8deeb912889ea1e56e1abc5c2b235f06fd0"
+          "sha256": "4006bb09e65069885acb583b733d3f186121b0e71a756ef79ce07bb340608c40"
         },
         "test_name": "flash_loan_compiled_minimum_fee_and_shortfall_rollback",
         "artifact_sha256": "808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928",
@@ -92,10 +126,20 @@
       "production_correspondence": false,
       "replay_credit": true,
       "theorem": {
-        "source": {
-          "path": "verification/soroban/controller-endpoints/FlashPositionMinimum.lean",
-          "sha256": "1d00b74f9363803227bbb3d51d2e751468530675898d4abb25a317ac6243d2c2"
-        },
+        "sources": [
+          {
+            "path": "verification/soroban/controller-endpoints/FlashPositionMinimum.lean",
+            "sha256": "1d00b74f9363803227bbb3d51d2e751468530675898d4abb25a317ac6243d2c2"
+          },
+          {
+            "path": "verification/soroban/supply/ContractError.lean",
+            "sha256": "8e011c9a8089f2ab86be033db875542ca2ddc2067392318203e33f320ecc6b93"
+          },
+          {
+            "path": "verification/soroban/supply/ReceiptSubtraction.lean",
+            "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
+          }
+        ],
         "exact_type_declarations": [
           "LendingStrategy.FlashPositionMinimum.min_flag_exact",
           "LendingStrategy.FlashPositionMinimum.loaded_flash_position_accepts_collateral_minimum",
@@ -118,14 +162,14 @@
         "audited_declarations": 3,
         "custom_axioms": [],
         "transcript": {
-          "path": "verification/soroban/inventory/reviews/flash-position-minimum-narrow.transcript.txt",
-          "sha256": "14918063e6e0d74024debf73cd53a347f299637c7719c56f4b127aaf3b4699c2"
+          "path": "verification/soroban/inventory/reviews/release-v210-flash-rerun-14eebb77.transcript.txt",
+          "sha256": "4395697986c7d1ef0b207cc2fedd02018648ad4cc9f6f82922102ae04763e832"
         }
       },
       "enforcing_replay": {
         "test": {
           "path": "tests/test-harness/tests/flash_position_linked_wasm.rs",
-          "sha256": "9cd2ebb63a5fd55f4d7bea4a4daf77429f04127f471b26368f8745d5b4d05f68"
+          "sha256": "68494ef0896861d3acb1e6c0c5c4fea1fa12eea519346d2b92916d0a6d9c87fa"
         },
         "test_name": "flash_position_compiled_books_fee_free_debt_and_rolls_back_short_collateral",
         "artifact_sha256": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b",
@@ -134,7 +178,7 @@
           "path": "verification/soroban/strategy/FlashPositionReplay.lean.in",
           "sha256": "cf017d7d69f2996fedc5607419f6a3a67d22cd2741df94d019c97f2ebcb971e6"
         },
-        "generated_lean_sha256": "bbf1ef677827da58f87ddfa80f21c32d0f9e80faf17976e77daccb9630b5ca21"
+        "generated_lean_sha256": "55308dafad48c8a22f433071df0ce8463347c025d11958dd2ef21c193ef74838"
       },
       "independent_review": {
         "reviewer": "/root/borrow_completion",
@@ -331,7 +375,7 @@
       "theorem": {
         "source": {
           "path": "verification/soroban/borrow/PoolBorrowOwner.lean",
-          "sha256": "477088cb05d29bcc6fe082c1c7a6fc44478ba9b5ba26c9da1486d86a06642e46"
+          "sha256": "c44a83b1e86eda91600fa3c723ada596be0c168eedffb8f97ebc75f696ac364c"
         },
         "exact_type_declarations": [
           "LendingBorrow.PoolOwner.poolOwnerPresenceSelectsGetter",
@@ -347,8 +391,8 @@
         "artifact": "pool.wasm",
         "sha256": "808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928",
         "checker": {
-          "path": "verification/soroban/borrow/PoolBorrowOwner.lean",
-          "sha256": "477088cb05d29bcc6fe082c1c7a6fc44478ba9b5ba26c9da1486d86a06642e46"
+          "path": "verification/soroban/borrow/PoolBorrowOwnerCheck.lean",
+          "sha256": "c9d701e613317a5895b5250542ce46fb984e7db4b66c1deb4e67c822436016af"
         },
         "release_manifest": {
           "path": "verification/soroban/supply/v2.1.0.sha256",
@@ -360,16 +404,16 @@
         "custom_axioms": [],
         "transcript": {
           "path": "verification/soroban/inventory/reviews/borrow-pool-owner-seam-narrow.transcript.txt",
-          "sha256": "26c3b6754f74fefe345f775f33eefce87cad3d4be09344ef0194f7766d39b6fd"
+          "sha256": "e1ea5136019033ae0dbed49697f88ed1a37eaf749dc721e3f19a20a7c286aaea"
         }
       },
       "enforcing_replay": null,
       "independent_review": {
-        "reviewer": "/root/borrow_completion",
+        "reviewer": "/root/linked",
         "decision": "approved",
         "report": {
           "path": "verification/soroban/inventory/reviews/borrow-pool-owner-seam-narrow.md",
-          "sha256": "445f457850345dd777298888628c108bf6bb58c173a257ceaff0843fcbb8ea6e"
+          "sha256": "66323c737c4c435e078333e87ad29aabfab8ffa6a6bc091a9451ca0ecdd985d4"
         }
       },
       "excluded": [

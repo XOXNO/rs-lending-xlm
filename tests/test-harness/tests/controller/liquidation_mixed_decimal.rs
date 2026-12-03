@@ -48,6 +48,36 @@ fn wbtc_8() -> MarketPreset {
     }
 }
 
+/// A coarse debt token can make the old one-native-unit full-seizure tolerance
+/// worth nearly a million dollars, even though its decimal and oracle values
+/// pass the protocol's configuration bounds.
+#[test]
+fn insolvent_public_liquidation_keeps_seizure_backed_with_expensive_debt_unit() {
+    let mut t = LendingTest::new()
+        .with_market(make_market("USDC6", 6, usd(1), 5_000_000.0))
+        .with_market(make_market("LOW3", 3, usd(990_000_000), 10.0))
+        .build();
+
+    t.supply(ALICE, "USDC6", 3_000_000.0);
+    t.borrow_raw(ALICE, "LOW3", 2);
+    t.set_price("USDC6", usd(1) * 197 / 300);
+    assert!(t.health_factor_raw(ALICE) < controller::constants::WAD);
+    assert!(t.total_collateral_raw(ALICE) < t.total_debt_raw(ALICE));
+
+    t.get_or_create_user(LIQUIDATOR);
+    let before = t.token_balance_raw(LIQUIDATOR, "USDC6");
+    t.liquidate_with_mode(LIQUIDATOR, ALICE, "LOW3", 0.001, SeizeMode::Transfer);
+    let received = t.token_balance_raw(LIQUIDATOR, "USDC6") - before;
+    let received_usd_wad = received * t.resolve_market("USDC6").price_wad / 1_000_000;
+
+    // At a 5% base bonus the $990,000 repayment backs about $1,039,500.
+    // The old release branch transfers almost the entire $1,970,000 book.
+    assert!(
+        received_usd_wad <= usd(1_040_000),
+        "public liquidation transferred {received_usd_wad} USD WAD for one debt unit"
+    );
+}
+
 fn sol_9() -> MarketPreset {
     MarketPreset {
         name: "SOL9",

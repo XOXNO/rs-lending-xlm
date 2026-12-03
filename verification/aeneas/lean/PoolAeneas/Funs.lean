@@ -88,6 +88,26 @@ impl_def aeneas_pool_shim.I256.Insts.CoreCmpPartialOrdI256 :
     aeneas_pool_shim.I256.Insts.CoreCmpPartialOrdI256
 }
 
+/-- Trait implementation: [aeneas_pool_shim::{impl aeneas_pool_shim::IntoVal<aeneas_pool_shim::Env, aeneas_pool_shim::Val> for T}]
+    Source: 'shim/src/lib.rs', lines 273:0-273:31
+    Name pattern: [aeneas_pool_shim::IntoVal<@T, aeneas_pool_shim::Env, aeneas_pool_shim::Val>] -/
+@[reducible, rust_trait_impl
+  "aeneas_pool_shim::IntoVal<@T, aeneas_pool_shim::Env, aeneas_pool_shim::Val>"]
+def aeneas_pool_shim.IntoValTEnvVal.Blanket (T : Type _) :
+  aeneas_pool_shim.IntoVal T aeneas_pool_shim.Env aeneas_pool_shim.Val := {
+  into_val := aeneas_pool_shim.IntoValTEnvVal.Blanket.into_val
+}
+
+/-- Trait implementation: [aeneas_pool_shim::{impl aeneas_pool_shim::TryFromVal<aeneas_pool_shim::Env, aeneas_pool_shim::Val> for T}]
+    Source: 'shim/src/lib.rs', lines 279:0-279:34
+    Name pattern: [aeneas_pool_shim::TryFromVal<@T, aeneas_pool_shim::Env, aeneas_pool_shim::Val>] -/
+@[reducible, rust_trait_impl
+  "aeneas_pool_shim::TryFromVal<@T, aeneas_pool_shim::Env, aeneas_pool_shim::Val>"]
+def aeneas_pool_shim.TryFromValTEnvVal.Blanket (T : Type _) :
+  aeneas_pool_shim.TryFromVal T aeneas_pool_shim.Env aeneas_pool_shim.Val := {
+  try_from_val := aeneas_pool_shim.TryFromValTEnvVal.Blanket.try_from_val T
+}
+
 /-- [pool_aeneas::constants::shared::RAY]
     Source: 'src/../../../../common/src/constants/shared.rs', lines 5:0-5:60
     Visibility: public -/
@@ -100,6 +120,13 @@ def constants.shared.RAY : Std.I128 := 1000000000000000000000000000#i128
 @[global_simps, irreducible]
 def constants.pool.SUPPLY_INDEX_FLOOR_RAW : Result Std.I128 :=
   constants.shared.RAY / 1000#i128
+
+/-- [pool_aeneas::constants::pool::MAX_BORROW_RATE_RAY]
+    Source: 'src/../../../../common/src/constants/pool.rs', lines 13:0-13:46
+    Visibility: public -/
+@[global_simps, irreducible]
+def constants.pool.MAX_BORROW_RATE_RAY : Result Std.I128 :=
+  2#i128 * constants.shared.RAY
 
 /-- [pool_aeneas::constants::pool::LIQUIDATION_BUFFER_BPS]
     Source: 'src/../../../../common/src/constants/pool.rs', lines 17:0-17:45
@@ -153,11 +180,29 @@ def constants.pool.MAX_MARKET_ENTRY_RAY : Result Std.I128 := do
 @[global_simps, irreducible]
 def constants.shared.RAY_DECIMALS : Std.U32 := 27#u32
 
+/-- [pool_aeneas::constants::shared::WAD_DECIMALS]
+    Source: 'src/../../../../common/src/constants/shared.rs', lines 17:0-17:33
+    Visibility: public -/
+@[global_simps, irreducible]
+def constants.shared.WAD_DECIMALS : Std.U32 := 18#u32
+
+/-- [pool_aeneas::constants::shared::MIN_BORROWABLE_ASSET_DECIMALS]
+    Source: 'src/../../../../common/src/constants/shared.rs', lines 23:0-23:49
+    Visibility: public -/
+@[global_simps, irreducible]
+def constants.shared.MIN_BORROWABLE_ASSET_DECIMALS : Std.U32 := 3#u32
+
 /-- [pool_aeneas::constants::shared::MILLISECONDS_PER_YEAR]
     Source: 'src/../../../../common/src/constants/shared.rs', lines 34:0-34:54
     Visibility: public -/
 @[global_simps, irreducible]
 def constants.shared.MILLISECONDS_PER_YEAR : Std.U64 := 31556926000#u64
+
+/-- [pool_aeneas::constants::shared::MAX_FLASHLOAN_FEE_BPS]
+    Source: 'src/../../../../common/src/constants/shared.rs', lines 46:0-46:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def constants.shared.MAX_FLASHLOAN_FEE_BPS : Std.I128 := 500#i128
 
 /-- [pool_aeneas::constants::shared::ONE_DAY_LEDGERS]
     Source: 'src/../../../../common/src/constants/shared.rs', lines 67:0-67:47 -/
@@ -726,6 +771,18 @@ def math.fp.Ray.mul_ray_ratio
   Result math.fp.Ray
   := do
   let i ← math.fp_core.mul_div_half_up env self numerator denominator
+  ok i
+
+/-- [pool_aeneas::math::fp::{pool_aeneas::math::fp::Ray}::mul_ray_ratio_floor_saturating]:
+    Source: 'src/../../../../common/src/math/fp.rs', lines 104:4-116:5
+    Visibility: public -/
+def math.fp.Ray.mul_ray_ratio_floor_saturating
+  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (numerator : math.fp.Ray)
+  (denominator : math.fp.Ray) :
+  Result math.fp.Ray
+  := do
+  let i ←
+    math.fp_core.mul_div_floor_saturating env self numerator denominator
   ok i
 
 /-- [pool_aeneas::math::fp_core::div_ceil_i128]:
@@ -1993,15 +2050,36 @@ def rates.simulate.accrue_step
           value_capped := b1
         }
 
-/-- [pool_aeneas::ttl::renew_instance]:
-    Source: 'src/../../../../common/src/ttl.rs', lines 11:0-15:1
+/-- [pool_aeneas::types::pool::{impl core::convert::From<&'_0 pool_aeneas::types::pool::PoolStateRaw> for pool_aeneas::types::pool::PoolState}::from]:
+    Source: 'src/../../../../common/src/types/pool.rs', lines 633:4-643:5
     Visibility: public -/
-def ttl.renew_instance (env : aeneas_pool_shim.Env) : Result Unit := do
-  let s ← aeneas_pool_shim.Env.storage env
-  let i ← aeneas_pool_shim.Storage.instance s
-  let i1 ← constants.shared.TTL_THRESHOLD_INSTANCE
-  let i2 ← constants.shared.TTL_BUMP_INSTANCE
-  aeneas_pool_shim.Instance.extend_ttl i i1 i2
+def types.pool.PoolState.Insts.CoreConvertFromShared0PoolStateRaw.from
+  (r : types.pool.PoolStateRaw) : Result types.pool.PoolState := do
+  let r1 ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      r.supplied
+  let r2 ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      r.borrowed
+  let r3 ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      r.revenue
+  let r4 ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      r.borrow_index
+  let r5 ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      r.supply_index
+  ok
+    {
+      supplied := r1,
+      borrowed := r2,
+      revenue := r3,
+      borrow_index := r4,
+      supply_index := r5,
+      last_timestamp := r.last_timestamp,
+      cash := r.cash
+    }
 
 /-- [pool_aeneas::types::pool::{impl core::convert::From<&'_0 pool_aeneas::types::pool::MarketParamsRaw> for pool_aeneas::types::pool::MarketParams}::from]:
     Source: 'src/../../../../common/src/types/pool.rs', lines 103:4-119:5
@@ -2053,6 +2131,220 @@ def types.pool.MarketParams.Insts.CoreConvertFromShared0MarketParamsRaw.from
       asset_decimals := r.asset_decimals
     }
 
+/-- [pool_aeneas::rates::simulate::simulate_update_indexes_body]: loop body 0:
+    Source: 'src/../../../../common/src/rates/simulate.rs', lines 226:4-243:5 -/
+@[rust_loop_body]
+def rates.simulate.simulate_update_indexes_body_loop.body
+  (env : aeneas_pool_shim.Env) (r : math.fp.Ray)
+  (params : types.pool.MarketParams) (supplied : math.fp.Ray)
+  (borrow_index : math.fp.Ray) (supply_index : math.fp.Ray)
+  (remaining : Std.U64) :
+  Result (ControlFlow (math.fp.Ray × math.fp.Ray × math.fp.Ray × Std.U64)
+    (math.fp.Ray × math.fp.Ray))
+  := do
+  if remaining > 0#u64
+  then
+    let chunk ←
+      lift (core.cmp.impls.OrdU64.min remaining
+        rates.compound.MAX_COMPOUND_DELTA_MS)
+    let step ←
+      rates.simulate.accrue_step env params r supplied borrow_index
+        supply_index chunk
+    let supplied1 ← math.fp.Ray.checked_add supplied env step.revenue_shares
+    let remaining1 ← remaining - chunk
+    ok (cont (supplied1, step.borrow_index, step.supply_index, remaining1))
+  else ok (done (borrow_index, supply_index))
+
+/-- [pool_aeneas::rates::simulate::simulate_update_indexes_body]: loop 0:
+    Source: 'src/../../../../common/src/rates/simulate.rs', lines 226:4-243:5 -/
+@[rust_loop]
+def rates.simulate.simulate_update_indexes_body_loop
+  (env : aeneas_pool_shim.Env) (r : math.fp.Ray)
+  (params : types.pool.MarketParams) (supplied : math.fp.Ray)
+  (borrow_index : math.fp.Ray) (supply_index : math.fp.Ray)
+  (remaining : Std.U64) :
+  Result (math.fp.Ray × math.fp.Ray)
+  := do
+  loop
+    (fun (supplied1, borrow_index1, supply_index1, remaining1) =>
+      rates.simulate.simulate_update_indexes_body_loop.body env r params
+      supplied1 borrow_index1 supply_index1 remaining1)
+    (supplied, borrow_index, supply_index, remaining)
+
+/-- [pool_aeneas::rates::simulate::simulate_update_indexes_body]:
+    Source: 'src/../../../../common/src/rates/simulate.rs', lines 204:0-249:1 -/
+def rates.simulate.simulate_update_indexes_body
+  (env : aeneas_pool_shim.Env) (current_timestamp : Std.U64)
+  (sync : types.pool.PoolSyncData) :
+  Result types.pool.MarketIndex
+  := do
+  let state ←
+    types.pool.PoolState.Insts.CoreConvertFromShared0PoolStateRaw.from
+      sync.state
+  let total_delta_ms ←
+    lift (core.num.U64.saturating_sub current_timestamp state.last_timestamp)
+  if total_delta_ms = 0#u64
+  then
+    ok
+      { borrow_index := state.borrow_index, supply_index := state.supply_index
+      }
+  else
+    let params ←
+      types.pool.MarketParams.Insts.CoreConvertFromShared0MarketParamsRaw.from
+        sync.params
+    let (borrow_index, supply_index) ←
+      rates.simulate.simulate_update_indexes_body_loop env state.borrowed
+        params state.supplied state.borrow_index state.supply_index
+        total_delta_ms
+    ok { borrow_index, supply_index }
+
+/-- [pool_aeneas::rates::simulate::simulate_update_indexes_dispatch]:
+    Source: 'src/../../../../common/src/rates/simulate.rs', lines 176:0-182:1 -/
+def rates.simulate.simulate_update_indexes_dispatch
+  (env : aeneas_pool_shim.Env) (current_timestamp : Std.U64)
+  (sync : types.pool.PoolSyncData) :
+  Result types.pool.MarketIndex
+  := do
+  rates.simulate.simulate_update_indexes_body env current_timestamp sync
+
+/-- [pool_aeneas::rates::simulate::simulate_update_indexes]:
+    Source: 'src/../../../../common/src/rates/simulate.rs', lines 166:0-172:1
+    Visibility: public -/
+def rates.simulate.simulate_update_indexes
+  (env : aeneas_pool_shim.Env) (current_timestamp : Std.U64)
+  (sync : types.pool.PoolSyncData) :
+  Result types.pool.MarketIndex
+  := do
+  rates.simulate.simulate_update_indexes_dispatch env current_timestamp sync
+
+/-- [pool_aeneas::ttl::renew_instance]:
+    Source: 'src/../../../../common/src/ttl.rs', lines 11:0-15:1
+    Visibility: public -/
+def ttl.renew_instance (env : aeneas_pool_shim.Env) : Result Unit := do
+  let s ← aeneas_pool_shim.Env.storage env
+  let i ← aeneas_pool_shim.Storage.instance s
+  let i1 ← constants.shared.TTL_THRESHOLD_INSTANCE
+  let i2 ← constants.shared.TTL_BUMP_INSTANCE
+  aeneas_pool_shim.Instance.extend_ttl i i1 i2
+
+/-- [pool_aeneas::types::pool::{pool_aeneas::types::pool::MarketParamsRaw}::rate_model_view]:
+    Source: 'src/../../../../common/src/types/pool.rs', lines 48:4-62:5
+    Visibility: public -/
+def types.pool.MarketParamsRaw.rate_model_view
+  (self : types.pool.MarketParamsRaw) :
+  Result types.pool.InterestRateModel
+  := do
+  ok
+    {
+      max_borrow_rate := self.max_borrow_rate,
+      base_borrow_rate := self.base_borrow_rate,
+      slope1 := self.slope1,
+      slope2 := self.slope2,
+      slope3 := self.slope3,
+      mid_utilization := self.mid_utilization,
+      optimal_utilization := self.optimal_utilization,
+      max_utilization := self.max_utilization,
+      reserve_factor := self.reserve_factor,
+      is_flashloanable := self.is_flashloanable,
+      flashloan_fee := self.flashloan_fee
+    }
+
+/-- [pool_aeneas::types::pool::steepness_does_not_fall]:
+    Source: 'src/../../../../common/src/types/pool.rs', lines 268:0-281:1 -/
+def types.pool.steepness_does_not_fall
+  (env : aeneas_pool_shim.Env) (rise : Std.I128) (width : Std.I128)
+  (next_rise : Std.I128) (next_width : Std.I128) :
+  Result Bool
+  := do
+  let r ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      rise
+  let r1 ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      next_rise
+  let r2 ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      width
+  let r3 ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      next_width
+  let r4 ← math.fp.Ray.mul_ray_ratio_floor_saturating r1 env r2 r3
+  core.cmp.PartialOrd.le.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay r
+    r4
+
+/-- [pool_aeneas::types::pool::{pool_aeneas::types::pool::InterestRateModel}::verify]:
+    Source: 'src/../../../../common/src/types/pool.rs', lines 187:4-258:5
+    Visibility: public -/
+def types.pool.InterestRateModel.verify
+  (self : types.pool.InterestRateModel) (env : aeneas_pool_shim.Env) :
+  Result Unit
+  := do
+  massert (self.base_borrow_rate >= 0#i128)
+  massert (¬ (self.slope1 < 0#i128))
+  massert (¬ (self.slope2 < 0#i128))
+  massert (¬ (self.slope3 < 0#i128))
+  massert (¬ (self.slope1 > self.max_borrow_rate))
+  massert (¬ (self.slope2 > self.max_borrow_rate))
+  massert (¬ (self.slope3 > self.max_borrow_rate))
+  massert (self.max_borrow_rate > self.base_borrow_rate)
+  let i ← constants.pool.MAX_BORROW_RATE_RAY
+  massert (self.max_borrow_rate <= i)
+  let i1 ← self.base_borrow_rate + self.slope1
+  let i2 ← i1 + self.slope2
+  let i3 ← i2 + self.slope3
+  massert (i3 <= self.max_borrow_rate)
+  massert (self.mid_utilization > 0#i128)
+  massert (self.optimal_utilization > self.mid_utilization)
+  massert (self.optimal_utilization < constants.shared.RAY)
+  massert (¬ (self.max_utilization < self.optimal_utilization))
+  massert (¬ (self.max_utilization > constants.shared.RAY))
+  let optimal_width ← self.optimal_utilization - self.mid_utilization
+  let top_width ← constants.shared.RAY - self.optimal_utilization
+  let b ←
+    types.pool.steepness_does_not_fall env self.slope1 self.mid_utilization
+      self.slope2 optimal_width
+  massert b
+  let b1 ←
+    types.pool.steepness_does_not_fall env self.slope2 optimal_width
+      self.slope3 top_width
+  massert b1
+  let i4 ← I128.Insts.CoreConvertFromU32.from self.reserve_factor
+  massert (i4 < constants.shared.BPS)
+  let i5 ← I128.Insts.CoreConvertFromU32.from self.flashloan_fee
+  massert (i5 <= constants.shared.MAX_FLASHLOAN_FEE_BPS)
+
+/-- [pool_aeneas::types::pool::{pool_aeneas::types::pool::MarketParamsRaw}::verify]:
+    Source: 'src/../../../../common/src/types/pool.rs', lines 67:4-80:5
+    Visibility: public -/
+def types.pool.MarketParamsRaw.verify
+  (self : types.pool.MarketParamsRaw) (env : aeneas_pool_shim.Env) :
+  Result Unit
+  := do
+  massert (self.asset_decimals <= constants.shared.WAD_DECIMALS)
+  massert ((¬ self.is_flashloanable) || (self.asset_decimals >=
+    constants.shared.MIN_BORROWABLE_ASSET_DECIMALS))
+  let irm ← types.pool.MarketParamsRaw.rate_model_view self
+  types.pool.InterestRateModel.verify irm env
+
+/-- [pool_aeneas::types::pool::{impl core::clone::Clone for pool_aeneas::types::pool::ScaledPositionRaw}::clone]:
+    Source: 'src/../../../../common/src/types/pool.rs', lines 340:9-340:14
+    Visibility: public -/
+def types.pool.ScaledPositionRaw.Insts.CoreCloneClone.clone
+  (self : types.pool.ScaledPositionRaw) :
+  Result types.pool.ScaledPositionRaw
+  := do
+  let i ← lift (core.clone.impls.CloneI128.clone self.scaled_amount)
+  ok { scaled_amount := i }
+
+/-- [pool_aeneas::types::pool::{impl core::clone::Clone for pool_aeneas::types::pool::MarketIndexRaw}::clone]:
+    Source: 'src/../../../../common/src/types/pool.rs', lines 400:9-400:14
+    Visibility: public -/
+def types.pool.MarketIndexRaw.Insts.CoreCloneClone.clone
+  (self : types.pool.MarketIndexRaw) : Result types.pool.MarketIndexRaw := do
+  let i ← lift (core.clone.impls.CloneI128.clone self.borrow_index)
+  let i1 ← lift (core.clone.impls.CloneI128.clone self.supply_index)
+  ok { borrow_index := i, supply_index := i1 }
+
 /-- [pool_aeneas::types::pool::{impl core::clone::Clone for pool_aeneas::types::pool::HubAssetKey}::clone]:
     Source: 'src/../../../../common/src/types/pool.rs', lines 527:9-527:14
     Visibility: public -/
@@ -2062,36 +2354,127 @@ def types.pool.HubAssetKey.Insts.CoreCloneClone.clone
   let a ← aeneas_pool_shim.Address.Insts.CoreCloneClone.clone self.asset
   ok { hub_id := i, asset := a }
 
-/-- [pool_aeneas::types::pool::{impl core::convert::From<&'_0 pool_aeneas::types::pool::PoolStateRaw> for pool_aeneas::types::pool::PoolState}::from]:
-    Source: 'src/../../../../common/src/types/pool.rs', lines 633:4-643:5
+/-- [pool_aeneas::types::pool::{impl core::clone::Clone for pool_aeneas::types::pool::MarketStateSnapshot}::clone]:
+    Source: 'src/../../../../common/src/types/pool.rs', lines 435:9-435:14
     Visibility: public -/
-def types.pool.PoolState.Insts.CoreConvertFromShared0PoolStateRaw.from
-  (r : types.pool.PoolStateRaw) : Result types.pool.PoolState := do
-  let r1 ←
-    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-      r.supplied
-  let r2 ←
-    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-      r.borrowed
-  let r3 ←
-    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-      r.revenue
-  let r4 ←
-    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-      r.borrow_index
-  let r5 ←
-    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-      r.supply_index
+def types.pool.MarketStateSnapshot.Insts.CoreCloneClone.clone
+  (self : types.pool.MarketStateSnapshot) :
+  Result types.pool.MarketStateSnapshot
+  := do
+  let hak ← types.pool.HubAssetKey.Insts.CoreCloneClone.clone self.hub_asset
+  let i ← lift (core.clone.impls.CloneU64.clone self.timestamp)
+  let i1 ← lift (core.clone.impls.CloneI128.clone self.supply_index)
+  let i2 ← lift (core.clone.impls.CloneI128.clone self.borrow_index)
+  let i3 ← lift (core.clone.impls.CloneI128.clone self.cash)
+  let i4 ← lift (core.clone.impls.CloneI128.clone self.supplied)
+  let i5 ← lift (core.clone.impls.CloneI128.clone self.borrowed)
+  let i6 ← lift (core.clone.impls.CloneI128.clone self.revenue)
   ok
     {
-      supplied := r1,
-      borrowed := r2,
-      revenue := r3,
-      borrow_index := r4,
-      supply_index := r5,
-      last_timestamp := r.last_timestamp,
-      cash := r.cash
+      hub_asset := hak,
+      timestamp := i,
+      supply_index := i1,
+      borrow_index := i2,
+      cash := i3,
+      supplied := i4,
+      borrowed := i5,
+      revenue := i6
     }
+
+/-- Trait implementation: [pool_aeneas::types::pool::{impl core::clone::Clone for pool_aeneas::types::pool::MarketStateSnapshot}]
+    Source: 'src/../../../../common/src/types/pool.rs', lines 435:9-435:14 -/
+@[reducible]
+def types.pool.MarketStateSnapshot.Insts.CoreCloneClone : core.clone.Clone
+  types.pool.MarketStateSnapshot := {
+  clone := types.pool.MarketStateSnapshot.Insts.CoreCloneClone.clone
+}
+
+/-- [pool_aeneas::types::pool::{impl core::clone::Clone for pool_aeneas::types::pool::PoolPositionMutation}::clone]:
+    Source: 'src/../../../../common/src/types/pool.rs', lines 458:9-458:14
+    Visibility: public -/
+def types.pool.PoolPositionMutation.Insts.CoreCloneClone.clone
+  (self : types.pool.PoolPositionMutation) :
+  Result types.pool.PoolPositionMutation
+  := do
+  let spr ←
+    types.pool.ScaledPositionRaw.Insts.CoreCloneClone.clone self.position
+  let mir ←
+    types.pool.MarketIndexRaw.Insts.CoreCloneClone.clone self.market_index
+  let i ← lift (core.clone.impls.CloneI128.clone self.actual_amount)
+  let i1 ← lift (core.clone.impls.CloneU32.clone self.asset_decimals)
+  ok
+    {
+      position := spr,
+      market_index := mir,
+      actual_amount := i,
+      asset_decimals := i1
+    }
+
+/-- Trait implementation: [pool_aeneas::types::pool::{impl core::clone::Clone for pool_aeneas::types::pool::PoolPositionMutation}]
+    Source: 'src/../../../../common/src/types/pool.rs', lines 458:9-458:14 -/
+@[reducible]
+def types.pool.PoolPositionMutation.Insts.CoreCloneClone : core.clone.Clone
+  types.pool.PoolPositionMutation := {
+  clone := types.pool.PoolPositionMutation.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [pool_aeneas::types::pool::{impl core::clone::Clone for pool_aeneas::types::pool::HubAssetKey}]
+    Source: 'src/../../../../common/src/types/pool.rs', lines 527:9-527:14 -/
+@[reducible]
+def types.pool.HubAssetKey.Insts.CoreCloneClone : core.clone.Clone
+  types.pool.HubAssetKey := {
+  clone := types.pool.HubAssetKey.Insts.CoreCloneClone.clone
+}
+
+/-- [pool_aeneas::types::pool::{impl core::cmp::PartialEq<pool_aeneas::types::pool::HubAssetKey> for pool_aeneas::types::pool::HubAssetKey}::eq]:
+    Source: 'src/../../../../common/src/types/pool.rs', lines 527:27-527:36
+    Visibility: public -/
+def types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq
+  (self : types.pool.HubAssetKey) (other : types.pool.HubAssetKey) :
+  Result Bool
+  := do
+  if self.hub_id = other.hub_id
+  then
+    aeneas_pool_shim.Address.Insts.CoreCmpPartialEqAddress.eq self.asset
+      other.asset
+  else ok false
+
+/-- Trait implementation: [pool_aeneas::types::pool::{impl core::cmp::PartialEq<pool_aeneas::types::pool::HubAssetKey> for pool_aeneas::types::pool::HubAssetKey}]
+    Source: 'src/../../../../common/src/types/pool.rs', lines 527:27-527:36 -/
+@[reducible]
+impl_def types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey :
+  core.cmp.PartialEq types.pool.HubAssetKey types.pool.HubAssetKey := {
+  eq := types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey
+}
+
+/-- [pool_aeneas::types::pool::{impl core::clone::Clone for pool_aeneas::types::pool::PoolAction}::clone]:
+    Source: 'src/../../../../common/src/types/pool.rs', lines 545:9-545:14
+    Visibility: public -/
+def types.pool.PoolAction.Insts.CoreCloneClone.clone
+  (self : types.pool.PoolAction) : Result types.pool.PoolAction := do
+  let spr ←
+    types.pool.ScaledPositionRaw.Insts.CoreCloneClone.clone self.position
+  let i ← lift (core.clone.impls.CloneI128.clone self.amount)
+  let hak ← types.pool.HubAssetKey.Insts.CoreCloneClone.clone self.hub_asset
+  ok { position := spr, amount := i, hub_asset := hak }
+
+/-- [pool_aeneas::types::pool::{impl core::clone::Clone for pool_aeneas::types::pool::PoolSupplyEntry}::clone]:
+    Source: 'src/../../../../common/src/types/pool.rs', lines 555:9-555:14
+    Visibility: public -/
+def types.pool.PoolSupplyEntry.Insts.CoreCloneClone.clone
+  (self : types.pool.PoolSupplyEntry) : Result types.pool.PoolSupplyEntry := do
+  let pa ← types.pool.PoolAction.Insts.CoreCloneClone.clone self.action
+  ok { action := pa }
+
+/-- Trait implementation: [pool_aeneas::types::pool::{impl core::clone::Clone for pool_aeneas::types::pool::PoolSupplyEntry}]
+    Source: 'src/../../../../common/src/types/pool.rs', lines 555:9-555:14 -/
+@[reducible]
+def types.pool.PoolSupplyEntry.Insts.CoreCloneClone : core.clone.Clone
+  types.pool.PoolSupplyEntry := {
+  clone := types.pool.PoolSupplyEntry.Insts.CoreCloneClone.clone
+}
 
 /-- [pool_aeneas::validation::require_positive_amount]:
     Source: 'src/../../../../common/src/validation.rs', lines 18:0-20:1
@@ -2106,6 +2489,23 @@ def validation.require_positive_amount
 def validation.require_nonneg_amount
   (env : aeneas_pool_shim.Env) (amount : Std.I128) : Result Unit := do
   massert (amount >= 0#i128)
+
+/-- [pool_aeneas::validation::require_wasm_executable]:
+    Source: 'src/../../../../common/src/validation.rs', lines 79:0-85:1 -/
+def validation.require_wasm_executable
+  (env : aeneas_pool_shim.Env)
+  (executable : Option aeneas_pool_shim.Executable) :
+  Result Unit
+  := do
+  let b ←
+    match executable with
+    | none => ok false
+    | some e =>
+      match e with
+      | aeneas_pool_shim.Executable.Wasm _ => ok true
+      | aeneas_pool_shim.Executable.StellarAsset => ok false
+      | aeneas_pool_shim.Executable.Account => ok false
+  massert b
 
 /-- [pool_aeneas::market_cache::cash::{pool_aeneas::market_cache::Cache}::require_reserves]:
     Source: 'src/../../../../contracts/pool/src/cache/cash.rs', lines 15:4-21:5 -/
@@ -2181,6 +2581,21 @@ def market_cache.cash.Cache.debit_cash
       market_cache.cash.Cache.debit_cash.closure.Insts.CoreOpsFunctionFnOnceTupleI128
       o self.env
   ok { self with cash := i }
+
+/-- [pool_aeneas::market_cache::cash::{pool_aeneas::market_cache::Cache}::transfer_out]:
+    Source: 'src/../../../../contracts/pool/src/cache/cash.rs', lines 46:4-53:5 -/
+def market_cache.cash.Cache.transfer_out
+  (self : market_cache.Cache) (recipient : aeneas_pool_shim.Address)
+  (amount : Std.I128) :
+  Result Unit
+  := do
+  validation.require_nonneg_amount self.env amount
+  if amount = 0#i128
+  then ok ()
+  else
+    let tok ← aeneas_pool_shim.token.Client.new self.env self.params.asset_id
+    let a ← aeneas_pool_shim.Env.current_contract_address self.env
+    aeneas_pool_shim.token.Client.transfer tok a recipient amount
 
 /-- [pool_aeneas::market_cache::{pool_aeneas::market_cache::Cache}::load]:
     Source: 'src/../../../../contracts/pool/src/cache/mod.rs', lines 50:4-72:5 -/
@@ -2851,14 +3266,42 @@ def ops.borrow.accounting
       entry.action.amount
   ok { cache := cache2, mutation, snapshot }
 
+/-- [pool_aeneas::ops::borrow::apply]:
+    Source: 'src/../../../../contracts/pool/src/ops/borrow.rs', lines 25:0-36:1 -/
+def ops.borrow.apply
+  (env : aeneas_pool_shim.Env) (receiver : aeneas_pool_shim.Address)
+  (entry : types.pool.PoolBorrowEntry) :
+  Result (types.pool.PoolPositionMutation × types.pool.MarketStateSnapshot)
+  := do
+  let outcome ← ops.borrow.accounting env entry
+  market_cache.cash.Cache.transfer_out outcome.cache receiver
+    outcome.mutation.actual_amount
+  ok (outcome.mutation, outcome.snapshot)
+
+/-- [pool_aeneas::ops::flash::require_flash_balance]:
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 251:0-257:1 -/
+def ops.flash.require_flash_balance
+  (env : aeneas_pool_shim.Env) (observed : Std.I128) (expected : Std.I128) :
+  Result Unit
+  := do
+  massert (observed = expected)
+
+/-- [pool_aeneas::ops::flash::require_flash_allowance]:
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 243:0-249:1 -/
+def ops.flash.require_flash_allowance
+  (env : aeneas_pool_shim.Env) (observed : Std.I128) (required : Std.I128) :
+  Result Unit
+  := do
+  massert (observed >= required)
+
 /-- [pool_aeneas::ops::flash::terms::{impl core::ops::function::FnOnce<(), i128> for pool_aeneas::ops::flash::terms::{closure#2}<'_0, '_1>}::call_once]:
-    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 119:28-119:81 -/
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 173:28-173:81 -/
 def ops.flash.terms.closure_2.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
   (c : ops.flash.terms.closure_2) (_ : Unit) : Result Std.I128 := do
   fail panic
 
 /-- Trait implementation: [pool_aeneas::ops::flash::terms::{impl core::ops::function::FnOnce<(), i128> for pool_aeneas::ops::flash::terms::{closure#2}<'_0, '_1>}]
-    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 119:28-119:81 -/
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 173:28-173:81 -/
 @[reducible]
 def ops.flash.terms.closure_2.Insts.CoreOpsFunctionFnOnceTupleI128 :
   core.ops.function.FnOnce ops.flash.terms.closure_2 Unit Std.I128 := {
@@ -2867,13 +3310,13 @@ def ops.flash.terms.closure_2.Insts.CoreOpsFunctionFnOnceTupleI128 :
 }
 
 /-- [pool_aeneas::ops::flash::terms::{impl core::ops::function::FnOnce<(), i128> for pool_aeneas::ops::flash::terms::{closure#1}<'_0, '_1>}::call_once]:
-    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 116:28-116:81 -/
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 170:28-170:81 -/
 def ops.flash.terms.closure_1.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
   (c : ops.flash.terms.closure_1) (_ : Unit) : Result Std.I128 := do
   fail panic
 
 /-- Trait implementation: [pool_aeneas::ops::flash::terms::{impl core::ops::function::FnOnce<(), i128> for pool_aeneas::ops::flash::terms::{closure#1}<'_0, '_1>}]
-    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 116:28-116:81 -/
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 170:28-170:81 -/
 @[reducible]
 def ops.flash.terms.closure_1.Insts.CoreOpsFunctionFnOnceTupleI128 :
   core.ops.function.FnOnce ops.flash.terms.closure_1 Unit Std.I128 := {
@@ -2882,13 +3325,13 @@ def ops.flash.terms.closure_1.Insts.CoreOpsFunctionFnOnceTupleI128 :
 }
 
 /-- [pool_aeneas::ops::flash::terms::{impl core::ops::function::FnOnce<(), i128> for pool_aeneas::ops::flash::terms::{closure}<'_0, '_1>}::call_once]:
-    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 113:28-113:81 -/
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 167:28-167:81 -/
 def ops.flash.terms.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
   (c : ops.flash.terms.closure) (_ : Unit) : Result Std.I128 := do
   fail panic
 
 /-- Trait implementation: [pool_aeneas::ops::flash::terms::{impl core::ops::function::FnOnce<(), i128> for pool_aeneas::ops::flash::terms::{closure}<'_0, '_1>}]
-    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 113:28-113:81 -/
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 167:28-167:81 -/
 @[reducible]
 def ops.flash.terms.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
   core.ops.function.FnOnce ops.flash.terms.closure Unit Std.I128 := {
@@ -2897,7 +3340,7 @@ def ops.flash.terms.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 }
 
 /-- [pool_aeneas::ops::flash::terms]:
-    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 107:0-121:1 -/
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 161:0-175:1 -/
 def ops.flash.terms
   (env : aeneas_pool_shim.Env) (amount : Std.I128) (fee_bps : Std.U32)
   (pre_balance : Std.I128) :
@@ -2927,8 +3370,56 @@ def ops.flash.terms
       balance_after_repayment := i3
     }
 
+/-- [pool_aeneas::ops::flash::settle]:
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 102:0-125:1 -/
+def ops.flash.settle
+  {Io : Type _} (FlashIoInst : ops.flash.FlashIo Io)
+  (env : aeneas_pool_shim.Env) (io : Io) (loan : ops.flash.FlashLoan) :
+  Result (Std.I128 × Io)
+  := do
+  let (i, io1) ← FlashIoInst.balance io loan.pool
+  let terms ← ops.flash.terms env loan.amount loan.fee_bps i
+  let io2 ← FlashIoInst.payout io1 loan.pool loan.receiver loan.amount
+  let (i1, io3) ← FlashIoInst.balance io2 loan.pool
+  ops.flash.require_flash_balance env i1 terms.balance_after_payout
+  let io4 ←
+    FlashIoInst.callback io3 loan.receiver loan.initiator loan.amount
+      terms.fee loan.pool loan.data
+  let (i2, io5) ← FlashIoInst.balance io4 loan.pool
+  ops.flash.require_flash_balance env i2 terms.balance_after_payout
+  let (i3, io6) ← FlashIoInst.allowance io5 loan.receiver loan.pool
+  ops.flash.require_flash_allowance env i3 terms.total_repayment
+  let io7 ←
+    FlashIoInst.pull io6 loan.receiver loan.pool terms.total_repayment
+  let (i4, io8) ← FlashIoInst.balance io7 loan.pool
+  ops.flash.require_flash_balance env i4 terms.balance_after_repayment
+  ok (terms.fee, io8)
+
+/-- [pool_aeneas::ops::renewed_market]:
+    Source: 'src/../../../../contracts/pool/src/ops/mod.rs', lines 38:0-41:1 -/
+def ops.renewed_market
+  (env : aeneas_pool_shim.Env) (hub_asset : types.pool.HubAssetKey) :
+  Result market_cache.Cache
+  := do
+  ttl.renew_instance env
+  ops.synced_market env hub_asset
+
+/-- [pool_aeneas::ops::flash::prepare]:
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 130:0-141:1 -/
+def ops.flash.prepare
+  (env : aeneas_pool_shim.Env) (hub_asset : types.pool.HubAssetKey)
+  (amount : Std.I128) :
+  Result market_cache.Cache
+  := do
+  validation.require_positive_amount env amount
+  let cache ← ops.renewed_market env hub_asset
+  let mp ← market_cache.Cache.impl.params cache
+  massert mp.is_flashloanable
+  market_cache.cash.Cache.require_reserves cache amount
+  ok cache
+
 /-- [pool_aeneas::ops::flash::book_fee]:
-    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 124:0-128:1 -/
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 178:0-182:1 -/
 def ops.flash.book_fee
   (cache : market_cache.Cache) (fee : Std.I128) :
   Result market_cache.Cache
@@ -2940,7 +3431,7 @@ def ops.flash.book_fee
   market_cache.cash.Cache.credit_cash cache1 fee
 
 /-- [pool_aeneas::ops::flash::finalize]:
-    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 135:0-139:1 -/
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 189:0-193:1 -/
 def ops.flash.finalize
   (env : aeneas_pool_shim.Env) (cache : market_cache.Cache) (fee : Std.I128) :
   Result market_cache.Cache
@@ -2951,14 +3442,215 @@ def ops.flash.finalize
   events.emit_market_state env mss
   ok cache1
 
-/-- [pool_aeneas::ops::renewed_market]:
-    Source: 'src/../../../../contracts/pool/src/ops/mod.rs', lines 38:0-41:1 -/
-def ops.renewed_market
-  (env : aeneas_pool_shim.Env) (hub_asset : types.pool.HubAssetKey) :
-  Result market_cache.Cache
+/-- [pool_aeneas::ops::market::initial_state]:
+    Source: 'src/../../../../contracts/pool/src/ops/market.rs', lines 38:0-48:1 -/
+def ops.market.initial_state
+  (now : Std.U64) : Result types.pool.PoolStateRaw := do
+  ok
+    {
+      supplied := 0#i128,
+      borrowed := 0#i128,
+      revenue := 0#i128,
+      borrow_index := constants.shared.RAY,
+      supply_index := constants.shared.RAY,
+      last_timestamp := now,
+      cash := 0#i128
+    }
+
+/-- [pool_aeneas::ops::market::create]:
+    Source: 'src/../../../../contracts/pool/src/ops/market.rs', lines 17:0-36:1 -/
+def ops.market.create
+  (env : aeneas_pool_shim.Env) (hub_id : Std.U32)
+  (params : types.pool.MarketParamsRaw) :
+  Result Unit
   := do
   ttl.renew_instance env
-  ops.synced_market env hub_asset
+  types.pool.MarketParamsRaw.verify params env
+  let a ← aeneas_pool_shim.Address.Insts.CoreCloneClone.clone params.asset_id
+  let b ← storage.market_exists env { hub_id, asset := a }
+  massert (¬ b)
+  storage.write_params env { hub_id, asset := a } params
+  let i ← time.now_ms env
+  let psr ← ops.market.initial_state i
+  storage.write_state env { hub_id, asset := a } psr
+  storage.renew_market env { hub_id, asset := a }
+  events.emit_market_params env hub_id a params
+
+/-- [pool_aeneas::ops::market::apply_rate_model]:
+    Source: 'src/../../../../contracts/pool/src/ops/market.rs', lines 62:0-75:1 -/
+def ops.market.apply_rate_model
+  (params : types.pool.MarketParamsRaw) (model : types.pool.InterestRateModel)
+  :
+  Result types.pool.MarketParamsRaw
+  := do
+  ok
+    {
+      params
+        with
+        max_borrow_rate := model.max_borrow_rate,
+        base_borrow_rate := model.base_borrow_rate,
+        slope1 := model.slope1,
+        slope2 := model.slope2,
+        slope3 := model.slope3,
+        mid_utilization := model.mid_utilization,
+        optimal_utilization := model.optimal_utilization,
+        max_utilization := model.max_utilization,
+        reserve_factor := model.reserve_factor,
+        is_flashloanable := model.is_flashloanable,
+        flashloan_fee := model.flashloan_fee
+    }
+
+/-- [pool_aeneas::ops::market::replace_rate_model]:
+    Source: 'src/../../../../contracts/pool/src/ops/market.rs', lines 52:0-59:1 -/
+def ops.market.replace_rate_model
+  (env : aeneas_pool_shim.Env) (hub_asset : types.pool.HubAssetKey)
+  (model : types.pool.InterestRateModel) :
+  Result Unit
+  := do
+  let c ← ops.renewed_market env hub_asset
+  let _ ← market_cache.Cache.commit c
+  let mpr ← storage.read_params env hub_asset
+  let params ← ops.market.apply_rate_model mpr model
+  storage.write_params env hub_asset params
+  types.pool.MarketParamsRaw.verify params env
+  events.emit_market_params env hub_asset.hub_id hub_asset.asset params
+
+/-- [pool_aeneas::ops::market::accrue]: loop body 0:
+    Source: 'src/../../../../contracts/pool/src/ops/market.rs', lines 85:4-89:5 -/
+@[rust_loop_body]
+def ops.market.accrue_loop.body
+  (env : aeneas_pool_shim.Env)
+  (iter : aeneas_pool_shim.VecIter types.pool.HubAssetKey) :
+  Result (ControlFlow (aeneas_pool_shim.VecIter types.pool.HubAssetKey) Unit)
+  := do
+  let (o, iter1) ←
+    aeneas_pool_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done ())
+  | some hub_asset =>
+    let cache ← market_cache.Cache.load env hub_asset
+    let cache1 ← interest.global_sync env cache
+    let mss ← market_cache.Cache.commit cache1
+    events.emit_market_state env mss
+    ok (cont iter1)
+
+/-- [pool_aeneas::ops::market::accrue]: loop 0:
+    Source: 'src/../../../../contracts/pool/src/ops/market.rs', lines 85:4-89:5 -/
+@[rust_loop]
+def ops.market.accrue_loop
+  (iter : aeneas_pool_shim.VecIter types.pool.HubAssetKey)
+  (env : aeneas_pool_shim.Env) :
+  Result Unit
+  := do
+  loop
+    (fun iter1 => ops.market.accrue_loop.body env iter1)
+    iter
+
+/-- [pool_aeneas::ops::market::accrue]:
+    Source: 'src/../../../../contracts/pool/src/ops/market.rs', lines 82:0-90:1 -/
+def ops.market.accrue
+  (env : aeneas_pool_shim.Env)
+  (hub_assets : aeneas_pool_shim.Vec types.pool.HubAssetKey) :
+  Result Unit
+  := do
+  ttl.renew_instance env
+  let iter ←
+    aeneas_pool_shim.Vec.iter types.pool.HubAssetKey.Insts.CoreCloneClone
+      hub_assets
+  ops.market.accrue_loop iter env
+
+/-- [pool_aeneas::ops::run_batch_with]: loop body 0:
+    Source: 'src/../../../../contracts/pool/src/ops/mod.rs', lines 101:4-110:5 -/
+@[rust_loop_body]
+def ops.run_batch_with_loop.body
+  {E : Type _} {R : Type _} {T2 : Type _} (corecloneCloneInst :
+  core.clone.Clone R) (BatchLegInst : ops.BatchLeg T2 E R)
+  (env : aeneas_pool_shim.Env) (unique_markets : Bool)
+  (iter : aeneas_pool_shim.VecIter E) (leg : T2)
+  (results : aeneas_pool_shim.Vec R)
+  (snapshots : aeneas_pool_shim.Vec types.pool.MarketStateSnapshot)
+  (markets : aeneas_pool_shim.Vec types.pool.HubAssetKey) :
+  Result (ControlFlow ((aeneas_pool_shim.VecIter E) × T2 ×
+    (aeneas_pool_shim.Vec R) × (aeneas_pool_shim.Vec
+    types.pool.MarketStateSnapshot) × (aeneas_pool_shim.Vec
+    types.pool.HubAssetKey)) ((aeneas_pool_shim.Vec R) × (aeneas_pool_shim.Vec
+    types.pool.MarketStateSnapshot)))
+  := do
+  let (o, iter1) ←
+    aeneas_pool_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (results, snapshots))
+  | some entry =>
+    let ((result, snapshot), leg1) ← BatchLegInst.apply leg env entry
+    let (markets1, snapshot1) ←
+      if unique_markets
+      then
+        do
+        let repeated ←
+          aeneas_pool_shim.Vec.contains
+            types.pool.HubAssetKey.Insts.CoreCloneClone
+            types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey markets
+            snapshot.hub_asset
+        massert (¬ repeated)
+        let hak ←
+          types.pool.HubAssetKey.Insts.CoreCloneClone.clone snapshot.hub_asset
+        let markets2 ←
+          aeneas_pool_shim.Vec.push_back
+            types.pool.HubAssetKey.Insts.CoreCloneClone markets hak
+        ok (markets2, snapshot)
+      else ok (markets, snapshot)
+    let results1 ←
+      aeneas_pool_shim.Vec.push_back corecloneCloneInst results result
+    let snapshots1 ←
+      aeneas_pool_shim.Vec.push_back
+        types.pool.MarketStateSnapshot.Insts.CoreCloneClone snapshots snapshot1
+    ok (cont (iter1, leg1, results1, snapshots1, markets1))
+
+/-- [pool_aeneas::ops::run_batch_with]: loop 0:
+    Source: 'src/../../../../contracts/pool/src/ops/mod.rs', lines 101:4-110:5 -/
+@[rust_loop]
+def ops.run_batch_with_loop
+  {E : Type _} {R : Type _} {T2 : Type _} (corecloneCloneInst :
+  core.clone.Clone R) (BatchLegInst : ops.BatchLeg T2 E R)
+  (iter : aeneas_pool_shim.VecIter E) (env : aeneas_pool_shim.Env)
+  (unique_markets : Bool) (leg : T2) (results : aeneas_pool_shim.Vec R)
+  (snapshots : aeneas_pool_shim.Vec types.pool.MarketStateSnapshot)
+  (markets : aeneas_pool_shim.Vec types.pool.HubAssetKey) :
+  Result ((aeneas_pool_shim.Vec R) × (aeneas_pool_shim.Vec
+    types.pool.MarketStateSnapshot))
+  := do
+  loop
+    (fun (iter1, leg1, results1, snapshots1, markets1) =>
+      ops.run_batch_with_loop.body corecloneCloneInst BatchLegInst env
+      unique_markets iter1 leg1 results1 snapshots1 markets1)
+    (iter, leg, results, snapshots, markets)
+
+/-- [pool_aeneas::ops::run_batch_with]:
+    Source: 'src/../../../../contracts/pool/src/ops/mod.rs', lines 86:0-114:1 -/
+def ops.run_batch_with
+  {E : Type _} {R : Type _} {T2 : Type _} (aeneas_pool_shimIntoValEEnvValInst :
+  aeneas_pool_shim.IntoVal E aeneas_pool_shim.Env aeneas_pool_shim.Val)
+  (aeneas_pool_shimTryFromValEEnvValInst : aeneas_pool_shim.TryFromVal E
+  aeneas_pool_shim.Env aeneas_pool_shim.Val) (corecloneCloneInst :
+  core.clone.Clone E) (aeneas_pool_shimIntoValREnvValInst :
+  aeneas_pool_shim.IntoVal R aeneas_pool_shim.Env aeneas_pool_shim.Val)
+  (aeneas_pool_shimTryFromValREnvValInst : aeneas_pool_shim.TryFromVal R
+  aeneas_pool_shim.Env aeneas_pool_shim.Val) (corecloneCloneInst1 :
+  core.clone.Clone R) (BatchLegInst : ops.BatchLeg T2 E R)
+  (env : aeneas_pool_shim.Env) (entries : aeneas_pool_shim.Vec E)
+  (unique_markets : Bool) (leg : T2) :
+  Result (aeneas_pool_shim.Vec R)
+  := do
+  ttl.renew_instance env
+  let results ← aeneas_pool_shim.Vec.new R env
+  let snapshots ← aeneas_pool_shim.Vec.new types.pool.MarketStateSnapshot env
+  let markets ← aeneas_pool_shim.Vec.new types.pool.HubAssetKey env
+  let iter ← aeneas_pool_shim.Vec.iter corecloneCloneInst entries
+  let (results1, snapshots1) ←
+    ops.run_batch_with_loop corecloneCloneInst1 BatchLegInst iter env
+      unique_markets leg results snapshots markets
+  events.emit_market_state_batch env snapshots1
+  ok results1
 
 /-- [pool_aeneas::ops::net_settle::apply]:
     Source: 'src/../../../../contracts/pool/src/ops/net_settle.rs', lines 23:0-61:1 -/
@@ -3082,6 +3774,17 @@ def ops.repay.accounting
     market_cache.report.Cache.position_mutation cache2 position1 net_repay
   ok { cache := cache2, mutation, snapshot, overpayment }
 
+/-- [pool_aeneas::ops::repay::apply]:
+    Source: 'src/../../../../contracts/pool/src/ops/repay.rs', lines 25:0-34:1 -/
+def ops.repay.apply
+  (env : aeneas_pool_shim.Env) (payer : aeneas_pool_shim.Address)
+  (action : types.pool.PoolAction) :
+  Result (types.pool.PoolPositionMutation × types.pool.MarketStateSnapshot)
+  := do
+  let outcome ← ops.repay.accounting env action
+  market_cache.cash.Cache.transfer_out outcome.cache payer outcome.overpayment
+  ok (outcome.mutation, outcome.snapshot)
+
 /-- [pool_aeneas::ops::revenue::accounting]:
     Source: 'src/../../../../contracts/pool/src/ops/revenue.rs', lines 39:0-55:1 -/
 def ops.revenue.accounting
@@ -3187,11 +3890,11 @@ def ops.strategy.accounting
       amount_to_send
   ok { cache := cache3, mutation, fee }
 
-/-- [pool_aeneas::ops::supply::apply]:
-    Source: 'src/../../../../contracts/pool/src/ops/supply.rs', lines 21:0-45:1 -/
-def ops.supply.apply
+/-- [pool_aeneas::ops::supply::prepare]:
+    Source: 'src/../../../../contracts/pool/src/ops/supply.rs', lines 51:0-71:1 -/
+def ops.supply.prepare
   (env : aeneas_pool_shim.Env) (entry : types.pool.PoolSupplyEntry) :
-  Result (types.pool.PoolPositionMutation × types.pool.MarketStateSnapshot)
+  Result (market_cache.Cache × math.fp.Ray)
   := do
   let (cache, position) ← ops.load_leg env entry.action
   guards.require_backed_market env cache
@@ -3206,11 +3909,60 @@ def ops.supply.apply
   let cache1 ← market_cache.shares.Cache.mint_supply cache minted
   guards.require_within_entry_ceiling env cache1
   let cache2 ← market_cache.cash.Cache.credit_cash cache1 entry.action.amount
-  let snapshot ← market_cache.Cache.commit cache2
+  ok (cache2, position1)
+
+/-- [pool_aeneas::ops::supply::apply]:
+    Source: 'src/../../../../contracts/pool/src/ops/supply.rs', lines 38:0-48:1 -/
+def ops.supply.apply
+  (env : aeneas_pool_shim.Env) (entry : types.pool.PoolSupplyEntry) :
+  Result (types.pool.PoolPositionMutation × types.pool.MarketStateSnapshot)
+  := do
+  let (cache, position) ← ops.supply.prepare env entry
+  let snapshot ← market_cache.Cache.commit cache
   let ppm ←
-    market_cache.report.Cache.position_mutation cache2 position1
+    market_cache.report.Cache.position_mutation cache position
       entry.action.amount
   ok (ppm, snapshot)
+
+/-- [pool_aeneas::ops::supply::{impl pool_aeneas::ops::BatchLeg<pool_aeneas::types::pool::PoolSupplyEntry, pool_aeneas::types::pool::PoolPositionMutation> for pool_aeneas::ops::supply::SupplyLeg}::apply]:
+    Source: 'src/../../../../contracts/pool/src/ops/supply.rs', lines 23:4-29:5 -/
+def
+  ops.supply.SupplyLeg.Insts.Pool_aeneasOpsBatchLegPoolSupplyEntryPoolPositionMutation.apply
+  (self : ops.supply.SupplyLeg) (env : aeneas_pool_shim.Env)
+  (entry : types.pool.PoolSupplyEntry) :
+  Result ((types.pool.PoolPositionMutation × types.pool.MarketStateSnapshot)
+    × ops.supply.SupplyLeg)
+  := do
+  let p ← ops.supply.apply env entry
+  ok (p, self)
+
+/-- Trait implementation: [pool_aeneas::ops::supply::{impl pool_aeneas::ops::BatchLeg<pool_aeneas::types::pool::PoolSupplyEntry, pool_aeneas::types::pool::PoolPositionMutation> for pool_aeneas::ops::supply::SupplyLeg}]
+    Source: 'src/../../../../contracts/pool/src/ops/supply.rs', lines 22:0-30:1 -/
+@[reducible]
+def
+  ops.supply.SupplyLeg.Insts.Pool_aeneasOpsBatchLegPoolSupplyEntryPoolPositionMutation
+  : ops.BatchLeg ops.supply.SupplyLeg types.pool.PoolSupplyEntry
+  types.pool.PoolPositionMutation := {
+  apply :=
+    ops.supply.SupplyLeg.Insts.Pool_aeneasOpsBatchLegPoolSupplyEntryPoolPositionMutation.apply
+}
+
+/-- [pool_aeneas::ops::supply::apply_batch]:
+    Source: 'src/../../../../contracts/pool/src/ops/supply.rs', lines 16:0-18:1 -/
+def ops.supply.apply_batch
+  (env : aeneas_pool_shim.Env)
+  (entries : aeneas_pool_shim.Vec types.pool.PoolSupplyEntry) :
+  Result (aeneas_pool_shim.Vec types.pool.PoolPositionMutation)
+  := do
+  ops.run_batch_with (aeneas_pool_shim.IntoValTEnvVal.Blanket
+    types.pool.PoolSupplyEntry) (aeneas_pool_shim.TryFromValTEnvVal.Blanket
+    types.pool.PoolSupplyEntry) types.pool.PoolSupplyEntry.Insts.CoreCloneClone
+    (aeneas_pool_shim.IntoValTEnvVal.Blanket types.pool.PoolPositionMutation)
+    (aeneas_pool_shim.TryFromValTEnvVal.Blanket
+    types.pool.PoolPositionMutation)
+    types.pool.PoolPositionMutation.Insts.CoreCloneClone
+    ops.supply.SupplyLeg.Insts.Pool_aeneasOpsBatchLegPoolSupplyEntryPoolPositionMutation
+    env entries true ()
 
 /-- [pool_aeneas::ops::withdraw::withhold_liquidation_fee::{impl core::ops::function::FnOnce<(), i128> for pool_aeneas::ops::withdraw::withhold_liquidation_fee::{closure}<'_0, '_1>}::call_once]:
     Source: 'src/../../../../contracts/pool/src/ops/withdraw.rs', lines 145:24-145:77 -/
@@ -3334,5 +4086,26 @@ def ops.withdraw.accounting
     let mutation ←
       market_cache.report.Cache.position_mutation cache3 remaining gross_amount
     ok { cache := cache3, mutation, snapshot, net_transfer }
+
+/-- [pool_aeneas::ownable::get_owner]:
+    Source: 'src/ownable.rs', lines 16:0-18:1
+    Visibility: public -/
+def ownable.get_owner
+  (e : aeneas_pool_shim.Env) : Result (Option aeneas_pool_shim.Address) := do
+  let s ← aeneas_pool_shim.Env.storage e
+  let i ← aeneas_pool_shim.Storage.instance s
+  aeneas_pool_shim.Instance.get aeneas_pool_shim.Address i
+    ownable.OwnableStorageKey.Owner
+
+/-- [pool_aeneas::ownable::enforce_owner_auth]:
+    Source: 'src/ownable.rs', lines 20:0-26:1
+    Visibility: public -/
+def ownable.enforce_owner_auth
+  (e : aeneas_pool_shim.Env) : Result aeneas_pool_shim.Address := do
+  let o ← ownable.get_owner e
+  match o with
+  | none => fail panic
+  | some owner => aeneas_pool_shim.Address.require_auth owner
+                  ok owner
 
 end pool_aeneas

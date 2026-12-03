@@ -20,16 +20,18 @@
 //! cache of the production `Context` are not read by the extracted functions
 //! and are left out. See `../docs/extraction.md`, "Context model".
 
-use crate::errors::OracleError;
+use crate::errors::{OracleError, SpokeError};
 use crate::events::PositionAction;
 use crate::external::fetch_market_index;
 use crate::math::fp::Ray;
 use crate::spoke_usage::UsageSide;
+use crate::storage;
 use crate::types::{
-    AccountPosition, AssetConfig, HubAssetKey, MarketIndex, MarketIndexRaw, PriceFeed,
-    PriceFeedRaw, SpokeConfig,
+    SpokeAssetConfig,
+    Account, AccountPosition, AssetConfig, DebtPosition, HubAssetKey, MarketIndex, MarketIndexRaw, PriceFeed,
+    PoolSyncData, PriceFeedRaw, SpokeConfig,
 };
-use soroban_sdk::{panic_with_error, Address, Env, Map, Vec};
+use soroban_sdk::{assert_with_error, panic_with_error, Address, Env, Map, Vec};
 
 pub struct Context {
     pub(crate) env: Env,
@@ -38,6 +40,40 @@ pub struct Context {
 }
 
 impl Context {
+    pub(crate) fn env(&self) -> &Env {
+        &self.env
+    }
+
+    pub(crate) fn reset_spoke_context(&mut self) {
+        unimplemented!("opaque: clear only the projected-out spoke caches")
+    }
+
+    /// Renews Controller instance TTL before constructing the empty cache.
+    pub(crate) fn new(env: &Env) -> Self {
+        storage::renew_controller_instance(env);
+        Self::new_view(env)
+    }
+
+    fn new_view(env: &Env) -> Self {
+        Self {
+            env: env.clone(),
+            token_prices: Map::new(env),
+            market_indexes: Map::new(env),
+        }
+    }
+
+    pub(crate) fn persist_spoke_usage(&mut self) {
+        unimplemented!("opaque: buffered spoke usage writes")
+    }
+
+    pub(crate) fn emit_position_batch(&mut self, _account_id: u64, _account: &Account) {
+        unimplemented!("opaque: buffered position events")
+    }
+
+    pub(crate) fn fetch_prices(&mut self, _assets: &Vec<Address>) {
+        unimplemented!("opaque: price aggregator lookup")
+    }
+
     /// Loads missing prices by token address and missing indexes by hub-asset key.
     /// Already cached values are retained. Opaque; modelled in `FunsExternal.lean`.
     pub(crate) fn load_markets(&mut self, _hub_assets: &Vec<HubAssetKey>) {
@@ -59,10 +95,45 @@ impl Context {
         unimplemented!("opaque: modelled in FunsExternal.lean")
     }
 
+    /// Reads the full typed listing through the spoke-assets cache.
+    pub(crate) fn cached_spoke_asset(
+        &mut self,
+        _spoke_id: u32,
+        _hub_asset: &HubAssetKey,
+    ) -> Option<SpokeAssetConfig> {
+        unimplemented!("opaque: modeled typed cached listing read")
+    }
+
     /// Returns the spoke config, loading it once per spoke context; fails if
     /// the spoke does not exist. Opaque.
     pub(crate) fn spoke_config(&mut self, _spoke_id: u32) -> SpokeConfig {
         unimplemented!("opaque: modelled in FunsExternal.lean")
+    }
+
+    pub(crate) fn cached_pool_sync_data(&mut self, _hub_asset: &HubAssetKey) -> PoolSyncData {
+        unimplemented!("opaque: stored Pool sync response")
+    }
+
+    /// Checks the registered hub, projecting out the hub cache.
+    pub(crate) fn require_hub_active(&mut self, _hub_id: u32) {
+        unimplemented!("opaque: hub registry")
+    }
+
+    /// Returns listed risk parameters. Rejects a deprecated spoke.
+    pub(crate) fn require_listed_active_config(
+        &mut self,
+        spoke_id: u32,
+        hub_asset: &HubAssetKey,
+    ) -> AssetConfig {
+        self.active_spoke(spoke_id);
+        self.require_spoke_asset(spoke_id, hub_asset)
+    }
+
+    /// Returns the spoke config. Rejects deprecated spokes.
+    pub(crate) fn active_spoke(&mut self, spoke_id: u32) -> SpokeConfig {
+        let spoke = self.spoke_config(spoke_id);
+        assert_with_error!(&self.env, !spoke.is_deprecated, SpokeError::SpokeDeprecated);
+        spoke
     }
 
     /// Returns the listed asset config; fails if it is unlisted. Opaque.
@@ -77,6 +148,33 @@ impl Context {
         _side: UsageSide,
         _hub_asset: &HubAssetKey,
         _delta_scaled: Ray,
+    ) {
+        unimplemented!("opaque: modelled in FunsExternal.lean")
+    }
+
+    pub(crate) fn apply_spoke_entry(
+        &mut self,
+        _spoke_id: u32,
+        _side: UsageSide,
+        _hub_asset: &HubAssetKey,
+        _delta_scaled: Ray,
+        _index: &MarketIndexRaw,
+        _asset_decimals: u32,
+    ) {
+        unimplemented!("opaque: modelled in FunsExternal.lean")
+    }
+
+    pub(crate) fn put_market_index(&mut self, hub_asset: &HubAssetKey, index: &MarketIndexRaw) {
+        self.market_indexes.set(hub_asset.clone(), index.clone());
+    }
+
+    pub(crate) fn record_debt_position_update(
+        &mut self,
+        _action: PositionAction,
+        _hub_asset: &HubAssetKey,
+        _index_ray: i128,
+        _amount: i128,
+        _position: &DebtPosition,
     ) {
         unimplemented!("opaque: modelled in FunsExternal.lean")
     }

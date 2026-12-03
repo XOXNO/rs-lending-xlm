@@ -23,6 +23,11 @@ cover the LP-share pricing in `common/src/oracle/lp.rs` and
   `oracle::observation::{try_amount_to_wad, try_u256_to_i128}`,
   `math::fp_core::try_mul_div_half_up` and the wrappers
   `math::fp::Wad::{try_value_of_token, try_from_token_upscale, try_mul}`.
+* The Supply integration evaluates the extracted production TWAP spacing,
+  window, sum and mean helpers in `common/src/oracle/twap.rs`, along with
+  the extracted normalization and freshness checks. The integration proves
+  the exact sample-age comparison and quote fields for the direct
+  Reflector TWAP route. See [the Supply model](../integration/README.md).
 
 Statements are total correctness (`f ⦃ r => P r ⦄`) or equality of whole
 computations (`f x = f y`: same value, error or abort). Division-free specs
@@ -47,6 +52,8 @@ Notation: `WAD = 10^18`. `va` and `vb` are leg values from
 | `oracle::lp` | `common/src/oracle/lp.rs` |
 | `oracle::lp_stable` | `common/src/oracle/lp_stable.rs` |
 | `oracle::observation` | `common/src/oracle/observation.rs` |
+| `oracle::twap` | `common/src/oracle/twap.rs` |
+| `oracle::tolerance` | `contracts/price-aggregator/src/tolerance.rs` |
 | `math::fp` | `common/src/math/fp.rs` (the whole file: `Ray`, `Wad` and `Bps`, where the oracle calls `Wad::from`, `Wad::raw`, `Wad::try_value_of_token`, `Wad::try_from_token_upscale`) |
 | `math::fp_core` | `common/src/math/fp_core.rs` (private, as in production) |
 | `constants` | `common/src/constants/mod.rs` with `pool`/`shared` |

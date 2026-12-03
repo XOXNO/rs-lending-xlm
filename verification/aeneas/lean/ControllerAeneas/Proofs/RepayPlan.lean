@@ -16,6 +16,133 @@ set_option maxHeartbeats 4000000
 
 namespace ControllerAeneas.Proofs
 
+/-- A planned repayment covers the ceiling token balance of its mapped debt. -/
+def RepayCoverageLeg (ctx : context.Context) (acc : types.Account)
+    (entry : types.RepayEntry) : Prop :=
+  ∃ debt, mapLookup acc.borrow_positions entry.hub_asset = some debt ∧
+    clD (debt.scaled_amount.val * borrowIndexOf ctx entry.hub_asset)
+      (10^27 * 10^(27 - entry.feed.asset_decimals.val)) ≤ entry.amount.val
+
+/-- Every debt leg the full-close check can inspect has a cached index and
+a ceiling-rounded native balance within the arithmetic domain. -/
+def RepayCoverageDomain (ctx : context.Context) (acc : types.Account)
+    (entry : types.RepayEntry) : Prop :=
+  ∀ debt, mapLookup acc.borrow_positions entry.hub_asset = some debt →
+    (∃ i, mapLookup ctx.market_indexes entry.hub_asset = some i) ∧
+    entry.feed.asset_decimals.val ≤ 27 ∧
+    (∃ q, IsCeil (debt.scaled_amount.val * borrowIndexOf ctx entry.hub_asset) (10^27) q ∧
+      -2^127 ≤ q ∧ q < 2^127)
+
+private theorem repayment_coverage_loop_spec (env : Env) (acc : types.Account) (ctx : context.Context)
+    (rows : List types.RepayEntry) (domain : ∀ entry ∈ rows, RepayCoverageDomain ctx acc entry) :
+    positions.liquidation.math.repays_every_debt_leg_loop rows env acc.borrow_positions ctx ⦃ r =>
+      r.2 = ctx ∧ (r.1 = true ↔ ∀ entry ∈ rows, RepayCoverageLeg ctx acc entry) ⦄ := by
+  induction rows with
+  | nil =>
+    unfold positions.liquidation.math.repays_every_debt_leg_loop
+    rw [loop]
+    simp [positions.liquidation.math.repays_every_debt_leg_loop.body,
+      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, WP.spec_ok]
+  | cons entry rest ih =>
+    unfold positions.liquidation.math.repays_every_debt_leg_loop
+    rw [loop]
+    dsimp only
+    rw [positions.liquidation.math.repays_every_debt_leg_loop.body]
+    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, bind_ok]
+    have cloned : types.HubAssetKey.Insts.CoreCloneClone.clone entry.hub_asset = ok entry.hub_asset := by
+      cases entry.hub_asset
+      simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift, core.clone.impls.CloneU32.clone,
+        aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone]
+    simp [cloned, map_get_eq]
+    cases found : mapLookup acc.borrow_positions entry.hub_asset with
+    | none =>
+      simp [bind_ok, WP.spec_ok, RepayCoverageLeg, found]
+    | some raw =>
+      have ⟨⟨index, cached⟩, decimals, fits⟩ := domain entry (by simp) raw found
+      have indexValue : borrowIndexOf ctx entry.hub_asset = index.borrow_index.val := by
+        simp [borrowIndexOf, cached]
+      rw [indexValue] at fits
+      simp [cached_market_index_ok ctx entry.hub_asset index cached,
+        types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from]
+      step with unscale_borrow_ceil_spec env raw.scaled_amount index.borrow_index _ decimals fits
+        as ⟨balance, exactBalance⟩
+      have value := isCeil_eq (by positivity) exactBalance
+      have cover : RepayCoverageLeg ctx acc entry ↔ balance.val ≤ entry.amount.val := by
+        simp [RepayCoverageLeg, found, indexValue, value]
+      by_cases short : entry.amount.val < balance.val
+      · simp [short, WP.spec_ok, cover, not_le.mpr short]
+      · simp only [short, ↓reduceIte, bind_ok]
+        change positions.liquidation.math.repays_every_debt_leg_loop rest env acc.borrow_positions ctx ⦃ _ => _ ⦄
+        apply WP.spec_mono (ih (fun row mem => domain row (by simp [mem])))
+        rintro result ⟨same, verified⟩
+        simpa [List.forall_mem_cons, cover.mpr (le_of_not_gt short)] using And.intro same verified
+
+private theorem repayment_coverage_length_spec (n : Nat) (fits : n < 2^32) :
+    UScalar.tryMk .U32 n ⦃ r => r.val = n ⦄ := by
+  unfold UScalar.tryMk
+  have size := UScalar.tryMkOpt_eq .U32 n
+  cases made : UScalar.tryMkOpt .U32 n with
+  | none =>
+    rw [made] at size
+    exact (size (by simpa [UScalar.inBounds, UScalarTy.numBits] using fits)).elim
+  | some value =>
+    rw [made] at size
+    exact (WP.spec_ok value).mpr size.1
+
+/-- The full-close check requires one mapped repayment row per debt row
+by count, with each repayment individually covering its native balance. -/
+def RepayCoversDebt (ctx : context.Context) (acc : types.Account)
+    (rows : List types.RepayEntry) : Prop :=
+  rows.length = (acc.borrow_positions : List _).length ∧
+  ∀ entry ∈ rows, RepayCoverageLeg ctx acc entry
+
+/-- The extracted full-close check compares the vector and map lengths,
+then verifies each payment against its cached ceiling token balance.
+The output context is the input context on this cache domain. -/
+theorem repays_every_debt_leg_spec (env : Env) (acc : types.Account) (ctx : context.Context)
+    (rows : List types.RepayEntry)
+    (repaidFits : rows.length < 2^32)
+    (debtFits : (acc.borrow_positions : List _).length < 2^32)
+    (domain : ∀ entry ∈ rows, RepayCoverageDomain ctx acc entry) :
+    positions.liquidation.math.repays_every_debt_leg env acc rows ctx ⦃ r =>
+      r.2 = ctx ∧ (r.1 = true ↔ RepayCoversDebt ctx acc rows) ⦄ := by
+  unfold positions.liquidation.math.repays_every_debt_leg RepayCoversDebt
+  simp only [aeneas_soroban_shim.Vec.len, aeneas_soroban_shim.Map.len]
+  step with repayment_coverage_length_spec rows.length repaidFits as ⟨length, hLength⟩
+  step with repayment_coverage_length_spec (acc.borrow_positions : List _).length debtFits
+    as ⟨debts, hDebts⟩
+  have equal : length = debts ↔ rows.length = (acc.borrow_positions : List _).length := by
+    constructor
+    · intro same
+      rw [← hLength, ← hDebts, same]
+    · intro same
+      apply UScalar.eq_of_val_eq
+      rw [hLength, hDebts, same]
+  by_cases same : length = debts
+  · simp only [same, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, aeneas_soroban_shim.Vec.iter, bind_ok]
+    simpa only [equal.mp same, true_and] using repayment_coverage_loop_spec env acc ctx rows domain
+  · have sizes := mt equal.mpr same
+    simp [same, sizes, WP.spec_ok]
+
+theorem repay_coverage_domain_of_recorded_entry
+    (admitted : RepayLegOK ctx acc leg) (recorded : RepayEntryOf ctx acc leg entry) :
+    RepayCoverageDomain ctx acc entry := by
+  intro raw found
+  obtain ⟨⟨_, index⟩, _, ⟨scaledNonnegative, indexNonnegative, _, productFits, _⟩,
+    decimals, _, _⟩ := admitted
+  rw [← recorded.1] at index
+  rw [← recorded.2.2.2.2.1] at decimals
+  have scaledValue : debtScaled acc leg.1 = raw.scaled_amount.val := by
+    rw [← recorded.1]
+    simp [debtScaled, found]
+  rw [scaledValue] at scaledNonnegative productFits
+  rw [← recorded.1] at indexNonnegative productFits
+  obtain ⟨q, rounded⟩ := isCeil_exists
+    (raw.scaled_amount.val * borrowIndexOf ctx entry.hub_asset) (10^27) (by norm_num)
+  have ⟨lower, upper⟩ := (isCeil_pos (by norm_num)).mp rounded
+  have nonnegative := mul_nonneg scaledNonnegative indexNonnegative
+  exact ⟨index, by omega, q, rounded, by nlinarith, by nlinarith⟩
+
 /-! ## Facts about the legs `calculate_repayment_amounts` records -/
 
 /-- A leg's recorded value is backed by its kept amount:
@@ -253,7 +380,8 @@ theorem normalize_tail_spec (env : Env) (acc : types.Account)
     (hfeed : ∀ e ∈ es, e.feed.asset_decimals.val ≤ 18 ∧ 0 ≤ e.feed.price_wad.val)
     (hzero : ∀ e ∈ es, e.amount.val ≤ 0 → e.usd_wad.val = 0)
     (hfit : usdSum es + lsum legUnit es < 2^127)
-    (hrep : ∀ l c, ∃ r, positions.liquidation.math.repays_every_debt_leg env acc l c = ok r) :
+    (coverage : positions.liquidation.math.repays_every_debt_leg env acc es c2 ⦃ r =>
+      r.2 = c2 ∧ (r.1 = true ↔ RepayCoversDebt c2 acc es) ⦄) :
     (do
       let (refunds3, final_repayment_tokens) ←
         if decide (snap.total_debt.val ≤ I.val) = true then ok (rs, es)
@@ -270,8 +398,11 @@ theorem normalize_tail_spec (env : Env) (acc : types.Account)
         if decide (snap.total_collateral.val < snap.total_debt.val) = true then
           if decide ((math.fp.Wad.ZERO : Std.I128).val < repay_usd.val) = true then do
             let w ← positions.liquidation.math.one_unit_per_leg_usd env final_repayment_tokens
-            let w1 ← math.fp.Wad.checked_add repay_usd env w
-            ok (decide (I.val ≤ w1.val))
+            let i ← constants.controller.MAX_LIQUIDATION_QUOTE_SHORTFALL_WAD
+            let cap ← math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128)) i
+            let allowance ← core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd w cap
+            let total ← math.fp.Wad.checked_add repay_usd env allowance
+            ok (decide (I.val ≤ total.val))
           else ok false
         else ok false
       if decide (snap.total_debt.val ≤ I.val) = true then do
@@ -288,13 +419,17 @@ theorem normalize_tail_spec (env : Env) (acc : types.Account)
               bonus := bonus, full_close := decide (snap.total_debt.val ≤ I.val),
               repays_all_debt := false, seize_all := seize_all } :
               positions.liquidation.math.NormalizedRepaymentPlan), c2)) ⦃ res =>
+      res.2 = c2 ∧
+      (res.1.repays_all_debt = true ↔ res.1.full_close = true ∧ RepayCoversDebt c2 acc res.1.repaid) ∧
       ∃ new, res.1.refunds = rs ++ new ∧
         (∃ S, S.Sublist es ∧ List.Forall₂ LegLe S res.1.repaid) ∧
         amtSum res.1.repaid + refSum new = amtSum es ∧
         res.1.repay_usd.val = usdSum res.1.repaid ∧ res.1.repay_usd.val ≤ usdSum es ∧
         res.1.bonus = bonus ∧ res.1.full_close = decide (snap.total_debt.val ≤ I.val) ∧
         (res.1.full_close = true → res.1.repaid = es ∧ new = []) ∧
-        (res.1.seize_all = true → snap.total_collateral.val < snap.total_debt.val) ∧
+        (res.1.seize_all = true → snap.total_collateral.val < snap.total_debt.val ∧
+          0 < res.1.repay_usd.val ∧
+          I.val ≤ res.1.repay_usd.val + min (lsum legUnit res.1.repaid) (10^16)) ∧
         (res.1.full_close = false → snap.total_collateral.val < snap.total_debt.val →
           res.1.repay_usd.val ≤ I.val) ∧
         (res.1.full_close = false → snap.total_debt.val ≤ snap.total_collateral.val →
@@ -392,21 +527,52 @@ theorem normalize_tail_spec (env : Env) (acc : types.Account)
   have hseize : (if decide (snap.total_collateral.val < snap.total_debt.val) = true then
         if decide ((math.fp.Wad.ZERO : Std.I128).val < w.val) = true then do
           let w2 ← positions.liquidation.math.one_unit_per_leg_usd env fin
-          let w1 ← math.fp.Wad.checked_add w env w2
-          ok (decide (I.val ≤ w1.val))
+          let i ← constants.controller.MAX_LIQUIDATION_QUOTE_SHORTFALL_WAD
+          let cap ← math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128)) i
+          let allowance ← core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd w2 cap
+          let total ← math.fp.Wad.checked_add w env allowance
+          ok (decide (I.val ≤ total.val))
         else ok false
-      else ok false) ⦃ sa => sa = true → snap.total_collateral.val < snap.total_debt.val ⦄ := by
+      else ok false) ⦃ sa => sa = true → snap.total_collateral.val < snap.total_debt.val ∧
+        0 < w.val ∧ I.val ≤ w.val + min (lsum legUnit fin) (10^16) ⦄ := by
     by_cases hins : snap.total_collateral.val < snap.total_debt.val
     · simp only [hins, decide_true, ↓reduceIte]
       split
-      · have hUf0 : 0 ≤ lsum legUnit fin := by
+      · rename_i hpositive
+        have hp : 0 < w.val := by simpa [est_WAD_ZERO_val] using hpositive
+        have hUf0 : 0 ≤ lsum legUnit fin := by
           unfold lsum; apply List.sum_nonneg
           intro x hx; obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
           exact unitUsd_nonneg _ _ (hfin_feed y hy).2
         step with one_unit_per_leg_usd_spec env fin hfin_feed (by linarith) as ⟨u, hu⟩
+        have hcap : constants.controller.MAX_LIQUIDATION_QUOTE_SHORTFALL_WAD =
+            ok 10000000000000000#i128 := by
+          unfold constants.controller.MAX_LIQUIDATION_QUOTE_SHORTFALL_WAD constants.production.shared.WAD
+          obtain ⟨cap, computed, value⟩ := IScalar.div_spec
+            (x := 1000000000000000000#i128) (y := 100#i128) (by decide) (by
+              intro ⟨_, invalid⟩
+              change (100 : Int) = -1 at invalid
+              omega)
+          rw [computed]
+          congr 1
+          exact IScalar.eq_of_val_eq value
+        simp only [hcap, bind_ok, wad_from_same, wad_min]
+        set allowance := if (10000000000000000#i128 : Std.I128).val < u.val then
+          (10000000000000000#i128 : Std.I128) else u with hallowance
+        have ha : allowance.val = min (lsum legUnit fin) (10^16) := by
+          rw [hallowance, est_wad_min_val, hu]
+          rfl
         unfold math.fp.Wad.checked_add
-        step with checked_add_raw_spec env w u (by rw [hu, hw]; constructor <;> linarith) as ⟨t, ht⟩
-        simp [hins]
+        step with checked_add_raw_spec env w allowance (by
+          rw [ha, hw]
+          have hmin := min_le_left (lsum legUnit fin) (10^16 : Int)
+          have hnonneg : 0 ≤ min (lsum legUnit fin) (10^16 : Int) := le_min hUf0 (by norm_num)
+          constructor <;> linarith) as ⟨t, ht⟩
+        rw [ht]
+        intro covered
+        have enough := of_decide_eq_true covered
+        change I.val ≤ w.val + allowance.val at enough
+        exact ⟨hp, by simpa only [ha] using enough⟩
       · simp
     · simp [hins]
   apply WP.spec_bind hseize
@@ -414,15 +580,21 @@ theorem normalize_tail_spec (env : Env) (acc : types.Account)
   -- Step 4: the record.
   by_cases hfc : snap.total_debt.val ≤ I.val
   · rw [ite_eq_left (by simpa using hfc)]
-    obtain ⟨⟨rad, c3⟩, hr⟩ := hrep fin c2
+    have exactRows := (hfull hfc).1
+    have checked : positions.liquidation.math.repays_every_debt_leg env acc fin c2 ⦃ r =>
+        r.2 = c2 ∧ (r.1 = true ↔ RepayCoversDebt c2 acc fin) ⦄ := by
+      simpa only [exactRows] using coverage
+    obtain ⟨⟨rad, c3⟩, hr, cache, covered⟩ := spec_imp_eq_ok checked
     rw [hr]
     simp only [bind_ok]
     apply (WP.spec_ok _).mpr
-    refine ⟨new, hnew, ⟨S, hS, hf⟩, hcons, hw, by show w.val ≤ _; rw [hw]; exact hle, rfl, rfl,
+    refine ⟨cache, by simpa [hfc] using covered, new, hnew, ⟨S, hS, hf⟩, hcons, hw,
+      by show w.val ≤ _; rw [hw]; exact hle, rfl, rfl,
       fun _ => hfull hfc, hsa, fun h => absurd h (by simp [hfc]), fun h => absurd h (by simp [hfc])⟩
   · rw [ite_eq_right (by simpa using hfc)]
     apply (WP.spec_ok _).mpr
-    refine ⟨new, hnew, ⟨S, hS, hf⟩, hcons, hw, by show w.val ≤ _; rw [hw]; exact hle, rfl, rfl,
+    refine ⟨rfl, by simp [hfc], new, hnew, ⟨S, hS, hf⟩, hcons, hw,
+      by show w.val ≤ _; rw [hw]; exact hle, rfl, rfl,
       fun h => absurd h (by simp [hfc]), hsa, fun _ hins => ?_, fun _ hsol => ?_⟩
     · show w.val ≤ I.val; rw [hw]; exact hins_le hfc hins
     · show _ ≤ w.val; rw [hw]; exact hsol_ge hfc hsol
@@ -463,19 +635,37 @@ def NormSpec (ctx : context.Context) (acc : types.Account) (P : List (types.HubA
     ∃ q : math.fp.Wad,
       positions.liquidation.curve.estimate_liquidation_amount env snap bb curve = ok (q, plan.bonus) ∧
       0 ≤ q.val ∧ q.val ≤ snap.total_debt.val ∧ 0 ≤ plan.bonus.val ∧ plan.bonus.val ≤ bb.max.val ∧
+      (plan.seize_all = true → 0 < plan.repay_usd.val ∧
+        q.val ≤ plan.repay_usd.val + min (lsum legUnit plan.repaid) (10^16)) ∧
       (snap.total_collateral.val < snap.total_debt.val →
         (plan.full_close = true ↔ snap.total_debt.val ≤ q.val) ∧
         (plan.full_close = false → plan.repay_usd.val ≤ q.val)) ∧
       (snap.total_debt.val ≤ snap.total_collateral.val → plan.full_close = false →
         ∃ I : Int, I < snap.total_debt.val ∧ min (lsum (legUsd ctx acc) P) I ≤ plan.repay_usd.val)
 
+/-- When measured receipts reach the planned USD sum, the seize-all quote
+is backed by those receipts up to the plan's capped rounding allowance. -/
+theorem NormSpec.seize_all_measured_quote_coverage
+    (verified : NormSpec ctx acc P env snap bb curve plan)
+    (seizeAll : plan.seize_all = true)
+    (fullyCredited : received = usdSum plan.repaid) :
+    ∃ quote : math.fp.Wad,
+      positions.liquidation.curve.estimate_liquidation_amount env snap bb curve = ok (quote, plan.bonus) ∧
+      snap.total_collateral.val < snap.total_debt.val ∧ 0 < received ∧
+      quote.val ≤ received + min (lsum legUnit plan.repaid) (10^16) := by
+  obtain ⟨_, _, _, _, _, _, _, _, recorded, _, _, insolvent, quote, estimated,
+    _, _, _, _, backed, _, _⟩ := verified
+  rw [fullyCredited, ← recorded]
+  exact ⟨quote, estimated, insolvent seizeAll, backed seizeAll⟩
+
 /-- **`normalize_repayment_plan`: the normalized plan.** Let `P` be the
 merged payment list. Under the planning domain (`RepayLegOK` and
 `RepayLegTrimOK` per leg, fewer than `2^32` legs, the leg values plus the
 one-unit values sum below `2^127`), the estimate domain `EstDomain`, and
-assuming the whole-unit raise and the opaque `repays_every_debt_leg` return
-(`hwu`, `hrep`; `whole_unit_repayment_spec` discharges `hwu` on its
-domain), the call returns (never aborts) a plan satisfying `NormSpec`:
+assuming the whole-unit raise returns in the same context (`hwu`, proved
+by `whole_unit_returns` on its domain) and the debt map fits a u32 length,
+the call returns with the original context and a plan satisfying `NormSpec`.
+The full repayment flag is exactly the full-close quote and coverage test:
 
 * the planning step recorded entries `es` (`RepayEntryOf`: kept
   `min(offered, D)`) and refunds `rs` (`RefundOf`); the plan's refunds are
@@ -485,7 +675,8 @@ domain), the call returns (never aborts) a plan satisfying `NormSpec`:
 * `repay_usd` is exactly the sum of the plan's recorded leg values, and at
   most the planned total `Σ legUsd`;
 * a full-close plan is not trimmed;
-* `seize_all` is only set on an insolvent account;
+* `seize_all` requires insolvency, positive repayment, and coverage of the
+  quote up to the smaller of one unit per retained leg and one USD cent;
 * the bonus is the estimate's, `q` (the curve quote) is in `[0, D]`; on an
   insolvent account the plan closes in full iff `q ≥ D`, and otherwise
   `repay_usd ≤ q` (never above the collateral-backed quote); on a solvent
@@ -505,9 +696,11 @@ theorem normalize_repayment_plan_spec (env : Env) (acc : types.Account)
     (hwu : ∀ (q : math.fp.Wad) (b : math.fp.Bps), 0 ≤ q.val → q.val < snap.total_debt.val →
       snap.total_debt.val ≤ snap.total_collateral.val → 0 ≤ b.val → b.val ≤ bb.max.val →
       ∃ r : math.fp.Wad × context.Context,
-        positions.liquidation.math.whole_unit_repayment env acc snap q b ctx = ok r ∧ 0 ≤ r.1.val)
-    (hrep : ∀ l c, ∃ r, positions.liquidation.math.repays_every_debt_leg env acc l c = ok r) :
+        positions.liquidation.math.whole_unit_repayment env acc snap q b ctx = ok r ∧ 0 ≤ r.1.val ∧ r.2 = ctx)
+    (debtFits : (acc.borrow_positions : List _).length < 2^32) :
     positions.liquidation.math.normalize_repayment_plan env acc raw snap bb curve ctx ⦃ res =>
+      res.2 = ctx ∧
+      (res.1.repays_all_debt = true ↔ res.1.full_close = true ∧ RepayCoversDebt ctx acc res.1.repaid) ∧
       NormSpec ctx acc P env snap bb curve res.1 ⦄ := by
   have hU0 : 0 ≤ lsum (legUnitP ctx) P := by
     unfold lsum; apply List.sum_nonneg
@@ -522,6 +715,10 @@ theorem normalize_repayment_plan_spec (env : Env) (acc : types.Account)
   subst c1 rs0
   -- facts about the planned entries
   have hlen' : es.length < 2^32 := by rw [← hes.length_eq]; exact hlen
+  have coverage := repays_every_debt_leg_spec env acc ctx es hlen' debtFits (by
+    intro entry member
+    obtain ⟨leg, present, recorded⟩ := rp_forall2_mem_right hes entry member
+    exact repay_coverage_domain_of_recorded_entry (hok leg present) recorded)
   have hsum : usdSum es = lsum (legUsd ctx acc) P :=
     rp_forall2_lsum_eq (fun l e (h : RepayEntryOf ctx acc l e) => h.2.2.1) hes
   have hunits : lsum legUnit es = lsum (legUnitP ctx) P :=
@@ -550,7 +747,8 @@ theorem normalize_repayment_plan_spec (env : Env) (acc : types.Account)
         plan.repay_usd.val = usdSum plan.repaid ∧ plan.repay_usd.val ≤ usdSum es ∧
         plan.bonus = bonus ∧ plan.full_close = decide (snap.total_debt.val ≤ I.val) ∧
         (plan.full_close = true → plan.repaid = es ∧ new = []) ∧
-        (plan.seize_all = true → snap.total_collateral.val < snap.total_debt.val) ∧
+        (plan.seize_all = true → snap.total_collateral.val < snap.total_debt.val ∧
+          0 < plan.repay_usd.val ∧ I.val ≤ plan.repay_usd.val + min (lsum legUnit plan.repaid) (10^16)) ∧
         (plan.full_close = false → snap.total_collateral.val < snap.total_debt.val →
           plan.repay_usd.val ≤ I.val) ∧
         (plan.full_close = false → snap.total_debt.val ≤ snap.total_collateral.val →
@@ -559,8 +757,12 @@ theorem normalize_repayment_plan_spec (env : Env) (acc : types.Account)
       NormSpec ctx acc P env snap bb curve plan := by
     intro plan I ⟨new, hnew, hsub, hcons, hrepay, hle, hbon, hfc, hfull, hsa, hins, hsol⟩ hIq
     refine ⟨es, rs, new, hes, hrf, hnew, hsub, hcons, hrepay, by rw [← hsum]; exact hle, hfull,
-      hsa, q, by rw [hbon]; exact hest, hq0, hqD, by rw [hbon]; exact hb0,
-      by rw [hbon]; exact hbm, fun hC => ?_, fun hC hf => ?_⟩
+      fun hs => (hsa hs).1, q, by rw [hbon]; exact hest, hq0, hqD, by rw [hbon]; exact hb0,
+      by rw [hbon]; exact hbm, ?_, fun hC => ?_, fun hC hf => ?_⟩
+    · intro hs
+      obtain ⟨hC, positive, backed⟩ := hsa hs
+      rw [hIq hC] at backed
+      exact ⟨positive, backed⟩
     · have := hIq hC; subst this
       refine ⟨by rw [hfc]; simp, fun hf => hins hf hC⟩
     · refine ⟨I.val, ?_, by rw [← hsum]; exact hsol hf hC⟩
@@ -572,26 +774,28 @@ theorem normalize_repayment_plan_spec (env : Env) (acc : types.Account)
   · rw [ite_eq_left (by simpa using hins)]
     try simp only [bind_ok, Std.uncurry_apply_pair]
     apply WP.spec_mono (normalize_tail_spec env acc snap es rs tot q bonus ctx hlen' htot' hq0
-      (hok' _) hfeed hzero hfit' hrep)
-    intro res h
-    exact hbase res.1 q h (fun _ => rfl)
+      (hok' _) hfeed hzero hfit' coverage)
+    intro res ⟨same, covers, h⟩
+    exact ⟨same, covers, hbase res.1 q h (fun _ => rfl)⟩
   · rw [ite_eq_right (by simpa using hins)]
     try simp only [bind_ok, Std.uncurry_apply_pair]
     by_cases hqD' : snap.total_debt.val ≤ q.val
     · rw [ite_eq_left (by simpa using hqD')]
       try simp only [bind_ok, Std.uncurry_apply_pair]
       apply WP.spec_mono (normalize_tail_spec env acc snap es rs tot q bonus ctx hlen' htot' hq0
-        (hok' _) hfeed hzero hfit' hrep)
-      intro res h
-      exact hbase res.1 q h (fun h => absurd h hins)
+        (hok' _) hfeed hzero hfit' coverage)
+      intro res ⟨same, covers, h⟩
+      exact ⟨same, covers, hbase res.1 q h (fun h => absurd h hins)⟩
     · rw [ite_eq_right (by simpa using hqD')]
-      obtain ⟨⟨r, c3⟩, hr, hr0⟩ := hwu q bonus hq0 (by omega) (by omega) hb0 hbm
+      obtain ⟨⟨r, c3⟩, hr, hr0, same⟩ := hwu q bonus hq0 (by omega) (by omega) hb0 hbm
+      change c3 = ctx at same
+      subst c3
       rw [hr]
       try simp only [bind_ok, Std.uncurry_apply_pair]
-      apply WP.spec_mono (normalize_tail_spec env acc snap es rs tot r bonus c3 hlen' htot' hr0
-        (hok' _) hfeed hzero hfit' hrep)
-      intro res h
-      exact hbase res.1 r h (fun h => absurd h hins)
+      apply WP.spec_mono (normalize_tail_spec env acc snap es rs tot r bonus ctx hlen' htot' hr0
+        (hok' _) hfeed hzero hfit' coverage)
+      intro res ⟨same, covers, h⟩
+      exact ⟨same, covers, hbase res.1 r h (fun h => absurd h hins)⟩
 
 /-! ## The composed repayment plan -/
 
@@ -631,8 +835,8 @@ theorem repayment_plan_spec (env : Env) (acc : types.Account)
     (hwu : ∀ (q : math.fp.Wad) (b : math.fp.Bps), 0 ≤ q.val → q.val < snap.total_debt.val →
       snap.total_debt.val ≤ snap.total_collateral.val → 0 ≤ b.val → b.val ≤ bb.max.val →
       ∃ r : math.fp.Wad × context.Context,
-        positions.liquidation.math.whole_unit_repayment env acc snap q b ctx = ok r ∧ 0 ≤ r.1.val)
-    (hrep : ∀ l c, ∃ r, positions.liquidation.math.repays_every_debt_leg env acc l c = ok r) :
+        positions.liquidation.math.whole_unit_repayment env acc snap q b ctx = ok r ∧ 0 ≤ r.1.val ∧ r.2 = ctx)
+    (debtFits : (acc.borrow_positions : List _).length < 2^32) :
     positions.liquidation.math.normalize_repayment_plan env acc raw snap bb curve ctx ⦃ res =>
       (∀ x ∈ res.1.repaid, ∃ l ∈ P, x.hub_asset = l.1 ∧
         0 ≤ x.amount.val ∧ x.amount.val ≤ debtTokens ctx acc l.1 ∧ x.amount.val ≤ l.2.val ∧
@@ -646,8 +850,8 @@ theorem repayment_plan_spec (env : Env) (acc : types.Account)
       res.1.repaid.length ≤ P.length ∧
       NormSpec ctx acc P env snap bb curve res.1 ⦄ := by
   apply WP.spec_mono (normalize_repayment_plan_spec env acc raw snap bb curve ctx P hagg hok htrim
-    hlen hfit hd hwu hrep)
-  intro res hn
+    hlen hfit hd hwu debtFits)
+  intro res ⟨_, _, hn⟩
   have hn' := hn
   obtain ⟨es, rs, new, hes, hrf, hrefs, ⟨S, hS, hf⟩, hcons, hrepay, hle, -, -, -⟩ := hn
   refine ⟨?_, ?_, hrepay, ?_, hle, ?_, hn'⟩
@@ -713,12 +917,12 @@ theorem whole_unit_returns (env : Env) (acc : types.Account)
     ∀ (q : math.fp.Wad) (b : math.fp.Bps), 0 ≤ q.val → q.val < snap.total_debt.val →
       snap.total_debt.val ≤ snap.total_collateral.val → 0 ≤ b.val → b.val ≤ bb.max.val →
       ∃ r : math.fp.Wad × context.Context,
-        positions.liquidation.math.whole_unit_repayment env acc snap q b ctx = ok r ∧ 0 ≤ r.1.val := by
+        positions.liquidation.math.whole_unit_repayment env acc snap q b ctx = ok r ∧ 0 ≤ r.1.val ∧ r.2 = ctx := by
   intro q b hq0 hqD _ hb0 hbm
   obtain ⟨hDmax, hslen, hsup, hbor, hufit⟩ := hd
   have hdom : WholeUnitDom ctx acc snap q b :=
     ⟨hq0, hqD, by linarith, hb0, by linarith, hslen, hsup, hbor, by nlinarith, hufit⟩
   obtain ⟨r, hr, hpost⟩ := spec_imp_eq_ok (whole_unit_repayment_spec env acc snap q b ctx hdom)
-  exact ⟨r, hr, le_trans hq0 hpost.2.1⟩
+  exact ⟨r, hr, le_trans hq0 hpost.2.1, hpost.1⟩
 
 end ControllerAeneas.Proofs

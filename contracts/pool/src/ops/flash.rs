@@ -49,24 +49,78 @@ pub(crate) fn apply(
     require_wasm_receiver(env, &receiver);
 
     let pool = env.current_contract_address();
-    let asset = token::Client::new(env, &cache.params().asset_id);
-    let terms = terms(
+    let asset_id = &cache.params().asset_id;
+    let asset = token::Client::new(env, asset_id);
+    let mut io = SdkFlashIo {
         env,
-        amount,
-        cache.params().flashloan_fee,
-        asset.balance(&pool),
+        asset,
+        asset_id,
+    };
+    let fee = settle(
+        env,
+        &mut io,
+        FlashLoan {
+            pool,
+            initiator,
+            receiver,
+            amount,
+            fee_bps: cache.params().flashloan_fee,
+            data,
+        },
+    );
+    finalize(env, &mut cache, fee);
+    fee
+}
+
+struct FlashLoan {
+    pool: Address,
+    initiator: Address,
+    receiver: Address,
+    amount: i128,
+    fee_bps: u32,
+    data: Bytes,
+}
+
+/// The token and receiver calls used by settlement. Each call observes the
+/// effects of preceding successful calls.
+trait FlashIo {
+    fn balance(&mut self, pool: &Address) -> i128;
+    fn payout(&mut self, pool: &Address, receiver: &Address, amount: i128);
+    fn callback(
+        &mut self,
+        receiver: &Address,
+        initiator: Address,
+        amount: i128,
+        fee: i128,
+        pool: &Address,
+        data: Bytes,
+    );
+    fn allowance(&mut self, receiver: &Address, pool: &Address) -> i128;
+    fn pull(&mut self, receiver: &Address, pool: &Address, amount: i128);
+}
+
+fn settle<Io: FlashIo>(env: &Env, io: &mut Io, loan: FlashLoan) -> i128 {
+    let terms = terms(env, loan.amount, loan.fee_bps, io.balance(&loan.pool));
+    io.payout(&loan.pool, &loan.receiver, loan.amount);
+    require_flash_balance(env, io.balance(&loan.pool), terms.balance_after_payout);
+
+    io.callback(
+        &loan.receiver,
+        loan.initiator,
+        loan.amount,
+        terms.fee,
+        &loan.pool,
+        loan.data,
     );
 
-    asset.transfer(&pool, &receiver, &amount);
-    require_balance(env, &asset, &pool, terms.balance_after_payout);
-    invoke_receiver(
-        env, &cache, &receiver, initiator, amount, terms.fee, &pool, data,
+    require_flash_balance(env, io.balance(&loan.pool), terms.balance_after_payout);
+    require_flash_allowance(
+        env,
+        io.allowance(&loan.receiver, &loan.pool),
+        terms.total_repayment,
     );
-
-    require_balance(env, &asset, &pool, terms.balance_after_payout);
-    collect_repayment(env, &asset, &pool, &receiver, &terms);
-
-    finalize(env, &mut cache, terms.fee);
+    io.pull(&loan.receiver, &loan.pool, terms.total_repayment);
+    require_flash_balance(env, io.balance(&loan.pool), terms.balance_after_repayment);
     terms.fee
 }
 
@@ -138,55 +192,66 @@ pub(crate) fn finalize(env: &Env, cache: &mut Cache, fee: i128) {
     events::emit_market_state(env, cache.commit());
 }
 
-/// Calls `execute_flash_loan` on the receiver with loan parameters and callback data.
-#[allow(clippy::too_many_arguments)]
-fn invoke_receiver(
-    env: &Env,
-    cache: &Cache,
-    receiver: &Address,
-    initiator: Address,
-    amount: i128,
-    fee: i128,
-    pool: &Address,
-    data: Bytes,
-) {
-    env.invoke_contract::<()>(
-        receiver,
-        &Symbol::new(env, "execute_flash_loan"),
-        (
-            initiator,
-            cache.params().asset_id.clone(),
-            amount,
-            fee,
-            pool.clone(),
-            data,
-        )
-            .into_val(env),
-    );
+struct SdkFlashIo<'a> {
+    env: &'a Env,
+    asset: token::Client<'a>,
+    asset_id: &'a Address,
 }
 
-/// Pulls principal + fee via `transfer_from` after it verifies the allowance.
-fn collect_repayment(
-    env: &Env,
-    asset: &token::Client,
-    pool: &Address,
-    receiver: &Address,
-    terms: &FlashTerms,
-) {
+impl FlashIo for SdkFlashIo<'_> {
+    fn balance(&mut self, pool: &Address) -> i128 {
+        self.asset.balance(pool)
+    }
+
+    fn payout(&mut self, pool: &Address, receiver: &Address, amount: i128) {
+        self.asset.transfer(pool, receiver, &amount);
+    }
+
+    fn callback(
+        &mut self,
+        receiver: &Address,
+        initiator: Address,
+        amount: i128,
+        fee: i128,
+        pool: &Address,
+        data: Bytes,
+    ) {
+        self.env.invoke_contract::<()>(
+            receiver,
+            &Symbol::new(self.env, "execute_flash_loan"),
+            (
+                initiator,
+                self.asset_id.clone(),
+                amount,
+                fee,
+                pool.clone(),
+                data,
+            )
+                .into_val(self.env),
+        );
+    }
+
+    fn allowance(&mut self, receiver: &Address, pool: &Address) -> i128 {
+        self.asset.allowance(receiver, pool)
+    }
+
+    fn pull(&mut self, receiver: &Address, pool: &Address, amount: i128) {
+        self.asset.transfer_from(pool, receiver, pool, &amount);
+    }
+}
+
+fn require_flash_allowance(env: &Env, observed: i128, required: i128) {
     assert_with_error!(
         env,
-        asset.allowance(receiver, pool) >= terms.total_repayment,
+        observed >= required,
         FlashLoanError::InvalidFlashloanRepay
     );
-    asset.transfer_from(pool, receiver, pool, &terms.total_repayment);
-    require_balance(env, asset, pool, terms.balance_after_repayment);
 }
 
-/// Asserts the pool's token balance equals `expected`.
-fn require_balance(env: &Env, asset: &token::Client, pool: &Address, expected: i128) {
+fn require_flash_balance(env: &Env, observed: i128, expected: i128) {
     assert_with_error!(
         env,
-        asset.balance(pool) == expected,
+        observed == expected,
         FlashLoanError::InvalidFlashloanRepay
     );
 }

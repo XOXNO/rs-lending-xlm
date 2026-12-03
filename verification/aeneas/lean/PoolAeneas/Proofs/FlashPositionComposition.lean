@@ -128,9 +128,9 @@ theorem flash_position_single_collateral_summary
     destinationCacheFrame := by
       simpa [flashPositionCollateralFrame] using cacheFrame
     supplyReconciled := by rw [supplyDelta, positionDelta]; ring
-    destinationEntryCeilingPassed := entryCeilingPassed
+    destinationEntryCeilingPassed := entryCeilingPassed.1
     destinationValueCeiling := ValueCeil.of_entry_guard depositEnv destinationCache
-      destinationInvariantAfter entryCeilingPassed
+      destinationInvariantAfter entryCeilingPassed.1
     sameMarketCashDelta := by
       intro sameMarket
       rw [cashDelta, receivedInFull, sameMarketHandoff sameMarket,

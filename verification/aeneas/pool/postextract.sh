@@ -29,6 +29,8 @@
 set -euo pipefail
 dir=${1:?usage: postextract.sh <generated Lean library dir>}
 
+python3 -B "$(dirname "$0")/check-ownable.py"
+
 perl -0 -i -e '
   my $types = "$ARGV[0]/Types.lean"; my $funs = "$ARGV[0]/Funs.lean";
   sub fix { my ($file, $from, $to) = @_;
@@ -48,3 +50,6 @@ perl -0 -i -e '
     "  markerCopyInst := core.marker.CopyU64\n  markerCopyInst1 := core.num.niche_types.NonZeroU64Inner.Insts.CoreMarkerCopy\n");
 ' "$dir" </dev/null
 echo "postextract.sh: renamed the duplicate ZeroablePrimitive field (Aeneas bug workaround)"
+
+# The Aeneas printer can leave spaces at wrapped argument boundaries.
+perl -pi -e 's/[ \t]+$//' "$dir/Funs.lean" "$dir/Types.lean"

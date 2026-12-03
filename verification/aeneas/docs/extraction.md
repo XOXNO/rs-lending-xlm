@@ -30,6 +30,49 @@ workspace and every Wasm build.
   `compound` and `simulate`.
 * `contracts/controller/src/positions/liquidation/{curve,math,plan,apply}.rs`
   (`src/positions/liquidation/mod.rs`).
+* `positions::withdraw_entry` extracts the typed Withdraw route and checked
+  payout zip. Post-Pool solvency is generated after a typed LTV-restamp
+  boundary. The Pool settlement and Controller merge remain a typed boundary.
+  The payout loop spells out the existing checked zip because Aeneas does
+  not return the mutable payout vector captured by the generic closure.
+* The typed Supply entry in `contracts/controller/src/positions/supply_entry.rs`,
+  its shared caller and flash guard in `risk/validation/entry_auth.rs`, and the
+  common position finalizer in `positions/finalize.rs`. The real Controller
+  SDK entry calls the same typed function after decoding. The extraction
+  uses the same pinned `#[when_not_paused]` macro, with a typed pause check
+  supplied at the Host boundary.
+* `market_entry` mirrors the typed Claim Revenue and Update Indexes wrappers
+  with the same Stellar pause macro and production dispatch. Parity checks the
+  attribute as well as the wrapper text. Native pause-state reads are external.
+* `contracts/controller/src/positions/supply_deposit.rs`. The extracted
+  deposit assembles the Pool batch from the ordered inputs, checks for new
+  assets requiring prices, calls the Pool, and sends the same rows and
+  mutations to the merge. The extracted entry gate runs the position-limit
+  and whole-unit isolation checks before scanning the normalized markets.
+  The shared generated counter uses the configured instance limit and counts
+  distinct requested markets absent from the supply or debt map. A top-up
+  bypasses the limit comparison even when governance has lowered the limit.
+  Each generated market check reads the hub, rejects a deprecated spoke
+  before reading its listing, and checks listing halt status before collateral
+  permission. The registry reads, halt observation, price fetch, token transfer,
+  and Pool call remain typed effects. The extracted receipt constructor
+  takes the observed amount, the market, and the account's old shares.
+  The merge checks response length before touching a leg, zips the entries
+  and results, refreshes risk, and uses the returned shares and index in
+  accounting. Spoke usage and event buffering cross typed Host boundaries.
+* `contracts/controller/src/risk/supply_refresh.rs` contains the production
+  refresh and hypothetical health check. Extraction includes the short-circuit
+  decision, hypothetical position update, and the existing risk totals. Price
+  and index loading retain their existing effect boundaries.
+* `contracts/controller/src/spoke_usage.rs` (`src/lib.rs`). The
+  `enforce_spoke_cap` root takes a usage row and the already computed position
+  delta. Its extracted dependencies compute the cap, select the counter,
+  check the addition and compare the two scaled values.
+* `contracts/controller/src/risk/position_params.rs` (`src/risk/mod.rs`).
+  Production and the extracted program share the liquidation-tuple comparison,
+  the minimum health-factor check, and the LTV and liquidation-field updates.
+  The linked Supply model supplies the hypothetical portfolio and runs the
+  extracted risk totals for the health check.
 
 **Generated from production.** `controller/gen_totals.py` (run by
 `extract.sh`) copies `contracts/controller/src/risk/totals.rs` to
@@ -47,7 +90,8 @@ resolve to this crate.
 
 **Stand-ins**, each never extracted or a field-for-field copy:
 
-* `src/types.rs`: `SpokeConfig`, `HubAssetKey` (derives `PartialEq, Eq` as in
+* `src/types.rs`: `SpokeConfig`, `SpokeAssetConfig`, `SpokeUsageRaw`,
+  `HubAssetKey` (derives `PartialEq, Eq` as in
   production), `PriceFeed(Raw)`, `MarketIndex(Raw)`, `AccountPosition(Raw)`,
   `DebtPosition(Raw)`, `PaymentTuple`, `SeizeEntry`, `RepayEntry`,
   `LiquidationResult`, `Account` without `mode`, all with production fields
@@ -69,18 +113,51 @@ resolve to this crate.
   Production's `map.iter().map(|(k, raw)| (k, From::from(&raw)))` becomes a
   loop that pushes the same items in order and returns the vector's iterator
   (Aeneas translates neither `impl Iterator` returns nor `map`).
+  The spoke usage storage signatures let the full Rust module compile.
+  The extracted arithmetic root receives its row as an argument.
+* `contracts/controller/src/account/supply_position.rs` is included verbatim.
+  The supply row conversion and both position updates are extracted. The
+  shim supplies marker traits for the SDK map bounds and Lean models the
+  map's set and remove operations.
+* `contracts/controller/src/positions/debt_settlement.rs` is included
+  verbatim. It translates repayment result pairing, the result count check,
+  the debt merge, and the index cache update. The Pool child call and the
+  debt event buffer remain external to the extracted model.
+* The ordinary `process_repay` and `settle_repay` bodies are mirrored from
+  production with stand-in parity checks. The generated funding loop preserves
+  payment order and uses the amount observed at the Pool. The generated merge
+  uses the production `Repay` action tag. Account metadata, Position NFT
+  ownership, debt storage, and token observations are typed boundaries.
+* `risk::validation` copies the post-Pool risk gate and whole-unit floor
+  from production, and stand-in parity checks both bodies. The production
+  Certora hook is a no-op in this build. The configured or default instance
+  floor remains a typed storage-read boundary.
+* `router_input::remaining_router_input` includes the production helper
+  from `strategies/swap/settlement.rs` verbatim. The reached router route
+  calls it after the post-router input balance read and before the refund
+  decision or output read. The helper keeps both signed subtractions and
+  checks input increase before computing or checking spend.
+* `markets::claim_revenue` and its per-market handler are copied verbatim.
+  Accumulator storage, the Pool call, transfer and event publication remain
+  typed effects. The token read before the Pool claim and the read in
+  `balance_delta_since` afterwards are separate observations. The latter
+  uses the signed checked subtraction from the production body.
+* `positions::enforce_spoke_asset_flags` is copied verbatim. It translates
+  the pause, freeze and seizure assertions from the cached typed listing.
 * Opaque (signatures only, Charon `--opaque`, meaning in
   `FunsExternal.lean`):
   * `account_store.rs` (re-exported as `crate::account`):
-    `cleanup_account_if_empty`, `update_or_remove_supply_position`.
-  * `external/{mod,pool}.rs`: `fetch_market_index`, `pool_seize_positions_call`.
-  * `positions/mod.rs`: `enforce_spoke_asset_flags`, `apply_repay_batch`,
-    `apply_withdraw_batch` (`make_pool_action`, `get_supply_position_or_panic`,
-    `FreezePolicy`, `WithdrawKind` verbatim).
+    `cleanup_account_if_empty`.
+  * `external/{mod,pool}.rs`: `fetch_market_index`, `pool_seize_positions_call`,
+    `pool_repay_call`.
+  * `positions/mod.rs`: `apply_withdraw_batch`.
+    The outcome conversion, position reads and usage dispatch are copied verbatim.
+  * `context.rs`: the cached spoke asset lookup and stored Pool sync response.
+    The latter keeps the asset-decimals field used by whole-unit isolation.
+  * `storage/protocol.rs`: the instance position-limit read.
   * `positions/liquidation/bad_debt.rs`: `execute_bad_debt_cleanup`.
-* Never extracted (signatures for compilation): `risk/validation.rs`,
-  `collections.rs` (`push_unique_address`, verbatim), `events.rs`,
-  `spoke_usage.rs` (enums only).
+* Never extracted (signatures for compilation): `collections.rs`
+  (`push_unique_address`, verbatim), `events.rs`.
 
 `../check_standins.py`, run first by `run.sh`, compares the copied items in
 `controller/src` (`types.rs`, `cached_price`, payment aggregation,
@@ -91,9 +168,11 @@ hash of the item it replaces.
 **Scripts.** `controller/extract.sh` lists the roots (`--start-from`) and
 opaque items (`--opaque`) and passes `--inline-anon-consts`
 ([issue 1](#controller-aeneas-issues)). `controller/postextract.sh` applies
-one fix to `Funs.lean` ([issue 3](#controller-aeneas-issues)). For scratch
-runs, `AENEAS_LEAN_DEST=<dir>` redirects output and `KEEP_TEMPLATES=1` keeps
-`*_Template.lean`.
+one fix to `Funs.lean` ([issue 3](#controller-aeneas-issues)). `run.sh` sets a
+fresh Cargo target and redirects extraction to scratch. For direct runs of
+`extract.sh`, `AENEAS_LLBC_DEST` sets the LLBC output path,
+`AENEAS_LEAN_DEST` sets the Lean output directory, and `KEEP_TEMPLATES=1`
+keeps `*_Template.lean`.
 
 **Shim** (`controller/shim/`, package `aeneas-soroban-shim`, extended from
 `verification/aeneas/shim`): `Env`, `I256`, `Error`, `panic_with_error!` as
@@ -107,10 +186,104 @@ Beyond the [shared assumptions](../README.md#trusted-base), the proofs trust
 the models in `lean/ControllerAeneas/TypesExternal.lean` and
 `FunsExternal.lean`:
 
-* **`I256`** and Rust core (`checked_pow`, `abs_diff`,
-  `Option::{unwrap_or_else, and_then}`, `?` on `Option`): copied from
-  `RatesAeneas`. They are exact integers with the host's 256-bit traps.
-* **`i128::from(u32)`**: same number (always fits).
+Supply's generated entry calls the modeled authorization, temporary flash
+read, account resolution and deposit effects. Its finalizer calls the
+spoke-usage write, supply-map write, account TTL renewal and position event
+effect in order, and returns the resolved account ID only after they succeed.
+`SupplyEntry.lean` proves that sequence and its early guards through the
+generated code. `SupplyDeposit.lean` proves the ordered funding loop and the
+exact Pool entry constructor. `ControllerSupplyHost.lean` feeds the constructor
+the receipts derived from Soroban token balance reads and proves equality of
+the old shares with the successfully decoded account for present and missing
+  markets. `SupplyMergeBatch.lean` checks the result length, ordered merge and
+  first failing leg. `SupplyMerge.lean` proves that successful distinct-market
+  batches leave each Controller share balance equal to its paired Pool
+  result. The ordered SDK position-map proof agrees with the extracted raw
+  row when both effects use the same refreshed position. For indebted accounts, the
+  Soroban loader preserves cached keys and supplies the price and index for
+  every requested market. The extracted loader leaves that filled cache
+  unchanged. When valuation stays within its arithmetic domain, changing
+  the order of supply or debt rows preserves the health decision.
+  `decoded_supply_put_permuted` derives the hypothetical portfolio from the
+  decoded ledger account. Replacing a position preserves its order, and
+  inserting one changes only its order relative to the extracted map.
+  `decoded_hypothetical_supply_health_agrees` uses that result for the 1.05
+  gate. It compares price and index lookups and allows each loader to return
+  its own ordered cache. Warm-cache reads leave the ledger unchanged. On a
+  cold load, `loaded_supply_risk_market_lookups` traces each new value to the
+  decoded configured Oracle or Pool reply. The Controller extraction
+  environment carries typed replies for a single execution.
+  `sourceMarketReplay` keeps the incoming cache rows and fills that
+  environment from the successful Soroban load.
+  `source_risk_market_load_replays_linked` proves that the generated
+  source load starts from those incoming rows and recovers the observed
+  values for every requested key. The 1.05 bridge still uses the
+  portfolio arithmetic domain.
+  `decoded_supply_risk_refresh_agrees` reuses that decision after inserting
+  the returned Pool index. It derives the old position from the decoded
+  ledger account and proves agreement on the entire refreshed record,
+  including the path that skips the health gate.
+  `supply_merge_records_source_risk_row` matches the nonzero map row and the
+  risk record buffered for the event to the source result.
+  `supply_writeback_preserves_merged_row` carries that row through
+  later distinct-market merges into the durable map, and retains the
+  risk record in the final event buffer.
+  `supply_batch_event_records_merged_risk` identifies the emitted delta at
+  the funded entry's batch offset. The finalizer theorem derives the
+  merge position, ordering, and event offset from the same successful
+  writeback. `public_supply_batch_records_source_risk` applies it to the
+  resolved account and concrete linked loader of a successful public
+  Supply, and relates the row and event to the paired Pool mint and
+  the returned account ID. It
+  requires decoding the resolved account at batch entry and arithmetic
+  bounds for the specific portfolio evaluated if the health gate runs.
+  `supply_merge_steps_preserve_account_decode` supplies the reached decode
+  from the initial one and preserves the typed owner, spoke, and debt
+  rows. The writeback retains that typed account interpretation in its
+  committed supply map. A newly minted account starts with empty position
+  maps and decodes once its caller address is recognized by the codec.
+  `sdk_supply_existing_resolution_follows_writeback` recovers the committed
+  supply and debt portfolios on the next successful SDK admission and
+  resolution of the same account, using its current NFT owner and spoke.
+  Authorization must preserve contract-data storage. The debt value
+  survives finalization if the linked risk loader preserves that slot.
+  The linked Pool index reads preserve it, while the price callback is
+  required to preserve it at its interface. Production correspondence
+  for public cross-contract effects and exact failure paths remains open.
+  `linked_supply_listing_step` relates a successful modeled SDK read of a
+  listing to the generated permission check using the same decoded fields. It
+  retains the exact pause, freeze and collateral-permission errors on the SDK
+  side. Aeneas's halt observation treats pause and freeze as one rejection.
+  `supply_listing_failure_precedes_prices` carries a reached listing rejection
+  into the market result before the price callback. The linked SDK restores
+  the transaction entry state on that market rejection for both an existing
+  account and an account whose NFT mint has already been staged.
+  `source_supply_limit_matches_preparation` connects the generated Supply
+  counter to the typed account decoded from the same ordered ledger map.
+  For normalized rows and matching observations of a successful limit read,
+  the model and extraction agree on the new-slot count and outcome.
+  The SDK distinguishes checked-add overflow (33) from a limit rejection
+  (109) and returns either error before isolation or pricing.
+  For normalized rows, `source_isolation_plan_matches_preparation` derives the
+  generated read order and the sum of the vector lengths from successful
+  ledger preparation. A top-up or sole resulting position skips the scan.
+  Otherwise it scans new markets in payment order and appends the sole
+  existing market when present. The linked isolation proofs replay successful
+  Pool observations into the extracted guard and preserve error 109 for a
+  reached low-decimal market before listing, pricing or funding. The successful
+  metered replay proves address round trips for exactly the selected keys from
+  SDK payment admission and the decoded ledger account. It assumes every
+  address the decoder accepts is the canonical encoding of the returned ID.
+  The signed SDK rejection theorem uses the same successful scan prefix to
+  prove the generated assertion failure and restores the invocation
+  savepoint with the meter reached after the rejecting Pool load.
+  `IsolationReadAdapter` assumes agreement with that specific native
+  load and a cache relation for successful market checks.
+
+* **`I256`**: exact integers with the host's 256-bit traps.
+* **Rust core**: `LendingAeneas.CoreModels` defines the checked power,
+  absolute difference, lossless `u32` widening, and Option operations used
+  by the extracted code.
 * **`Address`**: opaque handle (`Nat`). `clone` is identity. Equality is
   equality of handles.
 * **`Vec<T>`**: Lean `List T`, index 0 first.
@@ -143,28 +316,31 @@ the models in `lean/ControllerAeneas/TypesExternal.lean` and
   * `cached_price`: production body. It aborts when the asset is uncached.
   * `cached_market_index`: production body, with the one-key pool fetch as one
     call.
+  * `oraclePrice` and `poolIndex` decode the typed Controller environment
+    inputs. An absent price aborts the modeled source load.
   * Uninterpreted Lean constants (`opaque` definitions, not axioms) stand for
     the rest of the host state, so theorems hold for every value:
-    `poolIndex` (pool's index for a key, used by `fetch_market_index`),
-    `oraclePrice` (`None` means the fetch aborts), `poolAddress`,
-    `spokeConfigOf`, `spokeAssetConfig`, `spokeExitOk`, `spokeFlagsAllow`,
+    `poolAddress`,
+    `spokeConfigOf`, `fullSpokeAssetConfig`, `spokeExitOk`,
     `transferReceived` (measured balance change, for any token behaviour).
   * `load_markets` caches each key's missing asset price (it aborts if the
     oracle has none) and missing index, and it keeps cached entries.
     Production batches the same fetches.
   * `cached_pool_address`, `spoke_config`, `require_spoke_asset`,
-    `apply_spoke_exit`, `record_supply_position_update`,
-    `enforce_spoke_asset_flags`: they leave caches unchanged and abort where
-    production can. In production they touch only spoke usage, configuration caches,
-    event buffers and the pool-address cache.
+    `apply_spoke_exit`, `record_supply_position_update`: these project out
+    spoke usage, configuration caches, event buffers and the pool-address cache.
+  * `cached_spoke_asset` models a successful read of the full typed listing
+    without cache or metering effects. The risk fields and flag decisions refer
+    to the same observation. Aeneas retains the order of the flag assertions
+    and abstracts the selected Soroban error as an assertion failure.
   * `spoke_config` returns `spokeConfigOf spoke`, and aborts when it is
     `None`. That happens when the spoke does not exist or the context is bound
     to another spoke.
   * `transfer_amount_measured` aborts unless `amount > 0` and returns
     `transferReceived`.
-  * `apply_repay_batch`, `apply_withdraw_batch`, `pool_seize_positions_call`,
-    `cleanup_account_if_empty`, `update_or_remove_supply_position`,
-    `execute_bad_debt_cleanup`, `repays_every_debt_leg`: uninterpreted. A
+  * `pool_repay_call`, `apply_withdraw_batch`, `pool_seize_positions_call`,
+    `cleanup_account_if_empty`,
+    `execute_bad_debt_cleanup`: uninterpreted. A
     caller's theorem either ignores them or states the call as an equation.
 
 ### Controller copied proofs
@@ -197,15 +373,30 @@ ALLOW_DRIFT=1 ./run.sh controller   # extract.sh, then postextract.sh, then lake
 
 `extract.sh`:
 
-1. Runs `gen_totals.py`.
+1. Runs `gen_totals.py`. In the default `run.sh` check it uses `--check` to
+   verify the tracked stand-in without writing it.
 2. Runs `charon cargo --preset=aeneas --inline-anon-consts --dest-file
-   target/llbc/controller.llbc --start-from ... --opaque ...`.
+   <llbc-path> --start-from ... --opaque ... -- --locked`.
 3. Runs `aeneas -backend lean -dest ../lean -subdir ControllerAeneas
    -split-files target/llbc/controller.llbc` (`-subdir` makes imports
    `ControllerAeneas.*`).
 4. Deletes `*_Template.lean`.
 
-`run.sh` then runs `postextract.sh` ([issue 3](#controller-aeneas-issues)).
+`run.sh` then runs `postextract.sh` ([issue 3](#controller-aeneas-issues)) and
+qualifies the generated discriminant instances.
+
+### Shared Lean imports
+
+The pinned Aeneas backend elaborates discriminant instances with anonymous
+names derived from the enum's basename. Controller and Pool can therefore
+compile separately and still collide when one proof imports both. The
+`qualify_discriminants.py` postprocessor switches generated enum attributes
+to `LendingAeneas.Discriminant`. That attribute reuses Aeneas's match and
+instance generators and supplies the enum-qualified name. It preserves all
+constructor values and scalar types. `LendingAeneas.CoreModels` provides
+the common Rust core definitions at the names expected by the extraction.
+The default run builds `CombinedAeneas` to check simultaneous Controller and
+Pool imports and their error encodings.
 
 ### Controller Aeneas issues
 
@@ -230,8 +421,10 @@ ALLOW_DRIFT=1 ./run.sh controller   # extract.sh, then postextract.sh, then lake
    Production's condition is `remaining_excess_usd > Wad::ZERO &&
    current_index > 0`. Charon's `--inline-anon-consts` avoids the error
    (`--no-code-duplication` does too, but it breaks other functions).
-   `extract.sh` passes `--inline-anon-consts`, and a diff of `Funs.lean` shows
-   every other function's translation unchanged.
+   The original `Funs.lean` comparison showed the other translations were
+   unchanged. Charon's help warns that the option is unsound for promoted
+   constants used with a `'static` lifetime. Review that assumption when
+   expanding the Controller extraction roots.
 2. **Higher-ranked `fn` pointers are unsupported** ("arrow types with locally
    quantified regions"), and so is coercing a function item to one.
    `gen_totals.py` avoids the problem
@@ -239,22 +432,20 @@ ALLOW_DRIFT=1 ./run.sh controller   # extract.sh, then postextract.sh, then lake
    `F: Fn(&Env, ..)` for `position_value` also fails ("lifetime constraint
    relating a higher-ranked lifetime to a free lifetime").
 3. **Provided `Iterator` methods emitted as instance fields.** For the shim's
-   `impl Iterator for VecIter<T>`, Aeneas puts `all` and `find` in the trait
+   `impl Iterator for VecIter<T>`, Aeneas puts `all`, `find`, and `zip` in the trait
    instance. The Lean library's `Iterator` has no such fields (Aeneas warns),
    so `Funs.lean` does not compile. Calls go to
-   `core.iter.traits.iterator.Iterator.{all,find}.default` directly, so
-   `controller/postextract.sh` deletes exactly these two fields from that one
+   the Lean iterator default functions directly, so
+   `controller/postextract.sh` deletes exactly those fields from that one
    instance, and it fails on any other shape.
 4. **Parameter names shadow module namespaces.** A function with parameter
    `account` (or `payments`) calling `crate::account::f` is emitted as
    `account.f`, which Lean reads as field access. The crate defines those
    items in `account_store` / `payment_legs`, re-exported as `crate::account`
    / `crate::payments`, so generated names differ from the parameters.
-5. **Closures with a mutable capture.** `repays_every_debt_leg`'s
-   `Iterator::all` closure captures `cache: &mut Context`. The generated
-   `FnMut` instance has type `closure → Item → Result (Bool × closure ×
-   (closure → closure))`, not the library's `FnMut`. The function is kept
-   opaque.
+5. **Closures with a mutable capture.** The repayment coverage check
+   uses an explicit short-circuiting loop so Aeneas can extract the
+   mutable cache without a handwritten closure model.
 
 ## Pool
 
@@ -304,16 +495,27 @@ Charon translates only what these reach (`start_from` in `pool/Cargo.toml`):
 * `crate::interest::{global_sync, accrue_chunk, add_protocol_revenue, apply_bad_debt_to_supply_index}`
   (`global_sync` needs the `postextract.sh`
   [workaround](#aeneas-bug-duplicate-parent-clause-field)).
-* `crate::ops::flash::{terms, book_fee, finalize}` (`finalize` is the flash
+* `crate::ops::flash::{prepare, terms, book_fee, finalize}` (`prepare` checks
+  the principal, renews and loads the market, checks the market's flash-loan
+  flag, then checks reserves. `finalize` is the flash
   loan's tail after the balance checks: fee booking, entry ceiling and
   commit).
 * `crate::rates::scaling`, so the copied RatesAeneas scaling proofs find
   every function they name.
+* `crate::rates::simulate::simulate_update_indexes`, used by the Pool's
+  read-only `get_bulk_indexes` view. The integration model decodes the
+  live Params and State into the simulator's `PoolSyncData` and uses the
+  same checked clock as the Supply mutation.
 * each leg at its token-free function: `ops::supply::apply`,
   `ops::borrow::accounting`, `ops::withdraw::accounting`,
   `ops::repay::accounting`, `ops::net_settle::apply`, `ops::seize::apply`,
   `ops::recapitalize::accounting`, `ops::strategy::accounting`,
   `ops::revenue::accounting`.
+* `ops::supply::apply_batch`, the production Supply entrypoint's body after
+  decoding and owner authorization. It reaches the shared `run_batch_with`
+  loop through the concrete `SupplyLeg` adapter. The pinned extractor cannot
+  translate the higher-ranked closure interface used by the other callers.
+  Those callers still use the same loop through the closure adapter.
 
 `opaque = ["crate::storage", "crate::time", "crate::events"]` keeps
 signatures only. Their meaning is in `FunsExternal.lean`
@@ -321,13 +523,16 @@ signatures only. Their meaning is in `FunsExternal.lean`
 
 Reached through the legs: `Cache::load` (storage reads, `now_ms`),
 `Cache::commit` (storage write), `ttl::renew_instance`, the full
-`global_sync`, and two events: `events::emit_market_value_ceiling`
-(`global_sync`) and `events::emit_market_state` (`flash::finalize`).
+`global_sync`, and three event calls: `events::emit_market_value_ceiling`
+(`global_sync`), `events::emit_market_state` (`flash::finalize`), and
+`events::emit_market_state_batch` (Supply). The SDK's typed vectors and their
+iterators are lists in the Lean model. The driver receives typed entries and
+never invokes the raw SDK conversion dictionaries.
 
 The roots do not reach token transfers (`Cache::transfer_out`, excluded, and
 the `apply` wrappers of borrow, withdraw, repay, recapitalize, strategy and
 revenue), other events, the flash-loan callback and balance checks
-(`flash::apply`), `run_batch`, `market.rs` and the entry points (`lib.rs`, so
+(`flash::apply`), the other batch entrypoints, `market.rs` and the SDK exports (`lib.rs`, so
 also `get_sync_data`).
 
 ### Pool stand-ins and shim
@@ -564,6 +769,7 @@ mkdir -p target/llbc
 "$AENEAS_HOME/aeneas" -backend lean -dest ../lean/PoolAeneas -split-files target/llbc/pool_aeneas.llbc
 rm -f ../lean/PoolAeneas/*_Template.lean
 ./postextract.sh ../lean/PoolAeneas
+python3 ../qualify_discriminants.py ../lean/PoolAeneas/Types.lean
 cd ../lean
 lake build PoolAeneas
 ```

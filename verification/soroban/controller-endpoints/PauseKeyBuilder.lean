@@ -55,22 +55,28 @@ private def consumeRecord : List Instr :=
   [.localGet 0, .localGet 3, .memory (.load .i32 4 false 2 0),
     .ite (some .i64) [i64 1] forwardSymbol, store64 0] ++ release16 3
 
-private def copyBody : List Instr :=
-  alloc16 3 ++ [.localGet 3, .localGet 1, .localGet 2, .call 447] ++ consumeRecord
+def symbolCopyBody (encoderIndex : Nat) : List Instr :=
+  alloc16 3 ++ [.localGet 3, .localGet 1, .localGet 2, .call encoderIndex] ++ consumeRecord
+
+private def copyBody : List Instr := symbolCopyBody 447
 
 def copyType : FuncType := ⟨#[.i32, .i32, .i32], none⟩
 
-private def moveToVector : List Instr :=
-  [.localGet 0, .localGet 0, load64 8, store64 0, .localGet 0, i32 1, .call 95]
+private def moveToVector (vectorIndex : Nat) : List Instr :=
+  [.localGet 0, .localGet 0, load64 8, store64 0, .localGet 0, i32 1, .call vectorIndex]
 
-private def setupCopy : List Instr := [.localGet 0, i32 22016, i32 6, .call 332]
+private def keyCopySetup (copyIndex : Nat) (source length : BitVec 32) : List Instr :=
+  [.localGet 0, i32 source, i32 length, .call copyIndex]
 
 private def checkFlag : List Instr :=
   [.localGet 0, load64 0, i64 1, .numeric (.rel .i64 .eq), .ite none [.unreachable] []]
 
-private def afterCopy : List Instr := checkFlag ++ moveToVector ++ release16 0
+private def keyAfterCopy (vectorIndex : Nat) : List Instr := checkFlag ++ moveToVector vectorIndex ++ release16 0
 
-private def builderBody : List Instr := alloc16 0 ++ setupCopy ++ afterCopy
+def keyBuilderBody (copyIndex vectorIndex : Nat) (source length : BitVec 32) : List Instr :=
+  alloc16 0 ++ keyCopySetup copyIndex source length ++ keyAfterCopy vectorIndex
+
+private def builderBody : List Instr := keyBuilderBody 332 95 22016 6
 
 private def builderType : FuncType := ⟨#[], some .i64⟩
 
@@ -212,20 +218,26 @@ private def copyAfterChoice : List Instr := store64 0 :: release16 3
 private def copyLocals (destination address length scratch : BitVec 32) : Array Value :=
   #[.i32 destination, .i32 address, .i32 length, .i32 scratch]
 
-def symbolCopyEntry (state : VM.State σ) (destination address length : BitVec 32) : VM.State σ :=
-  {state with frame := {result := none, locals := copyLocals destination address length 0, code := copyBody}}
-
-def encoderEntry (state : VM.State σ) (destination address length : BitVec 32) : VM.State σ :=
+def copyEntry (state : VM.State σ) (encoderIndex : Nat) (destination address length : BitVec 32) : VM.State σ :=
   {state with frame := {
     result := none
-    locals := #[.i32 destination, .i32 address, .i32 length, .i32 0, .i32 0, .i32 0, .i64 0]
-    code := PauseSymbol.symbolBody}}
+    locals := copyLocals destination address length 0
+    code := symbolCopyBody encoderIndex}}
 
-/-- The checked forwarding wrapper invokes f447, copies its successful
-    result record, restores the guest stack pointer and returns. The f447
-    execution and object allocation are supplied by the caller. -/
-theorem loaded_symbol_copies_record {bytes : ByteArray}
-    (artifact : Contract.Loaded bytes protocol) (checked : controllerPauseKeyBuilderChecked artifact.core = true)
+def symbolCopyEntry (state : VM.State σ) (destination address length : BitVec 32) : VM.State σ :=
+  copyEntry state 447 destination address length
+
+def encoderEntry (state : VM.State σ) (destination address length : BitVec 32) : VM.State σ :=
+  PauseSymbol.encoderEntry state 46 destination address length
+
+/-- The compiled forwarding wrapper calls its encoder and copies the successful result record. -/
+theorem symbol_copies_record {bytes : ByteArray}
+    (artifact : Contract.Loaded bytes protocol) (encoderIndex longImport : Nat) (encoder : Function)
+    (defined : artifact.core.imports.size ≤ encoderIndex)
+    (hasType : VM.functionType artifact.core encoderIndex = .ok copyType)
+    (existsEncoder : artifact.core.functions[encoderIndex - artifact.core.imports.size]? = some encoder)
+    (encoderLocals : encoder.locals = #[(3, .i32), (1, .i64)])
+    (encoderBody : encoder.body = PauseSymbol.encoderBody longImport)
     (callback : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
     (pointer destination address length : BitVec 32) (symbol : Word) (updated : σ) (memory : MemoryState)
     (decl : Global) (globalFound : artifact.core.globals[0]? = some decl) (mutable : decl.mutable = true)
@@ -244,7 +256,7 @@ theorem loaded_symbol_copies_record {bytes : ByteArray}
         Memory.store memory.bytes (pointer - 16) 0 8 (0#64) = .ok low ∧
         Memory.store low (pointer - 16) 8 8 symbol = .ok scratchBytes ∧
         VM.Advances (VM.step artifact.core callback limits)
-          (encoderEntry base (pointer - 16) address length)
+          (PauseSymbol.encoderEntry base longImport (pointer - 16) address length)
           {base with
             frame := savedFrame
             callers := state.callers
@@ -256,31 +268,29 @@ theorem loaded_symbol_copies_record {bytes : ByteArray}
       finalBytes.size = memory.bytes.size ∧
       (∀ boundary, (pointer - 16).toNat + 16 ≤ boundary → destination.toNat + 16 ≤ boundary →
         agreesFrom memory.bytes finalBytes boundary) ∧
-      VM.Advances (VM.step artifact.core callback limits) (symbolCopyEntry state destination address length)
+      VM.Advances (VM.step artifact.core callback limits) (copyEntry state encoderIndex destination address length)
         {state with frame := caller, callers, «host» := updated, inst := {state.inst with memory := some {memory with bytes := finalBytes}}} := by
   let step := VM.step artifact.core callback limits
   let scratch := pointer - 16
-  let entry := symbolCopyEntry state destination address length
+  let entry := copyEntry state encoderIndex destination address length
   let afterAlloc := atGlobal entry scratch
-  let setup := [.localGet 3, .localGet 1, .localGet 2, .call 447] ++ consumeRecord
+  let setup := [.localGet 3, .localGet 1, .localGet 2, .call encoderIndex] ++ consumeRecord
   let loc := copyLocals destination address length scratch
   let atSetUp := frame afterAlloc loc setup []
   have allocate : VM.Advances step entry atSetUp :=
     alloc_stack artifact.core callback limits entry 3 pointer 0 setup decl globalFound mutable typed stackValue rfl
-  let atCall := frame afterAlloc loc (.call 447 :: consumeRecord) [.i32 length, .i32 address, .i32 scratch]
+  let atCall := frame afterAlloc loc (.call encoderIndex :: consumeRecord) [.i32 length, .i32 address, .i32 scratch]
   have advancesToCall : VM.Advances step atSetUp atCall := steps_advance (count := 3) rfl
   let returnedTo : VM.Frame := (frame afterAlloc loc consumeRecord []).frame
   let enteredBase := {afterAlloc with callers := returnedTo :: state.callers}
-  let entered := encoderEntry enteredBase scratch address length
-  obtain ⟨encoder, defined, hasType, existsEncoder, encoderLocals, encoderBody⟩ :=
-    PauseSymbol.checked_symbol_body (checked_encoder checked)
+  let entered := PauseSymbol.encoderEntry enteredBase longImport scratch address length
   have enters : step atCall = .next entered := by
     have call := VM.call_defined_step artifact.core callback limits atCall consumeRecord
-      447 copyType encoder defined existsEncoder hasType
+      encoderIndex copyType encoder defined existsEncoder hasType
     have room : ¬ limits.locals < 7 := Nat.not_lt.mpr capacity
     simp [atCall, afterAlloc, loc, returnedTo, enteredBase, entered, step, copyType,
-      copyLocals, encoderEntry, ReceiptSubtraction.frame, encoderLocals, encoderBody,
-      SorobanLean.Wasm.Value.type, room, atGlobal, entry, symbolCopyEntry, ValType.zero] at call ⊢
+      copyLocals, PauseSymbol.encoderEntry, PauseSymbol.encoderLocals, ReceiptSubtraction.frame, encoderLocals, encoderBody,
+      SorobanLean.Wasm.Value.type, room, atGlobal, entry, copyEntry, ValType.zero] at call ⊢
     exact call
   obtain ⟨low, scratchBytes, lowWrite, highWrite, encoded⟩ :=
     encode enteredBase returnedTo rfl visible rfl
@@ -336,7 +346,7 @@ theorem loaded_symbol_copies_record {bytes : ByteArray}
         (frame atSuccess loc [] [.i64 0, .i32 destination])
         ⟨.block, some .i64, [.i32 destination], copyAfterChoice⟩ [] rfl
       simpa [step, storeFlag, atSuccess, ReceiptSubtraction.frame, chosen, SorobanLean.Wasm.Value.type,
-        atConsume, returnedTo, afterAlloc, atGlobal, entry, symbolCopyEntry] using ending
+        atConsume, returnedTo, afterAlloc, atGlobal, entry, copyEntry] using ending
     exact .next rfl (.next exactEnd .refl)
   have flagFits : Memory.effectiveAddress destination 0 + 8 ≤ copiedBytes.size := by
     change destination.toNat + 8 ≤ copiedBytes.size
@@ -361,7 +371,7 @@ theorem loaded_symbol_copies_record {bytes : ByteArray}
     have ending := VM.end_function_step artifact.core callback limits
       (frame (atGlobal atRelease pointer) loc []) rfl
     simpa [ReceiptSubtraction.frame, atGlobal, atRelease, storeFlag, atConsume, afterAlloc, entry,
-      symbolCopyEntry, returnedTo, saved, step, final, restore_globals stackValue] using ending
+      copyEntry, returnedTo, saved, step, final, restore_globals stackValue] using ending
   have preserves : ∀ boundary, (pointer - 16).toNat + 16 ≤ boundary →
       destination.toNat + 16 ≤ boundary → agreesFrom memory.bytes finalBytes boundary := by
     intro boundary inner outer
@@ -381,6 +391,49 @@ theorem loaded_symbol_copies_record {bytes : ByteArray}
       (.next forwarded (reachesStoreFlag.trans (.next storesFlag
         (compute.trans (.next writeStack (.next returns .refl))))))))))
 
+
+/-- The checked forwarding wrapper invokes f447, copies its successful
+    result record, restores the guest stack pointer and returns. The f447
+    execution and object allocation are supplied by the caller. -/
+theorem loaded_symbol_copies_record {bytes : ByteArray}
+    (artifact : Contract.Loaded bytes protocol) (checked : controllerPauseKeyBuilderChecked artifact.core = true)
+    (callback : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (pointer destination address length : BitVec 32) (symbol : Word) (updated : σ) (memory : MemoryState)
+    (decl : Global) (globalFound : artifact.core.globals[0]? = some decl) (mutable : decl.mutable = true)
+    (typed : decl.init.type = .i32) (stackValue : state.inst.globals[0]? = some (.i32 pointer))
+    (visible : state.inst.memory = some memory)
+    (innerFits : (pointer - 16).toNat + 16 ≤ memory.bytes.size)
+    (outputFits : destination.toNat + 16 ≤ memory.bytes.size)
+    (capacity : 7 ≤ limits.locals) (caller : VM.Frame) (callers : List VM.Frame)
+    (saved : state.callers = caller :: callers)
+    (encode :
+      ∀ base : VM.State σ, ∀ savedFrame : VM.Frame,
+      base.callers = savedFrame :: state.callers →
+      base.inst.memory = some memory →
+      base.host = state.host →
+      ∃ low scratchBytes,
+        Memory.store memory.bytes (pointer - 16) 0 8 (0#64) = .ok low ∧
+        Memory.store low (pointer - 16) 8 8 symbol = .ok scratchBytes ∧
+        VM.Advances (VM.step artifact.core callback limits)
+          (encoderEntry base (pointer - 16) address length)
+          {base with
+            frame := savedFrame
+            callers := state.callers
+            «host» := updated
+            inst := {base.inst with memory := some {memory with bytes := scratchBytes}}}) :
+    ∃ scratchBytes copiedBytes finalBytes,
+      Memory.store scratchBytes destination 8 8 symbol = .ok copiedBytes ∧
+      Memory.store copiedBytes destination 0 8 (0#64) = .ok finalBytes ∧
+      finalBytes.size = memory.bytes.size ∧
+      (∀ boundary, (pointer - 16).toNat + 16 ≤ boundary → destination.toNat + 16 ≤ boundary →
+        agreesFrom memory.bytes finalBytes boundary) ∧
+      VM.Advances (VM.step artifact.core callback limits) (symbolCopyEntry state destination address length)
+        {state with frame := caller, callers, «host» := updated, inst := {state.inst with memory := some {memory with bytes := finalBytes}}} := by
+  obtain ⟨encoder, defined, hasType, existsEncoder, encoderLocals, encoderBody⟩ :=
+    PauseSymbol.checked_symbol_body (checked_encoder checked)
+  exact symbol_copies_record artifact 447 46 encoder defined hasType existsEncoder encoderLocals
+    encoderBody callback limits state pointer destination address length symbol updated memory decl
+    globalFound mutable typed stackValue visible innerFits outputFits capacity caller callers saved encode
 
 /-- Instantiated function 332 entry for the pause literal and output record. -/
 def copyEntryState (state : VM.State σ) (destination : BitVec 32) : VM.State σ :=
@@ -531,9 +584,202 @@ private theorem vector_helper_returns_key {bytes : ByteArray} (artifact : Contra
   exact ended
 
 
+def keyBuilderEntry (state : VM.State σ) (copyIndex vectorIndex : Nat) (source length : BitVec 32) : VM.State σ :=
+  {state with frame := {
+    result := some .i64
+    locals := #[.i32 0, .i64 0]
+    code := keyBuilderBody copyIndex vectorIndex source length}}
+
 /-- Instantiated f448 entry. It returns the i64 handle that f427 reads. -/
 def builderEntryState (state : VM.State σ) : VM.State σ :=
-  {state with frame := {result := some .i64, locals := #[.i32 0, .i64 0], code := builderBody}}
+  keyBuilderEntry state 332 95 22016 6
+
+/-- A compiled singleton key builder copies an inline symbol record, packs the
+symbol through its vector helper, then restores the stack and returns. -/
+theorem singleton_key_builder_returns {bytes : ByteArray} (artifact : Contract.Loaded bytes 28)
+    (callback : VM.Host GuestLedger.State) (limits : VM.LimitsConfig)
+    (copyIndex encoderIndex vectorIndex : Nat) (source length : BitVec 32)
+    (symbol : Word) (literal : ByteArray) (copier vector : Function)
+    (copyDefined : artifact.core.imports.size ≤ copyIndex)
+    (copySig : VM.functionType artifact.core copyIndex = .ok copyType)
+    (copyFound : artifact.core.functions[copyIndex - artifact.core.imports.size]? = some copier)
+    (copyLayout : copier.locals = #[(1, .i32)])
+    (copyCode : copier.body = symbolCopyBody encoderIndex)
+    (vectorDefined : artifact.core.imports.size ≤ vectorIndex)
+    (vectorSig : VM.functionType artifact.core vectorIndex = .ok vectorType)
+    (vectorFound : artifact.core.functions[vectorIndex - artifact.core.imports.size]? = some vector)
+    (vectorLocals : vector.locals = #[])
+    (state : VM.State GuestLedger.State) (pointer : BitVec 32) (memory : MemoryState)
+    (decl : Global) (globalFound : artifact.core.globals[0]? = some decl) (mutable : decl.mutable = true)
+    (typed : decl.init.type = .i32) (stackValue : state.inst.globals[0]? = some (.i32 pointer))
+    (visible : state.inst.memory = some memory)
+    (scratchFits : (pointer - 16).toNat + 16 ≤ memory.bytes.size)
+    (wireFits : (pointer - 16).toNat + 8 < 2^32)
+    (capacity : 7 ≤ limits.locals)
+    (caller : VM.Frame) (callers : List VM.Frame) (saved : state.callers = caller :: callers)
+    (copyTrace : ∀ (base : VM.State GuestLedger.State) (savedFrame : VM.Frame),
+      base.callers = savedFrame :: state.callers →
+      base.inst.globals[0]? = some (.i32 (pointer - 16)) → base.inst.memory = some memory →
+      base.host = state.host →
+      ∃ beforeRecord highBytes recordBytes,
+        Memory.store beforeRecord (pointer - 16) 8 8 symbol = .ok highBytes ∧
+        Memory.store highBytes (pointer - 16) 0 8 (0#64) = .ok recordBytes ∧
+        recordBytes.size = memory.bytes.size ∧
+        (∀ boundary, (pointer - 16 - 16).toNat + 16 ≤ boundary → (pointer - 16).toNat + 16 ≤ boundary →
+          agreesFrom memory.bytes recordBytes boundary) ∧
+        VM.Advances (VM.step artifact.core callback limits)
+          (copyEntry base encoderIndex (pointer - 16) source length)
+          {base with
+            frame := savedFrame
+            callers := state.callers
+            inst := {base.inst with memory := some {memory with bytes := recordBytes}}})
+    (vectorTrace : ∀ (base : VM.State GuestLedger.State) (savedFrame : VM.Frame),
+      base.callers = savedFrame :: state.callers → base.host = state.host →
+      GuestValueMemory.readWords base.inst.memory (pointer - 16).toNat 1 = .ok [symbol] →
+      ∃ handle objects,
+        objects = state.host.objects.push (.vector [⟨.symbol literal, some symbol⟩]) ∧
+        GuestInt256.decode objects handle = .ok (.vector [.symbol literal]) ∧
+        VM.Advances (VM.step artifact.core callback limits)
+          {base with frame := {result := some .i64, locals := #[.i32 (pointer - 16), .i32 1], code := vector.body}}
+          {base with
+            «host» := {state.host with objects}
+            frame := {savedFrame with stack := .i64 handle :: savedFrame.stack}
+            callers := state.callers}) :
+    ∃ handle objects contents,
+      objects = state.host.objects.push (.vector [⟨.symbol literal, some symbol⟩]) ∧
+      GuestInt256.decode objects handle = .ok (.vector [.symbol literal]) ∧ contents.size = memory.bytes.size ∧
+      (∀ boundary, (pointer - 16 - 16).toNat + 16 ≤ boundary → (pointer - 16).toNat + 16 ≤ boundary →
+        agreesFrom memory.bytes contents boundary) ∧
+      VM.Advances (VM.step artifact.core callback limits) (keyBuilderEntry state copyIndex vectorIndex source length)
+        {state with
+          «host» := {state.host with objects}
+          frame := {caller with stack := .i64 handle :: caller.stack}
+          callers
+          inst := {state.inst with memory := some {memory with bytes := contents}}} := by
+  let step := VM.step artifact.core callback limits
+  let scratch := pointer - 16
+  let entry := keyBuilderEntry state copyIndex vectorIndex source length
+  let setupCopy := keyCopySetup copyIndex source length
+  let afterCopy := keyAfterCopy vectorIndex
+  let loc : Array Value := #[.i32 scratch, .i64 0]
+  let allocated := atGlobal entry scratch
+  let setup := frame allocated loc (setupCopy ++ afterCopy)
+  have alloc : VM.Advances step entry setup :=
+    alloc_stack artifact.core callback limits entry 0 pointer 0 (setupCopy ++ afterCopy)
+      decl globalFound mutable typed stackValue rfl
+  let prepare := frame allocated loc (.call copyIndex :: afterCopy) [.i32 length, .i32 source, .i32 scratch]
+  have toCopy : VM.Advances step setup prepare := steps_advance (count := 3) rfl
+  let savedCopy := (frame allocated loc afterCopy).frame
+  let copyBase := {allocated with callers := savedCopy :: state.callers}
+  let copy := copyEntry copyBase encoderIndex scratch source length
+  have entersCopy : step prepare = .next copy := by
+    have calls := VM.call_defined_step artifact.core callback limits prepare afterCopy
+      copyIndex copyType copier copyDefined copyFound copySig
+    have enough : ¬ limits.locals < 4 := by omega
+    simp [step, prepare, copy, copyBase, savedCopy, ReceiptSubtraction.frame, copyType, copyLayout, copyCode,
+      copyEntry, copyLocals, ValType.zero, SorobanLean.Wasm.Value.type, enough, allocated, atGlobal,
+      entry, keyBuilderEntry] at calls ⊢
+    exact calls
+  have globalExists : 0 < state.inst.globals.size := (Array.getElem?_eq_some_iff.mp stackValue).1
+  have scratchPointer : copyBase.inst.globals[0]? = some (.i32 scratch) :=
+    Array.getElem?_setIfInBounds_self_of_lt globalExists
+  obtain ⟨beforeRecord, highWritten, recordBytes, highWrite, lowWrite, recordSize, copyPreserves, copiedTrace⟩ :=
+    copyTrace copyBase savedCopy rfl scratchPointer visible rfl
+  have beforeSize : beforeRecord.size = memory.bytes.size := by
+    have highSize := (Memory.store_spec highWrite).1
+    have lowSize := (Memory.store_spec lowWrite).1
+    omega
+  have recordFits : scratch.toNat + 16 ≤ beforeRecord.size := by
+    have enough : scratch.toNat + 16 ≤ memory.bytes.size := scratchFits
+    omega
+  obtain ⟨flagRead, symbolRead⟩ := copied_record_reads beforeRecord highWritten recordBytes scratch
+    recordFits highWrite lowWrite
+  let recordMemory := {memory with bytes := recordBytes}
+  let returned := {allocated with frame := savedCopy, inst := {allocated.inst with memory := some recordMemory}}
+  have completesCopy : VM.Advances step prepare returned := .next entersCopy copiedTrace
+  let afterFlagRead := [i64 1, .numeric (.rel .i64 .eq), .ite none [.unreachable] []] ++
+    moveToVector vectorIndex ++ release16 0
+  let beforeFlag := frame returned loc (load64 0 :: afterFlagRead) [.i32 scratch]
+  have toFlag : VM.Advances step returned beforeFlag := .next rfl .refl
+  let afterFlag := frame returned loc afterFlagRead [.i64 0]
+  have readsFlag : step beforeFlag = .next afterFlag :=
+    ReceiptSubtraction.step_load_i64 artifact.core callback limits (frame returned loc []) recordMemory
+      scratch 0 0 [] afterFlagRead rfl flagRead
+  let vectorOperands := [.localGet 0, i32 1, .call vectorIndex] ++ release16 0
+  let afterSymbolRead := store64 0 :: vectorOperands
+  let beforeSymbol := frame returned loc (load64 8 :: afterSymbolRead) [.i32 scratch, .i32 scratch]
+  have goodFlag : VM.Advances step afterFlag beforeSymbol := steps_advance (count := 6) rfl
+  let afterSymbol := frame returned loc afterSymbolRead [.i64 symbol, .i32 scratch]
+  have readsSymbol : step beforeSymbol = .next afterSymbol :=
+    ReceiptSubtraction.step_load_i64 artifact.core callback limits (frame returned loc []) recordMemory
+      scratch 8 symbol [.i32 scratch] afterSymbolRead rfl symbolRead
+  have readArgFits : Memory.effectiveAddress scratch 0 + 8 ≤ recordBytes.size := by
+    have enough : scratch.toNat + 16 ≤ memory.bytes.size := scratchFits
+    simp [Memory.effectiveAddress]
+    omega
+  obtain ⟨contents, written⟩ := PauseSymbol.store_word_fits recordBytes scratch 0
+    symbol readArgFits
+  let storedMemory := {memory with bytes := contents}
+  let prepared := frame {returned with inst := {returned.inst with memory := some storedMemory}} loc vectorOperands
+  have stores : step afterSymbol = .next prepared :=
+    ReceiptSubtraction.step_store_i64 artifact.core callback limits (frame returned loc []) recordMemory
+      scratch 0 symbol contents vectorOperands rfl written
+  have contentsSize : contents.size = memory.bytes.size := (Memory.store_spec written).1.trans recordSize
+  have inMemory : scratch.toNat + 8 ≤ storedMemory.bytes.size := by
+    have enough : scratch.toNat + 16 ≤ memory.bytes.size := scratchFits
+    change scratch.toNat + 8 ≤ contents.size
+    omega
+  have wordRead := ReceiptSubtraction.load_matches_store scratch 0 _ readArgFits written
+  have argsRead := reads_single_word storedMemory scratch symbol wireFits inMemory wordRead
+  let atVector := frame prepared loc (.call vectorIndex :: release16 0) [.i32 1, .i32 scratch]
+  have toVector : VM.Advances step prepared atVector := steps_advance (count := 2) rfl
+  let savedVector := (frame prepared loc (release16 0)).frame
+  let vectorBase := {prepared with callers := savedVector :: state.callers}
+  let vectorEntry := {vectorBase with frame := {result := some .i64, locals := #[.i32 scratch, .i32 1], code := vector.body}}
+  have entersVector : step atVector = .next vectorEntry := by
+    have calls := VM.call_defined_step artifact.core callback limits atVector (release16 0)
+      vectorIndex vectorType vector vectorDefined vectorFound vectorSig
+    have enough : ¬ limits.locals < 2 := by omega
+    simp [step, atVector, vectorEntry, vectorBase, prepared, savedVector, ReceiptSubtraction.frame, vectorType,
+      vectorLocals, SorobanLean.Wasm.Value.type, enough, returned, allocated, atGlobal,
+      entry, keyBuilderEntry] at calls ⊢
+    exact calls
+  obtain ⟨handle, objects, appended, key, exited⟩ :=
+    vectorTrace vectorBase savedVector rfl rfl argsRead
+  let restoreBase := {prepared with «host» := {state.host with objects}}
+  let restore := frame restoreBase loc (release16 0) [.i64 handle]
+  have madeKey : VM.Advances step atVector restore := .next entersVector exited
+  let atRestore := frame restoreBase loc [.globalSet 0] [.i32 (scratch + 16), .i64 handle]
+  have compute : VM.Advances step restore atRestore := steps_advance (count := 3) rfl
+  have restoredPointer : scratch + 16 = pointer := by dsimp only [scratch]; bv_decide
+  have writeStack : step atRestore = .next (frame (atGlobal restoreBase pointer) loc [] [.i64 handle]) := by
+    have writes := stackPointerWrite artifact.core callback limits restoreBase pointer [] [.i64 handle]
+      decl globalFound mutable typed
+    change step (frame restoreBase loc [.globalSet 0] [.i32 pointer, .i64 handle]) =
+      .next (frame (atGlobal restoreBase pointer) loc [] [.i64 handle]) at writes
+    simpa only [atRestore, restoredPointer] using writes
+  let final := {state with
+    «host» := {state.host with objects}
+    frame := {caller with stack := .i64 handle :: caller.stack}
+    callers
+    inst := {state.inst with memory := some storedMemory}}
+  have returns : step (frame (atGlobal restoreBase pointer) loc [] [.i64 handle]) = .next final := by
+    have ending := VM.end_function_step artifact.core callback limits
+      (frame (atGlobal restoreBase pointer) loc [] [.i64 handle]) rfl
+    simpa [ReceiptSubtraction.frame, atGlobal, restoreBase, prepared, returned, allocated, entry, savedCopy,
+      keyBuilderEntry, saved, step, final, restore_globals stackValue, SorobanLean.Wasm.Value.type] using ending
+  have preserves : ∀ boundary, (pointer - 16 - 16).toNat + 16 ≤ boundary →
+      (pointer - 16).toNat + 16 ≤ boundary → agreesFrom memory.bytes contents boundary := by
+    intro boundary inner outer
+    have outputLow : Memory.effectiveAddress scratch 0 + 8 ≤ boundary := by
+      change (pointer - 16).toNat + 0 + 8 ≤ boundary
+      omega
+    exact agreesFrom_trans (copyPreserves boundary inner outer) (store_agreesFrom written outputLow)
+  refine ⟨handle, objects, contents, appended, key, contentsSize, preserves, ?_⟩
+  have recordArrived := (alloc.trans toCopy).trans completesCopy
+  have symbolArrived := (toFlag.trans (.next readsFlag (goodFlag.trans (.next readsSymbol .refl))))
+  exact recordArrived.trans (symbolArrived.trans (.next stores
+    (toVector.trans (madeKey.trans (compute.trans (.next writeStack (.next returns .refl)))))))
 
 /-- Starting at the actual f448 builder, compute the canonical Paused key
     from the literal through f332, f447, and f95. The linked Host changes
@@ -567,132 +813,22 @@ theorem loaded_pause_key_builder_returns {bytes : ByteArray} (artifact : Contrac
           callers
           inst := {state.inst with memory := some {memory with bytes := contents}}} := by
   intro callback
-  let step := VM.step artifact.core callback limits
-  let scratch := pointer - 16
-  let entry := builderEntryState state
-  let loc : Array Value := #[.i32 scratch, .i64 0]
-  let allocated := atGlobal entry scratch
-  let setup := frame allocated loc (setupCopy ++ afterCopy)
-  have alloc : VM.Advances step entry setup :=
-    alloc_stack artifact.core callback limits entry 0 pointer 0 (setupCopy ++ afterCopy)
-      decl globalFound mutable typed stackValue rfl
-  let prepare := frame allocated loc (.call 332 :: afterCopy) [.i32 6, .i32 22016, .i32 scratch]
-  have toCopy : VM.Advances step setup prepare := steps_advance (count := 3) rfl
-  let savedCopy := (frame allocated loc afterCopy).frame
-  let copyBase := {allocated with callers := savedCopy :: state.callers}
-  let copy := copyEntryState copyBase scratch
-  obtain ⟨copier, defined, sig, found, layout, code⟩ := checked_copy checked
-  have entersCopy : step prepare = .next copy := by
-    have calls := VM.call_defined_step artifact.core callback limits prepare afterCopy
-      332 copyType copier defined found sig
-    have enough : ¬ limits.locals < 4 := by omega
-    simp [step, prepare, copy, copyBase, savedCopy, ReceiptSubtraction.frame, copyType, layout, code,
-      copyEntryState, symbolCopyEntry, copyLocals, ValType.zero, SorobanLean.Wasm.Value.type, enough, allocated, atGlobal,
-      entry, builderEntryState] at calls ⊢
-    exact calls
-  have globalExists : 0 < state.inst.globals.size := (Array.getElem?_eq_some_iff.mp stackValue).1
-  have scratchPointer : copyBase.inst.globals[0]? = some (.i32 scratch) :=
-    Array.getElem?_setIfInBounds_self_of_lt globalExists
-  obtain ⟨beforeRecord, highWritten, recordBytes, highWrite, lowWrite, recordSize, copyPreserves, copiedTrace⟩ :=
-    loaded_pause_symbol_copies_record artifact checked callback limits copyBase scratch scratch memory
-      decl globalFound mutable typed scratchPointer visible read innerFits scratchFits capacity savedCopy state.callers rfl
-  have beforeSize : beforeRecord.size = memory.bytes.size := by
-    have highSize := (Memory.store_spec highWrite).1
-    have lowSize := (Memory.store_spec lowWrite).1
-    omega
-  have recordFits : scratch.toNat + 16 ≤ beforeRecord.size := by
-    have enough : scratch.toNat + 16 ≤ memory.bytes.size := scratchFits
-    omega
-  obtain ⟨flagRead, symbolRead⟩ := copied_record_reads beforeRecord highWritten recordBytes scratch
-    recordFits highWrite lowWrite
-  let recordMemory := {memory with bytes := recordBytes}
-  let returned := {allocated with frame := savedCopy, inst := {allocated.inst with memory := some recordMemory}}
-  have completesCopy : VM.Advances step prepare returned := .next entersCopy copiedTrace
-  let afterFlagRead := [i64 1, .numeric (.rel .i64 .eq), .ite none [.unreachable] []] ++
-    moveToVector ++ release16 0
-  let beforeFlag := frame returned loc (load64 0 :: afterFlagRead) [.i32 scratch]
-  have toFlag : VM.Advances step returned beforeFlag := .next rfl .refl
-  let afterFlag := frame returned loc afterFlagRead [.i64 0]
-  have readsFlag : step beforeFlag = .next afterFlag :=
-    ReceiptSubtraction.step_load_i64 artifact.core callback limits (frame returned loc []) recordMemory
-      scratch 0 0 [] afterFlagRead rfl flagRead
-  let vectorOperands := [.localGet 0, i32 1, .call 95] ++ release16 0
-  let afterSymbolRead := store64 0 :: vectorOperands
-  let beforeSymbol := frame returned loc (load64 8 :: afterSymbolRead) [.i32 scratch, .i32 scratch]
-  have goodFlag : VM.Advances step afterFlag beforeSymbol := steps_advance (count := 6) rfl
-  let afterSymbol := frame returned loc afterSymbolRead [.i64 PauseKeyVector.pausedSymbolWire, .i32 scratch]
-  have readsSymbol : step beforeSymbol = .next afterSymbol :=
-    ReceiptSubtraction.step_load_i64 artifact.core callback limits (frame returned loc []) recordMemory
-      scratch 8 PauseKeyVector.pausedSymbolWire [.i32 scratch] afterSymbolRead rfl symbolRead
-  have readArgFits : Memory.effectiveAddress scratch 0 + 8 ≤ recordBytes.size := by
-    have enough : scratch.toNat + 16 ≤ memory.bytes.size := scratchFits
-    simp [Memory.effectiveAddress]
-    omega
-  obtain ⟨contents, written⟩ := PauseSymbol.store_word_fits recordBytes scratch 0
-    PauseKeyVector.pausedSymbolWire readArgFits
-  let storedMemory := {memory with bytes := contents}
-  let prepared := frame {returned with inst := {returned.inst with memory := some storedMemory}} loc vectorOperands
-  have stores : step afterSymbol = .next prepared :=
-    ReceiptSubtraction.step_store_i64 artifact.core callback limits (frame returned loc []) recordMemory
-      scratch 0 PauseKeyVector.pausedSymbolWire contents vectorOperands rfl written
-  have contentsSize : contents.size = memory.bytes.size := (Memory.store_spec written).1.trans recordSize
-  have inMemory : scratch.toNat + 8 ≤ storedMemory.bytes.size := by
-    have enough : scratch.toNat + 16 ≤ memory.bytes.size := scratchFits
-    change scratch.toNat + 8 ≤ contents.size
-    omega
-  have wordRead := ReceiptSubtraction.load_matches_store scratch 0 _ readArgFits written
-  have argsRead := reads_single_word storedMemory scratch PauseKeyVector.pausedSymbolWire wireFits inMemory wordRead
-  let atVector := frame prepared loc (.call 95 :: release16 0) [.i32 1, .i32 scratch]
-  have toVector : VM.Advances step prepared atVector := steps_advance (count := 2) rfl
-  let savedVector := (frame prepared loc (release16 0)).frame
-  let vectorBase := {prepared with callers := savedVector :: state.callers}
-  let vector := {vectorBase with frame := {result := some .i64, locals := #[.i32 scratch, .i32 1], code := vectorBody}}
-  obtain ⟨builder, available, vectorSig, vectorFound, vectorLocals, vectorCode⟩ := checked_vector checked
-  have entersVector : step atVector = .next vector := by
-    have calls := VM.call_defined_step artifact.core callback limits atVector (release16 0)
-      95 vectorType builder available vectorFound vectorSig
-    have enough : ¬ limits.locals < 2 := by omega
-    simp [step, atVector, vector, vectorBase, prepared, savedVector, ReceiptSubtraction.frame, vectorType,
-      vectorLocals, vectorCode, SorobanLean.Wasm.Value.type, enough, returned, allocated, atGlobal,
-      entry, builderEntryState] at calls ⊢
-    exact calls
-  obtain ⟨handle, objects, appended, key, exited⟩ :=
-    vector_helper_returns_key artifact checked balance imported memoryVisible ctx nested limits
-      vectorBase scratch room argsRead savedVector state.callers rfl
-  let restoreBase := {prepared with «host» := {state.host with objects}}
-  let restore := frame restoreBase loc (release16 0) [.i64 handle]
-  have madeKey : VM.Advances step atVector restore := .next entersVector exited
-  let atRestore := frame restoreBase loc [.globalSet 0] [.i32 (scratch + 16), .i64 handle]
-  have compute : VM.Advances step restore atRestore := steps_advance (count := 3) rfl
-  have restoredPointer : scratch + 16 = pointer := by dsimp only [scratch]; bv_decide
-  have writeStack : step atRestore = .next (frame (atGlobal restoreBase pointer) loc [] [.i64 handle]) := by
-    have writes := stackPointerWrite artifact.core callback limits restoreBase pointer [] [.i64 handle]
-      decl globalFound mutable typed
-    change step (frame restoreBase loc [.globalSet 0] [.i32 pointer, .i64 handle]) =
-      .next (frame (atGlobal restoreBase pointer) loc [] [.i64 handle]) at writes
-    simpa only [atRestore, restoredPointer] using writes
-  let final := {state with
-    «host» := {state.host with objects}
-    frame := {caller with stack := .i64 handle :: caller.stack}
-    callers
-    inst := {state.inst with memory := some storedMemory}}
-  have returns : step (frame (atGlobal restoreBase pointer) loc [] [.i64 handle]) = .next final := by
-    have ending := VM.end_function_step artifact.core callback limits
-      (frame (atGlobal restoreBase pointer) loc [] [.i64 handle]) rfl
-    simpa [ReceiptSubtraction.frame, atGlobal, restoreBase, prepared, returned, allocated, entry, savedCopy,
-      builderEntryState, saved, step, final, restore_globals stackValue, SorobanLean.Wasm.Value.type] using ending
-  have preserves : ∀ boundary, (pointer - 16 - 16).toNat + 16 ≤ boundary →
-      (pointer - 16).toNat + 16 ≤ boundary → agreesFrom memory.bytes contents boundary := by
-    intro boundary inner outer
-    have outputLow : Memory.effectiveAddress scratch 0 + 8 ≤ boundary := by
-      change (pointer - 16).toNat + 0 + 8 ≤ boundary
-      omega
-    exact agreesFrom_trans (copyPreserves boundary inner outer) (store_agreesFrom written outputLow)
-  refine ⟨handle, objects, contents, appended, key, contentsSize, preserves, ?_⟩
-  have recordArrived := (alloc.trans toCopy).trans completesCopy
-  have symbolArrived := (toFlag.trans (.next readsFlag (goodFlag.trans (.next readsSymbol .refl))))
-  exact recordArrived.trans (symbolArrived.trans (.next stores
-    (toVector.trans (madeKey.trans (compute.trans (.next writeStack (.next returns .refl)))))))
+  obtain ⟨copier, copyDefined, copySig, copyFound, copyLayout, copyCode⟩ := checked_copy checked
+  obtain ⟨vector, vectorDefined, vectorSig, vectorFound, vectorLocals, vectorCode⟩ := checked_vector checked
+  apply singleton_key_builder_returns artifact callback limits 332 447 95 22016 6
+    PauseKeyVector.pausedSymbolWire "Paused".toUTF8 copier vector copyDefined copySig copyFound copyLayout
+    copyCode vectorDefined vectorSig vectorFound vectorLocals state pointer memory decl globalFound
+    mutable typed stackValue visible scratchFits wireFits capacity caller callers saved
+  · intro base savedFrame linked stack memoryVisible sameHost
+    have copied := loaded_pause_symbol_copies_record artifact checked callback limits base
+      (pointer - 16) (pointer - 16) memory decl globalFound mutable typed stack memoryVisible read
+      innerFits scratchFits capacity savedFrame state.callers linked
+    simpa [sameHost, copyEntryState, symbolCopyEntry] using copied
+  · intro base savedFrame linked sameHost words
+    have enough : base.host.objects.size < 2^31 := by simpa only [sameHost] using room
+    have traced := vector_helper_returns_key artifact checked balance imported memoryVisible ctx nested limits
+      base (pointer - 16) enough words savedFrame state.callers linked
+    simpa [vectorCode, sameHost, PauseStorage.key, callback] using traced
 
 end LendingController.PauseKeyBuilder
 #audit_soroban_theorem LendingController.PauseKeyBuilder.loaded_symbol_copies_record

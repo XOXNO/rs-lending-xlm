@@ -1,7 +1,7 @@
 # Controller liquidation and risk math (Aeneas + Lean)
 
-These Lean 4 proofs cover the controller liquidation math and position
-valuation. They are stated against the generated
+These Lean 4 proofs cover the controller liquidation math, position
+valuation, and spoke cap arithmetic. They are stated against the generated
 `lean/ControllerAeneas/Funs.lean`. Conventions are in
 [../WRITING-PROOFS.md](../WRITING-PROOFS.md).
 
@@ -19,7 +19,7 @@ valuation. They are stated against the generated
 | same | `calculate_seized_collateral` | seizure budget (first three steps) proved here. Per-leg loop proved in [controller-seizure.md](controller-seizure.md) |
 | same | `get_account_bonus_params`, `calculate_seizure_proportions` | proved in [controller-seizure.md](controller-seizure.md) |
 | same | `normalize_repayment_plan`, `whole_unit_repayment`, `release_unbacked_repayment`, `process_excess_payment`, `one_unit_per_*` | proved in [controller-repayment.md](controller-repayment.md) |
-| same | `repays_every_debt_leg` | kept opaque (closure with a mutable capture, [Aeneas issue 5](extraction.md#controller-aeneas-issues)) |
+| same | `repays_every_debt_leg` | exact vector and map length checks, then a ceiling-rounded comparison per entry |
 | same | `LiquidationPlan::validate`, `NormalizedRepaymentPlan::validate` | extracted, not proved |
 | `contracts/controller/src/positions/liquidation/plan.rs` | `build_liquidation_plan` | seizure at most the held shares proved in [controller-seizure.md](controller-seizure.md#plan-builder-seizure-within-the-held-shares). That it returns is not proved |
 | `contracts/controller/src/positions/liquidation/curve.rs` | `LiquidationCurve::from_config` | extracted, not proved |
@@ -28,9 +28,11 @@ valuation. They are stated against the generated
 | same | Transfer liquidation action construction | exact ordered Pool withdraw batch proved up to opaque `apply_withdraw_batch` in [controller-transfer-seizure.md](controller-transfer-seizure.md) |
 | same | `apply_liquidation_seizures`, `apply_liquidation_share_credit`, `credit_supply_shares` observable effects | extracted, not proved (external calls, persistence, events, and rollback require linked execution) |
 | `contracts/controller/src/risk/totals.rs` | `calculate_account_risk_totals`, `calculate_ltv_collateral_wad`, `sum_debt_usd` (and `sum_debt_usd_loaded`, `portfolio_hub_keys`) | proved (exact sums, INV-RISK-02 conservativeness) |
+| `contracts/controller/src/spoke_usage.rs` | `enforce_spoke_cap` | exact updated usage and conditions for overflow or cap rejection under admitted inputs |
 
-Every theorem is **total correctness** (`f args ⦃ r => P r ⦄`) over
-unbounded `i128` inputs, subject only to its stated hypotheses. The
+The proofs quantify over all `i128` inputs that satisfy the stated
+hypotheses. They express total correctness with `f args ⦃ r => P r ⦄` and
+classify returns and aborts with equalities on the extracted result. The
 specifications `IsFloor`, `IsCeil` and `IsHalfUp` (`lean/FixedPoint/Spec.lean`,
 `FloorCeilSpec.lean`, `HalfUpSpec.lean`) use multiplication only.
 
@@ -40,6 +42,18 @@ The crate, models (`I256`, `Vec<T>`, Map, Context), copied proofs, rebuild
 steps and Aeneas workarounds are in [extraction.md](extraction.md#controller).
 The [trusted base](extraction.md#controller-trusted-base) is in the same
 document.
+
+## Spoke cap arithmetic
+
+`ControllerAeneas.Proofs.SpokeUsage.enforce_spoke_cap_admitted` checks the
+production guard for both supply and borrow. Let `S` be the selected
+counter plus the position delta, `I` the positive live index, and
+`C = cap × 10^(27 − decimals)` the representable cap in RAY units.
+The guard returns exactly `S` when the sum fits `i128` and
+`S × I ≤ C × RAY`, including equality. It aborts on overflow or on a
+representable sum that exceeds the cap. The extraction shim represents
+each abort as `panic`. Operand provenance, persistent usage writes, and
+transaction rollback are obligations of the linked execution proof.
 
 ## Supporting proof files
 
@@ -225,9 +239,6 @@ The repayment theorem takes the merged list as a hypothesis.
 
 ## Not covered
 
-* **`repays_every_debt_leg`**. It is opaque
-  ([Aeneas issue 5](extraction.md#controller-aeneas-issues)), so the
-  `repays_all_debt` flag is arbitrary in the model.
 * **`apply_liquidation_seizures`, `apply_liquidation_share_credit`**.
   They are extracted but not proved. Their effects are uninterpreted
   external batch withdraw and account-map updates, and pool calls.

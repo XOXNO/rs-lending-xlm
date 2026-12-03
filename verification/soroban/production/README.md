@@ -2,9 +2,10 @@
 
 The [checker](check_protocol28_wasmi_fuel.py) extracts the fuel counter methods
 from the exact Wasmi crate locked by the lending harness. It verifies the
-Soroban Host and Wasmi archives, the four release Wasm hashes, and the pinned
-Soroban Lean checkout. It reuses the fuel proof and external models from that
-checkout. The extraction checks 12 methods and audits 15 Lean theorems.
+Soroban Host and Wasmi archives and the pinned Soroban Lean checkout. It also
+verifies the four release Wasm hashes when given `--artifacts`. It reuses the
+fuel proof and external models from Soroban Lean and adds the lazy preflight
+fuel check. The extraction checks 13 methods and audits 17 Lean theorems.
 
 Run the checker with the two crate archives from the Cargo cache and the
 Charon and Aeneas tools used by the pinned Soroban Lean extraction workflow.
@@ -25,6 +26,24 @@ python3 verification/soroban/production/check_protocol28_wasmi_fuel.py \
 The output report records tool, dependency, source, artifact, and
 external-model provenance. The native counter proof assumes the reviewed
 Aeneas foreign models and the CPU budget projection passed into refill.
+The source-only audit uses the current integration pin and connects the
+extracted fuel operations to the metered import dispatcher. Run it with
+`AENEAS_HOME` set and the locked Cargo archives already fetched.
+
+```sh
+bash verification/aeneas/integration/check-settlement.sh --native-entry-fuel
+```
+
+Set `LENDING_CONTROLLER_WASM` to an optimized candidate Controller
+artifact to check the compiled entry prefixes and generate the
+candidate-specific Lean route instances in the same audit. The
+`observe_controller_entries.py` command reads Wasmi's compiled code map
+by public export name. It verifies the first fuel charge of Supply and
+Repay and the complete malformed caller and account-ID prefixes of the
+two cleanup entries, including every low-byte tag and each fuel cutoff.
+The generated Lean check uses the translated counter and Host settlement
+proofs for arbitrary counters and budgets.
+
 Production correspondence still requires relating the reached Wasmi code
 and live Host budget to the linked Lean execution and committed effects.
 

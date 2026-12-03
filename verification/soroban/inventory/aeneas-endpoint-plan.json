@@ -84,7 +84,7 @@
           },
           {
             "path": "verification/aeneas/lean/PoolAeneas/Proofs/SupplyVertical.lean",
-            "sha256": "5984c205db4e02cb2887bdaba0022c80ac85976688cb43535e873b4d41499f6c",
+            "sha256": "f5eb43a8fbadb0505fd0890e521b0a44d3d7d908237efdd53280593b5fed28be",
             "declarations": [
               "PoolAeneas.Proofs.supply_accounting_vertical_spec",
               "PoolAeneas.Proofs.supply_rejects_negative_amount_first",

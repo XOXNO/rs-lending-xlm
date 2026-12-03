@@ -1,3 +1,4 @@
+import ControllerAeneas.Proofs.SpokeFlags
 /-
 `contracts/controller/src/positions/liquidation/apply.rs` and the seizure
 budget of `math.rs::calculate_seized_collateral`:
@@ -273,6 +274,33 @@ theorem recvLeg_bounds (usd amount rcv : Int) (hu : 0 ≤ usd) (ha : 0 < amount)
     have : usd * rcv ≤ usd * amount := mul_le_mul_of_nonneg_left (by omega) hu
     linarith
 
+/-- The extracted receipt valuation uses the actual measured amount. Full
+credit is capped at the planned USD value and short credit rounds down. -/
+theorem credit_repayment_receipt_spec (env : Env) (entry : types.RepayEntry) (received : Std.I128)
+    (planned : 0 < entry.amount.val) (usd : 0 ≤ entry.usd_wad.val) (nonneg : 0 ≤ received.val) :
+    positions.liquidation.apply.credit_repayment_receipt env entry received ⦃ credited =>
+      credited.val = recvLeg entry.usd_wad.val entry.amount.val received.val ⦄ := by
+  obtain ⟨lower, upper, _⟩ := recvLeg_bounds entry.usd_wad.val entry.amount.val received.val
+    usd planned nonneg
+  unfold positions.liquidation.apply.credit_repayment_receipt
+  by_cases full : entry.amount.val ≤ received.val
+  · have cmp : received ≥ entry.amount := by simpa [IScalar.le_equiv] using full
+    simp [wad_from_same, cmp, full, recvLeg]
+  · have cmp : ¬ received ≥ entry.amount := by simpa [IScalar.le_equiv] using full
+    simp only [cmp, ↓reduceIte, wad_from_same, bind_ok, math.fp.Wad.mul_ratio_floor]
+    let value := recvLeg entry.usd_wad.val entry.amount.val received.val
+    have floor : IsFloor (entry.usd_wad.val * received.val) entry.amount.val value := by
+      dsimp only [value]
+      rw [recvLeg, ite_eq_right full, isFloor_pos planned]
+      exact ⟨Int.ediv_mul_le _ (by omega), by
+        have h := Int.lt_ediv_add_one_mul_self (entry.usd_wad.val * received.val) planned
+        linarith⟩
+    have fit := entry.usd_wad.hBounds
+    simp only [IScalarTy.numBits] at fit
+    step with mul_div_floor_spec env entry.usd_wad received entry.amount (by omega)
+      ⟨value, floor, by omega, by omega⟩ as ⟨result, recorded⟩
+    exact IsFloor.unique (by omega) recorded floor
+
 /-- A pool action recorded for a leg repays the debt position of the leg's
 hub asset with the received amount. -/
 def ActionOf (liq : aeneas_soroban_shim.Address) (e : types.RepayEntry) (a : types.PoolAction) : Prop :=
@@ -329,8 +357,8 @@ theorem apply_repay_loop_with_offers_spec (env : Env)
     rw [positions.liquidation.apply.apply_liquidation_repayments_loop.body]
     simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, bind_ok]
     have selected := selectedRepayPull_exact env offered e (pull e) selection
-    simp [positions.enforce_spoke_asset_flags, hflag, selected,
-      payment_legs.transfer_amount_measured, hpull, wad_from_same]
+    simp [ControllerAeneas.Proofs.SpokeFlags.enforce_spoke_flags_exact, hflag, selected,
+      payment_legs.transfer_amount_measured, hpull]
     have receipt : transferReceived e.hub_asset.asset liq poolAddress (pull e) =
         receiptForPull liq e (pull e) := rfl
     rw [receipt]
@@ -366,23 +394,13 @@ theorem apply_repay_loop_with_offers_spec (env : Env)
       rintro ⟨a1, c1, xs1, r1⟩ ⟨h1, h2, h3, ⟨xs, hxs, hf⟩⟩
       refine ⟨h1, h2, by rw [h3, hu1]; ring, ⟨pa :: xs, by rw [hxs]; simp, ?_⟩⟩
       exact List.Forall₂.cons ⟨rfl, rfl⟩ hf
-    by_cases hge : e.amount.val ≤ (receiptForPull liq e (pull e)).val
-    · simp only [hge, ↓reduceIte, bind_ok, math.fp.Wad.checked_add]
-      have hL : creditForPull liq e (pull e) = e.usd_wad.val := by simp [creditForPull, recvLeg, hge]
-      step with checked_add_raw_spec env u e.usd_wad (by constructor <;> omega) as ⟨u1, hu1⟩
-      exact hpush u1 (by rw [hu1, hL])
-    · simp only [hge, ↓reduceIte, math.fp.Wad.checked_add, math.fp.Wad.mul_ratio_floor]
-      have hL : creditForPull liq e (pull e) = e.usd_wad.val * (receiptForPull liq e (pull e)).val / e.amount.val := by
-        simp [creditForPull, recvLeg, hge]
-      have hfl : IsFloor (e.usd_wad.val * (receiptForPull liq e (pull e)).val) e.amount.val (creditForPull liq e (pull e)) := by
-        rw [hL, isFloor_pos ha]
-        exact ⟨Int.ediv_mul_le _ (by omega), by
-          have := Int.lt_ediv_add_one_mul_self (e.usd_wad.val * (receiptForPull liq e (pull e)).val) ha; linarith⟩
-      step with mul_div_floor_spec env e.usd_wad (receiptForPull liq e (pull e)) e.amount (by omega)
-        ⟨creditForPull liq e (pull e), hfl, by omega, by omega⟩ as ⟨w, hw⟩
-      have hwv : w.val = creditForPull liq e (pull e) := IsFloor.unique (by omega) hw hfl
-      step with checked_add_raw_spec env u w (by rw [hwv]; constructor <;> omega) as ⟨u1, hu1⟩
-      exact hpush u1 (by rw [hu1, hwv])
+    step with credit_repayment_receipt_spec env e (receiptForPull liq e (pull e)) ha hus hrcv
+      as ⟨w, hw⟩
+    have exactCredit : w.val = creditForPull liq e (pull e) := hw
+    simp only [math.fp.Wad.checked_add]
+    step with checked_add_raw_spec env u w (by rw [exactCredit]; constructor <;> omega)
+      as ⟨u1, hu1⟩
+    exact hpush u1 (by rw [hu1, exactCredit])
 
 /-- For legs satisfying the exact pull, eligibility, and measurement premises
 whose recorded values sum below `2^127`, the function is exactly: build one
@@ -401,7 +419,7 @@ theorem apply_liquidation_repayments_with_offers_eq (env : Env) (liq : aeneas_so
       List.Forall₂ (ActionFromPull liq pull) repaid acts ∧
       positions.liquidation.apply.apply_liquidation_repayments env liq acc repaid offered ctx =
         (do
-          let (_, acc2, ctx2) ← positions.apply_repay_batch env acc liq events.PositionAction.LiqRepay acts ctx
+          let (_, acc2, ctx2) ← positions.debt_settlement.apply_repay_batch env acc liq events.PositionAction.LiqRepay acts ctx
           ok (u, acc2, ctx2)) := by
   have h0 : (math.fp.Wad.ZERO : Std.I128).val = 0 := by unfold math.fp.Wad.ZERO; rfl
   have hs := apply_repay_loop_with_offers_spec env liq acc ctx offered pull repaid [] math.fp.Wad.ZERO hok (by omega)
@@ -462,7 +480,7 @@ theorem apply_liquidation_repayments_eq (env : Env) (liq : aeneas_soroban_shim.A
       u.val = lsum (legRecv liq) repaid ∧ List.Forall₂ (ActionOf liq) repaid acts ∧
       positions.liquidation.apply.apply_liquidation_repayments env liq acc repaid none ctx =
         (do
-          let (_, acc2, ctx2) ← positions.apply_repay_batch env acc liq events.PositionAction.LiqRepay acts ctx
+          let (_, acc2, ctx2) ← positions.debt_settlement.apply_repay_batch env acc liq events.PositionAction.LiqRepay acts ctx
           ok (u, acc2, ctx2)) :=
   apply_liquidation_repayments_with_offers_eq env liq acc repaid ctx none types.RepayEntry.amount
     (fun entry mem => applyLegacyLeg acc liq entry (hok entry mem)) hfit
@@ -527,7 +545,7 @@ theorem liquidation_measured_seizures_with_offers_eq (env : Env)
         ok (received', afterAccount, afterContext, permitted')) =
       (do
         let (_, afterAccount, afterContext) ←
-          positions.apply_repay_batch env acc liq events.PositionAction.LiqRepay actions ctx
+          positions.debt_settlement.apply_repay_batch env acc liq events.PositionAction.LiqRepay actions ctx
         ok (received, afterAccount, afterContext, permitted)) := by
   obtain ⟨received, actions, exactReceived, actionList, repayments⟩ :=
     apply_liquidation_repayments_with_offers_eq env liq acc repaid ctx offered pull admitted fits
@@ -546,7 +564,7 @@ theorem liquidation_measured_seizures_with_offers_eq (env : Env)
   · rw [← plannedExact]
     exact fun under => short ⟨by omega, under⟩
   · rw [repayments, plannedReturns]
-    let batch := positions.apply_repay_batch env acc liq events.PositionAction.LiqRepay actions ctx
+    let batch := positions.debt_settlement.apply_repay_batch env acc liq events.PositionAction.LiqRepay actions ctx
     change Std.bind (Std.bind batch (fun result => ok (received, result.2.1, result.2.2))) _ =
       Std.bind batch (fun result => ok (received, result.2.1, result.2.2, permitted))
     rw [Std.bind_assoc]

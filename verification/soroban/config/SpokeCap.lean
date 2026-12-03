@@ -227,10 +227,113 @@ theorem loaded_spoke_cap_rejects
   obtain ⟨steps, execution⟩ := (compared.trans (.next branched prepared)).thenTerminates stopped
   exact ⟨_, steps, final, located, execution, sameHost, sameInstance⟩
 
+/-- The signed values read by the cap comparison on Supply's side of the
+    common usage helper. The frame witness describes the reached VM state. -/
+structure SupplyCapFrame (state : VM.State Host.GuestLedger.State) where
+  pointer : BitVec 32
+  amountHi : BitVec 64
+  amountLo : BitVec 64
+  capHi : BitVec 64
+  capLo : BitVec 64
+  oldLo : BitVec 64
+  oldHi : BitVec 64
+  oldCapHi : BitVec 64
+  others : Fin 19 → Value
+  memory : MemoryState
+  inner : VM.Label
+  byte : BitVec 32
+  visible : state.inst.memory = some memory
+  labels : state.frame.labels = [inner, ⟨.block, none, [], rejectionBody⟩]
+  diagnostic : Memory.loadU 32 1 memory.bytes 18776 0 = .ok byte
+  amountLowRead : Memory.loadU 64 8 memory.bytes pointer 112 = .ok amountLo
+  amountHighRead : Memory.loadU 64 8 memory.bytes pointer 120 = .ok amountHi
+  capLowRead : Memory.loadU 64 8 memory.bytes pointer 64 = .ok capLo
+  capHighRead : Memory.loadU 64 8 memory.bytes pointer 72 = .ok capHi
+  exceeded : (capHi ++ capLo).toInt < (amountHi ++ amountLo).toInt
+
+/-- The initial VM state of an admitted, defined Supply export. -/
+def supplyEntryState (fn : Function) (signature : FuncType) (argv : Array Value)
+    (inst : VM.Instance) (initial : Host.GuestLedger.State) :
+    VM.State Host.GuestLedger.State :=
+  { frame := { result := signature.result
+               locals := fn.locals.foldl (fun acc (length, kind) =>
+                 acc ++ Array.replicate length kind.zero) argv
+               code := fn.body }
+    callers := [{ result := signature.result }]
+    inst
+    «host» := initial }
+
+/-- An actual prefix from the public export to the over-cap comparison,
+    followed by the checked rejection tail, rolls back the whole invocation.
+    The terminal VM still contains the cap frame's tentative Host state. -/
+theorem linked_supply_spoke_cap_rolls_back
+    (registry : Host.LinkedLedger.Registry protocol) (ctx : Host.GuestLedger.Context)
+    (fuel depth : Nat) (ledger : Host.GuestLedger.LedgerState)
+    (request : Host.GuestLedger.Request) (artifact : Host.LinkedLedger.Artifact protocol)
+    (argv : Array Value) (initial : Host.GuestLedger.State) (inst : VM.Instance)
+    (entry : Export) (signature : FuncType) (fn : Function)
+    (state : VM.State Host.GuestLedger.State) (cap : SupplyCapFrame state)
+    (namedSupply : request.functionName = "supply")
+    (prepared : Host.GuestLedger.prepare ctx ledger.store request ledger.contractTtl ledger.classic =
+      .ok (argv, initial))
+    (resolved : Host.LinkedLedger.resolve registry ctx initial = .ok (.wasm artifact))
+    (linked : Host.LinkedLedger.link artifact.loaded.core = .ok ())
+    (instantiated : VM.instantiate artifact.loaded.core = .ok inst)
+    (checkedExport : Host.LinkedLedger.checkExport artifact.loaded.core request.functionName argv.size = .ok ())
+    (foundExport : (artifact.loaded.core.exports.find? fun item =>
+      item.name = request.functionName && item.kind = .func) = some entry)
+    (foundType : VM.functionType artifact.loaded.core entry.index = .ok signature)
+    (argumentTypes : argv.map Value.type = signature.params)
+    (defined : artifact.loaded.core.imports.size ≤ entry.index)
+    (foundFunction : artifact.loaded.core.functions[entry.index - artifact.loaded.core.imports.size]? =
+      some fn)
+    (capacity : fn.locals.foldl (fun n (length, _) => n + length) argv.size ≤
+      ({} : VM.LimitsConfig).locals)
+    (shape : checked artifact.loaded.core = true)
+    (failureShape : rejectionChecked artifact.loaded.core = true) :
+    let dispatch := Host.LinkedLedger.contractFrameHost protocol artifact.loaded.core ctx
+      (Host.LinkedLedger.runChild registry ctx fuel depth)
+    let step := VM.step artifact.loaded.core dispatch {}
+    (∀ code, capSite artifact.loaded.core = some (code, rejectionBody) →
+      VM.Advances step (supplyEntryState fn signature argv inst initial)
+        (frame state (locals cap.pointer 0 cap.oldLo cap.oldHi cap.oldCapHi cap.others) code)) →
+    ∃ steps final,
+      VM.Terminates step (supplyEntryState fn signature argv inst initial)
+        steps (.error (.hostError 0 311)) final ∧ final.host = state.host ∧
+      (steps ≤ fuel →
+        Host.Transaction.step (Host.LinkedLedger.runExport registry ctx fuel depth)
+          ledger request = (.error (.hostError 0 311), ledger)) := by
+  intro dispatch step reached
+  let child := Host.LinkedLedger.runChild registry ctx fuel depth
+  obtain ⟨code, _, final, location, rejected, sameHost, _⟩ :=
+    loaded_spoke_cap_rejects artifact.loaded shape failureShape ctx child {} state
+      cap.pointer 0 cap.amountHi cap.amountLo cap.capHi cap.capLo
+      cap.oldLo cap.oldHi cap.oldCapHi cap.others cap.memory cap.inner cap.byte
+      cap.visible cap.labels cap.diagnostic cap.amountLowRead cap.amountHighRead
+      cap.capLowRead cap.capHighRead cap.exceeded (by decide)
+  have reaches := reached code location
+  have stops : VM.Terminates step
+      (frame state (locals cap.pointer 0 cap.oldLo cap.oldHi cap.oldCapHi cap.others) code)
+      _ (.error (.hostError 0 311)) final := rejected
+  obtain ⟨steps, execution⟩ := reaches.thenTerminates stops
+  refine ⟨steps, final, execution, sameHost, ?_⟩
+  intro enough
+  have validName : Host.SymbolCodec.validateObject request.functionName.toUTF8 =
+      .ok "supply".toUTF8 := by rw [namedSupply]; rfl
+  have publicName : request.functionName.startsWith "__" = false := by
+    rw [namedSupply, String.startsWith_string_eq_false_iff]
+    decide
+  have committed := Host.LinkedLedger.runExport_terminates registry ctx fuel depth ledger request
+    artifact argv initial inst "supply".toUTF8 entry signature fn steps (.error (.hostError 0 311))
+    final validName publicName prepared resolved linked instantiated checkedExport foundExport
+    foundType argumentTypes defined foundFunction capacity execution enough
+  exact committed.2
+
 end LendingConfig.SpokeCap
 
 #audit_soroban_theorem LendingConfig.SpokeCap.loaded_spoke_cap_comparison
 #audit_soroban_theorem LendingConfig.SpokeCap.loaded_spoke_cap_rejects
+#audit_soroban_theorem LendingConfig.SpokeCap.linked_supply_spoke_cap_rolls_back
 
 open SorobanLean.Wasm in
 def main (args : List String) : IO Unit := do

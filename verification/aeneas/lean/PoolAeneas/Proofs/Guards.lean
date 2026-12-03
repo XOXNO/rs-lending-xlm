@@ -61,10 +61,12 @@ theorem utilization_bound_of_positive_debt {c : market_cache.Cache} {B S : Int}
   · exact False.elim (ne_of_gt positiveRounded noDebt)
   · exact within
 
+open Classical in
 /-- **`require_utilization_below_max` passes exactly on `UtilPass`
 (INV-ACCT-08), at every ceiling including 100%, and divides nothing.** For the
 ceiled debt value `B` and floored supply value `S` the code computes, the
-guard returns iff `UtilPass c B S`; otherwise it aborts. The code compares `B`
+guard returns iff `UtilPass c B S`; otherwise it hits the utilization
+assertion. The code compares `B`
 with `⌊S * max_utilization / RAY⌋`: debt is rounded up, supply down and the
 allowed side down, so rounding can never admit utilization above the ceiling,
 and no quotient can overflow. Debt against a zero floored supply value fails.
@@ -74,13 +76,14 @@ Hypotheses: share totals and indexes are non-negative (INV-ACCT-01, indexes
 start at RAY and stay above `SUPPLY_INDEX_FLOOR_RAW`); `0 ≤ max_utilization ≤
 RAY` (`InterestRateModel::verify`); `B` and `S` fit `i128` (otherwise
 `mul_ceil`/`mul_floor` abort with `MathOverflow`, which is also a rejection). -/
-theorem require_utilization_below_max_spec (env : Env) (c : market_cache.Cache) (B S : Int)
+theorem require_utilization_below_max_result (env : Env) (c : market_cache.Cache) (B S : Int)
     (hb : 0 ≤ c.borrowed.val) (hbi : 0 ≤ c.borrow_index.val)
     (hs : 0 ≤ c.supplied.val) (hsi : 0 ≤ c.supply_index.val)
     (hm : 0 ≤ c.params.max_utilization.val) (hmR : c.params.max_utilization.val ≤ 10^27)
     (hB : IsCeil (c.borrowed.val * c.borrow_index.val) (10^27) B) (hBfit : B < 2^127)
     (hS : IsFloor (c.supplied.val * c.supply_index.val) (10^27) S) (hSfit : S < 2^127) :
-    (∃ u, guards.require_utilization_below_max env c = ok u) ↔ UtilPass c B S := by
+    guards.require_utilization_below_max env c =
+      if UtilPass c B S then ok () else fail .assertionFailure := by
   have hB0 : 0 ≤ B := by
     unfold IsCeil at hB; rw [ite_eq_left (by norm_num)] at hB; nlinarith
   have hS0 : 0 ≤ S := IsFloor.nonneg (by norm_num) (by positivity) hS
@@ -94,7 +97,7 @@ theorem require_utilization_below_max_spec (env : Env) (c : market_cache.Cache) 
   obtain ⟨b, hbeq, hbv⟩ := spec_imp_eq_ok (ray_mul_ceil_spec env c.borrowed c.borrow_index
     ⟨B, hB, by omega, hBfit⟩)
   have hbB : b.val = B := IsCeil.unique (by norm_num) hbv hB
-  rw [hbeq]; simp only [bind_ok, ray_eq_eq, zero_val, hbB]
+  rw [hbeq]; simp only [bind_ok, hbB]
   by_cases hB0' : B = 0
   · simp [hB0']
   simp only [hB0', decide_false, Bool.false_eq_true, ↓reduceIte, false_or]
@@ -125,12 +128,37 @@ theorem require_utilization_below_max_spec (env : Env) (c : market_cache.Cache) 
       have : (A + 1) * 10^27 ≤ B * 10^27 := by nlinarith
       nlinarith
   by_cases hle : B ≤ A
-  · simp only [hle, decide_true, massert, ↓reduceIte, key.mp hle, iff_true]
-    exact ⟨(), by simp⟩
+  · simp only [hle, decide_true, massert, ↓reduceIte, key.mp hle]
   · have hnk : ¬ B * 10^27 ≤ c.params.max_utilization.val * S := fun h => hle (key.mpr h)
-    constructor
-    · rintro ⟨u, hu⟩; simp [hle, massert] at hu
-    · intro h; exact absurd h hnk
+    simp only [hle, decide_false, massert, Bool.false_eq_true, hnk, ↓reduceIte]
+
+theorem require_utilization_below_max_spec (env : Env) (c : market_cache.Cache) (B S : Int)
+    (hb : 0 ≤ c.borrowed.val) (hbi : 0 ≤ c.borrow_index.val)
+    (hs : 0 ≤ c.supplied.val) (hsi : 0 ≤ c.supply_index.val)
+    (hm : 0 ≤ c.params.max_utilization.val) (hmR : c.params.max_utilization.val ≤ 10^27)
+    (hB : IsCeil (c.borrowed.val * c.borrow_index.val) (10^27) B) (hBfit : B < 2^127)
+    (hS : IsFloor (c.supplied.val * c.supply_index.val) (10^27) S) (hSfit : S < 2^127) :
+    (∃ u, guards.require_utilization_below_max env c = ok u) ↔ UtilPass c B S := by
+  rw [require_utilization_below_max_result env c B S hb hbi hs hsi hm hmR hB hBfit hS hSfit]
+  by_cases pass : UtilPass c B S <;> simp [pass]
+
+/-- Below a one-RAY cap, a failed conservative comparison hits the
+utilization assertion. The valuation assumptions rule out arithmetic
+failure before that assertion. -/
+theorem require_exit_utilization_rejects_above_max (env : Env) (c : market_cache.Cache)
+    (B S : Int)
+    (hb : 0 ≤ c.borrowed.val) (hbi : 0 ≤ c.borrow_index.val)
+    (hs : 0 ≤ c.supplied.val) (hsi : 0 ≤ c.supply_index.val)
+    (hm : 0 ≤ c.params.max_utilization.val) (enabled : c.params.max_utilization.val < 10^27)
+    (hB : IsCeil (c.borrowed.val * c.borrow_index.val) (10^27) B) (hBfit : B < 2^127)
+    (hS : IsFloor (c.supplied.val * c.supply_index.val) (10^27) S) (hSfit : S < 2^127)
+    (fails : ¬ UtilPass c B S) :
+    guards.require_exit_utilization_below_max env c = fail .assertionFailure := by
+  unfold guards.require_exit_utilization_below_max
+  simp only [market_cache.Cache.impl.params, bind_ok, ray_ge_eq, ray_one_val,
+    not_le_of_gt enabled, decide_false, Bool.false_eq_true, ↓reduceIte]
+  rw [require_utilization_below_max_result env c B S hb hbi hs hsi hm enabled.le hB hBfit hS hSfit,
+    ite_eq_right fails]
 
 /-- **`require_exit_utilization_below_max` is the same gate, skipped at a 100%
 ceiling (INV-ACCT-08).** It returns iff `max_utilization ≥ RAY` or `UtilPass c
@@ -247,6 +275,25 @@ theorem fits_entry_ceiling_spec (env : Env) (x i : math.fp.Ray)
       have : v' = v := IsHalfUp.unique (by norm_num) hv' hv
       subst this; simpa using hle
 
+open scoped Classical in
+/-- The extracted guard returns normally exactly when both checks pass.
+Either failed comparison returns the same assertion failure. -/
+theorem require_within_entry_ceiling_outcome (env : Env) (c : market_cache.Cache)
+    (hs : 0 ≤ c.supplied.val) (hsi : 0 ≤ c.supply_index.val)
+    (hb : 0 ≤ c.borrowed.val) (hbi : 0 ≤ c.borrow_index.val) :
+    guards.require_within_entry_ceiling env c =
+      massert (EntryFits c.supplied.val c.supply_index.val ∧
+        EntryFits c.borrowed.val c.borrow_index.val) := by
+  unfold guards.require_within_entry_ceiling
+  simp only [market_cache.Cache.impl.supplied, market_cache.Cache.impl.supply_index,
+    market_cache.Cache.impl.borrowed, market_cache.Cache.impl.borrow_index, bind_ok]
+  obtain ⟨supplyFits, supplyChecked, supplyExact⟩ := spec_imp_eq_ok
+    (fits_entry_ceiling_spec env c.supplied c.supply_index hs hsi)
+  obtain ⟨debtFits, debtChecked, debtExact⟩ := spec_imp_eq_ok
+    (fits_entry_ceiling_spec env c.borrowed c.borrow_index hb hbi)
+  rw [← supplyExact, ← debtExact, supplyChecked]
+  cases supplyFits <;> cases debtFits <;> simp [debtChecked, massert]
+
 /-- **`require_within_entry_ceiling` passes exactly when both market totals
 fit the entry ceiling (INV-ACCT-11).** It returns iff `EntryFits` holds for
 total supply at the supply index and for total debt at the borrow index;
@@ -260,27 +307,9 @@ theorem require_within_entry_ceiling_spec (env : Env) (c : market_cache.Cache)
     (∃ u, guards.require_within_entry_ceiling env c = ok u) ↔
       (EntryFits c.supplied.val c.supply_index.val ∧
         EntryFits c.borrowed.val c.borrow_index.val) := by
-  unfold guards.require_within_entry_ceiling
-  simp only [market_cache.Cache.impl.supplied, market_cache.Cache.impl.supply_index,
-    market_cache.Cache.impl.borrowed, market_cache.Cache.impl.borrow_index, bind_ok]
-  obtain ⟨r1, hr1, h1⟩ := spec_imp_eq_ok
-    (fits_entry_ceiling_spec env c.supplied c.supply_index hs hsi)
-  obtain ⟨r2, hr2, h2⟩ := spec_imp_eq_ok
-    (fits_entry_ceiling_spec env c.borrowed c.borrow_index hb hbi)
-  rw [hr1]; simp only [bind_ok, massert]
-  by_cases hf1 : r1 = true
-  · simp only [hf1, ↓reduceIte, bind_ok, hr2]
-    by_cases hf2 : r2 = true
-    · simp only [hf2, ↓reduceIte]
-      exact ⟨fun _ => ⟨h1.mp hf1, h2.mp hf2⟩, fun _ => ⟨(), by simp⟩⟩
-    · simp only [hf2, Bool.false_eq_true, ↓reduceIte]
-      constructor
-      · rintro ⟨u, hu⟩; exact absurd hu (by simp)
-      · rintro ⟨_, h⟩; exact absurd (h2.mpr h) hf2
-  · simp only [hf1, Bool.false_eq_true, ↓reduceIte]
-    constructor
-    · rintro ⟨u, hu⟩; simp at hu
-    · rintro ⟨h, _⟩; exact absurd (h1.mpr h) hf1
+  rw [require_within_entry_ceiling_outcome env c hs hsi hb hbi]
+  by_cases fits : EntryFits c.supplied.val c.supply_index.val ∧
+      EntryFits c.borrowed.val c.borrow_index.val <;> simp [massert, fits]
 
 /-- The entry-ceiling guard reads only the share totals and the indexes: two
 caches that agree on them get the same answer (so a guard that passed before
@@ -320,7 +349,7 @@ theorem require_liquidation_buffer_spec (env : Env) (c : market_cache.Cache) (dr
       ((∃ u, guards.require_liquidation_buffer env c draw = ok u) ↔ R ≤ c.cash.val - draw.val) ∧
       (R ≤ c.cash.val - draw.val ↔ Sa * 200 ≤ (c.cash.val - draw.val) * 10000) := by
   have hnn : 0 ≤ c.supplied.val * c.supply_index.val := by positivity
-  obtain ⟨sa, hsaeq, hsa⟩ := spec_imp_eq_ok (unscale_supply_floor_spec env c.supplied
+  obtain ⟨sa, hsaeq, hsa⟩ := spec_imp_eq_ok (unscale_supply_floor_spec c.env c.supplied
     c.supply_index c.params.asset_decimals hdec hnn (floor_fits _ _ (by norm_num) hnn hfit))
   have hD : (0 : Int) < 10^27 * 10^(27 - c.params.asset_decimals.val) := by positivity
   have hsa0 : 0 ≤ sa.val := IsFloor.nonneg hD hnn hsa

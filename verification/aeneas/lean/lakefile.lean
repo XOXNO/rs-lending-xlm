@@ -12,8 +12,8 @@ require aeneas from git
 package «lending-aeneas» where
   leanOptions := #[⟨`weak.linter.dupNamespace, false⟩]
 
-lean_lib «SupplyRefinement» where
-  srcDir := "../../shared"
+lean_lib «LendingAeneas» where
+  globs := #[.submodules `LendingAeneas]
 
 @[default_target] lean_lib «RatesAeneas» {}
 
@@ -23,6 +23,7 @@ lean_lib «SupplyRefinement» where
 -- or added axiom.
 lean_lib «PoolAeneas» {}
 lean_lib «ControllerAeneas» {}
+lean_lib «CombinedAeneas» {}
 lean_lib «OracleAeneas» {}
 lean_lib «PositionNftModel» {}
 
@@ -32,3 +33,8 @@ lean_lib «FixedPoint» {}
 
 -- The `#assert_standard_axioms` command (Audit.lean).
 lean_lib «Audit» {}
+
+lean_lib «SourceBranchPilot» {}
+
+lean_lib «SourceBranches» where
+  globs := #[.submodules `SourceBranches]

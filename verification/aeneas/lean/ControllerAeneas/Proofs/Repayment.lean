@@ -382,4 +382,221 @@ theorem repay_kept_plus_refund (ctx : context.Context) (acc : types.Account)
   · rw [hr.2]; rw [min_eq_right hlt.le]; ring
   · exact min_eq_left hle
 
+open Classical in
+/-- The extracted debt write uses the Pool's scaled result and deletes a
+zero balance. Other account fields are preserved. -/
+theorem update_or_remove_debt_position_eq (account : types.Account)
+    (key : types.HubAssetKey) (amount : Std.I128) :
+    supply_position.update_or_remove_debt_position account key {scaled_amount := amount} = (do
+      let rows ←
+        if amount = 0#i128 then
+          ok ((account.borrow_positions : List _).filter (fun row => decide (row.1 ≠ key)))
+        else
+          aeneas_soroban_shim.Map.set account.borrow_positions key {scaled_amount := amount}
+      ok {account with borrow_positions := rows}) := by
+  have cloned : types.HubAssetKey.Insts.CoreCloneClone.clone key = ok key := by
+    cases key
+    simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
+      core.clone.impls.CloneU32.clone, aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone]
+  by_cases zero : amount = 0#i128 <;>
+    simp [supply_position.update_or_remove_debt_position, core.cmp.PartialEq.ne.trait_default,
+      core.cmp.PartialEq.ne.default, math.fp.Ray.Insts.CoreCmpPartialEqRay.eq, math.fp.Ray.ZERO,
+      core.bool.Bool.then,
+      supply_position.update_or_remove_debt_position.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw.call_once,
+      core.convert.IntoFrom.into, types.DebtPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from,
+      math.fp.Ray.raw, supply_position.upsert_or_remove_position, aeneas_soroban_shim.Map.remove,
+      cloned, zero]
+
+/-- One extracted repayment merge uses the result's scaled debt and index.
+The spoke check runs before either is updated. Debt events are projected out
+of the Aeneas context. -/
+theorem repay_merge_result_eq (env : Env) (account : types.Account) (action : events.PositionAction)
+    (key : types.HubAssetKey) (mutation : types.PoolPositionMutation) (ctx : context.Context) :
+    (do
+      let outcome ← positions.LegOutcome.Insts.CoreConvertFromShared0PoolPositionMutation.from mutation
+      positions.debt_settlement.merge_debt_leg env account action key .Exit outcome ctx) = (do
+      let old ← positions.get_debt_position_or_panic env account key
+      let burn ← math.fp.Ray.checked_sub old.scaled_amount env mutation.position.scaled_amount
+      let afterUsage ← context.Context.apply_spoke_exit ctx account.spoke_id .Borrow key burn
+      let afterIndex ← context.Context.put_market_index afterUsage key mutation.market_index
+      let afterDebt ← supply_position.update_or_remove_debt_position account key
+        {scaled_amount := mutation.position.scaled_amount}
+      ok (afterDebt, afterIndex)) := by
+  have cloned : types.MarketIndexRaw.Insts.CoreCloneClone.clone mutation.market_index =
+      ok mutation.market_index := by
+    cases mutation.market_index
+    simp [types.MarketIndexRaw.Insts.CoreCloneClone.clone, lift, core.clone.impls.CloneI128.clone]
+  simp [positions.LegOutcome.Insts.CoreConvertFromShared0PoolPositionMutation.from, cloned,
+    ray_from_same, positions.debt_settlement.merge_debt_leg, positions.apply_leg_usage,
+    context.Context.record_debt_position_update]
+
+/-- Apply a returned Pool mutation to the matching Controller request. -/
+noncomputable def mergeRepayMutation (env : Env) (action : events.PositionAction)
+    (state : types.Account × context.Context)
+    (pair : types.PoolAction × types.PoolPositionMutation) : Result (types.Account × context.Context) := do
+  let outcome ← positions.LegOutcome.Insts.CoreConvertFromShared0PoolPositionMutation.from pair.2
+  positions.debt_settlement.merge_debt_leg env state.1 action pair.1.hub_asset .Exit outcome state.2
+
+private theorem repay_result_loop_eq (env : Env) (action : events.PositionAction)
+    (actions : List types.PoolAction) (results : List types.PoolPositionMutation)
+    (account : types.Account) (ctx : context.Context) :
+    positions.debt_settlement.apply_repay_batch_loop ⟨actions, results⟩ env account action ctx =
+      (actions.zip results).foldlM (mergeRepayMutation env action) (account, ctx) := by
+  induction actions generalizing results account ctx with
+  | nil =>
+    unfold positions.debt_settlement.apply_repay_batch_loop
+    rw [loop]
+    simp [positions.debt_settlement.apply_repay_batch_loop.body,
+      core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next,
+      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+    rfl
+  | cons request requests ih =>
+    cases results with
+    | nil =>
+      unfold positions.debt_settlement.apply_repay_batch_loop
+      rw [loop]
+      simp [positions.debt_settlement.apply_repay_batch_loop.body,
+        core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next,
+        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+      rfl
+    | cons mutation mutations =>
+      conv => lhs; unfold positions.debt_settlement.apply_repay_batch_loop; rw [loop]
+      simp [positions.debt_settlement.apply_repay_batch_loop.body,
+        core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next,
+        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, mergeRepayMutation,
+        ← ih]
+      simp only [bind_tc_eq, Std.bind_assoc]
+      congr 1
+      funext outcome
+      congr 1
+      funext state
+      obtain ⟨nextAccount, nextCtx⟩ := state
+      simp [positions.debt_settlement.apply_repay_batch_loop,
+        positions.debt_settlement.apply_repay_batch_loop.body,
+        core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next,
+        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+
+/-- The extracted Controller batch returns the exact Pool result vector
+and applies it in request order. The length check runs before any merge.
+The equation retains Pool, vector-length, and per-leg failure behavior. -/
+theorem apply_repay_batch_results_eq (env : Env) (account : types.Account)
+    (payer : aeneas_soroban_shim.Address) (action : events.PositionAction)
+    (actions : List types.PoolAction) (ctx : context.Context) :
+    positions.debt_settlement.apply_repay_batch env account payer action actions ctx = (do
+      let (pool, beforeMerge) ← context.Context.cached_pool_address ctx
+      let results ← external.pool.pool_repay_call env pool payer actions
+      let resultLength ← aeneas_soroban_shim.Vec.len results
+      let requestLength ← aeneas_soroban_shim.Vec.len actions
+      massert (resultLength = requestLength)
+      let (afterAccount, afterCtx) ←
+        (actions.zip results).foldlM (mergeRepayMutation env action) (account, beforeMerge)
+      ok (results, afterAccount, afterCtx)) := by
+  simp [positions.debt_settlement.apply_repay_batch, aeneas_soroban_shim.Vec.iter,
+    core.iter.traits.iterator.Iterator.zip.trait_default,
+    core.iter.traits.iterator.Iterator.zip.default,
+    repay_result_loop_eq]
+
+private theorem repay_bind_succeeded {run : Result α} {next : α → Result β} {out : β}
+    (ran : run >>= next = ok out) :
+    ∃ value, run = ok value ∧ next value = ok out := by
+  cases run <;> simp_all
+
+/-- Replay the ordered debt debits that the extracted merge passes to spoke
+usage. Each debit is computed against the account left by the preceding leg. -/
+noncomputable def repaymentUsageDebits (env : Env) (account : types.Account) :
+    List (types.PoolAction × types.PoolPositionMutation) →
+      Result (types.Account × List (types.HubAssetKey × Std.I128))
+  | [] => ok (account, [])
+  | (request, mutation) :: rest => do
+    let old ← positions.get_debt_position_or_panic env account request.hub_asset
+    let debit ← math.fp.Ray.checked_sub old.scaled_amount env mutation.position.scaled_amount
+    let next ← supply_position.update_or_remove_debt_position account request.hub_asset
+      {scaled_amount := mutation.position.scaled_amount}
+    let (final, tail) ← repaymentUsageDebits env next rest
+    ok (final, (request.hub_asset, debit) :: tail)
+
+private theorem repayment_mutation_success (env : Env) (action : events.PositionAction)
+    (account : types.Account) (ctx : context.Context)
+    (pair : types.PoolAction × types.PoolPositionMutation)
+    {out : types.Account × context.Context}
+    (ran : mergeRepayMutation env action (account, ctx) pair = ok out) :
+    ∃ old debit afterUsage,
+      positions.get_debt_position_or_panic env account pair.1.hub_asset = ok old ∧
+      math.fp.Ray.checked_sub old.scaled_amount env pair.2.position.scaled_amount = ok debit ∧
+      context.Context.apply_spoke_exit ctx account.spoke_id .Borrow pair.1.hub_asset debit =
+        ok afterUsage ∧
+      supply_position.update_or_remove_debt_position account pair.1.hub_asset
+        {scaled_amount := pair.2.position.scaled_amount} = ok out.1 := by
+  have ran := (repay_merge_result_eq env account action pair.1.hub_asset pair.2 ctx).symm.trans ran
+  obtain ⟨old, read, ran⟩ := repay_bind_succeeded ran
+  obtain ⟨debit, subtracted, ran⟩ := repay_bind_succeeded ran
+  obtain ⟨afterUsage, checked, ran⟩ := repay_bind_succeeded ran
+  obtain ⟨_, _, ran⟩ := repay_bind_succeeded ran
+  obtain ⟨afterDebt, write, ran⟩ := repay_bind_succeeded ran
+  obtain rfl := ok.injEq.mp ran
+  exact ⟨old, debit, afterUsage, read, subtracted, checked, write⟩
+
+/-- Successful repayment determines the ordered usage debits and yields the
+same final account as the debit replay. -/
+theorem repayment_usage_debits_from_merge (env : Env) (action : events.PositionAction)
+    (legs : List (types.PoolAction × types.PoolPositionMutation))
+    (account : types.Account) (ctx : context.Context)
+    {out : types.Account × context.Context}
+    (ran : legs.foldlM (mergeRepayMutation env action) (account, ctx) = ok out) :
+    ∃ debits, repaymentUsageDebits env account legs = ok (out.1, debits) ∧
+      debits.map Prod.fst = legs.map (fun leg => leg.1.hub_asset) := by
+  induction legs generalizing account ctx with
+  | nil =>
+    change ok (account, ctx) = ok out at ran
+    obtain rfl := ok.injEq.mp ran
+    exact ⟨[], rfl, rfl⟩
+  | cons leg rest ih =>
+    rw [List.foldlM_cons] at ran
+    obtain ⟨⟨next, nextCtx⟩, first, tail⟩ := repay_bind_succeeded ran
+    obtain ⟨old, debit, _, read, subtracted, _, write⟩ :=
+      repayment_mutation_success env action account ctx leg first
+    obtain ⟨debits, replayed, keys⟩ := ih next nextCtx tail
+    refine ⟨(leg.1.hub_asset, debit) :: debits, ?_, by simp [keys]⟩
+    rcases leg with ⟨request, mutation⟩
+    simp only [repaymentUsageDebits, read, bind_ok, subtracted, write, replayed]
+    rfl
+
+private theorem repayment_mutation_account_frame (env : Env) (action : events.PositionAction)
+    (account : types.Account) (ctx : context.Context)
+    (pair : types.PoolAction × types.PoolPositionMutation)
+    {out : types.Account × context.Context}
+    (ran : mergeRepayMutation env action (account, ctx) pair = ok out) :
+    out.1 = {account with borrow_positions := out.1.borrow_positions} := by
+  obtain ⟨_, _, _, _, _, _, write⟩ :=
+    repayment_mutation_success env action account ctx pair ran
+  rw [update_or_remove_debt_position_eq] at write
+  obtain ⟨rows, _, written⟩ := repay_bind_succeeded write
+  have frame : {account with borrow_positions := rows} = out.1 := by
+    simpa only [ok.injEq] using written
+  rw [← frame]
+
+/-- A successful Controller repayment merge changes only the borrow
+positions of the account. In particular its collateral rows are preserved. -/
+theorem repayment_merge_account_frame (env : Env) (action : events.PositionAction)
+    (legs : List (types.PoolAction × types.PoolPositionMutation))
+    (account : types.Account) (ctx : context.Context)
+    {out : types.Account × context.Context}
+    (ran : legs.foldlM (mergeRepayMutation env action) (account, ctx) = ok out) :
+    out.1 = {account with borrow_positions := out.1.borrow_positions} := by
+  induction legs generalizing account ctx with
+  | nil =>
+    change ok (account, ctx) = ok out at ran
+    have same := ok.injEq.mp ran
+    subst out
+    cases account
+    rfl
+  | cons leg rest ih =>
+    rw [List.foldlM_cons] at ran
+    obtain ⟨⟨next, nextCtx⟩, first, tail⟩ := repay_bind_succeeded ran
+    have frame := repayment_mutation_account_frame env action account ctx leg first
+    change next = {account with borrow_positions := next.borrow_positions} at frame
+    have done := ih next nextCtx tail
+    conv at done => rhs; rw [frame]
+    exact done
+
 end ControllerAeneas.Proofs

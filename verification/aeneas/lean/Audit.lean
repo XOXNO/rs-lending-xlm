@@ -80,3 +80,66 @@ elab "#assert_standard_axioms " lib:ident : command => do
   logInfo m!"{pfx}: {decls.size} declarations audited; axioms used: {s.axioms}"
 
 end Audit
+
+namespace LendingMathBindings
+
+private def generatedFunction (env : Environment) (functionName : Name) :
+    CommandElabM DefinitionVal := do
+  let some (.defnInfo function) := env.find? functionName
+    | throwError "{functionName} is not a definition"
+  let some moduleIdx := env.getModuleIdxFor? functionName
+    | throwError "{functionName} has no imported source module"
+  let source := env.header.moduleNames[moduleIdx.toNat]!
+  unless source == `ControllerAeneas.Funs || source == `PoolAeneas.Funs do
+    throwError "{functionName} comes from {source}, outside the generated function modules"
+  return function
+
+/-- Check that the statement binds the generated function, including when it
+appears in a success hypothesis. Its premises remain part of the specification. -/
+elab "#assert_math_spec " theoremId:ident " for " functionIds:ident,+ : command => do
+  let env ← getEnv
+  let theoremName := theoremId.getId
+  let some (.thmInfo proof) := env.find? theoremName
+    | throwError "{theoremName} is not an imported theorem"
+  let dependencies := proof.type.getUsedConstants
+  for functionId in functionIds.getElems do
+    let functionName := functionId.getId
+    let _ ← generatedFunction env functionName
+    unless dependencies.contains functionName do
+      throwError "the statement of {theoremName} does not directly reference {functionName}"
+
+/-- Check that a generated function body directly references each listed call. -/
+elab "#assert_math_calls " functionId:ident " with " callees:ident,+ : command => do
+  let env ← getEnv
+  let functionName := functionId.getId
+  let function ← generatedFunction env functionName
+  let dependencies := function.value.getUsedConstants
+  for callee in callees.getElems do
+    let calleeName := callee.getId
+    unless dependencies.contains calleeName do
+      throwError "the body of {functionName} does not directly reference {calleeName}"
+
+/-- Match a branch proof against a reviewed proposition in the named module.
+The proposition itself must reference the generated function. -/
+elab "#assert_source_branch " theoremId:ident " matches " specId:ident " for "
+    functionId:ident " in " moduleId:ident : command => do
+  let env ← getEnv
+  let theoremName := theoremId.getId
+  let specName := specId.getId
+  let functionName := functionId.getId
+  let some (.thmInfo proof) := env.find? theoremName
+    | throwError "{theoremName} is not an imported theorem"
+  let some (.defnInfo spec) := env.find? specName
+    | throwError "{specName} is not an imported specification definition"
+  for name in [theoremName, specName] do
+    let some index := env.getModuleIdxFor? name
+      | throwError "{name} has no imported module"
+    unless env.header.moduleNames[index.toNat]! == moduleId.getId do
+      throwError "{name} is outside the registered proof module {moduleId.getId}"
+  let _ ← generatedFunction env functionName
+  unless spec.value.getUsedConstants.contains functionName do
+    throwError "{specName} does not directly reference generated function {functionName}"
+  unless ← liftTermElabM (Meta.isDefEq proof.type (mkConst specName)) do
+    throwError "{theoremName} does not have the reviewed type {specName}"
+
+end LendingMathBindings

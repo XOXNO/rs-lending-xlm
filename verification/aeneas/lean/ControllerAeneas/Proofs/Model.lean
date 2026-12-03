@@ -42,6 +42,42 @@ theorem mapLookup_some_any {K V : Type} (m : List (K × V)) (k : K) (v : V)
     rw [List.any_eq_true]
     exact ⟨e, List.mem_of_find?_eq_some hf, this⟩
 
+theorem supply_position_row_exact (position : types.AccountPosition) :
+    supply_position.supply_position_row position =
+      ok (if position.scaled_amount = 0#i128 then none else some {
+        scaled_amount := position.scaled_amount
+        liquidation_threshold := IScalar.hcast .U32 position.liquidation_threshold
+        liquidation_bonus := IScalar.hcast .U32 position.liquidation_bonus
+        loan_to_value := IScalar.hcast .U32 position.loan_to_value
+        liquidation_fees := IScalar.hcast .U32 position.liquidation_fees }) := by
+  by_cases zero : position.scaled_amount = 0#i128 <;>
+    simp [supply_position.supply_position_row,
+      math.fp.Ray.Insts.CoreCmpPartialEqRay.eq, math.fp.Ray.ZERO,
+      core.convert.IntoFrom.into,
+      types.AccountPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from,
+      math.fp.Ray.raw, math.fp.Bps.raw, zero, lift]
+
+open Classical in
+/-- The extracted update removes a zero position, and writes exactly the
+encoded row otherwise. All other fields of the account are preserved. -/
+theorem update_or_remove_supply_position_exact (account : types.Account)
+    (key : types.HubAssetKey) (position : types.AccountPosition) :
+    supply_position.update_or_remove_supply_position account key position = (do
+      let row ← supply_position.supply_position_row position
+      let entries ← match row with
+        | none => ok ((account.supply_positions : List _).filter (fun e => decide (e.1 ≠ key)))
+        | some value => aeneas_soroban_shim.Map.set account.supply_positions key value
+      ok { account with supply_positions := entries }) := by
+  have cloned : types.HubAssetKey.Insts.CoreCloneClone.clone key = ok key := by
+    cases key
+    simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
+      core.clone.impls.CloneU32.clone, aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone]
+  unfold supply_position.update_or_remove_supply_position
+  rw [supply_position_row_exact]
+  by_cases zero : position.scaled_amount = 0#i128 <;>
+    simp [zero, supply_position.upsert_or_remove_position, cloned,
+      aeneas_soroban_shim.Map.remove]
+
 /-- `i128::from(u32)` keeps the value. -/
 theorem i128_from_u32_val (x : Std.U32) :
     I128.Insts.CoreConvertFromU32.from x ⦃ y => y.val = x.val ⦄ := by
@@ -175,7 +211,7 @@ theorem iter_typed_positions_loop_spec :
 theorem iter_typed_positions_spec (m : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw) :
     storage.iter_typed_positions m ⦃ l => List.Forall₂ TypedOf m l ⦄ := by
   unfold storage.iter_typed_positions
-  simp only [aeneas_soroban_shim.Map.iter, aeneas_soroban_shim.Vec.new, bind_ok,
+  simp only [aeneas_soroban_shim.empty_env, aeneas_soroban_shim.Map.iter, aeneas_soroban_shim.Vec.new, bind_ok,
     aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter]
   step with iter_typed_positions_loop_spec m [] as ⟨r, l, hl, hf⟩
   simpa [hl] using hf
@@ -215,7 +251,7 @@ theorem iter_debt_positions_spec (m : aeneas_soroban_shim.Map types.HubAssetKey 
     storage.iter_debt_positions m ⦃ l =>
       l = (m : List _).map (fun e => (e.1, ({ scaled_amount := e.2.scaled_amount } : types.DebtPosition))) ⦄ := by
   unfold storage.iter_debt_positions
-  simp only [aeneas_soroban_shim.Map.iter, aeneas_soroban_shim.Vec.new, bind_ok,
+  simp only [aeneas_soroban_shim.empty_env, aeneas_soroban_shim.Map.iter, aeneas_soroban_shim.Vec.new, bind_ok,
     aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter]
   step with iter_debt_positions_loop_spec m [] as ⟨r, hr⟩
   simpa using hr

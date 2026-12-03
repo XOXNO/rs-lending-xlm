@@ -146,8 +146,8 @@ theorem plan_credits_sum (env : Env) (acc : types.Account)
     (hwu : ∀ (q : math.fp.Wad) (b : math.fp.Bps), 0 ≤ q.val → q.val < snap.total_debt.val →
       snap.total_debt.val ≤ snap.total_collateral.val → 0 ≤ b.val → b.val ≤ bb.max.val →
       ∃ r : math.fp.Wad × context.Context,
-        positions.liquidation.math.whole_unit_repayment env acc snap q b ctx = ok r ∧ 0 ≤ r.1.val)
-    (hrp : ∀ l c, ∃ r, positions.liquidation.math.repays_every_debt_leg env acc l c = ok r)
+        positions.liquidation.math.whole_unit_repayment env acc snap q b ctx = ok r ∧ 0 ≤ r.1.val ∧ r.2 = ctx)
+    (debtFits : (acc.borrow_positions : List _).length < 2^32)
     (res : positions.liquidation.math.NormalizedRepaymentPlan × context.Context)
     (hnorm : positions.liquidation.math.normalize_repayment_plan env acc raw snap bb curve ctx
       = ok res)
@@ -155,7 +155,7 @@ theorem plan_credits_sum (env : Env) (acc : types.Account)
     0 ≤ res.1.repay_usd.val ∧
       res.1.repay_usd.val = lsum (fun e => planU res.1 e.1) acc.borrow_positions := by
   obtain ⟨res', hres', hlegs, -, husd, h0, -⟩ := spec_imp_eq_ok
-    (repayment_plan_spec env acc raw snap bb curve ctx P hagg hok htrim hlen hfit hd hwu hrp)
+    (repayment_plan_spec env acc raw snap bb curve ctx P hagg hok htrim hlen hfit hd hwu debtFits)
   rw [hnorm] at hres'
   have : res = res' := by simpa using hres'
   subst this
@@ -195,8 +195,8 @@ theorem health_after_executed_plan (env : Env) (acc : types.Account)
     (hwu : ∀ (q : math.fp.Wad) (b : math.fp.Bps), 0 ≤ q.val → q.val < snap.total_debt.val →
       snap.total_debt.val ≤ snap.total_collateral.val → 0 ≤ b.val → b.val ≤ bb.max.val →
       ∃ r : math.fp.Wad × context.Context,
-        positions.liquidation.math.whole_unit_repayment env acc snap q b ctx = ok r ∧ 0 ≤ r.1.val)
-    (hrp : ∀ l c, ∃ r, positions.liquidation.math.repays_every_debt_leg env acc l c = ok r)
+        positions.liquidation.math.whole_unit_repayment env acc snap q b ctx = ok r ∧ 0 ≤ r.1.val ∧ r.2 = ctx)
+    (debtFits : (acc.borrow_positions : List _).length < 2^32)
     (res : positions.liquidation.math.NormalizedRepaymentPlan × context.Context)
     (hnorm : positions.liquidation.math.normalize_repayment_plan env acc raw snap bb curve ctx
       = ok res)
@@ -248,7 +248,7 @@ theorem health_after_executed_plan (env : Env) (acc : types.Account)
               acc.supply_positions)
         ≤ (post.weighted_collateral.val : ℚ) * pre.total_debt.val := by
   obtain ⟨hr0, hrep⟩ := plan_credits_sum env acc raw snap bb curve ctx P hagg hok htrim hlen
-    hfit hd hwu hrp res hnorm hkeys
+    hfit hd hwu debtFits res hnorm hkeys
   exact health_after_hf_preserving env ctx acc.supply_positions sup' acc.borrow_positions debt'
     res.1 (planA res.1) (planU res.1) hs hb hsfit hbfit hs' hb' hsfit' hbfit' hr0 hb0 hbB hsa
     hlegs hsup hdebt hrep hdl hD hC hcap

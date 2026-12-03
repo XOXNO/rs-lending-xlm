@@ -12,3 +12,5 @@ pub(crate) fn fetch_market_index(_env: &Env, _hub_asset: &HubAssetKey) -> Market
 }
 
 pub(crate) mod pool;
+pub(crate) mod position_nft;
+pub(crate) mod blend;

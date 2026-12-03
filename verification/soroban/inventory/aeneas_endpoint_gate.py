@@ -128,7 +128,7 @@ EXPECTED_THEOREMS = {
          "1f23089c33c943335d4f4670d22bc8b1ec6aeba5238236690ba68e1cc648dec0"):
             ("PoolAeneas.Proofs.supply_summary_holds",),
         ("verification/aeneas/lean/PoolAeneas/Proofs/SupplyVertical.lean",
-         "5984c205db4e02cb2887bdaba0022c80ac85976688cb43535e873b4d41499f6c"):
+         "f5eb43a8fbadb0505fd0890e521b0a44d3d7d908237efdd53280593b5fed28be"):
             ("PoolAeneas.Proofs.supply_accounting_vertical_spec",
              "PoolAeneas.Proofs.supply_rejects_negative_amount_first",
              "PoolAeneas.Proofs.supply_rejects_negative_position_first",

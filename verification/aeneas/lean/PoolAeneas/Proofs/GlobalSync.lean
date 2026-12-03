@@ -128,14 +128,14 @@ the loop started with `remaining = r` does not abort and ends in a cache
 satisfying `Inv 0`. So each chunk is positive and at most one year, the chunks
 sum to the elapsed time, and all but the last are full. The loop also carries
 the "ceiling held a chunk" flag, which no chunk reads. -/
-theorem global_sync_loop_spec (env : Env) (Inv : Nat → market_cache.Cache → Prop)
-    (hstep : ∀ (r : Nat) (k : Std.U64) (c : market_cache.Cache), Inv r c → 0 < r →
+theorem global_sync_loop_spec_with_flag (env : Env) (Inv : Nat → market_cache.Cache → Bool → Prop)
+    (hstep : ∀ (r : Nat) (k : Std.U64) (c : market_cache.Cache) (capped : Bool), Inv r c capped → 0 < r →
       k.val = min r 31556926000 →
-      interest.accrue_chunk env c k ⦃ y => Inv (r - k.val) y.2 ⦄)
-    (r : Std.U64) (c : market_cache.Cache) (vc : Bool) (h : Inv r.val c) :
-    interest.global_sync_loop r env c vc ⦃ y => Inv 0 y.1 ⦄ := by
+      interest.accrue_chunk env c k ⦃ y => Inv (r - k.val) y.2 (capped || y.1) ⦄)
+    (r : Std.U64) (c : market_cache.Cache) (vc : Bool) (h : Inv r.val c vc) :
+    interest.global_sync_loop r env c vc ⦃ y => Inv 0 y.1 y.2 ⦄ := by
   unfold interest.global_sync_loop
-  apply loop.spec_decr_nat (fun p => p.1.val) (fun p => Inv p.1.val p.2.1) _ _ (r, c, vc) _ h
+  apply loop.spec_decr_nat (fun p => p.1.val) (fun p => Inv p.1.val p.2.1 p.2.2) _ _ (r, c, vc) _ h
   rintro ⟨r1, c1, v1⟩ hinv
   simp only [interest.global_sync_loop.body, core.num.nonzero.NonZero.new,
     core.num.nonzero.NonZero.get, bind_ok]
@@ -145,12 +145,52 @@ theorem global_sync_loop_spec (env : Env) (Inv : Nat → market_cache.Cache → 
   · simp only [h0, ↓reduceIte, lift, bind_ok, max_compound_delta_val]
     have hk : (core.cmp.impls.OrdU64.min r1 31556926000#u64).val = min r1.val 31556926000 := by
       rw [min_u64_val]; rfl
-    step with hstep r1.val _ c1 hinv (by omega) hk as ⟨b, c2, hc2⟩
+    step with hstep r1.val _ c1 v1 hinv (by omega) hk as ⟨b, c2, hc2⟩
     rw [hk] at hc2
     cases b <;>
-      simp only [Bool.false_eq_true, ↓reduceIte, bind_ok, WP.spec_ok] <;>
+      simp only [Bool.false_eq_true, ↓reduceIte, bind_ok, WP.spec_ok,
+        Bool.or_false, Bool.or_true] at hc2 ⊢ <;>
       rw [sat_sub_u64_val, hk] <;>
       exact ⟨hc2, by omega⟩
+
+theorem global_sync_loop_spec (env : Env) (Inv : Nat → market_cache.Cache → Prop)
+    (hstep : ∀ (r : Nat) (k : Std.U64) (c : market_cache.Cache), Inv r c → 0 < r →
+      k.val = min r 31556926000 →
+      interest.accrue_chunk env c k ⦃ y => Inv (r - k.val) y.2 ⦄)
+    (r : Std.U64) (c : market_cache.Cache) (vc : Bool) (h : Inv r.val c) :
+    interest.global_sync_loop r env c vc ⦃ y => Inv 0 y.1 ⦄ :=
+  global_sync_loop_spec_with_flag env (fun remaining cache _ => Inv remaining cache)
+    (fun remaining chunk cache _ => hstep remaining chunk cache) r c vc h
+
+/-- Every step records the exact generated chunk and folds its ceiling bit
+into the batch flag, starting from the original cache and elapsed time. -/
+inductive AccrualProgress (env : Env) (elapsed : Nat) (initial : market_cache.Cache) :
+    Nat → market_cache.Cache → Bool → Prop
+  | start : AccrualProgress env elapsed initial elapsed initial false
+  | advance {remaining cache capped chunk held next} :
+      AccrualProgress env elapsed initial remaining cache capped →
+      0 < remaining →
+      chunk.val = min remaining 31556926000 →
+      interest.accrue_chunk env cache chunk = ok (held, next) →
+      AccrualProgress env elapsed initial (remaining - chunk.val) next (capped || held)
+
+/-- The loop always returns on the validated accrual domain. The ceiling
+bit comes from the executed chunks, and the final cache remains admitted. -/
+theorem global_sync_loop_records_chunks (env : Env) (initial : market_cache.Cache)
+    (elapsed : U64) (domain : AccrualDomain initial) :
+    interest.global_sync_loop elapsed env initial false ⦃ result =>
+      AccrualProgress env elapsed.val initial 0 result.1 result.2 ∧
+      ChunkPost initial result.1 ∧ AccrualDomain result.1 ⦄ := by
+  let Inv := fun remaining cache capped =>
+    AccrualProgress env elapsed.val initial remaining cache capped ∧
+    ChunkPost initial cache ∧ AccrualDomain cache
+  apply global_sync_loop_spec_with_flag env Inv _ elapsed initial false
+    ⟨.start, ChunkPost.refl domain, domain⟩
+  rintro remaining chunk cache capped ⟨progress, earlier, domainAtChunk⟩ positive size
+  obtain ⟨result, ran, post⟩ := spec_imp_eq_ok
+    (accrue_chunk_spec env cache chunk domainAtChunk (by omega))
+  rw [ran, WP.spec_ok]
+  exact ⟨progress.advance positive size ran, earlier.trans post, domainAtChunk.of_chunk post⟩
 
 /-- `elapsed_ms` is `current_timestamp − last_timestamp`, truncated at 0. -/
 theorem elapsed_val (c : market_cache.Cache) :
@@ -168,6 +208,75 @@ theorem global_sync_noop (env : Env) (c : market_cache.Cache)
   have : ¬ (core.num.U64.saturating_sub c.current_timestamp c.last_timestamp > 0#u64) := by
     simp only [gt_iff_lt, UScalar.lt_equiv, sat_sub_u64_val]; simp; omega
   simp [this]
+
+private theorem accrued_chunk_keeps_market {env cache elapsed capped next}
+    (ran : interest.accrue_chunk env cache elapsed = ok (capped, next)) :
+    next.hub_asset = cache.hub_asset := by
+  unfold interest.accrue_chunk at ran
+  simp only [market_cache.Cache.impl.params, market_cache.Cache.impl.borrowed,
+    market_cache.Cache.impl.supplied, market_cache.Cache.impl.borrow_index,
+    market_cache.Cache.impl.supply_index, bind_ok] at ran
+  obtain ⟨step, _, ran⟩ := bind_eq_ok ran
+  simp only [market_cache.report.Cache.set_borrow_index, market_cache.report.Cache.set_supply_index,
+    market_cache.shares.Cache.accrue_revenue, bind_ok] at ran
+  obtain ⟨credited, amended, returned⟩ := bind_eq_ok ran
+  obtain ⟨_, _, amended⟩ := bind_eq_ok amended
+  obtain ⟨_, _, amended⟩ := bind_eq_ok amended
+  have final := (Prod.mk.inj (Result.ok_injective returned)).2
+  rw [← final, ← Result.ok_injective amended]
+
+private theorem sync_loop_keeps_market {env remaining cache flag next capped}
+    (ran : interest.global_sync_loop remaining env cache flag = ok (next, capped)) :
+    next.hub_asset = cache.hub_asset := by
+  induction exactSize : remaining.val using Nat.strong_induction_on generalizing remaining cache flag with
+  | h size ih =>
+    conv at ran => lhs; unfold interest.global_sync_loop; rw [loop]
+    obtain ⟨step, ran, continued⟩ := bind_eq_ok ran
+    simp only [interest.global_sync_loop.body, core.num.nonzero.NonZero.new,
+      core.num.nonzero.NonZero.get, bind_ok] at ran
+    by_cases zero : remaining.val = 0
+    · simp [zero] at ran
+      subst step
+      exact congrArg market_cache.Cache.hub_asset (Prod.mk.inj (Result.ok_injective continued)).1.symm
+    · simp only [zero, ↓reduceIte, lift, bind_ok, max_compound_delta_val] at ran
+      obtain ⟨⟨held, accrued⟩, chunkRan, ran⟩ := bind_eq_ok ran
+      let chunk := core.cmp.impls.OrdU64.min remaining 31556926000#u64
+      have decreased : (core.num.U64.saturating_sub remaining chunk).val < size := by
+        rw [sat_sub_u64_val, ← exactSize]
+        change remaining.val - (core.cmp.impls.OrdU64.min remaining 31556926000#u64).val < remaining.val
+        rw [min_u64_val]
+        have positive : 0 < (31556926000#u64 : U64).val := by decide
+        omega
+      have transition : step = .cont (core.num.U64.saturating_sub remaining chunk, accrued, flag || held) := by
+        cases held <;> simp [chunk, bind_ok] at ran ⊢ <;> exact ran.symm
+      rw [transition] at continued
+      exact (ih _ decreased continued rfl).trans (accrued_chunk_keeps_market chunkRan)
+
+/-- Every completed sync preserves the loaded market identity, including
+the path that emits the value-ceiling event. -/
+theorem global_sync_keeps_market {env cache next}
+    (ran : interest.global_sync env cache = ok next) :
+    next.hub_asset = cache.hub_asset := by
+  unfold interest.global_sync at ran
+  obtain ⟨needed, _, ran⟩ := bind_eq_ok ran
+  cases needed with
+  | false =>
+    rw [← Result.ok_injective ran]
+  | true =>
+    obtain ⟨_, _, ran⟩ := bind_eq_ok ran
+    obtain ⟨⟨accrued, capped⟩, synced, ran⟩ := bind_eq_ok ran
+    simp only [market_cache.Cache.mark_accrued, bind_ok] at ran
+    cases capped
+    · have output := Result.ok_injective ran
+      have keeps := sync_loop_keeps_market synced
+      rw [← output]
+      exact keeps
+    · obtain ⟨_, _, ran⟩ := bind_eq_ok ran
+      obtain ⟨_, _, ran⟩ := bind_eq_ok ran
+      have output := Result.ok_injective ran
+      have keeps := sync_loop_keeps_market synced
+      rw [← output]
+      exact keeps
 
 /-- **`global_sync` = chunked accrual, then the timestamp advance
 (INV-IDX-04).** With `e = current_timestamp − last_timestamp` (truncated):
@@ -231,3 +340,60 @@ theorem global_sync_spec (env : Env) (c : market_cache.Cache) (hD : AccrualDomai
   · refine Or.inr ⟨hlt, ?_, x, hx, hDx, rfl⟩
     obtain ⟨_, _, _, _, _, _, _, _, _, hxe⟩ := hx
     rw [hxe]
+
+/-- The read-only simulator uses the same bounded accrual step as Pool
+writeback. For an admitted market the loop terminates, and neither index
+can decrease or exceed the protocol index ceiling. -/
+theorem simulate_update_indexes_spec (env : Env) (now : U64) (raw : types.pool.PoolSyncData)
+    (state : types.pool.PoolState) (params : types.pool.MarketParams)
+    (stateDecoded : types.pool.PoolState.Insts.CoreConvertFromShared0PoolStateRaw.from raw.state = ok state)
+    (paramsDecoded : types.pool.MarketParams.Insts.CoreConvertFromShared0MarketParamsRaw.from raw.params = ok params)
+    (model : RatesProofs.ValidRateModel params)
+    (borrowed : 0 ≤ state.borrowed.val) (supplied : 0 ≤ state.supplied.val)
+    (borrowIndex : 0 ≤ state.borrow_index.val) (borrowCeiling : state.borrow_index.val ≤ 10^36)
+    (supplyIndex : 0 < state.supply_index.val) (supplyCeiling : state.supply_index.val ≤ 10^36) :
+    rates.simulate.simulate_update_indexes env now raw ⦃ index =>
+      state.borrow_index.val ≤ index.borrow_index.val ∧ index.borrow_index.val ≤ 10^36 ∧
+      state.supply_index.val ≤ index.supply_index.val ∧ index.supply_index.val ≤ 10^36 ⦄ := by
+  let bounds := fun (bi si : I128) =>
+    state.borrow_index.val ≤ bi.val ∧ bi.val ≤ 10^36 ∧
+    state.supply_index.val ≤ si.val ∧ si.val ≤ 10^36
+  unfold rates.simulate.simulate_update_indexes rates.simulate.simulate_update_indexes_dispatch
+    rates.simulate.simulate_update_indexes_body
+  simp only [stateDecoded, paramsDecoded, bind_ok, lift]
+  split
+  · simp only [WP.spec_ok]
+    exact ⟨le_rfl, borrowCeiling, le_rfl, supplyCeiling⟩
+  · let remaining := core.num.U64.saturating_sub now state.last_timestamp
+    have sim : rates.simulate.simulate_update_indexes_body_loop env state.borrowed
+        params state.supplied state.borrow_index state.supply_index remaining ⦃ index =>
+          bounds index.1 index.2 ⦄ := by
+      unfold rates.simulate.simulate_update_indexes_body_loop
+      apply loop.spec_decr_nat (fun p => p.2.2.2.val)
+        (fun p => 0 ≤ p.1.val ∧ bounds p.2.1 p.2.2.1) _ _
+        (state.supplied, state.borrow_index, state.supply_index, remaining) _
+        ⟨supplied, le_rfl, borrowCeiling, le_rfl, supplyCeiling⟩
+      rintro ⟨s, bi, si, r⟩ ⟨hs, hbi, hbiMax, hsi, hsiMax⟩
+      change 0 ≤ s.val at hs
+      change state.borrow_index.val ≤ bi.val at hbi
+      change state.supply_index.val ≤ si.val at hsi
+      simp only [rates.simulate.simulate_update_indexes_body_loop.body]
+      by_cases positive : r > 0#u64
+      · simp only [positive, ↓reduceIte, lift, bind_ok, max_compound_delta_val]
+        have hr : 0 < r.val := by simpa [UScalar.lt_equiv] using positive
+        let chunk := core.cmp.impls.OrdU64.min r 31556926000#u64
+        have hk : chunk.val = min r.val 31556926000 := by rw [min_u64_val]; rfl
+        step with accrue_step_spec env params state.borrowed s bi si chunk
+          model borrowed hs (by omega) hbiMax (by omega) hsiMax (by omega)
+          as ⟨index, hb, hbMax, hi, hiMax, hn, hf, _⟩
+        step with ray_checked_add_spec env s index.revenue_shares
+          (by simp; omega) (by simp; omega) as ⟨s', hsum⟩
+        step with UScalar.sub_spec (x := r) (y := chunk) (by omega) as ⟨r', hremaining⟩
+        refine ⟨by omega, ⟨hbi.trans hb, hbMax, hsi.trans hi, hiMax⟩, ?_⟩
+        rw [hremaining, min_u64_val]
+        change r.val - min r.val 31556926000 < r.val
+        omega
+      · simp only [positive, ↓reduceIte, WP.spec_ok]
+        exact ⟨hbi, hbiMax, hsi, hsiMax⟩
+    step with sim as ⟨bi, si, lowBorrow, highBorrow, lowSupply, highSupply⟩
+    exact ⟨lowBorrow, highBorrow, lowSupply, highSupply⟩

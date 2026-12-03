@@ -1,24 +1,23 @@
 use common::errors::GenericError;
-use common::math::fp::Ray;
 use common::types::{
     Account, AccountPositionType, DebtPosition, HubAssetKey, PoolAction, PoolBorrowEntry,
     PoolPositionMutation,
 };
 use soroban_sdk::{assert_with_error, token, vec, Address, Env, Vec};
 
-use crate::account::{self, require_owner_or_delegate};
+use crate::account::require_owner_or_delegate;
 use crate::context::Context;
 use crate::events;
-use crate::external::pool::{pool_borrow_call, pool_create_strategy_call, pool_repay_call};
+use crate::external::pool::{pool_borrow_call, pool_create_strategy_call};
 use crate::payments;
 use crate::positions::require_external_recipient;
 use crate::positions::{
-    apply_leg_usage, enforce_post_pool_solvency, enforce_spoke_asset_flags, finalize_position_flow,
-    for_each_leg, get_debt_position_or_panic, make_pool_action, validate_position_entry_gates,
-    AggregatedPayments, FreezePolicy, HubPayment, LegDirection, LegOutcome, PositionSides,
+    apply_repay_batch, enforce_post_pool_solvency, enforce_spoke_asset_flags,
+    finalize_position_flow, get_debt_position_or_panic, make_pool_action,
+    merge_debt_leg, validate_position_entry_gates, AggregatedPayments, FreezePolicy, HubPayment,
+    LegDirection, LegOutcome, PositionSides,
 };
 use crate::risk::validation;
-use crate::spoke_usage::UsageSide;
 use crate::storage;
 use common::validation::{expect_invariant, require_positive_amount};
 
@@ -107,7 +106,12 @@ fn settle_borrow(
         });
     }
     let results = pool_borrow_call(env, &pool_addr, recipient, &entries);
-    for_each_leg(env, &entries, &results, |entry, result| {
+    assert_with_error!(
+        env,
+        results.len() == entries.len(),
+        GenericError::InternalError
+    );
+    for (entry, result) in entries.iter().zip(results.iter()) {
         merge_debt_leg(
             env,
             account,
@@ -119,7 +123,7 @@ fn settle_borrow(
             &LegOutcome::from(&result),
             cache,
         );
-    });
+    }
 }
 
 /// Funds the pool with measured transfers and repays the corresponding debts.
@@ -159,75 +163,6 @@ fn settle_repay(
         &actions,
         cache,
     );
-}
-
-/// Merges debt, spoke usage, market index, and event state from a pool result. Entries may open
-/// positions. Exits require an existing position.
-pub(crate) fn merge_debt_leg(
-    env: &Env,
-    account: &mut Account,
-    action: events::PositionAction,
-    hub_asset: &HubAssetKey,
-    direction: LegDirection,
-    outcome: &LegOutcome,
-    cache: &mut Context,
-) {
-    let old_scaled = match direction {
-        LegDirection::Entry { .. } => account
-            .borrow_positions
-            .get(hub_asset.clone())
-            .map_or(Ray::ZERO, |p| Ray::from(p.scaled_amount)),
-        LegDirection::Exit => get_debt_position_or_panic(env, account, hub_asset).scaled_amount,
-    };
-    let position = DebtPosition {
-        scaled_amount: outcome.new_scaled,
-    };
-
-    apply_leg_usage(
-        env,
-        cache,
-        account.spoke_id,
-        UsageSide::Borrow,
-        hub_asset,
-        direction,
-        old_scaled,
-        outcome,
-    );
-    cache.put_market_index(hub_asset, &outcome.market_index);
-    cache.record_debt_position_update(
-        action,
-        hub_asset,
-        outcome.market_index.borrow_index,
-        outcome.amount,
-        &position,
-    );
-    account::update_or_remove_debt_position(account, hub_asset, &position);
-}
-
-/// Repays prefunded actions and merges the pool results. The pool refunds excess to `payer`.
-/// Returns the mutations.
-pub(crate) fn apply_repay_batch(
-    env: &Env,
-    account: &mut Account,
-    payer: &Address,
-    action: events::PositionAction,
-    actions: &Vec<PoolAction>,
-    cache: &mut Context,
-) -> Vec<PoolPositionMutation> {
-    let pool_addr = cache.cached_pool_address();
-    let results = pool_repay_call(env, &pool_addr, payer, actions);
-    for_each_leg(env, actions, &results, |entry, result| {
-        merge_debt_leg(
-            env,
-            account,
-            action,
-            &entry.hub_asset,
-            LegDirection::Exit,
-            &LegOutcome::from(&result),
-            cache,
-        );
-    });
-    results
 }
 
 /// Repays a resolved debt from funds already received by the pool and enforces exit flags. Refunds

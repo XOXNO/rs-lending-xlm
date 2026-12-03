@@ -1,65 +1,21 @@
 use common::errors::CollateralError;
-use common::math::fp::{Bps, Wad};
-use common::types::{
-    Account, AccountPosition, AccountPositionRaw, AssetConfig, DebtPositionRaw, HubAssetKey,
+
+use super::supply_refresh::{health_factor, refresh_supply_risk_params, RiskRefreshScope};
+
+#[cfg(test)]
+use super::position_params::ltv_under_stored_threshold;
+use super::position_params::{
+    clears_refresh_health_gate, favors_liquidator, refresh_listed_supply_params,
 };
+use common::types::{Account, AccountPosition, AssetConfig};
 use common::validation::expect_invariant;
 use soroban_sdk::{assert_with_error, Address, Env, Map, Vec};
 
 use crate::account::update_or_remove_supply_position;
-use crate::constants::THRESHOLD_UPDATE_MIN_HF_RAW;
 use crate::context::Context;
 use crate::risk::totals::portfolio_hub_keys;
-use crate::risk::{calculate_account_risk_totals, validation};
+use crate::risk::validation;
 use crate::{events, storage};
-
-/// Which stored supply risk parameters to refresh.
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) enum RiskRefreshScope {
-    /// Refresh LTV without loading debt or changing liquidation terms.
-    LtvOnly,
-
-    /// Also refresh the liquidation tuple subject to its health-factor gate.
-    FullTuple,
-}
-
-/// Refreshes LTV. `FullTuple` first applies gated liquidation parameters. The LTV is clamped under
-/// the threshold the position ends with. Returns whether the in-memory position changed.
-pub(crate) fn refresh_supply_risk_params(
-    env: &Env,
-    cache: &mut Context,
-    account: &Account,
-    hub_asset: &HubAssetKey,
-    position: &mut AccountPosition,
-    effective_config: &AssetConfig,
-    scope: RiskRefreshScope,
-) -> bool {
-    let before = *position;
-    if scope == RiskRefreshScope::FullTuple {
-        apply_gated_liquidation_params(env, cache, account, hub_asset, position, effective_config);
-    }
-    position.loan_to_value =
-        ltv_under_stored_threshold(env, position.liquidation_threshold, effective_config);
-    *position != before
-}
-
-/// Listed LTV to store beside `stored_threshold`, in BPS. A stored threshold
-/// below the listed one lowers the LTV by the same amount, floored at zero.
-/// The position then keeps the listing's `threshold - LTV` gap, so its borrow
-/// limit stays below its liquidation line.
-fn ltv_under_stored_threshold(env: &Env, stored_threshold: Bps, config: &AssetConfig) -> Bps {
-    let listed_ltv = config.loan_to_value;
-    if stored_threshold >= config.liquidation_threshold {
-        return listed_ltv;
-    }
-    let shortfall = config
-        .liquidation_threshold
-        .checked_sub(env, stored_threshold);
-    if shortfall >= listed_ltv {
-        return Bps::from(0);
-    }
-    listed_ltv.checked_sub(env, shortfall)
-}
 
 /// Refreshes stored LTV snapshots in memory for listed supply assets. Skips unlisted assets.
 /// Buffers a `ParamUpd` delta for each changed leg. A liquidation tuple that does not favor
@@ -77,12 +33,12 @@ pub(crate) fn restamp_listed_supply_ltv(cache: &mut Context, account: &mut Accou
             continue;
         };
         let stored = AccountPosition::from(&raw);
-        let mut position = stored;
-        if !favors_liquidator(&stored, &config) {
-            set_liquidation_params(&mut position, &config);
-        }
-        position.loan_to_value =
-            ltv_under_stored_threshold(cache.env(), position.liquidation_threshold, &config);
+        let position = refresh_listed_supply_params(
+            cache.env(),
+            stored,
+            &config,
+            !favors_liquidator(&stored, &config),
+        );
         if position == stored {
             continue;
         }
@@ -106,78 +62,9 @@ pub(crate) fn restamp_listed_supply_ltv(cache: &mut Context, account: &mut Accou
     changed
 }
 
-/// Refreshes the liquidation threshold, bonus, and fees together. With debt, changes that favor
-/// liquidators require a hypothetical health factor of at least 1.05.
-pub(crate) fn apply_gated_liquidation_params(
-    env: &Env,
-    cache: &mut Context,
-    account: &Account,
-    hub_asset: &HubAssetKey,
-    position: &mut AccountPosition,
-    effective_config: &AssetConfig,
-) {
-    if favors_liquidator(position, effective_config)
-        && !account.debt_free()
-        && !clears_min_hf(
-            env,
-            cache,
-            account,
-            hub_asset,
-            position,
-            effective_config.liquidation_threshold,
-        )
-    {
-        return;
-    }
-
-    set_liquidation_params(position, effective_config);
-}
-
-/// Copies the liquidation threshold, bonus, and fees from `config`.
-fn set_liquidation_params(position: &mut AccountPosition, config: &AssetConfig) {
-    position.liquidation_threshold = config.liquidation_threshold;
-    position.liquidation_bonus = config.liquidation_bonus;
-    position.liquidation_fees = config.liquidation_fees;
-}
-
-/// Detects a lower threshold or fee, or a higher bonus, than the stored tuple.
-fn favors_liquidator(position: &AccountPosition, effective_config: &AssetConfig) -> bool {
-    effective_config.liquidation_threshold < position.liquidation_threshold
-        || effective_config.liquidation_bonus > position.liquidation_bonus
-        || effective_config.liquidation_fees < position.liquidation_fees
-}
-
-/// Checks that the health factor is at least 1.05 when `new_lt` replaces the threshold of this
-/// position.
-fn clears_min_hf(
-    env: &Env,
-    cache: &mut Context,
-    account: &Account,
-    hub_asset: &HubAssetKey,
-    position: &AccountPosition,
-    new_lt: Bps,
-) -> bool {
-    let mut hypothetical = *position;
-    hypothetical.liquidation_threshold = new_lt;
-    let mut supply_positions = account.supply_positions.clone();
-    supply_positions.set(hub_asset.clone(), (&hypothetical).into());
-    health_factor(env, cache, &supply_positions, &account.borrow_positions)
-        >= Wad::from(THRESHOLD_UPDATE_MIN_HF_RAW)
-}
-
-/// Health factor of `supply_positions` against `borrow_positions`.
-fn health_factor(
-    env: &Env,
-    cache: &mut Context,
-    supply_positions: &Map<HubAssetKey, AccountPositionRaw>,
-    borrow_positions: &Map<HubAssetKey, DebtPositionRaw>,
-) -> Wad {
-    calculate_account_risk_totals(env, cache, supply_positions, borrow_positions).health_factor
-}
-
 /// Allows any authenticated caller to refresh listed supply LTV snapshots.
-/// `has_risks` also refreshes gated liquidation tuples and enforces health
-/// factor >= 1.05. Rejects execution during a flash loan.
+/// `has_risks` also refreshes gated liquidation tuples. Final health must be at least 1.05 or
+/// at least its prior value. Rejects execution during a flash loan.
 pub(crate) fn update_account_threshold(
     env: &Env,
     caller: Address,
@@ -285,7 +172,7 @@ fn sync_account_thresholds(
         );
         assert_with_error!(
             env,
-            hf >= Wad::from(THRESHOLD_UPDATE_MIN_HF_RAW)
+            clears_refresh_health_gate(hf)
                 || hf >= health_factor(env, cache, &prior_supply, &account.borrow_positions),
             CollateralError::HealthFactorTooLow
         );

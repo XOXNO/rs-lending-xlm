@@ -29,22 +29,22 @@ pub(crate) fn create(env: &Env, hub_id: u32, params: MarketParamsRaw) {
     );
 
     storage::write_params(env, &hub_asset, &params);
-    storage::write_state(
-        env,
-        &hub_asset,
-        &PoolStateRaw {
-            supplied: 0,
-            borrowed: 0,
-            revenue: 0,
-            borrow_index: RAY,
-            supply_index: RAY,
-            last_timestamp: time::now_ms(env),
-            cash: 0,
-        },
-    );
+    storage::write_state(env, &hub_asset, &initial_state(time::now_ms(env)));
     storage::renew_market(env, &hub_asset);
 
     events::emit_market_params(env, hub_id, hub_asset.asset, params);
+}
+
+fn initial_state(now: u64) -> PoolStateRaw {
+    PoolStateRaw {
+        supplied: 0,
+        borrowed: 0,
+        revenue: 0,
+        borrow_index: RAY,
+        supply_index: RAY,
+        last_timestamp: now,
+        cash: 0,
+    }
 }
 
 /// Accrues interest under the old model, commits it, then replaces the interest
@@ -52,9 +52,26 @@ pub(crate) fn create(env: &Env, hub_id: u32, params: MarketParamsRaw) {
 pub(crate) fn replace_rate_model(env: &Env, hub_asset: HubAssetKey, model: InterestRateModel) {
     ops::renewed_market(env, &hub_asset).commit();
 
-    let params = storage::write_rate_model(env, &hub_asset, &model);
+    let params = apply_rate_model(storage::read_params(env, &hub_asset), &model);
+    storage::write_params(env, &hub_asset, &params);
     params.verify(env);
     events::emit_market_params(env, hub_asset.hub_id, hub_asset.asset, params);
+}
+
+/// Replaces the curve and flash-loan settings, retaining the asset identity and decimals.
+fn apply_rate_model(mut params: MarketParamsRaw, model: &InterestRateModel) -> MarketParamsRaw {
+    params.max_borrow_rate = model.max_borrow_rate;
+    params.base_borrow_rate = model.base_borrow_rate;
+    params.slope1 = model.slope1;
+    params.slope2 = model.slope2;
+    params.slope3 = model.slope3;
+    params.mid_utilization = model.mid_utilization;
+    params.optimal_utilization = model.optimal_utilization;
+    params.max_utilization = model.max_utilization;
+    params.reserve_factor = model.reserve_factor;
+    params.is_flashloanable = model.is_flashloanable;
+    params.flashloan_fee = model.flashloan_fee;
+    params
 }
 
 /// Accrues interest for each market in `hub_assets` and emits one state event

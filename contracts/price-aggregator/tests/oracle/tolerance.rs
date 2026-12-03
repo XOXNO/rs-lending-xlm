@@ -2,12 +2,7 @@ use super::*;
 use common::constants;
 use soroban_sdk::Env;
 
-fn sample_tolerance() -> OracleTolerance {
-    OracleTolerance {
-        upper_ratio_bps: 10_500,
-        lower_ratio_bps: 9_524,
-    }
-}
+const SAMPLE_MAX_RATIO_BPS: u32 = 10_500;
 
 #[test]
 fn within_band_accepts_close_prices() {
@@ -18,7 +13,7 @@ fn within_band_accepts_close_prices() {
         &env,
         anchor,
         primary,
-        &sample_tolerance()
+        SAMPLE_MAX_RATIO_BPS
     ));
     assert_eq!(
         midpoint_price_or_zero(anchor, primary),
@@ -35,15 +30,11 @@ fn equal_feeds_return_that_price() {
 #[test]
 fn beyond_band_is_rejected() {
     let env = Env::default();
-    let tight = OracleTolerance {
-        upper_ratio_bps: 10_020,
-        lower_ratio_bps: 9_980,
-    };
     assert!(!within_tolerance_band(
         &env,
         100 * constants::WAD,
         200 * constants::WAD,
-        &tight
+        10_020
     ));
 }
 
@@ -54,7 +45,7 @@ fn zero_anchor_is_out_of_band() {
         &env,
         0,
         100 * constants::WAD,
-        &sample_tolerance()
+        SAMPLE_MAX_RATIO_BPS
     ));
 }
 
@@ -65,7 +56,7 @@ fn degenerate_anchor_overflow_is_out_of_band() {
         &env,
         1,
         constants::MAX_REASONABLE_PRICE_WAD,
-        &sample_tolerance()
+        SAMPLE_MAX_RATIO_BPS
     ));
 }
 
@@ -77,30 +68,24 @@ fn midpoint_overflow_returns_zero() {
 #[test]
 fn tolerance_boundary_is_source_order_invariant() {
     let env = Env::default();
-    let tolerance = OracleTolerance {
-        upper_ratio_bps: 10_500,
-        lower_ratio_bps: 9_524,
-    };
+    let max_ratio_bps = 10_500;
     let high = 1_070i128;
     let low = 1_019i128;
 
-    assert!(within_tolerance_band(&env, low, high, &tolerance));
+    assert!(within_tolerance_band(&env, low, high, max_ratio_bps));
     assert_eq!(
-        within_tolerance_band(&env, low, high, &tolerance),
-        within_tolerance_band(&env, high, low, &tolerance)
+        within_tolerance_band(&env, low, high, max_ratio_bps),
+        within_tolerance_band(&env, high, low, max_ratio_bps)
     );
 }
 
 #[test]
 fn tolerance_uses_one_step_bps_rounding() {
     let env = Env::default();
-    let tolerance = OracleTolerance {
-        upper_ratio_bps: 10_150,
-        lower_ratio_bps: 9_852,
-    };
+    let max_ratio_bps = 10_150;
     let high = 101_505_000_000_000_000_009_847i128;
     let low = 100_000_000_000_000_000_009_701i128;
 
-    assert!(within_tolerance_band(&env, low, high, &tolerance));
-    assert!(within_tolerance_band(&env, high, low, &tolerance));
+    assert!(within_tolerance_band(&env, low, high, max_ratio_bps));
+    assert!(within_tolerance_band(&env, high, low, max_ratio_bps));
 }

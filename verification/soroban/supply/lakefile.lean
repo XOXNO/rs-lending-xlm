@@ -4,7 +4,8 @@ open Lake DSL
 package lending_supply
 
 require soroban_lean from git
-  (get_config? sorobanLeanGit |>.getD "") @ "681b149eb63acc88f7688628dc5cf112d15c0900"
+  (get_config? sorobanLeanGit |>.getD "") @
+  (get_config? sorobanLeanRev |>.getD "681b149eb63acc88f7688628dc5cf112d15c0900")
 
 @[default_target]
 lean_lib LendingSupply where
@@ -20,6 +21,13 @@ lean_lib LendingSupply where
 lean_lib LendingControllerViews where
   roots := #[`PublicExportArity, `ResolvePinnedWasm, `AppVersionRead, `AppVersionKey, `AppVersionEndpoint, `AppVersionRelease]
 
+lean_lib LendingSupplyCandidate where
+  roots := #[`PoolInstanceRenewal, `PoolOwnerKey, `PoolSupplyReadEntry, `PoolSupplyLinked,
+    `PoolSupplyActionDecode, `PoolSupplyActionWasm, `PoolSupplyAssetDecode, `PoolSupplyPositionDecode, `PoolSupplyActionReturn, `PoolSupplyLoadLeg, `PoolSupplyRecordCopy, `PoolSupplyCacheLoad, `PoolSupplyParamsRead, `PoolSupplyMarketKey, `RepaySacBalanceDecoder]
+
+lean_lib LendingPoolOwner where
+  roots := #[`PoolBorrowOwner]
+
 lean_lib LendingPositionNft where
   roots := #[`TotalSupplyReturn]
 
@@ -34,7 +42,7 @@ lean_lib LendingPoolPayout where
 
 lean_lib LendingRepay where
   roots := #[`ControllerRepayEntry, `RepayMeasuredHandoff, `PoolRepayRefund, `PoolRepayLoopPayout,
-    `RepaySacCallsShape, `RepaySacCalls, `RepaySacBalanceDecoder, `RepaySacBalanceEntry,
+    `RepaySacCallsShape, `RepaySacCalls, `RepaySacBalanceEntry,
     `RepaySacBalanceImport, `RepaySacBalanceFinish, `RepaySacTransfer]
 
 lean_lib LendingLiquidation where

@@ -514,9 +514,10 @@ unit, `10^-d` token). A partial seizure of such a leg:
 
 The round-up and round-down rules do not apply to an insolvent account whose
 repayment reaches the collateral-backed quote. A shortfall of up to one base
-unit per repaid debt leg also counts. The controller then seizes every unit of
-the leg. A leg below 3 decimals is the account's only supply position, so
-seizure stays proportional.
+unit per repaid debt leg also counts, capped at $0.01 across the plan. A larger
+shortfall cannot trigger full seizure even when a debt token's native unit is
+expensive. The controller then seizes every unit of the leg. A leg below 3
+decimals is the account's only supply position, so seizure stays proportional.
 
 A borrow, a withdrawal, or an account strategy that leaves debt needs at least
 2 whole units in the leg. Liquidation can leave fewer. A `Credit` receiver's

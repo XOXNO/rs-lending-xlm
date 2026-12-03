@@ -293,6 +293,7 @@ fn a_dust_repayment_without_a_seizure_is_fully_refunded() {
     let contract = env.register(Controller, (Address::generate(&env),));
     let collateral = hub_key(&env);
     let debt = hub_key(&env);
+    let zero_usd_debt = hub_key(&env);
     let mut account = empty_account(&env);
     account.supply_positions.set(
         collateral.clone(),
@@ -310,8 +311,14 @@ fn a_dust_repayment_without_a_seizure_is_fully_refunded() {
             scaled_amount: Ray::from_asset(&env, 6, 18).raw(),
         },
     );
+    account.borrow_positions.set(
+        zero_usd_debt.clone(),
+        DebtPositionRaw {
+            scaled_amount: Ray::from_asset(&env, 1, 18).raw(),
+        },
+    );
 
-    let plan = env.as_contract(&contract, || {
+    let (zero_only, mixed) = env.as_contract(&contract, || {
         storage::set_spoke(&env, account.spoke_id, &default_spoke_config());
         let mut prices = Map::new(&env);
         prices.set(
@@ -330,21 +337,55 @@ fn a_dust_repayment_without_a_seizure_is_fully_refunded() {
                 timestamp: 0,
             },
         );
+        prices.set(
+            zero_usd_debt.asset.clone(),
+            PriceFeedRaw {
+                price_wad: 1,
+                asset_decimals: 18,
+                timestamp: 0,
+            },
+        );
         let mut cache = Context::new_view(&env);
         cache.set_prices(prices);
         cache.put_market_index(&collateral, &index_raw());
         cache.put_market_index(&debt, &index_raw());
-        build_liquidation_plan(&env, &account, &vec![&env, (debt.clone(), 1)], &mut cache)
+        cache.put_market_index(&zero_usd_debt, &index_raw());
+        let zero_only = build_liquidation_plan(
+            &env,
+            &account,
+            &vec![&env, (zero_usd_debt.clone(), 1)],
+            &mut cache,
+        );
+        let mixed = build_liquidation_plan(
+            &env,
+            &account,
+            &vec![&env, (debt.clone(), 1), (zero_usd_debt.clone(), 1)],
+            &mut cache,
+        );
+        (zero_only, mixed)
     });
 
-    assert!(plan.seized.is_empty(), "one third of a unit seizes nothing");
-    assert_eq!(plan.repayment.repay_usd, Wad::ZERO);
-    assert!(plan.repayment.repaid.is_empty());
-    assert!(!plan.repayment.full_close);
-    assert_eq!(plan.repayment.refunds.len(), 1);
-    let refund = plan.repayment.refunds.get_unchecked(0);
-    assert_eq!(refund.asset, debt.asset);
-    assert_eq!(refund.amount, 1);
+    for (plan, expected_refunds) in [(zero_only, 1), (mixed, 2)] {
+        assert!(plan.seized.is_empty());
+        assert_eq!(plan.repayment.repay_usd, Wad::ZERO);
+        assert!(plan.repayment.repaid.is_empty());
+        assert!(!plan.repayment.full_close);
+        assert!(!plan.repayment.repays_all_debt);
+        assert!(!plan.repayment.seize_all);
+        assert_eq!(plan.repayment.refunds.len(), expected_refunds);
+        assert!(plan
+            .repayment
+            .refunds
+            .iter()
+            .any(|refund| refund.asset == zero_usd_debt.asset && refund.amount == 1));
+        if expected_refunds == 2 {
+            assert!(plan
+                .repayment
+                .refunds
+                .iter()
+                .any(|refund| refund.asset == debt.asset && refund.amount == 1));
+        }
+    }
 }
 
 fn low_decimal_whole_unit_quote_with_debt(
@@ -1330,6 +1371,11 @@ fn racing_insolvent_liquidations_never_repay_more_than_the_collateral_backs() {
             "step {step}: repaid {} above the backed {backed}",
             out.repaid
         );
+        assert!(
+            out.seized
+                <= (out.repaid * (10_000 + i128::from(SPLIT_BONUS_BPS)) + 9_999) / 10_000 + 1,
+            "step {step}: seizure exceeds repayment plus bonus"
+        );
         coll -= out.seized;
         debt -= out.repaid;
         if step < 2 {
@@ -1340,7 +1386,7 @@ fn racing_insolvent_liquidations_never_repay_more_than_the_collateral_backs() {
                 out.repaid, backed,
                 "the last offer is cut to the backed quote"
             );
-            assert_eq!(coll, 0, "the backed quote takes every collateral unit");
+            assert!(coll <= 1, "at most one base unit remains after the floor quote");
         }
     }
     assert!(
@@ -1488,6 +1534,51 @@ fn plan_on_insolvent_book(
 }
 
 #[test]
+fn a_seize_all_plan_scales_held_shares_to_the_amount_received() {
+    let env = Env::default();
+    let collateral = 100;
+    let (_, plan) = plan_on_insolvent_book(
+        &env,
+        &[(WAD, 7, stroops(110), stroops(110))],
+        collateral * WAD,
+        110 * WAD,
+    );
+    assert!(plan.seize_all);
+    assert!(plan.repay_usd > Wad::ZERO);
+
+    let (contract, key, account) = seize_fixture_with_collateral(&env, 0, collateral);
+    env.as_contract(&contract, || {
+        let mut cache = Context::new_view(&env);
+        let mut prices = Map::new(&env);
+        prices.set(key.asset.clone(), feed_raw());
+        cache.set_prices(prices);
+        cache.put_market_index(&key, &index_raw());
+        let (seized, _) = calculate_seized_collateral(
+            &env,
+            &account,
+            Wad::from(collateral * WAD),
+            &plan,
+            &mut cache,
+        );
+        assert_eq!(seized.len(), 1);
+        let held = account.supply_positions.get_unchecked(key).scaled_amount;
+        assert_eq!(seized.get_unchecked(0).scaled_amount, held);
+
+        let full = scale_seizures_to_received(&env, &seized, plan.repay_usd, plan.repay_usd);
+        assert_eq!(full.get_unchecked(0).scaled_amount, held);
+        assert_eq!(full.get_unchecked(0).amount, stroops(collateral));
+        assert_eq!(plan.repay_usd.raw() % 2, 0);
+        let half_paid = Wad::from(plan.repay_usd.raw() / 2);
+        let short = scale_seizures_to_received(&env, &seized, half_paid, plan.repay_usd);
+        assert_eq!(short.get_unchecked(0).scaled_amount, held / 2);
+        assert_eq!(short.get_unchecked(0).amount, stroops(collateral / 2));
+        let unpaid = scale_seizures_to_received(&env, &seized, Wad::ZERO, plan.repay_usd);
+        assert_eq!(unpaid.get_unchecked(0).scaled_amount, 0);
+        assert_eq!(unpaid.get_unchecked(0).amount, 0);
+    });
+}
+
+#[test]
 fn zero_usd_dust_repayment_cannot_mark_an_insolvent_plan_as_seize_all() {
     let env = Env::default();
     let contract = env.register(Controller, (Address::generate(&env),));
@@ -1547,6 +1638,92 @@ fn zero_usd_dust_repayment_cannot_mark_an_insolvent_plan_as_seize_all() {
         !plan.seize_all,
         "zero USD repayment cannot seize collateral"
     );
+}
+
+#[test]
+fn insolvent_seizure_is_backed_by_the_actual_repayment() {
+    let env = Env::default();
+    let contract = env.register(Controller, (Address::generate(&env),));
+    let debt_key = hub_key(&env);
+    let collateral_key = hub_key(&env);
+    let mut account = empty_account(&env);
+    account.borrow_positions.set(
+        debt_key.clone(),
+        DebtPositionRaw {
+            scaled_amount: Ray::from_asset(&env, 2_000, 3).raw(),
+        },
+    );
+    account.supply_positions.set(
+        collateral_key.clone(),
+        AccountPositionRaw {
+            scaled_amount: Ray::from_asset(&env, 1_990_000 * 10_000_000, 7).raw(),
+            liquidation_threshold: 8_000,
+            liquidation_bonus: 500,
+            loan_to_value: 7_000,
+            liquidation_fees: 0,
+        },
+    );
+
+    env.as_contract(&contract, || {
+        let mut prices = Map::new(&env);
+        prices.set(
+            debt_key.asset.clone(),
+            PriceFeedRaw {
+                price_wad: MAX_REASONABLE_PRICE_WAD,
+                asset_decimals: 3,
+                timestamp: 0,
+            },
+        );
+        prices.set(collateral_key.asset.clone(), feed_raw());
+        let mut cache = Context::new_view(&env);
+        cache.set_prices(prices);
+        cache.put_market_index(&debt_key, &index_raw());
+        cache.put_market_index(&collateral_key, &index_raw());
+
+        let collateral = 1_990_000 * WAD;
+        let debt = 2_000_000 * WAD;
+        let weighted = collateral * 8 / 10;
+        let proportion = Wad::from(weighted).div(&env, Wad::from(collateral)).raw();
+        let hf = Wad::from(weighted).div(&env, Wad::from(debt)).raw();
+        let snapshot = snap(debt, collateral, weighted, proportion, hf);
+        let bounds = BonusBounds {
+            base: Bps::from(500i128),
+            max: max_bonus_for_threshold(&env, snapshot.proportion_seized),
+        };
+        let repayment = normalize_repayment_plan(
+            &env,
+            &account,
+            &vec![&env, (debt_key.clone(), 1i128)],
+            &snapshot,
+            bounds,
+            &LiquidationCurve::from_config(&default_spoke_config()),
+            &mut cache,
+        );
+        assert_eq!(repayment.repay_usd, Wad::from(1_000_000 * WAD));
+        assert_eq!(repayment.bonus, Bps::from(500i128));
+        assert!(
+            !repayment.seize_all,
+            "a high-value native unit cannot cover the remaining quote shortfall"
+        );
+        let (seized, _) = calculate_seized_collateral(
+            &env,
+            &account,
+            Wad::from(collateral),
+            &repayment,
+            &mut cache,
+        );
+        assert_eq!(seized.len(), 1);
+        let seized_value = Wad::from_token(&env, seized.get_unchecked(0).amount, 7);
+        assert_eq!(seized_value, Wad::from(1_050_000 * WAD));
+        let allowed = repayment.repay_usd.mul(
+            &env,
+            Wad::ONE.checked_add(&env, repayment.bonus.to_wad(&env)),
+        );
+        assert!(
+            seized_value <= allowed.checked_add(&env, Wad::from_token(&env, 1, 7)),
+            "seizure exceeds the value backed by the paid debt and configured bonus"
+        );
+    });
 }
 
 #[test]

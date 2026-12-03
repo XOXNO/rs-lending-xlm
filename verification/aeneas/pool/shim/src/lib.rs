@@ -118,6 +118,10 @@ impl PartialEq for Address {
 impl Eq for Address {}
 
 impl Address {
+    pub fn require_auth(&self) {
+        unimplemented!("Host authorization")
+    }
+
     pub fn executable(&self) -> Option<Executable> {
         unimplemented!("host function")
     }
@@ -249,6 +253,11 @@ impl Storage {
 }
 
 impl Instance {
+    /// The only extracted instance read is Ownable's address-valued slot.
+    pub fn get<K, V>(&self, _key: &K) -> Option<Address> {
+        unimplemented!("Host storage and typed SDK decoding")
+    }
+
     pub fn extend_ttl(&self, _threshold: u32, _extend_to: u32) {
         unimplemented!("host function")
     }
@@ -259,11 +268,40 @@ pub trait TryFromVal<E, V>: Sized {
     fn try_from_val(env: &E, v: &V) -> Result<Self, Error>;
 }
 
-impl<T: Clone> Vec<T> {
-    pub fn iter(&self) -> core::iter::Empty<T> {
+// The SDK generates these conversions for contract values. The batch driver
+// uses them only as type bounds on host vector operations.
+impl<T> IntoVal<Env, Val> for T {
+    fn into_val(&self, _env: &Env) -> Val {
         unimplemented!("host function")
     }
-    pub fn contains(&self, _item: &T) -> bool {
+}
+
+impl<T> TryFromVal<Env, Val> for T {
+    fn try_from_val(_env: &Env, _value: &Val) -> Result<Self, Error> {
+        unimplemented!("host function")
+    }
+}
+
+pub struct VecIter<T> {
+    _marker: core::marker::PhantomData<T>,
+}
+
+impl<T> Iterator for VecIter<T> {
+    type Item = T;
+
+    fn next(&mut self) -> Option<T> {
+        unimplemented!("host function")
+    }
+}
+
+impl<T: Clone> Vec<T> {
+    pub fn iter(&self) -> VecIter<T> {
+        unimplemented!("host function")
+    }
+    pub fn contains(&self, _item: &T) -> bool
+    where
+        T: PartialEq,
+    {
         unimplemented!("host function")
     }
     pub fn push_back(&mut self, _item: T) {

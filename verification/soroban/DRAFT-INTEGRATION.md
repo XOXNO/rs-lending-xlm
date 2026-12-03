@@ -37,7 +37,7 @@ python3 -B verification/soroban/tools/check_lean_module_graph.py --draft-all --e
 
 The default graph inventory covers every tracked Lean module, including the
 separately built `refinement/` package. The `--draft-all` selection is the
-reviewed flat-workspace inventory after those exact refinement exclusions: 194
+reviewed flat-workspace inventory after its exact exclusions: 194
 copied source modules and 195 Lake roots once the generated `LendingRelease`
 root is included. The copy list replaces the manually maintained `cp` groups.
 In `--draft-all` mode the emitted Lake roots replace the `LendingDraftAll` placeholder in the
@@ -57,6 +57,10 @@ review. After the flat build passes, `--draft-all` runs
 `refinement/run.sh` against the same pinned Soroban Lean checkout. That runner
 builds the refinement library and positive contracts and requires every
 negative control to fail for its reviewed reason.
+
+The linked Supply candidate module uses the newer Soroban Lean child-call
+theorem. The supply runner checks it with `--foundation-rev`. The historical
+draft build excludes that candidate file at its older foundation pin.
 
 `BorrowMatcherCheck.lean` and `RepaySacBalanceProbe.lean` remain ordinary
 draft roots. The draft build supplies both with the exact staged Controller

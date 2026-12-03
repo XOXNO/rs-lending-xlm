@@ -84,6 +84,89 @@ theorem compound_x_le {a r d : Int} (ha : 0 ≤ a) (haM : a ≤ 2 * 10^27) (hd0 
   have h2 : r * d ≤ r * 31556926000 := Int.mul_le_mul_of_nonneg_left hd hr0
   exact ⟨hr0, by omega⟩
 
+/-- In the validated annual-rate and one-year chunk domain, the compound
+exponent is at most two RAY. The maximum half-up per-millisecond rate is
+63,377,529,230,825,588, and its product with the year is below two RAY. -/
+theorem compound_x_le_two {a r d : Int} (ha : 0 ≤ a) (haM : a ≤ 2 * 10^27)
+    (_hd0 : 0 ≤ d) (hd : d ≤ 31556926000)
+    (h : IsHalfUp a 31556926000 r) :
+    0 ≤ r ∧ r * d ≤ 2 * 10^27 := by
+  have hr0 := IsHalfUp.nonneg (by norm_num) ha h
+  have hround := h.mul_le
+  have hrmax : r ≤ 63377529230825588 := by omega
+  have htime : r * d ≤ r * 31556926000 :=
+    Int.mul_le_mul_of_nonneg_left hd hr0
+  exact ⟨hr0, by omega⟩
+
+/-- A source-level compound call at any validated annual rate and at most
+one year of elapsed time returns a factor strictly below eight RAY. -/
+theorem compound_interest_lt_eight_of_annual (env : Env) (annual : Int)
+    (rate : math.fp.Ray) (delta : Std.U64)
+    (ha : 0 ≤ annual) (haM : annual ≤ 2 * 10^27)
+    (hd : delta.val ≤ 31556926000)
+    (hr : IsHalfUp annual 31556926000 rate.val) :
+    rates.compound.compound_interest env rate delta ⦃ f => f.val < 8 * 10^27 ⦄ := by
+  obtain ⟨hr0, hx⟩ := compound_x_le_two (d := (delta.val : Int)) ha haM (by omega) (by omega) hr
+  exact compound_interest_lt_eight env rate delta hr0 hx
+
+/-- The entry ceiling absorbs both the half-up index update and the later
+half-up debt valuation for one compound factor below 7.5 RAY. The index may
+be capped below its rounded uncapped value. -/
+theorem entry_debt_after_compound_le (b i f j q nd : Int)
+    (hb : 0 ≤ b) (hi : 0 ≤ i) (hf : 0 ≤ f)
+    (hentry : EntryFits b i) (hfactor : 2 * f < 15 * 10^27)
+    (hindex : IsHalfUp (i * f) (10^27) q) (hcap : j ≤ q)
+    (hdebt : IsHalfUp (b * j) (10^27) nd) : nd ≤ MaxMarketValue := by
+  obtain ⟨hbE, v, hv, hvE⟩ := hentry
+  have hv0 : 0 ≤ v := IsHalfUp.nonneg (by norm_num) (Int.mul_nonneg hb hi) hv
+  have hbj : b * j ≤ b * q := Int.mul_le_mul_of_nonneg_left hcap hb
+  have hbjR : 2 * b * j * 10^27 ≤ 2 * b * q * 10^27 := by nlinarith [hbj]
+  have hqmul := Int.mul_le_mul_of_nonneg_left hindex.1 hb
+  have hqbound : 2 * b * q * 10^27 ≤ 2 * b * i * f + b * 10^27 := by
+    nlinarith [hqmul]
+  have hvbound : 2 * b * i ≤ 2 * v * 10^27 + 10^27 := by
+    unfold IsHalfUp at hv
+    nlinarith [hv.2]
+  have hvmul := Int.mul_le_mul_of_nonneg_right hvbound hf
+  have hmid : 2 * b * j * 10^27 ≤ 2 * v * 10^27 * f + 10^27 * f + b * 10^27 := by
+    nlinarith [hbjR, hqbound, hvmul]
+  have hmid' : 2 * b * j ≤ 2 * v * f + f + b := by nlinarith [hmid]
+  have hnd : 2 * nd * 10^27 ≤ 2 * v * f + f + b + 10^27 := by
+    unfold IsHalfUp at hdebt
+    nlinarith [hdebt.1, hmid']
+  have hvf : 2 * v * f ≤ 15 * MaxMarketEntry * 10^27 := by
+    have h1 := Int.mul_le_mul_of_nonneg_right hfactor hv0
+    have h2 := Int.mul_le_mul_of_nonneg_right hvE (by norm_num : (0 : Int) ≤ 15 * 10^27)
+    nlinarith [h1, h2]
+  have hf8 : f ≤ 8 * 10^27 := by omega
+  have hroom : 15 * MaxMarketEntry * 10^27 + 9 * 10^27 + MaxMarketEntry ≤
+      2 * MaxMarketValue * 10^27 := by
+    unfold MaxMarketEntry MaxMarketValue
+    norm_num
+  nlinarith [hnd, hvf, hroom]
+
+/-- The two source-level compound specifications combine to give both
+nonnegative growth and the margin required for entry-ceiling headroom. -/
+theorem compound_interest_entry_factor (env : Env) (annual : Int)
+    (rate : math.fp.Ray) (delta : Std.U64)
+    (ha : 0 ≤ annual) (haM : annual ≤ 2 * 10^27)
+    (hd : delta.val ≤ 31556926000)
+    (hr : IsHalfUp annual 31556926000 rate.val) :
+    rates.compound.compound_interest env rate delta ⦃ f =>
+      10^27 ≤ f.val ∧ 2 * f.val < 15 * 10^27 ⦄ := by
+  obtain ⟨hr0, hx⟩ := compound_x_le_two (d := (delta.val : Int)) ha haM
+    (by omega) (by omega) hr
+  obtain ⟨f, heq, hf7⟩ := spec_imp_eq_ok
+    (compound_interest_lt_seven_half env rate delta hr0 hx)
+  have hbase := compound_interest_spec env rate delta hr0 (by omega)
+  rw [heq] at hbase
+  simp only [WP.spec_ok] at hbase
+  have hprod0 : 0 ≤ rate.val * delta.val :=
+    Int.mul_nonneg hr0 (by omega)
+  rw [heq]
+  simpa only [WP.spec_ok] using (show 10^27 ≤ f.val ∧ 2 * f.val < 15 * 10^27 from
+    ⟨by omega, hf7⟩)
+
 /-! ## `protocol_fee_shares` -/
 
 /-- **`protocol_fee_shares` never aborts and is capped by the supply
@@ -296,6 +379,55 @@ theorem cap_borrow_index_spec (env : Env) (b old g room : math.fp.Ray)
     refine ⟨by omega, by omega, ?_⟩
     have : n.val - old.val = mg.val := by omega
     rw [this]; exact hmgb
+
+/-- From an entry-admitted debt total, one validated one-year compound step,
+the capped index updates, and the final rounded debt valuation all return
+without aborting and keep debt below the market value ceiling. -/
+theorem entry_debt_after_one_year_program (env : Env) (annual : Int)
+    (rate borrowed old room : math.fp.Ray) (delta : Std.U64)
+    (ha : 0 ≤ annual) (haM : annual ≤ 2 * 10^27)
+    (hd : delta.val ≤ 31556926000)
+    (hr : IsHalfUp annual 31556926000 rate.val)
+    (hb : 0 ≤ borrowed.val) (hi : 0 ≤ old.val) (hiM : old.val ≤ 10^36)
+    (hroom : 0 ≤ room.val)
+    (hentry : EntryFits borrowed.val old.val) :
+    rates.compound.compound_interest env rate delta ⦃ f =>
+      rates.index.update_borrow_index env old f ⦃ grown =>
+        rates.simulate.cap_borrow_index env borrowed old grown room ⦃ ni =>
+          math.fp.Ray.mul borrowed env ni ⦃ debt => debt.val ≤ MaxMarketValue ⦄ ⦄ ⦄ ⦄ := by
+  obtain ⟨f, hfeq, hfR, hf7⟩ := spec_imp_eq_ok
+    (compound_interest_entry_factor env annual rate delta ha haM hd hr)
+  rw [hfeq]
+  simp only [WP.spec_ok]
+  have hf0 : 0 ≤ f.val := by omega
+  have hf100 : f.val ≤ 100 * 10^27 := by omega
+  obtain ⟨grown, hgeq, hgM, hgmon, hgform⟩ := spec_imp_eq_ok
+    (RatesProofs.update_borrow_index_spec env old f hi hiM hf0 hf100)
+  rw [hgeq]
+  simp only [WP.spec_ok]
+  have hg0 : old.val ≤ grown.val := hgmon hfR
+  obtain ⟨ni, hnieq, ⟨hni_old, hni_grown, _⟩⟩ := spec_imp_eq_ok
+    (cap_borrow_index_spec env borrowed old grown room hb hi hg0 hroom)
+  rw [hnieq]
+  simp only [WP.spec_ok]
+  obtain ⟨q, hq⟩ := IsHalfUp.exists (old.val * f.val) (10^27) (by norm_num)
+  have hnicap : ni.val ≤ q := by
+    have h := hgform q hq
+    omega
+  have hni0 : 0 ≤ ni.val := by
+    omega
+  obtain ⟨nd, hnd⟩ := IsHalfUp.exists (borrowed.val * ni.val) (10^27) (by norm_num)
+  have hndM := entry_debt_after_compound_le borrowed.val old.val f.val ni.val q nd
+    hb hi hf0 hentry hf7 hq hnicap hnd
+  have hndfit : nd < 2^127 := by
+    unfold MaxMarketValue at hndM
+    omega
+  obtain ⟨debt, hdeq, hdebt⟩ := spec_imp_eq_ok
+    (RatesProofs.ray_mul_spec env borrowed ni hb hni0 ⟨nd, hnd, hndfit⟩)
+  rw [hdeq]
+  simp only [WP.spec_ok]
+  have hdebt_eq : debt.val = nd := IsHalfUp.unique (by norm_num) hdebt hnd
+  omega
 
 /-! ## `accrue_step` -/
 

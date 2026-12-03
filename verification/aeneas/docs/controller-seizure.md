@@ -372,9 +372,6 @@ No production bug. Observations:
 * **`apply_liquidation_seizures`, `apply_liquidation_share_credit`, the pool
   repay**: `SupplyAfter` and `DebtAfter` model them, and the proofs do not
   derive them from the external calls.
-* **`repays_every_debt_leg`** is opaque
-  ([Aeneas issue 5](extraction.md#controller-aeneas-issues)). Every theorem
-  here holds for both values of `repays_all_debt`.
 
 ## Axioms
 

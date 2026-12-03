@@ -49,17 +49,21 @@ private def initInline : List Instr :=
   [get 2, i32 9, rel32 .gtU, .brIf 0, get 2, set 4, get 1, set 5,
     .loop none loopBody, .unreachable]
 
-private def externalSymbol : List Instr :=
+private def externalSymbol (longImport : Nat) : List Instr :=
   [get 1, zeroExtend, i64 32, bin64 .shl, i64 4, bin64 .or,
-    get 2, zeroExtend, i64 32, bin64 .shl, i64 4, bin64 .or, .call 46]
+    get 2, zeroExtend, i64 32, bin64 .shl, i64 4, bin64 .or, .call longImport]
 
 private def writeSymbol : List Instr :=
   [set 6, get 0, i64 0, .memory (.store .i64 8 3 0),
     get 0, get 6, .memory (.store .i64 8 3 8)]
 
+/-- The inline and long branches of the compiled symbol encoder. -/
+def encoderBody (longImport : Nat) : List Instr :=
+  .block (some .i64) (.block none initInline :: externalSymbol longImport) :: writeSymbol
+
 /-- Exact body of the release's symbol encoder f447. -/
 def symbolBody : List Instr :=
-  .block (some .i64) (.block none initInline :: externalSymbol) :: writeSymbol
+  .block (some .i64) (.block none initInline :: externalSymbol 46) :: writeSymbol
 
 def codeMatches : Nat → List Instr → List Instr → Bool
   | 0, _, _ => false
@@ -151,63 +155,74 @@ theorem steps_advance {step : VM.State σ → VM.Step σ} {before after : VM.Sta
 
 private abbrev frame := @ReceiptSubtraction.frame
 
+def encoderLocals (destination source length character count cursor : BitVec 32)
+    (contents : BitVec 64) : Array Value :=
+  #[.i32 destination, .i32 source, .i32 length, .i32 character, .i32 count, .i32 cursor, .i64 contents]
+
 def locals (destination : BitVec 32) (character count cursor : BitVec 32)
     (contents : BitVec 64) : Array Value :=
-  #[.i32 destination, .i32 22016, .i32 6, .i32 character, .i32 count, .i32 cursor, .i64 contents]
+  encoderLocals destination 22016 6 character count cursor contents
+
+/-- Entry with an output pointer and the initialized literal address and length. -/
+def encoderEntry (state : VM.State σ) (longImport : Nat) (destination source length : BitVec 32) : VM.State σ :=
+  {state with frame := {
+    result := none
+    locals := encoderLocals destination source length 0 0 0 0
+    code := encoderBody longImport }}
 
 /-- Entry f447 receives an output pointer plus the released pause literal's
     fixed memory address and character count. -/
 def entryState (state : VM.State σ) (destination : BitVec 32) : VM.State σ :=
-  {state with frame := { result := none, locals := locals destination 0 0 0 0, code := symbolBody }}
+  encoderEntry state 46 destination 22016 6
 
-private def loopState (state : VM.State σ) (destination : BitVec 32)
+def encoderLoop (state : VM.State σ) (longImport : Nat) (destination source length : BitVec 32)
     (character count cursor : BitVec 32) (contents : BitVec 64) : VM.State σ :=
   {state with frame := {
     result := none
-    locals := locals destination character count cursor contents
+    locals := encoderLocals destination source length character count cursor contents
     code := loopBody
     labels := [⟨.loop loopBody, none, [], [.unreachable]⟩,
-      ⟨.block, none, [], externalSymbol⟩, ⟨.block, some .i64, [], writeSymbol⟩] }}
+      ⟨.block, none, [], externalSymbol longImport⟩, ⟨.block, some .i64, [], writeSymbol⟩] }}
 
 private def afterByte : List Instr :=
   characterTest.drop 3 ++ .block none selectDigitOrLetter :: uppercaseCode
 
-private def byteState (state : VM.State σ) (destination : BitVec 32)
+def encoderByte (state : VM.State σ) (longImport : Nat) (destination source length : BitVec 32)
     (character count cursor : BitVec 32) (contents : BitVec 64) :
     VM.State σ :=
-  let loop := loopState state destination character count cursor contents
+  let loop := encoderLoop state longImport destination source length character count cursor contents
   {loop with frame := {
     loop.frame with
     labels := ⟨.block, some .i32, [], advanceCharacter⟩ :: loop.frame.labels
     code := loadByte :: afterByte
     stack := [.i32 cursor, .i32 1] }}
 
-private theorem advance_to_byte (module : Module) (callback : VM.Host σ) (limits : VM.LimitsConfig)
-    (state : VM.State σ) (destination character count cursor : BitVec 32) (contents : BitVec 64)
+theorem advance_to_byte (module : Module) (callback : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (longImport : Nat) (destination source length character count cursor : BitVec 32) (contents : BitVec 64)
     (nonempty : Integer.evalEqz count = 0) :
     VM.Advances (VM.step module callback limits)
-      (loopState state destination character count cursor contents)
-      (byteState state destination character count cursor contents) := by
+      (encoderLoop state longImport destination source length character count cursor contents)
+      (encoderByte state longImport destination source length character count cursor contents) := by
   let step := VM.step module callback limits
-  let loop := loopState state destination character count cursor contents
+  let loop := encoderLoop state longImport destination source length character count cursor contents
   let remaining := loopBody.drop 7
   let symbol := (contents <<< 8) ||| 14
   let test := frame loop loop.frame.locals remaining [.i32 (Integer.evalEqz count), .i64 symbol]
   have reaches : VM.Advances step loop test := steps_advance (count := 7) rfl
-  have advances : VM.Advances step test (byteState state destination character count cursor contents) := by
+  have advances : VM.Advances step test (encoderByte state longImport destination source length character count cursor contents) := by
     dsimp only [test]
     rw [nonempty]
     exact steps_advance (count := 5) rfl
   exact reaches.trans advances
 
-private theorem load_character (module : Module) (callback : VM.Host σ) (limits : VM.LimitsConfig)
-    (state : VM.State σ) (destination character count cursor : BitVec 32) (contents : BitVec 64)
+theorem load_character (module : Module) (callback : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (longImport : Nat) (destination source length character count cursor : BitVec 32) (contents : BitVec 64)
     (memory : MemoryState) (byte : BitVec 32) (visible : state.inst.memory = some memory)
     (read : Memory.loadU 32 1 memory.bytes cursor 0 = .ok byte) :
-    VM.step module callback limits (byteState state destination character count cursor contents) =
-      .next (frame (byteState state destination character count cursor contents)
-        (locals destination character count cursor contents) afterByte [.i32 byte, .i32 1]) := by
-  let current := byteState state destination character count cursor contents
+    VM.step module callback limits (encoderByte state longImport destination source length character count cursor contents) =
+      .next (frame (encoderByte state longImport destination source length character count cursor contents)
+        (encoderLocals destination source length character count cursor contents) afterByte [.i32 byte, .i32 1]) := by
+  let current := encoderByte state longImport destination source length character count cursor contents
   exact ReceiptSubtraction.step_load_i32 module callback limits current memory cursor 0 1 0
     byte [.i32 1] afterByte (by decide) visible read
 
@@ -221,12 +236,16 @@ structure PauseBytes (memory : MemoryState) : Prop where
   lowerE : Memory.loadU 32 1 memory.bytes 22020 0 = .ok 101
   lowerD : Memory.loadU 32 1 memory.bytes 22021 0 = .ok 100
 
-def beforeSymbolWrites (state : VM.State σ) (destination : BitVec 32) : VM.State σ :=
+def encoderWrites (state : VM.State σ) (destination source length character cursor : BitVec 32)
+    (contents symbol : BitVec 64) : VM.State σ :=
   {state with frame := {
     result := none
-    locals := locals destination 100 0 22022 0x6e6eb8aa9
+    locals := encoderLocals destination source length character 0 cursor contents
     code := writeSymbol
-    stack := [.i64 PauseKeyVector.pausedSymbolWire] }}
+    stack := [.i64 symbol] }}
+
+def beforeSymbolWrites (state : VM.State σ) (destination : BitVec 32) : VM.State σ :=
+  encoderWrites state destination 22016 6 100 22022 0x6e6eb8aa9 PauseKeyVector.pausedSymbolWire
 
 private theorem encode_pause_chars (module : Module) (callback : VM.Host σ) (limits : VM.LimitsConfig)
     (state : VM.State σ) (destination : BitVec 32) (memory : MemoryState)
@@ -234,7 +253,7 @@ private theorem encode_pause_chars (module : Module) (callback : VM.Host σ) (li
     VM.Advances (VM.step module callback limits) (entryState state destination)
       (beforeSymbolWrites state destination) := by
   let step := VM.step module callback limits
-  let loop := loopState state destination
+  let loop := encoderLoop state 46 destination 22016 6
   let init := loop 0 6 22016 0
   let iterA := loop 80 5 22017 27
   let iterU := loop 97 4 22018 1766
@@ -244,28 +263,28 @@ private theorem encode_pause_chars (module : Module) (callback : VM.Host σ) (li
   let done := loop 100 0 22022 0x6e6eb8aa9
   have enters : VM.Advances step (entryState state destination) init := steps_advance (count := 11) rfl
   have passP : VM.Advances step init iterA := by
-    exact (advance_to_byte module callback limits state destination 0 6 22016 0 rfl).trans
-      (.next (load_character module callback limits state destination 0 6 22016 0 memory 80 visible read.capitalP)
+    exact (advance_to_byte module callback limits state 46 destination 22016 6 0 6 22016 0 rfl).trans
+      (.next (load_character module callback limits state 46 destination 22016 6 0 6 22016 0 memory 80 visible read.capitalP)
         (steps_advance (count := 43) rfl))
   have passA : VM.Advances step iterA iterU := by
-    exact (advance_to_byte module callback limits state destination 80 5 22017 27 rfl).trans
-      (.next (load_character module callback limits state destination 80 5 22017 27 memory 97 visible read.lowerA)
+    exact (advance_to_byte module callback limits state 46 destination 22016 6 80 5 22017 27 rfl).trans
+      (.next (load_character module callback limits state 46 destination 22016 6 80 5 22017 27 memory 97 visible read.lowerA)
         (steps_advance (count := 51) rfl))
   have passU : VM.Advances step iterU iterS := by
-    exact (advance_to_byte module callback limits state destination 97 4 22018 1766 rfl).trans
-      (.next (load_character module callback limits state destination 97 4 22018 1766 memory 117 visible read.lowerU)
+    exact (advance_to_byte module callback limits state 46 destination 22016 6 97 4 22018 1766 rfl).trans
+      (.next (load_character module callback limits state 46 destination 22016 6 97 4 22018 1766 memory 117 visible read.lowerU)
         (steps_advance (count := 51) rfl))
   have passS : VM.Advances step iterS iterE := by
-    exact (advance_to_byte module callback limits state destination 117 3 22019 113082 rfl).trans
-      (.next (load_character module callback limits state destination 117 3 22019 113082 memory 115 visible read.lowerS)
+    exact (advance_to_byte module callback limits state 46 destination 22016 6 117 3 22019 113082 rfl).trans
+      (.next (load_character module callback limits state 46 destination 22016 6 117 3 22019 113082 memory 115 visible read.lowerS)
         (steps_advance (count := 51) rfl))
   have passE : VM.Advances step iterE iterD := by
-    exact (advance_to_byte module callback limits state destination 115 2 22020 7237304 rfl).trans
-      (.next (load_character module callback limits state destination 115 2 22020 7237304 memory 101 visible read.lowerE)
+    exact (advance_to_byte module callback limits state 46 destination 22016 6 115 2 22020 7237304 rfl).trans
+      (.next (load_character module callback limits state 46 destination 22016 6 115 2 22020 7237304 memory 101 visible read.lowerE)
         (steps_advance (count := 51) rfl))
   have passD : VM.Advances step iterD done := by
-    exact (advance_to_byte module callback limits state destination 101 1 22021 463187498 rfl).trans
-      (.next (load_character module callback limits state destination 101 1 22021 463187498 memory 100 visible read.lowerD)
+    exact (advance_to_byte module callback limits state 46 destination 22016 6 101 1 22021 463187498 rfl).trans
+      (.next (load_character module callback limits state 46 destination 22016 6 101 1 22021 463187498 memory 100 visible read.lowerD)
         (steps_advance (count := 51) rfl))
   have returns : VM.Advances step done (beforeSymbolWrites state destination) :=
     steps_advance (count := 8) rfl
@@ -292,6 +311,65 @@ theorem store_word_fits (memory : Memory.LinearMemory) (pointer offset : BitVec 
   rw [ite_eq_left fits]
   exact ⟨_, rfl⟩
 
+/-- Store and return the encoder's successful record once the inline loop has packed it. -/
+theorem inline_symbol_writes_record
+    (module : Module) (callback : VM.Host σ) (limits : VM.LimitsConfig) (state : VM.State σ)
+    (destination source length character cursor : BitVec 32) (contents symbol : BitVec 64)
+    (memory : MemoryState) (caller : VM.Frame) (callers : List VM.Frame)
+    (saved : state.callers = caller :: callers) (visible : state.inst.memory = some memory)
+    (capacity : destination.toNat + 16 ≤ memory.bytes.size) :
+    ∃ lowBytes allBytes,
+      Memory.store memory.bytes destination 0 8 (0#64) = .ok lowBytes ∧
+      Memory.store lowBytes destination 8 8 symbol = .ok allBytes ∧
+      VM.Advances (VM.step module callback limits)
+        (encoderWrites state destination source length character cursor contents symbol)
+        {state with
+          frame := caller
+          callers
+          inst := {state.inst with memory := some {memory with bytes := allBytes}}} := by
+  let step := VM.step module callback limits
+  have lowFits : Memory.effectiveAddress destination 0 + 8 ≤ memory.bytes.size := by
+    change destination.toNat + 8 ≤ memory.bytes.size
+    omega
+  obtain ⟨lowBytes, writeLow⟩ := store_word_fits memory.bytes destination 0 0 lowFits
+  have lowSize : lowBytes.size = memory.bytes.size := (Memory.store_spec writeLow).1
+  have highFits : Memory.effectiveAddress destination 8 + 8 ≤ lowBytes.size := by
+    change destination.toNat + 16 ≤ lowBytes.size
+    omega
+  obtain ⟨allBytes, writeHigh⟩ :=
+    store_word_fits lowBytes destination 8 symbol highFits
+  let enc := encoderWrites state destination source length character cursor contents symbol
+  let adjusted := encoderLocals destination source length character 0 cursor symbol
+  let highCode := writeSymbol.drop 4
+  let low := frame enc adjusted (.memory (.store .i64 8 3 0) :: highCode) [.i64 0, .i32 destination]
+  let lowDone := frame {enc with inst := {enc.inst with memory := some {memory with bytes := lowBytes}}}
+    adjusted highCode []
+  have atLow : VM.Advances step enc low := steps_advance (count := 3) rfl
+  have lowStep : step low = .next lowDone :=
+    ReceiptSubtraction.step_store_i64 module callback limits (frame enc adjusted []) memory destination 0
+      0 lowBytes highCode visible writeLow
+  let high := frame lowDone adjusted [.memory (.store .i64 8 3 8)] [.i64 symbol,
+    .i32 destination]
+  have atHigh : VM.Advances step lowDone high := steps_advance (count := 2) rfl
+  let highDone := {lowDone with
+    inst := {lowDone.inst with memory := some {memory with bytes := allBytes}}
+    frame := {lowDone.frame with code := [], stack := []}}
+  have visibleLow : lowDone.inst.memory = some {memory with bytes := lowBytes} := rfl
+  have highStep : step high = .next highDone := by
+    have evaluated := ReceiptSubtraction.step_store_i64 module callback limits lowDone
+      {memory with bytes := lowBytes} destination 8 symbol allBytes []
+      visibleLow writeHigh
+    exact evaluated
+  let restored := {state with
+    frame := caller
+    callers
+    inst := {state.inst with memory := some {memory with bytes := allBytes}}}
+  have returns : step highDone = .next restored := by
+    simp only [highDone, lowDone, enc, encoderWrites, restored, ReceiptSubtraction.frame, saved]
+    rfl
+  exact ⟨lowBytes, allBytes, writeLow, writeHigh,
+    atLow.trans (.next lowStep (atHigh.trans (.next highStep (.next returns .refl))))⟩
+
 /-- The checked symbol encoder writes the successful tagged record and
     returns to the saved caller without a Host call. Its scratch writes
     preserve the instance state outside the two eight-byte writes. -/
@@ -310,50 +388,12 @@ theorem loaded_pause_symbol_writes_record {bytes : ByteArray}
           frame := caller
           callers
           inst := {state.inst with memory := some {memory with bytes := allBytes}}} := by
-  let step := VM.step artifact.core callback limits
   have packed := (loaded_pause_symbol_packs_inline_word artifact checked callback limits
-      state destination memory visible read).2
-  have lowFits : Memory.effectiveAddress destination 0 + 8 ≤ memory.bytes.size := by
-    change destination.toNat + 8 ≤ memory.bytes.size
-    omega
-  obtain ⟨lowBytes, writeLow⟩ := store_word_fits memory.bytes destination 0 0 lowFits
-  have lowSize : lowBytes.size = memory.bytes.size := (Memory.store_spec writeLow).1
-  have highFits : Memory.effectiveAddress destination 8 + 8 ≤ lowBytes.size := by
-    change destination.toNat + 16 ≤ lowBytes.size
-    omega
-  obtain ⟨allBytes, writeHigh⟩ :=
-    store_word_fits lowBytes destination 8 PauseKeyVector.pausedSymbolWire highFits
-  let enc := beforeSymbolWrites state destination
-  let adjusted := locals destination 100 0 22022 PauseKeyVector.pausedSymbolWire
-  let highCode := writeSymbol.drop 4
-  let low := frame enc adjusted (.memory (.store .i64 8 3 0) :: highCode) [.i64 0, .i32 destination]
-  let lowDone := frame {enc with inst := {enc.inst with memory := some {memory with bytes := lowBytes}}}
-    adjusted highCode []
-  have atLow : VM.Advances step enc low := steps_advance (count := 3) rfl
-  have lowStep : step low = .next lowDone :=
-    ReceiptSubtraction.step_store_i64 artifact.core callback limits (frame enc adjusted []) memory destination 0
-      0 lowBytes highCode visible writeLow
-  let high := frame lowDone adjusted [.memory (.store .i64 8 3 8)] [.i64 PauseKeyVector.pausedSymbolWire,
-    .i32 destination]
-  have atHigh : VM.Advances step lowDone high := steps_advance (count := 2) rfl
-  let highDone := {lowDone with
-    inst := {lowDone.inst with memory := some {memory with bytes := allBytes}}
-    frame := {lowDone.frame with code := [], stack := []}}
-  have visibleLow : lowDone.inst.memory = some {memory with bytes := lowBytes} := rfl
-  have highStep : step high = .next highDone := by
-    have evaluated := ReceiptSubtraction.step_store_i64 artifact.core callback limits lowDone
-      {memory with bytes := lowBytes} destination 8 PauseKeyVector.pausedSymbolWire allBytes []
-      visibleLow writeHigh
-    exact evaluated
-  let restored := {state with
-    frame := caller
-    callers
-    inst := {state.inst with memory := some {memory with bytes := allBytes}}}
-  have returns : step highDone = .next restored := by
-    simp only [highDone, lowDone, enc, beforeSymbolWrites, restored, ReceiptSubtraction.frame, saved]
-    rfl
-  exact ⟨lowBytes, allBytes, writeLow, writeHigh,
-    packed.trans (atLow.trans (.next lowStep (atHigh.trans (.next highStep (.next returns .refl)))))⟩
+    state destination memory visible read).2
+  obtain ⟨low, all, writtenLow, writtenAll, write⟩ := inline_symbol_writes_record artifact.core
+    callback limits state destination 22016 6 100 22022 0x6e6eb8aa9 PauseKeyVector.pausedSymbolWire
+    memory caller callers saved visible capacity
+  exact ⟨low, all, writtenLow, writtenAll, packed.trans write⟩
 
 end LendingController.PauseSymbol
 

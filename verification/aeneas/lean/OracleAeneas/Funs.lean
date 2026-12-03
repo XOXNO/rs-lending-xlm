@@ -25,6 +25,14 @@ noncomputable section
 
 namespace oracle_aeneas
 
+/-- Trait implementation: [core::convert::num::{impl core::convert::From<u32> for i128}]
+    Source: '/rustc/library/core/src/convert/num.rs', lines 148:8-148:42; this code is generated from a macro invocation at: '/rustc/library/core/src/convert/num.rs', lines 195:0-195:70
+    Name pattern: [core::convert::From<i128, u32>] -/
+@[reducible, rust_trait_impl "core::convert::From<i128, u32>"]
+def I128.Insts.CoreConvertFromU32 : core.convert.From Std.I128 Std.U32 := {
+  «from» := I128.Insts.CoreConvertFromU32.from
+}
+
 /-- Trait implementation: [aeneas_oracle_shim::{impl core::cmp::PartialEq<aeneas_oracle_shim::I256> for aeneas_oracle_shim::I256}]
     Source: 'shim/src/lib.rs', lines 86:0-86:23
     Name pattern: [core::cmp::PartialEq<aeneas_oracle_shim::I256, aeneas_oracle_shim::I256>] -/
@@ -3149,6 +3157,127 @@ def oracle.observation.u256_to_i128
 def oracle.observation.millis_to_seconds
   (timestamp_ms : Std.U64) : Result Std.U64 := do
   timestamp_ms / constants.production.shared.MS_PER_SECOND
+
+/-- [oracle_aeneas::oracle::twap::twap_required_span]:
+    Source: 'src/../../../../common/src/oracle/twap.rs', lines 4:0-7:1
+    Visibility: public -/
+def oracle.twap.twap_required_span
+  (records : Std.U32) (resolution : Std.U32) : Result Std.U64 := do
+  let i ← lift (core.num.U32.saturating_sub records 1#u32)
+  let i1 ← lift (core.convert.num.FromU64U32.from i)
+  let i2 ← lift (core.convert.num.FromU64U32.from resolution)
+  i1 * i2
+
+/-- [oracle_aeneas::oracle::twap::twap_spacing_valid::{impl core::ops::function::FnOnce<(u64,), bool> for oracle_aeneas::oracle::twap::twap_spacing_valid::{closure}<'_0>}::call_once]:
+    Source: 'src/../../../../common/src/oracle/twap.rs', lines 13:21-13:63 -/
+def
+  oracle.twap.twap_spacing_valid.closure.Insts.CoreOpsFunctionFnOnceTupleU64Bool.call_once
+  (c : oracle.twap.twap_spacing_valid.closure) (tupled_args : Std.U64) :
+  Result Bool
+  := do
+  let i ← lift (core.convert.num.FromU64U32.from c)
+  ok (tupled_args >= i)
+
+/-- Trait implementation: [oracle_aeneas::oracle::twap::twap_spacing_valid::{impl core::ops::function::FnOnce<(u64,), bool> for oracle_aeneas::oracle::twap::twap_spacing_valid::{closure}<'_0>}]
+    Source: 'src/../../../../common/src/oracle/twap.rs', lines 13:21-13:63 -/
+@[reducible]
+def
+  oracle.twap.twap_spacing_valid.closure.Insts.CoreOpsFunctionFnOnceTupleU64Bool
+  : core.ops.function.FnOnce oracle.twap.twap_spacing_valid.closure Std.U64
+  Bool := {
+  call_once :=
+    oracle.twap.twap_spacing_valid.closure.Insts.CoreOpsFunctionFnOnceTupleU64Bool.call_once
+}
+
+/-- [oracle_aeneas::oracle::twap::twap_spacing_valid]:
+    Source: 'src/../../../../common/src/oracle/twap.rs', lines 10:0-14:1
+    Visibility: public -/
+def oracle.twap.twap_spacing_valid
+  (newer : Std.U64) (older : Std.U64) (resolution : Std.U32) :
+  Result Bool
+  := do
+  let o ← lift (U64.checked_sub newer older)
+  core.option.Option.is_some_and
+    oracle.twap.twap_spacing_valid.closure.Insts.CoreOpsFunctionFnOnceTupleU64Bool
+    o resolution
+
+/-- [oracle_aeneas::oracle::twap::try_add_twap_price]:
+    Source: 'src/../../../../common/src/oracle/twap.rs', lines 17:0-22:1
+    Visibility: public -/
+def oracle.twap.try_add_twap_price
+  (sum : Std.I128) (price : Std.I128) : Result (Option Std.I128) := do
+  if price <= 0#i128
+  then ok none
+  else ok (I128.checked_add sum price)
+
+/-- [oracle_aeneas::oracle::twap::finish_twap_mean]:
+    Source: 'src/../../../../common/src/oracle/twap.rs', lines 25:0-30:1
+    Visibility: public -/
+def oracle.twap.finish_twap_mean
+  (sum : Std.I128) (len : Std.U32) : Result (Option Std.I128) := do
+  if len = 0#u32
+  then ok none
+  else
+    let i ← I128.Insts.CoreConvertFromU32.from len
+    let i1 ← sum / i
+    ok (some i1)
+
+/-- [oracle_aeneas::oracle::tolerance::within_tolerance_band]:
+    Source: 'src/../../../../contracts/price-aggregator/src/tolerance.rs', lines 11:0-24:1 -/
+def oracle.tolerance.within_tolerance_band
+  (env : aeneas_oracle_shim.Env) (anchor : Std.I128) (primary : Std.I128)
+  (max_ratio_bps : Std.U32) :
+  Result Bool
+  := do
+  let high ← lift (core.cmp.impls.OrdI128.max anchor primary)
+  let low ← lift (core.cmp.impls.OrdI128.min anchor primary)
+  let w ←
+    math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      high
+  let w1 ←
+    math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      low
+  let o ← math.fp.Bps.try_from_fraction env w w1
+  match o with
+  | none => ok false
+  | some upper_ratio_bps =>
+    let b ←
+      math.fp.Bps.from (core.convert.IntoFrom I128.Insts.CoreConvertFromU32)
+        max_ratio_bps
+    core.cmp.PartialOrd.le.trait_default math.fp.Bps.Insts.CoreCmpPartialOrdBps
+      upper_ratio_bps b
+
+/-- [oracle_aeneas::oracle::tolerance::midpoint_price_or_zero::{impl core::ops::function::FnOnce<(i128,), i128> for oracle_aeneas::oracle::tolerance::midpoint_price_or_zero::{closure}}::call_once]:
+    Source: 'src/../../../../contracts/price-aggregator/src/tolerance.rs', lines 31:13-31:26 -/
+def
+  oracle.tolerance.midpoint_price_or_zero.closure.Insts.CoreOpsFunctionFnOnceTupleI128I128.call_once
+  (c : oracle.tolerance.midpoint_price_or_zero.closure)
+  (tupled_args : Std.I128) :
+  Result Std.I128
+  := do
+  tupled_args / 2#i128
+
+/-- Trait implementation: [oracle_aeneas::oracle::tolerance::midpoint_price_or_zero::{impl core::ops::function::FnOnce<(i128,), i128> for oracle_aeneas::oracle::tolerance::midpoint_price_or_zero::{closure}}]
+    Source: 'src/../../../../contracts/price-aggregator/src/tolerance.rs', lines 31:13-31:26 -/
+@[reducible]
+def
+  oracle.tolerance.midpoint_price_or_zero.closure.Insts.CoreOpsFunctionFnOnceTupleI128I128
+  : core.ops.function.FnOnce oracle.tolerance.midpoint_price_or_zero.closure
+  Std.I128 Std.I128 := {
+  call_once :=
+    oracle.tolerance.midpoint_price_or_zero.closure.Insts.CoreOpsFunctionFnOnceTupleI128I128.call_once
+}
+
+/-- [oracle_aeneas::oracle::tolerance::midpoint_price_or_zero]:
+    Source: 'src/../../../../contracts/price-aggregator/src/tolerance.rs', lines 28:0-33:1 -/
+def oracle.tolerance.midpoint_price_or_zero
+  (anchor_price : Std.I128) (primary_price : Std.I128) : Result Std.I128 := do
+  let o ← lift (I128.checked_add anchor_price primary_price)
+  let o1 ←
+    core.option.Option.map
+      oracle.tolerance.midpoint_price_or_zero.closure.Insts.CoreOpsFunctionFnOnceTupleI128I128
+      o ()
+  ok (core.option.Option.unwrap_or o1 0#i128)
 
 /-- [oracle_aeneas::errors::{impl core::clone::Clone for oracle_aeneas::errors::GenericError}::clone]:
     Source: 'src/errors.rs', lines 8:9-8:14

@@ -23,18 +23,6 @@ set_option maxRecDepth 20000
 
 namespace PoolAeneas.Proofs
 
-unseal Result in
-/-- A total-correctness triple pins the result: a program that satisfies
-`m ⦃ P ⦄` is `ok v` for some `v` with `P v`. (The only effect of `Result` is
-failure, whose weakest precondition is `False`.) Used to state abort
-theorems as `¬ (m ⦃ _ => True ⦄)`. -/
-theorem spec_imp_eq_ok {α : Type} {m : Result α} {P : α → Prop} (h : m ⦃ v => P v ⦄) :
-    ∃ v, m = ok v ∧ P v := by
-  unfold WP.spec at h
-  exact Aeneas.Data.Coinductive.DWP.induction (θ := WP.effectWP)
-    (P := fun m _ => ∃ v, (show Result α from m) = ok v ∧ P v)
-    (fun v _ hv => ⟨v, rfl, hv⟩) (fun e k s hw => by cases e; exact hw.elim) h
-
 /-- What `try_mul_div_half_up` returns on valid operands: `Some v` with
 `v = half_up(n/d)`, or `None` exactly when that value does not fit `i128`. -/
 def HalfUpResult (n d : Int) (o : Option Std.I128) : Prop :=

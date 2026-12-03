@@ -118,7 +118,7 @@
       "lean_support": [
         {
           "path": "verification/soroban/supply/ReceiptSubtraction.lean",
-          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+          "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
         },
         {
           "path": "verification/soroban/shared/AccountIdDecoder.lean",
@@ -126,7 +126,7 @@
         },
         {
           "path": "verification/soroban/supply/BalanceRequest.lean",
-          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+          "sha256": "6888b3d2787c5fa804579d719a47cad8ea95962390a8b09b1eb264e12f0ee506"
         },
         {
           "path": "verification/soroban/supply/ContractError.lean",
@@ -154,11 +154,11 @@
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
-          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+          "sha256": "090564748640065e09e69ce92e122691fc926d6e027452b2d8673ac01f1c28b8"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
-          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
+          "sha256": "839c7747c77582e209160f88d939314b1c09a3c65dbdae55dbe3bbf725823120"
         },
         {
           "path": "verification/soroban/controller-endpoints/SupplyPaused.lean",
@@ -220,7 +220,7 @@
       "lean_support": [
         {
           "path": "verification/soroban/supply/ReceiptSubtraction.lean",
-          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+          "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
         },
         {
           "path": "verification/soroban/shared/AccountIdDecoder.lean",
@@ -228,7 +228,7 @@
         },
         {
           "path": "verification/soroban/supply/BalanceRequest.lean",
-          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+          "sha256": "6888b3d2787c5fa804579d719a47cad8ea95962390a8b09b1eb264e12f0ee506"
         },
         {
           "path": "verification/soroban/supply/ContractError.lean",
@@ -256,11 +256,11 @@
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
-          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+          "sha256": "090564748640065e09e69ce92e122691fc926d6e027452b2d8673ac01f1c28b8"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
-          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
+          "sha256": "839c7747c77582e209160f88d939314b1c09a3c65dbdae55dbe3bbf725823120"
         },
         {
           "path": "verification/soroban/controller-endpoints/SupplyPaused.lean",
@@ -362,7 +362,7 @@
       "lean_support": [
         {
           "path": "verification/soroban/supply/ReceiptSubtraction.lean",
-          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+          "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
         },
         {
           "path": "verification/soroban/shared/AccountIdDecoder.lean",
@@ -370,7 +370,7 @@
         },
         {
           "path": "verification/soroban/supply/BalanceRequest.lean",
-          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+          "sha256": "6888b3d2787c5fa804579d719a47cad8ea95962390a8b09b1eb264e12f0ee506"
         },
         {
           "path": "verification/soroban/supply/ContractError.lean",
@@ -398,11 +398,11 @@
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
-          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+          "sha256": "090564748640065e09e69ce92e122691fc926d6e027452b2d8673ac01f1c28b8"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
-          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
+          "sha256": "839c7747c77582e209160f88d939314b1c09a3c65dbdae55dbe3bbf725823120"
         },
         {
           "path": "verification/soroban/controller-endpoints/SupplyPaused.lean",
@@ -447,6 +447,10 @@
         {
           "path": "verification/soroban/controller-endpoints/SupplyPublicAuthorization.lean",
           "sha256": "f1b6886e6d945db1119c16997716b70d20bb382a235e936bc38d6399afe1f65a"
+        },
+        {
+          "path": "verification/soroban/controller-endpoints/SupplyPublicBatch.lean",
+          "sha256": "a3cb3c7d60a46ba17d40af7cf511f3e78cba18d2c3a1b5df594e2e731939eea8"
         }
       ],
       "artifact_check": {
@@ -459,7 +463,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/supply_authorization_linked_wasm.rs",
-            "sha256": "23b5b5d5bac0a20efcb57c4ba390d0ad5a07365c9ba46f629b3cf5cef9377827"
+            "sha256": "65f4ec9997b3e0cb2faa6a801aa05101bd2e01d691eaf85269735f9db82fc60b"
           }
         ]
       },
@@ -517,7 +521,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/reserved_constructors_linked_wasm.rs",
-            "sha256": "df97056f630c9779da2ab82a57dd3879a19b069848c2acfe0f8801a7d80f0637"
+            "sha256": "b00f852f8db7168d1fdcca2353aa41530983704cc3c96fed81c4ccba14f27205"
           }
         ]
       },
@@ -575,7 +579,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/reserved_constructors_linked_wasm.rs",
-            "sha256": "df97056f630c9779da2ab82a57dd3879a19b069848c2acfe0f8801a7d80f0637"
+            "sha256": "b00f852f8db7168d1fdcca2353aa41530983704cc3c96fed81c4ccba14f27205"
           }
         ]
       },
@@ -633,7 +637,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/reserved_constructors_linked_wasm.rs",
-            "sha256": "df97056f630c9779da2ab82a57dd3879a19b069848c2acfe0f8801a7d80f0637"
+            "sha256": "b00f852f8db7168d1fdcca2353aa41530983704cc3c96fed81c4ccba14f27205"
           }
         ]
       },
@@ -1004,7 +1008,7 @@
         },
         {
           "path": "verification/soroban/supply/ReceiptSubtraction.lean",
-          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+          "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseReader.lean",
@@ -1012,7 +1016,7 @@
         },
         {
           "path": "verification/soroban/supply/BalanceRequest.lean",
-          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+          "sha256": "6888b3d2787c5fa804579d719a47cad8ea95962390a8b09b1eb264e12f0ee506"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
@@ -1020,11 +1024,11 @@
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
-          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+          "sha256": "090564748640065e09e69ce92e122691fc926d6e027452b2d8673ac01f1c28b8"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
-          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
+          "sha256": "839c7747c77582e209160f88d939314b1c09a3c65dbdae55dbe3bbf725823120"
         },
         {
           "path": "verification/soroban/controller-endpoints/AppVersionRead.lean",
@@ -1101,7 +1105,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/app_version_linked_wasm.rs",
-            "sha256": "b910da5a7b6a303ba5b804fb2e948441d9c4de143f57e2feb4d4bbb89ea8dbab"
+            "sha256": "4cf276798783d4248f504449be201c9d890d3e93f6077f3feb21cce5ace62f23"
           }
         ]
       },
@@ -1158,7 +1162,7 @@
         },
         {
           "path": "verification/soroban/supply/ReceiptSubtraction.lean",
-          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+          "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseReader.lean",
@@ -1166,7 +1170,7 @@
         },
         {
           "path": "verification/soroban/supply/BalanceRequest.lean",
-          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+          "sha256": "6888b3d2787c5fa804579d719a47cad8ea95962390a8b09b1eb264e12f0ee506"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
@@ -1174,11 +1178,11 @@
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
-          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+          "sha256": "090564748640065e09e69ce92e122691fc926d6e027452b2d8673ac01f1c28b8"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
-          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
+          "sha256": "839c7747c77582e209160f88d939314b1c09a3c65dbdae55dbe3bbf725823120"
         },
         {
           "path": "verification/soroban/controller-endpoints/AppVersionRead.lean",
@@ -1255,7 +1259,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/app_version_linked_wasm.rs",
-            "sha256": "b910da5a7b6a303ba5b804fb2e948441d9c4de143f57e2feb4d4bbb89ea8dbab"
+            "sha256": "4cf276798783d4248f504449be201c9d890d3e93f6077f3feb21cce5ace62f23"
           }
         ]
       },
@@ -1312,7 +1316,7 @@
         },
         {
           "path": "verification/soroban/supply/ReceiptSubtraction.lean",
-          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+          "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseReader.lean",
@@ -1320,7 +1324,7 @@
         },
         {
           "path": "verification/soroban/supply/BalanceRequest.lean",
-          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+          "sha256": "6888b3d2787c5fa804579d719a47cad8ea95962390a8b09b1eb264e12f0ee506"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
@@ -1328,11 +1332,11 @@
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
-          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+          "sha256": "090564748640065e09e69ce92e122691fc926d6e027452b2d8673ac01f1c28b8"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
-          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
+          "sha256": "839c7747c77582e209160f88d939314b1c09a3c65dbdae55dbe3bbf725823120"
         },
         {
           "path": "verification/soroban/controller-endpoints/AppVersionRead.lean",
@@ -1413,7 +1417,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/app_version_wrong_tag_linked_wasm.rs",
-            "sha256": "982ab02a774a7e2b1d2333db889440e3553bbf47afca43cd55523af12dbe3318"
+            "sha256": "cecfa074d70f7fab4de7560a438adec5af345ccd27adf0f580869efb5f582013"
           }
         ]
       },
@@ -1470,7 +1474,7 @@
         },
         {
           "path": "verification/soroban/supply/ReceiptSubtraction.lean",
-          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+          "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseReader.lean",
@@ -1478,7 +1482,7 @@
         },
         {
           "path": "verification/soroban/supply/BalanceRequest.lean",
-          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+          "sha256": "6888b3d2787c5fa804579d719a47cad8ea95962390a8b09b1eb264e12f0ee506"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
@@ -1486,11 +1490,11 @@
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
-          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+          "sha256": "090564748640065e09e69ce92e122691fc926d6e027452b2d8673ac01f1c28b8"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
-          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
+          "sha256": "839c7747c77582e209160f88d939314b1c09a3c65dbdae55dbe3bbf725823120"
         },
         {
           "path": "verification/soroban/controller-endpoints/AppVersionRead.lean",
@@ -1571,7 +1575,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/app_version_arity_linked_wasm.rs",
-            "sha256": "6d9c22b275cb37daa129c039013d4c7e596e9f397a2191e3658c285204836b58"
+            "sha256": "88269c71eabad33a0c11b6553af63600197c43f7173a64d74d4947a70b381a3a"
           }
         ]
       },
@@ -1628,7 +1632,7 @@
         },
         {
           "path": "verification/soroban/supply/ReceiptSubtraction.lean",
-          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+          "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseReader.lean",
@@ -1636,7 +1640,7 @@
         },
         {
           "path": "verification/soroban/supply/BalanceRequest.lean",
-          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+          "sha256": "6888b3d2787c5fa804579d719a47cad8ea95962390a8b09b1eb264e12f0ee506"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
@@ -1644,11 +1648,11 @@
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
-          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+          "sha256": "090564748640065e09e69ce92e122691fc926d6e027452b2d8673ac01f1c28b8"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
-          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
+          "sha256": "839c7747c77582e209160f88d939314b1c09a3c65dbdae55dbe3bbf725823120"
         },
         {
           "path": "verification/soroban/controller-endpoints/AppVersionRead.lean",
@@ -1729,7 +1733,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/app_version_arity_linked_wasm.rs",
-            "sha256": "6d9c22b275cb37daa129c039013d4c7e596e9f397a2191e3658c285204836b58"
+            "sha256": "88269c71eabad33a0c11b6553af63600197c43f7173a64d74d4947a70b381a3a"
           }
         ]
       },
@@ -1786,7 +1790,7 @@
         },
         {
           "path": "verification/soroban/supply/ReceiptSubtraction.lean",
-          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+          "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseReader.lean",
@@ -1794,7 +1798,7 @@
         },
         {
           "path": "verification/soroban/supply/BalanceRequest.lean",
-          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+          "sha256": "6888b3d2787c5fa804579d719a47cad8ea95962390a8b09b1eb264e12f0ee506"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
@@ -1802,11 +1806,11 @@
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
-          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+          "sha256": "090564748640065e09e69ce92e122691fc926d6e027452b2d8673ac01f1c28b8"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
-          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
+          "sha256": "839c7747c77582e209160f88d939314b1c09a3c65dbdae55dbe3bbf725823120"
         },
         {
           "path": "verification/soroban/controller-endpoints/AppVersionRead.lean",
@@ -1887,7 +1891,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/app_version_admission_linked_wasm.rs",
-            "sha256": "6567f8e5e206f5481456f909f1c25dbccfbf13e96870693049d5d226d87bfa80"
+            "sha256": "75aa345d2b06e32059e5b138c32589ed152e6bce7728bc81b57f771b209abee7"
           }
         ]
       },
@@ -1948,7 +1952,7 @@
         },
         {
           "path": "verification/soroban/supply/ReceiptSubtraction.lean",
-          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+          "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseReader.lean",
@@ -1956,7 +1960,7 @@
         },
         {
           "path": "verification/soroban/supply/BalanceRequest.lean",
-          "sha256": "d1abbd00d87fcf3765f50501c9f6cb82a115c1b1298052b889a12c77057fbd35"
+          "sha256": "6888b3d2787c5fa804579d719a47cad8ea95962390a8b09b1eb264e12f0ee506"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyVector.lean",
@@ -1964,11 +1968,11 @@
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseSymbol.lean",
-          "sha256": "9be7420fcfee7bd4b6b38860da5260ad4158e535b43892d1ba20c74e25a07547"
+          "sha256": "090564748640065e09e69ce92e122691fc926d6e027452b2d8673ac01f1c28b8"
         },
         {
           "path": "verification/soroban/controller-endpoints/PauseKeyBuilder.lean",
-          "sha256": "54e5a5193d4d267b08d0ef982a49006033ea4804130eb98a0a1bb1e720742e38"
+          "sha256": "839c7747c77582e209160f88d939314b1c09a3c65dbdae55dbe3bbf725823120"
         },
         {
           "path": "verification/soroban/controller-endpoints/AppVersionRead.lean",
@@ -2049,7 +2053,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/app_version_admission_linked_wasm.rs",
-            "sha256": "6567f8e5e206f5481456f909f1c25dbccfbf13e96870693049d5d226d87bfa80"
+            "sha256": "75aa345d2b06e32059e5b138c32589ed152e6bce7728bc81b57f771b209abee7"
           }
         ]
       },
@@ -2123,7 +2127,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/position_nft_total_supply_metered.rs",
-            "sha256": "2c3a87fc38151e0241e01a0da59af36f0afd42090cecfaa639f915cf4e1d16f8"
+            "sha256": "e9f8bb0735bbd4e739188c29c4ec24850b90e8c0dca832b2c08e28923b78385e"
           }
         ]
       },
@@ -2189,7 +2193,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/position_nft_total_supply_metered.rs",
-            "sha256": "2c3a87fc38151e0241e01a0da59af36f0afd42090cecfaa639f915cf4e1d16f8"
+            "sha256": "e9f8bb0735bbd4e739188c29c4ec24850b90e8c0dca832b2c08e28923b78385e"
           }
         ]
       },
@@ -2238,7 +2242,7 @@
       "lean_support": [
         {
           "path": "verification/soroban/supply/ReceiptSubtraction.lean",
-          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+          "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
         },
         {
           "path": "verification/soroban/shared/AccountIdDecoder.lean",
@@ -2267,7 +2271,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/repay_caller_release_linked_wasm.rs",
-            "sha256": "5549b32500a5abcb51cf52c10f9a1258dde9f8e5450af50ea14d8435725025a9"
+            "sha256": "2d6ed4b12f5104c178a38f56ef85ee2a8a2c9c7ba707242e0b995a21ac414de0"
           }
         ]
       },
@@ -2324,7 +2328,7 @@
       "lean_support": [
         {
           "path": "verification/soroban/supply/ReceiptSubtraction.lean",
-          "sha256": "bd66feb40267415d2e0ca22f240b68c81b4d54f7874b276e4c73818a6b21b9db"
+          "sha256": "21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d"
         },
         {
           "path": "verification/soroban/shared/AccountIdDecoder.lean",
@@ -2353,7 +2357,7 @@
         "tests": [
           {
             "path": "tests/test-harness/tests/repay_caller_grants_linked_wasm.rs",
-            "sha256": "d341fc970c165f19ec6dc4fa3859b819d8dab6c25c158cf1e434bad94f056cb8"
+            "sha256": "395fb5402b514265d4e9df9fa1db3abf6cdb1a050f578f7f474124f7d940f993"
           }
         ]
       },

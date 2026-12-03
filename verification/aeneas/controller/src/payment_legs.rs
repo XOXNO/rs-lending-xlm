@@ -2,13 +2,13 @@
 //! and `aggregate_payment_amount`, copied verbatim from
 //! `contracts/controller/src/payments.rs`, and a stand-in for the token
 //! transfer it re-exports (`common::token::transfer_amount_measured`, opaque,
-//! modelled in `FunsExternal.lean`). The rest of that file is not used by the
-//! extracted functions.
+//! modelled in `FunsExternal.lean`). Flash Position also imports the verbatim
+//! balance snapshot and refund helpers.
 
 use crate::errors::GenericError;
 use crate::types::{HubAssetKey, HubPayment};
 use crate::validation::{expect_invariant, require_non_empty_payments, require_positive_amount};
-use soroban_sdk::{panic_with_error, Env, Map, Vec};
+use soroban_sdk::{panic_with_error, token, Address, Env, Map, Vec};
 
 /// Aggregates hub-asset payments in first-seen order. Rejects empty input,
 /// zero or negative amounts, and overflow.
@@ -60,4 +60,46 @@ pub(crate) fn transfer_amount_measured(
     _non_positive_error: GenericError,
 ) -> i128 {
     unimplemented!("opaque: modelled in FunsExternal.lean")
+}
+
+/// The post-claim balance read and checked difference are modelled together.
+pub(crate) fn balance_delta_since(
+    _env: &Env,
+    _asset: &soroban_sdk::Address,
+    _holder: &soroban_sdk::Address,
+    _before: i128,
+) -> i128 {
+    unimplemented!("opaque: post-claim balance and checked difference")
+}
+
+/// Snapshots `holder`'s balance once per distinct asset address.
+pub(crate) fn snapshot_balances(
+    env: &Env,
+    holder: &Address,
+    assets: impl IntoIterator<Item = Address>,
+) -> Map<Address, i128> {
+    let mut snapshot = Map::new(env);
+    for asset in assets {
+        if snapshot.contains_key(asset.clone()) {
+            continue;
+        }
+        let balance = token::Client::new(env, &asset).balance(holder);
+        snapshot.set(asset, balance);
+    }
+    snapshot
+}
+
+/// Refunds only the controller balance increase since `balance_before` and preserves the
+/// pre-existing balance. It is a no-op for a nonpositive delta.
+pub(crate) fn refund_controller_balance_delta(
+    env: &Env,
+    asset: &Address,
+    balance_before: i128,
+    refund_to: &Address,
+) {
+    let controller = env.current_contract_address();
+    let excess = balance_delta_since(env, asset, &controller, balance_before);
+    if excess > 0 {
+        token::Client::new(env, asset).transfer(&controller, refund_to, &excess);
+    }
 }

@@ -66,7 +66,7 @@ private noncomputable def render (totals : List Payment) : List Key → List Pay
     let amount ← Result.ofOption (lookup totals key) .panic
     render totals rest (result ++ [(key, amount)])
 
-private theorem clone_key (key : Key) :
+theorem clone_key (key : Key) :
     types.HubAssetKey.Insts.CoreCloneClone.clone key = ok key := by
   cases key
   simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
@@ -502,6 +502,21 @@ noncomputable def totalPaidFor (payments : List Payment) (key : Key) : Int := by
 /-- Distinct hub and asset keys ordered by their first occurrence in the batch. -/
 noncomputable def firstSeenMarkets (payments : List Payment) : List Key :=
   (payments.map Prod.fst).foldl rememberMarket []
+
+theorem first_seen_markets_subset (payments : List Payment) :
+    firstSeenMarkets payments ⊆ payments.map Prod.fst := by
+  have folded (keys seen : List Key) :
+      keys.foldl rememberMarket seen ⊆ seen ++ keys := by
+    classical
+    induction keys generalizing seen with
+    | nil => simp
+    | cons key rest ih =>
+      intro market member
+      have step := ih (rememberMarket seen key) member
+      unfold rememberMarket at step
+      split at step <;>
+        simp only [List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at step ⊢ <;> tauto
+  simpa only [firstSeenMarkets, List.nil_append] using folded (payments.map Prod.fst) []
 
 private theorem recall_markets_unique (keys seen : List Key) (unique : seen.Nodup) :
     (keys.foldl rememberMarket seen).Nodup := by

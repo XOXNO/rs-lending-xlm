@@ -47,13 +47,74 @@ only for a non-zero value, as in Rust. -/
 @[reducible, rust_type "core::num::nonzero::NonZero"]
 def core.num.nonzero.NonZero (T : Type) (Clause0_NonZeroInner : Type) : Type := T
 
-/-- `soroban_sdk::storage::Storage`, the host storage handle `Env::storage`
-returns. Only `common::ttl::renew_instance` uses it, to extend the instance
-TTL, which the model does not represent: a single value. -/
+/-- The modeled storage handle carries the result of reading the typed Owner slot. -/
 @[reducible, rust_type "aeneas_pool_shim::Storage"]
-def aeneas_pool_shim.Storage : Type := Unit
+def aeneas_pool_shim.Storage : Type := Result (Option aeneas_pool_shim.Address)
 
-/-- `soroban_sdk::storage::Instance`, instance storage (`Storage::instance`).
-Only its TTL extension is called: a single value. -/
+/-- The modeled instance handle retains the same typed Owner slot observation. -/
 @[reducible, rust_type "aeneas_pool_shim::Instance"]
-def aeneas_pool_shim.Instance : Type := Unit
+def aeneas_pool_shim.Instance : Type := aeneas_pool_shim.Storage
+
+/-- Typed SDK vectors in the source model, with the original element order. -/
+@[reducible, rust_type "aeneas_pool_shim::Vec"]
+def aeneas_pool_shim.Vec (T : Type) : Type := List T
+
+@[reducible, rust_type "aeneas_pool_shim::VecIter"]
+def aeneas_pool_shim.VecIter (T : Type) : Type := List T
+
+/-- Raw SDK conversions are outside the typed vector model. -/
+@[reducible, rust_type "aeneas_pool_shim::Val"]
+def aeneas_pool_shim.Val : Type := Unit
+
+/-- SDK-independent values returned by the Pool's market storage adapter. -/
+structure aeneas_pool_shim.MarketParams where
+  max_borrow_rate : Std.I128
+  base_borrow_rate : Std.I128
+  slope1 : Std.I128
+  slope2 : Std.I128
+  slope3 : Std.I128
+  mid_utilization : Std.I128
+  optimal_utilization : Std.I128
+  max_utilization : Std.I128
+  reserve_factor : Std.U32
+  is_flashloanable : Bool
+  flashloan_fee : Std.U32
+  asset_id : aeneas_pool_shim.Address
+  asset_decimals : Std.U32
+
+structure aeneas_pool_shim.MarketState where
+  supplied : Std.I128
+  borrowed : Std.I128
+  revenue : Std.I128
+  borrow_index : Std.I128
+  supply_index : Std.I128
+  last_timestamp : Std.U64
+  cash : Std.I128
+
+/-- Read-only invocation input to the value-level extraction. Keys carry
+both the hub ID and the modeled asset address. -/
+@[rust_type "aeneas_pool_shim::Env"]
+structure aeneas_pool_shim.Env where
+  timestampSeconds : Std.U64
+  marketExists : Std.U32 → aeneas_pool_shim.Address → Aeneas.Std.Result Bool := fun _ _ => .ok false
+  params : Std.U32 → aeneas_pool_shim.Address → Aeneas.Std.Result aeneas_pool_shim.MarketParams
+  state : Std.U32 → aeneas_pool_shim.Address → Aeneas.Std.Result aeneas_pool_shim.MarketState
+  owner : Aeneas.Std.Result (Option aeneas_pool_shim.Address) := .ok none
+  currentContract : Result aeneas_pool_shim.Address := .fail .undef
+  transferToken : aeneas_pool_shim.Address → aeneas_pool_shim.Address →
+    aeneas_pool_shim.Address → Std.I128 → Result Unit := fun _ _ _ _ => .fail .undef
+
+/-- The SDK client pairs its invocation environment with the chosen token. -/
+@[rust_type "aeneas_pool_shim::token::Client"]
+structure aeneas_pool_shim.token.Client where
+  env : aeneas_pool_shim.Env
+  asset : aeneas_pool_shim.Address
+
+/-- The SDK fixed-size executable hash. Receiver admission inspects only its tag. -/
+@[reducible, rust_type "aeneas_pool_shim::BytesN"]
+def aeneas_pool_shim.BytesN (n : Std.Usize) : Type := Vector UInt8 n.val
+
+/-- The SDK payload passed through to the receiver as uninterpreted bytes by
+the accounting extraction. -/
+@[reducible, rust_type "aeneas_pool_shim::Bytes"]
+def aeneas_pool_shim.Bytes : Type := List UInt8

@@ -130,16 +130,46 @@ pub fn invoke_source_account(
     source: &xdr::AccountId,
     root: xdr::SorobanAuthorizedInvocation,
 ) -> Result<xdr::ScVal, soroban_sdk::Error> {
-    let xdr::SorobanAuthorizedFunction::ContractFn(invoke) = &root.function else {
+    invoke_enforcing(
+        env,
+        source,
+        xdr::SorobanAuthorizationEntry {
+            credentials: xdr::SorobanCredentials::SourceAccount,
+            root_invocation: root,
+        },
+        event_cursor(env),
+    )
+}
+
+/// Check native zero-fuel cuts before the first guest import and before authorization.
+pub fn assert_source_account_fuel_rollback(
+    env: &Env,
+    source: &xdr::AccountId,
+    root: &xdr::SorobanAuthorizedInvocation,
+) {
+    let xdr::SorobanAuthorizedFunction::ContractFn(call) = &root.function else {
+        panic!("expected a contract invocation");
+    };
+    let auth = xdr::SorobanAuthorizationEntry {
+        credentials: xdr::SorobanCredentials::SourceAccount,
+        root_invocation: root.clone(),
+    };
+    let function = xdr::HostFunction::InvokeContract(call.clone());
+    let _ = enforcing::replay_with_fuel_cuts(env, source, &function, &auth, true);
+}
+
+/// Compare native invocation with the enforcing Host's published transaction output.
+pub fn invoke_enforcing(
+    env: &Env,
+    source: &xdr::AccountId,
+    auth: xdr::SorobanAuthorizationEntry,
+    cursor: usize,
+) -> Result<xdr::ScVal, soroban_sdk::Error> {
+    let xdr::SorobanAuthorizedFunction::ContractFn(invoke) = &auth.root_invocation.function else {
         panic!("expected a contract invocation");
     };
     let function = xdr::HostFunction::InvokeContract(invoke.clone());
     env.host().set_source_account(source.clone()).unwrap();
-    let auth = xdr::SorobanAuthorizationEntry {
-        credentials: xdr::SorobanCredentials::SourceAccount,
-        root_invocation: root,
-    };
-    let cursor = event_cursor(env);
     let enforcing = enforcing::replay(env, source, &function, &auth);
     env.set_auths(std::slice::from_ref(&auth));
     let observed = env

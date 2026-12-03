@@ -6,9 +6,7 @@
 
 use common::constants::{TTL_BUMP_SHARED, TTL_THRESHOLD_SHARED};
 use common::errors::GenericError;
-use common::types::{
-    HubAssetKey, InterestRateModel, MarketParamsRaw, PoolKey, PoolStateRaw, PoolSyncData,
-};
+use common::types::{HubAssetKey, MarketParamsRaw, PoolKey, PoolStateRaw, PoolSyncData};
 
 use soroban_sdk::{panic_with_error, Env};
 
@@ -64,32 +62,6 @@ pub(crate) fn write_state(env: &Env, hub_asset: &HubAssetKey, state: &PoolStateR
     env.storage()
         .persistent()
         .set(&PoolKey::State(hub_asset.clone()), state);
-}
-
-/// Copies every `model` field into the stored params and returns the result.
-///
-/// Leaves `asset_id` and `asset_decimals` unchanged.
-pub(crate) fn write_rate_model(
-    env: &Env,
-    hub_asset: &HubAssetKey,
-    model: &InterestRateModel,
-) -> MarketParamsRaw {
-    let mut params = read_params(env, hub_asset);
-
-    params.max_borrow_rate = model.max_borrow_rate;
-    params.base_borrow_rate = model.base_borrow_rate;
-    params.slope1 = model.slope1;
-    params.slope2 = model.slope2;
-    params.slope3 = model.slope3;
-    params.mid_utilization = model.mid_utilization;
-    params.optimal_utilization = model.optimal_utilization;
-    params.max_utilization = model.max_utilization;
-    params.reserve_factor = model.reserve_factor;
-    params.is_flashloanable = model.is_flashloanable;
-    params.flashloan_fee = model.flashloan_fee;
-
-    write_params(env, hub_asset, &params);
-    params
 }
 
 /// Extends the persistent TTL of a market's params and state.

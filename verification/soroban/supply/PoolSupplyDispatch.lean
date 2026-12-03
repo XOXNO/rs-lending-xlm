@@ -34,7 +34,7 @@ def SupplyEntry.encode (entry : SupplyEntry) : RuntimeVal :=
 def poolSupplyRequest (pool : Auth.ContractId) (entries : List SupplyEntry) : GuestCall.Request :=
   ⟨pool, "supply", [.vector (entries.map SupplyEntry.encode)]⟩
 
-private def supplySymbol : Word := 15645884055054
+def supplySymbol : Word := 15645884055054
 
 private def bodyAt (wasm : Module) (index : Nat) : Option (List Instr) :=
   if index < wasm.imports.size then none
@@ -294,21 +294,24 @@ def poolContext (ctx : GuestLedger.Context) (pool : Auth.ContractId) : GuestLedg
   {ctx with storage := {ctx.storage with currentContract := pool}}
 
 /-- Live instance and code entries select the checked Pool artifact through
-    the registry path in LinkedLedger. The registry contains only this artifact. -/
+    the shared registry used by the transaction and its child calls. -/
 theorem resolve_pool_artifact {bytes : ByteArray} (poolCode : Contract.Loaded bytes protocol)
+    (registry : LinkedLedger.Registry protocol)
     (ctx : GuestLedger.Context) (pool : Auth.ContractId) (state : GuestLedger.State)
     (instanceLive : ContractTtl.loadInstance (poolContext ctx pool).ttlContext
       (GuestExecutableStorage.effectiveReferences state.store state.contractTtl) pool =
         .ok (.wasm (LinkedLedger.codeHash bytes)))
     (codeLive : Storage.getContractData (poolContext ctx pool).ttlContext
       (GuestExecutableStorage.effectiveReferences state.store state.contractTtl) .persistent
-      (.code (LinkedLedger.codeHash bytes)) = .ok .wasmCode) :
-    LinkedLedger.resolve [LinkedLedger.Artifact.ofLoaded poolCode] (poolContext ctx pool) state =
+      (.code (LinkedLedger.codeHash bytes)) = .ok .wasmCode)
+    (registered : registry.find? (·.hash == LinkedLedger.codeHash bytes) =
+      some (LinkedLedger.Artifact.ofLoaded poolCode)) :
+    LinkedLedger.resolve registry (poolContext ctx pool) state =
       .ok (.wasm (LinkedLedger.Artifact.ofLoaded poolCode)) := by
   change ContractTtl.loadInstance ctx.ttlContext _ pool = _ at instanceLive
   change Storage.getContractData ctx.ttlContext _ .persistent _ = _ at codeLive
   simp [LinkedLedger.resolve, poolContext, GuestLedger.Context.contractId, LinkedLedger.Artifact.ofLoaded,
-    instanceLive, codeLive, Bind.bind, Except.bind, Except.mapError, Pure.pure, Except.pure]
+    instanceLive, codeLive, registered, Bind.bind, Except.bind, Except.mapError, Pure.pure, Except.pure]
 
 private def invokePool (registry : LinkedLedger.Registry protocol) (ctx : GuestLedger.Context)
     (fuel depth : Nat) : VM.Host GuestLedger.State :=
@@ -343,12 +346,25 @@ private theorem call_reply (registry : LinkedLedger.Registry protocol)
     | .ok (result, table) => ⟨.ok (some (.i64 result)), memory, {next with objects := table}⟩) = _
   rw [encoded]
 
+/-- The checked Controller import advances to its saved continuation with the
+    child's caller-side state and the freshly encoded return word on the stack. -/
+def ControllerDispatchAdvances (wasm : Module) (registry : LinkedLedger.Registry protocol)
+    (ctx : GuestLedger.Context) (fuel depth : Nat) (limits : VM.LimitsConfig)
+    (state : VM.State GuestLedger.State) (next : GuestLedger.State)
+    (address vectorWire wire : Word) (objects : GuestObjects.Table) : Prop :=
+  let guestHost := supplyPoolHost wasm registry ctx fuel depth
+  let locals := #[.i64 address, .i64 supplySymbol, .i64 vectorWire]
+  ∃ rest, bodyAt wasm 263 = some (forward ++ .call 10 :: rest) ∧
+    VM.Advances (VM.step wasm guestHost limits)
+      (frame state locals (forward ++ .call 10 :: rest))
+      (frame {state with «host» := {next with objects}} locals rest [.i64 wire])
+
 /-- At helper 263 the actual Controller forwards target, symbol and argument
     vector to d/_. A successful linked Pool frame returns its mutation vector
     and the committed child state to the continuation. -/
 theorem loaded_controller_pool_dispatch
-    {bytes poolBytes : ByteArray} (controller : Contract.Loaded bytes protocol)
-    (poolCode : Contract.Loaded poolBytes protocol)
+    {bytes : ByteArray} (controller : Contract.Loaded bytes protocol)
+    (registry : LinkedLedger.Registry protocol)
     (checked : controllerSupplyDispatchChecked controller.core = true)
     (memoryExported : controller.core.exports.any (fun entry => entry.name == "memory" &&
       entry.kind == .memory && entry.index == 0) = true)
@@ -358,16 +374,12 @@ theorem loaded_controller_pool_dispatch
     (objects : GuestObjects.Table)
     (decoded : GuestCall.decodeRequest state.host.objects [.i64 address, .i64 supplySymbol, .i64 vectorWire] =
       .ok (poolSupplyRequest pool entries))
-    (returned : LinkedLedger.runChild [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel (depth + 1)
+    (returned : LinkedLedger.runChild registry ctx fuel (depth + 1)
       (poolSupplyRequest pool entries) state.host = (.ok (.vector mutations), next))
     (encoded : GuestInt256.encode state.host.objects (.vector mutations) = .ok (wire, objects)) :
-    let guestHost := supplyPoolHost controller.core [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
-    let locals := #[.i64 address, .i64 supplySymbol, .i64 vectorWire]
-    ∃ rest, bodyAt controller.core 263 = some (forward ++ .call 10 :: rest) ∧
-      VM.Advances (VM.step controller.core guestHost limits)
-        (frame state locals (forward ++ .call 10 :: rest))
-        (frame {state with «host» := {next with objects}} locals rest [.i64 wire]) := by
-  dsimp only
+    ControllerDispatchAdvances controller.core registry ctx fuel depth limits
+      state next address vectorWire wire objects := by
+  unfold ControllerDispatchAdvances
   obtain ⟨rest, body⟩ := site_prefix checked
   have importChecked : decide (10 < controller.core.imports.size ∧
       controller.core.imports[10]? = some callImport ∧
@@ -376,7 +388,7 @@ theorem loaded_controller_pool_dispatch
   obtain ⟨isImport, imported, accepted⟩ := of_decide_eq_true importChecked
   have signature : VM.functionType controller.core 10 = .ok callType := by
     cases h : VM.functionType controller.core 10 <;> simp_all [Except.toOption]
-  let guestHost := supplyPoolHost controller.core [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
+  let guestHost := supplyPoolHost controller.core registry ctx fuel depth
   let locals : Array SorobanLean.Wasm.Value := #[.i64 address, .i64 supplySymbol, .i64 vectorWire]
   let atImport := frame state locals (.call 10 :: rest) [.i64 vectorWire, .i64 supplySymbol, .i64 address]
   have step := VM.call_import_step controller.core guestHost limits atImport rest 10 callType callImport
@@ -386,7 +398,7 @@ theorem loaded_controller_pool_dispatch
   have adapted : guestHost callImport #[.i64 address, .i64 supplySymbol, .i64 vectorWire]
       state.inst.memory state.host = ⟨.ok (some (.i64 wire)), state.inst.memory, {next with objects}⟩ := by
     have routed := LinkedLedger.contractFrameHost_call protocol controller.core ctx
-      (LinkedLedger.runChild [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel (depth + 1))
+      (LinkedLedger.runChild registry ctx fuel (depth + 1))
       callImport #[.i64 address, .i64 supplySymbol, .i64 vectorWire] state.inst.memory state.host
       memoryExported (by decide)
     exact routed.trans reply
@@ -548,8 +560,8 @@ private theorem checks_returned_pool_vector (wasm : Module) (guestHost : VM.Host
     (.next ranIf (.next exited (.next rfl .refl)))))))
 
 private theorem supply_calls_linked_pool_at
-    {bytes poolBytes : ByteArray} (controller : Contract.Loaded bytes protocol)
-    (poolCode : Contract.Loaded poolBytes protocol)
+    {bytes : ByteArray} (controller : Contract.Loaded bytes protocol)
+    (registry : LinkedLedger.Registry protocol)
     (checked : controllerSupplyDispatchChecked controller.core = true)
     (memoryExported : controller.core.exports.any (fun entry => entry.name == "memory" &&
       entry.kind == .memory && entry.index == 0) = true)
@@ -571,12 +583,12 @@ private theorem supply_calls_linked_pool_at
     (visible : state.inst.memory = some memory)
     (bounds : base.toNat + 168 ≤ memory.bytes.size) (addressRange : base.toNat + 168 < 2^32)
     (localsRoom : 3 ≤ limits.locals)
-    (returned : LinkedLedger.runChild [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel (depth + 1)
+    (returned : LinkedLedger.runChild registry ctx fuel (depth + 1)
       (poolSupplyRequest pool entries) {state.host with objects := supplyArguments state.host.objects entries entriesWire} =
         (.ok (.vector mutations), next))
     (encoded : GuestInt256.encode (supplyArguments state.host.objects entries entriesWire)
       (.vector mutations) = .ok (wire, objects)) :
-    let guestHost := supplyPoolHost controller.core [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
+    let guestHost := supplyPoolHost controller.core registry ctx fuel depth
     ∃ written,
       Memory.store memory.bytes base 160 8 entriesWire = .ok written ∧
       VM.Advances (VM.step controller.core guestHost limits)
@@ -587,7 +599,6 @@ private theorem supply_calls_linked_pool_at
           state.frame.locals rest [.i64 wire]) := by
   dsimp only
   let wasm := controller.core
-  let registry := [LinkedLedger.Artifact.ofLoaded poolCode]
   let guestHost := supplyPoolHost wasm registry ctx fuel depth
   let step := VM.step wasm guestHost limits
   let address := GuestObjects.reference poolIndex 77
@@ -671,7 +682,7 @@ private theorem supply_calls_linked_pool_at
     simpa [step, atPool, frame, poolState, poolCaller, poolLocals, poolNoLocals,
       callType, SorobanLean.Wasm.Value.type, enough] using trace
   obtain ⟨poolRest, poolShape, called⟩ :=
-    loaded_controller_pool_dispatch controller poolCode checked memoryExported ctx fuel depth limits poolState
+    loaded_controller_pool_dispatch controller registry checked memoryExported ctx fuel depth limits poolState
       next pool entries address argWire wire mutations objects decoded returned encoded
   have poolBody : bodyAt wasm 263 = some poolFn.body := by
     simp [wasm, bodyAt, Nat.not_lt.mpr poolDefined, poolFunction]
@@ -710,8 +721,8 @@ starts at the checked store in helper 275 and resumes in that same frame with
 the returned mutation vector. The encoding of the entries and the child
 Pool computation are the adjacent proof obligations. -/
 theorem loaded_supply_calls_linked_pool
-    {bytes poolBytes : ByteArray} (controller : Contract.Loaded bytes protocol)
-    (poolCode : Contract.Loaded poolBytes protocol)
+    {bytes : ByteArray} (controller : Contract.Loaded bytes protocol)
+    (registry : LinkedLedger.Registry protocol)
     (checked : controllerSupplyDispatchChecked controller.core = true)
     (memoryExported : controller.core.exports.any (fun entry => entry.name == "memory" &&
       entry.kind == .memory && entry.index == 0) = true)
@@ -733,12 +744,12 @@ theorem loaded_supply_calls_linked_pool
     (visible : state.inst.memory = some memory)
     (bounds : base.toNat + 168 ≤ memory.bytes.size) (addressRange : base.toNat + 168 < 2^32)
     (localsRoom : 3 ≤ limits.locals)
-    (returned : LinkedLedger.runChild [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel (depth + 1)
+    (returned : LinkedLedger.runChild registry ctx fuel (depth + 1)
       (poolSupplyRequest pool entries) {state.host with objects := supplyArguments state.host.objects entries entriesWire} =
         (.ok (.vector mutations), next))
     (encoded : GuestInt256.encode (supplyArguments state.host.objects entries entriesWire)
       (.vector mutations) = .ok (wire, objects)) :
-    let guestHost := supplyPoolHost controller.core [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
+    let guestHost := supplyPoolHost controller.core registry ctx fuel depth
     ∃ code nested tail rest written,
       bodyAt controller.core 275 = some code ∧ nested ∈ nestedBodies 16 code ∧
       tail ∈ suffixes nested ∧ tail = supplySite ++ rest ∧
@@ -752,9 +763,9 @@ theorem loaded_supply_calls_linked_pool
   dsimp only
   obtain ⟨code, nested, tail, rest, found, nestedMember, tailMember, shape, _⟩ :=
     loaded_supply_operand_prefix controller checked
-      (supplyPoolHost controller.core [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth)
+      (supplyPoolHost controller.core registry ctx fuel depth)
       limits state state.frame.locals base (GuestObjects.reference poolIndex 77) baseLocal targetLocal
-  obtain ⟨written, stored, trace⟩ := supply_calls_linked_pool_at controller poolCode checked
+  obtain ⟨written, stored, trace⟩ := supply_calls_linked_pool_at controller registry checked
     memoryExported framesChecked vectorChecked vectorImportChecked ctx fuel depth limits state memory
     next pool poolIndex entries base entriesWire wire mutations objects rest baseLocal targetLocal
     entriesLocal poolPresent decodedEntries objectRoom visible bounds addressRange localsRoom returned encoded
@@ -765,8 +776,8 @@ theorem loaded_supply_calls_linked_pool
     local 12 to the linked Pool supply call, then receives the checked vector
     of Pool mutations. The exhausted status and Pool child result are premises. -/
 theorem loaded_exhausted_supply_calls_linked_pool
-    {bytes poolBytes : ByteArray} (controller : Contract.Loaded bytes protocol)
-    (poolCode : Contract.Loaded poolBytes protocol)
+    {bytes : ByteArray} (controller : Contract.Loaded bytes protocol)
+    (registry : LinkedLedger.Registry protocol)
     (checked : controllerSupplyDispatchChecked controller.core = true)
     (exitChecked : controllerSupplyLoopExitChecked controller.core = true)
     (memoryExported : controller.core.exports.any (fun entry => entry.name == "memory" &&
@@ -794,12 +805,12 @@ theorem loaded_exhausted_supply_calls_linked_pool
     (exhausted : status &&& 1 = 0)
     (bounds : base.toNat + 168 ≤ memory.bytes.size) (addressRange : base.toNat + 168 < 2^32)
     (localsRoom : 3 ≤ limits.locals)
-    (returned : LinkedLedger.runChild [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel (depth + 1)
+    (returned : LinkedLedger.runChild registry ctx fuel (depth + 1)
       (poolSupplyRequest pool entries) {state.host with objects := supplyArguments state.host.objects entries entriesWire} =
         (.ok (.vector mutations), next))
     (encoded : GuestInt256.encode (supplyArguments state.host.objects entries entriesWire)
       (.vector mutations) = .ok (wire, objects)) :
-    let guestHost := supplyPoolHost controller.core [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
+    let guestHost := supplyPoolHost controller.core registry ctx fuel depth
     let locals := SupplyLoopExit.dispatchLocals state.frame.locals entriesWire
     ∃ code nested candidate deposits bodyTail rest saved written,
       bodyAt controller.core 275 = some code ∧ nested ∈ nestedBodies 16 code ∧ candidate ∈ suffixes nested ∧
@@ -838,7 +849,7 @@ theorem loaded_exhausted_supply_calls_linked_pool
     state with
     frame := {state.frame with locals}
     inst := {state.inst with memory := some savedMemory} }
-  let guestHost := supplyPoolHost controller.core [LinkedLedger.Artifact.ofLoaded poolCode] ctx fuel depth
+  let guestHost := supplyPoolHost controller.core registry ctx fuel depth
   have traceExit := SupplyLoopExit.advances_to_dispatch controller.core guestHost limits state memory
     bodyTail [.block none deposits] (supplySite ++ rest) base status entriesWire old1 old3 old6
     savedBytes baseLocal selectorSlot selectorTarget selectorControl accumulated visible statusWord exhausted saved
@@ -854,7 +865,7 @@ theorem loaded_exhausted_supply_calls_linked_pool
   have dispatchBounds : base.toNat + 168 ≤ savedBytes.size := by
     have sizeEq : savedBytes.size = memory.bytes.size := (Memory.store_spec saved).1
     rwa [sizeEq]
-  obtain ⟨written, stored, traceCall⟩ := supply_calls_linked_pool_at controller poolCode checked
+  obtain ⟨written, stored, traceCall⟩ := supply_calls_linked_pool_at controller registry checked
     memoryExported framesChecked vectorChecked vectorImportChecked ctx fuel depth limits atDispatch savedMemory
     next pool poolIndex entries base entriesWire wire mutations objects rest dispatchBase dispatchTarget
     dispatchedEntry poolPresent decodedEntries objectRoom rfl dispatchBounds addressRange localsRoom returned encoded

@@ -2,6 +2,7 @@
 -- [rates_aeneas]: type definitions
 module
 public import Aeneas
+public meta import LendingAeneas.Discriminant
 public import RatesAeneas.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -39,7 +40,7 @@ structure aeneas_soroban_shim.Error where
 /-- [rates_aeneas::errors::GenericError]
     Source: 'src/errors.rs', lines 8:0-11:1
     Visibility: public -/
-@[discriminant u32 [33,55]]
+@[lending_discriminant u32 [33,55]]
 inductive errors.GenericError where
 | MathOverflow : errors.GenericError
 | DivisionByZero : errors.GenericError
@@ -131,6 +132,14 @@ def math.fp.Bps := Std.I128
     Source: 'src/../../../common/src/math/fp_core.rs', lines 182:18-182:54 -/
 @[reducible]
 def math.fp_core.mul_add_div_rem_nonnegative.closure := Std.I128
+
+/-- [rates_aeneas::math::RatioRounding]
+    Source: 'src/../../../common/src/math/mod.rs', lines 17:0-20:1
+    Visibility: public -/
+@[lending_discriminant isize]
+inductive math.RatioRounding where
+| Floor : math.RatioRounding
+| Ceil : math.RatioRounding
 
 /-- [rates_aeneas::types::MarketParams]
     Source: 'src/types.rs', lines 9:0-19:1

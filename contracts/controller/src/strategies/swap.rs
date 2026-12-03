@@ -1,12 +1,13 @@
-use common::errors::{GenericError, StrategyError};
 use common::token::authorize_transfer_as_current;
 use common::types::StrategySwap;
-use common::validation::require_positive_amount;
-use soroban_sdk::{assert_with_error, token, Address, Env};
+use soroban_sdk::{token, Address, Env};
 use swap_aggregator_interface::SwapAggregatorClient;
 
-use crate::payments::balance_delta_since;
 use crate::storage;
+
+mod refund;
+mod settlement;
+mod validation;
 
 /// Swaps through the configured router and guards its execution against reentry. Refunds unspent
 /// input and returns the controller's measured output receipt.
@@ -18,8 +19,7 @@ pub(crate) fn swap_tokens(
     token_out: &Address,
     swap: &StrategySwap,
 ) -> i128 {
-    require_positive_amount(env, amount_in);
-    assert_with_error!(env, !swap.is_empty(), GenericError::InvalidPayments);
+    validation::require_router_input(env, amount_in, swap);
 
     let controller = env.current_contract_address();
     let router_addr = storage::get_swap_aggregator(env);
@@ -39,19 +39,17 @@ pub(crate) fn swap_tokens(
 
     // Reject input gains or overspending. Refund only this swap's unused input.
     let in_after = token_in_client.balance(&controller);
-    assert_with_error!(env, in_after <= in_before, StrategyError::RouterOverspend);
-    let actual_spent = in_before - in_after;
-    assert_with_error!(
+    refund::refund_router_input(
         env,
-        actual_spent <= amount_in,
-        StrategyError::RouterOverspend
+        &token_in_client,
+        &controller,
+        refund_to,
+        amount_in,
+        in_before,
+        in_after,
     );
-    let leftover = amount_in - actual_spent;
-    if leftover > 0 {
-        token_in_client.transfer(&controller, refund_to, &leftover);
-    }
 
-    verify_router_output(env, token_out, out_before)
+    validation::verify_router_output(env, token_out, out_before)
 }
 
 /// Passes matching assets through only with an empty route. Otherwise the function swaps.
@@ -63,22 +61,9 @@ pub(crate) fn swap_tokens_or_passthrough(
     token_out: &Address,
     swap: &StrategySwap,
 ) -> i128 {
-    if token_in == token_out {
-        assert_with_error!(env, swap.is_empty(), GenericError::InvalidPayments);
+    if validation::use_passthrough(env, token_in, token_out, swap) {
         amount_in
     } else {
         swap_tokens(env, refund_to, token_in, amount_in, token_out, swap)
     }
-}
-
-/// Returns the output balance increase. Rejects zero or negative receipts.
-fn verify_router_output(env: &Env, token_out: &Address, balance_before: i128) -> i128 {
-    let received = balance_delta_since(
-        env,
-        token_out,
-        &env.current_contract_address(),
-        balance_before,
-    );
-    assert_with_error!(env, received > 0, StrategyError::NoSwapOutput);
-    received
 }

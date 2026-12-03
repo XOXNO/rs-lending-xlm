@@ -9,11 +9,12 @@ pub(crate) mod bad_debt;
 pub(crate) mod curve;
 pub(crate) mod math;
 mod plan;
+mod receiver_guards;
 
 pub(crate) use math::split_seized_shares;
 pub(crate) use plan::build_liquidation_plan;
 
-use common::errors::{CollateralError, GenericError, SpokeError};
+use common::errors::CollateralError;
 use common::types::{Account, HubPayment, PositionMode, SeizeMode};
 use soroban_sdk::{assert_with_error, Address, Env, Vec};
 
@@ -40,19 +41,8 @@ pub(crate) fn process_liquidation(
     debt_payments: &Vec<HubPayment>,
     seize_mode: SeizeMode,
 ) -> u64 {
-    liquidator.require_auth();
-    validation::require_not_flash_loaning(env);
-
-    let mut account = storage::get_account(env, account_id);
-
-    let mut cache = Context::new(env);
-
-    require_non_empty_payments(env, debt_payments);
-
-    // Reject an unusable receiver before moving tokens.
-    let mut receiver = resolve_seize_receiver(
-        env, liquidator, account_id, &account, seize_mode, &mut cache,
-    );
+    let (mut account, mut cache, mut receiver) =
+        admit_liquidation(env, liquidator, account_id, debt_payments, seize_mode);
 
     // Share payment normalization and positivity checks with the estimate view.
     let liquidation_plan = plan::build_liquidation_plan(env, &account, debt_payments, &mut cache);
@@ -147,6 +137,31 @@ pub(crate) fn process_liquidation(
 #[path = "../../../tests/positions/liquidation_zero_threshold.rs"]
 mod zero_threshold_tests;
 
+/// Authorizes and loads the target before resolving any credit receiver.
+fn admit_liquidation(
+    env: &Env,
+    liquidator: &Address,
+    account_id: u64,
+    debt_payments: &Vec<HubPayment>,
+    seize_mode: SeizeMode,
+) -> (Account, Context, Option<(u64, Account)>) {
+    liquidator.require_auth();
+    validation::require_not_flash_loaning(env);
+
+    let account = storage::get_account(env, account_id);
+
+    let mut cache = Context::new(env);
+
+    require_non_empty_payments(env, debt_payments);
+
+    // Reject an unusable receiver before moving tokens.
+    let receiver = resolve_seize_receiver(
+        env, liquidator, account_id, &account, seize_mode, &mut cache,
+    );
+
+    (account, cache, receiver)
+}
+
 /// Resolves an authorized credit receiver, or `None` for underlying transfer.
 /// `Credit(0)` creates an account owned by the liquidator.
 ///
@@ -189,24 +204,10 @@ pub(crate) fn load_credit_receiver(
     account: &Account,
     requested: u64,
 ) -> Account {
-    // Crediting the same account would undo the seizure.
-    assert_with_error!(
-        env,
-        requested != account_id,
-        CollateralError::SelfLiquidationNotAllowed
-    );
-
+    receiver_guards::require_distinct(env, account_id, requested);
     let receiver = storage::get_account(env, requested);
-    assert_with_error!(
-        env,
-        receiver.spoke_id == account.spoke_id,
-        SpokeError::SpokeMismatch
-    );
-    assert_with_error!(
-        env,
-        receiver.mode == PositionMode::Normal,
-        GenericError::AccountModeMismatch
-    );
+    receiver_guards::require_same_spoke(env, account.spoke_id, receiver.spoke_id);
+    receiver_guards::require_normal_mode(env, receiver.mode);
     receiver
 }
 

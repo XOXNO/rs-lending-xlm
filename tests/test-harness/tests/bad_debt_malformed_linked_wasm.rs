@@ -71,3 +71,87 @@ fn malformed_bad_debt_public_calls_trap_first_and_roll_back() {
         );
     }
 }
+
+#[test]
+fn candidate_cleanup_sdk_rejects_malformed_arguments_and_host_rolls_back() {
+    let env = new_env();
+    assert_eq!(env.to_ledger_snapshot().protocol_version, 28);
+    let source = account(72);
+    let caller = address(&env, &account(74));
+    let owner = address(&env, &account(73));
+    let controller = env.register(controller::Controller, (&owner,));
+    env.host().set_source_account(source).unwrap();
+    env.set_auths(&[]);
+
+    let invalid_action =
+        Error::from_type_and_code(xdr::ScErrorType::WasmVm, xdr::ScErrorCode::InvalidAction);
+    let missing_auth =
+        Error::from_type_and_code(xdr::ScErrorType::Auth, xdr::ScErrorCode::InvalidAction);
+    let object_id = u64::MAX.into_val(&env);
+    let wrong_object = soroban_sdk::Bytes::from_slice(&env, b"wrong type").into_val(&env);
+
+    for (function, values, expected) in [
+        (
+            "clean_bad_debt",
+            Vec::from_array(&env, [0_u32.into_val(&env), object_id]),
+            invalid_action,
+        ),
+        (
+            "clean_bad_debt",
+            Vec::from_array(&env, [caller.into_val(&env), false.into_val(&env)]),
+            invalid_action,
+        ),
+        (
+            "clean_bad_debt",
+            Vec::from_array(&env, [caller.into_val(&env), wrong_object]),
+            invalid_action,
+        ),
+        (
+            "force_socialize_bad_debt",
+            Vec::from_array(&env, [false.into_val(&env)]),
+            invalid_action,
+        ),
+        (
+            "force_socialize_bad_debt",
+            Vec::from_array(&env, [wrong_object]),
+            invalid_action,
+        ),
+        // Valid inline and object-backed IDs reach the body. The caller and
+        // owner have no authentication grants in this invocation.
+        (
+            "clean_bad_debt",
+            Vec::from_array(&env, [caller.into_val(&env), 1_u64.into_val(&env)]),
+            missing_auth,
+        ),
+        (
+            "clean_bad_debt",
+            Vec::from_array(&env, [caller.into_val(&env), object_id]),
+            missing_auth,
+        ),
+        (
+            "force_socialize_bad_debt",
+            Vec::from_array(&env, [object_id]),
+            missing_auth,
+        ),
+    ] {
+        let before = ledger(&env);
+        let cursor = event_cursor(&env);
+        let invocation: xdr::SorobanAuthorizedInvocation = (&MockAuthInvoke {
+            contract: &controller,
+            fn_name: function,
+            args: values,
+            sub_invokes: &[],
+        })
+            .into();
+        let xdr::SorobanAuthorizedFunction::ContractFn(call) = invocation.function else {
+            unreachable!("expected a contract invocation");
+        };
+        let observed = env
+            .host()
+            .invoke_function(xdr::HostFunction::InvokeContract(call))
+            .map_err(|error| error.error);
+        assert_eq!(observed, Err(expected), "{function}");
+        assert_eq!(ledger(&env), before, "{function} ledger entries and TTLs");
+        assert!(committed_events(&env, cursor).0.is_empty(), "{function}");
+    }
+}

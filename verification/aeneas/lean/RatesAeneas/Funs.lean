@@ -2454,6 +2454,62 @@ def math.fp.Bps.checked_sub
   let i ← math.fp.checked_sub_nonneg env self rhs
   ok i
 
+/-- [rates_aeneas::math::{impl core::clone::Clone for rates_aeneas::math::RatioRounding}::clone]:
+    Source: 'src/../../../common/src/math/mod.rs', lines 16:9-16:14
+    Visibility: public -/
+def math.RatioRounding.Insts.CoreCloneClone.clone
+  (self : math.RatioRounding) : Result math.RatioRounding := do
+  ok self
+
+/-- Trait implementation: [rates_aeneas::math::{impl core::clone::Clone for rates_aeneas::math::RatioRounding}]
+    Source: 'src/../../../common/src/math/mod.rs', lines 16:9-16:14 -/
+@[reducible]
+def math.RatioRounding.Insts.CoreCloneClone : core.clone.Clone
+  math.RatioRounding := {
+  clone := math.RatioRounding.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rates_aeneas::math::{impl core::marker::Copy for rates_aeneas::math::RatioRounding}]
+    Source: 'src/../../../common/src/math/mod.rs', lines 16:16-16:20 -/
+@[reducible]
+def math.RatioRounding.Insts.CoreMarkerCopy : core.marker.Copy
+  math.RatioRounding := {
+  cloneInst := math.RatioRounding.Insts.CoreCloneClone
+}
+
+/-- [rates_aeneas::math::{rates_aeneas::math::RatioRounding}::checked_scale]:
+    Source: 'src/../../../common/src/math/mod.rs', lines 25:4-49:5
+    Visibility: public -/
+def math.RatioRounding.checked_scale
+  (self : math.RatioRounding) (env : aeneas_soroban_shim.Env)
+  (amount : Std.I128) (numerator : Std.I128) (denominator : Std.I128) :
+  Result (Option Std.I128)
+  := do
+  if denominator = 0#i128
+  then ok none
+  else
+    let o ← lift (I128.checked_mul amount numerator)
+    match o with
+    | none =>
+      let (x, y, d) ←
+        math.fp_core.to_i256_operands env amount numerator denominator
+      let product ← aeneas_soroban_shim.I256.mul x y
+      let nonneg ←
+        math.fp_core.quotient_is_nonnegative amount numerator denominator
+      let i ←
+        match self with
+        | math.RatioRounding.Floor =>
+          math.fp_core.div_floor_i256 env product d nonneg
+        | math.RatioRounding.Ceil =>
+          math.fp_core.div_ceil_i256 env product d nonneg
+      aeneas_soroban_shim.I256.to_i128 i
+    | some product =>
+      match self with
+      | math.RatioRounding.Floor =>
+        math.fp_core.div_floor_i128 product denominator
+      | math.RatioRounding.Ceil =>
+        math.fp_core.div_ceil_i128 product denominator
+
 /-- [rates_aeneas::rates::curve::slope_contribution]:
     Source: 'src/../../../common/src/rates/curve.rs', lines 71:0-73:1 -/
 def rates.curve.slope_contribution
@@ -3042,6 +3098,28 @@ def aeneas_soroban_shim.Error.Insts.CoreConvertFromGenericError :
   core.convert.From aeneas_soroban_shim.Error errors.GenericError := {
   «from» := aeneas_soroban_shim.Error.Insts.CoreConvertFromGenericError.from
 }
+
+/-- [rates_aeneas::ratio::checked_scale_floor]:
+    Source: 'src/ratio.rs', lines 6:0-13:1
+    Visibility: public -/
+def ratio.checked_scale_floor
+  (env : aeneas_soroban_shim.Env) (amount : Std.I128) (numerator : Std.I128)
+  (denominator : Std.I128) :
+  Result (Option Std.I128)
+  := do
+  math.RatioRounding.checked_scale math.RatioRounding.Floor env amount
+    numerator denominator
+
+/-- [rates_aeneas::ratio::checked_scale_ceil]:
+    Source: 'src/ratio.rs', lines 15:0-22:1
+    Visibility: public -/
+def ratio.checked_scale_ceil
+  (env : aeneas_soroban_shim.Env) (amount : Std.I128) (numerator : Std.I128)
+  (denominator : Std.I128) :
+  Result (Option Std.I128)
+  := do
+  math.RatioRounding.checked_scale math.RatioRounding.Ceil env amount numerator
+    denominator
 
 /-- [rates_aeneas::types::{impl core::clone::Clone for rates_aeneas::types::MarketParams}::clone]:
     Source: 'src/types.rs', lines 8:9-8:14

@@ -21,11 +21,12 @@ soroban-sdk = { package = "aeneas-pool-shim", path = "shim" }
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("certora", "math-test"))'] }
 
-# Extraction roots: only these items and what they call reach Lean. Storage,
-# events, token transfers and the contract entry points are outside the model
-# (see docs/extraction.md).
+# Extraction roots: these items and their reachable bodies. The Supply batch
+# is shared with the public contract after SDK decoding and owner authorization.
+# Storage and events remain external operations (see docs/extraction.md).
 [package.metadata.charon]
 start_from = [
+  "crate::ownable::enforce_owner_auth",
   "crate::market_cache::shares",
   "crate::market_cache::cash",
   "crate::guards",
@@ -36,7 +37,13 @@ start_from = [
   "crate::interest::accrue_chunk",
   "crate::interest::add_protocol_revenue",
   "crate::interest::apply_bad_debt_to_supply_index",
+  # Admission before receiver validation, token transfers and callback.
+  "crate::ops::flash::prepare",
+  "crate::validation::require_wasm_executable",
+  "crate::ops::flash::require_flash_balance",
+  "crate::ops::flash::require_flash_allowance",
   "crate::ops::flash::terms",
+  "crate::ops::flash::settle",
   "crate::ops::flash::book_fee",
   # The successful-path tail of a flash loan: books the fee, checks the entry
   # ceiling, commits. The market-state event it emits is opaque (docs/extraction.md).
@@ -44,20 +51,25 @@ start_from = [
   # The whole share-conversion module, so the copied RatesAeneas scaling
   # proofs (FloorCeilRescale, FloorCeilScaling) find every function they name.
   "crate::rates::scaling",
-  # The operation legs (token transfers, the flash-loan callback and the
-  # batch driver are outside the model: the roots are the `accounting` /
-  # `apply` functions that do no token call).
+  "crate::rates::simulate::simulate_update_indexes",
+  # Operation legs and the Supply batch. Token transfers and the flash-loan
+  # callback are outside these accounting roots.
+  "crate::ops::market::create",
+  "crate::ops::market::replace_rate_model",
+  "crate::ops::market::accrue",
   "crate::ops::supply::apply",
+  "crate::ops::supply::apply_batch",
   "crate::ops::borrow::accounting",
+  "crate::ops::borrow::apply",
   "crate::ops::withdraw::accounting",
   "crate::ops::repay::accounting",
+  "crate::ops::repay::apply",
   "crate::ops::net_settle::apply",
   "crate::ops::seize::apply",
   "crate::ops::recapitalize::accounting",
   "crate::ops::strategy::accounting",
   "crate::ops::revenue::accounting",
 ]
-exclude = ["crate::market_cache::cash::_::transfer_out"]
 # Storage, ledger time and events: signatures only (stand-ins in src/; their
 # Lean meaning is in lean/PoolAeneas/FunsExternal.lean, docs/extraction.md).
-opaque = ["crate::storage", "crate::time", "crate::events"]
+opaque = ["crate::storage", "crate::time", "crate::events", "aeneas_pool_shim::Env"]

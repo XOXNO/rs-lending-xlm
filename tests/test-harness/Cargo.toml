@@ -32,5 +32,6 @@ num-bigint = { version = "0.4", default-features = false, features = ["std"], op
 num-traits = { version = "0.2", default-features = false, features = ["std"], optional = true }
 
 [dev-dependencies]
+ed25519-dalek = "=2.2.0"
 
 proptest = "1"

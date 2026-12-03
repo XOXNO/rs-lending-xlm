@@ -53,24 +53,6 @@ private theorem initialized {wasm : Module} (check : initializedChecked wasm = t
     | some memory =>
       exact ⟨memory, rfl, of_decide_eq_true (by simpa only [visible, Option.any_some] using bounded)⟩
 
-private theorem inlineDecoder (id : Word) (small : id.toNat < GuestU64.smallMaxExclusive) :
-    Integer.wrapI64 (GuestU64.encodeInline id) &&& 255 = 6 ∧
-      id = GuestU64.encodeInline id >>> 8 := by
-  have encoded : (GuestU64.encodeInline id).toNat = 256 * id.toNat + 6 := by
-    rw [GuestU64.encodeInline, Value.pack_nat, BitVec.toNat_setWidth,
-      Nat.mod_eq_of_lt (show id.toNat < 2^56 from small)]
-    change id.toNat * 256 + 6 = _
-    omega
-  constructor
-  · apply BitVec.eq_of_toNat_eq
-    simp only [Integer.wrapI64, BitVec.toNat_and, BitVec.toNat_setWidth]
-    change ((GuestU64.encodeInline id).toNat % 2^32) &&& (2^8 - 1) = 6
-    rw [Nat.and_two_pow_sub_one_eq_mod, Nat.mod_mod_of_dvd _ (by decide : 2^8 ∣ 2^32), encoded]
-    omega
-  · apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_ushiftRight, encoded, Nat.shiftRight_eq_div_pow]
-    omega
-
 private def initialState (ctx : GuestLedger.Context) (ledger : GuestLedger.LedgerState)
     (call : GuestLedger.Request) (objects : GuestObjects.Table) : GuestLedger.State :=
   ⟨GuestLedger.startStorageFrame ledger.store,
@@ -95,7 +77,7 @@ private theorem prepared (ctx : GuestLedger.Context) (ledger : GuestLedger.Ledge
   by_cases inline : id.toNat < GuestU64.smallMaxExclusive
   · let objects := #[account, paymentObject]
     refine ⟨GuestObjects.reference 0 77, GuestU64.encodeInline id, GuestObjects.reference 1 75, objects,
-      ?_, rfl, rfl, rfl, Or.inl (inlineDecoder id inline)⟩
+      ?_, rfl, rfl, rfl, Or.inl (inline_u64_wire id inline)⟩
     simp [request, initialState, GuestLedger.prepare, GuestLedger.encodeArgs, GuestInt256.encode,
       GuestObjects.encode, GuestObjects.alloc, GuestObjects.Object.tag,
       inline, paymentsValid, account, paymentObject, objects, List.forIn_cons, List.forIn_nil,

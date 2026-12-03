@@ -6,6 +6,8 @@
 
 pub mod constants;
 pub mod errors;
+#[path = "../../../common/src/math/mod.rs"]
 pub mod math;
 pub mod rates;
+pub mod ratio;
 pub mod types;

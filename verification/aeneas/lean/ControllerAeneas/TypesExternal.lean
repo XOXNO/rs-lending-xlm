@@ -37,6 +37,38 @@ functions only copy addresses (clone is the identity). -/
 @[reducible, rust_type "aeneas_soroban_shim::Address"]
 def aeneas_soroban_shim.Address : Type := Nat
 
+/-- Typed byte payloads forwarded unchanged by public entry wrappers. -/
+@[reducible, rust_type "aeneas_soroban_shim::Bytes"]
+def aeneas_soroban_shim.Bytes : Type := List UInt8
+
+namespace controller_aeneas
+
+/-- Per-execution market replies for the extraction adapter. Price fields
+are WAD price, asset decimals and timestamp. Index fields are borrow and
+supply indexes, keyed by hub ID and asset address. -/
+@[rust_type "aeneas_soroban_shim::Env"]
+structure aeneas_soroban_shim.Env where
+  readPrice : _root_.aeneas_soroban_shim.Address → Option (Std.I128 × Std.U32 × Std.U64) :=
+    fun _ => none
+  readIndex : Std.U32 → _root_.aeneas_soroban_shim.Address → Std.I128 × Std.I128 :=
+    fun _ _ => (0#i128, 0#i128)
+
+instance : Inhabited aeneas_soroban_shim.Env := ⟨{}⟩
+
+/-- SDK storage handles carry their originating Controller environment. -/
+@[reducible, rust_type "aeneas_soroban_shim::Storage"]
+def aeneas_soroban_shim.Storage := aeneas_soroban_shim.Env
+
+@[reducible, rust_type "aeneas_soroban_shim::Instance"]
+def aeneas_soroban_shim.Instance := aeneas_soroban_shim.Env
+
+end controller_aeneas
+
+/-- A token client retains the environment and token contract address. -/
+@[reducible, rust_type "aeneas_soroban_shim::token::Client"]
+def aeneas_soroban_shim.token.Client : Type :=
+  controller_aeneas.aeneas_soroban_shim.Env × aeneas_soroban_shim.Address
+
 /-- `soroban_sdk::Vec<T>`: the sequence of its elements, front first. -/
 @[reducible, rust_type "aeneas_soroban_shim::Vec"]
 def aeneas_soroban_shim.Vec (T : Type _) : Type _ := List T
@@ -52,3 +84,7 @@ about a map holds for any entry list, so in particular for the host's). -/
 @[reducible, rust_type "aeneas_soroban_shim::Map"]
 def aeneas_soroban_shim.Map (K : Type _) (V : Type _) : Type _ := List (K × V)
 
+
+/-- Rust Iterator::chain permanently drops its first iterator when exhausted. -/
+@[reducible, rust_type "core::iter::adapters::chain::Chain"]
+def core.iter.adapters.chain.Chain (A : Type _) (B : Type _) := Option A × B

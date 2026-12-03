@@ -110,13 +110,8 @@ theorem independent_partial_accounting_seams {bytes : ByteArray}
   ⟨partial_share_seam_exact artifact shares shareRun,
     partial_cash_seam_exact artifact cash cashRun⟩
 
-theorem zero_refinement_and_endpoint_credit :
-    refinementCredit = 0 ∧ endpointCredit = 0 :=
-  partial_seams_have_zero_credit
-
 end LendingVerification.PoolSupplyPartialSeams
 
 #audit_soroban_theorem LendingVerification.PoolSupplyPartialSeams.partial_share_seam_exact
 #audit_soroban_theorem LendingVerification.PoolSupplyPartialSeams.partial_cash_seam_exact
 #audit_soroban_theorem LendingVerification.PoolSupplyPartialSeams.independent_partial_accounting_seams
-#audit_soroban_theorem LendingVerification.PoolSupplyPartialSeams.zero_refinement_and_endpoint_credit

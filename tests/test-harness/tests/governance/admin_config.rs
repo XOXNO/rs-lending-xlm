@@ -3,6 +3,13 @@ use controller::types::InterestRateModel;
 use governance::op::{
     AdminOperation, SpokeAssetArgs, SpokeLiquidationCurveArgs, UpgradePoolParamsArgs,
 };
+use soroban_sdk::{
+    symbol_short,
+    testutils::Events,
+    vec,
+    xdr::{ContractEventBody, ScVal},
+    IntoVal, Map, Symbol, TryFromVal, Val,
+};
 use test_harness::{
     assert_contract_error, errors, hub_asset, usdc_preset, LendingTest, HARNESS_HUB, HARNESS_SPOKE,
 };
@@ -111,6 +118,65 @@ fn test_set_spoke_liquidation_curve_overrides_defaults_end_to_end() {
         }),
     );
 
+    let env = &t.env;
+    let mut fields = Map::<Symbol, Val>::new(env);
+    fields.set(
+        Symbol::new(env, "hf_for_max_bonus_wad"),
+        990_000_000_000_000_000i128.into_val(env),
+    );
+    fields.set(Symbol::new(env, "is_deprecated"), false.into_val(env));
+    fields.set(
+        Symbol::new(env, "liquidation_bonus_factor_bps"),
+        8_000u32.into_val(env),
+    );
+    fields.set(
+        Symbol::new(env, "liquidation_target_hf_wad"),
+        1_010_000_000_000_000_000i128.into_val(env),
+    );
+    let expected_row: Val = fields.into_val(env);
+    fields.set(Symbol::new(env, "spoke_id"), HARNESS_SPOKE.into_val(env));
+    let expected_event: Val =
+        Map::<Symbol, Val>::from_array(env, [(symbol_short!("spoke"), fields.into_val(env))])
+            .into_val(env);
+    let topics = [
+        ScVal::try_from_val(env, &symbol_short!("config")).unwrap(),
+        ScVal::try_from_val(env, &symbol_short!("spoke")).unwrap(),
+    ];
+    let data = ScVal::try_from_val(env, &expected_event).unwrap();
+    let controller = t.controller_address();
+    let controller_val: Val = controller.into_val(env);
+    let controller_xdr = ScVal::try_from_val(env, &controller_val).unwrap();
+    let ScVal::Address(soroban_sdk::xdr::ScAddress::Contract(controller_id)) = controller_xdr
+    else {
+        panic!("expected a controller contract address");
+    };
+    assert_eq!(
+        env.events()
+            .all()
+            .events()
+            .iter()
+            .filter(|event| {
+                let ContractEventBody::V0(body) = &event.body;
+                event.contract_id.as_ref() == Some(&controller_id)
+                    && body.topics.as_slice() == topics
+                    && body.data == data
+            })
+            .count(),
+        1,
+    );
+    let key: soroban_sdk::Vec<Val> = vec![
+        env,
+        symbol_short!("Spoke").into_val(env),
+        HARNESS_SPOKE.into_val(env),
+    ];
+    let stored = env.as_contract(&controller, || {
+        env.storage().persistent().get::<_, Val>(&key).unwrap()
+    });
+    assert_eq!(
+        ScVal::try_from_val(env, &stored).unwrap(),
+        ScVal::try_from_val(env, &expected_row).unwrap(),
+    );
+
     let after = t.ctrl_client().get_spoke(&HARNESS_SPOKE);
     assert_eq!(after.liquidation_target_hf_wad, 1_010_000_000_000_000_000);
     assert_eq!(after.hf_for_max_bonus_wad, 990_000_000_000_000_000);
@@ -122,20 +188,22 @@ fn test_set_spoke_liquidation_curve_rejects_bonus_factor_above_bps() {
     let t = LendingTest::new().with_market(usdc_preset()).build();
     let admin = t.admin();
 
-    let result = t.gov_client().try_execute_immediate(
-        &admin,
-        &AdminOperation::SetSpokeLiquidationCurve(SpokeLiquidationCurveArgs {
-            spoke_id: HARNESS_SPOKE,
-            target_hf_wad: 1_020_000_000_000_000_000,
-            hf_for_max_bonus_wad: 510_000_000_000_000_000,
-            liquidation_bonus_factor_bps: 10_001,
-        }),
-    );
-    let mapped = match result {
-        Ok(res) => res.map_err(|e| e.into()),
-        Err(e) => Err(e.expect("expected contract error, got InvokeError")),
-    };
-    assert_contract_error(mapped, errors::INVALID_LIQUIDATION_CURVE);
+    for spoke_id in [HARNESS_SPOKE, 999] {
+        let result = t.gov_client().try_execute_immediate(
+            &admin,
+            &AdminOperation::SetSpokeLiquidationCurve(SpokeLiquidationCurveArgs {
+                spoke_id,
+                target_hf_wad: 1_020_000_000_000_000_000,
+                hf_for_max_bonus_wad: 510_000_000_000_000_000,
+                liquidation_bonus_factor_bps: 10_001,
+            }),
+        );
+        let mapped = match result {
+            Ok(res) => res.map_err(|e| e.into()),
+            Err(e) => Err(e.expect("expected contract error, got InvokeError")),
+        };
+        assert_contract_error(mapped, errors::INVALID_LIQUIDATION_CURVE);
+    }
 }
 
 #[test]

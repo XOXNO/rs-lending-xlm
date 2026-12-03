@@ -6,7 +6,7 @@
 //! value), writes and TTL renewals return `()` and change nothing the
 //! extracted code reads back. The bodies here are never executed.
 
-use common::types::{HubAssetKey, InterestRateModel, MarketParamsRaw, PoolStateRaw, PoolSyncData};
+use common::types::{HubAssetKey, MarketParamsRaw, PoolStateRaw, PoolSyncData};
 use soroban_sdk::Env;
 
 pub(crate) fn market_exists(_env: &Env, _hub_asset: &HubAssetKey) -> bool {
@@ -34,14 +34,6 @@ pub(crate) fn write_params(_env: &Env, _hub_asset: &HubAssetKey, _params: &Marke
 }
 
 pub(crate) fn write_state(_env: &Env, _hub_asset: &HubAssetKey, _state: &PoolStateRaw) {
-    unimplemented!("persistent storage")
-}
-
-pub(crate) fn write_rate_model(
-    _env: &Env,
-    _hub_asset: &HubAssetKey,
-    _model: &InterestRateModel,
-) -> MarketParamsRaw {
     unimplemented!("persistent storage")
 }
 

@@ -51,6 +51,27 @@ theorem isHalfUp_eq {n d q : Int} (hd : 0 < d) (h : IsHalfUp n d q) : q = huD n 
   rw [IsHalfUp.iff_isFloor hd] at h
   exact isFloor_eq (by omega) h
 
+/-- Upper bound on exact value in terms of the half-up chain and the
+rounding allowance of its three conversions. -/
+theorem exact_le_half_up_with_rounding (s i p : Int) (hp : 0 ≤ p) :
+    2 * (s * i * p) ≤
+      (2 * huv s i p + 1) * (10^27 * 10^9 * 10^18) + 10^27 * (10^9 + 1) * p := by
+  have rounding (n d : Int) (hd : 0 < d) : 2 * n ≤ (2 * huD n d + 1) * d := by
+    have h := (Int.ediv_lt_iff_lt_mul (show 0 < 2 * d by omega)).mp
+      (show huD n d < huD n d + 1 by omega)
+    change 2 * n + d < (huD n d + 1) * (2 * d) at h
+    linarith
+  let ray := huD (s * i) (10^27)
+  let wad := huD ray (10^9)
+  have hRay := mul_le_mul_of_nonneg_right (rounding (s * i) (10^27) (by norm_num)) hp
+  have hWad := mul_le_mul_of_nonneg_right (rounding ray (10^9) (by norm_num)) hp
+  have hValue := rounding (wad * p) (10^18) (by norm_num)
+  change 2 * (s * i) * p ≤ (2 * ray + 1) * 10^27 * p at hRay
+  change 2 * ray * p ≤ (2 * wad + 1) * 10^9 * p at hWad
+  change 2 * (s * i * p) ≤
+    (2 * huD (wad * p) (10^18) + 1) * (10^27 * 10^9 * 10^18) + 10^27 * (10^9 + 1) * p
+  linear_combination hRay + 10^27 * hWad + (10^27 * 10^9) * hValue
+
 theorem isCeil_eq {n d q : Int} (hd : 0 < d) (h : IsCeil n d q) : q = clD n d := by
   rw [isCeil_pos hd] at h
   apply isFloor_eq hd
@@ -99,11 +120,11 @@ theorem chains_bounds (s i p : Std.I128) (h : VD s.val i.val p.val) :
     fv s.val i.val p.val * (10^27 * 10^9 * 10^18) ≤ s.val * i.val * p.val ∧
     s.val * i.val * p.val ≤ cv s.val i.val p.val * (10^27 * 10^9 * 10^18) := by
   obtain ⟨hs, hi, hp, hA, hB⟩ := h
-  obtain ⟨vf, v, vc, e1, e2, e3, l1, l2⟩ := position_value_bracket () s i p hs hi hp hA hB
-  obtain ⟨vf', vc', e1', e3', x1, x2⟩ := position_value_floor_ceil_exact () s i p hs hi hp hA hB
-  have hf := pvf_val () s i p ⟨hs, hi, hp, hA, hB⟩
-  have hh := pv_val () s i p ⟨hs, hi, hp, hA, hB⟩
-  have hc := pvc_val () s i p ⟨hs, hi, hp, hA, hB⟩
+  obtain ⟨vf, v, vc, e1, e2, e3, l1, l2⟩ := position_value_bracket default s i p hs hi hp hA hB
+  obtain ⟨vf', vc', e1', e3', x1, x2⟩ := position_value_floor_ceil_exact default s i p hs hi hp hA hB
+  have hf := pvf_val default s i p ⟨hs, hi, hp, hA, hB⟩
+  have hh := pv_val default s i p ⟨hs, hi, hp, hA, hB⟩
+  have hc := pvc_val default s i p ⟨hs, hi, hp, hA, hB⟩
   rw [e1, WP.spec_ok] at hf
   rw [e2, WP.spec_ok] at hh
   rw [e3, WP.spec_ok] at hc

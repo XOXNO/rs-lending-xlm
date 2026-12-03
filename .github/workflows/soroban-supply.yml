@@ -1,0 +1,101 @@
+name: Soroban Supply Replay
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "contracts/**"
+      - "common/**"
+      - "interfaces/**"
+      - "mock/**"
+      - "tests/test-harness/**"
+      - "vendor/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - "verification/soroban/**"
+      - ".github/scripts/install-elan.sh"
+      - ".github/scripts/install-stellar-cli.sh"
+      - ".github/scripts/run-soroban-supply.sh"
+      - ".github/workflows/soroban-supply.yml"
+  pull_request:
+    paths:
+      - "contracts/**"
+      - "common/**"
+      - "interfaces/**"
+      - "mock/**"
+      - "tests/test-harness/**"
+      - "vendor/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - "verification/soroban/**"
+      - ".github/scripts/install-elan.sh"
+      - ".github/scripts/install-stellar-cli.sh"
+      - ".github/scripts/run-soroban-supply.sh"
+      - ".github/workflows/soroban-supply.yml"
+  workflow_dispatch:
+    inputs:
+      foundation_revision:
+        description: Full Soroban Lean candidate SHA, or leave blank for the checked-in candidate
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.foundation_revision }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  supply-replay:
+    name: Supply replay (${{ matrix.lane }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: historical
+            foundation_revision: ""
+          - lane: candidate
+            foundation_revision: ${{ inputs.foundation_revision || '11b2c4fc53789ba0533b2bf7dcb59585becfe0c3' }}
+    env:
+      CARGO_BUILD_JOBS: "2"
+      STELLAR_VERSION: "28.0.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: "1.99.1"
+          targets: wasm32v1-none
+
+      - name: Install Stellar CLI
+        run: bash .github/scripts/install-stellar-cli.sh
+
+      - name: Install elan
+        run: bash .github/scripts/install-elan.sh
+
+      - name: Compare native and Lean Supply execution
+        env:
+          FOUNDATION_REVISION: ${{ matrix.foundation_revision }}
+        run: |
+          args=("$RUNNER_TEMP/soroban-supply")
+          if [[ -n $FOUNDATION_REVISION ]]; then
+            args+=("$FOUNDATION_REVISION")
+          fi
+          bash .github/scripts/run-soroban-supply.sh "${args[@]}"
+
+      - name: Upload replay evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: soroban-supply-replay-${{ matrix.lane }}
+          path: ${{ runner.temp }}/soroban-supply

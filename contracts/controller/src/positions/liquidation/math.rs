@@ -14,6 +14,7 @@ use super::curve::{
     estimate_liquidation_amount, max_bonus_for_threshold, BonusBounds, LiquidationCurve,
     LiquidationSnapshot,
 };
+use crate::constants::MAX_LIQUIDATION_QUOTE_SHORTFALL_WAD;
 use crate::context::Context;
 use crate::payments;
 use crate::risk;
@@ -30,7 +31,7 @@ pub(crate) struct NormalizedRepaymentPlan {
     /// The kept repayment covers the account's whole debt.
     pub repays_all_debt: bool,
     /// The account is insolvent and the kept repayment reaches the collateral-backed
-    /// quote within one native unit per debt leg.
+    /// quote within the capped native-unit rounding allowance.
     pub seize_all: bool,
 }
 
@@ -218,10 +219,15 @@ pub(crate) fn normalize_repayment_plan(
 
     // Sum the final entries before moving them. Plan validation checks equality.
     let repay_usd = sum_repaid_usd(env, &final_repayment_tokens);
+    // A native unit can have substantial USD value for a low-decimal, high-price debt asset.
+    // Bound the quote shortfall independently of the unit's value before awarding all collateral.
     let seize_all = insolvent
         && repay_usd > Wad::ZERO
-        && repay_usd.checked_add(env, one_unit_per_leg_usd(env, &final_repayment_tokens))
-            >= ideal_repayment_usd;
+        && {
+            let rounding_allowance = one_unit_per_leg_usd(env, &final_repayment_tokens)
+                .min(Wad::from(MAX_LIQUIDATION_QUOTE_SHORTFALL_WAD));
+            repay_usd.checked_add(env, rounding_allowance) >= ideal_repayment_usd
+        };
     let repays_all_debt =
         full_close && repays_every_debt_leg(env, account, &final_repayment_tokens, cache);
     NormalizedRepaymentPlan {
@@ -300,20 +306,23 @@ fn repays_every_debt_leg(
     if repaid.len() != account.borrow_positions.len() {
         return false;
     }
-    repaid.iter().all(|entry| {
+    for entry in repaid.iter() {
         let Some(raw) = account.borrow_positions.get(entry.hub_asset.clone()) else {
             return false;
         };
         let position: DebtPosition = (&raw).into();
         let borrow_index = cache.cached_market_index(&entry.hub_asset).borrow_index;
-        entry.amount
-            >= unscale_borrow_ceil(
-                env,
-                position.scaled_amount,
-                borrow_index,
-                entry.feed.asset_decimals,
-            )
-    })
+        let balance = unscale_borrow_ceil(
+            env,
+            position.scaled_amount,
+            borrow_index,
+            entry.feed.asset_decimals,
+        );
+        if entry.amount < balance {
+            return false;
+        }
+    }
+    true
 }
 
 /// Sums the WAD USD value of one native unit of each debt position.
@@ -529,6 +538,22 @@ pub(crate) fn release_unbacked_repayment(
     repayment.repay_usd = sum_repaid_usd(env, &repayment.repaid);
     repayment.full_close = false;
     repayment.repays_all_debt = false;
+}
+
+/// Releases every planned token when there is no seizure, including legs
+/// whose recorded USD value rounded to zero.
+pub(crate) fn release_all_repayment(env: &Env, repayment: &mut NormalizedRepaymentPlan) {
+    for entry in repayment.repaid.iter() {
+        repayment.refunds.push_back(PaymentTuple {
+            asset: entry.hub_asset.asset,
+            amount: entry.amount,
+        });
+    }
+    repayment.repaid = Vec::new(env);
+    repayment.repay_usd = Wad::ZERO;
+    repayment.full_close = false;
+    repayment.repays_all_debt = false;
+    repayment.seize_all = false;
 }
 
 /// Splits credit-mode shares with `fee = ceil(fee_rate * bonus_scaled)`.

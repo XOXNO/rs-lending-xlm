@@ -2,8 +2,8 @@
 //! `validate_*` function panics with a specific error code when its check fails.
 
 use crate::constants::{
-    BPS, MAX_LIQUIDATION_TARGET_HF_WAD, MAX_MARKET_ENTRY_RAY, MAX_REASONABLE_PRICE_WAD,
-    MAX_TOLERANCE, MIN_SANITY_BAND_BPS, MIN_TOLERANCE, RAY_DECIMALS, WAD,
+    BPS, MAX_MARKET_ENTRY_RAY, MAX_REASONABLE_PRICE_WAD, MAX_TOLERANCE, MIN_SANITY_BAND_BPS,
+    MIN_TOLERANCE, RAY_DECIMALS, WAD,
 };
 use crate::errors::{CollateralError, FlashLoanError, GenericError, OracleError};
 use crate::math::fp::{Bps, Wad};
@@ -73,9 +73,13 @@ pub fn require_cap_within_asset_domain(env: &Env, cap: i128, asset_decimals: u32
 /// Asserts that `receiver`'s executable is a Wasm contract, panicking with
 /// `FlashLoanError::InvalidFlashloanReceiver` otherwise.
 pub fn require_wasm_receiver(env: &Env, receiver: &Address) {
+    require_wasm_executable(env, receiver.executable());
+}
+
+fn require_wasm_executable(env: &Env, executable: Option<Executable>) {
     assert_with_error!(
         env,
-        matches!(receiver.executable(), Some(Executable::Wasm(_))),
+        matches!(executable, Some(Executable::Wasm(_))),
         FlashLoanError::InvalidFlashloanReceiver
     );
 }
@@ -109,32 +113,9 @@ pub fn validate_risk_bounds(env: &Env, ltv: u32, threshold: u32, bonus: u32) {
     );
 }
 
-/// Asserts that `target_hf_wad` lies in `(WAD, MAX_LIQUIDATION_TARGET_HF_WAD]`,
-/// that `hf_for_max_bonus_wad` lies in `(0, target_hf_wad)`, and that
-/// `bonus_factor_bps` lies in `(0, BPS]`. Panics with
-/// `CollateralError::InvalidLiquidationCurve` if any check fails.
-pub fn validate_liquidation_curve(
-    env: &Env,
-    target_hf_wad: i128,
-    hf_for_max_bonus_wad: i128,
-    bonus_factor_bps: u32,
-) {
-    assert_with_error!(
-        env,
-        target_hf_wad > WAD && target_hf_wad <= MAX_LIQUIDATION_TARGET_HF_WAD,
-        CollateralError::InvalidLiquidationCurve
-    );
-    assert_with_error!(
-        env,
-        hf_for_max_bonus_wad > 0 && hf_for_max_bonus_wad < target_hf_wad,
-        CollateralError::InvalidLiquidationCurve
-    );
-    assert_with_error!(
-        env,
-        bonus_factor_bps > 0 && i128::from(bonus_factor_bps) <= BPS,
-        CollateralError::InvalidLiquidationCurve
-    );
-}
+#[path = "validation/liquidation_curve.rs"]
+mod liquidation_curve;
+pub use liquidation_curve::validate_liquidation_curve;
 
 /// Asserts that `tolerance.upper_ratio_bps` and `tolerance.lower_ratio_bps`
 /// fall within their configured bounds around `BPS`, and that

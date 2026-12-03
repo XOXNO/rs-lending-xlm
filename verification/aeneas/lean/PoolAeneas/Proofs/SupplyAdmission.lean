@@ -7,6 +7,61 @@ open Aeneas Aeneas.Std Result
 open FixedPoint.Spec
 open pool_aeneas
 
+/-- The asset rescale is checked before division by the supply index. -/
+theorem supply_rescale_overflows {env : Env} {amount : I128} {decimals : U32}
+    {index : math.fp.Ray}
+    (supported : decimals.val < 27)
+    (overflow : ¬ (-2^127 ≤ amount.val * 10^(27 - decimals.val) ∧
+      amount.val * 10^(27 - decimals.val) < 2^127)) :
+    rates.scaling.calculate_scaled_supply env amount decimals index = fail .panic := by
+  have rayDecimals : constants.shared.RAY_DECIMALS.val = 27 := by simp [constants.shared.RAY_DECIMALS]
+  have rescaled := rescale_up_overflow
+    math.fp_core.rescale_half_up.closure.Insts.CoreOpsFunctionFnPairI128OptionI128I128
+    env amount decimals constants.shared.RAY_DECIMALS env
+    (by simpa only [rayDecimals] using supported)
+    (Or.inr (by simpa only [rayDecimals] using overflow))
+  simp [rates.scaling.calculate_scaled_supply, math.fp.Ray.from_asset,
+    math.fp_core.rescale_half_up, rescaled]
+
+/-- When the rescale fits, the generated zero-divisor assertion runs before
+either the narrow or widened multiply-divide path. -/
+theorem supply_zero_index_rejects {env : Env} {amount : I128} {decimals : U32}
+    {index : math.fp.Ray}
+    (supported : decimals.val < 27)
+    (fits : -2^127 ≤ amount.val * 10^(27 - decimals.val) ∧
+      amount.val * 10^(27 - decimals.val) < 2^127)
+    (zero : index = 0#i128) :
+    rates.scaling.calculate_scaled_supply env amount decimals index = fail .assertionFailure := by
+  obtain ⟨_, scaled, _⟩ := spec_imp_eq_ok (from_asset_spec env amount decimals supported fits)
+  simp [rates.scaling.calculate_scaled_supply, scaled, zero, math.fp.Ray.div_floor,
+    math.fp_core.mul_div_floor, math.fp_core.require_nonzero_divisor, massert]
+
+/-- The RAY conversion can fit while the scaled share count does not.
+The quotient is checked only after a successful conversion and positive index. -/
+theorem supply_scaled_quotient_overflows {env : Env} {amount : I128} {decimals : U32}
+    {index : math.fp.Ray}
+    (supported : decimals.val < 27)
+    (fits : -2^127 ≤ amount.val * 10^(27 - decimals.val) ∧
+      amount.val * 10^(27 - decimals.val) < 2^127)
+    (positive : 0 < index.val)
+    (overflow : let q := amount.val * 10^(27 - decimals.val) * 10^27 / index.val
+      ¬ (-2^127 ≤ q ∧ q < 2^127)) :
+    rates.scaling.calculate_scaled_supply env amount decimals index = fail .panic := by
+  obtain ⟨scaled, converted, value⟩ := spec_imp_eq_ok (from_asset_spec env amount decimals supported fits)
+  let q := scaled.val * constants.shared.RAY.val / index.val
+  have floor := isFloor_ediv (scaled.val * constants.shared.RAY.val) index.val positive
+  have outside : ¬ IScalar.inBounds .I128 q := by
+    simpa [q, value, ray_val, IScalar.inBounds, IScalarTy.numBits] using overflow
+  have failed : IScalar.tryMkOpt .I128 q = none := by
+    have cast := IScalar.tryMkOpt_eq .I128 q
+    cases h : IScalar.tryMkOpt .I128 q with
+    | none => rfl
+    | some result =>
+      rw [h] at cast
+      exact (outside (cast.1 ▸ result.hBounds)).elim
+  have divided := mul_div_floor_outcome env scaled constants.shared.RAY index (ne_of_gt positive) q floor
+  simp [rates.scaling.calculate_scaled_supply, converted, math.fp.Ray.div_floor, divided, failed]
+
 /-- Successful receipt scaling returns the exact share floor. Both the
     intermediate asset rescaling and the final share count fit by success. -/
 theorem calculate_scaled_supply_eq_ok (env : Env) (amount : Std.I128)
@@ -14,22 +69,14 @@ theorem calculate_scaled_supply_eq_ok (env : Env) (amount : Std.I128)
     (positiveIndex : 0 < index.val)
     (calculated : rates.scaling.calculate_scaled_supply env amount dec index = ok minted) :
     IsFloor (amount.val * 10^(27 - dec.val) * 10^27) index.val minted.val := by
-  unfold rates.scaling.calculate_scaled_supply at calculated
-  obtain ⟨scaled, scaledOk, divided⟩ := PoolAeneas.Proofs.bind_eq_ok calculated
   have fits : -2^127 ≤ amount.val * 10^(27 - dec.val) ∧
       amount.val * 10^(27 - dec.val) < 2^127 := by
     by_contra overflow
-    have copy := scaledOk
-    unfold math.fp.Ray.from_asset math.fp_core.rescale_half_up at copy
-    obtain ⟨_, rescaled, _⟩ := PoolAeneas.Proofs.bind_eq_ok copy
-    have rayDecimals : constants.shared.RAY_DECIMALS.val = 27 := by simp [constants.shared.RAY_DECIMALS]
-    have aborted := rescale_up_overflow
-      math.fp_core.rescale_half_up.closure.Insts.CoreOpsFunctionFnPairI128OptionI128I128
-      env amount dec constants.shared.RAY_DECIMALS
-      env (by simpa only [rayDecimals] using decimals)
-      (Or.inr (by simpa only [rayDecimals] using overflow))
-    rw [aborted] at rescaled
-    simp at rescaled
+    have aborted := supply_rescale_overflows (env := env) (index := index) decimals overflow
+    rw [aborted] at calculated
+    simp at calculated
+  unfold rates.scaling.calculate_scaled_supply at calculated
+  obtain ⟨scaled, scaledOk, divided⟩ := PoolAeneas.Proofs.bind_eq_ok calculated
   have scaledVal := spec_ok_eq (from_asset_spec env amount dec decimals fits) scaledOk
   unfold math.fp.Ray.div_floor at divided
   obtain ⟨quotient, quotientOk, result⟩ := PoolAeneas.Proofs.bind_eq_ok divided
@@ -65,14 +112,16 @@ theorem supply_apply_rejects_zero_share_receipt
   have amountNonzero : entry.action.amount ≠ 0#i128 := by
     intro zero
     simp [zero] at positive
-  unfold ops.supply.apply
-  simp only [loaded, bind_ok]
-  change Aeneas.Std.bind (guards.require_backed_market env cache) _ = _
-  rw [backed, bind_ok]
-  change Aeneas.Std.bind (rates.scaling.calculate_scaled_supply cache.env entry.action.amount
-    cache.params.asset_decimals cache.supply_index) _ = _
-  rw [calculated, bind_ok, ite_eq_right amountNonzero]
-  simp [math.fp.Ray.raw, IScalar.lt_equiv, mintedZero, massert]
+  have failed : ops.supply.prepare env entry = fail .assertionFailure := by
+    unfold ops.supply.prepare
+    simp only [loaded, bind_ok]
+    change Aeneas.Std.bind (guards.require_backed_market env cache) _ = _
+    rw [backed, bind_ok]
+    change Aeneas.Std.bind (rates.scaling.calculate_scaled_supply cache.env entry.action.amount
+      cache.params.asset_decimals cache.supply_index) _ = _
+    rw [calculated, bind_ok, ite_eq_right amountNonzero]
+    simp [math.fp.Ray.raw, IScalar.lt_equiv, mintedZero, massert]
+  simp [ops.supply.apply, failed]
 
 /-- With the protocol bounds on asset decimals and supply index, the exact
     share floor of every positive receipt is at least one. -/

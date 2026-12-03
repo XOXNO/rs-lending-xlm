@@ -16,6 +16,38 @@
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Env;
 
+pub struct Storage;
+pub struct Instance;
+
+impl Env {
+    pub fn storage(&self) -> Storage {
+        unimplemented!("opaque: Soroban storage handle")
+    }
+}
+
+impl Storage {
+    pub fn instance(&self) -> Instance {
+        unimplemented!("opaque: Soroban instance storage")
+    }
+}
+
+impl Instance {
+    pub fn get<K, V>(&self, _key: &K) -> Option<V> {
+        unimplemented!("opaque: Soroban instance storage read and decode")
+    }
+}
+
+
+/// Opaque byte payload passed from a typed entry to its operation.
+#[derive(Clone)]
+pub struct Bytes;
+
+impl Bytes {
+    pub fn is_empty(&self) -> bool {
+        todo!()
+    }
+}
+
 /// A contract error, as `#[contracterror]` enums convert into.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Error {
@@ -106,6 +138,25 @@ pub struct Address {
     _opaque: u64,
 }
 
+pub enum Executable {
+    Wasm(BytesN<32>),
+    StellarAsset,
+    Account,
+}
+
+/// Fixed length opaque SDK byte value used by executable classification.
+pub struct BytesN<const N: usize>;
+
+impl Address {
+    pub fn executable(&self) -> Option<Executable> {
+        unimplemented!("opaque: SDK executable lookup")
+    }
+
+    pub fn require_auth(&self) {
+        unimplemented!("opaque: Soroban authorization")
+    }
+}
+
 impl PartialEq for Address {
     fn eq(&self, _other: &Self) -> bool {
         unimplemented!("host function")
@@ -121,6 +172,10 @@ pub struct Vec<T> {
 }
 
 impl<T> Vec<T> {
+    pub fn from_array<const N: usize>(_env: &Env, _items: [T; N]) -> Self {
+        unimplemented!("opaque: Soroban vector allocation and element encoding")
+    }
+
     pub fn new(_env: &Env) -> Self {
         unimplemented!("host function")
     }
@@ -131,6 +186,9 @@ impl<T> Vec<T> {
         unimplemented!("host function")
     }
     pub fn get(&self, _i: u32) -> Option<T> {
+        unimplemented!("host function")
+    }
+    pub fn get_unchecked(&self, _i: u32) -> T {
         unimplemented!("host function")
     }
     pub fn set(&mut self, _i: u32, _v: T) {
@@ -181,6 +239,19 @@ impl<T> IntoIterator for &Vec<T> {
     }
 }
 
+// Marker stand-ins for SDK value conversion bounds on generic map helpers.
+// This shim never converts SDK values. Lean models the map operations.
+pub struct Val;
+pub trait IntoVal<E, V> {
+    fn into_val(&self, _env: &E) -> V {
+        unimplemented!("typed SDK encoding")
+    }
+}
+impl IntoVal<Env, Vec<Val>> for (Address, u64, Address, i128, i128, i128, Address, Bytes) {}
+pub trait TryFromVal<E, V> {}
+impl<T> IntoVal<Env, Val> for T {}
+impl<T> TryFromVal<Env, Val> for T {}
+
 /// `soroban_sdk::Map<K, V>`: a host-managed ordered map.
 #[derive(Clone, Debug)]
 pub struct Map<K, V> {
@@ -215,4 +286,55 @@ impl<K, V> Map<K, V> {
     pub fn iter(&self) -> VecIter<(K, V)> {
         unimplemented!("host function")
     }
+}
+
+/// Only the extracted iterator stand-ins need a dummy allocation environment.
+pub fn empty_env() -> Env {
+    Env
+}
+
+impl Env {
+    pub fn current_contract_address(&self) -> Address {
+        unimplemented!("opaque: current Soroban contract address")
+    }
+}
+
+pub mod token {
+    use crate::{Address, Env};
+
+    pub struct Client<'a>(core::marker::PhantomData<&'a Env>);
+
+    impl<'a> Client<'a> {
+        pub fn new(_env: &'a Env, _asset: &Address) -> Self {
+            unimplemented!("opaque: token client construction")
+        }
+
+        pub fn balance(&self, _holder: &Address) -> i128 {
+            unimplemented!("opaque: token balance observation")
+        }
+
+        pub fn transfer(&self, _from: &Address, _to: &Address, _amount: &i128) {
+            unimplemented!("opaque: token transfer")
+        }
+    }
+}
+
+pub struct Symbol;
+
+impl Symbol {
+    pub fn new(_env: &Env, _name: &str) -> Self {
+        unimplemented!("typed SDK Symbol")
+    }
+}
+
+impl Env {
+    pub fn invoke_contract<T>(&self, _callee: &Address, _symbol: &Symbol, _arguments: Vec<Val>) -> T {
+        unimplemented!("typed SDK child call")
+    }
+}
+
+#[macro_export]
+macro_rules! vec {
+    ($env:expr $(,)?) => { $crate::Vec::new($env) };
+    ($env:expr, $($x:expr),+ $(,)?) => { $crate::Vec::from_array($env, [$($x),+]) };
 }

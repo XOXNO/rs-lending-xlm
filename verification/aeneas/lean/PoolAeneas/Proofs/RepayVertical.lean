@@ -73,11 +73,9 @@ decimal bound.  In particular, callers do not assume the intermediate debt
 valuation fits `i128`: successful execution itself proves that fact through
 `repay_fit_of_ok`.
 
-This theorem is intentionally source-level.  A public endpoint proof must
-separately establish that the exact pinned Wasm function refines this model and
-compose the Controller/Pool call, measured token receipt, refund transfer,
-authorization, storage, events, exact error and outer rollback in Soroban
-Lean. -/
+The Soroban Lean integration can reuse this witness to relate the accounting
+to storage, refund transfers, events, and rollback. The linked Controller
+receipt and production Host correspondence require separate proofs. -/
 theorem repay_accounting_summary_nofit (env : Env) (action : types.pool.PoolAction)
     (c : market_cache.Cache) (hsync : ops.synced_market env action.hub_asset = ok c)
     (hinv : PoolInv c) (hdec : c.params.asset_decimals.val ≤ 18)

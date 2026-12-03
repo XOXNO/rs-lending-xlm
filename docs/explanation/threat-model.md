@@ -493,8 +493,8 @@ Position and route limits reduce work but do not prove every maximum-size
 operation fits CPU, memory, footprint, and oracle-call budgets.
 Caller-supplied vectors still cost resources. A full-risk threshold refresh
 aborts the whole batch only when it lowers an account's HF below both 1.05 and
-its pre-refresh value, so an account already below 1.05 does not abort it. An
-LTV-only refresh has no final gate.
+its pre-refresh value. An account already below 1.05 can pass if the refresh
+preserves or improves its health. An LTV-only refresh has no final gate.
 
 Curve LP sources take at most 3 coins (`MAX_CURVE_COINS`). Under the default
 Soroban budget with mainnet per-invocation limits, the

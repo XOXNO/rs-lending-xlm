@@ -1,0 +1,54 @@
+v2.1.0 Protocol 28 narrow Flash rerun
+
+lending_source_commit=14eebb77ec611f9725eded9bcd04103201707eeb
+fixture_formatting_commit=d321567640b5ae7aac75667962c914f0f8dfeed3
+fixture_diff=Rust use declarations reordered only
+soroban_lean_commit=681b149eb63acc88f7688628dc5cf112d15c0900
+lean_toolchain=leanprover/lean4:v4.36.0-rc2
+rustc=rustc 1.99.1 (58cf8f9c3 2026-10-13)
+stellar=stellar 30.0.1 (f2a7b74175c34585f3b30a1abf42a2d41cbcc390)
+receiver_build=stellar contract build --locked --package <receiver> --optimize=false
+native_run=cargo test --locked -p test-harness --test <fixture> -- --ignored --exact <test>
+lean_run=lean -DwarningAsError=true --run <checker-or-generated-replay> <pinned-artifacts>
+lean_source_closures=Lean --src-deps, recursively resolved and recorded in theorem.sources
+
+Checked fixture artifacts (SHA-256):
+53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b  controller.wasm
+808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928  pool.wasm
+74ff76ca61f8e62de42fc3fdf5fd68fe969b6974fa362081ae1f4ffef5e2cffb  position_nft.wasm
+a250d43bfca2867965910abdb39308a7b16173699edb12e6c9116eddd7c33542  price_aggregator.wasm
+e1142b24d0f5295790c92e307ca314bb1d86dfb828ac3ea90c028c4a571cc6b6  flash_loan_receiver.wasm
+724fca48432ad8e00e9baa279849729f5863394db63d64826b153f18f2049fe9  flash_position_receiver.wasm
+f8de3ea41032b1b22205c594c20f07ee7614b06a138458d6ba2b31a29d8c725e  mock_oracle.wasm
+
+pool-flash-minimum-narrow
+  Historical audit transcript:
+  8e97011766a54968dbcdee3eee74c639f489037192e24097702a2c312c4ca77c  verification/soroban/inventory/reviews/pool-flash-minimum-narrow.transcript.txt
+  kernel/allowed axiom checks passed for the exact declarations:
+  LendingVerification.PoolFlashMinimum.loaded_public_flash_fee_reaches_wide_arithmetic
+  LendingVerification.PoolFlashMinimum.loaded_wide_result_returns_flash_fee_to_public
+  LendingVerification.PoolFlashMinimum.loaded_public_flash_fee_rounding_handoff
+  36b1952fbca467c1475dd946102f7bf13881dce7a29d9e527397f51d06fed72d  verification/soroban/pool-endpoints/PoolFlashMinimumCheck.lean
+  4006bb09e65069885acb583b733d3f186121b0e71a756ef79ce07bb340608c40  tests/test-harness/tests/flash_loan_linked_wasm.rs
+  flash_loan_compiled_minimum_fee_and_shortfall_rollback: 1 passed; 0 failed
+  b4ab2621c325fcfc00b722c04c49102caa05a07d4e8ced7b9ff37bfe63fda479  FlashLoan.lean (generated from current fixtures)
+
+flash-position-collateral-minimum-narrow
+  Historical audit transcript:
+  14918063e6e0d74024debf73cd53a347f299637c7719c56f4b127aaf3b4699c2  verification/soroban/inventory/reviews/flash-position-minimum-narrow.transcript.txt
+  kernel/allowed axiom checks passed for the exact declarations:
+  LendingStrategy.FlashPositionMinimum.min_flag_exact
+  LendingStrategy.FlashPositionMinimum.loaded_flash_position_accepts_collateral_minimum
+  LendingStrategy.FlashPositionMinimum.loaded_flash_position_rejects_collateral_shortfall
+  9951e5de5f3d2c0395b4fe4b524cc2b9e3c7a3a5a432a812d515a4a3888292be  verification/soroban/controller-endpoints/FlashPositionMinimumCheck.lean
+  68494ef0896861d3acb1e6c0c5c4fea1fa12eea519346d2b92916d0a6d9c87fa  tests/test-harness/tests/flash_position_linked_wasm.rs
+  flash_position_compiled_books_fee_free_debt_and_rolls_back_short_collateral: 1 passed; 0 failed
+  55308dafad48c8a22f433071df0ce8463347c025d11958dd2ef21c193ef74838  FlashPosition.lean (generated from current fixtures)
+
+Checked results:
+Pool flash fee wrapper matches the exact wide-division caller and minimum suffix.
+Controller flash-position measured collateral minimum and its branch targets match.
+Lean flash loan replay passed: minimum fee, exact repayment, and shortfall rollback.
+Lean flash position replay passed: fee-free opening and post-callback shortfall rollback.
+
+Existing narrow scope and exclusions apply. No endpoint, formula, or production credit.

@@ -5,17 +5,17 @@
 # * a hand-copied stand-in differs from the production item it copies
 #   (check_standins.py), a copied proof file is out of date (sync_copies.py),
 #   or the release profile no longer traps on overflow;
-# * a regenerated Funs.lean/Types.lean differs from the committed one (the
-#   production code changed, so the proofs no longer describe it; set
-#   ALLOW_DRIFT=1 to re-check anyway);
+# * a regenerated Funs.lean/Types.lean differs from the tracked copy. The
+#   default check leaves the sources alone. ALLOW_DRIFT=1 installs the
+#   regenerated files before building the proofs;
 # * any proof breaks, or any declaration depends on `sorry` or a non-standard
 #   axiom (`#assert_standard_axioms` at the end of each library root).
 #
 # Needs AENEAS_HOME (the unpacked Aeneas release pinned in README.md), rustup
 # and elan. Usage: ./run.sh [rates|pool|controller|oracle ...]  (default: all)
 set -euo pipefail
+invocation_dir=$PWD
 cd "$(dirname "$0")"
-ROOT=$(pwd)
 
 : "${AENEAS_HOME:?set AENEAS_HOME to the unpacked Aeneas release (see README.md)}"
 
@@ -50,61 +50,107 @@ area_config() {
 AREAS=("$@")
 [ ${#AREAS[@]} -eq 0 ] && AREAS=(rates pool controller oracle)
 
+# Charon extracts only when Cargo invokes rustc. Start every extraction with
+# an empty target directory and keep the standalone crates' shims separate.
+# CARGO_TARGET_DIR selects a parent directory for this run's scratch space.
+scratch_parent=${CARGO_TARGET_DIR:-${TMPDIR:-/tmp}}
+case "$scratch_parent" in
+  /*) ;;
+  *) scratch_parent="$invocation_dir/$scratch_parent" ;;
+esac
+mkdir -p "$scratch_parent"
+scratch=$(mktemp -d "$scratch_parent/lending-aeneas.XXXXXX")
+trap 'rm -rf "$scratch"' EXIT
+mkdir "$scratch/lean"
+
 extract() {
   local area=$1
-  area_config "$area"
   local dir=$AREA_DIR llbc=$AREA_LLBC lib=$AREA_LIB
+  local cargo_target="$scratch/cargo/$area" llbc_file="$scratch/$llbc.llbc"
+  local lean_dest="$scratch/lean/$area"
+  local generated="$lean_dest/$lib"
   echo "== extract $area"
   if [ "$area" = controller ]; then
     # Translates only the call graph of the proved functions (--start-from list).
-    (cd controller && ./extract.sh)
+    local check_totals=1
+    if [ "${ALLOW_DRIFT:-0}" = 1 ]; then check_totals=0; fi
+    (cd "$dir" && CARGO_TARGET_DIR="$cargo_target" AENEAS_LLBC_DEST="$llbc_file" \
+      AENEAS_LEAN_DEST="$lean_dest" AENEAS_CHECK_TOTALS="$check_totals" \
+      KEEP_TEMPLATES=1 ./extract.sh)
   else
     # pool/ reads its extraction roots from [package.metadata.charon].
-    (cd "$dir" && mkdir -p target/llbc &&
-      "$AENEAS_HOME/charon" cargo --preset=aeneas --dest-file "target/llbc/$llbc.llbc" &&
-      "$AENEAS_HOME/aeneas" -backend lean -dest "$ROOT/lean/$lib" -split-files \
-        "target/llbc/$llbc.llbc")
-    # Aeneas writes templates for the hand-written external files, which live
-    # in FunsExternal.lean / TypesExternal.lean.
-    rm -f "lean/$lib"/*_Template.lean
+    (cd "$dir" && CARGO_TARGET_DIR="$cargo_target" \
+      "$AENEAS_HOME/charon" cargo --preset=aeneas --dest-file "$llbc_file" -- --locked &&
+      "$AENEAS_HOME/aeneas" -backend lean -dest "$lean_dest" -subdir "$lib" -split-files "$llbc_file")
   fi
+
   # Optional, documented workaround for an Aeneas code-generation bug in this
-  # area: <crate>/postextract.sh runs on the generated Lean before the drift
-  # check, so the committed files are its output.
+  # area. The committed files include this postprocessing.
   if [ -x "$dir/postextract.sh" ]; then
-    (cd "$dir" && ./postextract.sh "$ROOT/lean/$lib")
+    (cd "$dir" && ./postextract.sh "$generated")
   fi
+  python3 qualify_discriminants.py "$generated/Types.lean"
 }
 
-drift=0
+updates=()
+libraries=()
+drift=false
 for area in "${AREAS[@]}"; do
-  extract "$area"
   area_config "$area"
-  lib=$AREA_LIB
-  if git ls-files --error-unmatch "lean/$lib/Funs.lean" >/dev/null 2>&1 &&
-    ! git diff --quiet -- "lean/$lib/Funs.lean" "lean/$lib/Types.lean"; then
-    echo "extracted Lean for $area changed: the production code differs from what the proofs cover" >&2
-    git --no-pager diff --stat -- "lean/$lib/Funs.lean" "lean/$lib/Types.lean" >&2
-    drift=1
+  lean_dest="$scratch/lean/$area"
+  generated="$lean_dest/$AREA_LIB"
+  reference="lean/$AREA_LIB"
+  # A repeated area argument needs only one extraction and audit.
+  if [ -d "$lean_dest" ]; then continue; fi
+  mkdir "$lean_dest"
+  extract "$area"
+
+  # Template output is illustrative. The checked FunsExternal.lean and
+  # TypesExternal.lean define the behavior of external items.
+  if [ "$area" = controller ] && [ "${ALLOW_DRIFT:-0}" = 1 ] && [ -n "${KEEP_TEMPLATES:-}" ]; then
+    for file in FunsExternal_Template.lean TypesExternal_Template.lean; do
+      if [ -f "$generated/$file" ]; then mv "$generated/$file" "$scratch/lean/$file"; fi
+    done
   fi
+  rm -f "$generated/FunsExternal_Template.lean" "$generated/TypesExternal_Template.lean"
+  if ! diff -u <(printf '%s\n' "$AREA_LIB" "$AREA_LIB/Funs.lean" "$AREA_LIB/Types.lean") \
+      <(cd "$lean_dest" && find . -print | sed -n 's|^\./||p' | LC_ALL=C sort); then
+    echo "unexpected generated Lean file set for $area" >&2
+    exit 1
+  fi
+  git ls-files --error-unmatch -- "$reference/Funs.lean" "$reference/Types.lean" >/dev/null
+  for file in Funs.lean Types.lean; do
+    if ! cmp -s "$reference/$file" "$generated/$file"; then
+      echo "extraction drift: $reference/$file" >&2
+      updates+=("$area/$AREA_LIB/$file")
+      drift=true
+    fi
+  done
+  libraries+=("$AREA_LIB")
 done
-if [ "$drift" = 1 ] && [ "${ALLOW_DRIFT:-0}" != 1 ]; then exit 1; fi
+
+if "$drift"; then
+  if [ "${ALLOW_DRIFT:-0}" != 1 ]; then
+    echo 'Run with ALLOW_DRIFT=1 to update the generated Lean files and rebuild the proofs.' >&2
+    exit 1
+  fi
+  for file in "${updates[@]}"; do cp "$scratch/lean/$file" "lean/${file#*/}"; done
+fi
+for file in "$scratch/lean/"*_Template.lean; do
+  if [ -f "$file" ]; then cp "$file" lean/ControllerAeneas/; fi
+done
 
 cd lean
 lake exe cache get
-# One library at a time: each carries its own copy of the shared external
-# names, so they are never imported into the same Lean file.
 # After each build the library root is elaborated once more outside Lake's
 # cache: its last line, `#assert_standard_axioms`, also fails on a source
 # file that no root imports, and adding such a file does not invalidate the
 # cached root.
-libraries=()
-for area in "${AREAS[@]}"; do
-  area_config "$area"
-  libraries+=("$AREA_LIB")
-done
 for lib in FixedPoint "${libraries[@]}" PositionNftModel; do
   echo "== build $lib"
   lake build "$lib" | grep -v 'declarations audited'
   lake env lean "$lib.lean"
 done
+if [[ " ${libraries[*]} " == *" ControllerAeneas "* && " ${libraries[*]} " == *" PoolAeneas "* ]]; then
+  lake build CombinedAeneas
+fi

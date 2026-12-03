@@ -7,6 +7,8 @@
 //! copied or edited. See ../docs/oracle.md.
 #![no_std]
 
+extern crate self as common;
+
 pub mod constants;
 pub mod errors;
 pub mod math;

@@ -11,6 +11,7 @@ import sys
 import tarfile
 import tomllib
 
+from scope_native_wasmi_models import scope_external_models
 
 ROOT = Path(__file__).resolve().parents[3]
 HOST = ("soroban-env-host", "28.0.2", "36d7e5920c200939164cc58038224e2d90d7e2fabbfa505d6e2129d648dce7e2")
@@ -22,6 +23,11 @@ HOST_SOURCE_HASHES = {
     "src/budget/wasmi_helper.rs": "72c4869ce8a190b7afb82091692330700c6f43ba984164815d95ca3c1d62b6b3",
     "src/vm/fuel_refillable.rs": "b8e65b7971534028a2e4f2e865653cee23252a4b750ba5c9da35071b7b1cb110",
 }
+PREFLIGHT_WRAPPER = """
+    pub fn check_counter(counter: &Fuel, delta: u64) -> Result<(), TrapCode> {
+        counter.sufficient_fuel(delta)
+    }
+"""
 
 
 def digest(data):
@@ -75,8 +81,13 @@ def artifact_hashes(directory):
 
 def check(args):
     foundation = args.foundation.resolve()
-    pin_file = ROOT / "verification/soroban/supply/lakefile.lean"
-    match = re.search(r'@ "([0-9a-f]{40})"', pin_file.read_text())
+    if args.artifacts:
+        pin_file = ROOT / "verification/soroban/supply/lakefile.lean"
+        pin_pattern = r'sorobanLeanRev \|>.getD "([0-9a-f]{40})"'
+    else:
+        pin_file = ROOT / "verification/aeneas/integration/check-settlement.sh"
+        pin_pattern = r'^foundation=([0-9a-f]{40})$'
+    match = re.search(pin_pattern, pin_file.read_text(), re.M)
     require(match is not None, "missing lending SorobanLean pin")
     revision = match.group(1)
     require(git(foundation, "rev-parse", "HEAD") == revision, f"expected SorobanLean {revision}")
@@ -98,7 +109,7 @@ def check(args):
     require(set(names) == set(engine_dependencies), "unexpected Wasmi runtime dependencies")
     dependencies = {name: package(lock, name) for name in names}
     require(dependencies["wasmi_core"]["version"] == "0.13.0", "unexpected Wasmi core version")
-    artifacts = artifact_hashes(args.artifacts)
+    artifacts = artifact_hashes(args.artifacts) if args.artifacts else None
 
     output = args.output.resolve()
     require(not output.exists() or (output.is_dir() and not any(output.iterdir())), "use an empty output directory")
@@ -111,23 +122,31 @@ def check(args):
     sources(engine, engine_sources)
     (engine / "Cargo.lock").write_bytes(lock_bytes)
     entry = engine / native.ENTRY
+    wrappers = native.WRAPPERS.rstrip().removesuffix("}") + PREFLIGHT_WRAPPER + "}\n"
     with entry.open("a") as source:
-        source.write(native.WRAPPERS)
+        source.write(wrappers)
+
+    bridge = output / "Bridge.lean"
+    extra_bridge = Path(__file__).with_name("WasmiFuelPreflight.lean.inc")
+    bridge.write_text((native.EXAMPLE / "Bridge.lean").read_text() + "\n" + extra_bridge.read_text())
+    methods = {*native.METHODS, "NativeWasmiFuel.Code.store.Fuel.sufficient_fuel"}
+    theorems = [*native.THEOREMS, "NativeWasmiFuel.Bridge.sufficient_fuel_matches",
+                "NativeWasmiFuel.Bridge.sufficient_fuel_projects"]
 
     proof = output / "proof"
     command = [
         sys.executable, str(foundation / "scripts/extract.py"),
         "--manifest", str(engine / "Cargo.toml"), "--output", str(proof), "--name", "NativeWasmiFuel",
-        "--bridge", str(native.EXAMPLE / "Bridge.lean"), "--external-models", str(native.EXAMPLE),
+        "--bridge", str(bridge), "--external-models", str(native.EXAMPLE),
         "--cargo-arg=--lib", "--scope-lean-discriminants", "--check",
         "--charon", str(args.charon.resolve()), "--aeneas", str(args.aeneas.resolve()),
         "--aeneas-library", str(args.aeneas_library.resolve()),
     ]
-    for name in re.findall(r"^    pub fn (\w+)\(", native.WRAPPERS, re.M):
+    for name in re.findall(r"^    pub fn (\w+)\(", wrappers, re.M):
         command.extend(("--root", f"crate::native_fuel_proof::{name}"))
     for name in native.OPAQUE_TYPES:
         command.extend(("--opaque", name))
-    for name in native.THEOREMS:
+    for name in theorems:
         command.extend(("--theorem", name))
     subprocess.run(command, check=True)
 
@@ -137,12 +156,12 @@ def check(args):
         row["lean_name"] for row in translation["functions"]
         if row["is_local"] and not row["is_opaque"] and row["source"]["file"] in (native.STORE_SOURCE, native.CALLER_SOURCE)
     }
-    require(translation["crate"] == "soroban_wasmi" and native.METHODS.keys() <= translated,
+    require(translation["crate"] == "soroban_wasmi" and methods <= translated,
             "Wasmi fuel methods were not translated")
     translated_sources = {**engine_sources, native.ENTRY: digest(entry.read_bytes())}
     require(extraction["translated_local_sources_sha256"] == translated_sources,
             "translated source hashes do not match the pinned Wasmi engine")
-    require(extraction["lean_build_checked"] and set(extraction["checked_theorems"]) == set(native.THEOREMS),
+    require(extraction["lean_build_checked"] and set(extraction["checked_theorems"]) == set(theorems),
             "Lean did not audit every required fuel theorem")
     functions = {row["rust_name"] for row in translation["functions"] if row["is_opaque"]}
     types = {row["rust_name"] for row in translation["types"]
@@ -153,10 +172,14 @@ def check(args):
     for name, expected in dependencies.items():
         require(package(extracted_lock, name) == expected, f"extraction changed the locked dependency {name}")
 
+    # Keep the original extraction hashes and record a separately checked
+    # namespaced build for linking with the lending Aeneas modules.
+    scoped = scope_external_models(proof)
+    subprocess.run(["lake", "build"], cwd=proof, check=True)
     native_report = {
         "scope": "Protocol 28 dependency source extraction for Wasmi fuel counters",
         "protocol": 28,
-        "lending_release": "v2.1.0",
+        "lending_release": "v2.1.0" if artifacts else None,
         "lending_artifacts_sha256": artifacts,
         "lending_lock_sha256": digest(lock_bytes),
         "soroban_lean_revision": revision,
@@ -167,9 +190,10 @@ def check(args):
         "tool_versions": {"charon": translation["charon_version"], "aeneas": translation["aeneas_version"],
                           "lean": (foundation / "lean-toolchain").read_text().strip()},
         "native_wasmi_dependencies": dependencies,
-        "translated_methods": sorted(native.METHODS),
+        "translated_methods": sorted(methods),
         "checked_theorems": extraction["checked_theorems"],
         "external_models_sha256": extraction["external_models_sha256"],
+        **scoped,
         "assumptions": [
             "Aeneas models the reviewed foreign Rust types and functions used by the fuel methods.",
             "The fuel projection starts from translated Wasmi Fuel, Store, or Caller values.",
@@ -188,7 +212,8 @@ def check(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("foundation", "artifacts", "host-crate", "engine-crate", "output", "charon", "aeneas", "aeneas-library"):
+    parser.add_argument("--artifacts", type=Path, help="optionally verify the v2.1.0 artifact hashes")
+    for name in ("foundation", "host-crate", "engine-crate", "output", "charon", "aeneas", "aeneas-library"):
         parser.add_argument(f"--{name}", required=True, type=Path)
     try:
         check(parser.parse_args())

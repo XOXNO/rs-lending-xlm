@@ -17,9 +17,9 @@ covers the Map and Context model.
 | `release_unbacked_repayment` | releases at most the unbacked value, exact refunds, flags cleared |
 | `one_unit_per_leg_usd`, `one_unit_per_debt_leg_usd` | exact sums, never abort on their domain |
 | `whole_unit_repayment` | total correctness, `quote ≤ r ≤ D`, both raised outcomes and their rounding exact |
-| `normalize_repayment_plan` | total correctness (if the opaque `repays_every_debt_leg` returns), plan facts (`NormSpec`) |
+| `normalize_repayment_plan` | total correctness under the planning domain, plan facts (`NormSpec`), unchanged context, exact full repayment flag |
 | pipeline | `repayment_plan_spec`: per leg `repaid ≤ debt` and `≤ offered`, exact refunds, `repay_usd = Σ usd_wad` |
-| `repays_every_debt_leg` | opaque ([Aeneas issue 5](extraction.md#controller-aeneas-issues)): its flag is arbitrary in the model |
+| `repays_every_debt_leg` | exact length and per-entry coverage check with the original cached markets |
 
 The files are plain, non-`module` Lean files under
 `lean/ControllerAeneas/Proofs/`:
@@ -130,7 +130,7 @@ Then either `r = D` with `(D + U)·opb ≤ u·W` (floor test), or
 | `calc_tokens_conserved` | same | `amtSum entries + refSum refunds = Σ offered` | the spec's entries and refunds |
 | `release_unbacked_repayment_spec` | `math.rs::release_unbacked_repayment` | releases at most `E`, exact refunds, flags cleared (below) | `\|legs\| < 2^32`, `ExcessLegOK false` per leg, `Σ usd < 2^127` |
 | `normalize_tail_spec` | `normalize_repayment_plan` after the ideal is known | trimming, total, `seize_all` and record of `NormSpec` | as stated in the file |
-| `normalize_repayment_plan_spec` | `math.rs::normalize_repayment_plan` | never aborts. Plan satisfies `NormSpec` (below) | REP and `RepayLegTrimOK` per leg, `\|P\| < 2^32`, `Σ legUsd + Σ unit < 2^127`, `EstDomain`, `hwu`, `hrep` |
+| `normalize_repayment_plan_spec` | `math.rs::normalize_repayment_plan` | never aborts. Plan satisfies `NormSpec` (below) | REP and `RepayLegTrimOK` per leg, `\|P\| < 2^32`, `Σ legUsd + Σ unit < 2^127`, `EstDomain`, `hwu`, debt map length below `2^32` |
 | `repayment_plan_spec` | pipeline | per leg `repaid ≤ debt` and `≤ offered`, exact tokens, `repay_usd = Σ usd_wad` (below) | as `normalize_repayment_plan_spec` |
 | `whole_unit_returns` | `whole_unit_repayment` | discharges `hwu` | `WholeUnitAcctDom`, `max ≤ BPS·(BPS−1)` |
 
@@ -141,8 +141,10 @@ Then either `r = D` with `(D + U)·opb ≤ u·W` (floor test), or
   `full_close = repays_all_debt = false`. Bonus and `seize_all` are unchanged.
 * **`NormSpec`**: planned entries and refunds. Plan legs are a
   `LegLe`-sublist. Tokens are exact. `repay_usd = Σ usd_wad ≤ Σ legUsd`. A
-  full close is untrimmed. `seize_all → C < D`. The bonus is the estimate's
-  bonus. Quote `q ∈ [0, D]`. Insolvent: full close iff `q ≥ D`, else
+  full close is untrimmed. When `seize_all` is true, the account is insolvent,
+  the planned repayment is positive, and the quote shortfall is at most the
+  smaller of one native unit per retained debt leg and $0.01 in aggregate.
+  The bonus is the estimate's bonus. Quote `q ∈ [0, D]`. Insolvent: full close iff `q ≥ D`, else
   `repay_usd ≤ q`. Solvent partial: `repay_usd ≥ min(Σ legUsd, I)` for the
   ideal `I < D`. Certora: `liquidation_does_not_increase_repaid_debt`. The
   `split_liq_*` rules assume the acceptance behaviour that `NormSpec` states.
@@ -186,10 +188,9 @@ Helpers (all proved, doc comments in the files): `rp_huD_*`, `shape_*`,
     `dec ≤ 18`, price `≤ 10^36` and a RAY value that fits.
   * Every debt asset is priced.
   * `D + Σ unit < 2^127`.
-* **`hrep`**: `repays_every_debt_leg` is opaque (uninterpreted). The theorem
-  assumes it returns. Its Rust body is a lookup loop that can abort only where
-  `cached_market_index` (a pool fetch for an uncached key) or
-  `unscale_borrow_ceil` (overflow) can.
+* **Debt map length** fits a u32. The cached index, decimals and arithmetic
+  fit needed by the extracted coverage loop follow from the original
+  planned entries and their repayment-leg domain.
 * **`Σ legUsd + Σ unit < 2^127`**: the repaid value plus one native unit per
   leg, in WAD USD.
 
@@ -242,14 +243,16 @@ No counterexample to an intended property was found. Observations:
   `WholeUnitRaised`. A raise implies it, but the statement does not record
   it. The values of the `quote`-returning branches are not characterised
   beyond `r = quote`.
-* **`seize_all`**. Only `seize_all → C < D` is proved, not its exact value.
+* **Production `seize_all` settlement.** The measured-credit and share-value
+  theorems use the extracted Controller model. Actual token receipts and
+  cross-contract settlement remain proof obligations
+  ([liquidation vertical](liquidation-vertical.md)).
 * **Consistency with the seizure budget** passed to
   `release_unbacked_repayment` (the `unseized_usd` of
   `calculate_seized_collateral`). The proof shows only that at most that
   value is released. The per-leg seizure loop is proved on the seizure side
   ([controller-seizure.md](controller-seizure.md)).
-* **`repays_every_debt_leg`** (see Scope) and **`aggregate_positive_payments`**
-  are not proved ([controller.md](controller.md#not-covered)).
+* The merged repayment list remains an input to the normalization theorem.
 
 ## Axioms
 

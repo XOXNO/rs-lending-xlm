@@ -182,23 +182,35 @@ theorem quotient_is_nonnegative_spec (x y d : Std.I128) (hd : d.val ≠ 0) :
   by_cases hxn : x.val < 0 <;> by_cases hyn : y.val < 0 <;> by_cases hdn : d.val < 0 <;>
     simp_all <;> omega
 
-/-- **`mul_div_floor` is exact.** For every `i128` `x`, `y` and nonzero `d`
-whose exact floor `⌊x*y/d⌋` fits `i128`, `mul_div_floor` returns (does not
-abort) and its result is that floor. No other bound on the inputs. -/
-theorem mul_div_floor_spec (env : Env) (x y d : Std.I128) (hd : d.val ≠ 0)
-    (hfit : ∃ q : Int, IsFloor (x.val * y.val) d.val q ∧ -2^127 ≤ q ∧ q < 2^127) :
-    math.fp_core.mul_div_floor env x y d ⦃ q => IsFloor (x.val * y.val) d.val q.val ⦄ := by
-  obtain ⟨qf, hqf, hlo, hhi⟩ := hfit
-  have hbounds := i128_prod_bounds x y
-  have hd' : ¬ (d = 0#i128) := fun h => hd (by simp [h])
-  -- The widened path, shared by both fallbacks.
-  have wide : (do
-      let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
-      let nonneg ← math.fp_core.quotient_is_nonnegative x y d
-      let i ← aeneas_soroban_shim.I256.mul x256 y256
-      let i1 ← math.fp_core.div_floor_i256 env i d256 nonneg
-      math.fp_core.to_i128 env i1) ⦃ q => IsFloor (x.val * y.val) d.val q.val ⦄ := by
-    unfold math.fp_core.to_i256_operands
+unseal Result in
+/-- A total-correctness triple pins the result: a program that satisfies
+`m ⦃ P ⦄` is `ok v` for some `v` with `P v`. (The only effect of `Result` is
+failure, whose weakest precondition is `False`.) Used to state abort
+theorems as `¬ (m ⦃ _ => True ⦄)`. -/
+theorem spec_imp_eq_ok {α : Type} {m : Result α} {P : α → Prop} (h : m ⦃ v => P v ⦄) :
+    ∃ v, m = ok v ∧ P v := by
+  unfold WP.spec at h
+  exact Aeneas.Data.Coinductive.DWP.induction (θ := WP.effectWP)
+    (P := fun m _ => ∃ v, (show Result α from m) = ok v ∧ P v)
+    (fun v _ hv => ⟨v, rfl, hv⟩) (fun e k s hw => by cases e; exact hw.elim) h
+
+/-- The narrow and widened implementations agree on the floor. A
+non-representable quotient reaches the checked narrowing and fails. -/
+theorem mul_div_floor_outcome (env : Env) (x y d : I128) (hd : d.val ≠ 0)
+    (q : Int) (floor : IsFloor (x.val * y.val) d.val q) :
+    math.fp_core.mul_div_floor env x y d =
+      match IScalar.tryMkOpt .I128 q with
+      | some value => ok value
+      | none => fail .panic := by
+  have productBounds := i128_prod_bounds x y
+  have nonzero : d ≠ 0#i128 := fun zero => hd (by simp [zero])
+  let wideQuotient : Result aeneas_soroban_shim.I256 := do
+    let operands ← math.fp_core.to_i256_operands env x y d
+    let nonnegative ← math.fp_core.quotient_is_nonnegative x y d
+    let product ← aeneas_soroban_shim.I256.mul operands.1 operands.2.1
+    math.fp_core.div_floor_i256 env product operands.2.2 nonnegative
+  have exactWide : wideQuotient ⦃ r => IsFloor (x.val * y.val) d.val r ⦄ := by
+    unfold wideQuotient math.fp_core.to_i256_operands
     step as ⟨a, ha⟩
     step as ⟨b, hb⟩
     step as ⟨c, hc⟩
@@ -209,42 +221,71 @@ theorem mul_div_floor_spec (env : Env) (x y d : Std.I128) (hd : d.val ≠ 0)
         show aeneas_soroban_shim.I256.MAX = 2^255 - 1 from rfl]; omega
     rw [ha, hb] at hi
     rw [hc] at *
-    step with div_floor_i256_spec env i d.val hd (by
-        rw [hi, show aeneas_soroban_shim.I256.MIN = -2^255 from rfl,
-          show aeneas_soroban_shim.I256.MAX = 2^255 - 1 from rfl]; omega)
-        nn (by rw [hi]; exact hnn) as ⟨f, hf⟩
-    rw [hi] at hf
-    have hfq : f = qf := IsFloor.unique hd hf hqf
+    rw [← hi]
+    exact div_floor_i256_spec env i d.val hd (by
+      rw [hi, show aeneas_soroban_shim.I256.MIN = -2^255 from rfl,
+        show aeneas_soroban_shim.I256.MAX = 2^255 - 1 from rfl]; omega)
+      nn (by rw [hi]; exact hnn)
+  have wide : (do
+      let quotient ← wideQuotient
+      math.fp_core.to_i128 env quotient) =
+      match IScalar.tryMkOpt .I128 q with
+      | some value => ok value
+      | none => fail .panic := by
+    obtain ⟨observed, ran, exactFloor⟩ := spec_imp_eq_ok exactWide
+    have same := IsFloor.unique hd exactFloor floor
+    rw [ran, bind_tc_ok, same]
     unfold math.fp_core.to_i128
-    step as ⟨o, ho⟩
-    have htm := IScalar.tryMkOpt_eq .I128 f
-    rw [← ho] at htm
-    cases o with
-    | none =>
-      exfalso; apply htm
-      simp only [IScalar.inBounds, IScalarTy.numBits]; rw [hfq]; omega
-    | some v =>
-      obtain ⟨hv, _⟩ := htm
-      simp only [core.option.Option.unwrap_or_else, WP.spec_ok]
-      rw [hv]; exact hf
+    simp only [aeneas_soroban_shim.I256.to_i128, bind_ok]
+    cases IScalar.tryMkOpt .I128 q <;>
+      simp [core.option.Option.unwrap_or_else,
+        math.fp_core.to_i128.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once]
+  simp only [wideQuotient, bind_tc_eq, Std.bind_assoc] at wide
   unfold math.fp_core.mul_div_floor math.fp_core.require_nonzero_divisor
-  simp only [massert, hd', not_false_eq_true, ↓reduceIte, bind_ok, lift]
-  have hmul := I128.checked_mul_bv_spec x y
+  simp only [massert, nonzero, not_false_eq_true, ↓reduceIte, bind_ok, lift]
+  have checked := I128.checked_mul_bv_spec x y
   rw [show I128.checked_mul x y = core.num.checked_mul_IScalar x y from rfl]
-  cases hc : core.num.checked_mul_IScalar x y with
+  cases product : core.num.checked_mul_IScalar x y with
   | none =>
     simp only [core.option.Option.and_then, bind_ok]
     exact wide
   | some m =>
-    rw [hc] at hmul
-    obtain ⟨_, _, hm, _⟩ := hmul
+    rw [product] at checked
+    obtain ⟨_, _, exactProduct, _⟩ := checked
     simp only [core.option.Option.and_then,
       math.fp_core.mul_div_floor.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128.call_once]
-    step with div_floor_i128_spec m d hd as ⟨o1, ho1⟩
-    cases o1 with
+    obtain ⟨narrow, ran, exactNarrow⟩ := spec_imp_eq_ok (div_floor_i128_spec m d hd)
+    rw [ran, bind_ok]
+    cases narrow with
     | none => exact wide
-    | some q =>
-      simp only [WP.spec_ok]
-      rw [← hm]; exact ho1 q rfl
+    | some value =>
+      have exactFloor := exactNarrow value rfl
+      rw [exactProduct] at exactFloor
+      have same := IsFloor.unique hd exactFloor floor
+      have bounds : IScalar.inBounds .I128 q := same ▸ value.hBounds
+      have converted := IScalar.tryMkOpt_eq .I128 q
+      cases fit : IScalar.tryMkOpt .I128 q with
+      | none =>
+        rw [fit] at converted
+        exact (converted bounds).elim
+      | some target =>
+        rw [fit] at converted
+        have equal : target = value := IScalar.eq_of_val_eq (converted.1.trans same.symm)
+        simp [equal]
+
+/-- Every representable floor is returned exactly. -/
+theorem mul_div_floor_spec (env : Env) (x y d : I128) (hd : d.val ≠ 0)
+    (hfit : ∃ q : Int, IsFloor (x.val * y.val) d.val q ∧ -2^127 ≤ q ∧ q < 2^127) :
+    math.fp_core.mul_div_floor env x y d ⦃ q => IsFloor (x.val * y.val) d.val q.val ⦄ := by
+  obtain ⟨q, floor, lower, upper⟩ := hfit
+  rw [mul_div_floor_outcome env x y d hd q floor]
+  have converted := IScalar.tryMkOpt_eq .I128 q
+  cases fit : IScalar.tryMkOpt .I128 q with
+  | none =>
+    rw [fit] at converted
+    exact (converted (by simpa [IScalar.inBounds, IScalarTy.numBits] using And.intro lower upper)).elim
+  | some value =>
+    rw [fit] at converted
+    simp only [WP.spec_ok, converted.1, floor]
 
 end RatesAeneas.Proofs

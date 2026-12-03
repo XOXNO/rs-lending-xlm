@@ -10,16 +10,17 @@ pricing.
 Each theorem is about that translation, Lean checks it, and it holds for every
 input that the hypotheses in its statement allow.
 
-* **Size:** There are five Lean libraries. To count the theorems, run this
-  command from this directory:
+* The proofs live in five area libraries. `CombinedAeneas` checks that
+  Controller and Pool import together. To count the area theorems, run this
+  command from this directory.
 
   ```sh
   grep -rhE '^\s*(@\[[^]]*\]\s*)?(private |protected )?theorem ' --include='*.lean' \
     lean/FixedPoint lean/RatesAeneas lean/PoolAeneas lean/ControllerAeneas lean/OracleAeneas | wc -l
   ```
 
-* **Hidden assumptions:** none. The proofs contain no `sorry`, `admit` or
-  added axiom. The build fails if one appears.
+* The axiom audit rejects `sorry`, `admit`, and nonstandard axioms. The
+  extraction shims and external function models are part of the trusted base.
 * **Run it:** Use `./run.sh`, described in [Running](#running). The
   `Aeneas Proofs` CI workflow (`.github/workflows/aeneas.yml`) runs the script
   on every pull request and every push to `main` that touches the covered
@@ -30,6 +31,11 @@ hypotheses and invariant IDs. To add or repair a proof, read
 [WRITING-PROOFS.md](WRITING-PROOFS.md). The controller and pool extraction
 crates, models and Aeneas workarounds are in
 [docs/extraction.md](docs/extraction.md).
+The [math coverage inventory](docs/math-coverage.md) records the checked
+theorem-to-function bindings and remaining source and Host obligations.
+The [financial source branch plan](docs/financial-source-branch-plan.md)
+tracks the work across the 33 financial endpoints and shows how to export the
+verified branch queue for parallel assignments.
 
 The [host arithmetic bridge](integration/README.md) checks that five Pool
 `I256` operations agree with Soroban Lean. The
@@ -81,11 +87,18 @@ returns (does not panic) and its result satisfies `P`. "Never aborts" means
 The Aeneas-first Borrow slice and its exact Soroban boundary are recorded in
 [Borrow: Aeneas proof and Soroban boundary](docs/borrow-vertical.md).
 
-* `revenue ≤ supplied` holds after every operation (INV-ACCT-01).
-* Accrual never aborts, for any elapsed time and any market size. Interest
-  stops at the value ceiling instead of overflowing (INV-IDX-06).
-* Each guard passes exactly when its documented condition holds, and each
-  operation books exactly the documented amounts.
+* The checked successful accounting legs preserve `revenue ≤ supplied`
+  from an invariant-satisfying input (INV-ACCT-01).
+* Accrual succeeds for any elapsed time from an `AccrualDomain` cache. Interest
+  stops at the value ceiling (INV-IDX-06).
+* The guard proofs state the exact pass conditions on their specified domains.
+  The checked accounting legs book the exact amounts in their specifications.
+* The [Supply accounting proof](lean/PoolAeneas/Proofs/SupplyVertical.lean)
+  proves that an admitted positive receipt completes the extracted Pool leg
+  and returns the exact shares, cash, and snapshot. Admission requires a
+  successful market sync, sufficient backing, representable arithmetic, and
+  room under the entry ceilings. Publication of that snapshot in the linked
+  Wasm transaction is a separate proof obligation.
 * The Certora pool summaries are checked against the code. The seven with
   non-trivial postconditions are discharged. `withdraw` and `get_sync_data`
   are discharged only partly, and `flash_loan` only for its fee arithmetic.
@@ -110,15 +123,23 @@ The Aeneas-first Borrow slice and its exact Soroban boundary are recorded in
   model within 5.5·10⁻¹⁸ USD.
 * A repayment plan conserves tokens. Kept plus refunded equals offered, over
   the merged payment list (`normalize_repayment_plan`).
+  The normalization proof preserves the planning cache and derives the full
+  repayment flag from the quote and the extracted native-unit coverage check.
 * A seizure takes at most what is held. Every plan that
   `build_liquidation_plan` returns seizes, per supply position, a positive
   share amount at most the shares held (`build_liquidation_plan_seized_le_held`).
   This holds for every input, with no domain hypothesis.
-* Take a model of the executed plan, with credit-mode seizure, full
-  delivery, the pool effects and the bonus cap as hypotheses. In that model
-  the health factor drops by at most a stated rounding allowance. It reaches
-  the curve target up to that allowance when the liquidator repays at least
-  the quote. The allowance is needed (`ha_counterexample`).
+* For partial seizure (`seize_all = false`), the health-preservation theorem
+  assumes credit-mode seizure, full delivery, the pool effects, and the bonus
+  cap. The health factor can drop by the stated rounding allowance
+  (`ha_counterexample`). The target theorem bounds the gap to the curve
+  target when repayment reaches the quote.
+* For `seize_all = true`, the current candidate derives the permitted
+  seizure value bound from measured Pool receipts, the configured bonus, and
+  explicit rounding allowances. The linked Credit and Transfer theorems
+  compute health at the risk check before bad-debt cleanup. See the proof
+  premises and the comparison with release v2.1.0 in the
+  [liquidation verification notes](docs/liquidation-vertical.md).
 
 **LP oracle pricing** (`OracleAeneas`, [LP oracle pricing](docs/oracle.md))
 
@@ -166,15 +187,13 @@ production code is compiled verbatim through `#[path]` includes.
 
 * Token transfers, events and batch drivers.
 * Which error code an abort carries.
-* The execution side of a liquidation. The pool calls that apply seizures and
-  repayments are modelled, not proved.
+* Universal correspondence between the linked liquidation model and the
+  pinned production Host, and derivation of the linked theorems' planner
+  premises from the public endpoint.
 * "A position is at most its market total" (INV-ACCT-10). It is proved
   nowhere. The withdraw and repay theorems have versions that do not need it
   (`NoFit.lean`). The net-settlement theorems derive both valuation bounds
   from a successful return.
-* The repayment-plan and health-after theorems assume that the opaque
-  `repays_every_debt_leg` returns for every list and context. The real
-  function can abort on a market the context has not cached.
 * The LTV refresh bound (`ltv_under_stored_threshold`, audit S-02) and the
   oracle TWAP, sanity-band and aggregation arithmetic.
 * The plan builder (`build_liquidation_plan`) beyond its seizure bound. The
@@ -206,23 +225,28 @@ None is exploitable. The area documents have the details and the examples.
 export AENEAS_HOME=/path/to/unpacked/aeneas-release
 ./run.sh                 # all four areas
 ./run.sh pool oracle     # selected areas: rates, pool, controller, oracle
+ALLOW_DRIFT=1 ./run.sh controller  # update the translation and check its proofs
 ```
 
-`run.sh` stops at the first failure:
+`run.sh` checks the source inputs, the generated translation, and the proofs.
 
 1. A hand-copied stand-in differs from production, a generated proof copy is
    out of date, or the release profile no longer traps on overflow.
-2. The re-translation differs from the committed `Funs.lean` or
-   `Types.lean`. This means production code changed. Moved lines count, since
-   the generated Lean records source positions. `run.sh` leaves the new
-   translation in place. Review it, repair any proof, and commit.
-   `ALLOW_DRIFT=1` continues anyway.
+2. The generated `Funs.lean` or `Types.lean` differs from its tracked copy.
+   Moved lines count because the translation records source positions. The
+   default run checks the translation in scratch space. `ALLOW_DRIFT=1`
+   installs the new translation before building. Review the diff, repair any
+   affected proof, and commit the generated files with their Rust inputs.
 3. A proof breaks, or a declaration depends on `sorry` or a non-standard
    axiom.
 
 `Funs.lean` and `Types.lean` are generated. Never edit them. The proof crates
 include `fp_core` verbatim on purpose, and `scripts/check_fp_boundary.py`
 does not scan them.
+
+Each extraction gets a fresh Cargo target so Charon observes every Rust
+compilation and the extraction crates' shims stay separate. `CARGO_TARGET_DIR`
+sets the parent of the temporary directory, which the runner removes on exit.
 
 ### Setup
 

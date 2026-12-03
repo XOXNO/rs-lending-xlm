@@ -312,6 +312,49 @@ fn spread_key(env: &Env, aggregator: &Address, items: &[PriceSource]) -> PriceKe
     key
 }
 
+#[test]
+fn reflector_pair_uses_oldest_timestamp_and_rejects_stale_before_deviation() {
+    let env = Env::default();
+    at_now(&env);
+    let aggregator = spread_aggregator(&env);
+    let spot_provider = env.register(CountingReflector, ());
+    let spot = PriceSource::Feed(FeedSource {
+        provider: ProviderRef::Reflector(ReflectorFeedRef {
+            contract: spot_provider.clone(),
+            asset: OracleAssetRef::Symbol(Symbol::new(&env, "BTC")),
+            read_mode: OracleReadMode::Spot,
+        }),
+        decimals: 14,
+        max_stale_seconds: SPREAD_TEST_BOUND,
+    });
+    let fresh = spread_key(
+        &env,
+        &aggregator,
+        &[spot.clone(), twap_leg(&env, 2, 300, 10)],
+    );
+    let stale = spread_key(
+        &env,
+        &aggregator,
+        &[spot, twap_leg(&env, 2, 300, MAX_LEG_AGE_SPREAD_SECONDS + 1)],
+    );
+    let client = crate::PriceAggregatorClient::new(&env, &aggregator);
+
+    let prices = client.prices(&Vec::from_array(&env, [fresh.clone(), fresh.clone()]));
+    assert_eq!(prices.len(), 1);
+    let quote = prices.get(fresh).unwrap();
+    assert_eq!(quote.price_wad, WAD);
+    assert_eq!(quote.timestamp, NOW - 310);
+
+    // This would be the spot provider's second read, at 2 WAD against the
+    // anchor's 1 WAD. The age spread wins over the deviation.
+    let rejected = client.try_prices(&Vec::from_array(&env, [stale]));
+    assert!(matches!(rejected, Err(Ok(error)) if error == soroban_sdk::Error::from_contract_error(206)));
+    let reads = env.as_contract(&spot_provider, || {
+        env.storage().instance().get::<_, i128>(&Symbol::new(&env, "reads"))
+    });
+    assert_eq!(reads, Some(1));
+}
+
 /// The error code of a status read of `key` on `aggregator`. Each key in `primed` is first
 /// read strictly in the same session, so a nested read of it hits the
 /// session cache.

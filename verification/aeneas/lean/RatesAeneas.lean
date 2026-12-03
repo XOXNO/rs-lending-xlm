@@ -6,6 +6,7 @@ import RatesAeneas.Proofs.Scaling
 -- Floor and ceiling rounding, share conversions (docs/rates-floor-ceil.md)
 import FixedPoint.FloorCeilSpec
 import RatesAeneas.Proofs.FloorCeilCore
+import RatesAeneas.Proofs.RatioRounding
 import RatesAeneas.Proofs.FloorCeilRescale
 import RatesAeneas.Proofs.FloorCeilScaling
 import RatesAeneas.Proofs.FloorCeilRoundTrip

@@ -2,6 +2,10 @@ pub use common::constants::*;
 
 pub const BAD_DEBT_USD_THRESHOLD: i128 = DEFAULT_MIN_BORROW_COLLATERAL_USD_WAD;
 
+/// Maximum USD value of a repayment rounding gap that may trigger full seizure
+/// of insolvent collateral. One native debt unit can be worth much more.
+pub const MAX_LIQUIDATION_QUOTE_SHORTFALL_WAD: i128 = WAD / 100;
+
 pub const MAX_VIEW_INPUTS: u32 = 256;
 
 pub const THRESHOLD_UPDATE_MIN_HF_RAW: i128 = 1_050_000_000_000_000_000;

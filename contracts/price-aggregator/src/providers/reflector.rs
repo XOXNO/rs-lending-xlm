@@ -11,6 +11,7 @@ use common::oracle::providers::reflector::{
     reflector_last_price, reflector_prices, to_reflector_asset, try_reflector_resolution,
     try_twap_mean_price, ReflectorAsset, ReflectorClient,
 };
+use common::oracle::twap::{twap_required_span, twap_spacing_valid};
 use common::types::{OracleReadMode, PriceKey, ReflectorFeedRef};
 use common::validation::validate_twap_records;
 use soroban_sdk::{assert_with_error, panic_with_error, Env, Symbol};
@@ -55,11 +56,6 @@ pub(crate) fn attest(
             OracleError::InvalidOracleResolution
         );
     }
-}
-
-/// Smallest span in seconds that a `Twap(records)` read accepts.
-fn twap_required_span(records: u32, resolution: u32) -> u64 {
-    u64::from(records.saturating_sub(1)).saturating_mul(u64::from(resolution))
 }
 
 /// Age in seconds of the oldest sample a `Twap(records)` read uses when the
@@ -184,11 +180,9 @@ fn read_twap(
         if is_future_at(now_secs, price_data.timestamp) {
             return Err(OracleError::PriceFeedStale);
         }
-        if previous_ts.is_some_and(|newer: u64| {
-            newer
-                .checked_sub(price_data.timestamp)
-                .is_none_or(|spacing| spacing < u64::from(resolution))
-        }) {
+        if previous_ts
+            .is_some_and(|newer: u64| !twap_spacing_valid(newer, price_data.timestamp, resolution))
+        {
             return Err(OracleError::TwapInsufficientObservations);
         }
         previous_ts = Some(price_data.timestamp);

@@ -1,32 +1,181 @@
 PINNED INPUTS
+lending_checkout_head=14eebb77ec611f9725eded9bcd04103201707eeb
+original_registry_source_commit=b998723e2911dadcdf09accea4b48d55d17db1b3
 pool.wasm sha256=808dddb5cc44a15a9f0e657087d65960ce779e9214802de119cf5ac614e98928
 release_manifest sha256=514a6c2572c8f8b591d2b86c4e47be63575ddbe843d2fe21cedcb2903bb1af06
-soroban-lean=681b149eb63acc88f7688628dc5cf112d15c0900
-source sha256=477088cb05d29bcc6fe082c1c7a6fc44478ba9b5ba26c9da1486d86a06642e46
+soroban_lean_commit=681b149eb63acc88f7688628dc5cf112d15c0900
+soroban_lean_checkout=clean
+lean_toolchain=leanprover/lean4:v4.36.0-rc2
+baseline sha256=477088cb05d29bcc6fe082c1c7a6fc44478ba9b5ba26c9da1486d86a06642e46
+source sha256=c83a4ac0b1dd787a5923792846fdf715097928c6f9c68652c52c1e3c8b101866
+checker sha256=c9d701e613317a5895b5250542ce46fb984e7db4b66c1deb4e67c822436016af
+retained_receipt_subtraction_source sha256=21c533bbaccdf5e6136ec610c6098984c9937e6f21b4d67a1f94aa6c2108a79d
 
-LEAN KERNEL AND AXIOM AUDIT
-cwd=/private/tmp/lending-proof-pr293/verification/soroban/borrow
-command=LEAN_PATH="$PWD:/private/tmp/lending-withdraw-validation.Thp1E1/matcher:/private/tmp/lending-production-fuel.Q9VWKD/foundation/.lake/build/lib/lean" elan run leanprover/lean4:v4.36.0-rc2 lean -DwarningAsError=true PoolBorrowOwner.lean
+LEAN KERNEL AND THEOREM TYPE COMPARISON
+cwd=/tmp/lending-borrow-owner-audit.I2xsPn
+retained_imports=/tmp/lending-soroban-main-compat.R5gG1w/historical/tmp/tmp.C7IKyaUyp8/lean
+LEAN_PATH="$PWD:$retained_imports/.lake/build/lib/lean:$retained_imports/.lake/packages/soroban_lean/.lake/build/lib/lean"
+lean='elan run leanprover/lean4:v4.36.0-rc2 lean -DwarningAsError=true'
+baseline_transform=rename LendingBorrow.PoolOwner to LendingBorrow.PoolOwnerBaseline and remove the global main
+command=$lean -o PoolBorrowOwnerBaseline.olean PoolBorrowOwnerBaseline.lean
 exit=0
-output=<empty>
+command=$lean -o PoolBorrowOwner.olean PoolBorrowOwner.lean
+exit=0
+command=$lean -o PoolBorrowOwnerCheck.olean PoolBorrowOwnerCheck.lean
+exit=0
+command=$lean CompareTheoremTypes.lean
+comparison_source_sha256=3cc1a554354d62cabc3892881fd954c74262a19e3dc407d91b4dcf65906a370b
+comparison=enumerate TheoremInfo names in the renamed namespace and compare their types using withTransparency .all (isDefEq oldInfo.type newInfo.type)
+exit=0
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolOwnerRejectsUngrantedInvoker
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolBorrowOwnerResumesAuthorized
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolOwnerAllowsDirectInvoker
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolOwnerSelectsPresentBranch
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolOwnerReadWritesRecord
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolOwnerPresenceSelectsGetter
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolBorrowOwnerTrapsBeforeResume
+
+AXIOM AUDIT
+command=$lean PrintAxioms.lean
+exit=0
+registered_audited_declarations=7
+additional_audited_helper=LendingBorrow.PoolOwner.poolOwnerResumesCaller
 custom_axioms=[]
-audited_declarations=7
+'LendingBorrow.PoolOwner.poolOwnerPresenceSelectsGetter' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerReadWritesRecord' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolBorrowOwnerResumesAuthorized' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolBorrowOwnerTrapsBeforeResume' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerSelectsPresentBranch' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerAllowsDirectInvoker' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerRejectsUngrantedInvoker' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerResumesCaller' depends on axioms: [propext, Classical.choice, Quot.sound]
 
 EXACT ARTIFACT CHECKER
-cwd=/private/tmp/lending-proof-pr293/verification/soroban/borrow
-command=LEAN_PATH="$PWD:/private/tmp/lending-withdraw-validation.Thp1E1/matcher:/private/tmp/lending-production-fuel.Q9VWKD/foundation/.lake/build/lib/lean" elan run leanprover/lean4:v4.36.0-rc2 lean -DwarningAsError=true --run PoolBorrowOwner.lean /private/tmp/lending-supply-v210.EKixyb/pool.wasm
+command=$lean --run PoolBorrowOwnerCheck.lean /tmp/lending-pr293-review.AxqxoI/pool.wasm
 exit=0
-output=Pool borrow uses the checked owner lookup and authorization gate.
+Pool borrow uses the checked owner lookup and authorization gate.
 
 NEGATIVE CONTROL
-checker=/private/tmp/lending-withdraw-validation.Thp1E1/matcher/PoolBorrowOwnerNegativeCheck.lean
-checker_sha256=3999f32621dbe6d7ed8387f7094064f4ec776d86a5826b80ddc16baab6775c48
-mutation=replace Pool f124 body with unreachable
+wasm_tools=1.263.0 (7a2fa422c 2026-10-30)
+mutation=replace only the instructions of Pool f124 with unreachable, preserving its type and locals and all other function bodies and sections
+mutation_script_sha256=c98c03973b87bced516591323ff22995cf69dae93d4f8dea44527aca11e4e3eb
+mutant_sha256=6974dace294f04f690f40303ee5f9b75e36f99e92eefc203112c507eb07004fa
+command=wasm-tools validate Pool-f124-unreachable.wasm
 exit=0
-output=PASS Pool Borrow owner checker rejects replaced f124
+command=$lean --run PoolBorrowOwnerCheck.lean Pool-f124-unreachable.wasm
+exit=1
+uncaught exception: Pool borrow owner gate differs from the checked release shape
 
-REPLAY CREDIT
+COVERAGE
 same_hash_native_replay=false
 generated_lean_replay=false
 whole_endpoint=false
 fully_evidenced_borrow_branches=0/50
+
+OWNER KEY COMPOSITION FOLLOW-UP
+cwd=/tmp/lending-owner-key.HWfsjk
+source sha256=2e7c1a0ca89a0decb6beecc02e5a4b5f9730a01b50d324f912e47627715390ab
+pause_symbol_source sha256=581bd62817f9d36b5fb1b47fc5e1c5828d380cd2a52e9ae49fcd95eb6638a726
+pause_key_builder_source sha256=839c7747c77582e209160f88d939314b1c09a3c65dbdae55dbe3bbf725823120
+soroban_lean_commit=681b149eb63acc88f7688628dc5cf112d15c0900
+command=bash kernel.sh PauseSymbol PauseKeyBuilder PoolBorrowOwner CompareTheoremTypes PoolBorrowOwnerCheck
+lean_flags=-DwarningAsError=true
+exit=0
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolOwnerRejectsUngrantedInvoker
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolBorrowOwnerResumesAuthorized
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolOwnerAllowsDirectInvoker
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolOwnerSelectsPresentBranch
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolOwnerReadWritesRecord
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolOwnerPresenceSelectsGetter
+DEFINITIONALLY EQUAL LendingBorrow.PoolOwner.poolBorrowOwnerTrapsBeforeResume
+command=bash kernel.sh PauseSymbolBaseline PauseKeyBuilderBaseline CompareKeys
+comparison=checked original theorem types in scratch namespaces; byte-identical codeMatches, takeSteps and nominal PauseBytes definitions are aliased to the current definitions after source-text equality checks
+exit=0
+DEFINITIONALLY EQUAL LendingController.PauseSymbol.code_matches
+DEFINITIONALLY EQUAL LendingController.PauseSymbol.checked_symbol_body
+DEFINITIONALLY EQUAL LendingController.PauseSymbol.steps_advance
+DEFINITIONALLY EQUAL LendingController.PauseSymbol.loaded_pause_symbol_packs_inline_word
+DEFINITIONALLY EQUAL LendingController.PauseSymbol.store_word_fits
+DEFINITIONALLY EQUAL LendingController.PauseSymbol.loaded_pause_symbol_writes_record
+DEFINITIONALLY EQUAL LendingController.PauseKeyBuilder.checked_function
+DEFINITIONALLY EQUAL LendingController.PauseKeyBuilder.checked_copy
+DEFINITIONALLY EQUAL LendingController.PauseKeyBuilder.stackPointerWrite
+DEFINITIONALLY EQUAL LendingController.PauseKeyBuilder.alloc_stack
+DEFINITIONALLY EQUAL LendingController.PauseKeyBuilder.restore_globals
+DEFINITIONALLY EQUAL LendingController.PauseKeyBuilder.store_agreesFrom
+DEFINITIONALLY EQUAL LendingController.PauseKeyBuilder.agreesFrom_trans
+DEFINITIONALLY EQUAL LendingController.PauseKeyBuilder.loaded_symbol_copies_record
+DEFINITIONALLY EQUAL LendingController.PauseKeyBuilder.loaded_pause_symbol_copies_record
+DEFINITIONALLY EQUAL LendingController.PauseKeyBuilder.copied_record_reads
+DEFINITIONALLY EQUAL LendingController.PauseKeyBuilder.reads_single_word
+DEFINITIONALLY EQUAL LendingController.PauseKeyBuilder.checked_builder
+DEFINITIONALLY EQUAL LendingController.PauseKeyBuilder.loaded_pause_key_builder_returns
+command=bash check_historical_consumers.sh
+exit=0
+Pinned Controller Supply paused proof inputs match.
+Pinned Controller release AppVersion prerequisites passed.
+Pool borrow uses the checked owner lookup and authorization gate.
+negative_wrapper_exit=1
+uncaught exception: Pool borrow owner gate differs from the checked release shape
+command=bash check_evidence_consumers.sh
+exit=0
+'LendingBorrow.PoolOwner.poolOwnerPresenceSelectsGetter' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerReadWritesRecord' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolBorrowOwnerResumesAuthorized' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolBorrowOwnerTrapsBeforeResume' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerSelectsPresentBranch' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerAllowsDirectInvoker' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerRejectsUngrantedInvoker' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerResumesCaller' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.owner_key_return_is_presence' does not depend on any axioms
+'LendingBorrow.PoolOwner.poolOwnerEntersKeyBuilder' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerOpeningShape_of_check' depends on axioms: [propext, Classical.choice, Quot.sound]
+Pool flash fee wrapper matches the exact wide-division caller and minimum suffix.
+registered_borrow_declarations=7
+coverage_boundary=unchanged
+
+OWNER RECORD MEMORY FOLLOW-UP
+cwd=/tmp/lending-borrow-owner-memory-audit.oRleYC
+soroban_lean_commit=681b149eb63acc88f7688628dc5cf112d15c0900
+soroban_lean_checkout=clean
+lean_toolchain=leanprover/lean4:v4.36.0-rc2
+lean_flags=-DwarningAsError=true
+original_source_sha256=477088cb05d29bcc6fe082c1c7a6fc44478ba9b5ba26c9da1486d86a06642e46
+prior_source_sha256=2e7c1a0ca89a0decb6beecc02e5a4b5f9730a01b50d324f912e47627715390ab
+source_sha256=c44a83b1e86eda91600fa3c723ada596be0c168eedffb8f97ebc75f696ac364c
+checker_sha256=c9d701e613317a5895b5250542ce46fb984e7db4b66c1deb4e67c822436016af
+command=bash run.sh
+command_sha256=6622325fd1bcac232c57297d3ab6700fa4a620af1729c02b7da5241a0bfaffff
+comparison_source_sha256=79a9a573e10c2636f5c20a833d1adbbc7f9c013fac8f5c30573fc26bd6fd3617
+comparison=compare all seven registered ConstantInfo.type expressions under full transparency to the original and prior reviewed sources in distinct scratch namespaces
+exit=0
+strict_build_ok=PoolBorrowOwnerBaseline
+strict_build_ok=PoolBorrowOwnerPrior
+strict_build_ok=PoolBorrowOwner
+strict_build_ok=PoolBorrowOwnerCheck
+DEFINITIONALLY EQUAL TO ORIGINAL AND PRIOR LendingBorrow.PoolOwner.poolOwnerRejectsUngrantedInvoker
+DEFINITIONALLY EQUAL TO ORIGINAL AND PRIOR LendingBorrow.PoolOwner.poolBorrowOwnerResumesAuthorized
+DEFINITIONALLY EQUAL TO ORIGINAL AND PRIOR LendingBorrow.PoolOwner.poolOwnerAllowsDirectInvoker
+DEFINITIONALLY EQUAL TO ORIGINAL AND PRIOR LendingBorrow.PoolOwner.poolOwnerSelectsPresentBranch
+DEFINITIONALLY EQUAL TO ORIGINAL AND PRIOR LendingBorrow.PoolOwner.poolOwnerReadWritesRecord
+DEFINITIONALLY EQUAL TO ORIGINAL AND PRIOR LendingBorrow.PoolOwner.poolOwnerPresenceSelectsGetter
+DEFINITIONALLY EQUAL TO ORIGINAL AND PRIOR LendingBorrow.PoolOwner.poolBorrowOwnerTrapsBeforeResume
+'LendingBorrow.PoolOwner.poolOwnerPresenceSelectsGetter' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerReadWritesRecord' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolBorrowOwnerResumesAuthorized' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolBorrowOwnerTrapsBeforeResume' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerSelectsPresentBranch' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerAllowsDirectInvoker' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerRejectsUngrantedInvoker' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerResumesCaller' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.owner_key_return_is_presence' does not depend on any axioms
+'LendingBorrow.PoolOwner.poolOwnerEntersKeyBuilder' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LendingBorrow.PoolOwner.poolOwnerOpeningShape_of_check' depends on axioms: [propext, Classical.choice, Quot.sound]
+/tmp/lending-pr293-review.AxqxoI/pool.wasm: OK
+Pool borrow uses the checked owner lookup and authorization gate.
+Pool-f124-unreachable.wasm: OK
+negative_wasm_valid=true
+negative_wrapper_exit=1
+uncaught exception: Pool borrow owner gate differs from the checked release shape
+registered_borrow_declarations=7
+coverage_boundary=unchanged

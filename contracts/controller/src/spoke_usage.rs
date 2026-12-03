@@ -108,10 +108,9 @@ impl SpokeUsageContext {
         index: Ray,
         decimals: u32,
     ) {
-        let mut usage = self.load_usage_row(hub_asset).unwrap_or_default();
-        let next = enforce_spoke_cap(&self.env, side, &usage, delta_scaled, cap, index, decimals);
-        side.set_scaled(&mut usage, next.raw());
-        self.usage.set(hub_asset.clone(), usage);
+        let usage = self.load_usage_row(hub_asset).unwrap_or_default();
+        let updated = entry_usage_row(&self.env, side, usage, delta_scaled, cap, index, decimals);
+        self.usage.set(hub_asset.clone(), updated);
     }
 
     /// Buffers a scaled decrease. Zero deltas and missing rows are no-ops. Overflow or negative
@@ -125,19 +124,41 @@ impl SpokeUsageContext {
         if delta_scaled == Ray::ZERO {
             return;
         }
-        let Some(mut usage) = self.load_usage_row(hub_asset) else {
+        let Some(usage) = self.load_usage_row(hub_asset) else {
             return;
         };
-        let current = Ray::from(side.scaled(&usage));
-        assert_with_error!(
-            &self.env,
-            current >= delta_scaled,
-            GenericError::InternalError
-        );
-        let next = current.checked_sub(&self.env, delta_scaled);
-        side.set_scaled(&mut usage, next.raw());
-        self.usage.set(hub_asset.clone(), usage);
+        let updated = exit_usage_row(&self.env, side, usage, delta_scaled);
+        self.usage.set(hub_asset.clone(), updated);
     }
+}
+
+/// Computes the usage row for an exit against an existing row.
+fn exit_usage_row(
+    env: &Env,
+    side: UsageSide,
+    mut usage: SpokeUsageRaw,
+    delta_scaled: Ray,
+) -> SpokeUsageRaw {
+    let current = Ray::from(side.scaled(&usage));
+    assert_with_error!(env, current >= delta_scaled, GenericError::InternalError);
+    let next = current.checked_sub(env, delta_scaled);
+    side.set_scaled(&mut usage, next.raw());
+    usage
+}
+
+/// Computes the usage row that an accepted entry buffers for persistence.
+fn entry_usage_row(
+    env: &Env,
+    side: UsageSide,
+    mut usage: SpokeUsageRaw,
+    delta_scaled: Ray,
+    cap: i128,
+    index: Ray,
+    decimals: u32,
+) -> SpokeUsageRaw {
+    let next = enforce_spoke_cap(env, side, &usage, delta_scaled, cap, index, decimals);
+    side.set_scaled(&mut usage, next.raw());
+    usage
 }
 
 /// Adds scaled usage and enforces the asset-unit cap converted to RAY

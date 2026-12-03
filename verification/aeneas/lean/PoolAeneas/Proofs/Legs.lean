@@ -7,8 +7,8 @@ The pool operation legs of `contracts/pool/src/ops/` (`supply`, `borrow`,
 
 Shape of every leg theorem. A leg loads the market and accrues it
 (`ops::synced_market` = `Cache::load` + `interest::global_sync`), mutates
-the cache, and commits it. Storage and ledger time are uninterpreted
-(`FunsExternal.lean`), so the theorems name the synced cache `c` by the
+the cache, and commits it. Ledger reads and time are supplied by the invocation environment
+(`FunsExternal.lean`). The theorems name the synced cache `c` by the
 hypothesis `ops.synced_market env key = ok c`, assume the stored-state
 invariant `PoolInv c` on it (proved inductive below: every leg's committed
 cache satisfies `PoolInv` again, and `synced_market_spec` carries it
@@ -55,9 +55,9 @@ structure PoolInv (c : market_cache.Cache) : Prop where
   bi_hi : c.borrow_index.val ≤ 10^36
 
 /-- The market-parameter facts the legs use, established by
-`MarketParamsRaw::verify` at market creation and rate-model replacement
-(not extracted): `asset_decimals ≤ MAX_ASSET_DECIMALS = 18` and
-`flashloan_fee ≤ MAX_FLASHLOAN_FEE_BPS = 500`. No leg changes the params. -/
+`MarketParamsRaw::verify` at market creation and rate-model replacement:
+`asset_decimals ≤ MAX_ASSET_DECIMALS = 18` and `flashloan_fee ≤ MAX_FLASHLOAN_FEE_BPS = 500`.
+No accounting leg changes the params. -/
 def ParamsOk (c : market_cache.Cache) : Prop :=
   c.params.asset_decimals.val ≤ 18 ∧ c.params.flashloan_fee.val ≤ 500
 
@@ -198,18 +198,28 @@ theorem supply_apply_spec (env : Env) (entry : types.pool.PoolSupplyEntry)
       c'.supplied.val = c.supplied.val + minted ∧
       c'.cash.val = c.cash.val + entry.action.amount.val ∧
       c' = { c with supplied := c'.supplied, cash := c'.cash } ∧
-      (∃ u, guards.require_within_entry_ceiling env c' = ok u) := by
+      (∃ u, guards.require_within_entry_ceiling env c' = ok u) ∧
+      ops.supply.prepare env entry = ok (c', r.1.position.scaled_amount) := by
   unfold ops.supply.apply at h
-  obtain ⟨⟨c0, p0⟩, hl, h⟩ := bind_eq_ok h
+  obtain ⟨⟨prepared, position⟩, run, h⟩ := bind_eq_ok h
+  have account := run
+  unfold ops.supply.prepare at account
+  obtain ⟨⟨c0, p0⟩, hl, account⟩ := bind_eq_ok account
   obtain ⟨hamt, hpos, hs0, rfl⟩ := load_leg_ok env _ _ _ hl
   rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨m, hm, h⟩ := bind_eq_ok h
-  obtain ⟨_, hif, h⟩ := bind_eq_ok h
-  obtain ⟨p1, hp1, h⟩ := bind_eq_ok h
-  obtain ⟨c1, hc1, h⟩ := bind_eq_ok h
-  obtain ⟨uc, hceil, h⟩ := bind_eq_ok h
-  obtain ⟨c2, hc2, h⟩ := bind_eq_ok h
+  obtain ⟨_, _, account⟩ := bind_eq_ok account
+  obtain ⟨m, hm, account⟩ := bind_eq_ok account
+  obtain ⟨_, hif, account⟩ := bind_eq_ok account
+  obtain ⟨p1, hp1, account⟩ := bind_eq_ok account
+  obtain ⟨c1, hc1, account⟩ := bind_eq_ok account
+  obtain ⟨uc, hceil, account⟩ := bind_eq_ok account
+  obtain ⟨c2, hc2, account⟩ := bind_eq_ok account
+  simp only [ok.injEq, Prod.mk.injEq] at account
+  obtain ⟨rfl, rfl⟩ := account
+  change (do
+    let snapshot ← market_cache.Cache.commit c2
+    let mutation ← market_cache.report.Cache.position_mutation c2 p1 entry.action.amount
+    ok (mutation, snapshot)) = ok r at h
   rw [commit_eq, bind_ok, position_mutation_eq, bind_ok, ok.injEq] at h
   subst h
   -- the minted shares
@@ -246,7 +256,7 @@ theorem supply_apply_spec (env : Env) (entry : types.pool.PoolSupplyEntry)
       (by rw [hc2e])]
     exact hceil
   refine ⟨hamt, hpos, m.val, c2, hmv, hm0, hmpos, hmz, hp1v, rfl, hidx, by simp [hpar], rfl,
-    ?_, ?_, hcash2', hc2full, ⟨uc, hceil2⟩⟩
+    ?_, ?_, hcash2', hc2full, ⟨uc, hceil2⟩, run⟩
   · have hs2 : SharesInv c2 := by rw [hc2e]; exact hsh1
     refine hinv.of_eq hs2 (by rw [hcash2']; have := hinv.cash; omega) ?_ ?_ <;>
       rw [hc2full]

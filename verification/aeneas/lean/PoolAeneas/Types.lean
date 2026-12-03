@@ -2,6 +2,7 @@
 -- [pool_aeneas]: type definitions
 module
 public import Aeneas
+public meta import LendingAeneas.Discriminant
 public import PoolAeneas.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -32,17 +33,47 @@ structure core.num.nonzero.ZeroablePrimitive (Self : Type _) (Self_NonZeroInner
   markerCopyInst : core.marker.Copy Self
   markerCopyInst1 : core.marker.Copy Self_NonZeroInner
 
-/-- [aeneas_pool_shim::Env]
-    Source: 'shim/src/lib.rs', lines 21:0-21:14
-    Name pattern: [aeneas_pool_shim::Env]
+/-- [aeneas_pool_shim::Error]
+    Source: 'shim/src/lib.rs', lines 25:0-25:16
+    Name pattern: [aeneas_pool_shim::Error]
     Visibility: public -/
-@[reducible, rust_type "aeneas_pool_shim::Env"]
-def aeneas_pool_shim.Env := Unit
+@[rust_type "aeneas_pool_shim::Error"]
+structure aeneas_pool_shim.Error where
+  code : Std.U32
+
+/-- [aeneas_pool_shim::Executable]
+    Source: 'shim/src/lib.rs', lines 131:0-131:19
+    Name pattern: [aeneas_pool_shim::Executable]
+    Visibility: public -/
+@[lending_discriminant isize, rust_type "aeneas_pool_shim::Executable"]
+inductive aeneas_pool_shim.Executable where
+| Wasm : aeneas_pool_shim.BytesN 32#usize → aeneas_pool_shim.Executable
+| StellarAsset : aeneas_pool_shim.Executable
+| Account : aeneas_pool_shim.Executable
+
+/-- Trait declaration: [aeneas_pool_shim::IntoVal]
+    Source: 'shim/src/lib.rs', lines 169:0-169:23
+    Name pattern: [aeneas_pool_shim::IntoVal]
+    Visibility: public -/
+@[rust_trait "aeneas_pool_shim::IntoVal"]
+structure aeneas_pool_shim.IntoVal (Self : Type _) (E : Type _) (T : Type _)
+  where
+  into_val : Self → E → Result T
+
+/-- Trait declaration: [aeneas_pool_shim::TryFromVal]
+    Source: 'shim/src/lib.rs', lines 267:0-267:33
+    Name pattern: [aeneas_pool_shim::TryFromVal]
+    Visibility: public -/
+@[rust_trait "aeneas_pool_shim::TryFromVal"]
+structure aeneas_pool_shim.TryFromVal (Self : Type _) (E : Type _) (V : Type _)
+  where
+  try_from_val : E → V → Result (core.result.Result Self
+    aeneas_pool_shim.Error)
 
 /-- [pool_aeneas::errors::GenericError]
     Source: 'src/../../../../common/src/errors.rs', lines 10:0-97:1
     Visibility: public -/
-@[discriminant u32 [1,2,3,5,6,7,8,10,11,12,13,14,16,18,24,25,27,29,30,32,33,34,36,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55]]
+@[lending_discriminant u32 [1,2,3,5,6,7,8,10,11,12,13,14,16,18,24,25,27,29,30,32,33,34,36,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55]]
 inductive errors.GenericError where
 | AssetNotSupported : errors.GenericError
 | AssetAlreadySupported : errors.GenericError
@@ -89,7 +120,7 @@ inductive errors.GenericError where
 /-- [pool_aeneas::errors::CollateralError]
     Source: 'src/../../../../common/src/errors.rs', lines 104:0-168:1
     Visibility: public -/
-@[discriminant u32 [100,101,102,104,107,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,126,127,128,129,130,131,132,133,134,135,136]]
+@[lending_discriminant u32 [100,101,102,104,107,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,126,127,128,129,130,131,132,133,134,135,136]]
 inductive errors.CollateralError where
 | InsufficientCollateral : errors.CollateralError
 | HealthFactorTooHigh : errors.CollateralError
@@ -126,7 +157,7 @@ inductive errors.CollateralError where
 /-- [pool_aeneas::errors::FlashLoanError]
     Source: 'src/../../../../common/src/errors.rs', lines 285:0-295:1
     Visibility: public -/
-@[discriminant u32 [400,401,402,409,412]]
+@[lending_discriminant u32 [400,401,402,409,412]]
 inductive errors.FlashLoanError where
 | FlashLoanOngoing : errors.FlashLoanError
 | FlashloanNotEnabled : errors.FlashLoanError
@@ -243,6 +274,18 @@ structure rates.simulate.AccrualStep where
   revenue_shares : math.fp.Ray
   value_capped : Bool
 
+/-- [pool_aeneas::types::pool::PoolStateRaw]
+    Source: 'src/../../../../common/src/types/pool.rs', lines 604:0-617:1
+    Visibility: public -/
+structure types.pool.PoolStateRaw where
+  supplied : Std.I128
+  borrowed : Std.I128
+  revenue : Std.I128
+  borrow_index : Std.I128
+  supply_index : Std.I128
+  last_timestamp : Std.U64
+  cash : Std.I128
+
 /-- [pool_aeneas::types::pool::MarketParamsRaw]
     Source: 'src/../../../../common/src/types/pool.rs', lines 19:0-44:1
     Visibility: public -/
@@ -260,6 +303,48 @@ structure types.pool.MarketParamsRaw where
   flashloan_fee : Std.U32
   asset_id : aeneas_pool_shim.Address
   asset_decimals : Std.U32
+
+/-- [pool_aeneas::types::pool::PoolSyncData]
+    Source: 'src/../../../../common/src/types/pool.rs', lines 520:0-523:1
+    Visibility: public -/
+structure types.pool.PoolSyncData where
+  params : types.pool.MarketParamsRaw
+  state : types.pool.PoolStateRaw
+
+/-- [pool_aeneas::types::pool::MarketIndex]
+    Source: 'src/../../../../common/src/types/pool.rs', lines 409:0-412:1
+    Visibility: public -/
+structure types.pool.MarketIndex where
+  borrow_index : math.fp.Ray
+  supply_index : math.fp.Ray
+
+/-- [pool_aeneas::types::pool::PoolState]
+    Source: 'src/../../../../common/src/types/pool.rs', lines 621:0-630:1
+    Visibility: public -/
+structure types.pool.PoolState where
+  supplied : math.fp.Ray
+  borrowed : math.fp.Ray
+  revenue : math.fp.Ray
+  borrow_index : math.fp.Ray
+  supply_index : math.fp.Ray
+  last_timestamp : Std.U64
+  cash : Std.I128
+
+/-- [pool_aeneas::types::pool::InterestRateModel]
+    Source: 'src/../../../../common/src/types/pool.rs', lines 146:0-165:1
+    Visibility: public -/
+structure types.pool.InterestRateModel where
+  max_borrow_rate : Std.I128
+  base_borrow_rate : Std.I128
+  slope1 : Std.I128
+  slope2 : Std.I128
+  slope3 : Std.I128
+  mid_utilization : Std.I128
+  optimal_utilization : Std.I128
+  max_utilization : Std.I128
+  reserve_factor : Std.U32
+  is_flashloanable : Bool
+  flashloan_fee : Std.U32
 
 /-- [pool_aeneas::types::pool::ScaledPositionRaw]
     Source: 'src/../../../../common/src/types/pool.rs', lines 341:0-343:1
@@ -358,7 +443,7 @@ structure types.pool.PoolWithdrawEntry where
 /-- [pool_aeneas::types::shared::AccountPositionType]
     Source: 'src/../../../../common/src/types/shared.rs', lines 26:0-29:1
     Visibility: public -/
-@[discriminant u32 [1,2]]
+@[lending_discriminant u32 [1,2]]
 inductive types.shared.AccountPositionType where
 | Deposit : types.shared.AccountPositionType
 | Borrow : types.shared.AccountPositionType
@@ -379,30 +464,6 @@ structure types.pool.PoolNetSettleEntry where
   amount : Std.I128
   supply_position : types.pool.ScaledPositionRaw
   debt_position : types.pool.ScaledPositionRaw
-
-/-- [pool_aeneas::types::pool::PoolStateRaw]
-    Source: 'src/../../../../common/src/types/pool.rs', lines 604:0-617:1
-    Visibility: public -/
-structure types.pool.PoolStateRaw where
-  supplied : Std.I128
-  borrowed : Std.I128
-  revenue : Std.I128
-  borrow_index : Std.I128
-  supply_index : Std.I128
-  last_timestamp : Std.U64
-  cash : Std.I128
-
-/-- [pool_aeneas::types::pool::PoolState]
-    Source: 'src/../../../../common/src/types/pool.rs', lines 621:0-630:1
-    Visibility: public -/
-structure types.pool.PoolState where
-  supplied : math.fp.Ray
-  borrowed : math.fp.Ray
-  revenue : math.fp.Ray
-  borrow_index : math.fp.Ray
-  supply_index : math.fp.Ray
-  last_timestamp : Std.U64
-  cash : Std.I128
 
 /-- [pool_aeneas::market_cache::Cache]
     Source: 'src/../../../../contracts/pool/src/cache/mod.rs', lines 31:0-43:1 -/
@@ -444,20 +505,50 @@ structure ops.flash.FlashTerms where
   balance_after_payout : Std.I128
   balance_after_repayment : Std.I128
 
+/-- [pool_aeneas::ops::flash::FlashLoan]
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 75:0-82:1 -/
+structure ops.flash.FlashLoan where
+  pool : aeneas_pool_shim.Address
+  initiator : aeneas_pool_shim.Address
+  receiver : aeneas_pool_shim.Address
+  amount : Std.I128
+  fee_bps : Std.U32
+  data : aeneas_pool_shim.Bytes
+
+/-- Trait declaration: [pool_aeneas::ops::flash::FlashIo]
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 86:0-100:1 -/
+structure ops.flash.FlashIo (Self : Type _) where
+  balance : Self → aeneas_pool_shim.Address → Result (Std.I128 × Self)
+  payout : Self → aeneas_pool_shim.Address → aeneas_pool_shim.Address →
+    Std.I128 → Result Self
+  callback : Self → aeneas_pool_shim.Address → aeneas_pool_shim.Address →
+    Std.I128 → Std.I128 → aeneas_pool_shim.Address →
+    aeneas_pool_shim.Bytes → Result Self
+  allowance : Self → aeneas_pool_shim.Address → aeneas_pool_shim.Address
+    → Result (Std.I128 × Self)
+  pull : Self → aeneas_pool_shim.Address → aeneas_pool_shim.Address →
+    Std.I128 → Result Self
+
 /-- [pool_aeneas::ops::flash::terms::{closure#2}]
-    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 119:28-119:81 -/
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 173:28-173:81 -/
 @[reducible]
 def ops.flash.terms.closure_2 := aeneas_pool_shim.Env
 
 /-- [pool_aeneas::ops::flash::terms::{closure#1}]
-    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 116:28-116:81 -/
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 170:28-170:81 -/
 @[reducible]
 def ops.flash.terms.closure_1 := aeneas_pool_shim.Env
 
 /-- [pool_aeneas::ops::flash::terms::{closure}]
-    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 113:28-113:81 -/
+    Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 167:28-167:81 -/
 @[reducible]
 def ops.flash.terms.closure := aeneas_pool_shim.Env
+
+/-- Trait declaration: [pool_aeneas::ops::BatchLeg]
+    Source: 'src/../../../../contracts/pool/src/ops/mod.rs', lines 71:0-73:1 -/
+structure ops.BatchLeg (Self : Type _) (E : Type _) (R : Type _) where
+  apply : Self → aeneas_pool_shim.Env → E → Result ((R ×
+    types.pool.MarketStateSnapshot) × Self)
 
 /-- [pool_aeneas::ops::recapitalize::RecapitalizationOutcome]
     Source: 'src/../../../../contracts/pool/src/ops/recapitalize.rs', lines 16:0-21:1 -/
@@ -502,6 +593,11 @@ structure ops.strategy.StrategyOutcome where
 @[reducible]
 def ops.strategy.accounting.closure := aeneas_pool_shim.Env
 
+/-- [pool_aeneas::ops::supply::SupplyLeg]
+    Source: 'src/../../../../contracts/pool/src/ops/supply.rs', lines 20:0-20:17 -/
+@[reducible]
+def ops.supply.SupplyLeg := Unit
+
 /-- [pool_aeneas::ops::withdraw::WithdrawOutcome]
     Source: 'src/../../../../contracts/pool/src/ops/withdraw.rs', lines 17:0-23:1 -/
 structure ops.withdraw.WithdrawOutcome where
@@ -514,5 +610,20 @@ structure ops.withdraw.WithdrawOutcome where
     Source: 'src/../../../../contracts/pool/src/ops/withdraw.rs', lines 145:24-145:77 -/
 @[reducible]
 def ops.withdraw.withhold_liquidation_fee.closure := aeneas_pool_shim.Env
+
+/-- [pool_aeneas::ownable::OwnableStorageKey]
+    Source: 'src/ownable.rs', lines 5:0-8:1
+    Visibility: public -/
+@[lending_discriminant isize]
+inductive ownable.OwnableStorageKey where
+| Owner : ownable.OwnableStorageKey
+| PendingOwner : ownable.OwnableStorageKey
+
+/-- [pool_aeneas::ownable::OwnableError]
+    Source: 'src/ownable.rs', lines 12:0-14:1
+    Visibility: public -/
+@[lending_discriminant u32 [2100]]
+inductive ownable.OwnableError where
+| OwnerNotSet : ownable.OwnableError
 
 end pool_aeneas

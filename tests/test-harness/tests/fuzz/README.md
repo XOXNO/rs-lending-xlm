@@ -82,7 +82,7 @@ whole-unit floor. For a 2-decimal $100,000 unit, `t` ≈ 5e6 raw WAD.
 | Id | Property |
 | --- | --- |
 | P1 | Settled calls move whole units only |
-| P2 | Liquidator receives ≤ `paid * (1 + b)` + `t` raw WAD. A full-debt repay may get one more unit. An insolvent call paying within `R` of the collateral-backed quote gets every unit held, plus up to `(1 + b) * R` |
+| P2 | Liquidator receives ≤ `paid * (1 + b)` + `t` raw WAD. A full-debt repay may get one more unit. An insolvent call paying within `min(R, $0.01)` of the collateral-backed quote gets every unit held, plus up to `(1 + b) * min(R, $0.01)` |
 | P3 | Partial plan: liquidator overpays ≤ `2 * (1 + b) * R + t` versus received units at `1 + b`. The unseized-fraction refund returns all payment no whole unit backs, less the kept amount's round-up |
 | P4 | `C / D` does not fall on a solvent account, within 1e-12 |
 | P5 | Debt falls. No debt stays without collateral |

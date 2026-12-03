@@ -18,7 +18,7 @@ use common::math::reference::{mul_div_ceil, mul_div_floor};
 use common::rates::{position_value_floor, unscale_borrow_ceil};
 use common::types::{HubAssetKey, LiquidationEstimate, PriceKey, SeizeMode};
 use common::validation::max_cap_for_decimals;
-use controller::constants::{BPS, RAY, WAD};
+use controller::constants::{BPS, MAX_LIQUIDATION_QUOTE_SHORTFALL_WAD, RAY, WAD};
 use governance::op::{AdminOperation, CreatePoolArgs, SpokeAssetArgs, SpokeLiquidationCurveArgs};
 use num_bigint::BigInt;
 use num_rational::BigRational;
@@ -991,7 +991,9 @@ fn liquidate_step(
     let repaid_unit = paid_legs()
         .map(|(l, _)| per_unit(l.price, l.decimals))
         .fold(rat(0), |a, b| a + b);
-    let seize_all = !solvent && paid_usd_wad > 0 && paid_usd_wad + paid_unit_wad >= quote;
+    let seize_all = !solvent
+        && paid_usd_wad > 0
+        && paid_usd_wad + paid_unit_wad.min(MAX_LIQUIDATION_QUOTE_SHORTFALL_WAD) >= quote;
     let tol = per_unit(w.liq_price, 18) / rat(2) + &one_plus_b / rat(BPS) + rat(1);
     let full_close = debts.iter().zip(&paid).all(|(debt, p)| p >= debt);
     let at_bonus = &paid_value * &one_plus_b / rat(BPS);
@@ -1037,7 +1039,7 @@ fn liquidate_step(
                 "an insolvent call within one unit per leg of the quote receives every unit; {}",
                 &ctx
             );
-            repaid_unit.clone()
+            repaid_unit.clone().min(rat(MAX_LIQUIDATION_QUOTE_SHORTFALL_WAD))
         } else {
             rat(0)
         };

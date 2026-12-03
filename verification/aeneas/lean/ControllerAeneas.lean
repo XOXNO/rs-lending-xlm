@@ -29,6 +29,19 @@ import ControllerAeneas.Proofs.ExistingCredit
 -- intentionally opaque external withdraw batch.
 import ControllerAeneas.Proofs.TransferSeizure
 import ControllerAeneas.Proofs.SupplyPayments
+import ControllerAeneas.Proofs.SupplyEntry
+import ControllerAeneas.Proofs.AccountLoad
+import ControllerAeneas.Proofs.EntryGates
+import ControllerAeneas.Proofs.PositionLimits
+import ControllerAeneas.Proofs.SupplyIsolation
+import ControllerAeneas.Proofs.SupplyDeposit
+import ControllerAeneas.Proofs.SupplyRefresh
+import ControllerAeneas.Proofs.SupplyRiskLoad
+import ControllerAeneas.Proofs.SupplySourceMarkets
+import ControllerAeneas.Proofs.SupplyMergeBatch
+import ControllerAeneas.Proofs.SupplyMerge
+import ControllerAeneas.Proofs.SpokeUsage
+import ControllerAeneas.Proofs.WithdrawSettlement
 import ControllerAeneas.Proofs.LiquidationVertical
 import Audit
 

@@ -2,18 +2,17 @@
 //! The band is a ratio in BPS, not a deviation width.
 
 use common::math::fp::{Bps, Wad};
-use common::types::OracleTolerance;
 use soroban_sdk::Env;
 
 /// Returns whether the ratio `larger * BPS / smaller` of `anchor` and `primary` is at
-/// most `tolerance.upper_ratio_bps`. The ratio rounds half up. A value of `10_500` allows
+/// most `max_ratio_bps`. The ratio rounds half up. A value of `10_500` allows
 /// a 5% gap. Returns `false` when the smaller value is not positive or the ratio
 /// overflows `i128`.
 pub(crate) fn within_tolerance_band(
     env: &Env,
     anchor: i128,
     primary: i128,
-    tolerance: &OracleTolerance,
+    max_ratio_bps: u32,
 ) -> bool {
     let high = anchor.max(primary);
     let low = anchor.min(primary);
@@ -21,7 +20,7 @@ pub(crate) fn within_tolerance_band(
         return false;
     };
 
-    upper_ratio_bps <= Bps::from(tolerance.upper_ratio_bps)
+    upper_ratio_bps <= Bps::from(max_ratio_bps)
 }
 
 /// Returns the average of `anchor_price` and `primary_price`, truncated

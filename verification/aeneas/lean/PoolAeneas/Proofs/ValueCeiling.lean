@@ -225,6 +225,26 @@ theorem synced_market_keeps_ceiling (env : Env) (k : types.pool.HubAssetKey)
   rw [hload, bind_ok]
   exact global_sync_keeps_ceiling env c0 (AccrualDomain.of_poolInv hinv hp) hV
 
+/-- In a bounded synchronized market, neither backing valuation nor its
+conversion to asset units can fail arithmetically. The guard sees the
+exact nonnegative shortfall returned by the generated function. -/
+theorem backing_shortfall_returns (c : market_cache.Cache) (invariant : PoolInv c)
+    (ceiling : ValueCeil c) (decimals : c.params.asset_decimals.val ≤ 27) :
+    guards.backing_shortfall c ⦃ shortfall => 0 ≤ shortfall.val ⦄ := by
+  obtain ⟨claims, floor, claimsFit⟩ :=
+    ceiling.1.fits_floor invariant.si_pos.le (le_refl c.supplied.val)
+  obtain ⟨debt, ceil, debtFits⟩ :=
+    ceiling.2.fits_ceil invariant.bi_pos.le (le_refl c.borrowed.val)
+  apply WP.spec_mono (backing_shortfall_spec c claims debt invariant.shares.2.2
+    invariant.bi_pos.le (le_trans invariant.shares.1 invariant.shares.2.1)
+    invariant.si_pos.le invariant.cash decimals floor claimsFit ceil debtFits)
+  intro shortfall result
+  by_cases covered : claims ≤ debt
+  · rw [result.1 covered]
+  · obtain ⟨_, _, exactShortfall⟩ := result.2.1 (lt_of_not_ge covered)
+    rw [exactShortfall]
+    exact le_max_left _ _
+
 /-! ## Entries: the committed cache is within the ceiling outright -/
 
 /-- **Supply leaves the market within the value ceiling (INV-ACCT-11).** -/
@@ -236,7 +256,7 @@ theorem supply_keeps_ceiling (env : Env) (entry : types.pool.PoolSupplyEntry)
     ∃ c' : market_cache.Cache, r.2 = snapOf c' ∧ PoolInv c' ∧ ValueCeil c' := by
   obtain ⟨_, _, m, c', _, _, _, _, _, _, _, _, hsnap, hinv', _, _, _, hceil⟩ :=
     supply_apply_spec env entry c hsync hinv hdec r h
-  exact ⟨c', hsnap, hinv', ValueCeil.of_entry_guard env c' hinv' hceil⟩
+  exact ⟨c', hsnap, hinv', ValueCeil.of_entry_guard env c' hinv' hceil.1⟩
 
 /-- **Borrow leaves the market within the value ceiling (INV-ACCT-11).** -/
 theorem borrow_keeps_ceiling (env : Env) (entry : types.pool.PoolBorrowEntry)
@@ -357,24 +377,21 @@ theorem net_settle_keeps_ceiling (env : Env) (entry : types.pool.PoolNetSettleEn
   · rw [show c'.borrow_index = c.borrow_index by rw [hce]]
     exact Int.mul_le_mul_of_nonneg_right (by omega) (by omega)
 
-/-- **Seizure keeps the market value ceiling.** The deposit side only
-reclassifies shares as revenue. The borrow side burns debt shares and writes
-the supply index down, never up. The fit hypothesis of `seize_apply_spec` is
-discharged from the ceiling. -/
-theorem seize_keeps_ceiling (env : Env) (entry : types.pool.PoolSeizeEntry)
-    (c : market_cache.Cache) (hsync : ops.synced_market env entry.hub_asset = ok c)
-    (hinv : PoolInv c) (hV : ValueCeil c)
-    (r : types.pool.MarketStateSnapshot) (h : ops.seize.apply env entry = ok r) :
-    ∃ c' : market_cache.Cache, r = snapOf c' ∧ PoolInv c' ∧ ValueCeil c' := by
-  obtain ⟨hp0, c', hsnap, hinv', _, hdep, hbor⟩ :=
-    seize_apply_spec env entry c hsync hinv hV.supply_value_fits r h
+/-- Seizure preserves the value ceiling on the cache written by the Pool. -/
+theorem seize_cache_keeps_ceiling {side : types.shared.AccountPositionType}
+    {c c' : market_cache.Cache} {shares : Std.I128}
+    (hinv : PoolInv c) (hV : ValueCeil c) (hp0 : 0 ≤ shares.val)
+    (hdep : side = .Deposit → c' = { c with revenue := c'.revenue })
+    (hbor : side = .Borrow → c'.borrowed.val = c.borrowed.val - shares.val ∧
+      c'.supply_index.val ≤ c.supply_index.val ∧
+      c' = { c with borrowed := c'.borrowed, supply_index := c'.supply_index }) :
+    ValueCeil c' := by
   have hsh := hinv.shares
   unfold SharesInv at hsh
   have hbi := hinv.bi_lo
-  refine ⟨c', hsnap, hinv', ?_⟩
-  cases hside : entry.side with
+  cases hside : side with
   | Deposit =>
-    obtain ⟨_, hce⟩ := hdep hside
+    have hce := hdep hside
     refine hV.of_le ?_ ?_
     · rw [show c'.supplied = c.supplied by rw [hce],
         show c'.supply_index = c.supply_index by rw [hce]]
@@ -387,6 +404,19 @@ theorem seize_keeps_ceiling (env : Env) (entry : types.pool.PoolSeizeEntry)
       exact Int.mul_le_mul_of_nonneg_left hsile (by omega)
     · rw [show c'.borrow_index = c.borrow_index by rw [hce]]
       exact Int.mul_le_mul_of_nonneg_right (by omega) (by omega)
+
+/-- **Seizure keeps the market value ceiling.** The deposit side only
+reclassifies shares as revenue. The borrow side burns debt shares and writes
+the supply index down, never up. The fit hypothesis of `seize_apply_spec` is
+discharged from the ceiling. -/
+theorem seize_keeps_ceiling (env : Env) (entry : types.pool.PoolSeizeEntry)
+    (c : market_cache.Cache) (hsync : ops.synced_market env entry.hub_asset = ok c)
+    (hinv : PoolInv c) (hV : ValueCeil c)
+    (r : types.pool.MarketStateSnapshot) (h : ops.seize.apply env entry = ok r) :
+    ∃ c' : market_cache.Cache, r = snapOf c' ∧ PoolInv c' ∧ ValueCeil c' := by
+  obtain ⟨hp0, c', hsnap, hinv', _, hdep, hbor⟩ :=
+    seize_apply_spec env entry c hsync hinv hV.supply_value_fits r h
+  exact ⟨c', hsnap, hinv', seize_cache_keeps_ceiling hinv hV hp0 (fun side => (hdep side).2) hbor⟩
 
 /-- **Recapitalization keeps the market value ceiling.** Only cash changes. -/
 theorem recapitalize_keeps_ceiling (env : Env) (k : types.pool.HubAssetKey) (amount : Std.I128)

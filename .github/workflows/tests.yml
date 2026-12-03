@@ -105,6 +105,27 @@ jobs:
       - name: Build deploy artifacts and WASM size budget
         run: make wasm-size-check
 
+      - name: Run linked Controller regressions
+        run: |
+          fixtures="$(mktemp -d)"
+          trap 'rm -rf "$fixtures"' EXIT
+          for contract in controller pool position_nft price_aggregator; do
+            ln -s "$PWD/artifacts/wasm/deploy/$contract.wasm" "$fixtures/"
+          done
+          stellar contract build --locked --package mock-oracle --optimize --out-dir "$fixtures"
+          LENDING_PROOF_WASM_DIR="$fixtures" cargo test --locked -p test-harness \
+            --test supply_linked_wasm --test supply_authorization_linked_wasm \
+            --test supply_ed25519_metered --test bad_debt_malformed_linked_wasm \
+            --test repay_caller_release_linked_wasm --test repay_caller_grants_linked_wasm \
+            -- --include-ignored --test-threads=1
+
+      - name: Check compiled Controller cleanup prefixes
+        run: |
+          python3 -B verification/soroban/production/observe_controller_entries.py \
+            --controller artifacts/wasm/deploy/controller.wasm \
+            --host-crate "$HOME/.cargo/registry/cache/index.crates.io-1949cf8c6b5b557f/soroban-env-host-28.0.2.crate" \
+            --engine-crate "$HOME/.cargo/registry/cache/index.crates.io-1949cf8c6b5b557f/soroban-wasmi-0.31.1-soroban.20.0.1.crate"
+
       - name: Run tests
         run: cargo test --workspace --features price-aggregator/testing
 

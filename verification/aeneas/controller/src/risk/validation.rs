@@ -1,26 +1,162 @@
-//! Signature-only stand-ins for `validate_bulk_position_limits` and
-//! `require_whole_unit_isolation` (`contracts/controller/src/risk/validation.rs`),
-//! which the included `apply.rs` calls only from
-//! `require_credit_position_limit` (not extracted).
+//! Production Controller risk gates. The stand-in parity check covers the
+//! bodies. Storage and Pool responses are explicit typed boundaries.
 
-use crate::context::Context;
-use crate::types::{Account, AccountPositionType, AggregatedPayments};
-use soroban_sdk::Env;
+use crate::risk;
+use crate::spec_hooks;
+use common::constants::{MIN_BORROWABLE_ASSET_DECIMALS, MIN_WHOLE_UNIT_COLLATERAL};
+use common::errors::*;
+use common::math::fp::Wad;
+use common::types::{Account, AccountPositionType, AggregatedPayments, HubAssetKey};
+use soroban_sdk::{assert_with_error, panic_with_error, Env, Map, Vec};
 
-pub(crate) fn validate_bulk_position_limits(
-    _env: &Env,
-    _account: &Account,
-    _position_type: AccountPositionType,
-    _aggregated: &AggregatedPayments,
-) {
-    unimplemented!("not extracted")
+use crate::storage::iter_typed_positions;
+use crate::{context::Context, storage};
+
+#[path = "../../../../../contracts/controller/src/risk/validation/entry_auth.rs"]
+mod entry_auth;
+pub(crate) use entry_auth::{require_authorized_caller, require_not_flash_loaning};
+
+/// Requires debt coverage by LTV-weighted collateral, health factor >= 1, and
+/// the configured collateral floor. Debt-free accounts skip all three checks.
+pub(crate) fn require_post_pool_risk_gates(env: &Env, cache: &mut Context, account: &Account) {
+    if account.debt_free() {
+        return;
+    }
+
+    let totals = risk::calculate_account_risk_totals(
+        env,
+        cache,
+        &account.supply_positions,
+        &account.borrow_positions,
+    );
+
+    assert_with_error!(
+        env,
+        totals.ltv_collateral >= totals.total_debt,
+        CollateralError::InsufficientCollateral
+    );
+
+    spec_hooks::solvency_gate_checked(account);
+
+    assert_with_error!(
+        env,
+        totals.health_factor >= Wad::ONE,
+        CollateralError::InsufficientCollateral
+    );
+
+    let floor = Wad::from(storage::get_min_borrow_collateral_usd_wad(env));
+    if floor != Wad::ZERO && totals.ltv_collateral < floor {
+        panic_with_error!(env, CollateralError::MinBorrowCollateralNotMet);
+    }
+
+    require_whole_unit_collateral_floor(env, cache, account);
 }
 
-pub(crate) fn require_whole_unit_isolation(
-    _env: &Env,
-    _cache: &mut Context,
-    _account: &Account,
-    _aggregated: &AggregatedPayments,
+/// Checks position limits only when adding a new hub-asset slot.
+/// Deduplicates new assets and excludes positions already held by the account.
+pub(crate) fn validate_bulk_position_limits(
+    env: &Env,
+    account: &Account,
+    position_type: AccountPositionType,
+    aggregated: &AggregatedPayments,
 ) {
-    unimplemented!("not extracted")
+    let limits = storage::get_position_limits(env);
+
+    let (current_count, max_allowed) = match position_type {
+        AccountPositionType::Deposit => {
+            (account.supply_positions.len(), limits.max_supply_positions)
+        }
+        AccountPositionType::Borrow => {
+            (account.borrow_positions.len(), limits.max_borrow_positions)
+        }
+    };
+
+    let mut seen: Map<HubAssetKey, bool> = Map::new(env);
+    let mut new_positions_count: u32 = 0;
+    for (hub_asset, _) in aggregated.iter() {
+        if seen.contains_key(hub_asset.clone()) {
+            continue;
+        }
+        seen.set(hub_asset.clone(), true);
+
+        let already_present = match position_type {
+            AccountPositionType::Deposit => account.supply_positions.contains_key(hub_asset),
+            AccountPositionType::Borrow => account.borrow_positions.contains_key(hub_asset),
+        };
+        if !already_present {
+            new_positions_count += 1;
+        }
+    }
+
+    // Existing positions remain usable after governance lowers the position limit.
+    if new_positions_count == 0 {
+        return;
+    }
+
+    let total_positions = current_count
+        .checked_add(new_positions_count)
+        .unwrap_or_else(|| panic_with_error!(env, GenericError::MathOverflow));
+    assert_with_error!(
+        env,
+        total_positions <= max_allowed,
+        CollateralError::PositionLimitExceeded
+    );
+}
+
+/// Rejects a new supply slot that would leave a collateral leg below
+/// `MIN_BORROWABLE_ASSET_DECIMALS` beside any other supply position. An account that already holds
+/// two positions holds no such leg, so the function reads only the new assets and a sole existing
+/// position.
+pub(crate) fn require_whole_unit_isolation(
+    env: &Env,
+    cache: &mut Context,
+    account: &Account,
+    aggregated: &AggregatedPayments,
+) {
+    let existing = account.supply_positions.keys();
+    let mut checked: Vec<HubAssetKey> = Vec::new(env);
+    for (hub_asset, _) in aggregated.iter() {
+        if !existing.contains(&hub_asset) && !checked.contains(&hub_asset) {
+            checked.push_back(hub_asset);
+        }
+    }
+    if checked.is_empty() || existing.len() + checked.len() <= 1 {
+        return;
+    }
+    if existing.len() == 1 {
+        checked.push_back(existing.get_unchecked(0));
+    }
+    for hub_asset in checked.iter() {
+        let decimals = cache
+            .cached_pool_sync_data(&hub_asset)
+            .params
+            .asset_decimals;
+        assert_with_error!(
+            env,
+            decimals >= MIN_BORROWABLE_ASSET_DECIMALS,
+            CollateralError::PositionLimitExceeded
+        );
+    }
+}
+
+/// Requires `MIN_WHOLE_UNIT_COLLATERAL` whole units in every supply leg below
+/// `MIN_BORROWABLE_ASSET_DECIMALS`. Reads prices and indexes the solvency
+/// check already loaded.
+fn require_whole_unit_collateral_floor(env: &Env, cache: &mut Context, account: &Account) {
+    for (hub_asset, position) in iter_typed_positions(&account.supply_positions) {
+        let decimals = cache.cached_price(&hub_asset.asset).asset_decimals;
+        if decimals >= MIN_BORROWABLE_ASSET_DECIMALS {
+            continue;
+        }
+        let supply_index = cache.cached_market_index(&hub_asset).supply_index;
+        let units = position
+            .scaled_amount
+            .mul(env, supply_index)
+            .to_asset_floor(env, decimals);
+        assert_with_error!(
+            env,
+            units >= MIN_WHOLE_UNIT_COLLATERAL,
+            CollateralError::MinBorrowCollateralNotMet
+        );
+    }
 }

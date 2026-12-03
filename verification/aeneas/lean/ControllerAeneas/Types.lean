@@ -2,6 +2,7 @@
 -- [controller_aeneas]: type definitions
 module
 public import Aeneas
+public meta import LendingAeneas.Discriminant
 public import ControllerAeneas.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -21,22 +22,73 @@ set_option maxRecDepth 2048
 
 namespace controller_aeneas
 
-/-- [aeneas_soroban_shim::Env]
-    Source: 'shim/src/lib.rs', lines 17:0-17:14
-    Name pattern: [aeneas_soroban_shim::Env]
+/-- [aeneas_soroban_shim::Error]
+    Source: 'shim/src/lib.rs', lines 53:0-53:16
+    Name pattern: [aeneas_soroban_shim::Error]
     Visibility: public -/
-@[reducible, rust_type "aeneas_soroban_shim::Env"]
-def aeneas_soroban_shim.Env := Unit
+@[rust_type "aeneas_soroban_shim::Error"]
+structure aeneas_soroban_shim.Error where
+  code : Std.U32
+
+/-- [aeneas_soroban_shim::BytesN]
+    Source: 'shim/src/lib.rs', lines 148:0-148:33
+    Name pattern: [aeneas_soroban_shim::BytesN]
+    Visibility: public -/
+@[reducible, rust_type "aeneas_soroban_shim::BytesN"]
+def aeneas_soroban_shim.BytesN (N : Std.Usize) := Unit
+
+/-- [aeneas_soroban_shim::Executable]
+    Source: 'shim/src/lib.rs', lines 141:0-141:19
+    Name pattern: [aeneas_soroban_shim::Executable]
+    Visibility: public -/
+@[lending_discriminant isize, rust_type "aeneas_soroban_shim::Executable"]
+inductive aeneas_soroban_shim.Executable where
+| Wasm : aeneas_soroban_shim.BytesN 32#usize → aeneas_soroban_shim.Executable
+| StellarAsset : aeneas_soroban_shim.Executable
+| Account : aeneas_soroban_shim.Executable
+
+/-- [aeneas_soroban_shim::Val]
+    Source: 'shim/src/lib.rs', lines 244:0-244:14
+    Name pattern: [aeneas_soroban_shim::Val]
+    Visibility: public -/
+@[reducible, rust_type "aeneas_soroban_shim::Val"]
+def aeneas_soroban_shim.Val := Unit
+
+/-- Trait declaration: [aeneas_soroban_shim::IntoVal]
+    Source: 'shim/src/lib.rs', lines 245:0-245:23
+    Name pattern: [aeneas_soroban_shim::IntoVal]
+    Visibility: public -/
+@[rust_trait "aeneas_soroban_shim::IntoVal"]
+structure aeneas_soroban_shim.IntoVal (Self : Type _) (E : Type _) (V : Type _)
+  where
+
+/-- Trait declaration: [aeneas_soroban_shim::TryFromVal]
+    Source: 'shim/src/lib.rs', lines 251:0-251:26
+    Name pattern: [aeneas_soroban_shim::TryFromVal]
+    Visibility: public -/
+@[rust_trait "aeneas_soroban_shim::TryFromVal"]
+structure aeneas_soroban_shim.TryFromVal (Self : Type _) (E : Type _) (V :
+  Type _) where
 
 /-- [controller_aeneas::errors::GenericError]
-    Source: 'src/errors.rs', lines 10:0-16:1
+    Source: 'src/errors.rs', lines 10:0-26:1
     Visibility: public -/
-@[discriminant u32 [14,16,33,34,55]]
+@[lending_discriminant u32 [7,8,13,14,16,24,25,30,33,34,42,43,44,53,55]]
 inductive errors.GenericError where
+| AssetsAreTheSame : errors.GenericError
+| WrongToken : errors.GenericError
+| AccountNotInMarket : errors.GenericError
 | AmountMustBePositive : errors.GenericError
 | InvalidPayments : errors.GenericError
+| AccountNotFound : errors.GenericError
+| AccountModeMismatch : errors.GenericError
+| PoolNotInitialized : errors.GenericError
 | MathOverflow : errors.GenericError
 | InternalError : errors.GenericError
+| BlendPoolNotApproved : errors.GenericError
+| HubNotActive : errors.GenericError
+| NotAuthorized : errors.GenericError
+| PositionNftNotSet : errors.GenericError
 | DivisionByZero : errors.GenericError
 
 /-- [controller_aeneas::math::fp::checked_add_raw::{closure}]
@@ -69,6 +121,11 @@ def math.fp_core.to_i128.closure := aeneas_soroban_shim.Env
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 152:18-152:54 -/
 @[reducible]
 def math.fp_core.mul_div_floor.closure := Std.I128
+
+/-- [controller_aeneas::math::fp_core::mul_div_floor_saturating::{closure}]
+    Source: 'src/../../../../common/src/math/fp_core.rs', lines 220:18-220:54 -/
+@[reducible]
+def math.fp_core.mul_div_floor_saturating.closure := Std.I128
 
 /-- [controller_aeneas::math::fp::Wad]
     Source: 'src/../../../../common/src/math/fp.rs', lines 228:0-228:21
@@ -106,11 +163,6 @@ def math.fp_core.rescale_floor.closure := Unit
 @[reducible]
 def math.fp_core.rescale_ceil.closure := Unit
 
-/-- [controller_aeneas::math::fp_core::mul_div_floor_saturating::{closure}]
-    Source: 'src/../../../../common/src/math/fp_core.rs', lines 220:18-220:54 -/
-@[reducible]
-def math.fp_core.mul_div_floor_saturating.closure := Std.I128
-
 /-- [controller_aeneas::math::fp::Bps]
     Source: 'src/../../../../common/src/math/fp.rs', lines 377:0-377:21
     Visibility: public -/
@@ -122,14 +174,48 @@ def math.fp.Bps := Std.I128
 @[reducible]
 def math.fp_core.mul_add_div_rem_nonnegative.closure := Std.I128
 
-/-- [controller_aeneas::types::DebtPositionRaw]
-    Source: 'src/types.rs', lines 232:0-234:1
+/-- [controller_aeneas::errors::CollateralError]
+    Source: 'src/errors.rs', lines 36:0-51:1
     Visibility: public -/
-structure types.DebtPositionRaw where
-  scaled_amount : Std.I128
+@[lending_discriminant u32 [100,101,102,104,107,109,111,120,114,121,122,126,133,134]]
+inductive errors.CollateralError where
+| InsufficientCollateral : errors.CollateralError
+| HealthFactorTooHigh : errors.CollateralError
+| HealthFactorTooLow : errors.CollateralError
+| NotCollateral : errors.CollateralError
+| AssetNotBorrowable : errors.CollateralError
+| PositionLimitExceeded : errors.CollateralError
+| InvalidPositionMode : errors.CollateralError
+| DebtPositionNotFound : errors.CollateralError
+| CannotCleanBadDebt : errors.CollateralError
+| CollateralPositionNotFound : errors.CollateralError
+| CannotCloseWithRemainingDebt : errors.CollateralError
+| MinBorrowCollateralNotMet : errors.CollateralError
+| SelfLiquidationNotAllowed : errors.CollateralError
+| InvalidLiquidationCurve : errors.CollateralError
+
+/-- [controller_aeneas::types::PositionMode]
+    Source: 'src/types.rs', lines 394:0-399:1
+    Visibility: public -/
+@[lending_discriminant u32]
+inductive types.PositionMode where
+| Normal : types.PositionMode
+| Multiply : types.PositionMode
+| Long : types.PositionMode
+| Short : types.PositionMode
+
+/-- [controller_aeneas::types::AccountPosition]
+    Source: 'src/types.rs', lines 136:0-142:1
+    Visibility: public -/
+structure types.AccountPosition where
+  scaled_amount : math.fp.Ray
+  liquidation_threshold : math.fp.Bps
+  liquidation_bonus : math.fp.Bps
+  loan_to_value : math.fp.Bps
+  liquidation_fees : math.fp.Bps
 
 /-- [controller_aeneas::types::AccountPositionRaw]
-    Source: 'src/types.rs', lines 120:0-126:1
+    Source: 'src/types.rs', lines 126:0-132:1
     Visibility: public -/
 structure types.AccountPositionRaw where
   scaled_amount : Std.I128
@@ -139,14 +225,20 @@ structure types.AccountPositionRaw where
   liquidation_fees : Std.U32
 
 /-- [controller_aeneas::types::HubAssetKey]
-    Source: 'src/types.rs', lines 23:0-26:1
+    Source: 'src/types.rs', lines 29:0-32:1
     Visibility: public -/
 structure types.HubAssetKey where
   hub_id : Std.U32
   asset : aeneas_soroban_shim.Address
 
+/-- [controller_aeneas::types::DebtPositionRaw]
+    Source: 'src/types.rs', lines 249:0-251:1
+    Visibility: public -/
+structure types.DebtPositionRaw where
+  scaled_amount : Std.I128
+
 /-- [controller_aeneas::types::Account]
-    Source: 'src/types.rs', lines 292:0-297:1
+    Source: 'src/types.rs', lines 317:0-322:1
     Visibility: public -/
 structure types.Account where
   owner : aeneas_soroban_shim.Address
@@ -156,25 +248,124 @@ structure types.Account where
   borrow_positions : aeneas_soroban_shim.Map types.HubAssetKey
     types.DebtPositionRaw
 
-/-- [controller_aeneas::types::AccountPosition]
-    Source: 'src/types.rs', lines 130:0-136:1
+/-- [controller_aeneas::types::DebtPosition]
+    Source: 'src/types.rs', lines 255:0-257:1
     Visibility: public -/
-structure types.AccountPosition where
+structure types.DebtPosition where
   scaled_amount : math.fp.Ray
-  liquidation_threshold : math.fp.Bps
-  liquidation_bonus : math.fp.Bps
-  loan_to_value : math.fp.Bps
-  liquidation_fees : math.fp.Bps
+
+/-- [controller_aeneas::supply_position::update_or_remove_debt_position::{closure}]
+    Source: 'src/../../../../contracts/controller/src/account/supply_position.rs', lines 55:51-55:69 -/
+@[reducible]
+def supply_position.update_or_remove_debt_position.closure :=
+  types.DebtPosition
+
+/-- [controller_aeneas::types::SpokeConfig]
+    Source: 'src/types.rs', lines 15:0-20:1
+    Visibility: public -/
+structure types.SpokeConfig where
+  is_deprecated : Bool
+  liquidation_target_hf_wad : Std.I128
+  hf_for_max_bonus_wad : Std.I128
+  liquidation_bonus_factor_bps : Std.U32
+
+/-- [controller_aeneas::events::EventSpoke]
+    Source: 'src/events.rs', lines 8:0-14:1
+    Visibility: public -/
+structure events.EventSpoke where
+  spoke_id : Std.U32
+  is_deprecated : Bool
+  liquidation_target_hf_wad : Std.I128
+  hf_for_max_bonus_wad : Std.I128
+  liquidation_bonus_factor_bps : Std.U32
+
+/-- [controller_aeneas::events::UpdateSpokeEvent]
+    Source: 'src/events.rs', lines 28:0-30:1
+    Visibility: public -/
+structure events.UpdateSpokeEvent where
+  spoke : events.EventSpoke
+
+/-- [controller_aeneas::errors::SpokeError]
+    Source: 'src/errors.rs', lines 74:0-83:1
+    Visibility: public -/
+@[lending_discriminant u32 [300,301,310,311,312,315,316,318]]
+inductive errors.SpokeError where
+| SpokeNotFound : errors.SpokeError
+| SpokeDeprecated : errors.SpokeError
+| SpokeMismatch : errors.SpokeError
+| SpokeSupplyCapReached : errors.SpokeError
+| SpokeBorrowCapReached : errors.SpokeError
+| SpokeAssetPaused : errors.SpokeError
+| SpokeAssetFrozen : errors.SpokeError
+| SpokeAssetSeizureHalted : errors.SpokeError
+
+/-- [controller_aeneas::types::HubConfig]
+    Source: 'src/types.rs', lines 23:0-25:1
+    Visibility: public -/
+structure types.HubConfig where
+  is_active : Bool
+
+/-- [controller_aeneas::spoke_config::require_hub_active::{closure}]
+    Source: 'src/../../../../contracts/controller/src/config/spoke.rs', lines 90:59-90:78 -/
+@[reducible]
+def spoke_config.require_hub_active.closure := Unit
+
+/-- [controller_aeneas::spoke_usage::UsageSide]
+    Source: 'src/../../../../contracts/controller/src/spoke_usage.rs', lines 14:0-17:1 -/
+@[lending_discriminant isize]
+inductive spoke_usage.UsageSide where
+| Supply : spoke_usage.UsageSide
+| Borrow : spoke_usage.UsageSide
+
+/-- [controller_aeneas::types::SpokeUsageRaw]
+    Source: 'src/types.rs', lines 380:0-384:1
+    Visibility: public -/
+structure types.SpokeUsageRaw where
+  supplied_scaled_ray : Std.I128
+  borrowed_scaled_ray : Std.I128
+
+/-- [controller_aeneas::types::MarketParamsRaw]
+    Source: 'src/types.rs', lines 413:0-438:1
+    Visibility: public -/
+structure types.MarketParamsRaw where
+  max_borrow_rate : Std.I128
+  base_borrow_rate : Std.I128
+  slope1 : Std.I128
+  slope2 : Std.I128
+  slope3 : Std.I128
+  mid_utilization : Std.I128
+  optimal_utilization : Std.I128
+  max_utilization : Std.I128
+  reserve_factor : Std.U32
+  is_flashloanable : Bool
+  flashloan_fee : Std.U32
+  asset_id : aeneas_soroban_shim.Address
+  asset_decimals : Std.U32
+
+/-- [controller_aeneas::types::PoolSyncData]
+    Source: 'src/types.rs', lines 409:0-411:1
+    Visibility: public -/
+structure types.PoolSyncData where
+  params : types.MarketParamsRaw
+
+/-- [controller_aeneas::errors::FlashLoanError]
+    Source: 'src/errors.rs', lines 92:0-96:1
+    Visibility: public -/
+@[lending_discriminant u32 [400,401,412]]
+inductive errors.FlashLoanError where
+| FlashLoanOngoing : errors.FlashLoanError
+| FlashloanNotEnabled : errors.FlashLoanError
+| InvalidFlashloanReceiver : errors.FlashLoanError
 
 /-- [controller_aeneas::types::MarketIndexRaw]
-    Source: 'src/types.rs', lines 88:0-91:1
+    Source: 'src/types.rs', lines 94:0-97:1
     Visibility: public -/
 structure types.MarketIndexRaw where
   borrow_index : Std.I128
   supply_index : Std.I128
 
 /-- [controller_aeneas::types::PriceFeedRaw]
-    Source: 'src/types.rs', lines 44:0-48:1
+    Source: 'src/types.rs', lines 50:0-54:1
     Visibility: public -/
 structure types.PriceFeedRaw where
   price_wad : Std.I128
@@ -182,7 +373,7 @@ structure types.PriceFeedRaw where
   timestamp : Std.U64
 
 /-- [controller_aeneas::context::Context]
-    Source: 'src/context.rs', lines 34:0-38:1
+    Source: 'src/context.rs', lines 36:0-40:1
     Visibility: public -/
 structure context.Context where
   env : aeneas_soroban_shim.Env
@@ -191,24 +382,29 @@ structure context.Context where
   market_indexes : aeneas_soroban_shim.Map types.HubAssetKey
     types.MarketIndexRaw
 
-/-- [controller_aeneas::types::MarketIndex]
-    Source: 'src/types.rs', lines 95:0-98:1
+/-- [controller_aeneas::types::PositionLimits]
+    Source: 'src/types.rs', lines 403:0-406:1
     Visibility: public -/
-structure types.MarketIndex where
-  borrow_index : math.fp.Ray
-  supply_index : math.fp.Ray
+structure types.PositionLimits where
+  max_borrow_positions : Std.U32
+  max_supply_positions : Std.U32
 
-/-- [controller_aeneas::types::SpokeConfig]
-    Source: 'src/types.rs', lines 14:0-19:1
+/-- [controller_aeneas::types::AccountPositionType]
+    Source: 'src/types.rs', lines 43:0-46:1
     Visibility: public -/
-structure types.SpokeConfig where
-  is_deprecated : Bool
-  liquidation_target_hf_wad : Std.I128
-  hf_for_max_bonus_wad : Std.I128
-  liquidation_bonus_factor_bps : Std.U32
+@[lending_discriminant u32 [1,2]]
+inductive types.AccountPositionType where
+| Deposit : types.AccountPositionType
+| Borrow : types.AccountPositionType
+
+/-- [controller_aeneas::risk::validation::validate_bulk_position_limits::{closure}]
+    Source: 'src/risk/validation.rs', lines 98:24-98:77 -/
+@[reducible]
+def risk.validation.validate_bulk_position_limits.closure :=
+  aeneas_soroban_shim.Env
 
 /-- [controller_aeneas::types::AssetConfig]
-    Source: 'src/types.rs', lines 218:0-228:1
+    Source: 'src/types.rs', lines 235:0-245:1
     Visibility: public -/
 structure types.AssetConfig where
   loan_to_value : math.fp.Bps
@@ -218,24 +414,64 @@ structure types.AssetConfig where
   is_collateralizable : Bool
   is_borrowable : Bool
 
-/-- [controller_aeneas::spoke_usage::UsageSide]
-    Source: 'src/spoke_usage.rs', lines 4:0-7:1 -/
-@[discriminant isize]
-inductive spoke_usage.UsageSide where
-| Supply : spoke_usage.UsageSide
-| Borrow : spoke_usage.UsageSide
-
-/-- [controller_aeneas::events::PositionAction]
-    Source: 'src/events.rs', lines 6:0-10:1
+/-- [controller_aeneas::types::SpokeAssetConfig]
+    Source: 'src/types.rs', lines 363:0-376:1
     Visibility: public -/
-@[discriminant u32 [4,5,15]]
-inductive events.PositionAction where
-| LiqRepay : events.PositionAction
-| LiqSeize : events.PositionAction
-| LiqCredit : events.PositionAction
+structure types.SpokeAssetConfig where
+  is_collateralizable : Bool
+  is_borrowable : Bool
+  paused : Bool
+  frozen : Bool
+  no_seize : Bool
+  loan_to_value : Std.U32
+  liquidation_threshold : Std.U32
+  liquidation_bonus : Std.U32
+  liquidation_fees : Std.U32
+  supply_cap : Std.I128
+  borrow_cap : Std.I128
+
+/-- [controller_aeneas::positions::FreezePolicy]
+    Source: 'src/positions/mod.rs', lines 119:0-126:1 -/
+@[lending_discriminant isize]
+inductive positions.FreezePolicy where
+| BlockOnEntry : positions.FreezePolicy
+| AllowOnExit : positions.FreezePolicy
+| SeizureLeg : positions.FreezePolicy
+
+/-- [controller_aeneas::errors::StrategyError]
+    Source: 'src/errors.rs', lines 99:0-106:1
+    Visibility: public -/
+@[lending_discriminant u32 [500,501,502,503,504,505]]
+inductive errors.StrategyError where
+| ConvertStepsRequired : errors.StrategyError
+| RouterOverspend : errors.StrategyError
+| NoSwapOutput : errors.StrategyError
+| CollateralRequired : errors.StrategyError
+| CollateralMinimumNotMet : errors.StrategyError
+| FlashPositionClosed : errors.StrategyError
+
+/-- [controller_aeneas::flash_position::FlashPositionParams]
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 26:0-36:1 -/
+structure flash_position.FlashPositionParams where
+  account_id : Std.U64
+  spoke_id : Std.U32
+  mode : types.PositionMode
+  debt : types.HubAssetKey
+  amount : Std.I128
+  receiver : aeneas_soroban_shim.Address
+  data : aeneas_soroban_shim.Bytes
+  collaterals : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)
+  refund_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address
+
+/-- [controller_aeneas::types::MarketIndex]
+    Source: 'src/types.rs', lines 101:0-104:1
+    Visibility: public -/
+structure types.MarketIndex where
+  borrow_index : math.fp.Ray
+  supply_index : math.fp.Ray
 
 /-- [controller_aeneas::types::PriceFeed]
-    Source: 'src/types.rs', lines 52:0-56:1
+    Source: 'src/types.rs', lines 58:0-62:1
     Visibility: public -/
 structure types.PriceFeed where
   price : math.fp.Wad
@@ -243,67 +479,535 @@ structure types.PriceFeed where
   timestamp : Std.U64
 
 /-- [controller_aeneas::errors::OracleError]
-    Source: 'src/errors.rs', lines 40:0-42:1
+    Source: 'src/errors.rs', lines 61:0-64:1
     Visibility: public -/
-@[discriminant u32 [216]]
+@[lending_discriminant u32 [211,216]]
 inductive errors.OracleError where
+| NoAccumulator : errors.OracleError
 | OracleNotConfigured : errors.OracleError
 
 /-- [controller_aeneas::context::{controller_aeneas::context::Context}::cached_price::{closure}]
-    Source: 'src/context.rs', lines 101:28-101:93 -/
+    Source: 'src/context.rs', lines 199:28-199:93 -/
 @[reducible]
 def context.Context.cached_price.closure := aeneas_soroban_shim.Env
 
-/-- [controller_aeneas::errors::CollateralError]
-    Source: 'src/errors.rs', lines 26:0-30:1
-    Visibility: public -/
-@[discriminant u32 [101,120,121]]
-inductive errors.CollateralError where
-| HealthFactorTooHigh : errors.CollateralError
-| DebtPositionNotFound : errors.CollateralError
-| CollateralPositionNotFound : errors.CollateralError
+/-- [controller_aeneas::risk::totals::DebtValue]
+    Source: 'src/risk/totals.rs', lines 228:0-233:1 -/
+@[lending_discriminant isize]
+inductive risk.totals.DebtValue where
+| HalfUp : risk.totals.DebtValue
+| Ceil : risk.totals.DebtValue
 
-/-- [controller_aeneas::errors::SpokeError]
-    Source: 'src/errors.rs', lines 52:0-54:1
-    Visibility: public -/
-@[discriminant u32 [310]]
-inductive errors.SpokeError where
-| SpokeMismatch : errors.SpokeError
+/-- [controller_aeneas::risk::totals::AccountRiskTotals]
+    Source: 'src/risk/totals.rs', lines 107:0-119:1 -/
+structure risk.totals.AccountRiskTotals where
+  total_collateral : math.fp.Wad
+  ltv_collateral : math.fp.Wad
+  weighted_collateral : math.fp.Wad
+  total_debt : math.fp.Wad
+  health_factor : math.fp.Wad
+
+/-- [controller_aeneas::positions::finalize::PositionSides]
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/finalize.rs', lines 8:0-12:1 -/
+@[lending_discriminant isize]
+inductive positions.finalize.PositionSides where
+| Supply : positions.finalize.PositionSides
+| Debt : positions.finalize.PositionSides
+| Both : positions.finalize.PositionSides
 
 /-- [controller_aeneas::types::ScaledPositionRaw]
-    Source: 'src/types.rs', lines 164:0-166:1
+    Source: 'src/types.rs', lines 170:0-172:1
     Visibility: public -/
 structure types.ScaledPositionRaw where
   scaled_amount : Std.I128
 
-/-- [controller_aeneas::types::AccountPositionType]
-    Source: 'src/types.rs', lines 37:0-40:1
+/-- [controller_aeneas::types::PoolPositionMutation]
+    Source: 'src/types.rs', lines 224:0-231:1
     Visibility: public -/
-@[discriminant u32 [1,2]]
-inductive types.AccountPositionType where
-| Deposit : types.AccountPositionType
-| Borrow : types.AccountPositionType
+structure types.PoolPositionMutation where
+  position : types.ScaledPositionRaw
+  market_index : types.MarketIndexRaw
+  actual_amount : Std.I128
+  asset_decimals : Std.U32
+
+/-- [controller_aeneas::types::PoolAction]
+    Source: 'src/types.rs', lines 192:0-197:1
+    Visibility: public -/
+structure types.PoolAction where
+  position : types.ScaledPositionRaw
+  amount : Std.I128
+  hub_asset : types.HubAssetKey
+
+/-- [controller_aeneas::types::PoolSupplyEntry]
+    Source: 'src/types.rs', lines 201:0-203:1
+    Visibility: public -/
+structure types.PoolSupplyEntry where
+  action : types.PoolAction
+
+/-- [controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_supply_position::{closure}]
+    Source: 'src/types.rs', lines 350:17-350:50 -/
+@[reducible]
+def types.Account.get_or_create_supply_position.closure := Unit
+
+/-- [controller_aeneas::risk::supply_refresh::RiskRefreshScope]
+    Source: 'src/risk/../../../../../contracts/controller/src/risk/supply_refresh.rs', lines 15:0-21:1 -/
+@[lending_discriminant isize]
+inductive risk.supply_refresh.RiskRefreshScope where
+| LtvOnly : risk.supply_refresh.RiskRefreshScope
+| FullTuple : risk.supply_refresh.RiskRefreshScope
+
+/-- [controller_aeneas::positions::LegDirection]
+    Source: 'src/positions/mod.rs', lines 215:0-218:1 -/
+@[lending_discriminant isize]
+inductive positions.LegDirection where
+| Entry : Std.U32 → positions.LegDirection
+| Exit : positions.LegDirection
+
+/-- [controller_aeneas::positions::LegOutcome]
+    Source: 'src/positions/mod.rs', lines 198:0-202:1 -/
+structure positions.LegOutcome where
+  new_scaled : math.fp.Ray
+  market_index : types.MarketIndexRaw
+  amount : Std.I128
+
+/-- [controller_aeneas::events::PositionAction]
+    Source: 'src/events.rs', lines 50:0-67:1
+    Visibility: public -/
+@[lending_discriminant u32 [1,0,2,3,4,5,8,9,10,11,15,13,16,6,7,14]]
+inductive events.PositionAction where
+| Borrow : events.PositionAction
+| Supply : events.PositionAction
+| Withdraw : events.PositionAction
+| Repay : events.PositionAction
+| LiqRepay : events.PositionAction
+| LiqSeize : events.PositionAction
+| SwDebtR : events.PositionAction
+| SwColWd : events.PositionAction
+| RpColWd : events.PositionAction
+| RpColR : events.PositionAction
+| LiqCredit : events.PositionAction
+| Migrate : events.PositionAction
+| FlashPos : events.PositionAction
+| Multiply : events.PositionAction
+| ParamUpd : events.PositionAction
+| RpColNet : events.PositionAction
+
+/-- [controller_aeneas::events::FlashPositionEvent]
+    Source: 'src/events.rs', lines 211:0-220:1
+    Visibility: public -/
+structure events.FlashPositionEvent where
+  account_id : Std.U64
+  hub_id : Std.U32
+  asset : aeneas_soroban_shim.Address
+  receiver : aeneas_soroban_shim.Address
+  caller : aeneas_soroban_shim.Address
+  amount : Std.I128
+  amount_received : Std.I128
+  fee : Std.I128
+
+/-- [controller_aeneas::types::AccountMeta]
+    Source: 'src/types.rs', lines 387:0-390:1
+    Visibility: public -/
+structure types.AccountMeta where
+  spoke_id : Std.U32
+  mode : types.PositionMode
+
+/-- [controller_aeneas::external::position_nft::PositionNftClient]
+    Source: 'src/external/position_nft.rs', lines 12:0-15:1
+    Visibility: public -/
+structure external.position_nft.PositionNftClient where
+  env : aeneas_soroban_shim.Env
+  contract : aeneas_soroban_shim.Address
+
+/-- [controller_aeneas::external::position_nft::InvokeError]
+    Source: 'src/external/position_nft.rs', lines 7:0-10:1
+    Visibility: public -/
+@[lending_discriminant isize]
+inductive external.position_nft.InvokeError where
+| Abort : external.position_nft.InvokeError
+| Contract : Std.U32 → external.position_nft.InvokeError
+
+/-- [controller_aeneas::external::position_nft::ConversionError]
+    Source: 'src/external/position_nft.rs', lines 5:0-5:27
+    Visibility: public -/
+@[reducible]
+def external.position_nft.ConversionError := Unit
+
+/-- [controller_aeneas::storage::get_account::{closure}]
+    Source: 'src/storage.rs', lines 124:24-124:80 -/
+@[reducible]
+def storage.get_account.closure := aeneas_soroban_shim.Env
+
+/-- [controller_aeneas::types::PositionManagerConfig]
+    Source: 'src/types.rs', lines 468:0-470:1
+    Visibility: public -/
+structure types.PositionManagerConfig where
+  is_active : Bool
+
+/-- [controller_aeneas::account_store::is_owner_or_delegate::{closure}]
+    Source: 'src/account_store.rs', lines 136:63-136:88 -/
+@[reducible]
+def account_store.is_owner_or_delegate.closure := Unit
+
+/-- [controller_aeneas::storage::protocol::get_position_nft::{closure}]
+    Source: 'src/storage.rs', lines 190:28-190:86 -/
+@[reducible]
+def storage.protocol.get_position_nft.closure := aeneas_soroban_shim.Env
+
+/-- [controller_aeneas::account_store::SpokeAdmission]
+    Source: 'src/account_store.rs', lines 62:0-67:1 -/
+@[lending_discriminant isize]
+inductive account_store.SpokeAdmission where
+| ActiveOnly : account_store.SpokeAdmission
+| AllowDeprecated : account_store.SpokeAdmission
+
+/-- [controller_aeneas::account_store::AccountGuard]
+    Source: 'src/account_store.rs', lines 16:0-20:1 -/
+@[lending_discriminant isize]
+inductive account_store.AccountGuard where
+| Supply : account_store.AccountGuard
+| Migrate : account_store.AccountGuard
+| Multiply : account_store.AccountGuard
+
+/-- [controller_aeneas::flash_receipts::collect_collateral_deposits::{closure}]
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_receipts.rs', lines 17:28-17:82 -/
+@[reducible]
+def flash_receipts.collect_collateral_deposits.closure :=
+  aeneas_soroban_shim.Env
+
+/-- [controller_aeneas::flash_position::refund_listed_assets::{closure}]
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 229:28-229:82 -/
+@[reducible]
+def flash_position.refund_listed_assets.closure := aeneas_soroban_shim.Env
+
+/-- [controller_aeneas::flash_position::process_flash_position::{closure}::{closure}]
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 105:39-105:71 -/
+@[reducible]
+def flash_position.process_flash_position.closure.closure := Unit
+
+/-- [controller_aeneas::flash_position::process_flash_position::{closure}]
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 96:39-126:9 -/
+def flash_position.process_flash_position.closure :=
+  types.Account × context.Context × aeneas_soroban_shim.Env ×
+  types.HubAssetKey × Std.I128 × aeneas_soroban_shim.Address ×
+  aeneas_soroban_shim.Address × aeneas_soroban_shim.Vec (types.HubAssetKey ×
+  Std.I128) × aeneas_soroban_shim.Vec aeneas_soroban_shim.Address ×
+  aeneas_soroban_shim.Address × Std.U64 × aeneas_soroban_shim.Bytes
+
+/-- [controller_aeneas::multiply::MultiplyParams]
+    Source: 'src/../../../../contracts/controller/src/strategies/multiply.rs', lines 19:0-29:1 -/
+structure multiply.MultiplyParams where
+  account_id : Std.U64
+  spoke_id : Std.U32
+  collateral : types.HubAssetKey
+  debt_to_flash_loan : Std.I128
+  debt : types.HubAssetKey
+  mode : types.PositionMode
+  swap : aeneas_soroban_shim.Bytes
+  initial_payment : Option (types.HubAssetKey × Std.I128)
+  convert_swap : Option aeneas_soroban_shim.Bytes
+
+/-- [controller_aeneas::events::InitialMultiplyPaymentEvent]
+    Source: 'src/events.rs', lines 228:0-232:1
+    Visibility: public -/
+structure events.InitialMultiplyPaymentEvent where
+  token : aeneas_soroban_shim.Address
+  amount : Std.I128
+  account_id : Std.U64
+
+/-- [controller_aeneas::multiply::process_multiply::{closure#1}]
+    Source: 'src/../../../../contracts/controller/src/strategies/multiply.rs', lines 101:24-101:77 -/
+@[reducible]
+def multiply.process_multiply.closure_1 := aeneas_soroban_shim.Env
+
+/-- [controller_aeneas::multiply::process_multiply::{closure}]
+    Source: 'src/../../../../contracts/controller/src/strategies/multiply.rs', lines 88:24-88:77 -/
+@[reducible]
+def multiply.process_multiply.closure := aeneas_soroban_shim.Env
+
+/-- [controller_aeneas::events::ClaimRevenueEvent]
+    Source: 'src/events.rs', lines 69:0-75:1
+    Visibility: public -/
+structure events.ClaimRevenueEvent where
+  hub_id : Std.U32
+  asset : aeneas_soroban_shim.Address
+  caller : aeneas_soroban_shim.Address
+  accumulator : aeneas_soroban_shim.Address
+  amount : Std.I128
+
+/-- [controller_aeneas::events::CreateMarketEvent]
+    Source: 'src/events.rs', lines 88:0-101:1
+    Visibility: public -/
+structure events.CreateMarketEvent where
+  hub_id : Std.U32
+  base_asset : aeneas_soroban_shim.Address
+  max_borrow_rate : Std.I128
+  base_borrow_rate : Std.I128
+  slope1 : Std.I128
+  slope2 : Std.I128
+  slope3 : Std.I128
+  mid_utilization : Std.I128
+  optimal_utilization : Std.I128
+  max_utilization : Std.I128
+  reserve_factor : Std.U32
+  market_address : aeneas_soroban_shim.Address
+
+/-- [controller_aeneas::events::UpdateMarketParamsEvent]
+    Source: 'src/events.rs', lines 134:0-146:1
+    Visibility: public -/
+structure events.UpdateMarketParamsEvent where
+  hub_id : Std.U32
+  asset : aeneas_soroban_shim.Address
+  max_borrow_rate : Std.I128
+  base_borrow_rate : Std.I128
+  slope1 : Std.I128
+  slope2 : Std.I128
+  slope3 : Std.I128
+  mid_utilization : Std.I128
+  optimal_utilization : Std.I128
+  max_utilization : Std.I128
+  reserve_factor : Std.U32
+
+/-- [controller_aeneas::types::InterestRateModel]
+    Source: 'src/types.rs', lines 440:0-459:1
+    Visibility: public -/
+structure types.InterestRateModel where
+  max_borrow_rate : Std.I128
+  base_borrow_rate : Std.I128
+  slope1 : Std.I128
+  slope2 : Std.I128
+  slope3 : Std.I128
+  mid_utilization : Std.I128
+  optimal_utilization : Std.I128
+  max_utilization : Std.I128
+  reserve_factor : Std.U32
+  is_flashloanable : Bool
+  flashloan_fee : Std.U32
+
+/-- [controller_aeneas::events::FlashLoanEvent]
+    Source: 'src/events.rs', lines 171:0-178:1
+    Visibility: public -/
+structure events.FlashLoanEvent where
+  hub_id : Std.U32
+  asset : aeneas_soroban_shim.Address
+  receiver : aeneas_soroban_shim.Address
+  caller : aeneas_soroban_shim.Address
+  amount : Std.I128
+  fee : Std.I128
+
+/-- [controller_aeneas::events::CleanBadDebtEvent]
+    Source: 'src/events.rs', lines 186:0-190:1
+    Visibility: public -/
+structure events.CleanBadDebtEvent where
+  account_id : Std.U64
+  total_borrow_usd_wad : Std.I128
+  total_collateral_usd_wad : Std.I128
+
+/-- [controller_aeneas::events::LiquidationEvent]
+    Source: 'src/events.rs', lines 198:0-203:1
+    Visibility: public -/
+structure events.LiquidationEvent where
+  liquidator : aeneas_soroban_shim.Address
+  account_id : Std.U64
+  repaid_usd_wad : Std.I128
+  bonus_bps : Std.I128
+
+/-- [controller_aeneas::events::BlendMigrationEvent]
+    Source: 'src/events.rs', lines 240:0-246:1
+    Visibility: public -/
+structure events.BlendMigrationEvent where
+  account_id : Std.U64
+  blend_pool : aeneas_soroban_shim.Address
+  collateral_count : Std.U32
+  supply_count : Std.U32
+  debt_count : Std.U32
 
 /-- [controller_aeneas::types::PoolSeizeEntry]
-    Source: 'src/types.rs', lines 203:0-207:1
+    Source: 'src/types.rs', lines 215:0-219:1
     Visibility: public -/
 structure types.PoolSeizeEntry where
   hub_asset : types.HubAssetKey
   side : types.AccountPositionType
   position : types.ScaledPositionRaw
 
+/-- [controller_aeneas::types::PoolAmountMutation]
+    Source: 'src/types.rs', lines 462:0-464:1
+    Visibility: public -/
+structure types.PoolAmountMutation where
+  actual_amount : Std.I128
+
+/-- [controller_aeneas::types::PoolBorrowEntry]
+    Source: 'src/types.rs', lines 479:0-481:1
+    Visibility: public -/
+structure types.PoolBorrowEntry where
+  action : types.PoolAction
+
+/-- [controller_aeneas::ownable::OwnableStorageKey]
+    Source: 'src/ownable.rs', lines 4:0-7:1
+    Visibility: public -/
+@[lending_discriminant isize]
+inductive ownable.OwnableStorageKey where
+| Owner : ownable.OwnableStorageKey
+| PendingOwner : ownable.OwnableStorageKey
+
+/-- [controller_aeneas::ownable::OwnableError]
+    Source: 'src/ownable.rs', lines 11:0-13:1
+    Visibility: public -/
+@[lending_discriminant u32 [2100]]
+inductive ownable.OwnableError where
+| OwnerNotSet : ownable.OwnableError
+
+/-- [controller_aeneas::storage::get_pool::{closure}]
+    Source: 'src/storage.rs', lines 226:37-226:96 -/
+@[reducible]
+def storage.get_pool.closure := aeneas_soroban_shim.Env
+
+/-- [controller_aeneas::markets::market_params_update::FreshPoolContext]
+    Source: 'src/markets.rs', lines 147:4-147:44 -/
+@[reducible]
+def markets.market_params_update.FreshPoolContext := context.Context
+
+/-- [controller_aeneas::positions::liquidation::BadDebtGate]
+    Source: 'src/positions/liquidation/mod.rs', lines 41:0-46:1 -/
+@[lending_discriminant isize]
+inductive positions.liquidation.BadDebtGate where
+| DustCapped : positions.liquidation.BadDebtGate
+| InsolventOnly : positions.liquidation.BadDebtGate
+
+/-- [controller_aeneas::markets::claim_revenue_for_asset::{closure}]
+    Source: 'src/markets.rs', lines 83:24-83:77 -/
+@[reducible]
+def markets.claim_revenue_for_asset.closure := aeneas_soroban_shim.Env
+
+/-- [controller_aeneas::migrate_blend::MigrateBlendParams]
+    Source: 'src/migrate_blend.rs', lines 22:0-31:1 -/
+structure migrate_blend.MigrateBlendParams where
+  account_id : Std.U64
+  spoke_id : Std.U32
+  hub_id : Std.U32
+  blend_pool : aeneas_soroban_shim.Address
+  collateral_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address
+  supply_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address
+  debt_caps : aeneas_soroban_shim.Vec (aeneas_soroban_shim.Address × Std.I128)
+
+/-- [controller_aeneas::migration_observations::BalanceStage]
+    Source: 'src/migration_observations.rs', lines 6:0-11:1 -/
+@[lending_discriminant isize]
+inductive migration_observations.BalanceStage where
+| BeforeDebt : migration_observations.BalanceStage
+| AfterDebt : migration_observations.BalanceStage
+| BeforeWithdraw : migration_observations.BalanceStage
+| AfterWithdraw : migration_observations.BalanceStage
+
+/-- [controller_aeneas::migration_observations::balance_delta_since::{closure}]
+    Source: 'src/migration_observations.rs', lines 26:24-26:78 -/
+@[reducible]
+def migration_observations.balance_delta_since.closure :=
+  aeneas_soroban_shim.Env
+
 /-- [controller_aeneas::validation::expect_invariant::{closure}]
-    Source: 'src/validation.rs', lines 19:23-19:77 -/
+    Source: 'src/validation.rs', lines 25:23-25:77 -/
 @[reducible]
 def validation.expect_invariant.closure (T : Type _) := aeneas_soroban_shim.Env
+
+/-- [controller_aeneas::strategies::StrategyRepay]
+    Source: 'src/strategies.rs', lines 48:0-54:1 -/
+structure strategies.StrategyRepay where
+  debt : types.HubAssetKey
+  debt_available : Std.I128
+  debt_pos : types.DebtPosition
+  action : events.PositionAction
+
+/-- [controller_aeneas::positions::repay_prefunded::RepaymentRequest]
+    Source: 'src/positions/repay_prefunded.rs', lines 17:0-21:1 -/
+structure positions.repay_prefunded.RepaymentRequest where
+  hub_asset : types.HubAssetKey
+  position : types.DebtPosition
+  amount : Std.I128
+
+/-- [controller_aeneas::positions::get_debt_position_or_panic::{closure}]
+    Source: 'src/positions/mod.rs', lines 258:24-258:88 -/
+@[reducible]
+def positions.get_debt_position_or_panic.closure := aeneas_soroban_shim.Env
+
+/-- [controller_aeneas::positions::debt_settlement::merge_debt_leg::{closure}]
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/debt_settlement.rs', lines 28:31-28:61 -/
+@[reducible]
+def positions.debt_settlement.merge_debt_leg.closure := Unit
+
+/-- [controller_aeneas::migrate_blend::execute_migration_debt_leg::{closure}]
+    Source: 'src/migrate_blend.rs', lines 147:29-147:47 -/
+@[reducible]
+def migrate_blend.execute_migration_debt_leg.closure := Unit
 
 /-- [controller_aeneas::payment_legs::aggregate_payment_amount::{closure}]
     Source: 'src/payment_legs.rs', lines 48:24-48:77 -/
 @[reducible]
 def payment_legs.aggregate_payment_amount.closure := aeneas_soroban_shim.Env
 
+/-- [controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_debt_position::{closure}]
+    Source: 'src/types.rs', lines 336:17-336:47 -/
+@[reducible]
+def types.Account.get_or_create_debt_position.closure := Unit
+
+/-- [controller_aeneas::paused_entry::operations::positions::process_borrow::{closure}]
+    Source: 'src/paused_entry.rs', lines 236:46-236:63 -/
+@[reducible]
+def paused_entry.operations.positions.process_borrow.closure :=
+  aeneas_soroban_shim.Address
+
+/-- [controller_aeneas::paused_entry::operations::strategies::flash_loan::process_flash_loan::{closure}]
+    Source: 'src/paused_entry.rs', lines 328:57-330:17 -/
+def paused_entry.operations.strategies.flash_loan.process_flash_loan.closure :=
+  aeneas_soroban_shim.Env × aeneas_soroban_shim.Address × types.HubAssetKey
+  × aeneas_soroban_shim.Address × aeneas_soroban_shim.Address × Std.I128 ×
+  aeneas_soroban_shim.Bytes
+
+/-- [controller_aeneas::paused_entry::operations::strategies::swap_debt::SwapDebtParams]
+    Source: 'src/paused_entry.rs', lines 370:12-376:13 -/
+structure paused_entry.operations.strategies.swap_debt.SwapDebtParams where
+  account_id : Std.U64
+  existing_debt : types.HubAssetKey
+  new_debt_amount : Std.I128
+  new_debt : types.HubAssetKey
+  swap : aeneas_soroban_shim.Bytes
+
+/-- [controller_aeneas::routed_swap_effects::StrategyWithdraw]
+    Source: 'src/routed_swap_effects.rs', lines 13:0-18:1 -/
+structure routed_swap_effects.StrategyWithdraw where
+  hub_asset : types.HubAssetKey
+  amount : Std.I128
+  position : types.AccountPosition
+  action : events.PositionAction
+
+/-- [controller_aeneas::positions::get_supply_position_or_panic::{closure}]
+    Source: 'src/positions/mod.rs', lines 194:24-194:94 -/
+@[reducible]
+def positions.get_supply_position_or_panic.closure := aeneas_soroban_shim.Env
+
+/-- [controller_aeneas::paused_entry::operations::strategies::swap_collateral::SwapCollateralParams]
+    Source: 'src/paused_entry.rs', lines 460:12-466:13 -/
+structure paused_entry.operations.strategies.swap_collateral.SwapCollateralParams
+  where
+  account_id : Std.U64
+  current : types.HubAssetKey
+  from_amount : Std.I128
+  new : types.HubAssetKey
+  swap : aeneas_soroban_shim.Bytes
+
+/-- [controller_aeneas::paused_entry::operations::strategies::repay_debt_with_collateral::RepayWithCollateralParams]
+    Source: 'src/paused_entry.rs', lines 535:12-542:13 -/
+structure paused_entry.operations.strategies.repay_debt_with_collateral.RepayWithCollateralParams
+  where
+  account_id : Std.U64
+  collateral : types.HubAssetKey
+  collateral_amount : Std.I128
+  debt : types.HubAssetKey
+  swap : aeneas_soroban_shim.Bytes
+  close_position : Bool
+
 /-- [controller_aeneas::types::RepayEntry]
-    Source: 'src/types.rs', lines 272:0-278:1
+    Source: 'src/types.rs', lines 297:0-303:1
     Visibility: public -/
 structure types.RepayEntry where
   hub_asset : types.HubAssetKey
@@ -312,36 +1016,8 @@ structure types.RepayEntry where
   feed : types.PriceFeedRaw
   market_index : types.MarketIndexRaw
 
-/-- [controller_aeneas::types::DebtPosition]
-    Source: 'src/types.rs', lines 238:0-240:1
-    Visibility: public -/
-structure types.DebtPosition where
-  scaled_amount : math.fp.Ray
-
-/-- [controller_aeneas::types::PoolPositionMutation]
-    Source: 'src/types.rs', lines 212:0-214:1
-    Visibility: public -/
-structure types.PoolPositionMutation where
-  _opaque : Unit
-
-/-- [controller_aeneas::types::PoolAction]
-    Source: 'src/types.rs', lines 186:0-191:1
-    Visibility: public -/
-structure types.PoolAction where
-  position : types.ScaledPositionRaw
-  amount : Std.I128
-  hub_asset : types.HubAssetKey
-
-/-- [controller_aeneas::positions::FreezePolicy]
-    Source: 'src/positions/mod.rs', lines 24:0-31:1 -/
-@[discriminant isize]
-inductive positions.FreezePolicy where
-| BlockOnEntry : positions.FreezePolicy
-| AllowOnExit : positions.FreezePolicy
-| SeizureLeg : positions.FreezePolicy
-
 /-- [controller_aeneas::positions::liquidation::apply::offered_amount::{closure}]
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 90:63-90:90 -/
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 95:63-95:90 -/
 @[reducible]
 def positions.liquidation.apply.offered_amount.closure := types.HubAssetKey
 
@@ -351,7 +1027,7 @@ def positions.liquidation.apply.apply_liquidation_repayments.closure :=
   aeneas_soroban_shim.Env × types.HubAssetKey
 
 /-- [controller_aeneas::types::SeizeEntry]
-    Source: 'src/types.rs', lines 259:0-268:1
+    Source: 'src/types.rs', lines 284:0-293:1
     Visibility: public -/
 structure types.SeizeEntry where
   hub_asset : types.HubAssetKey
@@ -364,37 +1040,18 @@ structure types.SeizeEntry where
   market_index : types.MarketIndexRaw
 
 /-- [controller_aeneas::types::PoolWithdrawEntry]
-    Source: 'src/types.rs', lines 195:0-199:1
+    Source: 'src/types.rs', lines 207:0-211:1
     Visibility: public -/
 structure types.PoolWithdrawEntry where
   action : types.PoolAction
   protocol_fee : Std.I128
 
 /-- [controller_aeneas::positions::WithdrawKind]
-    Source: 'src/positions/mod.rs', lines 35:0-38:1 -/
-@[discriminant isize]
+    Source: 'src/positions/mod.rs', lines 130:0-133:1 -/
+@[lending_discriminant isize]
 inductive positions.WithdrawKind where
 | Normal : positions.WithdrawKind
 | Liquidation : positions.WithdrawKind
-
-/-- [controller_aeneas::positions::get_supply_position_or_panic::{closure}]
-    Source: 'src/positions/mod.rs', lines 98:24-98:94 -/
-@[reducible]
-def positions.get_supply_position_or_panic.closure := aeneas_soroban_shim.Env
-
-/-- [controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_supply_position::{closure}]
-    Source: 'src/types.rs', lines 308:17-308:50 -/
-@[reducible]
-def types.Account.get_or_create_supply_position.closure := Unit
-
-/-- [controller_aeneas::risk::totals::AccountRiskTotals]
-    Source: 'src/risk/totals.rs', lines 107:0-119:1 -/
-structure risk.totals.AccountRiskTotals where
-  total_collateral : math.fp.Wad
-  ltv_collateral : math.fp.Wad
-  weighted_collateral : math.fp.Wad
-  total_debt : math.fp.Wad
-  health_factor : math.fp.Wad
 
 /-- [controller_aeneas::positions::liquidation::curve::LiquidationSnapshot]
     Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 7:0-13:1 -/
@@ -413,7 +1070,7 @@ structure positions.liquidation.curve.BonusBounds where
 
 /-- [controller_aeneas::positions::liquidation::curve::HfPreservingBonusCap]
     Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 25:0-28:1 -/
-@[discriminant isize]
+@[lending_discriminant isize]
 inductive positions.liquidation.curve.HfPreservingBonusCap where
 | BelowZero : positions.liquidation.curve.HfPreservingBonusCap
 | NonNegative :
@@ -428,14 +1085,14 @@ structure positions.liquidation.curve.LiquidationCurve where
   bonus_factor : math.fp.Bps
 
 /-- [controller_aeneas::types::PaymentTuple]
-    Source: 'src/types.rs', lines 252:0-255:1
+    Source: 'src/types.rs', lines 277:0-280:1
     Visibility: public -/
 structure types.PaymentTuple where
   asset : aeneas_soroban_shim.Address
   amount : Std.I128
 
 /-- [controller_aeneas::positions::liquidation::math::NormalizedRepaymentPlan]
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 23:0-35:1 -/
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 24:0-36:1 -/
 structure positions.liquidation.math.NormalizedRepaymentPlan where
   repaid : aeneas_soroban_shim.Vec types.RepayEntry
   refunds : aeneas_soroban_shim.Vec types.PaymentTuple
@@ -446,22 +1103,60 @@ structure positions.liquidation.math.NormalizedRepaymentPlan where
   seize_all : Bool
 
 /-- [controller_aeneas::positions::liquidation::math::LiquidationPlan]
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 46:0-49:1 -/
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 47:0-50:1 -/
 structure positions.liquidation.math.LiquidationPlan where
   repayment : positions.liquidation.math.NormalizedRepaymentPlan
   seized : aeneas_soroban_shim.Vec types.SeizeEntry
 
+/-- [controller_aeneas::types::LiquidationResult]
+    Source: 'src/types.rs', lines 307:0-313:1
+    Visibility: public -/
+structure types.LiquidationResult where
+  seized : aeneas_soroban_shim.Vec types.SeizeEntry
+  repaid : aeneas_soroban_shim.Vec types.RepayEntry
+  refunds : aeneas_soroban_shim.Vec types.PaymentTuple
+  max_debt_usd : Std.I128
+  bonus_bps : Std.I128
+
 /-- [controller_aeneas::positions::liquidation::math::calculate_repayment_amounts::{closure}]
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 133:28-133:92 -/
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 134:28-134:92 -/
 @[reducible]
 def positions.liquidation.math.calculate_repayment_amounts.closure :=
   aeneas_soroban_shim.Env
 
-/-- [controller_aeneas::risk::totals::DebtValue]
-    Source: 'src/risk/totals.rs', lines 228:0-233:1 -/
-@[discriminant isize]
-inductive risk.totals.DebtValue where
-| HalfUp : risk.totals.DebtValue
-| Ceil : risk.totals.DebtValue
+/-- [controller_aeneas::types::SeizeMode]
+    Source: 'src/types.rs', lines 473:0-476:1
+    Visibility: public -/
+@[lending_discriminant isize]
+inductive types.SeizeMode where
+| Transfer : types.SeizeMode
+| Credit : Std.U64 → types.SeizeMode
+
+/-- [controller_aeneas::positions::liquidation::process_liquidation::{closure#1}]
+    Source: 'src/positions/liquidation/mod.rs', lines 255:23-255:35 -/
+@[reducible]
+def positions.liquidation.process_liquidation.closure_1 := Unit
+
+/-- [controller_aeneas::positions::liquidation::process_liquidation::{closure}]
+    Source: 'src/positions/liquidation/mod.rs', lines 174:14-174:74 -/
+def positions.liquidation.process_liquidation.closure :=
+  aeneas_soroban_shim.Env × aeneas_soroban_shim.Vec (types.HubAssetKey ×
+  Std.I128)
+
+/-- [controller_aeneas::storage::get_account_meta::{closure}]
+    Source: 'src/storage.rs', lines 159:24-159:83 -/
+@[reducible]
+def storage.get_account_meta.closure := aeneas_soroban_shim.Env
+
+/-- [controller_aeneas::storage::account_owner::{closure}]
+    Source: 'src/storage.rs', lines 153:24-153:80 -/
+@[reducible]
+def storage.account_owner.closure := aeneas_soroban_shim.Env
+
+/-- [controller_aeneas::positions::withdraw_entry::process_withdraw::{closure}]
+    Source: 'src/positions/withdraw_entry.rs', lines 35:38-35:55 -/
+@[reducible]
+def positions.withdraw_entry.process_withdraw.closure :=
+  aeneas_soroban_shim.Address
 
 end controller_aeneas

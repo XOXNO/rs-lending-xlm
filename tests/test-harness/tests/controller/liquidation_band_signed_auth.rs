@@ -5,7 +5,7 @@
 use common::types::{HubAssetKey, SeizeMode};
 use soroban_sdk::testutils::{AuthorizedFunction, MockAuth, MockAuthInvoke};
 use soroban_sdk::xdr::ScErrorType;
-use soroban_sdk::{symbol_short, vec, Address, IntoVal, TryFromVal, Vec};
+use soroban_sdk::{symbol_short, vec, Address, IntoVal, Symbol, TryFromVal, Val, Vec};
 use test_harness::{hub_asset, seed_band_usdc_eth, usd_cents, LendingTest, ALICE, LIQUIDATOR};
 
 const DEBT: i128 = 30_000_000;
@@ -47,6 +47,17 @@ fn simulated_transfer_amount(usdc_cents: i128, offer: i128) -> i128 {
     assert_eq!(recorded.len(), 1, "one signer: {recorded:#?}");
     let (signer, root) = &recorded[0];
     assert_eq!(signer, &liquidator);
+    let AuthorizedFunction::Contract((controller, entry, args)) = &root.function else {
+        panic!("the authorization root is a contract call: {root:#?}");
+    };
+    assert_eq!(controller, &t.controller);
+    assert_eq!(entry, &symbol_short!("liquidate"));
+    let transfer_mode = Vec::<Val>::try_from_val(&t.env, &args.get(3).expect("seizure mode"))
+        .expect("Transfer is encoded as a vector");
+    assert_eq!(transfer_mode.len(), 1);
+    let mode_tag = Symbol::try_from_val(&t.env, &transfer_mode.get(0).expect("mode tag"))
+        .expect("the mode tag is a symbol");
+    assert_eq!(mode_tag, symbol_short!("Transfer"));
     assert_eq!(root.sub_invocations.len(), 1, "one transfer: {root:#?}");
     let AuthorizedFunction::Contract((_, name, args)) = &root.sub_invocations[0].function else {
         panic!("the nested call is a contract call: {root:#?}");

@@ -89,7 +89,6 @@ impl ControllerInterface for Controller {
     /// Supplies `assets` as collateral and returns the account id. `account_id = 0` creates an
     /// account in `spoke_id`. Third parties may only top up existing supply positions. Owners and
     /// delegates may add assets.
-    #[when_not_paused]
     fn supply(
         env: Env,
         caller: Address,
@@ -97,7 +96,7 @@ impl ControllerInterface for Controller {
         spoke_id: u32,
         assets: Vec<(HubAssetKey, i128)>,
     ) -> u64 {
-        positions::process_supply(&env, &caller, account_id, spoke_id, &assets)
+        positions::supply_entrypoint(env, caller, account_id, spoke_id, assets)
     }
 
     /// Borrows against the collateral of `account_id` and pays `to` or the caller. Requires owner
@@ -378,8 +377,8 @@ impl ControllerInterface for Controller {
     }
 
     /// Refreshes supply LTV snapshots. With `has_risks`, the function also refreshes gated
-    /// liquidation parameters and requires a final health factor of at least 1.05 WAD. Any caller
-    /// may call it. It requires caller authorization.
+    /// liquidation parameters. The final health factor must be at least 1.05 or at least its
+    /// pre-refresh value. Any authenticated caller may call it.
     #[when_not_paused]
     fn update_account_threshold(env: Env, caller: Address, has_risks: bool, account_ids: Vec<u64>) {
         risk::params::update_account_threshold(&env, caller, has_risks, account_ids);

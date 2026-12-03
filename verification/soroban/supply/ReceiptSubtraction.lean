@@ -174,18 +174,19 @@ private theorem steps_append {step : VM.State σ → VM.Step σ} {before middle 
     | next next => exact ih (by simpa [takeSteps, one] using first)
     | done _ _ => simp [takeSteps, one] at first
 
-theorem step_load_i64 (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
-    (state : VM.State σ) (memory : MemoryState) (pointer offset : BitVec 32) (word : BitVec 64)
+theorem step_load_i64_aligned (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (memory : MemoryState) (pointer offset : BitVec 32) (align : Nat) (word : BitVec 64)
     (stack : List Value) (rest : List Instr) (visible : state.inst.memory = some memory)
+    (valid : Operands.validLoad .i64 8 align false)
     (loaded : Memory.loadU 64 8 memory.bytes pointer offset = .ok word) :
     VM.step module host limits
       { state with frame := { state.frame with
-        code := .memory (.load .i64 8 false 3 offset) :: rest, stack := .i32 pointer :: stack } } =
+        code := .memory (.load .i64 8 false align offset) :: rest, stack := .i32 pointer :: stack } } =
       .next { state with frame := { state.frame with code := rest, stack := .i64 word :: stack } } := by
-  let operation := MemoryOp.load .i64 8 false 3 offset
+  let operation := MemoryOp.load .i64 8 false align offset
   have evaluated : Operands.evalMemory operation state.inst.memory (.i32 pointer :: stack) =
       .ok (state.inst.memory, .i64 word :: stack) := by
-    rw [visible]
+    rw [visible, Operands.load_step memory pointer offset .i64 8 align false stack valid]
     change (do
       let bits ← (Memory.loadU 64 8 memory.bytes pointer offset).mapError Trap.memory
       pure (some memory, Value.i64 bits :: stack)) = _
@@ -203,6 +204,16 @@ theorem step_load_i64 (module : Module) (host : VM.Host σ) (limits : VM.LimitsC
   rw [evaluated]
   cases state with
   | mk frame callers inst live => cases inst; rfl
+
+theorem step_load_i64 (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (memory : MemoryState) (pointer offset : BitVec 32) (word : BitVec 64)
+    (stack : List Value) (rest : List Instr) (visible : state.inst.memory = some memory)
+    (loaded : Memory.loadU 64 8 memory.bytes pointer offset = .ok word) :
+    VM.step module host limits
+      { state with frame := { state.frame with
+        code := .memory (.load .i64 8 false 3 offset) :: rest, stack := .i32 pointer :: stack } } =
+      .next { state with frame := { state.frame with code := rest, stack := .i64 word :: stack } } :=
+  step_load_i64_aligned module host limits state memory pointer offset 3 word stack rest visible (by decide) loaded
 
 theorem step_load_i32 (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
     (state : VM.State σ) (memory : MemoryState) (pointer offset : BitVec 32)
@@ -294,20 +305,22 @@ private def pushHigh : List Instr := [.localGet 0, .localGet 3]
 
 def writeback : List Instr := pushLow ++ [.memory storeLow] ++ pushHigh ++ [.memory storeHigh]
 
-theorem step_store_i64_with_tail (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
-    (state : VM.State σ) (memory : MemoryState) (pointer offset : BitVec 32) (word : BitVec 64)
+theorem step_store_i64_aligned (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (memory : MemoryState) (pointer offset : BitVec 32) (align : Nat) (word : BitVec 64)
     (bytes : Memory.LinearMemory) (tail : List Value) (rest : List Instr) (visible : state.inst.memory = some memory)
+    (valid : Operands.validAccess .i64 8 align)
     (written : Memory.store memory.bytes pointer offset 8 word = .ok bytes) :
     VM.step module host limits
       { state with frame := { state.frame with
-        code := .memory (.store .i64 8 3 offset) :: rest, stack := (.i64 word :: .i32 pointer :: tail) } } =
+        code := .memory (.store .i64 8 align offset) :: rest, stack := (.i64 word :: .i32 pointer :: tail) } } =
       .next { state with
         inst := { state.inst with memory := some { memory with bytes } }
         frame := { state.frame with code := rest, stack := tail } } := by
-  let operation := MemoryOp.store .i64 8 3 offset
+  let operation := MemoryOp.store .i64 8 align offset
   have evaluated : Operands.evalMemory operation state.inst.memory (.i64 word :: .i32 pointer :: tail) =
       .ok (some { memory with bytes }, tail) := by
     rw [visible]
+    simp only [operation, Operands.evalMemory, valid]
     change (do
       let contents ← (Memory.store memory.bytes pointer offset 8 word).mapError Trap.memory
       pure (some { memory with bytes := contents }, tail)) = _
@@ -325,21 +338,35 @@ theorem step_store_i64_with_tail (module : Module) (host : VM.Host σ) (limits :
   rw [evaluated]
   rfl
 
-theorem step_store_i32 (wasm : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
-    (state : VM.State σ) (memory : MemoryState) (pointer offset word : BitVec 32)
+theorem step_store_i64_with_tail (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (memory : MemoryState) (pointer offset : BitVec 32) (word : BitVec 64)
+    (bytes : Memory.LinearMemory) (tail : List Value) (rest : List Instr) (visible : state.inst.memory = some memory)
+    (written : Memory.store memory.bytes pointer offset 8 word = .ok bytes) :
+    VM.step module host limits
+      { state with frame := { state.frame with
+        code := .memory (.store .i64 8 3 offset) :: rest, stack := (.i64 word :: .i32 pointer :: tail) } } =
+      .next { state with
+        inst := { state.inst with memory := some { memory with bytes } }
+        frame := { state.frame with code := rest, stack := tail } } :=
+  step_store_i64_aligned module host limits state memory pointer offset 3 word bytes tail rest visible (by decide) written
+
+theorem step_store_i32_aligned (wasm : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (memory : MemoryState) (pointer offset word : BitVec 32) (align : Nat)
     (bytes : Memory.LinearMemory) (tail : List Value) (rest : List Instr)
     (visible : state.inst.memory = some memory)
+    (valid : Operands.validAccess .i32 4 align)
     (written : Memory.store memory.bytes pointer offset 4 word = .ok bytes) :
     VM.step wasm host limits
       {state with frame := {state.frame with
-        code := .memory (.store .i32 4 2 offset) :: rest, stack := .i32 word :: .i32 pointer :: tail}} =
+        code := .memory (.store .i32 4 align offset) :: rest, stack := .i32 word :: .i32 pointer :: tail}} =
       .next {state with
         inst := {state.inst with memory := some {memory with bytes}}
         frame := {state.frame with code := rest, stack := tail}} := by
-  let operation := MemoryOp.store .i32 4 2 offset
+  let operation := MemoryOp.store .i32 4 align offset
   have evaluated : Operands.evalMemory operation state.inst.memory
       (.i32 word :: .i32 pointer :: tail) = .ok (some {memory with bytes}, tail) := by
     rw [visible]
+    simp only [operation, Operands.evalMemory, valid]
     change (do
       let contents ← (Memory.store memory.bytes pointer offset 4 word).mapError Trap.memory
       pure (some {memory with bytes := contents}, tail)) = _
@@ -359,6 +386,55 @@ theorem step_store_i32 (wasm : Module) (host : VM.Host σ) (limits : VM.LimitsCo
   unfold execution
   rw [evaluated]
   rfl
+
+theorem step_store_i32 (wasm : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (memory : MemoryState) (pointer offset word : BitVec 32)
+    (bytes : Memory.LinearMemory) (tail : List Value) (rest : List Instr)
+    (visible : state.inst.memory = some memory)
+    (written : Memory.store memory.bytes pointer offset 4 word = .ok bytes) :
+    VM.step wasm host limits
+      {state with frame := {state.frame with
+        code := .memory (.store .i32 4 2 offset) :: rest, stack := .i32 word :: .i32 pointer :: tail}} =
+      .next {state with
+        inst := {state.inst with memory := some {memory with bytes}}
+        frame := {state.frame with code := rest, stack := tail}} :=
+  step_store_i32_aligned wasm host limits state memory pointer offset word 2 bytes tail rest visible (by decide) written
+
+theorem step_store_i32_byte {σ : Type} (wasm : Module) (callback : VM.Host σ) (limits : VM.LimitsConfig)
+    (state : VM.State σ) (memory : MemoryState) (pointer offset word : BitVec 32)
+    (bytes : Memory.LinearMemory) (tail : List SorobanLean.Wasm.Value) (rest : List Instr)
+    (visible : state.inst.memory = some memory)
+    (written : Memory.store memory.bytes pointer offset 1 word = .ok bytes) :
+    VM.step wasm callback limits
+      {state with frame := {state.frame with
+        code := .memory (.store .i32 1 0 offset) :: rest, stack := .i32 word :: .i32 pointer :: tail}} =
+      .next {state with
+        inst := {state.inst with memory := some {memory with bytes}}
+        frame := {state.frame with code := rest, stack := tail}} := by
+  let operation := MemoryOp.store .i32 1 0 offset
+  have evaluated : Operands.evalMemory operation state.inst.memory
+      (.i32 word :: .i32 pointer :: tail) = .ok (some {memory with bytes}, tail) := by
+    rw [visible]
+    change (do
+      let contents ← (Memory.store memory.bytes pointer offset 1 word).mapError Trap.memory
+      pure (some {memory with bytes := contents}, tail)) = _
+    rw [written]
+    rfl
+  let before := {state with frame := {state.frame with
+    code := .memory operation :: rest, stack := .i32 word :: .i32 pointer :: tail}}
+  let execution : Except Trap (VM.Step σ) := do
+    let (nextMemory, nextStack) ← Operands.evalMemory operation state.inst.memory
+      (.i32 word :: .i32 pointer :: tail)
+    return .next {state with
+      inst := {state.inst with memory := nextMemory}
+      frame := {state.frame with code := rest, stack := nextStack}}
+  change (match execution with
+    | .error trap => VM.Step.done (.error trap) before
+    | .ok result => result) = _
+  unfold execution
+  rw [evaluated]
+  rfl
+
 
 theorem step_store_i64 (module : Module) (host : VM.Host σ) (limits : VM.LimitsConfig)
     (state : VM.State σ) (memory : MemoryState) (pointer offset : BitVec 32) (word : BitVec 64)
@@ -472,13 +548,13 @@ theorem load_of_equal_bytes (before after : Memory.LinearMemory) (pointer offset
     beforeFits afterFits same
   simp [Memory.loadU, Memory.load, beforeFits, afterFits, bytes]
 
-/-- Both receipt words survive writeback and are loadable in the same order. -/
-theorem reads_written_receipt (before middle written : Memory.LinearMemory)
-    (pointer : BitVec 32) (receipt : BitVec 128) (bounds : pointer.toNat + 16 ≤ before.size)
-    (low : Memory.store before pointer 0 8 (receipt.extractLsb' 0 64) = .ok middle)
-    (high : Memory.store middle pointer 8 8 (receipt.extractLsb' 64 64) = .ok written) :
-    Memory.loadU 64 8 written pointer 0 = .ok (receipt.extractLsb' 0 64) ∧
-      Memory.loadU 64 8 written pointer 8 = .ok (receipt.extractLsb' 64 64) := by
+/-- Both adjacent 64-bit words survive writeback and are loadable in the same order. -/
+theorem reads_written_words (before middle written : Memory.LinearMemory)
+    (pointer : BitVec 32) (lo hi : BitVec 64) (bounds : pointer.toNat + 16 ≤ before.size)
+    (low : Memory.store before pointer 0 8 lo = .ok middle)
+    (high : Memory.store middle pointer 8 8 hi = .ok written) :
+    Memory.loadU 64 8 written pointer 0 = .ok lo ∧
+      Memory.loadU 64 8 written pointer 8 = .ok hi := by
   obtain ⟨middleSize, _, _⟩ := Memory.store_spec low
   obtain ⟨writtenSize, _, untouched⟩ := Memory.store_spec high
   have beforeLow : Memory.effectiveAddress pointer 0 + 8 ≤ before.size := by
@@ -495,6 +571,14 @@ theorem reads_written_receipt (before middle written : Memory.LinearMemory)
     left
     simp [Memory.effectiveAddress]
     omega
+
+theorem reads_written_receipt (before middle written : Memory.LinearMemory)
+    (pointer : BitVec 32) (receipt : BitVec 128) (bounds : pointer.toNat + 16 ≤ before.size)
+    (low : Memory.store before pointer 0 8 (receipt.extractLsb' 0 64) = .ok middle)
+    (high : Memory.store middle pointer 8 8 (receipt.extractLsb' 64 64) = .ok written) :
+    Memory.loadU 64 8 written pointer 0 = .ok (receipt.extractLsb' 0 64) ∧
+      Memory.loadU 64 8 written pointer 8 = .ok (receipt.extractLsb' 64 64) :=
+  reads_written_words before middle written pointer _ _ bounds low high
 
 /-- The Controller's receipt and Pool action pointers refer to the same two
     words. Other steps may run in between if they preserve the receipt bytes. -/

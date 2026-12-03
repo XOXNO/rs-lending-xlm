@@ -1,7 +1,6 @@
 /-!
-Domain-level value equations shared by the extracted Pool proof and partial
-linked-Wasm backend seams.  These records do not assert that the seams belong
-to one execution and earn zero function-refinement or endpoint credit.
+Domain-level value equations for the linked-Wasm Pool accounting segments.
+Each equation records the guarantee of its own execution segment.
 -/
 
 namespace LendingVerification.SupplyRefinement
@@ -46,11 +45,5 @@ structure PartialAccountingSeams
     (shares : SupplyShareDelta) (cash : SupplyCashDelta) : Prop where
   shareSeam : PartialShareSeam shares
   cashSeam : PartialCashSeam cash
-
-def refinementCredit : Nat := 0
-def endpointCredit : Nat := 0
-
-theorem partial_seams_have_zero_credit :
-    refinementCredit = 0 ∧ endpointCredit = 0 := ⟨rfl, rfl⟩
 
 end LendingVerification.SupplyRefinement

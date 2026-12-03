@@ -33,8 +33,23 @@ def I128.Insts.CoreConvertFromU32 : core.convert.From Std.I128 Std.U32 := {
   «from» := I128.Insts.CoreConvertFromU32.from
 }
 
+/-- Trait implementation: [core::iter::adapters::map::{impl core::iter::traits::iterator::Iterator<B> for core::iter::adapters::map::Map<I, F>}]
+    Source: '/rustc/library/core/src/iter/adapters/map.rs', lines 99:0-101:27
+    Name pattern: [core::iter::traits::iterator::Iterator<core::iter::adapters::map::Map<@I, @F>, @B>] -/
+@[reducible, rust_trait_impl
+  "core::iter::traits::iterator::Iterator<core::iter::adapters::map::Map<@I, @F>, @B>"]
+impl_def core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator {B :
+  Type _} {I : Type _} {F : Type _} {Clause0_Item : Type _}
+  (traitsiteratorIteratorInst : core.iter.traits.iterator.Iterator I
+  Clause0_Item) (opsfunctionFnMutFTupleClause0_ItemBInst :
+  core.ops.function.FnMut F Clause0_Item B) :
+  core.iter.traits.iterator.Iterator (core.iter.adapters.map.Map I F) B := {
+  next := core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next
+    traitsiteratorIteratorInst opsfunctionFnMutFTupleClause0_ItemBInst
+}
+
 /-- Trait implementation: [aeneas_soroban_shim::{impl core::cmp::PartialEq<aeneas_soroban_shim::I256> for aeneas_soroban_shim::I256}]
-    Source: 'shim/src/lib.rs', lines 74:0-74:23
+    Source: 'shim/src/lib.rs', lines 106:0-106:23
     Name pattern: [core::cmp::PartialEq<aeneas_soroban_shim::I256, aeneas_soroban_shim::I256>] -/
 @[reducible, rust_trait_impl
   "core::cmp::PartialEq<aeneas_soroban_shim::I256, aeneas_soroban_shim::I256>"]
@@ -46,7 +61,7 @@ impl_def aeneas_soroban_shim.I256.Insts.CoreCmpPartialEqI256 :
 }
 
 /-- Trait implementation: [aeneas_soroban_shim::{impl core::cmp::PartialOrd<aeneas_soroban_shim::I256> for aeneas_soroban_shim::I256}]
-    Source: 'shim/src/lib.rs', lines 80:0-80:24
+    Source: 'shim/src/lib.rs', lines 112:0-112:24
     Name pattern: [core::cmp::PartialOrd<aeneas_soroban_shim::I256, aeneas_soroban_shim::I256>] -/
 @[reducible, rust_trait_impl
   "core::cmp::PartialOrd<aeneas_soroban_shim::I256, aeneas_soroban_shim::I256>"]
@@ -65,8 +80,31 @@ impl_def aeneas_soroban_shim.I256.Insts.CoreCmpPartialOrdI256 :
     aeneas_soroban_shim.I256.Insts.CoreCmpPartialOrdI256
 }
 
+/-- Trait implementation: [aeneas_soroban_shim::{impl core::clone::Clone for aeneas_soroban_shim::Address}]
+    Source: 'shim/src/lib.rs', lines 136:9-136:14
+    Name pattern: [core::clone::Clone<aeneas_soroban_shim::Address>] -/
+@[reducible, rust_trait_impl
+  "core::clone::Clone<aeneas_soroban_shim::Address>"]
+def aeneas_soroban_shim.Address.Insts.CoreCloneClone : core.clone.Clone
+  aeneas_soroban_shim.Address := {
+  clone := aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [aeneas_soroban_shim::{impl core::cmp::PartialEq<aeneas_soroban_shim::Address> for aeneas_soroban_shim::Address}]
+    Source: 'shim/src/lib.rs', lines 160:0-160:26
+    Name pattern: [core::cmp::PartialEq<aeneas_soroban_shim::Address, aeneas_soroban_shim::Address>] -/
+@[reducible, rust_trait_impl
+  "core::cmp::PartialEq<aeneas_soroban_shim::Address, aeneas_soroban_shim::Address>"]
+impl_def aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress :
+  core.cmp.PartialEq aeneas_soroban_shim.Address aeneas_soroban_shim.Address
+  := {
+  eq := aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress
+}
+
 /-- Trait implementation: [aeneas_soroban_shim::{impl core::iter::traits::iterator::Iterator<T> for aeneas_soroban_shim::VecIter<T>}]
-    Source: 'shim/src/lib.rs', lines 161:0-161:31
+    Source: 'shim/src/lib.rs', lines 219:0-219:31
     Name pattern: [core::iter::traits::iterator::Iterator<aeneas_soroban_shim::VecIter<@T>, @T>] -/
 @[reducible, rust_trait_impl
   "core::iter::traits::iterator::Iterator<aeneas_soroban_shim::VecIter<@T>, @T>"]
@@ -74,6 +112,26 @@ impl_def aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator (T :
   Type _) : core.iter.traits.iterator.Iterator (aeneas_soroban_shim.VecIter T)
   T := {
   next := aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next
+}
+
+/-- Trait implementation: [aeneas_soroban_shim::{impl aeneas_soroban_shim::IntoVal<aeneas_soroban_shim::Env, aeneas_soroban_shim::Val> for T}]
+    Source: 'shim/src/lib.rs', lines 252:0-252:31
+    Name pattern: [aeneas_soroban_shim::IntoVal<@T, aeneas_soroban_shim::Env, aeneas_soroban_shim::Val>] -/
+@[reducible, rust_trait_impl
+  "aeneas_soroban_shim::IntoVal<@T, aeneas_soroban_shim::Env, aeneas_soroban_shim::Val>"]
+def aeneas_soroban_shim.IntoValTEnvVal.Blanket (T : Type _) :
+  aeneas_soroban_shim.IntoVal T aeneas_soroban_shim.Env aeneas_soroban_shim.Val
+  := {
+}
+
+/-- Trait implementation: [aeneas_soroban_shim::{impl aeneas_soroban_shim::TryFromVal<aeneas_soroban_shim::Env, aeneas_soroban_shim::Val> for T}]
+    Source: 'shim/src/lib.rs', lines 253:0-253:34
+    Name pattern: [aeneas_soroban_shim::TryFromVal<@T, aeneas_soroban_shim::Env, aeneas_soroban_shim::Val>] -/
+@[reducible, rust_trait_impl
+  "aeneas_soroban_shim::TryFromVal<@T, aeneas_soroban_shim::Env, aeneas_soroban_shim::Val>"]
+def aeneas_soroban_shim.TryFromValTEnvVal.Blanket (T : Type _) :
+  aeneas_soroban_shim.TryFromVal T aeneas_soroban_shim.Env
+  aeneas_soroban_shim.Val := {
 }
 
 /-- [controller_aeneas::constants::production::shared::RAY]
@@ -113,6 +171,20 @@ def constants.production.shared.WAD_DECIMALS : Std.U32 := 18#u32
 @[global_simps, irreducible]
 def constants.production.shared.MIN_BORROWABLE_ASSET_DECIMALS : Std.U32 :=
   3#u32
+
+/-- [controller_aeneas::constants::production::shared::MIN_WHOLE_UNIT_COLLATERAL]
+    Source: 'src/../../../../common/src/constants/shared.rs', lines 27:0-27:46
+    Visibility: public -/
+@[global_simps, irreducible]
+def constants.production.shared.MIN_WHOLE_UNIT_COLLATERAL : Std.I128 := 2#i128
+
+/-- [controller_aeneas::constants::production::shared::MAX_LIQUIDATION_TARGET_HF_WAD]
+    Source: 'src/../../../../common/src/constants/shared.rs', lines 40:0-40:57
+    Visibility: public -/
+@[global_simps, irreducible]
+def constants.production.shared.MAX_LIQUIDATION_TARGET_HF_WAD
+  : Result Std.I128 :=
+  10#i128 * constants.production.shared.WAD
 
 /-- [controller_aeneas::constants::production::shared::DEFAULT_MIN_BORROW_COLLATERAL_USD_WAD]
     Source: 'src/../../../../common/src/constants/shared.rs', lines 43:0-43:64
@@ -520,6 +592,67 @@ def math.fp.Ray.div_floor
   := do
   let i ←
     math.fp_core.mul_div_floor env self constants.production.shared.RAY other
+  ok i
+
+/-- [controller_aeneas::math::fp_core::mul_div_floor_saturating::{impl core::ops::function::FnOnce<(i128,), core::option::Option<i128>> for controller_aeneas::math::fp_core::mul_div_floor_saturating::{closure}<'_0>}::call_once]:
+    Source: 'src/../../../../common/src/math/fp_core.rs', lines 220:18-220:54 -/
+def
+  math.fp_core.mul_div_floor_saturating.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128.call_once
+  (c : math.fp_core.mul_div_floor_saturating.closure) (tupled_args : Std.I128)
+  :
+  Result (Option Std.I128)
+  := do
+  math.fp_core.div_floor_i128 tupled_args c
+
+/-- Trait implementation: [controller_aeneas::math::fp_core::mul_div_floor_saturating::{impl core::ops::function::FnOnce<(i128,), core::option::Option<i128>> for controller_aeneas::math::fp_core::mul_div_floor_saturating::{closure}<'_0>}]
+    Source: 'src/../../../../common/src/math/fp_core.rs', lines 220:18-220:54 -/
+@[reducible]
+def
+  math.fp_core.mul_div_floor_saturating.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128
+  : core.ops.function.FnOnce math.fp_core.mul_div_floor_saturating.closure
+  Std.I128 (Option Std.I128) := {
+  call_once :=
+    math.fp_core.mul_div_floor_saturating.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128.call_once
+}
+
+/-- [controller_aeneas::math::fp_core::mul_div_floor_saturating]:
+    Source: 'src/../../../../common/src/math/fp_core.rs', lines 216:0-237:1
+    Visibility: public -/
+def math.fp_core.mul_div_floor_saturating
+  (env : aeneas_soroban_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128)
+  :
+  Result Std.I128
+  := do
+  math.fp_core.require_nonzero_divisor env d
+  let o ← lift (I128.checked_mul x y)
+  let o1 ←
+    core.option.Option.and_then
+      math.fp_core.mul_div_floor_saturating.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128
+      o d
+  match o1 with
+  | none =>
+    let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
+    let i ← aeneas_soroban_shim.I256.mul x256 y256
+    let b ← math.fp_core.quotient_is_nonnegative x y d
+    let i1 ← math.fp_core.div_floor_i256 env i d256 b
+    let o2 ← aeneas_soroban_shim.I256.to_i128 i1
+    let b1 ← math.fp_core.quotient_is_negative x y d
+    let i2 ← if b1
+               then ok core.num.I128.MIN
+               else ok core.num.I128.MAX
+    ok (core.option.Option.unwrap_or o2 i2)
+  | some quotient => ok quotient
+
+/-- [controller_aeneas::math::fp::{controller_aeneas::math::fp::Ray}::div_floor_saturating]:
+    Source: 'src/../../../../common/src/math/fp.rs', lines 80:4-82:5
+    Visibility: public -/
+def math.fp.Ray.div_floor_saturating
+  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (other : math.fp.Ray) :
+  Result math.fp.Ray
+  := do
+  let i ←
+    math.fp_core.mul_div_floor_saturating env self
+      constants.production.shared.RAY other
   ok i
 
 /-- [controller_aeneas::math::fp::{controller_aeneas::math::fp::Ray}::mul_wad_ratio_floor]:
@@ -1277,55 +1410,6 @@ def math.fp.Wad.div_ceil
     math.fp_core.mul_div_ceil env self constants.production.shared.WAD other
   ok i
 
-/-- [controller_aeneas::math::fp_core::mul_div_floor_saturating::{impl core::ops::function::FnOnce<(i128,), core::option::Option<i128>> for controller_aeneas::math::fp_core::mul_div_floor_saturating::{closure}<'_0>}::call_once]:
-    Source: 'src/../../../../common/src/math/fp_core.rs', lines 220:18-220:54 -/
-def
-  math.fp_core.mul_div_floor_saturating.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128.call_once
-  (c : math.fp_core.mul_div_floor_saturating.closure) (tupled_args : Std.I128)
-  :
-  Result (Option Std.I128)
-  := do
-  math.fp_core.div_floor_i128 tupled_args c
-
-/-- Trait implementation: [controller_aeneas::math::fp_core::mul_div_floor_saturating::{impl core::ops::function::FnOnce<(i128,), core::option::Option<i128>> for controller_aeneas::math::fp_core::mul_div_floor_saturating::{closure}<'_0>}]
-    Source: 'src/../../../../common/src/math/fp_core.rs', lines 220:18-220:54 -/
-@[reducible]
-def
-  math.fp_core.mul_div_floor_saturating.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128
-  : core.ops.function.FnOnce math.fp_core.mul_div_floor_saturating.closure
-  Std.I128 (Option Std.I128) := {
-  call_once :=
-    math.fp_core.mul_div_floor_saturating.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128.call_once
-}
-
-/-- [controller_aeneas::math::fp_core::mul_div_floor_saturating]:
-    Source: 'src/../../../../common/src/math/fp_core.rs', lines 216:0-237:1
-    Visibility: public -/
-def math.fp_core.mul_div_floor_saturating
-  (env : aeneas_soroban_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128)
-  :
-  Result Std.I128
-  := do
-  math.fp_core.require_nonzero_divisor env d
-  let o ← lift (I128.checked_mul x y)
-  let o1 ←
-    core.option.Option.and_then
-      math.fp_core.mul_div_floor_saturating.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128
-      o d
-  match o1 with
-  | none =>
-    let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
-    let i ← aeneas_soroban_shim.I256.mul x256 y256
-    let b ← math.fp_core.quotient_is_nonnegative x y d
-    let i1 ← math.fp_core.div_floor_i256 env i d256 b
-    let o2 ← aeneas_soroban_shim.I256.to_i128 i1
-    let b1 ← math.fp_core.quotient_is_negative x y d
-    let i2 ← if b1
-               then ok core.num.I128.MIN
-               else ok core.num.I128.MAX
-    ok (core.option.Option.unwrap_or o2 i2)
-  | some quotient => ok quotient
-
 /-- [controller_aeneas::math::fp::{controller_aeneas::math::fp::Wad}::div_floor_saturating]:
     Source: 'src/../../../../common/src/math/fp.rs', lines 276:4-278:5
     Visibility: public -/
@@ -1773,6 +1857,17 @@ def rates.scaling.scaled_to_original
   := do
   math.fp.Ray.mul scaled env index
 
+/-- [controller_aeneas::rates::scaling::calculate_scaled_cap]:
+    Source: 'src/../../../../common/src/rates/scaling.rs', lines 24:0-26:1
+    Visibility: public -/
+def rates.scaling.calculate_scaled_cap
+  (env : aeneas_soroban_shim.Env) (cap : Std.I128) (decimals : Std.U32)
+  (index : math.fp.Ray) :
+  Result math.fp.Ray
+  := do
+  let r ← math.fp.Ray.from_asset env cap decimals
+  math.fp.Ray.div_floor_saturating r env index
+
 /-- [controller_aeneas::rates::scaling::calculate_scaled_supply_ceil]:
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 36:0-43:1
     Visibility: public -/
@@ -1874,45 +1969,101 @@ def rates.value.position_value_ceil
   let actual_wad ← math.fp.Ray.to_wad_ceil actual env
   math.fp.Wad.mul_ceil actual_wad env price
 
-/-- [controller_aeneas::constants::controller::BAD_DEBT_USD_THRESHOLD]
-    Source: 'src/../../../../contracts/controller/src/constants.rs', lines 3:0-3:79
-    Visibility: public -/
-@[global_simps, irreducible]
-def constants.controller.BAD_DEBT_USD_THRESHOLD : Result Std.I128 :=
-  constants.production.shared.DEFAULT_MIN_BORROW_COLLATERAL_USD_WAD
+/-- [controller_aeneas::receipt::checked_receipt]:
+    Source: 'src/../../../../common/src/token/receipt.rs', lines 2:0-4:1 -/
+def receipt.checked_receipt
+  (before : Std.I128) (after : Std.I128) : Result (Option Std.I128) := do
+  ok (I128.checked_sub after before)
 
-/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::MarketIndexRaw> for controller_aeneas::types::MarketIndex}::from]:
-    Source: 'src/types.rs', lines 101:4-106:5
+/-- [controller_aeneas::validation::liquidation_curve::validate_liquidation_curve]:
+    Source: 'src/../../../../common/src/validation/liquidation_curve.rs', lines 9:0-30:1
     Visibility: public -/
-def types.MarketIndex.Insts.CoreConvertFromShared0MarketIndexRaw.from
-  (r : types.MarketIndexRaw) : Result types.MarketIndex := do
-  let r1 ←
-    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-      r.borrow_index
-  let r2 ←
-    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-      r.supply_index
-  ok { borrow_index := r1, supply_index := r2 }
+def validation.liquidation_curve.validate_liquidation_curve
+  (env : aeneas_soroban_shim.Env) (target_hf_wad : Std.I128)
+  (hf_for_max_bonus_wad : Std.I128) (bonus_factor_bps : Std.U32) :
+  Result Unit
+  := do
+  massert (target_hf_wad > constants.production.shared.WAD)
+  let i ← constants.production.shared.MAX_LIQUIDATION_TARGET_HF_WAD
+  massert (target_hf_wad <= i)
+  massert (hf_for_max_bonus_wad > 0#i128)
+  massert (hf_for_max_bonus_wad < target_hf_wad)
+  massert (bonus_factor_bps > 0#u32)
+  let i1 ← I128.Insts.CoreConvertFromU32.from bonus_factor_bps
+  massert (i1 <= constants.production.shared.BPS)
 
-/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::MarketIndexRaw> for controller_aeneas::types::MarketIndex}]
-    Source: 'src/types.rs', lines 100:0-107:1 -/
+/-- [controller_aeneas::types::{impl core::cmp::PartialEq<controller_aeneas::types::PositionMode> for controller_aeneas::types::PositionMode}::eq]:
+    Source: 'src/types.rs', lines 392:33-392:42
+    Visibility: public -/
+def types.PositionMode.Insts.CoreCmpPartialEqPositionMode.eq
+  (self : types.PositionMode) (other : types.PositionMode) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- [controller_aeneas::account_mode_guard::require_matching_position_mode]:
+    Source: 'src/../../../../contracts/controller/src/account/mode_guard.rs', lines 6:0-12:1 -/
+def account_mode_guard.require_matching_position_mode
+  (env : aeneas_soroban_shim.Env) (stored : types.PositionMode)
+  (requested : types.PositionMode) :
+  Result Unit
+  := do
+  let b ←
+    types.PositionMode.Insts.CoreCmpPartialEqPositionMode.eq stored requested
+  massert b
+
+/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::AccountPosition> for controller_aeneas::types::AccountPositionRaw}::from]:
+    Source: 'src/types.rs', lines 157:4-165:5
+    Visibility: public -/
+def types.AccountPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from
+  (t : types.AccountPosition) : Result types.AccountPositionRaw := do
+  let i ← math.fp.Ray.raw t.scaled_amount
+  let i1 ← math.fp.Bps.raw t.liquidation_threshold
+  let i2 ← lift (IScalar.hcast .U32 i1)
+  let i3 ← math.fp.Bps.raw t.liquidation_bonus
+  let i4 ← lift (IScalar.hcast .U32 i3)
+  let i5 ← math.fp.Bps.raw t.loan_to_value
+  let i6 ← lift (IScalar.hcast .U32 i5)
+  let i7 ← math.fp.Bps.raw t.liquidation_fees
+  let i8 ← lift (IScalar.hcast .U32 i7)
+  ok
+    {
+      scaled_amount := i,
+      liquidation_threshold := i2,
+      liquidation_bonus := i4,
+      loan_to_value := i6,
+      liquidation_fees := i8
+    }
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::AccountPosition> for controller_aeneas::types::AccountPositionRaw}]
+    Source: 'src/types.rs', lines 156:0-166:1 -/
 @[reducible]
-def types.MarketIndex.Insts.CoreConvertFromShared0MarketIndexRaw :
-  core.convert.From types.MarketIndex types.MarketIndexRaw := {
-  «from» := types.MarketIndex.Insts.CoreConvertFromShared0MarketIndexRaw.from
+def types.AccountPositionRaw.Insts.CoreConvertFromShared0AccountPosition :
+  core.convert.From types.AccountPositionRaw types.AccountPosition := {
+  «from» :=
+    types.AccountPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from
 }
 
-/-- [controller_aeneas::types::{impl core::clone::Clone for controller_aeneas::types::MarketIndexRaw}::clone]:
-    Source: 'src/types.rs', lines 87:9-87:14
-    Visibility: public -/
-def types.MarketIndexRaw.Insts.CoreCloneClone.clone
-  (self : types.MarketIndexRaw) : Result types.MarketIndexRaw := do
-  let i ← lift (core.clone.impls.CloneI128.clone self.borrow_index)
-  let i1 ← lift (core.clone.impls.CloneI128.clone self.supply_index)
-  ok { borrow_index := i, supply_index := i1 }
+/-- [controller_aeneas::supply_position::supply_position_row]:
+    Source: 'src/../../../../contracts/controller/src/account/supply_position.rs', lines 8:0-14:1 -/
+def supply_position.supply_position_row
+  (position : types.AccountPosition) :
+  Result (Option types.AccountPositionRaw)
+  := do
+  let b ←
+    math.fp.Ray.Insts.CoreCmpPartialEqRay.eq position.scaled_amount
+      math.fp.Ray.ZERO
+  if b
+  then ok none
+  else
+    let apr ←
+      core.convert.IntoFrom.into
+        types.AccountPositionRaw.Insts.CoreConvertFromShared0AccountPosition
+        position
+    ok (some apr)
 
 /-- [controller_aeneas::types::{impl core::clone::Clone for controller_aeneas::types::HubAssetKey}::clone]:
-    Source: 'src/types.rs', lines 22:9-22:14
+    Source: 'src/types.rs', lines 28:9-28:14
     Visibility: public -/
 def types.HubAssetKey.Insts.CoreCloneClone.clone
   (self : types.HubAssetKey) : Result types.HubAssetKey := do
@@ -1920,88 +2071,408 @@ def types.HubAssetKey.Insts.CoreCloneClone.clone
   let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone self.asset
   ok { hub_id := i, asset := a }
 
-/-- [controller_aeneas::context::{controller_aeneas::context::Context}::cached_market_index]:
-    Source: 'src/context.rs', lines 48:4-55:5 -/
-def context.Context.cached_market_index
-  (self : context.Context) (hub_asset : types.HubAssetKey) :
-  Result (types.MarketIndex × context.Context)
+/-- [controller_aeneas::supply_position::upsert_or_remove_position]:
+    Source: 'src/../../../../contracts/controller/src/account/supply_position.rs', lines 16:0-31:1 -/
+def supply_position.upsert_or_remove_position
+  {V : Type _} (aeneas_soroban_shimIntoValVEnvValInst :
+  aeneas_soroban_shim.IntoVal V aeneas_soroban_shim.Env
+  aeneas_soroban_shim.Val) (aeneas_soroban_shimTryFromValVEnvValInst :
+  aeneas_soroban_shim.TryFromVal V aeneas_soroban_shim.Env
+  aeneas_soroban_shim.Val) (map : aeneas_soroban_shim.Map types.HubAssetKey V)
+  (hub_asset : types.HubAssetKey) (value : Option V) :
+  Result (aeneas_soroban_shim.Map types.HubAssetKey V)
   := do
-  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-  let o ← aeneas_soroban_shim.Map.get self.market_indexes hak
-  match o with
+  match value with
   | none =>
-    let index ← external.fetch_market_index self.env hub_asset
-    let mir ← types.MarketIndexRaw.Insts.CoreCloneClone.clone index
-    let m ← aeneas_soroban_shim.Map.set self.market_indexes hak mir
-    let mi ←
-      core.convert.IntoFrom.into
-        types.MarketIndex.Insts.CoreConvertFromShared0MarketIndexRaw index
-    ok (mi, { self with market_indexes := m })
-  | some index =>
-    let mi ←
-      core.convert.IntoFrom.into
-        types.MarketIndex.Insts.CoreConvertFromShared0MarketIndexRaw index
-    ok (mi, self)
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    let (_, map1) ← aeneas_soroban_shim.Map.remove map hak
+    ok map1
+  | some value1 =>
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    aeneas_soroban_shim.Map.set map hak value1
 
-/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::PriceFeedRaw> for controller_aeneas::types::PriceFeed}::from]:
-    Source: 'src/types.rs', lines 67:4-73:5
+/-- [controller_aeneas::supply_position::update_or_remove_supply_position]:
+    Source: 'src/../../../../contracts/controller/src/account/supply_position.rs', lines 34:0-44:1 -/
+def supply_position.update_or_remove_supply_position
+  (account : types.Account) (hub_asset : types.HubAssetKey)
+  (position : types.AccountPosition) :
+  Result types.Account
+  := do
+  let o ← supply_position.supply_position_row position
+  let m ←
+    supply_position.upsert_or_remove_position
+      (aeneas_soroban_shim.IntoValTEnvVal.Blanket types.AccountPositionRaw)
+      (aeneas_soroban_shim.TryFromValTEnvVal.Blanket types.AccountPositionRaw)
+      account.supply_positions hub_asset o
+  ok { account with supply_positions := m }
+
+/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::DebtPosition> for controller_aeneas::types::DebtPositionRaw}::from]:
+    Source: 'src/types.rs', lines 268:4-272:5
     Visibility: public -/
-def types.PriceFeed.Insts.CoreConvertFromShared0PriceFeedRaw.from
-  (r : types.PriceFeedRaw) : Result types.PriceFeed := do
-  let w ←
-    math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-      r.price_wad
+def types.DebtPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from
+  (t : types.DebtPosition) : Result types.DebtPositionRaw := do
+  let i ← math.fp.Ray.raw t.scaled_amount
+  ok { scaled_amount := i }
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::DebtPosition> for controller_aeneas::types::DebtPositionRaw}]
+    Source: 'src/types.rs', lines 267:0-273:1 -/
+@[reducible]
+def types.DebtPositionRaw.Insts.CoreConvertFromShared0DebtPosition :
+  core.convert.From types.DebtPositionRaw types.DebtPosition := {
+  «from» :=
+    types.DebtPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from
+}
+
+/-- [controller_aeneas::supply_position::update_or_remove_debt_position::{impl core::ops::function::FnOnce<(), controller_aeneas::types::DebtPositionRaw> for controller_aeneas::supply_position::update_or_remove_debt_position::{closure}<'_0>}::call_once]:
+    Source: 'src/../../../../contracts/controller/src/account/supply_position.rs', lines 55:51-55:69 -/
+def
+  supply_position.update_or_remove_debt_position.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw.call_once
+  (c : supply_position.update_or_remove_debt_position.closure) (_ : Unit) :
+  Result types.DebtPositionRaw
+  := do
+  core.convert.IntoFrom.into
+    types.DebtPositionRaw.Insts.CoreConvertFromShared0DebtPosition c
+
+/-- Trait implementation: [controller_aeneas::supply_position::update_or_remove_debt_position::{impl core::ops::function::FnOnce<(), controller_aeneas::types::DebtPositionRaw> for controller_aeneas::supply_position::update_or_remove_debt_position::{closure}<'_0>}]
+    Source: 'src/../../../../contracts/controller/src/account/supply_position.rs', lines 55:51-55:69 -/
+@[reducible]
+def
+  supply_position.update_or_remove_debt_position.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw
+  : core.ops.function.FnOnce
+  supply_position.update_or_remove_debt_position.closure Unit
+  types.DebtPositionRaw := {
+  call_once :=
+    supply_position.update_or_remove_debt_position.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw.call_once
+}
+
+/-- [controller_aeneas::supply_position::update_or_remove_debt_position]:
+    Source: 'src/../../../../contracts/controller/src/account/supply_position.rs', lines 47:0-57:1 -/
+def supply_position.update_or_remove_debt_position
+  (account : types.Account) (hub_asset : types.HubAssetKey)
+  (position : types.DebtPosition) :
+  Result types.Account
+  := do
+  let b ←
+    core.cmp.PartialEq.ne.trait_default math.fp.Ray.Insts.CoreCmpPartialEqRay
+      position.scaled_amount math.fp.Ray.ZERO
+  let o ←
+    core.bool.Bool.then
+      supply_position.update_or_remove_debt_position.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw
+      b position
+  let m ←
+    supply_position.upsert_or_remove_position
+      (aeneas_soroban_shim.IntoValTEnvVal.Blanket types.DebtPositionRaw)
+      (aeneas_soroban_shim.TryFromValTEnvVal.Blanket types.DebtPositionRaw)
+      account.borrow_positions hub_asset o
+  ok { account with borrow_positions := m }
+
+/-- [controller_aeneas::events::{controller_aeneas::events::EventSpoke}::new]:
+    Source: 'src/events.rs', lines 17:4-25:5
+    Visibility: public -/
+def events.EventSpoke.new
+  (spoke_id : Std.U32) (spoke : types.SpokeConfig) :
+  Result events.EventSpoke
+  := do
   ok
-    { price := w, asset_decimals := r.asset_decimals, timestamp := r.timestamp
+    {
+      spoke_id,
+      is_deprecated := spoke.is_deprecated,
+      liquidation_target_hf_wad := spoke.liquidation_target_hf_wad,
+      hf_for_max_bonus_wad := spoke.hf_for_max_bonus_wad,
+      liquidation_bonus_factor_bps := spoke.liquidation_bonus_factor_bps
     }
 
-/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::PriceFeedRaw> for controller_aeneas::types::PriceFeed}]
-    Source: 'src/types.rs', lines 66:0-74:1 -/
-@[reducible]
-def types.PriceFeed.Insts.CoreConvertFromShared0PriceFeedRaw :
-  core.convert.From types.PriceFeed types.PriceFeedRaw := {
-  «from» := types.PriceFeed.Insts.CoreConvertFromShared0PriceFeedRaw.from
-}
+/-- [controller_aeneas::constants::controller::DEFAULT_LIQUIDATION_BONUS_FACTOR_BPS]
+    Source: 'src/../../../../contracts/controller/src/constants.rs', lines 17:0-17:65
+    Visibility: public -/
+@[global_simps, irreducible]
+def constants.controller.DEFAULT_LIQUIDATION_BONUS_FACTOR_BPS
+  : Result Std.U32 :=
+  ok (IScalar.hcast .U32 constants.production.shared.BPS)
 
-/-- [controller_aeneas::context::{controller_aeneas::context::Context}::cached_price::{impl core::ops::function::FnOnce<(), controller_aeneas::types::PriceFeedRaw> for controller_aeneas::context::{controller_aeneas::context::Context}::cached_price::{closure}<'_0>}::call_once]:
-    Source: 'src/context.rs', lines 101:28-101:93 -/
-def
-  context.Context.cached_price.closure.Insts.CoreOpsFunctionFnOnceTuplePriceFeedRaw.call_once
-  (c : context.Context.cached_price.closure) (_ : Unit) :
-  Result types.PriceFeedRaw
+/-- [controller_aeneas::constants::controller::DEFAULT_HF_FOR_MAX_BONUS_WAD]
+    Source: 'src/../../../../contracts/controller/src/constants.rs', lines 15:0-15:71
+    Visibility: public -/
+@[global_simps, irreducible]
+def constants.controller.DEFAULT_HF_FOR_MAX_BONUS_WAD : Std.I128 :=
+  800000000000000000#i128
+
+/-- [controller_aeneas::constants::controller::DEFAULT_LIQUIDATION_TARGET_HF_WAD]
+    Source: 'src/../../../../contracts/controller/src/constants.rs', lines 13:0-13:78
+    Visibility: public -/
+@[global_simps, irreducible]
+def constants.controller.DEFAULT_LIQUIDATION_TARGET_HF_WAD : Std.I128 :=
+  1100000000000000000#i128
+
+/-- [controller_aeneas::spoke_config::add_spoke]:
+    Source: 'src/../../../../contracts/controller/src/config/spoke.rs', lines 17:0-34:1 -/
+def spoke_config.add_spoke
+  (env : aeneas_soroban_shim.Env) : Result Std.U32 := do
+  let id ← storage.increment_spoke_id env
+  let i ← constants.controller.DEFAULT_LIQUIDATION_BONUS_FACTOR_BPS
+  storage.set_spoke env id
+    {
+      is_deprecated := false,
+      liquidation_target_hf_wad :=
+        constants.controller.DEFAULT_LIQUIDATION_TARGET_HF_WAD,
+      hf_for_max_bonus_wad := constants.controller.DEFAULT_HF_FOR_MAX_BONUS_WAD,
+      liquidation_bonus_factor_bps := i
+    }
+  let es ←
+    events.EventSpoke.new id
+      {
+        is_deprecated := false,
+        liquidation_target_hf_wad :=
+          constants.controller.DEFAULT_LIQUIDATION_TARGET_HF_WAD,
+        hf_for_max_bonus_wad :=
+          constants.controller.DEFAULT_HF_FOR_MAX_BONUS_WAD,
+        liquidation_bonus_factor_bps := i
+      }
+  events.UpdateSpokeEvent.publish { spoke := es } env
+  ok id
+
+/-- [controller_aeneas::spoke_config::remove_spoke]:
+    Source: 'src/../../../../contracts/controller/src/config/spoke.rs', lines 38:0-49:1 -/
+def spoke_config.remove_spoke
+  (env : aeneas_soroban_shim.Env) (id : Std.U32) : Result Unit := do
+  let spoke ← storage.get_spoke env id
+  massert (¬ spoke.is_deprecated)
+  storage.set_spoke env id { spoke with is_deprecated := true }
+  let es ← events.EventSpoke.new id { spoke with is_deprecated := true }
+  events.UpdateSpokeEvent.publish { spoke := es } env
+
+/-- [controller_aeneas::spoke_config::set_spoke_liquidation_curve]:
+    Source: 'src/../../../../contracts/controller/src/config/spoke.rs', lines 52:0-76:1 -/
+def spoke_config.set_spoke_liquidation_curve
+  (env : aeneas_soroban_shim.Env) (id : Std.U32) (target_hf_wad : Std.I128)
+  (hf_for_max_bonus_wad : Std.I128) (liquidation_bonus_factor_bps : Std.U32) :
+  Result Unit
   := do
-  fail panic
+  validation.liquidation_curve.validate_liquidation_curve env target_hf_wad
+    hf_for_max_bonus_wad liquidation_bonus_factor_bps
+  let spoke ← storage.get_spoke env id
+  storage.set_spoke env id
+    {
+      spoke
+        with
+        liquidation_target_hf_wad := target_hf_wad,
+        hf_for_max_bonus_wad,
+        liquidation_bonus_factor_bps
+    }
+  let es ←
+    events.EventSpoke.new id
+      {
+        spoke
+          with
+          liquidation_target_hf_wad := target_hf_wad,
+          hf_for_max_bonus_wad,
+          liquidation_bonus_factor_bps
+      }
+  events.UpdateSpokeEvent.publish { spoke := es } env
 
-/-- Trait implementation: [controller_aeneas::context::{controller_aeneas::context::Context}::cached_price::{impl core::ops::function::FnOnce<(), controller_aeneas::types::PriceFeedRaw> for controller_aeneas::context::{controller_aeneas::context::Context}::cached_price::{closure}<'_0>}]
-    Source: 'src/context.rs', lines 101:28-101:93 -/
+/-- [controller_aeneas::spoke_config::require_hub_active::{impl core::ops::function::FnOnce<(controller_aeneas::types::HubConfig,), bool> for controller_aeneas::spoke_config::require_hub_active::{closure}}::call_once]:
+    Source: 'src/../../../../contracts/controller/src/config/spoke.rs', lines 90:59-90:78 -/
+def
+  spoke_config.require_hub_active.closure.Insts.CoreOpsFunctionFnOnceTupleHubConfigBool.call_once
+  (c : spoke_config.require_hub_active.closure) (tupled_args : types.HubConfig)
+  :
+  Result Bool
+  := do
+  ok tupled_args.is_active
+
+/-- Trait implementation: [controller_aeneas::spoke_config::require_hub_active::{impl core::ops::function::FnOnce<(controller_aeneas::types::HubConfig,), bool> for controller_aeneas::spoke_config::require_hub_active::{closure}}]
+    Source: 'src/../../../../contracts/controller/src/config/spoke.rs', lines 90:59-90:78 -/
 @[reducible]
 def
-  context.Context.cached_price.closure.Insts.CoreOpsFunctionFnOnceTuplePriceFeedRaw
-  : core.ops.function.FnOnce context.Context.cached_price.closure Unit
-  types.PriceFeedRaw := {
+  spoke_config.require_hub_active.closure.Insts.CoreOpsFunctionFnOnceTupleHubConfigBool
+  : core.ops.function.FnOnce spoke_config.require_hub_active.closure
+  types.HubConfig Bool := {
   call_once :=
-    context.Context.cached_price.closure.Insts.CoreOpsFunctionFnOnceTuplePriceFeedRaw.call_once
+    spoke_config.require_hub_active.closure.Insts.CoreOpsFunctionFnOnceTupleHubConfigBool.call_once
 }
 
-/-- [controller_aeneas::context::{controller_aeneas::context::Context}::cached_price]:
-    Source: 'src/context.rs', lines 97:4-103:5 -/
-def context.Context.cached_price
-  (self : context.Context) (asset : aeneas_soroban_shim.Address) :
-  Result (types.PriceFeed × context.Context)
+/-- [controller_aeneas::spoke_config::require_hub_active]:
+    Source: 'src/../../../../contracts/controller/src/config/spoke.rs', lines 89:0-92:1 -/
+def spoke_config.require_hub_active
+  (env : aeneas_soroban_shim.Env) (hub_id : Std.U32) : Result Unit := do
+  let o ← storage.get_hub env hub_id
+  let active ←
+    core.option.Option.is_some_and
+      spoke_config.require_hub_active.closure.Insts.CoreOpsFunctionFnOnceTupleHubConfigBool
+      o ()
+  massert active
+
+/-- [controller_aeneas::constants::controller::BAD_DEBT_USD_THRESHOLD]
+    Source: 'src/../../../../contracts/controller/src/constants.rs', lines 3:0-3:79
+    Visibility: public -/
+@[global_simps, irreducible]
+def constants.controller.BAD_DEBT_USD_THRESHOLD : Result Std.I128 :=
+  constants.production.shared.DEFAULT_MIN_BORROW_COLLATERAL_USD_WAD
+
+/-- [controller_aeneas::constants::controller::MAX_LIQUIDATION_QUOTE_SHORTFALL_WAD]
+    Source: 'src/../../../../contracts/controller/src/constants.rs', lines 7:0-7:64
+    Visibility: public -/
+@[global_simps, irreducible]
+def constants.controller.MAX_LIQUIDATION_QUOTE_SHORTFALL_WAD
+  : Result Std.I128 :=
+  constants.production.shared.WAD / 100#i128
+
+/-- [controller_aeneas::constants::controller::THRESHOLD_UPDATE_MIN_HF_RAW]
+    Source: 'src/../../../../contracts/controller/src/constants.rs', lines 11:0-11:72
+    Visibility: public -/
+@[global_simps, irreducible]
+def constants.controller.THRESHOLD_UPDATE_MIN_HF_RAW : Std.I128 :=
+  1050000000000000000#i128
+
+/-- [controller_aeneas::spec_hooks::solvency_gate_checked]:
+    Source: 'src/../../../../contracts/controller/src/spec_hooks.rs', lines 15:0-18:1 -/
+def spec_hooks.solvency_gate_checked
+  (_account : types.Account) : Result Unit := do
+  ok ()
+
+/-- [controller_aeneas::spoke_usage::{controller_aeneas::spoke_usage::UsageSide}::scaled]:
+    Source: 'src/../../../../contracts/controller/src/spoke_usage.rs', lines 21:4-26:5 -/
+def spoke_usage.UsageSide.scaled
+  (self : spoke_usage.UsageSide) (usage : types.SpokeUsageRaw) :
+  Result Std.I128
   := do
-  let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone asset
-  let o ← aeneas_soroban_shim.Map.get self.token_prices a
-  let raw ←
-    core.option.Option.unwrap_or_else
-      context.Context.cached_price.closure.Insts.CoreOpsFunctionFnOnceTuplePriceFeedRaw
-      o self.env
-  let pf ←
-    core.convert.IntoFrom.into
-      types.PriceFeed.Insts.CoreConvertFromShared0PriceFeedRaw raw
-  ok (pf, self)
+  match self with
+  | spoke_usage.UsageSide.Supply => ok usage.supplied_scaled_ray
+  | spoke_usage.UsageSide.Borrow => ok usage.borrowed_scaled_ray
+
+/-- [controller_aeneas::spoke_usage::{controller_aeneas::spoke_usage::UsageSide}::set_scaled]:
+    Source: 'src/../../../../contracts/controller/src/spoke_usage.rs', lines 29:4-34:5 -/
+def spoke_usage.UsageSide.set_scaled
+  (self : spoke_usage.UsageSide) (usage : types.SpokeUsageRaw)
+  (value : Std.I128) :
+  Result types.SpokeUsageRaw
+  := do
+  match self with
+  | spoke_usage.UsageSide.Supply =>
+    ok { usage with supplied_scaled_ray := value }
+  | spoke_usage.UsageSide.Borrow =>
+    ok { usage with borrowed_scaled_ray := value }
+
+/-- [controller_aeneas::spoke_usage::{controller_aeneas::spoke_usage::UsageSide}::cap_error]:
+    Source: 'src/../../../../contracts/controller/src/spoke_usage.rs', lines 53:4-58:5 -/
+def spoke_usage.UsageSide.cap_error
+  (self : spoke_usage.UsageSide) : Result errors.SpokeError := do
+  match self with
+  | spoke_usage.UsageSide.Supply => ok errors.SpokeError.SpokeSupplyCapReached
+  | spoke_usage.UsageSide.Borrow => ok errors.SpokeError.SpokeBorrowCapReached
+
+/-- [controller_aeneas::spoke_usage::exit_usage_row]:
+    Source: 'src/../../../../contracts/controller/src/spoke_usage.rs', lines 136:0-147:1 -/
+def spoke_usage.exit_usage_row
+  (env : aeneas_soroban_shim.Env) (side : spoke_usage.UsageSide)
+  (usage : types.SpokeUsageRaw) (delta_scaled : math.fp.Ray) :
+  Result types.SpokeUsageRaw
+  := do
+  let i ← spoke_usage.UsageSide.scaled side usage
+  let current ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128)) i
+  let b ←
+    core.cmp.PartialOrd.ge.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay
+      current delta_scaled
+  massert b
+  let next ← math.fp.Ray.checked_sub current env delta_scaled
+  let i1 ← math.fp.Ray.raw next
+  spoke_usage.UsageSide.set_scaled side usage i1
+
+/-- [controller_aeneas::spoke_usage::enforce_spoke_cap]:
+    Source: 'src/../../../../contracts/controller/src/spoke_usage.rs', lines 166:0-179:1 -/
+def spoke_usage.enforce_spoke_cap
+  (env : aeneas_soroban_shim.Env) (side : spoke_usage.UsageSide)
+  (usage : types.SpokeUsageRaw) (delta_scaled : math.fp.Ray) (cap : Std.I128)
+  (index : math.fp.Ray) (decimals : Std.U32) :
+  Result math.fp.Ray
+  := do
+  let cap_scaled ← rates.scaling.calculate_scaled_cap env cap decimals index
+  let i ← spoke_usage.UsageSide.scaled side usage
+  let r ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128)) i
+  let next_scaled ← math.fp.Ray.checked_add r env delta_scaled
+  let b ←
+    core.cmp.PartialOrd.le.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay
+      next_scaled cap_scaled
+  if b
+  then ok next_scaled
+  else let _ ← spoke_usage.UsageSide.cap_error side
+       fail panic
+
+/-- [controller_aeneas::spoke_usage::entry_usage_row]:
+    Source: 'src/../../../../contracts/controller/src/spoke_usage.rs', lines 150:0-162:1 -/
+def spoke_usage.entry_usage_row
+  (env : aeneas_soroban_shim.Env) (side : spoke_usage.UsageSide)
+  (usage : types.SpokeUsageRaw) (delta_scaled : math.fp.Ray) (cap : Std.I128)
+  (index : math.fp.Ray) (decimals : Std.U32) :
+  Result types.SpokeUsageRaw
+  := do
+  let next ←
+    spoke_usage.enforce_spoke_cap env side usage delta_scaled cap index
+      decimals
+  let i ← math.fp.Ray.raw next
+  spoke_usage.UsageSide.set_scaled side usage i
+
+/-- [controller_aeneas::flash_admission::require_flash_position_mode]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_admission.rs', lines 7:0-16:1 -/
+def flash_admission.require_flash_position_mode
+  (env : aeneas_soroban_shim.Env) (mode : types.PositionMode) :
+  Result Unit
+  := do
+  let b ←
+    match mode with
+    | types.PositionMode.Normal => ok false
+    | types.PositionMode.Multiply => ok true
+    | types.PositionMode.Long => ok true
+    | types.PositionMode.Short => ok true
+  massert b
+
+/-- [controller_aeneas::context::{controller_aeneas::context::Context}::new_view]:
+    Source: 'src/context.rs', lines 57:4-63:5 -/
+def context.Context.new_view
+  (env : aeneas_soroban_shim.Env) : Result context.Context := do
+  let e ← aeneas_soroban_shim.Env.Insts.CoreCloneClone.clone env
+  let m ←
+    aeneas_soroban_shim.Map.new aeneas_soroban_shim.Address types.PriceFeedRaw
+      env
+  let m1 ←
+    aeneas_soroban_shim.Map.new types.HubAssetKey types.MarketIndexRaw env
+  ok { env := e, token_prices := m, market_indexes := m1 }
+
+/-- [controller_aeneas::context::{controller_aeneas::context::Context}::new]:
+    Source: 'src/context.rs', lines 52:4-55:5 -/
+def context.Context.new
+  (env : aeneas_soroban_shim.Env) : Result context.Context := do
+  storage.renew_controller_instance env
+  context.Context.new_view env
+
+/-- [controller_aeneas::flash_admission::require_flash_position_receiver]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_admission.rs', lines 18:0-45:1 -/
+def flash_admission.require_flash_position_receiver
+  (env : aeneas_soroban_shim.Env) (receiver : aeneas_soroban_shim.Address)
+  (debt : types.HubAssetKey) :
+  Result (aeneas_soroban_shim.Address × context.Context)
+  := do
+  let controller ← aeneas_soroban_shim.Env.current_contract_address env
+  let b ←
+    core.cmp.PartialEq.ne.trait_default
+      aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress receiver
+      controller
+  massert b
+  let cache ← context.Context.new env
+  let (pool_addr, cache1) ← context.Context.cached_pool_address cache
+  let b1 ←
+    core.cmp.PartialEq.ne.trait_default
+      aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress receiver
+      pool_addr
+  massert b1
+  let (psd, cache2) ← context.Context.cached_pool_sync_data cache1 debt
+  massert psd.params.is_flashloanable
+  ok (controller, cache2)
 
 /-- [controller_aeneas::validation::require_non_empty_payments]:
-    Source: 'src/validation.rs', lines 22:0-24:1
+    Source: 'src/validation.rs', lines 28:0-30:1
     Visibility: public -/
 def validation.require_non_empty_payments
   {T : Type _} (env : aeneas_soroban_shim.Env)
@@ -2011,35 +2482,577 @@ def validation.require_non_empty_payments
   let b ← aeneas_soroban_shim.Vec.is_empty payments
   massert (¬ b)
 
-/-- [controller_aeneas::validation::expect_invariant::{impl core::ops::function::FnOnce<(), T> for controller_aeneas::validation::expect_invariant::{closure}<'_0, '_1, T>}::call_once]:
-    Source: 'src/validation.rs', lines 19:23-19:77 -/
+/-- [controller_aeneas::validation::require_nonneg_amount]:
+    Source: 'src/validation.rs', lines 17:0-19:1
+    Visibility: public -/
+def validation.require_nonneg_amount
+  (env : aeneas_soroban_shim.Env) (amount : Std.I128) : Result Unit := do
+  massert (amount >= 0#i128)
+
+/-- [controller_aeneas::risk::validation::require_whole_unit_isolation]: loop body 0:
+    Source: 'src/risk/validation.rs', lines 118:4-122:5 -/
+@[rust_loop_body]
+def risk.validation.require_whole_unit_isolation_loop0.body
+  (existing : aeneas_soroban_shim.Vec types.HubAssetKey)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (checked : aeneas_soroban_shim.Vec types.HubAssetKey) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) × (aeneas_soroban_shim.Vec types.HubAssetKey))
+    (aeneas_soroban_shim.Vec types.HubAssetKey))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done checked)
+  | some p =>
+    let (hub_asset, _) := p
+    let b ← aeneas_soroban_shim.Vec.contains existing hub_asset
+    if b
+    then ok (cont (iter1, checked))
+    else
+      let b1 ← aeneas_soroban_shim.Vec.contains checked hub_asset
+      if b1
+      then ok (cont (iter1, checked))
+      else
+        let checked1 ← aeneas_soroban_shim.Vec.push_back checked hub_asset
+        ok (cont (iter1, checked1))
+
+/-- [controller_aeneas::risk::validation::require_whole_unit_isolation]: loop 0:
+    Source: 'src/risk/validation.rs', lines 118:4-122:5 -/
+@[rust_loop]
+def risk.validation.require_whole_unit_isolation_loop0
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (existing : aeneas_soroban_shim.Vec types.HubAssetKey)
+  (checked : aeneas_soroban_shim.Vec types.HubAssetKey) :
+  Result (aeneas_soroban_shim.Vec types.HubAssetKey)
+  := do
+  loop
+    (fun (iter1, checked1) =>
+      risk.validation.require_whole_unit_isolation_loop0.body existing iter1
+      checked1)
+    (iter, checked)
+
+/-- [controller_aeneas::risk::validation::require_whole_unit_isolation]: loop body 1:
+    Source: 'src/risk/validation.rs', lines 129:4-139:5 -/
+@[rust_loop_body]
+def risk.validation.require_whole_unit_isolation_loop1.body
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (cache : context.Context) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.HubAssetKey) ×
+    context.Context) context.Context)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done cache)
+  | some hub_asset =>
+    let (psd, cache1) ← context.Context.cached_pool_sync_data cache hub_asset
+    massert (psd.params.asset_decimals >=
+      constants.production.shared.MIN_BORROWABLE_ASSET_DECIMALS)
+    ok (cont (iter1, cache1))
+
+/-- [controller_aeneas::risk::validation::require_whole_unit_isolation]: loop 1:
+    Source: 'src/risk/validation.rs', lines 129:4-139:5 -/
+@[rust_loop]
+def risk.validation.require_whole_unit_isolation_loop1
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (cache : context.Context) :
+  Result context.Context
+  := do
+  loop
+    (fun (iter1, cache1) =>
+      risk.validation.require_whole_unit_isolation_loop1.body iter1 cache1)
+    (iter, cache)
+
+/-- [controller_aeneas::risk::validation::require_whole_unit_isolation]:
+    Source: 'src/risk/validation.rs', lines 110:0-140:1 -/
+def risk.validation.require_whole_unit_isolation
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (account : types.Account)
+  (aggregated : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result context.Context
+  := do
+  let existing ← aeneas_soroban_shim.Map.keys account.supply_positions
+  let checked ← aeneas_soroban_shim.Vec.new types.HubAssetKey env
+  let iter ← aeneas_soroban_shim.Vec.iter aggregated
+  let checked1 ←
+    risk.validation.require_whole_unit_isolation_loop0 iter existing checked
+  let b ← aeneas_soroban_shim.Vec.is_empty checked1
+  if b
+  then ok cache
+  else
+    let i ← aeneas_soroban_shim.Vec.len existing
+    let i1 ← aeneas_soroban_shim.Vec.len checked1
+    let i2 ← i + i1
+    if i2 <= 1#u32
+    then ok cache
+    else
+      let checked2 ←
+        if i = 1#u32
+        then
+          do
+          let hak ← aeneas_soroban_shim.Vec.get_unchecked existing 0#u32
+          aeneas_soroban_shim.Vec.push_back checked1 hak
+        else ok checked1
+      let iter1 ← aeneas_soroban_shim.Vec.iter checked2
+      risk.validation.require_whole_unit_isolation_loop1 iter1 cache
+
+/-- [controller_aeneas::risk::validation::validate_bulk_position_limits::{impl core::ops::function::FnOnce<(), u32> for controller_aeneas::risk::validation::validate_bulk_position_limits::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/risk/validation.rs', lines 98:24-98:77 -/
 def
-  validation.expect_invariant.closure.Insts.CoreOpsFunctionFnOnceTupleT.call_once
-  {T : Type _} (c : validation.expect_invariant.closure T) (_ : Unit) :
-  Result T
+  risk.validation.validate_bulk_position_limits.closure.Insts.CoreOpsFunctionFnOnceTupleU32.call_once
+  (c : risk.validation.validate_bulk_position_limits.closure) (_ : Unit) :
+  Result Std.U32
   := do
   fail panic
 
-/-- Trait implementation: [controller_aeneas::validation::expect_invariant::{impl core::ops::function::FnOnce<(), T> for controller_aeneas::validation::expect_invariant::{closure}<'_0, '_1, T>}]
-    Source: 'src/validation.rs', lines 19:23-19:77 -/
+/-- Trait implementation: [controller_aeneas::risk::validation::validate_bulk_position_limits::{impl core::ops::function::FnOnce<(), u32> for controller_aeneas::risk::validation::validate_bulk_position_limits::{closure}<'_0, '_1>}]
+    Source: 'src/risk/validation.rs', lines 98:24-98:77 -/
 @[reducible]
-def validation.expect_invariant.closure.Insts.CoreOpsFunctionFnOnceTupleT (T :
-  Type _) : core.ops.function.FnOnce (validation.expect_invariant.closure T)
-  Unit T := {
+def
+  risk.validation.validate_bulk_position_limits.closure.Insts.CoreOpsFunctionFnOnceTupleU32
+  : core.ops.function.FnOnce
+  risk.validation.validate_bulk_position_limits.closure Unit Std.U32 := {
   call_once :=
-    validation.expect_invariant.closure.Insts.CoreOpsFunctionFnOnceTupleT.call_once
+    risk.validation.validate_bulk_position_limits.closure.Insts.CoreOpsFunctionFnOnceTupleU32.call_once
 }
 
-/-- [controller_aeneas::validation::expect_invariant]:
-    Source: 'src/validation.rs', lines 18:0-20:1
-    Visibility: public -/
-def validation.expect_invariant
-  {T : Type _} (env : aeneas_soroban_shim.Env) (opt : Option T) :
-  Result T
+/-- [controller_aeneas::risk::validation::validate_bulk_position_limits]: loop body 0:
+    Source: 'src/risk/validation.rs', lines 76:4-89:5 -/
+@[rust_loop_body]
+def risk.validation.validate_bulk_position_limits_loop.body
+  (m : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw)
+  (m1 : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw)
+  (position_type : types.AccountPositionType)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (seen : aeneas_soroban_shim.Map types.HubAssetKey Bool)
+  (new_positions_count : Std.U32) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) × (aeneas_soroban_shim.Map types.HubAssetKey Bool) × Std.U32)
+    Std.U32)
   := do
-  core.option.Option.unwrap_or_else
-    (validation.expect_invariant.closure.Insts.CoreOpsFunctionFnOnceTupleT T)
-    opt env
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done new_positions_count)
+  | some p =>
+    let (hub_asset, _) := p
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    let b ← aeneas_soroban_shim.Map.contains_key seen hak
+    if b
+    then ok (cont (iter1, seen, new_positions_count))
+    else
+      let seen1 ← aeneas_soroban_shim.Map.set seen hak true
+      let already_present ←
+        match position_type with
+        | types.AccountPositionType.Deposit =>
+          aeneas_soroban_shim.Map.contains_key m hub_asset
+        | types.AccountPositionType.Borrow =>
+          aeneas_soroban_shim.Map.contains_key m1 hub_asset
+      if already_present
+      then ok (cont (iter1, seen1, new_positions_count))
+      else
+        let new_positions_count1 ← new_positions_count + 1#u32
+        ok (cont (iter1, seen1, new_positions_count1))
+
+/-- [controller_aeneas::risk::validation::validate_bulk_position_limits]: loop 0:
+    Source: 'src/risk/validation.rs', lines 76:4-89:5 -/
+@[rust_loop]
+def risk.validation.validate_bulk_position_limits_loop
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (m : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw)
+  (m1 : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw)
+  (position_type : types.AccountPositionType)
+  (seen : aeneas_soroban_shim.Map types.HubAssetKey Bool)
+  (new_positions_count : Std.U32) :
+  Result Std.U32
+  := do
+  loop
+    (fun (iter1, seen1, new_positions_count1) =>
+      risk.validation.validate_bulk_position_limits_loop.body m m1
+      position_type iter1 seen1 new_positions_count1)
+    (iter, seen, new_positions_count)
+
+/-- [controller_aeneas::risk::validation::validate_bulk_position_limits]:
+    Source: 'src/risk/validation.rs', lines 57:0-104:1 -/
+def risk.validation.validate_bulk_position_limits
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (position_type : types.AccountPositionType)
+  (aggregated : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result Unit
+  := do
+  let limits ← storage.get_position_limits env
+  let (current_count, max_allowed) ←
+    match position_type with
+    | types.AccountPositionType.Deposit =>
+      do
+      let i ← aeneas_soroban_shim.Map.len account.supply_positions
+      ok (i, limits.max_supply_positions)
+    | types.AccountPositionType.Borrow =>
+      do
+      let i ← aeneas_soroban_shim.Map.len account.borrow_positions
+      ok (i, limits.max_borrow_positions)
+  let seen ← aeneas_soroban_shim.Map.new types.HubAssetKey Bool env
+  let iter ← aeneas_soroban_shim.Vec.iter aggregated
+  let new_positions_count ←
+    risk.validation.validate_bulk_position_limits_loop iter
+      account.supply_positions account.borrow_positions position_type seen
+      0#u32
+  if new_positions_count = 0#u32
+  then ok ()
+  else
+    let o ← lift (U32.checked_add current_count new_positions_count)
+    let total_positions ←
+      core.option.Option.unwrap_or_else
+        risk.validation.validate_bulk_position_limits.closure.Insts.CoreOpsFunctionFnOnceTupleU32
+        o env
+    massert (total_positions <= max_allowed)
+
+/-- [controller_aeneas::positions::enforce_spoke_asset_flags]:
+    Source: 'src/positions/mod.rs', lines 136:0-157:1 -/
+def positions.enforce_spoke_asset_flags
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (spoke_id : Std.U32) (hub_asset : types.HubAssetKey)
+  (freeze : positions.FreezePolicy) :
+  Result context.Context
+  := do
+  let (o, cache1) ←
+    context.Context.cached_spoke_asset cache spoke_id hub_asset
+  match o with
+  | none => ok cache1
+  | some sa =>
+    match freeze with
+    | positions.FreezePolicy.BlockOnEntry =>
+      massert (¬ sa.paused)
+      massert (¬ sa.frozen)
+      ok cache1
+    | positions.FreezePolicy.AllowOnExit => massert (¬ sa.paused)
+                                            ok cache1
+    | positions.FreezePolicy.SeizureLeg => massert (¬ sa.no_seize)
+                                           ok cache1
+
+/-- [controller_aeneas::context::{controller_aeneas::context::Context}::active_spoke]:
+    Source: 'src/context.rs', lines 133:4-137:5 -/
+def context.Context.active_spoke
+  (self : context.Context) (spoke_id : Std.U32) :
+  Result (types.SpokeConfig × context.Context)
+  := do
+  let (spoke, self1) ← context.Context.spoke_config self spoke_id
+  massert (¬ spoke.is_deprecated)
+  ok (spoke, self1)
+
+/-- [controller_aeneas::context::{controller_aeneas::context::Context}::require_listed_active_config]:
+    Source: 'src/context.rs', lines 123:4-130:5 -/
+def context.Context.require_listed_active_config
+  (self : context.Context) (spoke_id : Std.U32) (hub_asset : types.HubAssetKey)
+  :
+  Result (types.AssetConfig × context.Context)
+  := do
+  let (_, self1) ← context.Context.active_spoke self spoke_id
+  context.Context.require_spoke_asset self1 spoke_id hub_asset
+
+/-- [controller_aeneas::positions::require_listed_unhalted_config]:
+    Source: 'src/positions/mod.rs', lines 31:0-41:1 -/
+def positions.require_listed_unhalted_config
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (spoke_id : Std.U32) (hub_asset : types.HubAssetKey) :
+  Result (types.AssetConfig × context.Context)
+  := do
+  let cache1 ← context.Context.require_hub_active cache hub_asset.hub_id
+  let (asset_config, cache2) ←
+    context.Context.require_listed_active_config cache1 spoke_id hub_asset
+  let cache3 ←
+    positions.enforce_spoke_asset_flags env cache2 spoke_id hub_asset
+      positions.FreezePolicy.BlockOnEntry
+  ok (asset_config, cache3)
+
+/-- [controller_aeneas::positions::require_can_supply]:
+    Source: 'src/positions/mod.rs', lines 59:0-71:1 -/
+def positions.require_can_supply
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (spoke_id : Std.U32) (hub_asset : types.HubAssetKey) :
+  Result context.Context
+  := do
+  let (asset_config, cache1) ←
+    positions.require_listed_unhalted_config env cache spoke_id hub_asset
+  massert asset_config.is_collateralizable
+  ok cache1
+
+/-- [controller_aeneas::positions::require_can_borrow]:
+    Source: 'src/positions/mod.rs', lines 44:0-56:1 -/
+def positions.require_can_borrow
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (spoke_id : Std.U32) (hub_asset : types.HubAssetKey) :
+  Result context.Context
+  := do
+  let (asset_config, cache1) ←
+    positions.require_listed_unhalted_config env cache spoke_id hub_asset
+  massert asset_config.is_borrowable
+  ok cache1
+
+/-- [controller_aeneas::positions::validate_position_entry_gates]: loop body 0:
+    Source: 'src/positions/mod.rs', lines 86:4-95:5 -/
+@[rust_loop_body]
+def positions.validate_position_entry_gates_loop.body
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (cache : context.Context) (position_type : types.AccountPositionType) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) × context.Context × types.AccountPositionType)
+    context.Context)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done cache)
+  | some p =>
+    let (hub_asset, _) := p
+    match position_type with
+    | types.AccountPositionType.Deposit =>
+      let cache1 ←
+        positions.require_can_supply env cache account.spoke_id hub_asset
+      ok (cont (iter1, cache1, types.AccountPositionType.Deposit))
+    | types.AccountPositionType.Borrow =>
+      let cache1 ←
+        positions.require_can_borrow env cache account.spoke_id hub_asset
+      ok (cont (iter1, cache1, types.AccountPositionType.Borrow))
+
+/-- [controller_aeneas::positions::validate_position_entry_gates]: loop 0:
+    Source: 'src/positions/mod.rs', lines 86:4-95:5 -/
+@[rust_loop]
+def positions.validate_position_entry_gates_loop
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (cache : context.Context) (position_type : types.AccountPositionType) :
+  Result context.Context
+  := do
+  loop
+    (fun (iter1, cache1, position_type1) =>
+      positions.validate_position_entry_gates_loop.body env account iter1
+      cache1 position_type1)
+    (iter, cache, position_type)
+
+/-- [controller_aeneas::positions::validate_position_entry_gates]:
+    Source: 'src/positions/mod.rs', lines 74:0-96:1 -/
+def positions.validate_position_entry_gates
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (aggregated : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (cache : context.Context) (position_type : types.AccountPositionType) :
+  Result context.Context
+  := do
+  risk.validation.validate_bulk_position_limits env account position_type
+    aggregated
+  let b ←
+    match position_type with
+    | types.AccountPositionType.Deposit => ok true
+    | types.AccountPositionType.Borrow => ok false
+  let cache1 ←
+    if b
+    then
+      risk.validation.require_whole_unit_isolation env cache account aggregated
+    else ok cache
+  let iter ←
+    Shared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
+      aggregated
+  positions.validate_position_entry_gates_loop iter env account cache1
+    position_type
+
+/-- [controller_aeneas::flash_inputs::validate_collaterals]: loop body 0:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_inputs.rs', lines 33:4-45:5 -/
+@[rust_loop_body]
+def flash_inputs.validate_collaterals_loop.body
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (cache : context.Context)
+  (seen_assets : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Bool)
+  (has_positive_min : Bool) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) × context.Context × (aeneas_soroban_shim.Map
+    aeneas_soroban_shim.Address Bool) × Bool) (context.Context ×
+    types.Account × Bool))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (cache, account, has_positive_min))
+  | some p =>
+    let (hub_asset, min_amount) := p
+    validation.require_nonneg_amount env min_amount
+    let a ←
+      aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone hub_asset.asset
+    let b ← aeneas_soroban_shim.Map.contains_key seen_assets a
+    massert (¬ b)
+    let has_positive_min1 ←
+      if min_amount > 0#i128
+      then ok true
+      else ok has_positive_min
+    let cache1 ←
+      positions.require_can_supply env cache account.spoke_id hub_asset
+    let seen_assets1 ← aeneas_soroban_shim.Map.set seen_assets a true
+    ok (cont (iter1, cache1, seen_assets1, has_positive_min1))
+
+/-- [controller_aeneas::flash_inputs::validate_collaterals]: loop 0:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_inputs.rs', lines 33:4-45:5 -/
+@[rust_loop]
+def flash_inputs.validate_collaterals_loop
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (account : types.Account)
+  (seen_assets : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Bool)
+  (has_positive_min : Bool) :
+  Result (context.Context × types.Account × Bool)
+  := do
+  loop
+    (fun (iter1, cache1, seen_assets1, has_positive_min1) =>
+      flash_inputs.validate_collaterals_loop.body env account iter1 cache1
+      seen_assets1 has_positive_min1)
+    (iter, cache, seen_assets, has_positive_min)
+
+/-- [controller_aeneas::flash_inputs::validate_collaterals]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_inputs.rs', lines 15:0-56:1 -/
+def flash_inputs.validate_collaterals
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (account : types.Account)
+  (collaterals : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result context.Context
+  := do
+  validation.require_non_empty_payments env collaterals
+  let limits ← storage.get_position_limits env
+  let i ← aeneas_soroban_shim.Vec.len collaterals
+  massert (i <= limits.max_supply_positions)
+  let seen_assets ←
+    aeneas_soroban_shim.Map.new aeneas_soroban_shim.Address Bool env
+  let iter ← aeneas_soroban_shim.Vec.iter collaterals
+  let (cache1, account1, has_positive_min) ←
+    flash_inputs.validate_collaterals_loop iter env cache account seen_assets
+      false
+  massert has_positive_min
+  positions.validate_position_entry_gates env account1 collaterals cache1
+    types.AccountPositionType.Deposit
+
+/-- [controller_aeneas::flash_inputs::validate_refund_assets]: loop body 1:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_inputs.rs', lines 89:8-95:9 -/
+@[rust_loop_body]
+def flash_inputs.validate_refund_assets_loop0_loop0.body
+  (asset : aeneas_soroban_shim.Address)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128)) :
+  Result (ControlFlow (aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) Unit)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done ())
+  | some p =>
+    let (collateral, _) := p
+    let b ←
+      core.cmp.PartialEq.ne.trait_default
+        aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress asset
+        collateral.asset
+    massert b
+    ok (cont iter1)
+
+/-- [controller_aeneas::flash_inputs::validate_refund_assets]: loop 1:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_inputs.rs', lines 89:8-95:9 -/
+@[rust_loop]
+def flash_inputs.validate_refund_assets_loop0_loop0
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (asset : aeneas_soroban_shim.Address) :
+  Result Unit
+  := do
+  loop
+    (fun iter1 => flash_inputs.validate_refund_assets_loop0_loop0.body asset
+      iter1)
+    iter
+
+/-- [controller_aeneas::flash_inputs::validate_refund_assets]: loop body 0:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_inputs.rs', lines 74:4-96:5 -/
+@[rust_loop_body]
+def flash_inputs.validate_refund_assets_loop0.body
+  (spoke_id : Std.U32) (hub_id : Std.U32)
+  (collaterals : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (iter : aeneas_soroban_shim.VecIter aeneas_soroban_shim.Address)
+  (cache : context.Context)
+  (seen : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Bool) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter
+    aeneas_soroban_shim.Address) × context.Context × (aeneas_soroban_shim.Map
+    aeneas_soroban_shim.Address Bool)) context.Context)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done cache)
+  | some asset =>
+    let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone asset
+    let b ← aeneas_soroban_shim.Map.contains_key seen a
+    massert (¬ b)
+    let seen1 ← aeneas_soroban_shim.Map.set seen a true
+    let (_, cache1) ←
+      context.Context.require_listed_active_config cache spoke_id
+        { hub_id, asset := a }
+    let iter2 ← aeneas_soroban_shim.Vec.iter collaterals
+    flash_inputs.validate_refund_assets_loop0_loop0 iter2 asset
+    ok (cont (iter1, cache1, seen1))
+
+/-- [controller_aeneas::flash_inputs::validate_refund_assets]: loop 0:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_inputs.rs', lines 74:4-96:5 -/
+@[rust_loop]
+def flash_inputs.validate_refund_assets_loop0
+  (iter : aeneas_soroban_shim.VecIter aeneas_soroban_shim.Address)
+  (cache : context.Context) (spoke_id : Std.U32) (hub_id : Std.U32)
+  (collaterals : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (seen : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Bool) :
+  Result context.Context
+  := do
+  loop
+    (fun (iter1, cache1, seen1) =>
+      flash_inputs.validate_refund_assets_loop0.body spoke_id hub_id
+      collaterals iter1 cache1 seen1)
+    (iter, cache, seen)
+
+/-- [controller_aeneas::flash_inputs::validate_refund_assets]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_inputs.rs', lines 58:0-97:1 -/
+def flash_inputs.validate_refund_assets
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (spoke_id : Std.U32) (hub_id : Std.U32)
+  (collaterals : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (refund_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result context.Context
+  := do
+  let limits ← storage.get_position_limits env
+  let i ← aeneas_soroban_shim.Vec.len refund_assets
+  massert (i <= limits.max_supply_positions)
+  let seen ← aeneas_soroban_shim.Map.new aeneas_soroban_shim.Address Bool env
+  let iter ← aeneas_soroban_shim.Vec.iter refund_assets
+  flash_inputs.validate_refund_assets_loop0 iter cache spoke_id hub_id
+    collaterals seen
+
+/-- [controller_aeneas::validation::require_wasm_executable]:
+    Source: 'src/validation.rs', lines 40:0-46:1 -/
+def validation.require_wasm_executable
+  (env : aeneas_soroban_shim.Env)
+  (executable : Option aeneas_soroban_shim.Executable) :
+  Result Unit
+  := do
+  let b ←
+    match executable with
+    | none => ok false
+    | some e =>
+      match e with
+      | aeneas_soroban_shim.Executable.Wasm _ => ok true
+      | aeneas_soroban_shim.Executable.StellarAsset => ok false
+      | aeneas_soroban_shim.Executable.Account => ok false
+  massert b
+
+/-- [controller_aeneas::validation::require_wasm_receiver]:
+    Source: 'src/validation.rs', lines 36:0-38:1
+    Visibility: public -/
+def validation.require_wasm_receiver
+  (env : aeneas_soroban_shim.Env) (receiver : aeneas_soroban_shim.Address) :
+  Result Unit
+  := do
+  let o ← aeneas_soroban_shim.Address.executable receiver
+  validation.require_wasm_executable env o
 
 /-- [controller_aeneas::validation::require_positive_amount]:
     Source: 'src/validation.rs', lines 11:0-13:1
@@ -2048,424 +3061,14 @@ def validation.require_positive_amount
   (env : aeneas_soroban_shim.Env) (amount : Std.I128) : Result Unit := do
   massert (amount > 0#i128)
 
-/-- [controller_aeneas::payment_legs::aggregate_payment_amount::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::payment_legs::aggregate_payment_amount::{closure}<'_0, '_1>}::call_once]:
-    Source: 'src/payment_legs.rs', lines 48:24-48:77 -/
-def
-  payment_legs.aggregate_payment_amount.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
-  (c : payment_legs.aggregate_payment_amount.closure) (_ : Unit) :
-  Result Std.I128
-  := do
-  fail panic
-
-/-- Trait implementation: [controller_aeneas::payment_legs::aggregate_payment_amount::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::payment_legs::aggregate_payment_amount::{closure}<'_0, '_1>}]
-    Source: 'src/payment_legs.rs', lines 48:24-48:77 -/
-@[reducible]
-def
-  payment_legs.aggregate_payment_amount.closure.Insts.CoreOpsFunctionFnOnceTupleI128
-  : core.ops.function.FnOnce payment_legs.aggregate_payment_amount.closure Unit
-  Std.I128 := {
-  call_once :=
-    payment_legs.aggregate_payment_amount.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
-}
-
-/-- [controller_aeneas::payment_legs::aggregate_payment_amount]:
-    Source: 'src/payment_legs.rs', lines 43:0-49:1 -/
-def payment_legs.aggregate_payment_amount
-  (env : aeneas_soroban_shim.Env) (previous : Option Std.I128)
-  (amount : Std.I128) :
-  Result Std.I128
-  := do
-  validation.require_positive_amount env amount
-  let i ← lift (core.option.Option.unwrap_or previous 0#i128)
-  let o ← lift (I128.checked_add i amount)
-  core.option.Option.unwrap_or_else
-    payment_legs.aggregate_payment_amount.closure.Insts.CoreOpsFunctionFnOnceTupleI128
-    o env
-
-/-- [controller_aeneas::payment_legs::aggregate_positive_payments]: loop body 0:
-    Source: 'src/payment_legs.rs', lines 23:4-31:5 -/
-@[rust_loop_body]
-def payment_legs.aggregate_positive_payments_loop0.body
-  (env : aeneas_soroban_shim.Env)
-  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
-  (order : aeneas_soroban_shim.Vec types.HubAssetKey)
-  (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128) :
-  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
-    Std.I128)) × (aeneas_soroban_shim.Vec types.HubAssetKey) ×
-    (aeneas_soroban_shim.Map types.HubAssetKey Std.I128))
-    ((aeneas_soroban_shim.Vec types.HubAssetKey) × (aeneas_soroban_shim.Map
-    types.HubAssetKey Std.I128)))
-  := do
-  let (o, iter1) ←
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
-  match o with
-  | none => ok (done (order, totals))
-  | some p =>
-    let (hub_asset, amount) := p
-    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-    let previous ← aeneas_soroban_shim.Map.get totals hak
-    let next ← payment_legs.aggregate_payment_amount env previous amount
-    let b := core.option.Option.is_none previous
-    let order1 ←
-      if b
-      then aeneas_soroban_shim.Vec.push_back order hak
-      else ok order
-    let totals1 ← aeneas_soroban_shim.Map.set totals hub_asset next
-    ok (cont (iter1, order1, totals1))
-
-/-- [controller_aeneas::payment_legs::aggregate_positive_payments]: loop 0:
-    Source: 'src/payment_legs.rs', lines 23:4-31:5 -/
-@[rust_loop]
-def payment_legs.aggregate_positive_payments_loop0
-  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
-  (env : aeneas_soroban_shim.Env)
-  (order : aeneas_soroban_shim.Vec types.HubAssetKey)
-  (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128) :
-  Result ((aeneas_soroban_shim.Vec types.HubAssetKey) ×
-    (aeneas_soroban_shim.Map types.HubAssetKey Std.I128))
-  := do
-  loop
-    (fun (iter1, order1, totals1) =>
-      payment_legs.aggregate_positive_payments_loop0.body env iter1 order1
-      totals1)
-    (iter, order, totals)
-
-/-- [controller_aeneas::payment_legs::aggregate_positive_payments]: loop body 1:
-    Source: 'src/payment_legs.rs', lines 34:4-37:5 -/
-@[rust_loop_body]
-def payment_legs.aggregate_positive_payments_loop1.body
-  (env : aeneas_soroban_shim.Env)
-  (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128)
-  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
-  (result : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
-  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.HubAssetKey) ×
-    (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
-    (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
-  := do
-  let (o, iter1) ←
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
-  match o with
-  | none => ok (done result)
-  | some hub_asset =>
-    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-    let o1 ← aeneas_soroban_shim.Map.get totals hak
-    let amount ← validation.expect_invariant env o1
-    let result1 ←
-      aeneas_soroban_shim.Vec.push_back result (hub_asset, amount)
-    ok (cont (iter1, result1))
-
-/-- [controller_aeneas::payment_legs::aggregate_positive_payments]: loop 1:
-    Source: 'src/payment_legs.rs', lines 34:4-37:5 -/
-@[rust_loop]
-def payment_legs.aggregate_positive_payments_loop1
-  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
-  (env : aeneas_soroban_shim.Env)
-  (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128)
-  (result : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
-  Result (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
-  := do
-  loop
-    (fun (iter1, result1) =>
-      payment_legs.aggregate_positive_payments_loop1.body env totals iter1
-      result1)
-    (iter, result)
-
-/-- [controller_aeneas::payment_legs::aggregate_positive_payments]:
-    Source: 'src/payment_legs.rs', lines 15:0-40:1 -/
-def payment_legs.aggregate_positive_payments
-  (env : aeneas_soroban_shim.Env)
-  (payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
-  Result (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
-  := do
-  validation.require_non_empty_payments env payments
-  let order ← aeneas_soroban_shim.Vec.new types.HubAssetKey env
-  let totals ← aeneas_soroban_shim.Map.new types.HubAssetKey Std.I128 env
-  let iter ←
-    Shared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
-      payments
-  let (order1, totals1) ←
-    payment_legs.aggregate_positive_payments_loop0 iter env order totals
-  let result ←
-    aeneas_soroban_shim.Vec.new (types.HubAssetKey × Std.I128) env
-  let iter1 ←
-    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
-      order1
-  payment_legs.aggregate_positive_payments_loop1 iter1 env totals1 result
-
-/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::DebtPositionRaw> for controller_aeneas::types::DebtPosition}::from]:
-    Source: 'src/types.rs', lines 243:4-247:5
+/-- [controller_aeneas::types::{controller_aeneas::types::Account}::debt_free]:
+    Source: 'src/types.rs', lines 329:4-331:5
     Visibility: public -/
-def types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from
-  (r : types.DebtPositionRaw) : Result types.DebtPosition := do
-  let r1 ←
-    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-      r.scaled_amount
-  ok { scaled_amount := r1 }
-
-/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::DebtPositionRaw> for controller_aeneas::types::DebtPosition}]
-    Source: 'src/types.rs', lines 242:0-248:1 -/
-@[reducible]
-def types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw :
-  core.convert.From types.DebtPosition types.DebtPositionRaw := {
-  «from» :=
-    types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from
-}
-
-/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::DebtPosition> for controller_aeneas::types::ScaledPositionRaw}::from]:
-    Source: 'src/types.rs', lines 177:4-181:5
-    Visibility: public -/
-def types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from
-  (t : types.DebtPosition) : Result types.ScaledPositionRaw := do
-  let i ← math.fp.Ray.raw t.scaled_amount
-  ok { scaled_amount := i }
-
-/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::DebtPosition> for controller_aeneas::types::ScaledPositionRaw}]
-    Source: 'src/types.rs', lines 176:0-182:1 -/
-@[reducible]
-def types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition :
-  core.convert.From types.ScaledPositionRaw types.DebtPosition := {
-  «from» :=
-    types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from
-}
-
-/-- [controller_aeneas::positions::make_pool_action]:
-    Source: 'src/positions/mod.rs', lines 77:0-87:1 -/
-def positions.make_pool_action
-  {T0 : Type _} (coreconvertIntoT0ScaledPositionRawInst : core.convert.Into T0
-  types.ScaledPositionRaw) (position : T0) (amount : Std.I128)
-  (hub_asset : types.HubAssetKey) :
-  Result types.PoolAction
-  := do
-  let spr ← coreconvertIntoT0ScaledPositionRawInst.into position
-  ok { position := spr, amount, hub_asset }
-
-/-- [controller_aeneas::types::{impl core::cmp::PartialEq<controller_aeneas::types::HubAssetKey> for controller_aeneas::types::HubAssetKey}::eq]:
-    Source: 'src/types.rs', lines 22:27-22:36
-    Visibility: public -/
-def types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq
-  (self : types.HubAssetKey) (other : types.HubAssetKey) : Result Bool := do
-  if self.hub_id = other.hub_id
-  then
-    aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress.eq self.asset
-      other.asset
-  else ok false
-
-/-- Trait implementation: [controller_aeneas::types::{impl core::cmp::PartialEq<controller_aeneas::types::HubAssetKey> for controller_aeneas::types::HubAssetKey}]
-    Source: 'src/types.rs', lines 22:27-22:36 -/
-@[reducible]
-impl_def types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey :
-  core.cmp.PartialEq types.HubAssetKey types.HubAssetKey := {
-  eq := types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq
-  ne := core.cmp.PartialEq.ne.trait_default
-    types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey
-}
-
-/-- [controller_aeneas::positions::liquidation::apply::offered_amount::{impl core::ops::function::FnMut<(&'_2 (controller_aeneas::types::HubAssetKey, i128),), bool> for controller_aeneas::positions::liquidation::apply::offered_amount::{closure}<'_0, '_1>}::call_mut]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 90:63-90:90 -/
-def
-  positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnMutTupleShared2PairHubAssetKeyI128Bool.call_mut
-  (c : positions.liquidation.apply.offered_amount.closure)
-  (tupled_args : (types.HubAssetKey × Std.I128)) :
-  Result (Bool × positions.liquidation.apply.offered_amount.closure)
-  := do
-  let (key, _) := tupled_args
-  let b ← types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq key c
-  ok (b, c)
-
-/-- [controller_aeneas::positions::liquidation::apply::offered_amount::{impl core::ops::function::FnOnce<(&'_2 (controller_aeneas::types::HubAssetKey, i128),), bool> for controller_aeneas::positions::liquidation::apply::offered_amount::{closure}<'_0, '_1>}::call_once]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 90:63-90:90 -/
-def
-  positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnOnceTupleShared2PairHubAssetKeyI128Bool.call_once
-  (c : positions.liquidation.apply.offered_amount.closure)
-  (p : (types.HubAssetKey × Std.I128)) :
-  Result Bool
-  := do
-  let (b, _) ←
-    positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnMutTupleShared2PairHubAssetKeyI128Bool.call_mut
-      c p
-  ok b
-
-/-- Trait implementation: [controller_aeneas::positions::liquidation::apply::offered_amount::{impl core::ops::function::FnOnce<(&'_2 (controller_aeneas::types::HubAssetKey, i128),), bool> for controller_aeneas::positions::liquidation::apply::offered_amount::{closure}<'_0, '_1>}]
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 90:63-90:90 -/
-@[reducible]
-def
-  positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnOnceTupleShared2PairHubAssetKeyI128Bool
-  : core.ops.function.FnOnce positions.liquidation.apply.offered_amount.closure
-  (types.HubAssetKey × Std.I128) Bool := {
-  call_once :=
-    positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnOnceTupleShared2PairHubAssetKeyI128Bool.call_once
-}
-
-/-- Trait implementation: [controller_aeneas::positions::liquidation::apply::offered_amount::{impl core::ops::function::FnMut<(&'_2 (controller_aeneas::types::HubAssetKey, i128),), bool> for controller_aeneas::positions::liquidation::apply::offered_amount::{closure}<'_0, '_1>}]
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 90:63-90:90 -/
-@[reducible]
-def
-  positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnMutTupleShared2PairHubAssetKeyI128Bool
-  : core.ops.function.FnMut positions.liquidation.apply.offered_amount.closure
-  (types.HubAssetKey × Std.I128) Bool := {
-  FnOnceInst :=
-    positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnOnceTupleShared2PairHubAssetKeyI128Bool
-  call_mut :=
-    positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnMutTupleShared2PairHubAssetKeyI128Bool.call_mut
-}
-
-/-- [controller_aeneas::positions::liquidation::apply::offered_amount]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 89:0-92:1 -/
-def positions.liquidation.apply.offered_amount
-  (env : aeneas_soroban_shim.Env)
-  (offers : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
-  (hub_asset : types.HubAssetKey) :
-  Result Std.I128
-  := do
-  let vi ← aeneas_soroban_shim.Vec.iter offers
-  let (o, _) ←
-    core.iter.traits.iterator.Iterator.find.default
-      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
-      (types.HubAssetKey × Std.I128))
-      positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnMutTupleShared2PairHubAssetKeyI128Bool
-      vi hub_asset
-  let (_, amount) ← validation.expect_invariant env o
-  ok amount
-
-/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments::{impl core::ops::function::FnOnce<(&'_0 aeneas_soroban_shim::Vec<(controller_aeneas::types::HubAssetKey, i128)>,), i128> for controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments::{closure}<'_0, '_1, '_2>}::call_once]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 53:48-55:9 -/
-def
-  positions.liquidation.apply.apply_liquidation_repayments.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecPairHubAssetKeyI128I128.call_once
-  (c : positions.liquidation.apply.apply_liquidation_repayments.closure)
-  (tupled_args : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
-  Result Std.I128
-  := do
-  let (e, hak) := c
-  positions.liquidation.apply.offered_amount e tupled_args hak
-
-/-- Trait implementation: [controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments::{impl core::ops::function::FnOnce<(&'_0 aeneas_soroban_shim::Vec<(controller_aeneas::types::HubAssetKey, i128)>,), i128> for controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments::{closure}<'_0, '_1, '_2>}]
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 53:48-55:9 -/
-@[reducible]
-def
-  positions.liquidation.apply.apply_liquidation_repayments.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecPairHubAssetKeyI128I128
-  : core.ops.function.FnOnce
-  positions.liquidation.apply.apply_liquidation_repayments.closure
-  (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) Std.I128 := {
-  call_once :=
-    positions.liquidation.apply.apply_liquidation_repayments.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecPairHubAssetKeyI128I128.call_once
-}
-
-/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments]: loop body 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 44:4-77:5 -/
-@[rust_loop_body]
-def positions.liquidation.apply.apply_liquidation_repayments_loop.body
-  (env : aeneas_soroban_shim.Env) (liquidator : aeneas_soroban_shim.Address)
-  (account : types.Account)
-  (offered : Option (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
-  (pool_addr : aeneas_soroban_shim.Address)
-  (iter : aeneas_soroban_shim.VecIter types.RepayEntry)
-  (cache : context.Context)
-  (actions : aeneas_soroban_shim.Vec types.PoolAction)
-  (received_usd : math.fp.Wad) :
-  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.RepayEntry) ×
-    context.Context × (aeneas_soroban_shim.Vec types.PoolAction) ×
-    math.fp.Wad) (types.Account × context.Context × (aeneas_soroban_shim.Vec
-    types.PoolAction) × math.fp.Wad))
-  := do
-  let (o, iter1) ←
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
-  match o with
-  | none => ok (done (account, cache, actions, received_usd))
-  | some entry =>
-    let cache1 ←
-      positions.enforce_spoke_asset_flags env cache account.spoke_id
-        entry.hub_asset positions.FreezePolicy.AllowOnExit
-    let pull ←
-      core.option.Option.map_or
-        positions.liquidation.apply.apply_liquidation_repayments.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecPairHubAssetKeyI128I128
-        offered entry.amount (env, entry.hub_asset)
-    let received ←
-      payment_legs.transfer_amount_measured env entry.hub_asset.asset
-        liquidator pool_addr pull errors.GenericError.AmountMustBePositive
-    let leg_usd ←
-      if received >= entry.amount
-      then
-        math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame
-          Std.I128)) entry.usd_wad
-      else
-        do
-        let w ←
-          math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame
-            Std.I128)) entry.usd_wad
-        math.fp.Wad.mul_ratio_floor w env received entry.amount
-    let received_usd1 ← math.fp.Wad.checked_add received_usd env leg_usd
-    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone entry.hub_asset
-    let o1 ← aeneas_soroban_shim.Map.get account.borrow_positions hak
-    let dpr ← validation.expect_invariant env o1
-    let position ←
-      core.convert.IntoFrom.into
-        types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw dpr
-    let pa ←
-      positions.make_pool_action (core.convert.IntoFrom
-        types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition)
-        position received entry.hub_asset
-    let actions1 ← aeneas_soroban_shim.Vec.push_back actions pa
-    ok (cont (iter1, cache1, actions1, received_usd1))
-
-/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments]: loop 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 44:4-77:5 -/
-@[rust_loop]
-def positions.liquidation.apply.apply_liquidation_repayments_loop
-  (iter : aeneas_soroban_shim.VecIter types.RepayEntry)
-  (env : aeneas_soroban_shim.Env) (liquidator : aeneas_soroban_shim.Address)
-  (account : types.Account)
-  (offered : Option (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
-  (cache : context.Context) (pool_addr : aeneas_soroban_shim.Address)
-  (actions : aeneas_soroban_shim.Vec types.PoolAction)
-  (received_usd : math.fp.Wad) :
-  Result (types.Account × context.Context × (aeneas_soroban_shim.Vec
-    types.PoolAction) × math.fp.Wad)
-  := do
-  loop
-    (fun (iter1, cache1, actions1, received_usd1) =>
-      positions.liquidation.apply.apply_liquidation_repayments_loop.body env
-      liquidator account offered pool_addr iter1 cache1 actions1 received_usd1)
-    (iter, cache, actions, received_usd)
-
-/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 33:0-87:1 -/
-def positions.liquidation.apply.apply_liquidation_repayments
-  (env : aeneas_soroban_shim.Env) (liquidator : aeneas_soroban_shim.Address)
-  (account : types.Account) (repaid : aeneas_soroban_shim.Vec types.RepayEntry)
-  (offered : Option (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
-  (cache : context.Context) :
-  Result (math.fp.Wad × types.Account × context.Context)
-  := do
-  let (pool_addr, cache1) ← context.Context.cached_pool_address cache
-  let actions ← aeneas_soroban_shim.Vec.new types.PoolAction env
-  let iter ← aeneas_soroban_shim.Vec.iter repaid
-  let (account1, cache2, actions1, received_usd) ←
-    positions.liquidation.apply.apply_liquidation_repayments_loop iter env
-      liquidator account offered cache1 pool_addr actions math.fp.Wad.ZERO
-  let (_, account2, cache3) ←
-    positions.apply_repay_batch env account1 liquidator
-      events.PositionAction.LiqRepay actions1 cache2
-  ok (received_usd, account2, cache3)
-
-/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::AccountPosition> for controller_aeneas::types::ScaledPositionRaw}::from]:
-    Source: 'src/types.rs', lines 169:4-173:5
-    Visibility: public -/
-def types.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from
-  (t : types.AccountPosition) : Result types.ScaledPositionRaw := do
-  let i ← math.fp.Ray.raw t.scaled_amount
-  ok { scaled_amount := i }
-
-/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::AccountPosition> for controller_aeneas::types::ScaledPositionRaw}]
-    Source: 'src/types.rs', lines 168:0-174:1 -/
-@[reducible]
-def types.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition :
-  core.convert.From types.ScaledPositionRaw types.AccountPosition := {
-  «from» :=
-    types.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from
-}
+def types.Account.debt_free (self : types.Account) : Result Bool := do
+  aeneas_soroban_shim.Map.is_empty self.borrow_positions
 
 /-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::AccountPositionRaw> for controller_aeneas::types::AccountPosition}::from]:
-    Source: 'src/types.rs', lines 139:4-147:5
+    Source: 'src/types.rs', lines 145:4-153:5
     Visibility: public -/
 def types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from
   (r : types.AccountPositionRaw) : Result types.AccountPosition := do
@@ -2496,774 +3099,8 @@ def types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from
       liquidation_fees := b3
     }
 
-/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::AccountPositionRaw> for controller_aeneas::types::AccountPosition}]
-    Source: 'src/types.rs', lines 138:0-148:1 -/
-@[reducible]
-def types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw :
-  core.convert.From types.AccountPosition types.AccountPositionRaw := {
-  «from» :=
-    types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from
-}
-
-/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_seizures]: loop body 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 104:4-119:5 -/
-@[rust_loop_body]
-def positions.liquidation.apply.apply_liquidation_seizures_loop.body
-  (env : aeneas_soroban_shim.Env) (account : types.Account)
-  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
-  (cache : context.Context)
-  (entries : aeneas_soroban_shim.Vec types.PoolWithdrawEntry) :
-  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.SeizeEntry) ×
-    context.Context × (aeneas_soroban_shim.Vec types.PoolWithdrawEntry))
-    (types.Account × context.Context × (aeneas_soroban_shim.Vec
-    types.PoolWithdrawEntry)))
-  := do
-  let (o, iter1) ←
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
-  match o with
-  | none => ok (done (account, cache, entries))
-  | some entry =>
-    let cache1 ←
-      positions.enforce_spoke_asset_flags env cache account.spoke_id
-        entry.hub_asset positions.FreezePolicy.SeizureLeg
-    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone entry.hub_asset
-    let o1 ← aeneas_soroban_shim.Map.get account.supply_positions hak
-    let apr ← validation.expect_invariant env o1
-    let position ←
-      core.convert.IntoFrom.into
-        types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw
-        apr
-    let pa ←
-      positions.make_pool_action (core.convert.IntoFrom
-        types.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition)
-        position entry.amount entry.hub_asset
-    let entries1 ←
-      aeneas_soroban_shim.Vec.push_back entries
-        ({ action := pa, protocol_fee := entry.protocol_fee } :
-        types.PoolWithdrawEntry)
-    ok (cont (iter1, cache1, entries1))
-
-/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_seizures]: loop 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 104:4-119:5 -/
-@[rust_loop]
-def positions.liquidation.apply.apply_liquidation_seizures_loop
-  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
-  (env : aeneas_soroban_shim.Env) (account : types.Account)
-  (cache : context.Context)
-  (entries : aeneas_soroban_shim.Vec types.PoolWithdrawEntry) :
-  Result (types.Account × context.Context × (aeneas_soroban_shim.Vec
-    types.PoolWithdrawEntry))
-  := do
-  loop
-    (fun (iter1, cache1, entries1) =>
-      positions.liquidation.apply.apply_liquidation_seizures_loop.body env
-      account iter1 cache1 entries1)
-    (iter, cache, entries)
-
-/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_seizures]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 96:0-129:1 -/
-def positions.liquidation.apply.apply_liquidation_seizures
-  (env : aeneas_soroban_shim.Env) (liquidator : aeneas_soroban_shim.Address)
-  (account : types.Account) (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
-  (cache : context.Context) :
-  Result (types.Account × context.Context)
-  := do
-  let entries ← aeneas_soroban_shim.Vec.new types.PoolWithdrawEntry env
-  let iter ← aeneas_soroban_shim.Vec.iter seized
-  let (account1, cache1, entries1) ←
-    positions.liquidation.apply.apply_liquidation_seizures_loop iter env
-      account cache entries
-  let (_, account2, cache2) ←
-    positions.apply_withdraw_batch env account1 liquidator
-      positions.WithdrawKind.Liquidation events.PositionAction.LiqSeize
-      entries1 cache1
-  ok (account2, cache2)
-
-/-- [controller_aeneas::positions::get_supply_position_or_panic::{impl core::ops::function::FnOnce<(), controller_aeneas::types::AccountPositionRaw> for controller_aeneas::positions::get_supply_position_or_panic::{closure}<'_0, '_1>}::call_once]:
-    Source: 'src/positions/mod.rs', lines 98:24-98:94 -/
-def
-  positions.get_supply_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRaw.call_once
-  (c : positions.get_supply_position_or_panic.closure) (_ : Unit) :
-  Result types.AccountPositionRaw
-  := do
-  fail panic
-
-/-- Trait implementation: [controller_aeneas::positions::get_supply_position_or_panic::{impl core::ops::function::FnOnce<(), controller_aeneas::types::AccountPositionRaw> for controller_aeneas::positions::get_supply_position_or_panic::{closure}<'_0, '_1>}]
-    Source: 'src/positions/mod.rs', lines 98:24-98:94 -/
-@[reducible]
-def
-  positions.get_supply_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRaw
-  : core.ops.function.FnOnce positions.get_supply_position_or_panic.closure
-  Unit types.AccountPositionRaw := {
-  call_once :=
-    positions.get_supply_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRaw.call_once
-}
-
-/-- [controller_aeneas::positions::get_supply_position_or_panic]:
-    Source: 'src/positions/mod.rs', lines 90:0-100:1 -/
-def positions.get_supply_position_or_panic
-  (env : aeneas_soroban_shim.Env) (account : types.Account)
-  (hub_asset : types.HubAssetKey) :
-  Result types.AccountPosition
-  := do
-  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-  let o ← aeneas_soroban_shim.Map.get account.supply_positions hak
-  let apr ←
-    core.option.Option.unwrap_or_else
-      positions.get_supply_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRaw
-      o env
-  core.convert.IntoFrom.into
-    types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw apr
-
-/-- [controller_aeneas::positions::liquidation::math::split_seized_shares]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 537:0-563:1 -/
-def positions.liquidation.math.split_seized_shares
-  (env : aeneas_soroban_shim.Env) (seized_scaled : math.fp.Ray)
-  (bonus_scaled : math.fp.Ray) (liquidation_fees_bps : Std.U32) :
-  Result (math.fp.Ray × math.fp.Ray)
-  := do
-  let i ← I128.Insts.CoreConvertFromU32.from liquidation_fees_bps
-  let fees ←
-    math.fp.Bps.from (core.convert.IntoFrom (core.convert.FromSame Std.I128)) i
-  let b ←
-    core.cmp.PartialOrd.lt.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay
-      seized_scaled math.fp.Ray.ZERO
-  massert (¬ b)
-  let b1 ←
-    core.cmp.PartialOrd.lt.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay
-      bonus_scaled math.fp.Ray.ZERO
-  massert (¬ b1)
-  let b2 ←
-    core.cmp.PartialOrd.gt.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay
-      bonus_scaled seized_scaled
-  massert (¬ b2)
-  let b3 ←
-    core.cmp.PartialOrd.ge.trait_default math.fp.Bps.Insts.CoreCmpPartialOrdBps
-      fees math.fp.Bps.ONE
-  massert (¬ b3)
-  let fee_scaled ← math.fp.Bps.apply_to_ray_ceil fees env bonus_scaled
-  let b4 ←
-    core.cmp.PartialOrd.gt.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay
-      fee_scaled seized_scaled
-  massert (¬ b4)
-  let liquidator_scaled ←
-    math.fp.Ray.checked_sub seized_scaled env fee_scaled
-  let r ← math.fp.Ray.checked_add fee_scaled env liquidator_scaled
-  let b5 ←
-    core.cmp.PartialEq.ne.trait_default math.fp.Ray.Insts.CoreCmpPartialEqRay r
-      seized_scaled
-  massert (¬ b5)
-  ok (fee_scaled, liquidator_scaled)
-
-/-- [controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_supply_position::{impl core::ops::function::FnOnce<(controller_aeneas::types::AccountPositionRaw,), controller_aeneas::types::AccountPosition> for controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_supply_position::{closure}}::call_once]:
-    Source: 'src/types.rs', lines 308:17-308:50 -/
-def
-  types.Account.get_or_create_supply_position.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRawAccountPosition.call_once
-  (c : types.Account.get_or_create_supply_position.closure)
-  (tupled_args : types.AccountPositionRaw) :
-  Result types.AccountPosition
-  := do
-  types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from
-    tupled_args
-
-/-- Trait implementation: [controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_supply_position::{impl core::ops::function::FnOnce<(controller_aeneas::types::AccountPositionRaw,), controller_aeneas::types::AccountPosition> for controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_supply_position::{closure}}]
-    Source: 'src/types.rs', lines 308:17-308:50 -/
-@[reducible]
-def
-  types.Account.get_or_create_supply_position.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRawAccountPosition
-  : core.ops.function.FnOnce
-  types.Account.get_or_create_supply_position.closure types.AccountPositionRaw
-  types.AccountPosition := {
-  call_once :=
-    types.Account.get_or_create_supply_position.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRawAccountPosition.call_once
-}
-
-/-- [controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_supply_position]:
-    Source: 'src/types.rs', lines 301:4-316:5
-    Visibility: public -/
-def types.Account.get_or_create_supply_position
-  (self : types.Account) (hub_asset : types.HubAssetKey)
-  (config : types.AssetConfig) :
-  Result types.AccountPosition
-  := do
-  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-  let o ← aeneas_soroban_shim.Map.get self.supply_positions hak
-  let o1 ←
-    core.option.Option.map
-      types.Account.get_or_create_supply_position.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRawAccountPosition
-      o ()
-  ok (core.option.Option.unwrap_or o1
-    ({
-       scaled_amount := math.fp.Ray.ZERO,
-       liquidation_threshold := config.liquidation_threshold,
-       liquidation_bonus := config.liquidation_bonus,
-       loan_to_value := config.loan_to_value,
-       liquidation_fees := config.liquidation_fees
-     } : types.AccountPosition))
-
-/-- [controller_aeneas::positions::liquidation::apply::credit_supply_shares]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 216:0-235:1 -/
-def positions.liquidation.apply.credit_supply_shares
-  (env : aeneas_soroban_shim.Env) (receiver : types.Account)
-  (hub_asset : types.HubAssetKey) (scaled : math.fp.Ray)
-  (cache : context.Context) :
-  Result (types.Account × context.Context)
-  := do
-  let b ← math.fp.Ray.Insts.CoreCmpPartialEqRay.eq scaled math.fp.Ray.ZERO
-  if b
-  then ok (receiver, cache)
-  else
-    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-    let o ← aeneas_soroban_shim.Map.get receiver.supply_positions hak
-    let (cache1, position) ←
-      match o with
-      | none =>
-        do
-        let (config, cache2) ←
-          context.Context.require_spoke_asset cache receiver.spoke_id hub_asset
-        let position1 ←
-          types.Account.get_or_create_supply_position receiver hub_asset config
-        ok (cache2, position1)
-      | some raw =>
-        do
-        let position1 ←
-          types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from
-            raw
-        ok (cache, position1)
-    let r ← math.fp.Ray.checked_add position.scaled_amount env scaled
-    let receiver1 ←
-      account_store.update_or_remove_supply_position receiver hub_asset
-        { position with scaled_amount := r }
-    ok (receiver1, cache1)
-
-/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_share_credit]: loop body 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 146:8-187:87 -/
-@[rust_loop_body]
-def positions.liquidation.apply.apply_liquidation_share_credit_loop.body
-  (env : aeneas_soroban_shim.Env)
-  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
-  (account : types.Account) (receiver : types.Account)
-  (cache : context.Context)
-  (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry) :
-  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.SeizeEntry) ×
-    types.Account × types.Account × context.Context ×
-    (aeneas_soroban_shim.Vec types.PoolSeizeEntry)) (types.Account ×
-    types.Account × context.Context × (aeneas_soroban_shim.Vec
-    types.PoolSeizeEntry)))
-  := do
-  let (o, iter1) ←
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
-  match o with
-  | none => ok (done (account, receiver, cache, fee_entries))
-  | some entry =>
-    let cache1 ←
-      positions.enforce_spoke_asset_flags env cache account.spoke_id
-        entry.hub_asset positions.FreezePolicy.SeizureLeg
-    let seized_scaled ←
-      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-        entry.scaled_amount
-    let r ←
-      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-        entry.bonus_scaled
-    let (fee_scaled, liquidator_scaled) ←
-      positions.liquidation.math.split_seized_shares env seized_scaled r
-        entry.liquidation_fees
-    massert (receiver.spoke_id = account.spoke_id)
-    let r1 ← math.fp.Ray.checked_sub seized_scaled env liquidator_scaled
-    let b ← math.fp.Ray.Insts.CoreCmpPartialEqRay.eq r1 fee_scaled
-    massert b
-    let position ←
-      positions.get_supply_position_or_panic env account entry.hub_asset
-    let r2 ← math.fp.Ray.checked_sub position.scaled_amount env seized_scaled
-    let account1 ←
-      account_store.update_or_remove_supply_position account entry.hub_asset
-        { position with scaled_amount := r2 }
-    let cache2 ←
-      context.Context.record_supply_position_update cache1
-        events.PositionAction.LiqSeize entry.hub_asset
-        entry.market_index.supply_index entry.amount
-        { position with scaled_amount := r2 }
-    let (receiver1, cache3) ←
-      positions.liquidation.apply.credit_supply_shares env receiver
-        entry.hub_asset liquidator_scaled cache2
-    let b1 ←
-      core.cmp.PartialOrd.gt.trait_default
-        math.fp.Ray.Insts.CoreCmpPartialOrdRay fee_scaled math.fp.Ray.ZERO
-    if b1
-    then
-      let cache4 ←
-        context.Context.apply_spoke_exit cache3 account1.spoke_id
-          spoke_usage.UsageSide.Supply entry.hub_asset fee_scaled
-      let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone entry.hub_asset
-      let i ← math.fp.Ray.raw fee_scaled
-      let fee_entries1 ←
-        aeneas_soroban_shim.Vec.push_back fee_entries
-          ({
-             hub_asset := hak,
-             side := types.AccountPositionType.Deposit,
-             position := { scaled_amount := i }
-           } : types.PoolSeizeEntry)
-      ok (cont (iter1, account1, receiver1, cache4, fee_entries1))
-    else ok (cont (iter1, account1, receiver1, cache3, fee_entries))
-
-/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_share_credit]: loop 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 146:8-187:87 -/
-@[rust_loop]
-def positions.liquidation.apply.apply_liquidation_share_credit_loop
-  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
-  (env : aeneas_soroban_shim.Env) (account : types.Account)
-  (receiver : types.Account) (cache : context.Context)
-  (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry) :
-  Result (types.Account × types.Account × context.Context ×
-    (aeneas_soroban_shim.Vec types.PoolSeizeEntry))
-  := do
-  loop
-    (fun (iter1, account1, receiver1, cache1, fee_entries1) =>
-      positions.liquidation.apply.apply_liquidation_share_credit_loop.body env
-      iter1 account1 receiver1 cache1 fee_entries1)
-    (iter, account, receiver, cache, fee_entries)
-
-/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_share_credit]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 137:0-211:1 -/
-def positions.liquidation.apply.apply_liquidation_share_credit
-  (env : aeneas_soroban_shim.Env) (account : types.Account)
-  (receiver : types.Account)
-  (seized : aeneas_soroban_shim.Vec types.SeizeEntry) (cache : context.Context)
-  :
-  Result (types.Account × types.Account × context.Context)
-  := do
-  let fee_entries ← aeneas_soroban_shim.Vec.new types.PoolSeizeEntry env
-  let iter ← aeneas_soroban_shim.Vec.iter seized
-  let (account1, receiver1, cache1, fee_entries1) ←
-    positions.liquidation.apply.apply_liquidation_share_credit_loop iter env
-      account receiver cache fee_entries
-  let b ← aeneas_soroban_shim.Vec.is_empty fee_entries1
-  if b
-  then ok (account1, receiver1, cache1)
-  else
-    let (pool_addr, cache2) ← context.Context.cached_pool_address cache1
-    external.pool.pool_seize_positions_call env pool_addr fee_entries1
-    ok (account1, receiver1, cache2)
-
-/-- [controller_aeneas::positions::liquidation::apply::credited_shares]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 294:0-302:1 -/
-def positions.liquidation.apply.credited_shares
-  (env : aeneas_soroban_shim.Env) (entry : types.SeizeEntry) :
-  Result math.fp.Ray
-  := do
-  let r ←
-    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-      entry.scaled_amount
-  let r1 ←
-    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-      entry.bonus_scaled
-  let (_, liquidator_scaled) ←
-    positions.liquidation.math.split_seized_shares env r r1
-      entry.liquidation_fees
-  ok liquidator_scaled
-
-/-- [controller_aeneas::positions::liquidation::curve::is_socializable_bad_debt]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 42:0-44:1 -/
-def positions.liquidation.curve.is_socializable_bad_debt
-  (total_debt : math.fp.Wad) (total_collateral : math.fp.Wad) :
-  Result Bool
-  := do
-  let b ←
-    core.cmp.PartialOrd.gt.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      total_debt total_collateral
-  if b
-  then
-    let i ← constants.controller.BAD_DEBT_USD_THRESHOLD
-    let w ←
-      math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-        i
-    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      total_collateral w
-  else ok false
-
-/-- [controller_aeneas::positions::liquidation::apply::check_bad_debt_after_liquidation]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 305:0-320:1 -/
-def positions.liquidation.apply.check_bad_debt_after_liquidation
-  (env : aeneas_soroban_shim.Env) (cache : context.Context)
-  (account_id : Std.U64) (account : types.Account)
-  (totals : risk.totals.AccountRiskTotals) :
-  Result context.Context
-  := do
-  let b ← aeneas_soroban_shim.Map.is_empty account.borrow_positions
-  if b
-  then account_store.cleanup_account_if_empty env account account_id
-       ok cache
-  else
-    let b1 ←
-      positions.liquidation.curve.is_socializable_bad_debt totals.total_debt
-        totals.total_collateral
-    if b1
-    then
-      positions.liquidation.bad_debt.execute_bad_debt_cleanup env cache
-        account_id account totals
-    else ok cache
-
-/-- [controller_aeneas::positions::liquidation::curve::{controller_aeneas::positions::liquidation::curve::LiquidationCurve}::from_config]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 53:4-59:5 -/
-def positions.liquidation.curve.LiquidationCurve.from_config
-  (cfg : types.SpokeConfig) :
-  Result positions.liquidation.curve.LiquidationCurve
-  := do
-  let w ←
-    math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-      cfg.liquidation_target_hf_wad
-  let w1 ←
-    math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-      cfg.hf_for_max_bonus_wad
-  let b ←
-    math.fp.Bps.from (core.convert.IntoFrom I128.Insts.CoreConvertFromU32)
-      cfg.liquidation_bonus_factor_bps
-  ok { target_hf := w, hf_for_max_bonus := w1, bonus_factor := b }
-
-/-- [controller_aeneas::positions::liquidation::curve::{controller_aeneas::positions::liquidation::curve::LiquidationCurve}::bonus_scale]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 63:4-72:5 -/
-def positions.liquidation.curve.LiquidationCurve.bonus_scale
-  (self : positions.liquidation.curve.LiquidationCurve)
-  (env : aeneas_soroban_shim.Env) (hf : math.fp.Wad) (target : math.fp.Wad) :
-  Result math.fp.Wad
-  := do
-  let b ←
-    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      target self.hf_for_max_bonus
-  if b
-  then ok math.fp.Wad.ONE
-  else
-    let w ← math.fp.Wad.checked_sub target env hf
-    let w1 ← math.fp.Wad.checked_sub target env self.hf_for_max_bonus
-    let w2 ← math.fp.Wad.div w env w1
-    core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd w2
-      math.fp.Wad.ONE
-
-/-- [controller_aeneas::positions::liquidation::curve::calculate_linear_bonus_with_target]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 78:0-93:1 -/
-def positions.liquidation.curve.calculate_linear_bonus_with_target
-  (env : aeneas_soroban_shim.Env) (hf : math.fp.Wad) (base : math.fp.Bps)
-  (max : math.fp.Bps) (curve : positions.liquidation.curve.LiquidationCurve)
-  (target : math.fp.Wad) :
-  Result math.fp.Bps
-  := do
-  let b ←
-    core.cmp.PartialOrd.ge.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      hf target
-  if b
-  then ok base
-  else
-    let scale ←
-      positions.liquidation.curve.LiquidationCurve.bonus_scale curve env hf
-        target
-    let b1 ← math.fp.Bps.checked_sub max env base
-    let bonus_increment ← math.fp.Bps.mul_wad b1 env scale
-    let b2 ← math.fp.Bps.mul bonus_increment env curve.bonus_factor
-    math.fp.Bps.checked_add base env b2
-
-/-- [controller_aeneas::positions::liquidation::curve::max_hf_preserving_bonus_bps]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 98:0-112:1 -/
-def positions.liquidation.curve.max_hf_preserving_bonus_bps
-  (env : aeneas_soroban_shim.Env)
-  (snap : positions.liquidation.curve.LiquidationSnapshot) :
-  Result (Option positions.liquidation.curve.HfPreservingBonusCap)
-  := do
-  let b ←
-    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      snap.proportion_seized math.fp.Wad.ZERO
-  if b
-  then ok none
-  else
-    let b1 ←
-      core.cmp.PartialOrd.ge.trait_default
-        math.fp.Wad.Insts.CoreCmpPartialOrdWad snap.hf math.fp.Wad.ONE
-    if b1
-    then ok none
-    else
-      let hf_over_seizure ←
-        math.fp.Bps.from_fraction_floor env snap.hf snap.proportion_seized
-      let b2 ←
-        core.cmp.PartialOrd.lt.trait_default
-          math.fp.Bps.Insts.CoreCmpPartialOrdBps hf_over_seizure
-          math.fp.Bps.ONE
-      if b2
-      then ok (some positions.liquidation.curve.HfPreservingBonusCap.BelowZero)
-      else
-        let b3 ← math.fp.Bps.checked_sub hf_over_seizure env math.fp.Bps.ONE
-        ok (some (positions.liquidation.curve.HfPreservingBonusCap.NonNegative
-          b3))
-
-/-- [controller_aeneas::positions::liquidation::curve::liquidation_at_target]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 192:0-209:1 -/
-def positions.liquidation.curve.liquidation_at_target
-  (env : aeneas_soroban_shim.Env)
-  (snap : positions.liquidation.curve.LiquidationSnapshot)
-  (bonus : math.fp.Bps) (target_hf : math.fp.Wad) :
-  Result math.fp.Wad
-  := do
-  let w ← math.fp.Bps.to_wad bonus env
-  let one_plus_bonus ← math.fp.Wad.checked_add math.fp.Wad.ONE env w
-  let d_max ← math.fp.Wad.div snap.total_collateral env one_plus_bonus
-  let denom_term ← math.fp.Wad.mul snap.proportion_seized env one_plus_bonus
-  let target_debt ← math.fp.Wad.mul target_hf env snap.total_debt
-  let b ←
-    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      target_hf denom_term
-  if b
-  then
-    core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd d_max
-      snap.total_debt
-  else
-    let b1 ←
-      core.cmp.PartialOrd.le.trait_default
-        math.fp.Wad.Insts.CoreCmpPartialOrdWad target_debt
-        snap.weighted_collateral
-    if b1
-    then
-      core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd d_max
-        snap.total_debt
-    else
-      let numerator ←
-        math.fp.Wad.checked_sub target_debt env snap.weighted_collateral
-      let denominator ← math.fp.Wad.checked_sub target_hf env denom_term
-      let w1 ← math.fp.Wad.div numerator env denominator
-      let w2 ←
-        core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd w1 d_max
-      core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd w2
-        snap.total_debt
-
-/-- [controller_aeneas::positions::liquidation::curve::estimate_liquidation_amount]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 119:0-158:1 -/
-def positions.liquidation.curve.estimate_liquidation_amount
-  (env : aeneas_soroban_shim.Env)
-  (snap : positions.liquidation.curve.LiquidationSnapshot)
-  (bounds : positions.liquidation.curve.BonusBounds)
-  (curve : positions.liquidation.curve.LiquidationCurve) :
-  Result (math.fp.Wad × math.fp.Bps)
-  := do
-  let scaled_bonus ←
-    positions.liquidation.curve.calculate_linear_bonus_with_target env 
-      snap.hf bounds.base bounds.max curve curve.target_hf
-  let o ← positions.liquidation.curve.max_hf_preserving_bonus_bps env snap
-  match o with
-  | none =>
-    let ideal ←
-      positions.liquidation.curve.liquidation_at_target env snap scaled_bonus
-        curve.target_hf
-    let remaining_debt ← math.fp.Wad.checked_sub snap.total_debt env ideal
-    let b ←
-      core.cmp.PartialOrd.gt.trait_default
-        math.fp.Wad.Insts.CoreCmpPartialOrdWad remaining_debt math.fp.Wad.ZERO
-    if b
-    then
-      let i ← constants.controller.BAD_DEBT_USD_THRESHOLD
-      let w ←
-        math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame
-          Std.I128)) i
-      let b1 ←
-        core.cmp.PartialOrd.lt.trait_default
-          math.fp.Wad.Insts.CoreCmpPartialOrdWad remaining_debt w
-      if b1
-      then ok (snap.total_debt, scaled_bonus)
-      else ok (ideal, scaled_bonus)
-    else ok (ideal, scaled_bonus)
-  | some hpbc =>
-    let b ←
-      core.cmp.PartialOrd.lt.trait_default
-        math.fp.Wad.Insts.CoreCmpPartialOrdWad snap.total_collateral
-        snap.total_debt
-    if b
-    then
-      let w ← math.fp.Bps.to_wad bounds.base env
-      let one_plus_base ← math.fp.Wad.checked_add math.fp.Wad.ONE env w
-      let backed ←
-        math.fp.Wad.div_floor snap.total_collateral env one_plus_base
-      let w1 ←
-        core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd backed
-          snap.total_debt
-      ok (w1, bounds.base)
-    else
-      match hpbc with
-      | positions.liquidation.curve.HfPreservingBonusCap.BelowZero =>
-        ok (snap.total_debt, math.fp.Bps.ZERO)
-      | positions.liquidation.curve.HfPreservingBonusCap.NonNegative cap =>
-        let b1 ←
-          core.cmp.PartialOrd.lt.trait_default
-            math.fp.Bps.Insts.CoreCmpPartialOrdBps cap bounds.base
-        if b1
-        then ok (snap.total_debt, cap)
-        else
-          let bonus ←
-            core.cmp.Ord.min.trait_default math.fp.Bps.Insts.CoreCmpOrd
-              scaled_bonus cap
-          let ideal ←
-            positions.liquidation.curve.liquidation_at_target env snap bonus
-              curve.target_hf
-          let remaining_debt ←
-            math.fp.Wad.checked_sub snap.total_debt env ideal
-          let b2 ←
-            core.cmp.PartialOrd.gt.trait_default
-              math.fp.Wad.Insts.CoreCmpPartialOrdWad remaining_debt
-              math.fp.Wad.ZERO
-          if b2
-          then
-            let i ← constants.controller.BAD_DEBT_USD_THRESHOLD
-            let w ←
-              math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame
-                Std.I128)) i
-            let b3 ←
-              core.cmp.PartialOrd.lt.trait_default
-                math.fp.Wad.Insts.CoreCmpPartialOrdWad remaining_debt w
-            if b3
-            then ok (snap.total_debt, bonus)
-            else ok (ideal, bonus)
-          else ok (ideal, bonus)
-
-/-- [controller_aeneas::positions::liquidation::curve::max_bonus_for_threshold]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 213:0-223:1 -/
-def positions.liquidation.curve.max_bonus_for_threshold
-  (env : aeneas_soroban_shim.Env) (proportion_seized : math.fp.Wad) :
-  Result math.fp.Bps
-  := do
-  let b ←
-    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      proportion_seized math.fp.Wad.ZERO
-  if b
-  then ok math.fp.Bps.ZERO
-  else
-    let b1 ←
-      math.fp.Bps.from_fraction_ceil env proportion_seized math.fp.Wad.ONE
-    let b2 ←
-      math.fp.Bps.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-        1#i128
-    let effective_threshold ←
-      core.cmp.Ord.clamp.trait_default math.fp.Bps.Insts.CoreCmpOrd b1 b2
-        math.fp.Bps.ONE
-    let b3 ← math.fp.Bps.checked_sub math.fp.Bps.ONE env effective_threshold
-    math.fp.Bps.div_floor b3 env effective_threshold
-
-/-- [controller_aeneas::positions::liquidation::math::sum_repaid_usd]: loop body 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 344:4-346:5 -/
-@[rust_loop_body]
-def positions.liquidation.math.sum_repaid_usd_loop.body
-  (env : aeneas_soroban_shim.Env)
-  (iter : aeneas_soroban_shim.VecIter types.RepayEntry) (total : math.fp.Wad) :
-  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.RepayEntry) ×
-    math.fp.Wad) math.fp.Wad)
-  := do
-  let (o, iter1) ←
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
-  match o with
-  | none => ok (done total)
-  | some entry =>
-    let w ←
-      math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-        entry.usd_wad
-    let total1 ← math.fp.Wad.checked_add total env w
-    ok (cont (iter1, total1))
-
-/-- [controller_aeneas::positions::liquidation::math::sum_repaid_usd]: loop 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 344:4-346:5 -/
-@[rust_loop]
-def positions.liquidation.math.sum_repaid_usd_loop
-  (iter : aeneas_soroban_shim.VecIter types.RepayEntry)
-  (env : aeneas_soroban_shim.Env) (total : math.fp.Wad) :
-  Result math.fp.Wad
-  := do
-  loop
-    (fun (iter1, total1) => positions.liquidation.math.sum_repaid_usd_loop.body
-      env iter1 total1)
-    (iter, total)
-
-/-- [controller_aeneas::positions::liquidation::math::sum_repaid_usd]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 342:0-348:1 -/
-def positions.liquidation.math.sum_repaid_usd
-  (env : aeneas_soroban_shim.Env)
-  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry) :
-  Result math.fp.Wad
-  := do
-  let iter ← aeneas_soroban_shim.Vec.iter repaid_tokens
-  positions.liquidation.math.sum_repaid_usd_loop iter env math.fp.Wad.ZERO
-
-/-- [controller_aeneas::positions::liquidation::math::{controller_aeneas::positions::liquidation::math::NormalizedRepaymentPlan}::validate]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 39:4-43:5 -/
-def positions.liquidation.math.NormalizedRepaymentPlan.validate
-  (self : positions.liquidation.math.NormalizedRepaymentPlan)
-  (env : aeneas_soroban_shim.Env) :
-  Result Unit
-  := do
-  let w ← positions.liquidation.math.sum_repaid_usd env self.repaid
-  let b ←
-    core.cmp.PartialEq.ne.trait_default math.fp.Wad.Insts.CoreCmpPartialEqWad w
-      self.repay_usd
-  massert (¬ b)
-
-/-- [controller_aeneas::positions::liquidation::math::{controller_aeneas::positions::liquidation::math::LiquidationPlan}::validate]: loop body 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 58:8-72:5 -/
-@[rust_loop_body]
-def positions.liquidation.math.LiquidationPlan.validate_loop.body
-  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry) :
-  Result (ControlFlow (aeneas_soroban_shim.VecIter types.SeizeEntry) Unit)
-  := do
-  let (o, iter1) ←
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
-  match o with
-  | none => ok (done ())
-  | some entry =>
-    massert (¬ (entry.amount <= 0#i128))
-    massert (¬ (entry.protocol_fee < 0#i128))
-    massert (¬ (entry.protocol_fee > entry.amount))
-    let scaled_amount ←
-      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-        entry.scaled_amount
-    let bonus_scaled ←
-      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-        entry.bonus_scaled
-    let b ←
-      core.cmp.PartialOrd.le.trait_default
-        math.fp.Ray.Insts.CoreCmpPartialOrdRay scaled_amount math.fp.Ray.ZERO
-    massert (¬ b)
-    let b1 ←
-      core.cmp.PartialOrd.lt.trait_default
-        math.fp.Ray.Insts.CoreCmpPartialOrdRay bonus_scaled math.fp.Ray.ZERO
-    massert (¬ b1)
-    let b2 ←
-      core.cmp.PartialOrd.gt.trait_default
-        math.fp.Ray.Insts.CoreCmpPartialOrdRay bonus_scaled scaled_amount
-    massert (¬ b2)
-    let b3 ←
-      math.fp.Bps.from (core.convert.IntoFrom I128.Insts.CoreConvertFromU32)
-        entry.liquidation_fees
-    let b4 ←
-      core.cmp.PartialOrd.ge.trait_default
-        math.fp.Bps.Insts.CoreCmpPartialOrdBps b3 math.fp.Bps.ONE
-    massert (¬ b4)
-    ok (cont iter1)
-
-/-- [controller_aeneas::positions::liquidation::math::{controller_aeneas::positions::liquidation::math::LiquidationPlan}::validate]: loop 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 58:8-72:5 -/
-@[rust_loop]
-def positions.liquidation.math.LiquidationPlan.validate_loop
-  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry) : Result Unit := do
-  loop
-    (fun iter1 => positions.liquidation.math.LiquidationPlan.validate_loop.body
-      iter1)
-    iter
-
-/-- [controller_aeneas::positions::liquidation::math::{controller_aeneas::positions::liquidation::math::LiquidationPlan}::validate]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 55:4-72:5 -/
-def positions.liquidation.math.LiquidationPlan.validate
-  (self : positions.liquidation.math.LiquidationPlan)
-  (env : aeneas_soroban_shim.Env) :
-  Result Unit
-  := do
-  positions.liquidation.math.NormalizedRepaymentPlan.validate self.repayment
-    env
-  let iter ← aeneas_soroban_shim.Vec.iter self.seized
-  positions.liquidation.math.LiquidationPlan.validate_loop iter
-
 /-- [controller_aeneas::storage::iter_typed_positions]: loop body 0:
-    Source: 'src/storage.rs', lines 16:4-18:5 -/
+    Source: 'src/storage.rs', lines 53:4-55:5 -/
 @[rust_loop_body]
 def storage.iter_typed_positions_loop.body
   (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
@@ -3288,7 +3125,7 @@ def storage.iter_typed_positions_loop.body
     ok (cont (iter1, out1))
 
 /-- [controller_aeneas::storage::iter_typed_positions]: loop 0:
-    Source: 'src/storage.rs', lines 16:4-18:5 -/
+    Source: 'src/storage.rs', lines 53:4-55:5 -/
 @[rust_loop]
 def storage.iter_typed_positions_loop
   (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
@@ -3302,1169 +3139,194 @@ def storage.iter_typed_positions_loop
     (iter, out)
 
 /-- [controller_aeneas::storage::iter_typed_positions]:
-    Source: 'src/storage.rs', lines 12:0-20:1 -/
+    Source: 'src/storage.rs', lines 49:0-57:1 -/
 def storage.iter_typed_positions
   (map : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw) :
   Result (aeneas_soroban_shim.VecIter (types.HubAssetKey ×
     types.AccountPosition))
   := do
+  let e ← aeneas_soroban_shim.empty_env
   let out ←
-    aeneas_soroban_shim.Vec.new (types.HubAssetKey × types.AccountPosition) ()
+    aeneas_soroban_shim.Vec.new (types.HubAssetKey × types.AccountPosition) e
   let iter ← aeneas_soroban_shim.Map.iter map
   let out1 ← storage.iter_typed_positions_loop iter out
   aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
     out1
 
-/-- [controller_aeneas::positions::liquidation::math::get_account_bonus_params]: loop body 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 588:4-606:5 -/
-@[rust_loop_body]
-def positions.liquidation.math.get_account_bonus_params_loop.body
-  (env : aeneas_soroban_shim.Env) (total_collateral : math.fp.Wad)
-  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
-  types.AccountPosition)) (cache : context.Context)
-  (weighted_bonus : math.fp.Bps) (weighted_remainder : math.fp.Wad) :
-  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
-    types.AccountPosition)) × context.Context × math.fp.Bps × math.fp.Wad)
-    (context.Context × math.fp.Bps × math.fp.Wad))
-  := do
-  let (o, iter1) ←
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
-  match o with
-  | none => ok (done (cache, weighted_bonus, weighted_remainder))
-  | some p =>
-    let (hub_asset, position) := p
-    let (feed, cache1) ← context.Context.cached_price cache hub_asset.asset
-    let (market_index, cache2) ←
-      context.Context.cached_market_index cache1 hub_asset
-    let value ←
-      rates.value.position_value env position.scaled_amount
-        market_index.supply_index feed.price
-    let (weighted_bonus1, weighted_remainder1) ←
-      math.fp.Bps.add_weighted_term weighted_bonus env
-        position.liquidation_bonus value total_collateral weighted_remainder
-    ok (cont (iter1, cache2, weighted_bonus1, weighted_remainder1))
-
-/-- [controller_aeneas::positions::liquidation::math::get_account_bonus_params]: loop 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 588:4-606:5 -/
-@[rust_loop]
-def positions.liquidation.math.get_account_bonus_params_loop
-  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
-  types.AccountPosition)) (env : aeneas_soroban_shim.Env)
-  (cache : context.Context) (total_collateral : math.fp.Wad)
-  (weighted_bonus : math.fp.Bps) (weighted_remainder : math.fp.Wad) :
-  Result (context.Context × math.fp.Bps × math.fp.Wad)
-  := do
-  loop
-    (fun (iter1, cache1, weighted_bonus1, weighted_remainder1) =>
-      positions.liquidation.math.get_account_bonus_params_loop.body env
-      total_collateral iter1 cache1 weighted_bonus1 weighted_remainder1)
-    (iter, cache, weighted_bonus, weighted_remainder)
-
-/-- [controller_aeneas::positions::liquidation::math::get_account_bonus_params]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 567:0-613:1 -/
-def positions.liquidation.math.get_account_bonus_params
-  (env : aeneas_soroban_shim.Env) (cache : context.Context)
-  (supply_positions : aeneas_soroban_shim.Map types.HubAssetKey
-  types.AccountPositionRaw) (total_collateral : math.fp.Wad)
-  (proportion_seized : math.fp.Wad) :
-  Result (positions.liquidation.curve.BonusBounds × context.Context)
-  := do
-  let max ←
-    positions.liquidation.curve.max_bonus_for_threshold env proportion_seized
-  let b ←
-    math.fp.Wad.Insts.CoreCmpPartialEqWad.eq total_collateral math.fp.Wad.ZERO
-  if b
-  then
-    let b1 ←
-      math.fp.Bps.from (core.convert.IntoFrom core.convert.FromI128I32) 0#i32
-    ok ({ base := b1, max }, cache)
-  else
-    let iter ← storage.iter_typed_positions supply_positions
-    let (cache1, weighted_bonus, weighted_remainder) ←
-      positions.liquidation.math.get_account_bonus_params_loop iter env cache
-        total_collateral math.fp.Bps.ZERO math.fp.Wad.ZERO
-    let base ←
-      math.fp.Bps.round_weighted_remainder weighted_bonus env
-        weighted_remainder total_collateral
-    let b1 ←
-      core.cmp.Ord.min.trait_default math.fp.Bps.Insts.CoreCmpOrd base max
-    ok ({ base := b1, max }, cache1)
-
-/-- [controller_aeneas::positions::liquidation::math::calculate_seizure_proportions]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 86:0-108:1 -/
-def positions.liquidation.math.calculate_seizure_proportions
-  (env : aeneas_soroban_shim.Env) (account : types.Account)
-  (total_collateral : math.fp.Wad) (weighted_collateral : math.fp.Wad)
-  (cache : context.Context) :
-  Result ((math.fp.Wad × positions.liquidation.curve.BonusBounds) ×
-    context.Context)
-  := do
-  let b ←
-    core.cmp.PartialOrd.gt.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      total_collateral math.fp.Wad.ZERO
-  let proportion_seized ←
-    if b
-    then math.fp.Wad.div weighted_collateral env total_collateral
-    else ok math.fp.Wad.ZERO
-  let (bounds, cache1) ←
-    positions.liquidation.math.get_account_bonus_params env cache
-      account.supply_positions total_collateral proportion_seized
-  ok ((proportion_seized, bounds), cache1)
-
-/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::MarketIndex> for controller_aeneas::types::MarketIndexRaw}::from]:
-    Source: 'src/types.rs', lines 110:4-115:5
+/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::PriceFeedRaw> for controller_aeneas::types::PriceFeed}::from]:
+    Source: 'src/types.rs', lines 73:4-79:5
     Visibility: public -/
-def types.MarketIndexRaw.Insts.CoreConvertFromShared0MarketIndex.from
-  (t : types.MarketIndex) : Result types.MarketIndexRaw := do
-  let i ← math.fp.Ray.raw t.borrow_index
-  let i1 ← math.fp.Ray.raw t.supply_index
-  ok { borrow_index := i, supply_index := i1 }
-
-/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::MarketIndex> for controller_aeneas::types::MarketIndexRaw}]
-    Source: 'src/types.rs', lines 109:0-116:1 -/
-@[reducible]
-def types.MarketIndexRaw.Insts.CoreConvertFromShared0MarketIndex :
-  core.convert.From types.MarketIndexRaw types.MarketIndex := {
-  «from» := types.MarketIndexRaw.Insts.CoreConvertFromShared0MarketIndex.from
-}
-
-/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::PriceFeed> for controller_aeneas::types::PriceFeedRaw}::from]:
-    Source: 'src/types.rs', lines 77:4-83:5
-    Visibility: public -/
-def types.PriceFeedRaw.Insts.CoreConvertFromShared0PriceFeed.from
-  (t : types.PriceFeed) : Result types.PriceFeedRaw := do
-  let i ← math.fp.Wad.raw t.price
+def types.PriceFeed.Insts.CoreConvertFromShared0PriceFeedRaw.from
+  (r : types.PriceFeedRaw) : Result types.PriceFeed := do
+  let w ←
+    math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      r.price_wad
   ok
-    {
-      price_wad := i,
-      asset_decimals := t.asset_decimals,
-      timestamp := t.timestamp
+    { price := w, asset_decimals := r.asset_decimals, timestamp := r.timestamp
     }
 
-/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::PriceFeed> for controller_aeneas::types::PriceFeedRaw}]
-    Source: 'src/types.rs', lines 76:0-84:1 -/
+/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::PriceFeedRaw> for controller_aeneas::types::PriceFeed}]
+    Source: 'src/types.rs', lines 72:0-80:1 -/
 @[reducible]
-def types.PriceFeedRaw.Insts.CoreConvertFromShared0PriceFeed :
-  core.convert.From types.PriceFeedRaw types.PriceFeed := {
-  «from» := types.PriceFeedRaw.Insts.CoreConvertFromShared0PriceFeed.from
+def types.PriceFeed.Insts.CoreConvertFromShared0PriceFeedRaw :
+  core.convert.From types.PriceFeed types.PriceFeedRaw := {
+  «from» := types.PriceFeed.Insts.CoreConvertFromShared0PriceFeedRaw.from
 }
 
-/-- [controller_aeneas::types::{controller_aeneas::types::PriceFeed}::usd_value_wad]:
-    Source: 'src/types.rs', lines 61:4-63:5
-    Visibility: public -/
-def types.PriceFeed.usd_value_wad
-  (self : types.PriceFeed) (env : aeneas_soroban_shim.Env)
-  (token_amount : Std.I128) :
-  Result math.fp.Wad
-  := do
-  let w ← math.fp.Wad.from_token env token_amount self.asset_decimals
-  math.fp.Wad.mul w env self.price
-
-/-- [controller_aeneas::positions::liquidation::math::calculate_repayment_amounts::{impl core::ops::function::FnOnce<(), controller_aeneas::types::DebtPositionRaw> for controller_aeneas::positions::liquidation::math::calculate_repayment_amounts::{closure}<'_0, '_1>}::call_once]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 133:28-133:92 -/
+/-- [controller_aeneas::context::{controller_aeneas::context::Context}::cached_price::{impl core::ops::function::FnOnce<(), controller_aeneas::types::PriceFeedRaw> for controller_aeneas::context::{controller_aeneas::context::Context}::cached_price::{closure}<'_0>}::call_once]:
+    Source: 'src/context.rs', lines 199:28-199:93 -/
 def
-  positions.liquidation.math.calculate_repayment_amounts.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw.call_once
-  (c : positions.liquidation.math.calculate_repayment_amounts.closure)
-  (_ : Unit) :
-  Result types.DebtPositionRaw
+  context.Context.cached_price.closure.Insts.CoreOpsFunctionFnOnceTuplePriceFeedRaw.call_once
+  (c : context.Context.cached_price.closure) (_ : Unit) :
+  Result types.PriceFeedRaw
   := do
   fail panic
 
-/-- Trait implementation: [controller_aeneas::positions::liquidation::math::calculate_repayment_amounts::{impl core::ops::function::FnOnce<(), controller_aeneas::types::DebtPositionRaw> for controller_aeneas::positions::liquidation::math::calculate_repayment_amounts::{closure}<'_0, '_1>}]
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 133:28-133:92 -/
+/-- Trait implementation: [controller_aeneas::context::{controller_aeneas::context::Context}::cached_price::{impl core::ops::function::FnOnce<(), controller_aeneas::types::PriceFeedRaw> for controller_aeneas::context::{controller_aeneas::context::Context}::cached_price::{closure}<'_0>}]
+    Source: 'src/context.rs', lines 199:28-199:93 -/
 @[reducible]
 def
-  positions.liquidation.math.calculate_repayment_amounts.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw
-  : core.ops.function.FnOnce
-  positions.liquidation.math.calculate_repayment_amounts.closure Unit
-  types.DebtPositionRaw := {
+  context.Context.cached_price.closure.Insts.CoreOpsFunctionFnOnceTuplePriceFeedRaw
+  : core.ops.function.FnOnce context.Context.cached_price.closure Unit
+  types.PriceFeedRaw := {
   call_once :=
-    positions.liquidation.math.calculate_repayment_amounts.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw.call_once
+    context.Context.cached_price.closure.Insts.CoreOpsFunctionFnOnceTuplePriceFeedRaw.call_once
 }
 
-/-- [controller_aeneas::positions::liquidation::math::calculate_repayment_amounts]: loop body 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 126:4-172:5 -/
-@[rust_loop_body]
-def positions.liquidation.math.calculate_repayment_amounts_loop.body
-  (env : aeneas_soroban_shim.Env) (account : types.Account)
-  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
-  (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
-  (cache : context.Context) (total_repaid_usd : math.fp.Wad)
-  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry) :
-  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
-    Std.I128)) × (aeneas_soroban_shim.Vec types.PaymentTuple) ×
-    context.Context × math.fp.Wad × (aeneas_soroban_shim.Vec
-    types.RepayEntry)) ((aeneas_soroban_shim.Vec types.PaymentTuple) ×
-    context.Context × math.fp.Wad × (aeneas_soroban_shim.Vec
-    types.RepayEntry)))
+/-- [controller_aeneas::context::{controller_aeneas::context::Context}::cached_price]:
+    Source: 'src/context.rs', lines 195:4-201:5 -/
+def context.Context.cached_price
+  (self : context.Context) (asset : aeneas_soroban_shim.Address) :
+  Result (types.PriceFeed × context.Context)
   := do
-  let (o, iter1) ←
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone asset
+  let o ← aeneas_soroban_shim.Map.get self.token_prices a
+  let raw ←
+    core.option.Option.unwrap_or_else
+      context.Context.cached_price.closure.Insts.CoreOpsFunctionFnOnceTuplePriceFeedRaw
+      o self.env
+  let pf ←
+    core.convert.IntoFrom.into
+      types.PriceFeed.Insts.CoreConvertFromShared0PriceFeedRaw raw
+  ok (pf, self)
+
+/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::MarketIndexRaw> for controller_aeneas::types::MarketIndex}::from]:
+    Source: 'src/types.rs', lines 107:4-112:5
+    Visibility: public -/
+def types.MarketIndex.Insts.CoreConvertFromShared0MarketIndexRaw.from
+  (r : types.MarketIndexRaw) : Result types.MarketIndex := do
+  let r1 ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      r.borrow_index
+  let r2 ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      r.supply_index
+  ok { borrow_index := r1, supply_index := r2 }
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::MarketIndexRaw> for controller_aeneas::types::MarketIndex}]
+    Source: 'src/types.rs', lines 106:0-113:1 -/
+@[reducible]
+def types.MarketIndex.Insts.CoreConvertFromShared0MarketIndexRaw :
+  core.convert.From types.MarketIndex types.MarketIndexRaw := {
+  «from» := types.MarketIndex.Insts.CoreConvertFromShared0MarketIndexRaw.from
+}
+
+/-- [controller_aeneas::types::{impl core::clone::Clone for controller_aeneas::types::MarketIndexRaw}::clone]:
+    Source: 'src/types.rs', lines 93:9-93:14
+    Visibility: public -/
+def types.MarketIndexRaw.Insts.CoreCloneClone.clone
+  (self : types.MarketIndexRaw) : Result types.MarketIndexRaw := do
+  let i ← lift (core.clone.impls.CloneI128.clone self.borrow_index)
+  let i1 ← lift (core.clone.impls.CloneI128.clone self.supply_index)
+  ok { borrow_index := i, supply_index := i1 }
+
+/-- [controller_aeneas::context::{controller_aeneas::context::Context}::cached_market_index]:
+    Source: 'src/context.rs', lines 84:4-91:5 -/
+def context.Context.cached_market_index
+  (self : context.Context) (hub_asset : types.HubAssetKey) :
+  Result (types.MarketIndex × context.Context)
+  := do
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+  let o ← aeneas_soroban_shim.Map.get self.market_indexes hak
   match o with
-  | none => ok (done (refunds, cache, total_repaid_usd, repaid_tokens))
-  | some p =>
-    let (hub_asset, amount) := p
-    let (feed, cache1) ← context.Context.cached_price cache hub_asset.asset
-    let (market_index, cache2) ←
-      context.Context.cached_market_index cache1 hub_asset
-    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-    let o1 ← aeneas_soroban_shim.Map.get account.borrow_positions hak
-    let dpr ←
-      core.option.Option.unwrap_or_else
-        positions.liquidation.math.calculate_repayment_amounts.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw
-        o1 env
-    let position ←
+  | none =>
+    let index ← external.fetch_market_index self.env hub_asset
+    let mir ← types.MarketIndexRaw.Insts.CoreCloneClone.clone index
+    let m ← aeneas_soroban_shim.Map.set self.market_indexes hak mir
+    let mi ←
       core.convert.IntoFrom.into
-        types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw dpr
-    let actual_debt ←
-      rates.scaling.unscale_borrow_ceil env position.scaled_amount
-        market_index.borrow_index feed.asset_decimals
-    let (refunds1, payment_amount) ←
-      if amount > actual_debt
-      then
-        do
-        let excess ← amount - actual_debt
-        let a ←
-          aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone
-            hub_asset.asset
-        let refunds2 ←
-          aeneas_soroban_shim.Vec.push_back refunds
-            ({ asset := a, amount := excess } : types.PaymentTuple)
-        ok (refunds2, actual_debt)
-      else ok (refunds, amount)
-    let payment_usd ←
-      if payment_amount = actual_debt
-      then
-        rates.value.position_value_floor env position.scaled_amount
-          market_index.borrow_index feed.price
-      else types.PriceFeed.usd_value_wad feed env payment_amount
-    let total_repaid_usd1 ←
-      math.fp.Wad.checked_add total_repaid_usd env payment_usd
-    let i ← math.fp.Wad.raw payment_usd
-    let pfr ←
+        types.MarketIndex.Insts.CoreConvertFromShared0MarketIndexRaw index
+    ok (mi, { self with market_indexes := m })
+  | some index =>
+    let mi ←
       core.convert.IntoFrom.into
-        types.PriceFeedRaw.Insts.CoreConvertFromShared0PriceFeed feed
-    let mir ←
-      core.convert.IntoFrom.into
-        types.MarketIndexRaw.Insts.CoreConvertFromShared0MarketIndex
-        market_index
-    let repaid_tokens1 ←
-      aeneas_soroban_shim.Vec.push_back repaid_tokens
-        ({
-           hub_asset,
-           amount := payment_amount,
-           usd_wad := i,
-           feed := pfr,
-           market_index := mir
-         } : types.RepayEntry)
-    ok (cont (iter1, refunds1, cache2, total_repaid_usd1, repaid_tokens1))
+        types.MarketIndex.Insts.CoreConvertFromShared0MarketIndexRaw index
+    ok (mi, self)
 
-/-- [controller_aeneas::positions::liquidation::math::calculate_repayment_amounts]: loop 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 126:4-172:5 -/
-@[rust_loop]
-def positions.liquidation.math.calculate_repayment_amounts_loop
-  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
-  (env : aeneas_soroban_shim.Env) (account : types.Account)
-  (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
-  (cache : context.Context) (total_repaid_usd : math.fp.Wad)
-  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry) :
-  Result ((aeneas_soroban_shim.Vec types.PaymentTuple) × context.Context ×
-    math.fp.Wad × (aeneas_soroban_shim.Vec types.RepayEntry))
-  := do
-  loop
-    (fun (iter1, refunds1, cache1, total_repaid_usd1, repaid_tokens1) =>
-      positions.liquidation.math.calculate_repayment_amounts_loop.body env
-      account iter1 refunds1 cache1 total_repaid_usd1 repaid_tokens1)
-    (iter, refunds, cache, total_repaid_usd, repaid_tokens)
-
-/-- [controller_aeneas::positions::liquidation::math::calculate_repayment_amounts]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 114:0-175:1 -/
-def positions.liquidation.math.calculate_repayment_amounts
-  (env : aeneas_soroban_shim.Env)
-  (raw_payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
-  (account : types.Account)
-  (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
-  (cache : context.Context) :
-  Result ((math.fp.Wad × (aeneas_soroban_shim.Vec types.RepayEntry)) ×
-    (aeneas_soroban_shim.Vec types.PaymentTuple) × context.Context)
-  := do
-  let repaid_tokens ← aeneas_soroban_shim.Vec.new types.RepayEntry env
-  let merged ← payment_legs.aggregate_positive_payments env raw_payments
-  let iter ←
-    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
-      merged
-  let (refunds1, cache1, total_repaid_usd, repaid_tokens1) ←
-    positions.liquidation.math.calculate_repayment_amounts_loop iter env
-      account refunds cache math.fp.Wad.ZERO repaid_tokens
-  ok ((total_repaid_usd, repaid_tokens1), refunds1, cache1)
-
-/-- [controller_aeneas::positions::liquidation::math::process_excess_payment]: loop body 0:
-    Source: 'src/lib.rs', lines 0:0-0:0 -/
+/-- [controller_aeneas::risk::validation::require_whole_unit_collateral_floor]: loop body 0:
+    Source: 'src/risk/validation.rs', lines 146:4-161:5 -/
 @[rust_loop_body]
-def positions.liquidation.math.process_excess_payment_loop.body
-  (env : aeneas_soroban_shim.Env) (keep_within_quote : Bool)
-  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry)
-  (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
-  (remaining_excess_usd : math.fp.Wad) (current_index : Std.U32) :
-  Result (ControlFlow ((aeneas_soroban_shim.Vec types.RepayEntry) ×
-    (aeneas_soroban_shim.Vec types.PaymentTuple) × math.fp.Wad × Std.U32)
-    ((aeneas_soroban_shim.Vec types.RepayEntry) × (aeneas_soroban_shim.Vec
-    types.PaymentTuple)))
-  := do
-  let b ←
-    core.cmp.PartialOrd.gt.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      remaining_excess_usd math.fp.Wad.ZERO
-  if b
-  then
-    if current_index > 0#u32
-    then
-      let current_index1 ← current_index - 1#u32
-      let o ← aeneas_soroban_shim.Vec.get repaid_tokens current_index1
-      let entry ← validation.expect_invariant env o
-      if entry.amount <= 0#i128
-      then
-        ok (cont (repaid_tokens, refunds, remaining_excess_usd,
-          current_index1))
-      else
-        let usd ←
-          math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame
-            Std.I128)) entry.usd_wad
-        let b1 ←
-          math.fp.Wad.Insts.CoreCmpPartialEqWad.eq usd math.fp.Wad.ZERO
-        if b1
-        then
-          ok (cont (repaid_tokens, refunds, remaining_excess_usd,
-            current_index1))
-        else
-          let b2 ←
-            core.cmp.PartialOrd.gt.trait_default
-              math.fp.Wad.Insts.CoreCmpPartialOrdWad usd remaining_excess_usd
-          if b2
-          then
-            let price ←
-              math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame
-                Std.I128)) entry.feed.price_wad
-            let new_amount ←
-              if keep_within_quote
-              then
-                do
-                let w ← math.fp.Wad.checked_sub usd env remaining_excess_usd
-                let w1 ← math.fp.Wad.div_floor w env price
-                let i ←
-                  math.fp.Wad.to_token_floor w1 env entry.feed.asset_decimals
-                ok (core.cmp.impls.OrdI128.min i entry.amount)
-              else
-                do
-                let kept_usd ←
-                  math.fp.Wad.checked_sub usd env remaining_excess_usd
-                let w ← math.fp.Wad.div_floor kept_usd env price
-                let floor ←
-                  math.fp.Wad.to_token_floor w env entry.feed.asset_decimals
-                let w1 ←
-                  math.fp.Wad.from_token env floor entry.feed.asset_decimals
-                let w2 ← math.fp.Wad.mul_floor w1 env price
-                let covered ←
-                  core.cmp.PartialOrd.ge.trait_default
-                    math.fp.Wad.Insts.CoreCmpPartialOrdWad w2 kept_usd
-                let floor1 ← if covered
-                               then ok floor
-                               else floor + 1#i128
-                ok (core.cmp.impls.OrdI128.min floor1 entry.amount)
-            let w ←
-              math.fp.Wad.from_token env new_amount entry.feed.asset_decimals
-            let w1 ← math.fp.Wad.mul w env price
-            let new_usd ←
-              core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd w1
-                usd
-            let refund_amount ← entry.amount - new_amount
-            let (refunds1, hak) ←
-              if refund_amount > 0#i128
-              then
-                do
-                let a ←
-                  aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone
-                    entry.hub_asset.asset
-                let refunds2 ←
-                  aeneas_soroban_shim.Vec.push_back refunds
-                    ({ asset := a, amount := refund_amount } :
-                    types.PaymentTuple)
-                ok (refunds2, entry.hub_asset)
-              else ok (refunds, entry.hub_asset)
-            let repaid_tokens1 ←
-              if new_amount = 0#i128
-              then
-                do
-                let (_, repaid_tokens2) ←
-                  aeneas_soroban_shim.Vec.remove repaid_tokens current_index1
-                ok repaid_tokens2
-              else
-                do
-                let i ← math.fp.Wad.raw new_usd
-                aeneas_soroban_shim.Vec.set repaid_tokens current_index1
-                  {
-                    entry
-                      with
-                      hub_asset := hak, amount := new_amount, usd_wad := i
-                  }
-            if keep_within_quote
-            then
-              let removed_usd ← math.fp.Wad.checked_sub usd env new_usd
-              let b3 ←
-                core.cmp.PartialOrd.ge.trait_default
-                  math.fp.Wad.Insts.CoreCmpPartialOrdWad removed_usd
-                  remaining_excess_usd
-              if b3
-              then
-                ok (cont (repaid_tokens1, refunds1, math.fp.Wad.ZERO,
-                  current_index1))
-              else
-                let remaining_excess_usd1 ←
-                  math.fp.Wad.checked_sub remaining_excess_usd env removed_usd
-                ok (cont (repaid_tokens1, refunds1, remaining_excess_usd1,
-                  current_index1))
-            else
-              ok (cont (repaid_tokens1, refunds1, math.fp.Wad.ZERO,
-                current_index1))
-          else
-            let a ←
-              aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone
-                entry.hub_asset.asset
-            let refunds1 ←
-              aeneas_soroban_shim.Vec.push_back refunds
-                ({ asset := a, amount := entry.amount } : types.PaymentTuple)
-            let (_, repaid_tokens1) ←
-              aeneas_soroban_shim.Vec.remove repaid_tokens current_index1
-            let remaining_excess_usd1 ←
-              math.fp.Wad.checked_sub remaining_excess_usd env usd
-            ok (cont (repaid_tokens1, refunds1, remaining_excess_usd1,
-              current_index1))
-    else ok (done (repaid_tokens, refunds))
-  else ok (done (repaid_tokens, refunds))
-
-/-- [controller_aeneas::positions::liquidation::math::process_excess_payment]: loop 0:
-    Source: 'src/lib.rs', lines 0:0-0:0 -/
-@[rust_loop]
-def positions.liquidation.math.process_excess_payment_loop
+def risk.validation.require_whole_unit_collateral_floor_loop.body
   (env : aeneas_soroban_shim.Env)
-  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry)
-  (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
-  (keep_within_quote : Bool) (remaining_excess_usd : math.fp.Wad)
-  (current_index : Std.U32) :
-  Result ((aeneas_soroban_shim.Vec types.RepayEntry) ×
-    (aeneas_soroban_shim.Vec types.PaymentTuple))
-  := do
-  loop
-    (fun (repaid_tokens1, refunds1, remaining_excess_usd1, current_index1) =>
-      positions.liquidation.math.process_excess_payment_loop.body env
-      keep_within_quote repaid_tokens1 refunds1 remaining_excess_usd1
-      current_index1)
-    (repaid_tokens, refunds, remaining_excess_usd, current_index)
-
-/-- [controller_aeneas::positions::liquidation::math::process_excess_payment]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 677:0-755:1 -/
-def positions.liquidation.math.process_excess_payment
-  (env : aeneas_soroban_shim.Env)
-  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry)
-  (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
-  (excess_usd : math.fp.Wad) (keep_within_quote : Bool) :
-  Result ((aeneas_soroban_shim.Vec types.RepayEntry) ×
-    (aeneas_soroban_shim.Vec types.PaymentTuple))
-  := do
-  let current_index ← aeneas_soroban_shim.Vec.len repaid_tokens
-  positions.liquidation.math.process_excess_payment_loop env repaid_tokens
-    refunds keep_within_quote excess_usd current_index
-
-/-- [controller_aeneas::positions::liquidation::math::one_unit_per_leg_usd]: loop body 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 333:4-337:5 -/
-@[rust_loop_body]
-def positions.liquidation.math.one_unit_per_leg_usd_loop.body
-  (env : aeneas_soroban_shim.Env)
-  (iter : aeneas_soroban_shim.VecIter types.RepayEntry) (total : math.fp.Wad) :
-  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.RepayEntry) ×
-    math.fp.Wad) math.fp.Wad)
-  := do
-  let (o, iter1) ←
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
-  match o with
-  | none => ok (done total)
-  | some entry =>
-    let w ← math.fp.Wad.from_token env 1#i128 entry.feed.asset_decimals
-    let w1 ←
-      math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-        entry.feed.price_wad
-    let unit ← math.fp.Wad.mul w env w1
-    let total1 ← math.fp.Wad.checked_add total env unit
-    ok (cont (iter1, total1))
-
-/-- [controller_aeneas::positions::liquidation::math::one_unit_per_leg_usd]: loop 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 333:4-337:5 -/
-@[rust_loop]
-def positions.liquidation.math.one_unit_per_leg_usd_loop
-  (iter : aeneas_soroban_shim.VecIter types.RepayEntry)
-  (env : aeneas_soroban_shim.Env) (total : math.fp.Wad) :
-  Result math.fp.Wad
-  := do
-  loop
-    (fun (iter1, total1) =>
-      positions.liquidation.math.one_unit_per_leg_usd_loop.body env iter1
-      total1)
-    (iter, total)
-
-/-- [controller_aeneas::positions::liquidation::math::one_unit_per_leg_usd]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 331:0-339:1 -/
-def positions.liquidation.math.one_unit_per_leg_usd
-  (env : aeneas_soroban_shim.Env)
-  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry) :
-  Result math.fp.Wad
-  := do
-  let iter ← aeneas_soroban_shim.Vec.iter repaid_tokens
-  positions.liquidation.math.one_unit_per_leg_usd_loop iter env
-    math.fp.Wad.ZERO
-
-/-- [controller_aeneas::positions::liquidation::math::one_unit_per_debt_leg_usd]: loop body 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 322:4-326:5 -/
-@[rust_loop_body]
-def positions.liquidation.math.one_unit_per_debt_leg_usd_loop.body
-  (env : aeneas_soroban_shim.Env)
-  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
-  (cache : context.Context) (total : math.fp.Wad) :
-  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.HubAssetKey) ×
-    context.Context × math.fp.Wad) (math.fp.Wad × context.Context))
-  := do
-  let (o, iter1) ←
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
-  match o with
-  | none => ok (done (total, cache))
-  | some hub_asset =>
-    let (feed, cache1) ← context.Context.cached_price cache hub_asset.asset
-    let w ← math.fp.Wad.from_token env 1#i128 feed.asset_decimals
-    let unit ← math.fp.Wad.mul w env feed.price
-    let total1 ← math.fp.Wad.checked_add total env unit
-    ok (cont (iter1, cache1, total1))
-
-/-- [controller_aeneas::positions::liquidation::math::one_unit_per_debt_leg_usd]: loop 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 322:4-326:5 -/
-@[rust_loop]
-def positions.liquidation.math.one_unit_per_debt_leg_usd_loop
-  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
-  (env : aeneas_soroban_shim.Env) (cache : context.Context)
-  (total : math.fp.Wad) :
-  Result (math.fp.Wad × context.Context)
-  := do
-  loop
-    (fun (iter1, cache1, total1) =>
-      positions.liquidation.math.one_unit_per_debt_leg_usd_loop.body env iter1
-      cache1 total1)
-    (iter, cache, total)
-
-/-- [controller_aeneas::positions::liquidation::math::one_unit_per_debt_leg_usd]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 320:0-328:1 -/
-def positions.liquidation.math.one_unit_per_debt_leg_usd
-  (env : aeneas_soroban_shim.Env) (account : types.Account)
-  (cache : context.Context) :
-  Result (math.fp.Wad × context.Context)
-  := do
-  let v ← aeneas_soroban_shim.Map.keys account.borrow_positions
-  let iter ←
-    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
-      v
-  positions.liquidation.math.one_unit_per_debt_leg_usd_loop iter env cache
-    math.fp.Wad.ZERO
-
-/-- [controller_aeneas::positions::liquidation::math::whole_unit_repayment]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 245:0-291:1 -/
-def positions.liquidation.math.whole_unit_repayment
-  (env : aeneas_soroban_shim.Env) (account : types.Account)
-  (snap : positions.liquidation.curve.LiquidationSnapshot)
-  (quote_usd : math.fp.Wad) (bonus : math.fp.Bps) (cache : context.Context) :
-  Result (math.fp.Wad × context.Context)
-  := do
-  let i ← aeneas_soroban_shim.Map.len account.supply_positions
-  if i != 1#u32
-  then ok (quote_usd, cache)
-  else
-    let vi ← storage.iter_typed_positions account.supply_positions
-    let (o, _) ←
-      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next vi
-    match o with
-    | none => ok (quote_usd, cache)
-    | some p =>
-      let (hub_asset, position) := p
-      let (feed, cache1) ← context.Context.cached_price cache hub_asset.asset
-      if feed.asset_decimals >=
-        constants.production.shared.MIN_BORROWABLE_ASSET_DECIMALS
-      then ok (quote_usd, cache1)
-      else
-        let (mi, cache2) ←
-          context.Context.cached_market_index cache1 hub_asset
-        let r ← math.fp.Ray.mul position.scaled_amount env mi.supply_index
-        let held_units ← math.fp.Ray.to_asset_floor r env feed.asset_decimals
-        if held_units < 1#i128
-        then ok (quote_usd, cache2)
-        else
-          let w ← math.fp.Bps.to_wad bonus env
-          let one_plus_bonus ← math.fp.Wad.checked_add math.fp.Wad.ONE env w
-          let w1 ← math.fp.Wad.from_token env 1#i128 feed.asset_decimals
-          let unit_usd ← math.fp.Wad.mul w1 env feed.price
-          let w2 ← math.fp.Wad.div_by_int_floor unit_usd env 1000000#i128
-          let w3 ←
-            math.fp.Wad.from (core.convert.IntoFrom core.convert.FromI128I32)
-              1#i32
-          let margin ←
-            core.cmp.Ord.max.trait_default math.fp.Wad.Insts.CoreCmpOrd w2 w3
-          let unit_with_margin ← math.fp.Wad.checked_add unit_usd env margin
-          let w4 ← math.fp.Wad.mul quote_usd env one_plus_bonus
-          let b ←
-            core.cmp.PartialOrd.ge.trait_default
-              math.fp.Wad.Insts.CoreCmpPartialOrdWad w4 unit_with_margin
-          if b
-          then ok (quote_usd, cache2)
-          else
-            let unit_at_bonus ←
-              math.fp.Wad.div_floor unit_usd env one_plus_bonus
-            let (w5, cache3) ←
-              positions.liquidation.math.one_unit_per_debt_leg_usd env account
-                cache2
-            let full_close_ceiling ←
-              math.fp.Wad.checked_add snap.total_debt env w5
-            let b1 ←
-              core.cmp.PartialOrd.ge.trait_default
-                math.fp.Wad.Insts.CoreCmpPartialOrdWad unit_at_bonus
-                full_close_ceiling
-            if b1
-            then ok (snap.total_debt, cache3)
-            else
-              let unit_repayment ←
-                math.fp.Wad.div_ceil unit_with_margin env one_plus_bonus
-              let b2 ←
-                core.cmp.PartialOrd.ge.trait_default
-                  math.fp.Wad.Insts.CoreCmpPartialOrdWad unit_repayment
-                  snap.total_debt
-              if b2
-              then ok (quote_usd, cache3)
-              else ok (unit_repayment, cache3)
-
-/-- [controller_aeneas::positions::liquidation::math::normalize_repayment_plan]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 185:0-236:1 -/
-def positions.liquidation.math.normalize_repayment_plan
-  (env : aeneas_soroban_shim.Env) (account : types.Account)
-  (raw_payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
-  (snap : positions.liquidation.curve.LiquidationSnapshot)
-  (bonus_bounds : positions.liquidation.curve.BonusBounds)
-  (curve : positions.liquidation.curve.LiquidationCurve)
-  (cache : context.Context) :
-  Result (positions.liquidation.math.NormalizedRepaymentPlan ×
-    context.Context)
-  := do
-  let refunds ← aeneas_soroban_shim.Vec.new types.PaymentTuple env
-  let ((total_debt_payment_usd, repaid_tokens), refunds1, cache1) ←
-    positions.liquidation.math.calculate_repayment_amounts env raw_payments
-      account refunds cache
-  let (curve_repayment_usd, bonus) ←
-    positions.liquidation.curve.estimate_liquidation_amount env snap
-      bonus_bounds curve
-  let insolvent ←
-    core.cmp.PartialOrd.lt.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      snap.total_collateral snap.total_debt
-  let (cache2, refunds2, ideal_repayment_usd) ←
-    if insolvent
-    then ok (cache1, refunds1, curve_repayment_usd)
-    else
-      do
-      let b ←
-        core.cmp.PartialOrd.ge.trait_default
-          math.fp.Wad.Insts.CoreCmpPartialOrdWad curve_repayment_usd
-          snap.total_debt
-      let (c, w) ←
-        if b
-        then ok (cache1, curve_repayment_usd)
-        else
-          do
-          let (ideal_repayment_usd1, cache3) ←
-            positions.liquidation.math.whole_unit_repayment env account snap
-              curve_repayment_usd bonus cache1
-          ok (cache3, ideal_repayment_usd1)
-      ok (c, refunds1, w)
-  let full_close ←
-    core.cmp.PartialOrd.ge.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      ideal_repayment_usd snap.total_debt
-  let (refunds3, final_repayment_tokens) ←
-    if full_close
-    then ok (refunds2, repaid_tokens)
-    else
-      do
-      let b ←
-        core.cmp.PartialOrd.gt.trait_default
-          math.fp.Wad.Insts.CoreCmpPartialOrdWad total_debt_payment_usd
-          ideal_repayment_usd
-      if b
-      then
-        let excess_usd ←
-          math.fp.Wad.checked_sub total_debt_payment_usd env
-            ideal_repayment_usd
-        let (repaid_tokens1, refunds4) ←
-          positions.liquidation.math.process_excess_payment env repaid_tokens
-            refunds2 excess_usd insolvent
-        ok (refunds4, repaid_tokens1)
-      else ok (refunds2, repaid_tokens)
-  let repay_usd ←
-    positions.liquidation.math.sum_repaid_usd env final_repayment_tokens
-  let seize_all ←
-    if insolvent
-    then
-      do
-      let b ←
-        core.cmp.PartialOrd.gt.trait_default
-          math.fp.Wad.Insts.CoreCmpPartialOrdWad repay_usd math.fp.Wad.ZERO
-      if b
-      then
-        let w ←
-          positions.liquidation.math.one_unit_per_leg_usd env
-            final_repayment_tokens
-        let w1 ← math.fp.Wad.checked_add repay_usd env w
-        core.cmp.PartialOrd.ge.trait_default
-          math.fp.Wad.Insts.CoreCmpPartialOrdWad w1 ideal_repayment_usd
-      else ok false
-    else ok false
-  if full_close
-  then
-    let (repays_all_debt, cache3) ←
-      positions.liquidation.math.repays_every_debt_leg env account
-        final_repayment_tokens cache2
-    ok
-      ({
-         repaid := final_repayment_tokens,
-         refunds := refunds3,
-         repay_usd,
-         bonus,
-         full_close,
-         repays_all_debt,
-         seize_all
-       }, cache3)
-  else
-    ok
-      ({
-         repaid := final_repayment_tokens,
-         refunds := refunds3,
-         repay_usd,
-         bonus,
-         full_close,
-         repays_all_debt := false,
-         seize_all
-       }, cache2)
-
-/-- [controller_aeneas::positions::liquidation::math::calculate_seized_collateral]: loop body 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 382:9-420:9 -/
-@[rust_loop_body]
-def positions.liquidation.math.calculate_seized_collateral_loop.body
-  (env : aeneas_soroban_shim.Env) (total_collateral : math.fp.Wad) (b : Bool)
-  (b1 : Bool) (one_plus_bonus : math.fp.Wad) (total_seizure_usd : math.fp.Wad)
   (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
-  types.AccountPosition)) (cache : context.Context)
-  (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
-  (unseized_usd : math.fp.Wad) :
+  types.AccountPosition)) (cache : context.Context) :
   Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
-    types.AccountPosition)) × context.Context × (aeneas_soroban_shim.Vec
-    types.SeizeEntry) × math.fp.Wad) (context.Context ×
-    (aeneas_soroban_shim.Vec types.SeizeEntry) × math.fp.Wad))
+    types.AccountPosition)) × context.Context) context.Context)
   := do
   let (o, iter1) ←
     aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
   match o with
-  | none => ok (done (cache, seized, unseized_usd))
+  | none => ok (done cache)
   | some p =>
     let (hub_asset, position) := p
-    let (feed, cache1) ← context.Context.cached_price cache hub_asset.asset
-    let (market_index, cache2) ←
-      context.Context.cached_market_index cache1 hub_asset
-    let actual_ray ←
-      math.fp.Ray.mul position.scaled_amount env market_index.supply_index
-    let asset_value ←
-      rates.value.position_value env position.scaled_amount
-        market_index.supply_index feed.price
-    let share ← math.fp.Wad.div asset_value env total_collateral
-    let seizure_for_asset_usd ← math.fp.Wad.mul total_seizure_usd env share
-    let seizure_amount_wad ←
-      math.fp.Wad.div seizure_for_asset_usd env feed.price
-    let seizure_ray ← math.fp.Wad.to_ray_saturating seizure_amount_wad env
-    let (cache3, unseized_usd1, iter2, seizure_amount_wad1, seizure_ray1) ←
-      if b1
-      then ok (cache2, unseized_usd, iter1, seizure_amount_wad, seizure_ray)
-      else
-        if feed.asset_decimals <
-          constants.production.shared.MIN_BORROWABLE_ASSET_DECIMALS
-        then
-          do
-          let b2 ←
-            core.cmp.PartialOrd.lt.trait_default
-              math.fp.Ray.Insts.CoreCmpPartialOrdRay seizure_ray actual_ray
-          if b2
-          then
-            if b
-            then
-              let whole ←
-                math.fp.Ray.to_asset_ceil seizure_ray env feed.asset_decimals
-              let r ← math.fp.Ray.from_asset env whole feed.asset_decimals
-              let seizure_ray2 ←
-                core.cmp.Ord.min.trait_default math.fp.Ray.Insts.CoreCmpOrd r
-                  actual_ray
-              let seizure_amount_wad2 ← math.fp.Ray.to_wad seizure_ray2 env
-              ok (cache2, unseized_usd, iter1, seizure_amount_wad2,
-                seizure_ray2)
-            else
-              let whole ←
-                math.fp.Ray.to_asset_floor seizure_ray env feed.asset_decimals
-              let seizure_ray2 ←
-                math.fp.Ray.from_asset env whole feed.asset_decimals
-              let seizure_amount_wad2 ← math.fp.Ray.to_wad seizure_ray2 env
-              let whole_usd ←
-                math.fp.Wad.mul seizure_amount_wad2 env feed.price
-              let b3 ←
-                core.cmp.PartialOrd.gt.trait_default
-                  math.fp.Wad.Insts.CoreCmpPartialOrdWad seizure_for_asset_usd
-                  whole_usd
-              let w ←
-                if b3
-                then
-                  do
-                  let w1 ←
-                    math.fp.Wad.checked_sub seizure_for_asset_usd env whole_usd
-                  math.fp.Wad.checked_add unseized_usd env w1
-                else ok unseized_usd
-              ok (cache2, w, iter1, seizure_amount_wad2, seizure_ray2)
-          else
-            ok (cache2, unseized_usd, iter1, seizure_amount_wad, seizure_ray)
-        else ok (cache2, unseized_usd, iter1, seizure_amount_wad, seizure_ray)
-    let b2 ←
-      core.cmp.PartialOrd.le.trait_default
-        math.fp.Ray.Insts.CoreCmpPartialOrdRay seizure_ray1 math.fp.Ray.ZERO
-    if b2
-    then ok (cont (iter2, cache3, seized, unseized_usd1))
+    let (pf, cache1) ← context.Context.cached_price cache hub_asset.asset
+    if pf.asset_decimals >=
+      constants.production.shared.MIN_BORROWABLE_ASSET_DECIMALS
+    then ok (cont (iter1, cache1))
     else
-      let capped_ray ←
-        if b1
-        then ok actual_ray
-        else
-          core.cmp.Ord.min.trait_default math.fp.Ray.Insts.CoreCmpOrd
-            seizure_ray1 actual_ray
-      let b3 ←
-        core.cmp.PartialOrd.le.trait_default
-          math.fp.Ray.Insts.CoreCmpPartialOrdRay capped_ray math.fp.Ray.ZERO
-      if b3
-      then ok (cont (iter2, cache3, seized, unseized_usd1))
-      else
-        let is_full_close ←
-          math.fp.Ray.Insts.CoreCmpPartialEqRay.eq capped_ray actual_ray
-        let w ← math.fp.Wad.div_floor seizure_amount_wad1 env one_plus_bonus
-        let base_ray ← math.fp.Wad.to_ray_saturating w env
-        let b4 ←
-          core.cmp.PartialOrd.gt.trait_default
-            math.fp.Ray.Insts.CoreCmpPartialOrdRay capped_ray base_ray
-        let bonus_ray ←
-          if b4
-          then math.fp.Ray.checked_sub capped_ray env base_ray
-          else ok math.fp.Ray.ZERO
-        let protocol_fee_ray ←
-          math.fp.Bps.apply_to_ray position.liquidation_fees env bonus_ray
-        let seized_scaled ←
-          if is_full_close
-          then ok position.scaled_amount
-          else math.fp.Ray.div_floor capped_ray env market_index.supply_index
-        let r ← math.fp.Ray.div_floor bonus_ray env market_index.supply_index
-        let bonus_scaled ←
-          core.cmp.Ord.min.trait_default math.fp.Ray.Insts.CoreCmpOrd r
-            seized_scaled
-        let b5 ←
-          core.cmp.PartialOrd.le.trait_default
-            math.fp.Ray.Insts.CoreCmpPartialOrdRay seized_scaled
-            math.fp.Ray.ZERO
-        if b5
-        then ok (cont (iter2, cache3, seized, unseized_usd1))
-        else
-          let capped_amount ←
-            if is_full_close
-            then math.fp.Ray.to_asset capped_ray env feed.asset_decimals
-            else math.fp.Ray.to_asset_floor capped_ray env feed.asset_decimals
-          if capped_amount <= 0#i128
-          then ok (cont (iter2, cache3, seized, unseized_usd1))
-          else
-            let (_, pool_gross) ←
-              rates.scaling.resolve_withdrawal env capped_amount
-                position.scaled_amount market_index.supply_index
-                feed.asset_decimals
-            let fee_asset ←
-              math.fp.Ray.to_asset_floor protocol_fee_ray env
-                feed.asset_decimals
-            let b6 ←
-              core.cmp.PartialOrd.gt.trait_default
-                math.fp.Ray.Insts.CoreCmpPartialOrdRay protocol_fee_ray
-                math.fp.Ray.ZERO
-            let bumped_fee ←
-              if b6
-              then if fee_asset = 0#i128
-                   then ok 1#i128
-                   else ok fee_asset
-              else ok fee_asset
-            let paid_ray ←
-              math.fp.Ray.from_asset env pool_gross feed.asset_decimals
-            let b7 ←
-              core.cmp.PartialOrd.gt.trait_default
-                math.fp.Ray.Insts.CoreCmpPartialOrdRay paid_ray base_ray
-            let realised_excess ←
-              if b7
-              then
-                do
-                let r1 ← math.fp.Ray.checked_sub paid_ray env base_ray
-                math.fp.Ray.to_asset_floor r1 env feed.asset_decimals
-              else ok 0#i128
-            let protocol_fee ←
-              lift (core.cmp.impls.OrdI128.min bumped_fee realised_excess)
-            let i ← math.fp.Ray.raw seized_scaled
-            let i1 ← math.fp.Ray.raw bonus_scaled
-            let i2 ← math.fp.Bps.raw position.liquidation_fees
-            let i3 ← lift (IScalar.hcast .U32 i2)
-            let pfr ←
-              core.convert.IntoFrom.into
-                types.PriceFeedRaw.Insts.CoreConvertFromShared0PriceFeed feed
-            let mir ←
-              core.convert.IntoFrom.into
-                types.MarketIndexRaw.Insts.CoreConvertFromShared0MarketIndex
-                market_index
-            let seized1 ←
-              aeneas_soroban_shim.Vec.push_back seized
-                ({
-                   hub_asset,
-                   amount := capped_amount,
-                   protocol_fee,
-                   scaled_amount := i,
-                   bonus_scaled := i1,
-                   liquidation_fees := i3,
-                   feed := pfr,
-                   market_index := mir
-                 } : types.SeizeEntry)
-            ok (cont (iter2, cache3, seized1, unseized_usd1))
+      let (mi, cache2) ← context.Context.cached_market_index cache1 hub_asset
+      let r ← math.fp.Ray.mul position.scaled_amount env mi.supply_index
+      let units ← math.fp.Ray.to_asset_floor r env pf.asset_decimals
+      massert (units >= constants.production.shared.MIN_WHOLE_UNIT_COLLATERAL)
+      ok (cont (iter1, cache2))
 
-/-- [controller_aeneas::positions::liquidation::math::calculate_seized_collateral]: loop 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 382:9-420:9 -/
+/-- [controller_aeneas::risk::validation::require_whole_unit_collateral_floor]: loop 0:
+    Source: 'src/risk/validation.rs', lines 146:4-161:5 -/
 @[rust_loop]
-def positions.liquidation.math.calculate_seized_collateral_loop
+def risk.validation.require_whole_unit_collateral_floor_loop
   (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
   types.AccountPosition)) (env : aeneas_soroban_shim.Env)
-  (total_collateral : math.fp.Wad) (b : Bool) (b1 : Bool)
-  (cache : context.Context) (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
-  (one_plus_bonus : math.fp.Wad) (total_seizure_usd : math.fp.Wad)
-  (unseized_usd : math.fp.Wad) :
-  Result (context.Context × (aeneas_soroban_shim.Vec types.SeizeEntry) ×
-    math.fp.Wad)
-  := do
-  loop
-    (fun (iter1, cache1, seized1, unseized_usd1) =>
-      positions.liquidation.math.calculate_seized_collateral_loop.body env
-      total_collateral b b1 one_plus_bonus total_seizure_usd iter1 cache1
-      seized1 unseized_usd1)
-    (iter, cache, seized, unseized_usd)
-
-/-- [controller_aeneas::positions::liquidation::math::calculate_seized_collateral]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 362:0-510:1 -/
-def positions.liquidation.math.calculate_seized_collateral
-  (env : aeneas_soroban_shim.Env) (account : types.Account)
-  (total_collateral : math.fp.Wad)
-  (repayment : positions.liquidation.math.NormalizedRepaymentPlan)
   (cache : context.Context) :
-  Result (((aeneas_soroban_shim.Vec types.SeizeEntry) × math.fp.Wad) ×
-    context.Context)
-  := do
-  let seized ← aeneas_soroban_shim.Vec.new types.SeizeEntry env
-  let b ←
-    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      total_collateral math.fp.Wad.ZERO
-  if b
-  then ok ((seized, math.fp.Wad.ZERO), cache)
-  else
-    let w ← math.fp.Bps.to_wad repayment.bonus env
-    let one_plus_bonus ← math.fp.Wad.checked_add math.fp.Wad.ONE env w
-    let total_seizure_usd ←
-      math.fp.Wad.mul repayment.repay_usd env one_plus_bonus
-    let iter ← storage.iter_typed_positions account.supply_positions
-    let (cache1, seized1, unseized_usd) ←
-      positions.liquidation.math.calculate_seized_collateral_loop iter env
-        total_collateral repayment.repays_all_debt repayment.seize_all cache
-        seized one_plus_bonus total_seizure_usd math.fp.Wad.ZERO
-    let w1 ← math.fp.Wad.div_floor unseized_usd env one_plus_bonus
-    ok ((seized1, w1), cache1)
-
-/-- [controller_aeneas::positions::liquidation::math::release_unbacked_repayment]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 514:0-532:1 -/
-def positions.liquidation.math.release_unbacked_repayment
-  (env : aeneas_soroban_shim.Env)
-  (repayment : positions.liquidation.math.NormalizedRepaymentPlan)
-  (excess_usd : math.fp.Wad) :
-  Result positions.liquidation.math.NormalizedRepaymentPlan
-  := do
-  let b ←
-    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      excess_usd math.fp.Wad.ZERO
-  if b
-  then ok repayment
-  else
-    let (v, v1) ←
-      positions.liquidation.math.process_excess_payment env repayment.repaid
-        repayment.refunds excess_usd false
-    let w ← positions.liquidation.math.sum_repaid_usd env v
-    ok
-      {
-        repayment
-          with
-          repaid := v,
-          refunds := v1,
-          repay_usd := w,
-          full_close := false,
-          repays_all_debt := false
-      }
-
-/-- [controller_aeneas::types::{impl core::clone::Clone for controller_aeneas::types::PriceFeedRaw}::clone]:
-    Source: 'src/types.rs', lines 43:9-43:14
-    Visibility: public -/
-def types.PriceFeedRaw.Insts.CoreCloneClone.clone
-  (self : types.PriceFeedRaw) : Result types.PriceFeedRaw := do
-  let i ← lift (core.clone.impls.CloneI128.clone self.price_wad)
-  let i1 ← lift (core.clone.impls.CloneU32.clone self.asset_decimals)
-  let i2 ← lift (core.clone.impls.CloneU64.clone self.timestamp)
-  ok { price_wad := i, asset_decimals := i1, timestamp := i2 }
-
-/-- [controller_aeneas::types::{impl core::clone::Clone for controller_aeneas::types::SeizeEntry}::clone]:
-    Source: 'src/types.rs', lines 258:9-258:14
-    Visibility: public -/
-def types.SeizeEntry.Insts.CoreCloneClone.clone
-  (self : types.SeizeEntry) : Result types.SeizeEntry := do
-  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone self.hub_asset
-  let i ← lift (core.clone.impls.CloneI128.clone self.amount)
-  let i1 ← lift (core.clone.impls.CloneI128.clone self.protocol_fee)
-  let i2 ← lift (core.clone.impls.CloneI128.clone self.scaled_amount)
-  let i3 ← lift (core.clone.impls.CloneI128.clone self.bonus_scaled)
-  let i4 ← lift (core.clone.impls.CloneU32.clone self.liquidation_fees)
-  let pfr ← types.PriceFeedRaw.Insts.CoreCloneClone.clone self.feed
-  let mir ← types.MarketIndexRaw.Insts.CoreCloneClone.clone self.market_index
-  ok
-    {
-      hub_asset := hak,
-      amount := i,
-      protocol_fee := i1,
-      scaled_amount := i2,
-      bonus_scaled := i3,
-      liquidation_fees := i4,
-      feed := pfr,
-      market_index := mir
-    }
-
-/-- Trait implementation: [controller_aeneas::types::{impl core::clone::Clone for controller_aeneas::types::SeizeEntry}]
-    Source: 'src/types.rs', lines 258:9-258:14 -/
-@[reducible]
-def types.SeizeEntry.Insts.CoreCloneClone : core.clone.Clone types.SeizeEntry
-  := {
-  clone := types.SeizeEntry.Insts.CoreCloneClone.clone
-}
-
-/-- [controller_aeneas::positions::liquidation::math::scale_seizures_to_received]: loop body 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 637:4-668:5 -/
-@[rust_loop_body]
-def positions.liquidation.math.scale_seizures_to_received_loop.body
-  (env : aeneas_soroban_shim.Env) (received_usd : math.fp.Wad)
-  (planned_usd : math.fp.Wad)
-  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
-  (scaled : aeneas_soroban_shim.Vec types.SeizeEntry) :
-  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.SeizeEntry) ×
-    (aeneas_soroban_shim.Vec types.SeizeEntry)) (aeneas_soroban_shim.Vec
-    types.SeizeEntry))
-  := do
-  let (o, iter1) ←
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
-  match o with
-  | none => ok (done scaled)
-  | some entry =>
-    massert (entry.feed.asset_decimals >=
-      constants.production.shared.MIN_BORROWABLE_ASSET_DECIMALS)
-    let r ←
-      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-        entry.scaled_amount
-    let scaled_amount ←
-      math.fp.Ray.mul_wad_ratio_floor r env received_usd planned_usd
-    let r1 ←
-      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-        entry.market_index.supply_index
-    let shares_amount ←
-      rates.scaling.unscale_supply_floor env scaled_amount r1
-        entry.feed.asset_decimals
-    let i ←
-      math.fp.Wad.apply_ratio_to_amount_floor received_usd env planned_usd
-        entry.amount
-    let amount ← lift (core.cmp.impls.OrdI128.min i shares_amount)
-    let i1 ←
-      math.fp.Wad.apply_ratio_to_amount_floor received_usd env planned_usd
-        entry.protocol_fee
-    let i2 ← lift (core.cmp.impls.OrdI128.min i1 amount)
-    let i3 ← math.fp.Ray.raw scaled_amount
-    let r2 ←
-      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-        entry.bonus_scaled
-    let r3 ← math.fp.Ray.mul_wad_ratio_floor r2 env received_usd planned_usd
-    let i4 ← math.fp.Ray.raw r3
-    let scaled1 ←
-      aeneas_soroban_shim.Vec.push_back scaled
-        {
-          entry
-            with
-            amount, protocol_fee := i2, scaled_amount := i3, bonus_scaled := i4
-        }
-    ok (cont (iter1, scaled1))
-
-/-- [controller_aeneas::positions::liquidation::math::scale_seizures_to_received]: loop 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 637:4-668:5 -/
-@[rust_loop]
-def positions.liquidation.math.scale_seizures_to_received_loop
-  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
-  (env : aeneas_soroban_shim.Env) (received_usd : math.fp.Wad)
-  (planned_usd : math.fp.Wad)
-  (scaled : aeneas_soroban_shim.Vec types.SeizeEntry) :
-  Result (aeneas_soroban_shim.Vec types.SeizeEntry)
+  Result context.Context
   := do
   loop
-    (fun (iter1, scaled1) =>
-      positions.liquidation.math.scale_seizures_to_received_loop.body env
-      received_usd planned_usd iter1 scaled1)
-    (iter, scaled)
+    (fun (iter1, cache1) =>
+      risk.validation.require_whole_unit_collateral_floor_loop.body env iter1
+      cache1)
+    (iter, cache)
 
-/-- [controller_aeneas::positions::liquidation::math::scale_seizures_to_received]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 626:0-670:1 -/
-def positions.liquidation.math.scale_seizures_to_received
-  (env : aeneas_soroban_shim.Env)
-  (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
-  (received_usd : math.fp.Wad) (planned_usd : math.fp.Wad) :
-  Result (aeneas_soroban_shim.Vec types.SeizeEntry)
+/-- [controller_aeneas::risk::validation::require_whole_unit_collateral_floor]:
+    Source: 'src/risk/validation.rs', lines 145:0-162:1 -/
+def risk.validation.require_whole_unit_collateral_floor
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (account : types.Account) :
+  Result context.Context
   := do
-  let b ←
-    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-      planned_usd math.fp.Wad.ZERO
-  if b
-  then
-    aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone
-      types.SeizeEntry.Insts.CoreCloneClone seized
-  else
-    let b1 ←
-      core.cmp.PartialOrd.ge.trait_default
-        math.fp.Wad.Insts.CoreCmpPartialOrdWad received_usd planned_usd
-    if b1
-    then
-      aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone
-        types.SeizeEntry.Insts.CoreCloneClone seized
-    else
-      let scaled ← aeneas_soroban_shim.Vec.new types.SeizeEntry env
-      let iter ← aeneas_soroban_shim.Vec.iter seized
-      positions.liquidation.math.scale_seizures_to_received_loop iter env
-        received_usd planned_usd scaled
+  let iter ← storage.iter_typed_positions account.supply_positions
+  risk.validation.require_whole_unit_collateral_floor_loop iter env cache
+
+/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::DebtPositionRaw> for controller_aeneas::types::DebtPosition}::from]:
+    Source: 'src/types.rs', lines 260:4-264:5
+    Visibility: public -/
+def types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from
+  (r : types.DebtPositionRaw) : Result types.DebtPosition := do
+  let r1 ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      r.scaled_amount
+  ok { scaled_amount := r1 }
 
 /-- [controller_aeneas::storage::iter_debt_positions]: loop body 0:
-    Source: 'src/storage.rs', lines 26:4-28:5 -/
+    Source: 'src/storage.rs', lines 63:4-65:5 -/
 @[rust_loop_body]
 def storage.iter_debt_positions_loop.body
   (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
@@ -4487,7 +3349,7 @@ def storage.iter_debt_positions_loop.body
     ok (cont (iter1, out1))
 
 /-- [controller_aeneas::storage::iter_debt_positions]: loop 0:
-    Source: 'src/storage.rs', lines 26:4-28:5 -/
+    Source: 'src/storage.rs', lines 63:4-65:5 -/
 @[rust_loop]
 def storage.iter_debt_positions_loop
   (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
@@ -4500,14 +3362,15 @@ def storage.iter_debt_positions_loop
     (iter, out)
 
 /-- [controller_aeneas::storage::iter_debt_positions]:
-    Source: 'src/storage.rs', lines 22:0-30:1 -/
+    Source: 'src/storage.rs', lines 59:0-67:1 -/
 def storage.iter_debt_positions
   (map : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw) :
   Result (aeneas_soroban_shim.VecIter (types.HubAssetKey ×
     types.DebtPosition))
   := do
+  let e ← aeneas_soroban_shim.empty_env
   let out ←
-    aeneas_soroban_shim.Vec.new (types.HubAssetKey × types.DebtPosition) ()
+    aeneas_soroban_shim.Vec.new (types.HubAssetKey × types.DebtPosition) e
   let iter ← aeneas_soroban_shim.Map.iter map
   let out1 ← storage.iter_debt_positions_loop iter out
   aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
@@ -4710,10 +3573,7108 @@ def risk.totals.calculate_account_risk_totals
   risk.totals.calculate_account_risk_totals_body env cache supply_positions
     borrow_positions
 
-/-- [controller_aeneas::positions::liquidation::plan::build_liquidation_plan]: loop body 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/plan.rs', lines 24:4-32:5 -/
+/-- [controller_aeneas::risk::validation::require_post_pool_risk_gates]:
+    Source: 'src/risk/validation.rs', lines 21:0-53:1 -/
+def risk.validation.require_post_pool_risk_gates
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (account : types.Account) :
+  Result context.Context
+  := do
+  let b ← types.Account.debt_free account
+  if b
+  then ok cache
+  else
+    let (totals, cache1) ←
+      risk.totals.calculate_account_risk_totals env cache
+        account.supply_positions account.borrow_positions
+    let b1 ←
+      core.cmp.PartialOrd.ge.trait_default
+        math.fp.Wad.Insts.CoreCmpPartialOrdWad totals.ltv_collateral
+        totals.total_debt
+    massert b1
+    spec_hooks.solvency_gate_checked account
+    let b2 ←
+      core.cmp.PartialOrd.ge.trait_default
+        math.fp.Wad.Insts.CoreCmpPartialOrdWad totals.health_factor
+        math.fp.Wad.ONE
+    massert b2
+    let i ← storage.get_min_borrow_collateral_usd_wad env
+    let floor ←
+      math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        i
+    let b3 ←
+      core.cmp.PartialEq.ne.trait_default math.fp.Wad.Insts.CoreCmpPartialEqWad
+        floor math.fp.Wad.ZERO
+    let cache2 ←
+      if b3
+      then
+        do
+        let b4 ←
+          core.cmp.PartialOrd.lt.trait_default
+            math.fp.Wad.Insts.CoreCmpPartialOrdWad totals.ltv_collateral floor
+        massert (¬ b4)
+        ok cache1
+      else ok cache1
+    risk.validation.require_whole_unit_collateral_floor env cache2 account
+
+/-- [controller_aeneas::positions::enforce_post_pool_solvency]:
+    Source: 'src/positions/mod.rs', lines 264:0-272:1 -/
+def positions.enforce_post_pool_solvency
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (account : types.Account) :
+  Result (Bool × context.Context × types.Account)
+  := do
+  let (restamped, cache1, account1) ←
+    risk.restamp_listed_supply_ltv cache account
+  let cache2 ←
+    risk.validation.require_post_pool_risk_gates env cache1 account1
+  ok (restamped, cache2, account1)
+
+/-- [controller_aeneas::positions::finalize::{impl core::cmp::PartialEq<controller_aeneas::positions::finalize::PositionSides> for controller_aeneas::positions::finalize::PositionSides}::eq]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/finalize.rs', lines 7:22-7:31
+    Visibility: public -/
+def positions.finalize.PositionSides.Insts.CoreCmpPartialEqPositionSides.eq
+  (self : positions.finalize.PositionSides)
+  (other : positions.finalize.PositionSides) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [controller_aeneas::positions::finalize::{impl core::cmp::PartialEq<controller_aeneas::positions::finalize::PositionSides> for controller_aeneas::positions::finalize::PositionSides}]
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/finalize.rs', lines 7:22-7:31 -/
+@[reducible]
+impl_def positions.finalize.PositionSides.Insts.CoreCmpPartialEqPositionSides :
+  core.cmp.PartialEq positions.finalize.PositionSides
+  positions.finalize.PositionSides := {
+  eq := positions.finalize.PositionSides.Insts.CoreCmpPartialEqPositionSides.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    positions.finalize.PositionSides.Insts.CoreCmpPartialEqPositionSides
+}
+
+/-- [controller_aeneas::positions::finalize::persist_account_positions]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/finalize.rs', lines 16:0-33:1 -/
+def positions.finalize.persist_account_positions
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64)
+  (account : types.Account) (sides : positions.finalize.PositionSides)
+  (remove_if_empty : Bool) :
+  Result Unit
+  := do
+  let b ←
+    core.cmp.PartialEq.ne.trait_default
+      positions.finalize.PositionSides.Insts.CoreCmpPartialEqPositionSides
+      sides positions.finalize.PositionSides.Debt
+  let account1 ←
+    if b
+    then
+      do
+      storage.set_supply_positions env account_id account.supply_positions
+      ok account
+    else ok account
+  let b1 ←
+    core.cmp.PartialEq.ne.trait_default
+      positions.finalize.PositionSides.Insts.CoreCmpPartialEqPositionSides
+      sides positions.finalize.PositionSides.Supply
+  let account2 ←
+    if b1
+    then
+      do
+      storage.set_debt_positions env account_id account1.borrow_positions
+      ok account1
+    else ok account1
+  storage.renew_user_account env account_id
+  if remove_if_empty
+  then account_store.cleanup_account_if_empty env account2 account_id
+  else ok ()
+
+/-- [controller_aeneas::positions::finalize::finalize_position_flow]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/finalize.rs', lines 36:0-47:1 -/
+def positions.finalize.finalize_position_flow
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64)
+  (account : types.Account) (cache : context.Context)
+  (sides : positions.finalize.PositionSides) (remove_if_empty : Bool) :
+  Result context.Context
+  := do
+  let cache1 ← context.Context.persist_spoke_usage cache
+  positions.finalize.persist_account_positions env account_id account sides
+    remove_if_empty
+  context.Context.emit_position_batch cache1 account_id account
+
+/-- [controller_aeneas::strategies::strategy_finalize]:
+    Source: 'src/strategies.rs', lines 36:0-44:1 -/
+def strategies.strategy_finalize
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64)
+  (account : types.Account) (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  let (_, cache1, account1) ←
+    positions.enforce_post_pool_solvency env cache account
+  let cache2 ←
+    positions.finalize.finalize_position_flow env account_id account1 cache1
+      positions.finalize.PositionSides.Both true
+  ok (account1, cache2)
+
+/-- [controller_aeneas::collections::push_unique_address]:
+    Source: 'src/collections.rs', lines 7:0-11:1
+    Visibility: public -/
+def collections.push_unique_address
+  (out : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  (addr : aeneas_soroban_shim.Address) :
+  Result (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  := do
+  let b ← aeneas_soroban_shim.Vec.contains out addr
+  if b
+  then ok out
+  else aeneas_soroban_shim.Vec.push_back out addr
+
+/-- [controller_aeneas::risk::totals::account_price_assets]: loop body 0:
+    Source: 'src/risk/totals.rs', lines 33:4-35:5 -/
 @[rust_loop_body]
-def positions.liquidation.plan.build_liquidation_plan_loop0.body
+def risk.totals.account_price_assets_loop0.body
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.HubAssetKey) ×
+    (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address))
+    (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done assets)
+  | some key =>
+    let assets1 ← collections.push_unique_address assets key.asset
+    ok (cont (iter1, assets1))
+
+/-- [controller_aeneas::risk::totals::account_price_assets]: loop 0:
+    Source: 'src/risk/totals.rs', lines 33:4-35:5 -/
+@[rust_loop]
+def risk.totals.account_price_assets_loop0
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  := do
+  loop
+    (fun (iter1, assets1) => risk.totals.account_price_assets_loop0.body iter1
+      assets1)
+    (iter, assets)
+
+/-- [controller_aeneas::risk::totals::account_price_assets]: loop body 1:
+    Source: 'src/risk/totals.rs', lines 36:4-38:5 -/
+@[rust_loop_body]
+def risk.totals.account_price_assets_loop1.body
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.HubAssetKey) ×
+    (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address))
+    (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done assets)
+  | some key =>
+    let assets1 ← collections.push_unique_address assets key.asset
+    ok (cont (iter1, assets1))
+
+/-- [controller_aeneas::risk::totals::account_price_assets]: loop 1:
+    Source: 'src/risk/totals.rs', lines 36:4-38:5 -/
+@[rust_loop]
+def risk.totals.account_price_assets_loop1
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  := do
+  loop
+    (fun (iter1, assets1) => risk.totals.account_price_assets_loop1.body iter1
+      assets1)
+    (iter, assets)
+
+/-- [controller_aeneas::risk::totals::account_price_assets]: loop body 2:
+    Source: 'src/risk/totals.rs', lines 39:4-41:5 -/
+@[rust_loop_body]
+def risk.totals.account_price_assets_loop2.body
+  (iter : aeneas_soroban_shim.VecIter aeneas_soroban_shim.Address)
+  (assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter
+    aeneas_soroban_shim.Address) × (aeneas_soroban_shim.Vec
+    aeneas_soroban_shim.Address)) (aeneas_soroban_shim.Vec
+    aeneas_soroban_shim.Address))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done assets)
+  | some asset =>
+    let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone asset
+    let assets1 ← collections.push_unique_address assets a
+    ok (cont (iter1, assets1))
+
+/-- [controller_aeneas::risk::totals::account_price_assets]: loop 2:
+    Source: 'src/risk/totals.rs', lines 39:4-41:5 -/
+@[rust_loop]
+def risk.totals.account_price_assets_loop2
+  (iter : aeneas_soroban_shim.VecIter aeneas_soroban_shim.Address)
+  (assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  := do
+  loop
+    (fun (iter1, assets1) => risk.totals.account_price_assets_loop2.body iter1
+      assets1)
+    (iter, assets)
+
+/-- [controller_aeneas::risk::totals::account_price_assets]:
+    Source: 'src/risk/totals.rs', lines 27:0-43:1 -/
+def risk.totals.account_price_assets
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (extras : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  := do
+  let assets ← aeneas_soroban_shim.Vec.new aeneas_soroban_shim.Address env
+  let v ← aeneas_soroban_shim.Map.keys account.supply_positions
+  let iter ← aeneas_soroban_shim.Vec.iter v
+  let assets1 ← risk.totals.account_price_assets_loop0 iter assets
+  let v1 ← aeneas_soroban_shim.Map.keys account.borrow_positions
+  let iter1 ← aeneas_soroban_shim.Vec.iter v1
+  let assets2 ← risk.totals.account_price_assets_loop1 iter1 assets1
+  let iter2 ← aeneas_soroban_shim.Vec.iter extras
+  risk.totals.account_price_assets_loop2 iter2 assets2
+
+/-- [controller_aeneas::context::{controller_aeneas::context::Context}::env]:
+    Source: 'src/context.rs', lines 43:4-45:5 -/
+def context.Context.impl.env
+  (self : context.Context) : Result aeneas_soroban_shim.Env := do
+  ok self.env
+
+/-- [controller_aeneas::strategies::prefetch_strategy_prices]:
+    Source: 'src/strategies.rs', lines 25:0-32:1 -/
+def strategies.prefetch_strategy_prices
+  (cache : context.Context) (account : types.Account)
+  (extra_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result context.Context
+  := do
+  let e ← context.Context.impl.env cache
+  let assets ← risk.totals.account_price_assets e account extra_assets
+  context.Context.fetch_prices cache assets
+
+/-- [controller_aeneas::storage::with_flash_guard]:
+    Source: 'src/storage.rs', lines 236:0-244:1 -/
+def storage.with_flash_guard
+  {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleTInst :
+  core.ops.function.FnOnce T1 Unit T) (env : aeneas_soroban_shim.Env)
+  (f : T1) :
+  Result T
+  := do
+  let prev ← storage.is_flash_loan_ongoing env
+  storage.set_flash_loan_ongoing env true
+  let out ← coreopsfunctionFnOnceT1TupleTInst.call_once f ()
+  if prev
+  then ok out
+  else storage.set_flash_loan_ongoing env false
+       ok out
+
+/-- [controller_aeneas::risk::validation::entry_auth::require_not_flash_loaning]:
+    Source: 'src/risk/../../../../../contracts/controller/src/risk/validation/entry_auth.rs', lines 13:0-19:1 -/
+def risk.validation.entry_auth.require_not_flash_loaning
+  (env : aeneas_soroban_shim.Env) : Result Unit := do
+  let b ← storage.is_flash_loan_ongoing env
+  massert (¬ b)
+
+/-- [controller_aeneas::risk::validation::entry_auth::require_authorized_caller]:
+    Source: 'src/risk/../../../../../contracts/controller/src/risk/validation/entry_auth.rs', lines 7:0-10:1 -/
+def risk.validation.entry_auth.require_authorized_caller
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address) :
+  Result Unit
+  := do
+  aeneas_soroban_shim.Address.require_auth caller
+  risk.validation.entry_auth.require_not_flash_loaning env
+
+/-- [controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_supply_position::{impl core::ops::function::FnOnce<(controller_aeneas::types::AccountPositionRaw,), controller_aeneas::types::AccountPosition> for controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_supply_position::{closure}}::call_once]:
+    Source: 'src/types.rs', lines 350:17-350:50 -/
+def
+  types.Account.get_or_create_supply_position.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRawAccountPosition.call_once
+  (c : types.Account.get_or_create_supply_position.closure)
+  (tupled_args : types.AccountPositionRaw) :
+  Result types.AccountPosition
+  := do
+  types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from
+    tupled_args
+
+/-- Trait implementation: [controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_supply_position::{impl core::ops::function::FnOnce<(controller_aeneas::types::AccountPositionRaw,), controller_aeneas::types::AccountPosition> for controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_supply_position::{closure}}]
+    Source: 'src/types.rs', lines 350:17-350:50 -/
+@[reducible]
+def
+  types.Account.get_or_create_supply_position.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRawAccountPosition
+  : core.ops.function.FnOnce
+  types.Account.get_or_create_supply_position.closure types.AccountPositionRaw
+  types.AccountPosition := {
+  call_once :=
+    types.Account.get_or_create_supply_position.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRawAccountPosition.call_once
+}
+
+/-- [controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_supply_position]:
+    Source: 'src/types.rs', lines 343:4-358:5
+    Visibility: public -/
+def types.Account.get_or_create_supply_position
+  (self : types.Account) (hub_asset : types.HubAssetKey)
+  (config : types.AssetConfig) :
+  Result types.AccountPosition
+  := do
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+  let o ← aeneas_soroban_shim.Map.get self.supply_positions hak
+  let o1 ←
+    core.option.Option.map
+      types.Account.get_or_create_supply_position.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRawAccountPosition
+      o ()
+  ok (core.option.Option.unwrap_or o1
+    ({
+       scaled_amount := math.fp.Ray.ZERO,
+       liquidation_threshold := config.liquidation_threshold,
+       liquidation_bonus := config.liquidation_bonus,
+       loan_to_value := config.loan_to_value,
+       liquidation_fees := config.liquidation_fees
+     } : types.AccountPosition))
+
+/-- [controller_aeneas::types::{impl core::cmp::PartialEq<controller_aeneas::types::AccountPosition> for controller_aeneas::types::AccountPosition}::eq]:
+    Source: 'src/types.rs', lines 135:33-135:42
+    Visibility: public -/
+def types.AccountPosition.Insts.CoreCmpPartialEqAccountPosition.eq
+  (self : types.AccountPosition) (other : types.AccountPosition) :
+  Result Bool
+  := do
+  let b ←
+    math.fp.Ray.Insts.CoreCmpPartialEqRay.eq self.scaled_amount
+      other.scaled_amount
+  if b
+  then
+    let b1 ←
+      math.fp.Bps.Insts.CoreCmpPartialEqBps.eq self.liquidation_threshold
+        other.liquidation_threshold
+    if b1
+    then
+      let b2 ←
+        math.fp.Bps.Insts.CoreCmpPartialEqBps.eq self.liquidation_bonus
+          other.liquidation_bonus
+      if b2
+      then
+        let b3 ←
+          math.fp.Bps.Insts.CoreCmpPartialEqBps.eq self.loan_to_value
+            other.loan_to_value
+        if b3
+        then
+          math.fp.Bps.Insts.CoreCmpPartialEqBps.eq self.liquidation_fees
+            other.liquidation_fees
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::cmp::PartialEq<controller_aeneas::types::AccountPosition> for controller_aeneas::types::AccountPosition}]
+    Source: 'src/types.rs', lines 135:33-135:42 -/
+@[reducible]
+impl_def types.AccountPosition.Insts.CoreCmpPartialEqAccountPosition :
+  core.cmp.PartialEq types.AccountPosition types.AccountPosition := {
+  eq := types.AccountPosition.Insts.CoreCmpPartialEqAccountPosition.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    types.AccountPosition.Insts.CoreCmpPartialEqAccountPosition
+}
+
+/-- [controller_aeneas::types::{impl core::clone::Clone for controller_aeneas::types::AccountPositionRaw}::clone]:
+    Source: 'src/types.rs', lines 125:9-125:14
+    Visibility: public -/
+def types.AccountPositionRaw.Insts.CoreCloneClone.clone
+  (self : types.AccountPositionRaw) : Result types.AccountPositionRaw := do
+  let i ← lift (core.clone.impls.CloneI128.clone self.scaled_amount)
+  let i1 ← lift (core.clone.impls.CloneU32.clone self.liquidation_threshold)
+  let i2 ← lift (core.clone.impls.CloneU32.clone self.liquidation_bonus)
+  let i3 ← lift (core.clone.impls.CloneU32.clone self.loan_to_value)
+  let i4 ← lift (core.clone.impls.CloneU32.clone self.liquidation_fees)
+  ok
+    {
+      scaled_amount := i,
+      liquidation_threshold := i1,
+      liquidation_bonus := i2,
+      loan_to_value := i3,
+      liquidation_fees := i4
+    }
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::clone::Clone for controller_aeneas::types::AccountPositionRaw}]
+    Source: 'src/types.rs', lines 125:9-125:14 -/
+@[reducible]
+def types.AccountPositionRaw.Insts.CoreCloneClone : core.clone.Clone
+  types.AccountPositionRaw := {
+  clone := types.AccountPositionRaw.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::clone::Clone for controller_aeneas::types::HubAssetKey}]
+    Source: 'src/types.rs', lines 28:9-28:14 -/
+@[reducible]
+def types.HubAssetKey.Insts.CoreCloneClone : core.clone.Clone types.HubAssetKey
+  := {
+  clone := types.HubAssetKey.Insts.CoreCloneClone.clone
+}
+
+/-- [controller_aeneas::risk::supply_refresh::health_factor]:
+    Source: 'src/risk/../../../../../contracts/controller/src/risk/supply_refresh.rs', lines 73:0-80:1 -/
+def risk.supply_refresh.health_factor
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (supply_positions : aeneas_soroban_shim.Map types.HubAssetKey
+  types.AccountPositionRaw)
+  (borrow_positions : aeneas_soroban_shim.Map types.HubAssetKey
+  types.DebtPositionRaw) :
+  Result (math.fp.Wad × context.Context)
+  := do
+  let (art, cache1) ←
+    risk.totals.calculate_account_risk_totals env cache supply_positions
+      borrow_positions
+  ok (art.health_factor, cache1)
+
+/-- [controller_aeneas::risk::position_params::clears_refresh_health_gate]:
+    Source: 'src/risk/../../../../../contracts/controller/src/risk/position_params.rs', lines 18:0-20:1 -/
+def risk.position_params.clears_refresh_health_gate
+  (health : math.fp.Wad) : Result Bool := do
+  let w ←
+    math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      constants.controller.THRESHOLD_UPDATE_MIN_HF_RAW
+  core.cmp.PartialOrd.ge.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+    health w
+
+/-- [controller_aeneas::risk::supply_refresh::clears_min_hf]:
+    Source: 'src/risk/../../../../../contracts/controller/src/risk/supply_refresh.rs', lines 52:0-70:1 -/
+def risk.supply_refresh.clears_min_hf
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (account : types.Account) (hub_asset : types.HubAssetKey)
+  (position : types.AccountPosition) (new_lt : math.fp.Bps) :
+  Result (Bool × context.Context)
+  := do
+  let supply_positions ←
+    aeneas_soroban_shim.Map.Insts.CoreCloneClone.clone
+      types.HubAssetKey.Insts.CoreCloneClone
+      types.AccountPositionRaw.Insts.CoreCloneClone account.supply_positions
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+  let apr ←
+    core.convert.IntoFrom.into
+      types.AccountPositionRaw.Insts.CoreConvertFromShared0AccountPosition
+      { position with liquidation_threshold := new_lt }
+  let supply_positions1 ←
+    aeneas_soroban_shim.Map.set supply_positions hak apr
+  let (w, cache1) ←
+    risk.supply_refresh.health_factor env cache supply_positions1
+      account.borrow_positions
+  let b ← risk.position_params.clears_refresh_health_gate w
+  ok (b, cache1)
+
+/-- [controller_aeneas::risk::supply_refresh::{impl core::cmp::PartialEq<controller_aeneas::risk::supply_refresh::RiskRefreshScope> for controller_aeneas::risk::supply_refresh::RiskRefreshScope}::eq]:
+    Source: 'src/risk/../../../../../contracts/controller/src/risk/supply_refresh.rs', lines 14:22-14:31
+    Visibility: public -/
+def
+  risk.supply_refresh.RiskRefreshScope.Insts.CoreCmpPartialEqRiskRefreshScope.eq
+  (self : risk.supply_refresh.RiskRefreshScope)
+  (other : risk.supply_refresh.RiskRefreshScope) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- [controller_aeneas::risk::position_params::ltv_under_stored_threshold]:
+    Source: 'src/risk/../../../../../contracts/controller/src/risk/position_params.rs', lines 43:0-59:1 -/
+def risk.position_params.ltv_under_stored_threshold
+  (env : aeneas_soroban_shim.Env) (stored_threshold : math.fp.Bps)
+  (config : types.AssetConfig) :
+  Result math.fp.Bps
+  := do
+  let b ←
+    core.cmp.PartialOrd.ge.trait_default math.fp.Bps.Insts.CoreCmpPartialOrdBps
+      stored_threshold config.liquidation_threshold
+  if b
+  then ok config.loan_to_value
+  else
+    let shortfall ←
+      math.fp.Bps.checked_sub config.liquidation_threshold env stored_threshold
+    let b1 ←
+      core.cmp.PartialOrd.ge.trait_default
+        math.fp.Bps.Insts.CoreCmpPartialOrdBps shortfall config.loan_to_value
+    if b1
+    then
+      math.fp.Bps.from (core.convert.IntoFrom core.convert.FromI128I32) 0#i32
+    else math.fp.Bps.checked_sub config.loan_to_value env shortfall
+
+/-- [controller_aeneas::risk::position_params::refresh_listed_supply_params]:
+    Source: 'src/risk/../../../../../contracts/controller/src/risk/position_params.rs', lines 23:0-37:1 -/
+def risk.position_params.refresh_listed_supply_params
+  (env : aeneas_soroban_shim.Env) (position : types.AccountPosition)
+  (config : types.AssetConfig) (refresh_liquidation : Bool) :
+  Result types.AccountPosition
+  := do
+  let (position1, config1) ←
+    if refresh_liquidation
+    then
+      ok
+        ({
+           position
+             with
+             liquidation_threshold := config.liquidation_threshold,
+             liquidation_bonus := config.liquidation_bonus,
+             liquidation_fees := config.liquidation_fees
+         }, config)
+    else ok (position, config)
+  let b ←
+    risk.position_params.ltv_under_stored_threshold env
+      position1.liquidation_threshold config1
+  ok { position1 with loan_to_value := b }
+
+/-- [controller_aeneas::risk::position_params::favors_liquidator]:
+    Source: 'src/risk/../../../../../contracts/controller/src/risk/position_params.rs', lines 8:0-15:1 -/
+def risk.position_params.favors_liquidator
+  (position : types.AccountPosition) (effective_config : types.AssetConfig) :
+  Result Bool
+  := do
+  let b ←
+    core.cmp.PartialOrd.lt.trait_default math.fp.Bps.Insts.CoreCmpPartialOrdBps
+      effective_config.liquidation_threshold position.liquidation_threshold
+  if b
+  then ok true
+  else
+    let b1 ←
+      core.cmp.PartialOrd.gt.trait_default
+        math.fp.Bps.Insts.CoreCmpPartialOrdBps
+        effective_config.liquidation_bonus position.liquidation_bonus
+    if b1
+    then ok true
+    else
+      core.cmp.PartialOrd.lt.trait_default
+        math.fp.Bps.Insts.CoreCmpPartialOrdBps
+        effective_config.liquidation_fees position.liquidation_fees
+
+/-- [controller_aeneas::risk::supply_refresh::refresh_supply_risk_params]:
+    Source: 'src/risk/../../../../../contracts/controller/src/risk/supply_refresh.rs', lines 25:0-48:1 -/
+def risk.supply_refresh.refresh_supply_risk_params
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (account : types.Account) (hub_asset : types.HubAssetKey)
+  (position : types.AccountPosition) (effective_config : types.AssetConfig)
+  (scope : risk.supply_refresh.RiskRefreshScope) :
+  Result (Bool × context.Context × types.AccountPosition)
+  := do
+  let b ←
+    risk.supply_refresh.RiskRefreshScope.Insts.CoreCmpPartialEqRiskRefreshScope.eq
+      scope risk.supply_refresh.RiskRefreshScope.FullTuple
+  let (cache1, effective_config1, refresh_liquidation) ←
+    if b
+    then
+      do
+      let b1 ←
+        risk.position_params.favors_liquidator position effective_config
+      if b1
+      then
+        let b2 ← types.Account.debt_free account
+        if b2
+        then ok (cache, effective_config, true)
+        else
+          let (refresh_liquidation1, cache2) ←
+            risk.supply_refresh.clears_min_hf env cache account hub_asset
+              position effective_config.liquidation_threshold
+          ok (cache2, effective_config, refresh_liquidation1)
+      else ok (cache, effective_config, true)
+    else ok (cache, effective_config, false)
+  let position1 ←
+    risk.position_params.refresh_listed_supply_params env position
+      effective_config1 refresh_liquidation
+  let b1 ←
+    core.cmp.PartialEq.ne.trait_default
+      types.AccountPosition.Insts.CoreCmpPartialEqAccountPosition position1
+      position
+  ok (b1, cache1, position1)
+
+/-- [controller_aeneas::positions::apply_leg_usage]:
+    Source: 'src/positions/mod.rs', lines 222:0-248:1 -/
+def positions.apply_leg_usage
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (spoke_id : Std.U32) (side : spoke_usage.UsageSide)
+  (hub_asset : types.HubAssetKey) (direction : positions.LegDirection)
+  (old_scaled : math.fp.Ray) (outcome : positions.LegOutcome) :
+  Result context.Context
+  := do
+  match direction with
+  | positions.LegDirection.Entry asset_decimals =>
+    let r ← math.fp.Ray.checked_sub outcome.new_scaled env old_scaled
+    context.Context.apply_spoke_entry cache spoke_id side hub_asset r
+      outcome.market_index asset_decimals
+  | positions.LegDirection.Exit =>
+    let r ← math.fp.Ray.checked_sub old_scaled env outcome.new_scaled
+    context.Context.apply_spoke_exit cache spoke_id side hub_asset r
+
+/-- [controller_aeneas::positions::{impl core::convert::From<&'_0 controller_aeneas::types::PoolPositionMutation> for controller_aeneas::positions::LegOutcome}::from]:
+    Source: 'src/positions/mod.rs', lines 205:4-211:5
+    Visibility: public -/
+def positions.LegOutcome.Insts.CoreConvertFromShared0PoolPositionMutation.from
+  (mutation : types.PoolPositionMutation) : Result positions.LegOutcome := do
+  let r ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      mutation.position.scaled_amount
+  let mir ←
+    types.MarketIndexRaw.Insts.CoreCloneClone.clone mutation.market_index
+  ok { new_scaled := r, market_index := mir, amount := mutation.actual_amount }
+
+/-- [controller_aeneas::context::{controller_aeneas::context::Context}::put_market_index]:
+    Source: 'src/context.rs', lines 167:4-169:5 -/
+def context.Context.put_market_index
+  (self : context.Context) (hub_asset : types.HubAssetKey)
+  (index : types.MarketIndexRaw) :
+  Result context.Context
+  := do
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+  let mir ← types.MarketIndexRaw.Insts.CoreCloneClone.clone index
+  let m ← aeneas_soroban_shim.Map.set self.market_indexes hak mir
+  ok { self with market_indexes := m }
+
+/-- [controller_aeneas::positions::supply_deposit::merge_supply_leg]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_deposit.rs', lines 122:0-170:1 -/
+def positions.supply_deposit.merge_supply_leg
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (action : types.PoolAction) (result : types.PoolPositionMutation)
+  (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  let (asset_config, cache1) ←
+    context.Context.require_spoke_asset cache account.spoke_id action.hub_asset
+  let position ←
+    types.Account.get_or_create_supply_position account action.hub_asset
+      asset_config
+  let outcome ←
+    positions.LegOutcome.Insts.CoreConvertFromShared0PoolPositionMutation.from
+      result
+  let cache2 ←
+    context.Context.put_market_index cache1 action.hub_asset
+      outcome.market_index
+  let (_, cache3, position1) ←
+    risk.supply_refresh.refresh_supply_risk_params env cache2 account
+      action.hub_asset { position with scaled_amount := outcome.new_scaled }
+      asset_config risk.supply_refresh.RiskRefreshScope.FullTuple
+  let cache4 ←
+    positions.apply_leg_usage env cache3 account.spoke_id
+      spoke_usage.UsageSide.Supply action.hub_asset
+      (positions.LegDirection.Entry result.asset_decimals)
+      position.scaled_amount outcome
+  let cache5 ←
+    context.Context.record_supply_position_update cache4
+      events.PositionAction.Supply action.hub_asset
+      outcome.market_index.supply_index action.amount position1
+  let account1 ←
+    supply_position.update_or_remove_supply_position account action.hub_asset
+      position1
+  ok (account1, cache5)
+
+/-- [controller_aeneas::positions::supply_deposit::merge_supply_batch]: loop body 0:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_deposit.rs', lines 115:4-117:5 -/
+@[rust_loop_body]
+def positions.supply_deposit.merge_supply_batch_loop.body
+  (env : aeneas_soroban_shim.Env)
+  (iter : core.iter.adapters.zip.Zip (aeneas_soroban_shim.VecIter
+  types.PoolSupplyEntry) (aeneas_soroban_shim.VecIter
+  types.PoolPositionMutation)) (account : types.Account)
+  (cache : context.Context) :
+  Result (ControlFlow ((core.iter.adapters.zip.Zip (aeneas_soroban_shim.VecIter
+    types.PoolSupplyEntry) (aeneas_soroban_shim.VecIter
+    types.PoolPositionMutation)) × types.Account × context.Context)
+    (types.Account × context.Context))
+  := do
+  let (o, iter1) ←
+    core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolSupplyEntry)
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolPositionMutation) iter
+  match o with
+  | none => ok (done (account, cache))
+  | some p =>
+    let (entry, result) := p
+    let (account1, cache1) ←
+      positions.supply_deposit.merge_supply_leg env account entry.action result
+        cache
+    ok (cont (iter1, account1, cache1))
+
+/-- [controller_aeneas::positions::supply_deposit::merge_supply_batch]: loop 0:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_deposit.rs', lines 115:4-117:5 -/
+@[rust_loop]
+def positions.supply_deposit.merge_supply_batch_loop
+  (iter : core.iter.adapters.zip.Zip (aeneas_soroban_shim.VecIter
+  types.PoolSupplyEntry) (aeneas_soroban_shim.VecIter
+  types.PoolPositionMutation)) (env : aeneas_soroban_shim.Env)
+  (account : types.Account) (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  loop
+    (fun (iter1, account1, cache1) =>
+      positions.supply_deposit.merge_supply_batch_loop.body env iter1 account1
+      cache1)
+    (iter, account, cache)
+
+/-- [controller_aeneas::positions::supply_deposit::merge_supply_batch]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_deposit.rs', lines 103:0-118:1 -/
+def positions.supply_deposit.merge_supply_batch
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (entries : aeneas_soroban_shim.Vec types.PoolSupplyEntry)
+  (results : aeneas_soroban_shim.Vec types.PoolPositionMutation)
+  (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  let i ← aeneas_soroban_shim.Vec.len results
+  let i1 ← aeneas_soroban_shim.Vec.len entries
+  massert (i = i1)
+  let vi ← aeneas_soroban_shim.Vec.iter entries
+  let vi1 ← aeneas_soroban_shim.Vec.iter results
+  let iter ←
+    core.iter.traits.iterator.Iterator.zip.trait_default
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolSupplyEntry) (core.iter.traits.collect.IntoIterator.Blanket
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolPositionMutation)) vi vi1
+  positions.supply_deposit.merge_supply_batch_loop iter env account cache
+
+/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::AccountPosition> for controller_aeneas::types::ScaledPositionRaw}::from]:
+    Source: 'src/types.rs', lines 175:4-179:5
+    Visibility: public -/
+def types.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from
+  (t : types.AccountPosition) : Result types.ScaledPositionRaw := do
+  let i ← math.fp.Ray.raw t.scaled_amount
+  ok { scaled_amount := i }
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::AccountPosition> for controller_aeneas::types::ScaledPositionRaw}]
+    Source: 'src/types.rs', lines 174:0-180:1 -/
+@[reducible]
+def types.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition :
+  core.convert.From types.ScaledPositionRaw types.AccountPosition := {
+  «from» :=
+    types.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from
+}
+
+/-- [controller_aeneas::positions::make_pool_action]:
+    Source: 'src/positions/mod.rs', lines 173:0-183:1 -/
+def positions.make_pool_action
+  {T0 : Type _} (coreconvertIntoT0ScaledPositionRawInst : core.convert.Into T0
+  types.ScaledPositionRaw) (position : T0) (amount : Std.I128)
+  (hub_asset : types.HubAssetKey) :
+  Result types.PoolAction
+  := do
+  let spr ← coreconvertIntoT0ScaledPositionRawInst.into position
+  ok { position := spr, amount, hub_asset }
+
+/-- [controller_aeneas::positions::supply_deposit::supply_entry_from_receipt]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_deposit.rs', lines 91:0-101:1 -/
+def positions.supply_deposit.supply_entry_from_receipt
+  (account : types.Account) (hub_asset : types.HubAssetKey)
+  (asset_config : types.AssetConfig) (received : Std.I128) :
+  Result types.PoolSupplyEntry
+  := do
+  let position ←
+    types.Account.get_or_create_supply_position account hub_asset asset_config
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+  let pa ←
+    positions.make_pool_action (core.convert.IntoFrom
+      types.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition)
+      position received hak
+  ok { action := pa }
+
+/-- [controller_aeneas::positions::supply_deposit::prepare_supply_entry]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_deposit.rs', lines 70:0-89:1 -/
+def positions.supply_deposit.prepare_supply_entry
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account : types.Account) (cache : context.Context)
+  (pool_addr : aeneas_soroban_shim.Address) (hub_asset : types.HubAssetKey)
+  (amount_in : Std.I128) :
+  Result (types.PoolSupplyEntry × context.Context)
+  := do
+  let (asset_config, cache1) ←
+    context.Context.require_spoke_asset cache account.spoke_id hub_asset
+  let received ←
+    payment_legs.transfer_amount_measured env hub_asset.asset caller pool_addr
+      amount_in errors.GenericError.AmountMustBePositive
+  let pse ←
+    positions.supply_deposit.supply_entry_from_receipt account hub_asset
+      asset_config received
+  ok (pse, cache1)
+
+/-- [controller_aeneas::positions::supply_deposit::prepare_supply_batch]: loop body 0:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_deposit.rs', lines 60:4-64:5 -/
+@[rust_loop_body]
+def positions.supply_deposit.prepare_supply_batch_loop.body
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account : types.Account) (pool_addr : aeneas_soroban_shim.Address)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (cache : context.Context)
+  (entries : aeneas_soroban_shim.Vec types.PoolSupplyEntry) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) × context.Context × (aeneas_soroban_shim.Vec
+    types.PoolSupplyEntry)) ((aeneas_soroban_shim.Vec types.PoolSupplyEntry) ×
+    context.Context))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (entries, cache))
+  | some p =>
+    let (market, requested) := p
+    let (pse, cache1) ←
+      positions.supply_deposit.prepare_supply_entry env caller account cache
+        pool_addr market requested
+    let entries1 ← aeneas_soroban_shim.Vec.push_back entries pse
+    ok (cont (iter1, cache1, entries1))
+
+/-- [controller_aeneas::positions::supply_deposit::prepare_supply_batch]: loop 0:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_deposit.rs', lines 60:4-64:5 -/
+@[rust_loop]
+def positions.supply_deposit.prepare_supply_batch_loop
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account : types.Account) (cache : context.Context)
+  (pool_addr : aeneas_soroban_shim.Address)
+  (entries : aeneas_soroban_shim.Vec types.PoolSupplyEntry) :
+  Result ((aeneas_soroban_shim.Vec types.PoolSupplyEntry) × context.Context)
+  := do
+  loop
+    (fun (iter1, cache1, entries1) =>
+      positions.supply_deposit.prepare_supply_batch_loop.body env caller
+      account pool_addr iter1 cache1 entries1)
+    (iter, cache, entries)
+
+/-- [controller_aeneas::positions::supply_deposit::prepare_supply_batch]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_deposit.rs', lines 51:0-66:1 -/
+def positions.supply_deposit.prepare_supply_batch
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account : types.Account)
+  (aggregated : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (cache : context.Context) (pool_addr : aeneas_soroban_shim.Address) :
+  Result ((aeneas_soroban_shim.Vec types.PoolSupplyEntry) × context.Context)
+  := do
+  let entries ← aeneas_soroban_shim.Vec.new types.PoolSupplyEntry env
+  let iter ← aeneas_soroban_shim.Vec.iter aggregated
+  positions.supply_deposit.prepare_supply_batch_loop iter env caller account
+    cache pool_addr entries
+
+/-- [controller_aeneas::positions::supply_deposit::process_deposit]: loop body 0:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_deposit.rs', lines 38:8-42:9 -/
+@[rust_loop_body]
+def positions.supply_deposit.process_deposit_loop.body
+  (account : types.Account)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (new_legs : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) × (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address))
+    (types.Account × (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (account, new_legs))
+  | some p =>
+    let (hub_asset, _) := p
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    let b ← aeneas_soroban_shim.Map.contains_key account.supply_positions hak
+    if b
+    then ok (cont (iter1, new_legs))
+    else
+      let new_legs1 ←
+        aeneas_soroban_shim.Vec.push_back new_legs hub_asset.asset
+      ok (cont (iter1, new_legs1))
+
+/-- [controller_aeneas::positions::supply_deposit::process_deposit]: loop 0:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_deposit.rs', lines 38:8-42:9 -/
+@[rust_loop]
+def positions.supply_deposit.process_deposit_loop
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (account : types.Account)
+  (new_legs : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (types.Account × (aeneas_soroban_shim.Vec
+    aeneas_soroban_shim.Address))
+  := do
+  loop
+    (fun (iter1, new_legs1) =>
+      positions.supply_deposit.process_deposit_loop.body account iter1
+      new_legs1)
+    (iter, new_legs)
+
+/-- [controller_aeneas::positions::supply_deposit::process_deposit]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_deposit.rs', lines 20:0-49:1 -/
+def positions.supply_deposit.process_deposit
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account : types.Account)
+  (aggregated : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  let cache1 ←
+    positions.validate_position_entry_gates env account aggregated cache
+      types.AccountPositionType.Deposit
+  let b ← types.Account.debt_free account
+  if b
+  then
+    let (pool_addr, cache2) ← context.Context.cached_pool_address cache1
+    let (entries, cache3) ←
+      positions.supply_deposit.prepare_supply_batch env caller account
+        aggregated cache2 pool_addr
+    let results ← external.pool.pool_supply_call env pool_addr entries
+    positions.supply_deposit.merge_supply_batch env account entries results
+      cache3
+  else
+    let new_legs ←
+      aeneas_soroban_shim.Vec.new aeneas_soroban_shim.Address env
+    let iter ← aeneas_soroban_shim.Vec.iter aggregated
+    let (account1, new_legs1) ←
+      positions.supply_deposit.process_deposit_loop iter account new_legs
+    let cache2 ← context.Context.fetch_prices cache1 new_legs1
+    let (pool_addr, cache3) ← context.Context.cached_pool_address cache2
+    let (entries, cache4) ←
+      positions.supply_deposit.prepare_supply_batch env caller account1
+        aggregated cache3 pool_addr
+    let results ← external.pool.pool_supply_call env pool_addr entries
+    positions.supply_deposit.merge_supply_batch env account1 entries results
+      cache4
+
+/-- [controller_aeneas::external::position_nft::{controller_aeneas::external::position_nft::PositionNftClient<'a>}::new]:
+    Source: 'src/external/position_nft.rs', lines 18:4-20:5 -/
+def external.position_nft.PositionNftClient.new
+  (env : aeneas_soroban_shim.Env) (contract : aeneas_soroban_shim.Address) :
+  Result external.position_nft.PositionNftClient
+  := do
+  ok { env, contract }
+
+/-- [controller_aeneas::external::position_nft::nft_try_owner_of_call]:
+    Source: 'src/external/position_nft.rs', lines 38:0-44:1 -/
+def external.position_nft.nft_try_owner_of_call
+  (env : aeneas_soroban_shim.Env) (nft : aeneas_soroban_shim.Address)
+  (account_id : Std.U64) :
+  Result (Option aeneas_soroban_shim.Address)
+  := do
+  let r ← U32.Insts.CoreConvertTryFromU64TryFromIntError.try_from account_id
+  let o ← core.result.Result.ok r
+  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let pnc ← external.position_nft.PositionNftClient.new env nft
+    let r1 ← external.position_nft.PositionNftClient.try_owner_of pnc val
+    match r1 with
+    | core.result.Result.Ok r2 =>
+      match r2 with
+      | core.result.Result.Ok owner => ok (some owner)
+      | core.result.Result.Err _ => ok none
+    | core.result.Result.Err _ => ok none
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+      aeneas_soroban_shim.Address residual
+
+/-- [controller_aeneas::storage::try_account_owner]:
+    Source: 'src/storage.rs', lines 179:0-182:1 -/
+def storage.try_account_owner
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64) :
+  Result (Option aeneas_soroban_shim.Address)
+  := do
+  let o ← storage.protocol.try_get_position_nft env
+  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    external.position_nft.nft_try_owner_of_call env val account_id
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+      aeneas_soroban_shim.Address residual
+
+/-- [controller_aeneas::storage::account_from_parts]:
+    Source: 'src/storage.rs', lines 164:0-171:1 -/
+def storage.account_from_parts
+  (owner : aeneas_soroban_shim.Address) («meta» : types.AccountMeta)
+  (supply_positions : aeneas_soroban_shim.Map types.HubAssetKey
+  types.AccountPositionRaw)
+  (borrow_positions : aeneas_soroban_shim.Map types.HubAssetKey
+  types.DebtPositionRaw) :
+  Result types.Account
+  := do
+  ok
+    { owner, spoke_id := «meta».spoke_id, supply_positions, borrow_positions
+    }
+
+/-- [controller_aeneas::storage::try_get_account]:
+    Source: 'src/storage.rs', lines 129:0-138:1 -/
+def storage.try_get_account
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64) :
+  Result (Option types.Account)
+  := do
+  let o ← storage.try_get_account_meta env account_id
+  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let o1 ← storage.try_account_owner env account_id
+    let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let m ← storage.get_supply_positions env account_id
+      let m1 ← storage.get_debt_positions env account_id
+      let a ← storage.account_from_parts val1 val m m1
+      ok (some a)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+        types.Account residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+      types.Account residual
+
+/-- [controller_aeneas::storage::get_account::{impl core::ops::function::FnOnce<(), controller_aeneas::types::Account> for controller_aeneas::storage::get_account::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/storage.rs', lines 124:24-124:80 -/
+def
+  storage.get_account.closure.Insts.CoreOpsFunctionFnOnceTupleAccount.call_once
+  (c : storage.get_account.closure) (_ : Unit) : Result types.Account := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::storage::get_account::{impl core::ops::function::FnOnce<(), controller_aeneas::types::Account> for controller_aeneas::storage::get_account::{closure}<'_0, '_1>}]
+    Source: 'src/storage.rs', lines 124:24-124:80 -/
+@[reducible]
+def storage.get_account.closure.Insts.CoreOpsFunctionFnOnceTupleAccount :
+  core.ops.function.FnOnce storage.get_account.closure Unit types.Account := {
+  call_once :=
+    storage.get_account.closure.Insts.CoreOpsFunctionFnOnceTupleAccount.call_once
+}
+
+/-- [controller_aeneas::storage::get_account]:
+    Source: 'src/storage.rs', lines 122:0-125:1 -/
+def storage.get_account
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64) :
+  Result types.Account
+  := do
+  let o ← storage.try_get_account env account_id
+  core.option.Option.unwrap_or_else
+    storage.get_account.closure.Insts.CoreOpsFunctionFnOnceTupleAccount o env
+
+/-- [controller_aeneas::account_store::is_owner_or_delegate::{impl core::ops::function::FnOnce<(controller_aeneas::types::PositionManagerConfig,), bool> for controller_aeneas::account_store::is_owner_or_delegate::{closure}}::call_once]:
+    Source: 'src/account_store.rs', lines 136:63-136:88 -/
+def
+  account_store.is_owner_or_delegate.closure.Insts.CoreOpsFunctionFnOnceTuplePositionManagerConfigBool.call_once
+  (c : account_store.is_owner_or_delegate.closure)
+  (tupled_args : types.PositionManagerConfig) :
+  Result Bool
+  := do
+  ok tupled_args.is_active
+
+/-- Trait implementation: [controller_aeneas::account_store::is_owner_or_delegate::{impl core::ops::function::FnOnce<(controller_aeneas::types::PositionManagerConfig,), bool> for controller_aeneas::account_store::is_owner_or_delegate::{closure}}]
+    Source: 'src/account_store.rs', lines 136:63-136:88 -/
+@[reducible]
+def
+  account_store.is_owner_or_delegate.closure.Insts.CoreOpsFunctionFnOnceTuplePositionManagerConfigBool
+  : core.ops.function.FnOnce account_store.is_owner_or_delegate.closure
+  types.PositionManagerConfig Bool := {
+  call_once :=
+    account_store.is_owner_or_delegate.closure.Insts.CoreOpsFunctionFnOnceTuplePositionManagerConfigBool.call_once
+}
+
+/-- [controller_aeneas::account_store::is_owner_or_delegate]:
+    Source: 'src/account_store.rs', lines 126:0-138:1 -/
+def account_store.is_owner_or_delegate
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64)
+  (caller : aeneas_soroban_shim.Address) (owner : aeneas_soroban_shim.Address)
+  :
+  Result Bool
+  := do
+  let b ←
+    aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress.eq caller owner
+  if b
+  then ok true
+  else
+    let o ← storage.get_position_manager env caller
+    let active_manager ←
+      core.option.Option.is_some_and
+        account_store.is_owner_or_delegate.closure.Insts.CoreOpsFunctionFnOnceTuplePositionManagerConfigBool
+        o ()
+    if active_manager
+    then
+      let v ← storage.get_delegates env account_id owner
+      aeneas_soroban_shim.Vec.contains v caller
+    else ok false
+
+/-- [controller_aeneas::account_store::require_owner_or_delegate]:
+    Source: 'src/account_store.rs', lines 141:0-151:1 -/
+def account_store.require_owner_or_delegate
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64)
+  (caller : aeneas_soroban_shim.Address) (owner : aeneas_soroban_shim.Address)
+  :
+  Result Unit
+  := do
+  let b ← account_store.is_owner_or_delegate env account_id caller owner
+  massert b
+
+/-- [controller_aeneas::storage::protocol::get_position_nft::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Address> for controller_aeneas::storage::protocol::get_position_nft::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/storage.rs', lines 190:28-190:86 -/
+def
+  storage.protocol.get_position_nft.closure.Insts.CoreOpsFunctionFnOnceTupleAddress.call_once
+  (c : storage.protocol.get_position_nft.closure) (_ : Unit) :
+  Result aeneas_soroban_shim.Address
+  := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::storage::protocol::get_position_nft::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Address> for controller_aeneas::storage::protocol::get_position_nft::{closure}<'_0, '_1>}]
+    Source: 'src/storage.rs', lines 190:28-190:86 -/
+@[reducible]
+def
+  storage.protocol.get_position_nft.closure.Insts.CoreOpsFunctionFnOnceTupleAddress
+  : core.ops.function.FnOnce storage.protocol.get_position_nft.closure Unit
+  aeneas_soroban_shim.Address := {
+  call_once :=
+    storage.protocol.get_position_nft.closure.Insts.CoreOpsFunctionFnOnceTupleAddress.call_once
+}
+
+/-- [controller_aeneas::storage::protocol::get_position_nft]:
+    Source: 'src/storage.rs', lines 188:4-191:5 -/
+def storage.protocol.get_position_nft
+  (env : aeneas_soroban_shim.Env) : Result aeneas_soroban_shim.Address := do
+  let o ← storage.protocol.try_get_position_nft env
+  core.option.Option.unwrap_or_else
+    storage.protocol.get_position_nft.closure.Insts.CoreOpsFunctionFnOnceTupleAddress
+    o env
+
+/-- [controller_aeneas::external::position_nft::nft_mint_call]:
+    Source: 'src/external/position_nft.rs', lines 32:0-34:1 -/
+def external.position_nft.nft_mint_call
+  (env : aeneas_soroban_shim.Env) (nft : aeneas_soroban_shim.Address)
+  («to» : aeneas_soroban_shim.Address) :
+  Result Std.U64
+  := do
+  let pnc ← external.position_nft.PositionNftClient.new env nft
+  let i ← external.position_nft.PositionNftClient.mint pnc «to»
+  ok (core.convert.num.FromU64U32.from i)
+
+/-- [controller_aeneas::account_store::create_account_with]:
+    Source: 'src/account_store.rs', lines 90:0-119:1 -/
+def account_store.create_account_with
+  (env : aeneas_soroban_shim.Env) (owner : aeneas_soroban_shim.Address)
+  (spoke_id : Std.U32) (mode : types.PositionMode) (cache : context.Context)
+  (admission : account_store.SpokeAdmission) :
+  Result ((Std.U64 × types.Account) × context.Context)
+  := do
+  massert (spoke_id >= 1#u32)
+  let cache1 ←
+    match admission with
+    | account_store.SpokeAdmission.ActiveOnly =>
+      do
+      let (_, cache2) ← context.Context.active_spoke cache spoke_id
+      ok cache2
+    | account_store.SpokeAdmission.AllowDeprecated =>
+      do
+      let (_, cache2) ← context.Context.spoke_config cache spoke_id
+      ok cache2
+  let nft ← storage.protocol.get_position_nft env
+  let account_id ← external.position_nft.nft_mint_call env nft owner
+  let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone owner
+  let m ←
+    aeneas_soroban_shim.Map.new types.HubAssetKey types.AccountPositionRaw env
+  let m1 ←
+    aeneas_soroban_shim.Map.new types.HubAssetKey types.DebtPositionRaw env
+  storage.set_account_meta env account_id { spoke_id, mode }
+  ok ((account_id,
+    { owner := a, spoke_id, supply_positions := m, borrow_positions := m1 }),
+    cache1)
+
+/-- [controller_aeneas::account_store::create_account]:
+    Source: 'src/account_store.rs', lines 70:0-85:1 -/
+def account_store.create_account
+  (env : aeneas_soroban_shim.Env) (owner : aeneas_soroban_shim.Address)
+  (spoke_id : Std.U32) (mode : types.PositionMode) (cache : context.Context) :
+  Result ((Std.U64 × types.Account) × context.Context)
+  := do
+  account_store.create_account_with env owner spoke_id mode cache
+    account_store.SpokeAdmission.ActiveOnly
+
+/-- [controller_aeneas::account_store::require_spoke_match]:
+    Source: 'src/account_store.rs', lines 54:0-58:1 -/
+def account_store.require_spoke_match
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (spoke_id : Std.U32) :
+  Result Unit
+  := do
+  massert (¬ (spoke_id != account.spoke_id))
+
+/-- [controller_aeneas::account_store::load_or_create_account]:
+    Source: 'src/account_store.rs', lines 25:0-51:1 -/
+def account_store.load_or_create_account
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64) (spoke_id : Std.U32) (mode : types.PositionMode)
+  (guard : account_store.AccountGuard) (cache : context.Context) :
+  Result ((Std.U64 × types.Account) × context.Context)
+  := do
+  if account_id = 0#u64
+  then account_store.create_account env caller spoke_id mode cache
+  else
+    let account ← storage.get_account env account_id
+    match guard with
+    | account_store.AccountGuard.Supply =>
+      account_store.require_spoke_match env account spoke_id
+      ok ((account_id, account), cache)
+    | account_store.AccountGuard.Migrate =>
+      account_store.require_owner_or_delegate env account_id caller
+        account.owner
+      account_store.require_spoke_match env account spoke_id
+      ok ((account_id, account), cache)
+    | account_store.AccountGuard.Multiply =>
+      account_store.require_owner_or_delegate env account_id caller
+        account.owner
+      account_store.require_spoke_match env account spoke_id
+      account_store.require_mode_match env account mode
+      ok ((account_id, account), cache)
+
+/-- [controller_aeneas::types::{controller_aeneas::types::Account}::is_empty]:
+    Source: 'src/types.rs', lines 325:4-327:5
+    Visibility: public -/
+def types.Account.is_empty (self : types.Account) : Result Bool := do
+  let b ← aeneas_soroban_shim.Map.is_empty self.supply_positions
+  if b
+  then aeneas_soroban_shim.Map.is_empty self.borrow_positions
+  else ok false
+
+/-- [controller_aeneas::flash_still_open::require_flash_position_still_open]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_still_open.rs', lines 7:0-21:1 -/
+def flash_still_open.require_flash_position_still_open
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (debt : types.HubAssetKey) :
+  Result Unit
+  := do
+  let b ← types.Account.is_empty account
+  massert (¬ b)
+  let b1 ← types.Account.debt_free account
+  massert (¬ b1)
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone debt
+  let o ← aeneas_soroban_shim.Map.get account.borrow_positions hak
+  match o with
+  | none => fail panic
+  | some pos =>
+    massert (pos.scaled_amount > 0#i128)
+    let b2 ← aeneas_soroban_shim.Map.is_empty account.supply_positions
+    massert (¬ b2)
+
+/-- [controller_aeneas::flash_receipts::collect_collateral_deposits::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::flash_receipts::collect_collateral_deposits::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_receipts.rs', lines 17:28-17:82 -/
+def
+  flash_receipts.collect_collateral_deposits.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+  (c : flash_receipts.collect_collateral_deposits.closure) (_ : Unit) :
+  Result Std.I128
+  := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::flash_receipts::collect_collateral_deposits::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::flash_receipts::collect_collateral_deposits::{closure}<'_0, '_1>}]
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_receipts.rs', lines 17:28-17:82 -/
+@[reducible]
+def
+  flash_receipts.collect_collateral_deposits.closure.Insts.CoreOpsFunctionFnOnceTupleI128
+  : core.ops.function.FnOnce flash_receipts.collect_collateral_deposits.closure
+  Unit Std.I128 := {
+  call_once :=
+    flash_receipts.collect_collateral_deposits.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+}
+
+/-- [controller_aeneas::flash_receipts::collect_collateral_deposits]: loop body 0:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_receipts.rs', lines 14:4-27:5 -/
+@[rust_loop_body]
+def flash_receipts.collect_collateral_deposits_loop.body
+  (env : aeneas_soroban_shim.Env) (controller : aeneas_soroban_shim.Address)
+  (before : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (deposits : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) × (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
+    (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done deposits)
+  | some p =>
+    let (hub_asset, min_amount) := p
+    let a ←
+      aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone hub_asset.asset
+    let o1 ← aeneas_soroban_shim.Map.get before a
+    let baseline ←
+      core.option.Option.unwrap_or_else
+        flash_receipts.collect_collateral_deposits.closure.Insts.CoreOpsFunctionFnOnceTupleI128
+        o1 env
+    let delta ←
+      payment_legs.balance_delta_since env hub_asset.asset controller baseline
+    massert (delta >= min_amount)
+    if delta > 0#i128
+    then
+      let deposits1 ←
+        aeneas_soroban_shim.Vec.push_back deposits (hub_asset, delta)
+      ok (cont (iter1, deposits1))
+    else ok (cont (iter1, deposits))
+
+/-- [controller_aeneas::flash_receipts::collect_collateral_deposits]: loop 0:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_receipts.rs', lines 14:4-27:5 -/
+@[rust_loop]
+def flash_receipts.collect_collateral_deposits_loop
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (env : aeneas_soroban_shim.Env) (controller : aeneas_soroban_shim.Address)
+  (before : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128)
+  (deposits : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  := do
+  loop
+    (fun (iter1, deposits1) =>
+      flash_receipts.collect_collateral_deposits_loop.body env controller
+      before iter1 deposits1)
+    (iter, deposits)
+
+/-- [controller_aeneas::flash_receipts::collect_collateral_deposits]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_receipts.rs', lines 7:0-34:1 -/
+def flash_receipts.collect_collateral_deposits
+  (env : aeneas_soroban_shim.Env) (controller : aeneas_soroban_shim.Address)
+  (collaterals : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (before : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128) :
+  Result (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  := do
+  let deposits ←
+    aeneas_soroban_shim.Vec.new (types.HubAssetKey × Std.I128) env
+  let iter ← aeneas_soroban_shim.Vec.iter collaterals
+  let deposits1 ←
+    flash_receipts.collect_collateral_deposits_loop iter env controller before
+      deposits
+  let b ← aeneas_soroban_shim.Vec.is_empty deposits1
+  massert (¬ b)
+  ok deposits1
+
+/-- [controller_aeneas::payment_legs::refund_controller_balance_delta]:
+    Source: 'src/payment_legs.rs', lines 94:0-105:1 -/
+def payment_legs.refund_controller_balance_delta
+  (env : aeneas_soroban_shim.Env) (asset : aeneas_soroban_shim.Address)
+  (balance_before : Std.I128) (refund_to : aeneas_soroban_shim.Address) :
+  Result Unit
+  := do
+  let controller ← aeneas_soroban_shim.Env.current_contract_address env
+  let excess ←
+    payment_legs.balance_delta_since env asset controller balance_before
+  if excess > 0#i128
+  then
+    let c ← aeneas_soroban_shim.token.Client.new env asset
+    aeneas_soroban_shim.token.Client.transfer c controller refund_to excess
+  else ok ()
+
+/-- [controller_aeneas::flash_position::refund_listed_assets::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::flash_position::refund_listed_assets::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 229:28-229:82 -/
+def
+  flash_position.refund_listed_assets.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+  (c : flash_position.refund_listed_assets.closure) (_ : Unit) :
+  Result Std.I128
+  := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::flash_position::refund_listed_assets::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::flash_position::refund_listed_assets::{closure}<'_0, '_1>}]
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 229:28-229:82 -/
+@[reducible]
+def
+  flash_position.refund_listed_assets.closure.Insts.CoreOpsFunctionFnOnceTupleI128
+  : core.ops.function.FnOnce flash_position.refund_listed_assets.closure Unit
+  Std.I128 := {
+  call_once :=
+    flash_position.refund_listed_assets.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+}
+
+/-- [controller_aeneas::flash_position::refund_listed_assets]: loop body 0:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 226:4-231:5 -/
+@[rust_loop_body]
+def flash_position.refund_listed_assets_loop.body
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (before : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128)
+  (iter : aeneas_soroban_shim.VecIter aeneas_soroban_shim.Address) :
+  Result (ControlFlow (aeneas_soroban_shim.VecIter aeneas_soroban_shim.Address)
+    Unit)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done ())
+  | some asset =>
+    let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone asset
+    let o1 ← aeneas_soroban_shim.Map.get before a
+    let baseline ←
+      core.option.Option.unwrap_or_else
+        flash_position.refund_listed_assets.closure.Insts.CoreOpsFunctionFnOnceTupleI128
+        o1 env
+    payment_legs.refund_controller_balance_delta env asset baseline caller
+    ok (cont iter1)
+
+/-- [controller_aeneas::flash_position::refund_listed_assets]: loop 0:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 226:4-231:5 -/
+@[rust_loop]
+def flash_position.refund_listed_assets_loop
+  (iter : aeneas_soroban_shim.VecIter aeneas_soroban_shim.Address)
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (before : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128) :
+  Result Unit
+  := do
+  loop
+    (fun iter1 => flash_position.refund_listed_assets_loop.body env caller
+      before iter1)
+    iter
+
+/-- [controller_aeneas::flash_position::refund_listed_assets]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 220:0-232:1 -/
+def flash_position.refund_listed_assets
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (refund_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  (before : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128) :
+  Result Unit
+  := do
+  let iter ← aeneas_soroban_shim.Vec.iter refund_assets
+  flash_position.refund_listed_assets_loop iter env caller before
+
+/-- [controller_aeneas::payment_legs::snapshot_balances]: loop body 0:
+    Source: 'src/payment_legs.rs', lines 82:4-88:5 -/
+@[rust_loop_body]
+def payment_legs.snapshot_balances_loop.body
+  {T0 : Type _} {Clause0_IntoIter : Type _}
+  (coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst :
+  core.iter.traits.collect.IntoIterator T0 aeneas_soroban_shim.Address
+  Clause0_IntoIter) (env : aeneas_soroban_shim.Env)
+  (holder : aeneas_soroban_shim.Address) (iter : Clause0_IntoIter)
+  (snapshot : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128) :
+  Result (ControlFlow (Clause0_IntoIter × (aeneas_soroban_shim.Map
+    aeneas_soroban_shim.Address Std.I128)) (aeneas_soroban_shim.Map
+    aeneas_soroban_shim.Address Std.I128))
+  := do
+  let (o, iter1) ←
+    coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst.iteratorInst.next
+      iter
+  match o with
+  | none => ok (done snapshot)
+  | some asset =>
+    let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone asset
+    let b ← aeneas_soroban_shim.Map.contains_key snapshot a
+    if b
+    then ok (cont (iter1, snapshot))
+    else
+      let c ← aeneas_soroban_shim.token.Client.new env asset
+      let balance ← aeneas_soroban_shim.token.Client.balance c holder
+      let snapshot1 ← aeneas_soroban_shim.Map.set snapshot asset balance
+      ok (cont (iter1, snapshot1))
+
+/-- [controller_aeneas::payment_legs::snapshot_balances]: loop 0:
+    Source: 'src/payment_legs.rs', lines 82:4-88:5 -/
+@[rust_loop]
+def payment_legs.snapshot_balances_loop
+  {T0 : Type _} {Clause0_IntoIter : Type _}
+  (coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst :
+  core.iter.traits.collect.IntoIterator T0 aeneas_soroban_shim.Address
+  Clause0_IntoIter) (iter : Clause0_IntoIter) (env : aeneas_soroban_shim.Env)
+  (holder : aeneas_soroban_shim.Address)
+  (snapshot : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128) :
+  Result (aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128)
+  := do
+  loop
+    (fun (iter1, snapshot1) => payment_legs.snapshot_balances_loop.body
+      coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst env holder
+      iter1 snapshot1)
+    (iter, snapshot)
+
+/-- [controller_aeneas::payment_legs::snapshot_balances]:
+    Source: 'src/payment_legs.rs', lines 76:0-90:1 -/
+def payment_legs.snapshot_balances
+  {T0 : Type _} {Clause0_IntoIter : Type _}
+  (coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst :
+  core.iter.traits.collect.IntoIterator T0 aeneas_soroban_shim.Address
+  Clause0_IntoIter) (env : aeneas_soroban_shim.Env)
+  (holder : aeneas_soroban_shim.Address) (assets : T0) :
+  Result (aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128)
+  := do
+  let snapshot ←
+    aeneas_soroban_shim.Map.new aeneas_soroban_shim.Address Std.I128 env
+  let iter ←
+    coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst.into_iter
+      assets
+  payment_legs.snapshot_balances_loop
+    coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst iter env
+    holder snapshot
+
+/-- [controller_aeneas::flash_receipts::require_forwarded_receipt]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_receipts.rs', lines 41:0-43:1 -/
+def flash_receipts.require_forwarded_receipt
+  (env : aeneas_soroban_shim.Env) (forwarded : Std.I128) : Result Unit := do
+  massert (forwarded > 0#i128)
+
+/-- [controller_aeneas::flash_receipts::require_mint_receipt]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_receipts.rs', lines 36:0-39:1 -/
+def flash_receipts.require_mint_receipt
+  (env : aeneas_soroban_shim.Env) (reported : Std.I128) (measured : Std.I128) :
+  Result Unit
+  := do
+  massert (measured = reported)
+  massert (measured > 0#i128)
+
+/-- [controller_aeneas::flash_position::mint_and_forward]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 156:0-190:1 -/
+def flash_position.mint_and_forward
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (debt : types.HubAssetKey) (amount : Std.I128)
+  (receiver : aeneas_soroban_shim.Address) (cache : context.Context) :
+  Result (Std.I128 × types.Account × context.Context)
+  := do
+  let controller ← aeneas_soroban_shim.Env.current_contract_address env
+  let c ← aeneas_soroban_shim.token.Client.new env debt.asset
+  let before ← aeneas_soroban_shim.token.Client.balance c controller
+  let (reported, account1, cache1) ←
+    strategies.borrow_into_controller env account debt amount false
+      events.PositionAction.FlashPos cache
+  let measured ←
+    payment_legs.balance_delta_since env debt.asset controller before
+  flash_receipts.require_mint_receipt env reported measured
+  let forwarded ←
+    payment_legs.transfer_amount_measured env debt.asset controller receiver
+      measured errors.GenericError.AmountMustBePositive
+  flash_receipts.require_forwarded_receipt env forwarded
+  ok (forwarded, account1, cache1)
+
+/-- [controller_aeneas::flash_position::process_flash_position::{closure}::{impl core::ops::function::FnMut<((controller_aeneas::types::HubAssetKey, i128),), aeneas_soroban_shim::Address> for controller_aeneas::flash_position::process_flash_position::{closure}::{closure}}::call_mut]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 105:39-105:71 -/
+def
+  flash_position.process_flash_position.closure.closure.Insts.CoreOpsFunctionFnMutTuplePairHubAssetKeyI128Address.call_mut
+  (c : flash_position.process_flash_position.closure.closure)
+  (tupled_args : (types.HubAssetKey × Std.I128)) :
+  Result (aeneas_soroban_shim.Address ×
+    flash_position.process_flash_position.closure.closure)
+  := do
+  let (hub_asset, _) := tupled_args
+  ok (hub_asset.asset, c)
+
+/-- [controller_aeneas::flash_position::process_flash_position::{closure}::{impl core::ops::function::FnOnce<((controller_aeneas::types::HubAssetKey, i128),), aeneas_soroban_shim::Address> for controller_aeneas::flash_position::process_flash_position::{closure}::{closure}}::call_once]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 105:39-105:71 -/
+def
+  flash_position.process_flash_position.closure.closure.Insts.CoreOpsFunctionFnOnceTuplePairHubAssetKeyI128Address.call_once
+  (c : flash_position.process_flash_position.closure.closure)
+  (p : (types.HubAssetKey × Std.I128)) :
+  Result aeneas_soroban_shim.Address
+  := do
+  let (a, _) ←
+    flash_position.process_flash_position.closure.closure.Insts.CoreOpsFunctionFnMutTuplePairHubAssetKeyI128Address.call_mut
+      c p
+  ok a
+
+/-- Trait implementation: [controller_aeneas::flash_position::process_flash_position::{closure}::{impl core::ops::function::FnOnce<((controller_aeneas::types::HubAssetKey, i128),), aeneas_soroban_shim::Address> for controller_aeneas::flash_position::process_flash_position::{closure}::{closure}}]
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 105:39-105:71 -/
+@[reducible]
+def
+  flash_position.process_flash_position.closure.closure.Insts.CoreOpsFunctionFnOnceTuplePairHubAssetKeyI128Address
+  : core.ops.function.FnOnce
+  flash_position.process_flash_position.closure.closure (types.HubAssetKey ×
+  Std.I128) aeneas_soroban_shim.Address := {
+  call_once :=
+    flash_position.process_flash_position.closure.closure.Insts.CoreOpsFunctionFnOnceTuplePairHubAssetKeyI128Address.call_once
+}
+
+/-- Trait implementation: [controller_aeneas::flash_position::process_flash_position::{closure}::{impl core::ops::function::FnMut<((controller_aeneas::types::HubAssetKey, i128),), aeneas_soroban_shim::Address> for controller_aeneas::flash_position::process_flash_position::{closure}::{closure}}]
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 105:39-105:71 -/
+@[reducible]
+def
+  flash_position.process_flash_position.closure.closure.Insts.CoreOpsFunctionFnMutTuplePairHubAssetKeyI128Address
+  : core.ops.function.FnMut
+  flash_position.process_flash_position.closure.closure (types.HubAssetKey ×
+  Std.I128) aeneas_soroban_shim.Address := {
+  FnOnceInst :=
+    flash_position.process_flash_position.closure.closure.Insts.CoreOpsFunctionFnOnceTuplePairHubAssetKeyI128Address
+  call_mut :=
+    flash_position.process_flash_position.closure.closure.Insts.CoreOpsFunctionFnMutTuplePairHubAssetKeyI128Address.call_mut
+}
+
+/-- [controller_aeneas::flash_position::process_flash_position::{impl core::ops::function::FnOnce<(), (i128, aeneas_soroban_shim::Map<aeneas_soroban_shim::Address, i128>, aeneas_soroban_shim::Map<aeneas_soroban_shim::Address, i128>, controller_aeneas::types::Account, controller_aeneas::context::Context)> for controller_aeneas::flash_position::process_flash_position::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7>}::call_once]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 96:39-126:9 -/
+def
+  flash_position.process_flash_position.closure.Insts.CoreOpsFunctionFnOnceTupleTupleI128MapAddressI128MapAddressI128AccountContext.call_once
+  (c : flash_position.process_flash_position.closure) (_ : Unit) :
+  Result (Std.I128 × (aeneas_soroban_shim.Map aeneas_soroban_shim.Address
+    Std.I128) × (aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128)
+    × types.Account × context.Context)
+  := do
+  let (account, cache, e, hak, i, a, a1, v, v1, a2, i1, b) := c
+  let (amount_received, account1, cache1) ←
+    flash_position.mint_and_forward e account hak i a cache
+  let vi ← aeneas_soroban_shim.Vec.iter v
+  let m ←
+    core.iter.traits.iterator.Iterator.map.default
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      (types.HubAssetKey × Std.I128))
+      flash_position.process_flash_position.closure.closure.Insts.CoreOpsFunctionFnMutTuplePairHubAssetKeyI128Address
+      vi ()
+  let collateral_before ←
+    payment_legs.snapshot_balances
+      (core.iter.traits.collect.IntoIterator.Blanket
+      (core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      (types.HubAssetKey × Std.I128))
+      flash_position.process_flash_position.closure.closure.Insts.CoreOpsFunctionFnMutTuplePairHubAssetKeyI128Address))
+      e a1 m
+  let vi1 ← aeneas_soroban_shim.Vec.iter v1
+  let refund_before ←
+    payment_legs.snapshot_balances
+      (core.iter.traits.collect.IntoIterator.Blanket
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      aeneas_soroban_shim.Address)) e a1 vi1
+  flash_position.invoke_receiver e a a2 i1 hak.asset i amount_received a1 b
+  ok (amount_received, collateral_before, refund_before, account1, cache1)
+
+/-- Trait implementation: [controller_aeneas::flash_position::process_flash_position::{impl core::ops::function::FnOnce<(), (i128, aeneas_soroban_shim::Map<aeneas_soroban_shim::Address, i128>, aeneas_soroban_shim::Map<aeneas_soroban_shim::Address, i128>, controller_aeneas::types::Account, controller_aeneas::context::Context)> for controller_aeneas::flash_position::process_flash_position::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7>}]
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 96:39-126:9 -/
+@[reducible]
+def
+  flash_position.process_flash_position.closure.Insts.CoreOpsFunctionFnOnceTupleTupleI128MapAddressI128MapAddressI128AccountContext
+  : core.ops.function.FnOnce flash_position.process_flash_position.closure Unit
+  (Std.I128 × (aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128)
+  × (aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128) ×
+  types.Account × context.Context) := {
+  call_once :=
+    flash_position.process_flash_position.closure.Insts.CoreOpsFunctionFnOnceTupleTupleI128MapAddressI128MapAddressI128AccountContext.call_once
+}
+
+/-- [controller_aeneas::flash_position::process_flash_position]: loop body 0:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 88:4-90:5 -/
+@[rust_loop_body]
+def flash_position.process_flash_position_loop.body
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (extra_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) × (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address))
+    (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done extra_assets)
+  | some p =>
+    let (hub_asset, _) := p
+    let a ←
+      aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone hub_asset.asset
+    let extra_assets1 ← aeneas_soroban_shim.Vec.push_back extra_assets a
+    ok (cont (iter1, extra_assets1))
+
+/-- [controller_aeneas::flash_position::process_flash_position]: loop 0:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 88:4-90:5 -/
+@[rust_loop]
+def flash_position.process_flash_position_loop
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (extra_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  := do
+  loop
+    (fun (iter1, extra_assets1) =>
+      flash_position.process_flash_position_loop.body iter1 extra_assets1)
+    (iter, extra_assets)
+
+/-- [controller_aeneas::flash_position::process_flash_position]:
+    Source: 'src/../../../../contracts/controller/src/strategies/flash_position.rs', lines 41:0-152:1 -/
+def flash_position.process_flash_position
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (params : flash_position.FlashPositionParams) :
+  Result Std.U64
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  validation.require_positive_amount env params.amount
+  spoke_config.require_hub_active env params.debt.hub_id
+  flash_admission.require_flash_position_mode env params.mode
+  validation.require_wasm_receiver env params.receiver
+  let (controller, cache) ←
+    flash_admission.require_flash_position_receiver env params.receiver
+      params.debt
+  let ((account_id, account), cache1) ←
+    account_store.load_or_create_account env caller params.account_id
+      params.spoke_id params.mode account_store.AccountGuard.Multiply cache
+  let cache2 ←
+    flash_inputs.validate_collaterals env cache1 account params.collaterals
+  let cache3 ←
+    flash_inputs.validate_refund_assets env cache2 account.spoke_id
+      params.debt.hub_id params.collaterals params.refund_assets
+  let a ←
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone params.debt.asset
+  let extra_assets ←
+    aeneas_soroban_shim.Vec.from_array env (Array.make 1#usize [ a ])
+  let iter ← aeneas_soroban_shim.Vec.iter params.collaterals
+  let extra_assets1 ←
+    flash_position.process_flash_position_loop iter extra_assets
+  let cache4 ←
+    strategies.prefetch_strategy_prices cache3 account extra_assets1
+  let (amount_received, collateral_before, refund_before, account1, cache5) ←
+    storage.with_flash_guard
+      flash_position.process_flash_position.closure.Insts.CoreOpsFunctionFnOnceTupleTupleI128MapAddressI128MapAddressI128AccountContext
+      env (account, cache4, env, params.debt, params.amount, params.receiver,
+      controller, params.collaterals, params.refund_assets, caller, account_id,
+      params.data)
+  let deposits ←
+    flash_receipts.collect_collateral_deposits env controller
+      params.collaterals collateral_before
+  let (account2, cache6) ←
+    positions.supply_deposit.process_deposit env controller account1 deposits
+      cache5
+  flash_position.refund_listed_assets env caller params.refund_assets
+    refund_before
+  flash_still_open.require_flash_position_still_open env account2 params.debt
+  let (account3, _) ←
+    strategies.strategy_finalize env account_id account2 cache6
+  flash_still_open.require_flash_position_still_open env account3 params.debt
+  let a1 ←
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone params.debt.asset
+  let a2 ←
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone params.receiver
+  let a3 ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone caller
+  events.FlashPositionEvent.publish
+    {
+      account_id,
+      hub_id := params.debt.hub_id,
+      asset := a1,
+      receiver := a2,
+      caller := a3,
+      amount := params.amount,
+      amount_received,
+      fee := 0#i128
+    } env
+  ok account_id
+
+/-- [controller_aeneas::router_validation::use_passthrough]:
+    Source: 'src/../../../../contracts/controller/src/strategies/swap/validation.rs', lines 12:0-24:1 -/
+def router_validation.use_passthrough
+  (env : aeneas_soroban_shim.Env) (token_in : aeneas_soroban_shim.Address)
+  (token_out : aeneas_soroban_shim.Address) (swap : aeneas_soroban_shim.Bytes)
+  :
+  Result Bool
+  := do
+  let b ←
+    aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress.eq token_in
+      token_out
+  if b
+  then let b1 ← aeneas_soroban_shim.Bytes.is_empty swap
+       massert b1
+       ok true
+  else ok false
+
+/-- [controller_aeneas::routed_strategy::swap_tokens_or_passthrough]:
+    Source: 'src/routed_strategy.rs', lines 19:0-32:1 -/
+def routed_strategy.swap_tokens_or_passthrough
+  (env : aeneas_soroban_shim.Env) (refund_to : aeneas_soroban_shim.Address)
+  (token_in : aeneas_soroban_shim.Address) (amount_in : Std.I128)
+  (token_out : aeneas_soroban_shim.Address) (swap : aeneas_soroban_shim.Bytes)
+  :
+  Result Std.I128
+  := do
+  let b ← router_validation.use_passthrough env token_in token_out swap
+  if b
+  then ok amount_in
+  else
+    routed_strategy.swap_tokens env refund_to token_in amount_in token_out swap
+
+/-- [controller_aeneas::multiply::collect_initial_multiply_payment]:
+    Source: 'src/../../../../contracts/controller/src/strategies/multiply.rs', lines 155:0-197:1 -/
+def multiply.collect_initial_multiply_payment
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (collateral : types.HubAssetKey) (debt : types.HubAssetKey)
+  (initial_payment : Option (types.HubAssetKey × Std.I128))
+  (convert_swap : Option aeneas_soroban_shim.Bytes) :
+  Result (Std.I128 × Std.I128)
+  := do
+  let o ← core.option.Option.as_ref initial_payment
+  match o with
+  | none => ok (0#i128, 0#i128)
+  | some p =>
+    let (payment, payment_amount) := p
+    validation.require_positive_amount env payment_amount
+    let a ← aeneas_soroban_shim.Env.current_contract_address env
+    let received ←
+      payment_legs.transfer_amount_measured env payment.asset caller a
+        payment_amount errors.GenericError.AmountMustBePositive
+    let b ←
+      aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress.eq
+        payment.asset collateral.asset
+    if b
+    then ok (received, 0#i128)
+    else
+      let b1 ←
+        aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress.eq
+          payment.asset debt.asset
+      if b1
+      then ok (0#i128, received)
+      else
+        let o1 ← core.option.Option.as_ref convert_swap
+        match o1 with
+        | none => fail panic
+        | some convert =>
+          let collateral_amount ←
+            routed_strategy.swap_tokens env caller payment.asset received
+              collateral.asset convert
+          ok (collateral_amount, 0#i128)
+
+/-- [controller_aeneas::types::{impl core::cmp::PartialEq<controller_aeneas::types::HubAssetKey> for controller_aeneas::types::HubAssetKey}::eq]:
+    Source: 'src/types.rs', lines 28:27-28:36
+    Visibility: public -/
+def types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq
+  (self : types.HubAssetKey) (other : types.HubAssetKey) : Result Bool := do
+  if self.hub_id = other.hub_id
+  then
+    aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress.eq self.asset
+      other.asset
+  else ok false
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::cmp::PartialEq<controller_aeneas::types::HubAssetKey> for controller_aeneas::types::HubAssetKey}]
+    Source: 'src/types.rs', lines 28:27-28:36 -/
+@[reducible]
+impl_def types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey :
+  core.cmp.PartialEq types.HubAssetKey types.HubAssetKey := {
+  eq := types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey
+}
+
+/-- [controller_aeneas::multiply::validate_multiply_request]:
+    Source: 'src/../../../../contracts/controller/src/strategies/multiply.rs', lines 129:0-151:1 -/
+def multiply.validate_multiply_request
+  (env : aeneas_soroban_shim.Env) (collateral : types.HubAssetKey)
+  (debt : types.HubAssetKey) (mode : types.PositionMode)
+  (debt_to_flash_loan : Std.I128) :
+  Result Unit
+  := do
+  match mode with
+  | types.PositionMode.Normal => fail panic
+  | types.PositionMode.Multiply =>
+    let b ←
+      core.cmp.impls.PartialEqShared.ne
+        types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey collateral debt
+    massert b
+    validation.require_positive_amount env debt_to_flash_loan
+  | types.PositionMode.Long =>
+    let b ←
+      core.cmp.PartialEq.ne.trait_default
+        aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress
+        collateral.asset debt.asset
+    massert b
+    validation.require_positive_amount env debt_to_flash_loan
+  | types.PositionMode.Short =>
+    let b ←
+      core.cmp.PartialEq.ne.trait_default
+        aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress
+        collateral.asset debt.asset
+    massert b
+    validation.require_positive_amount env debt_to_flash_loan
+
+/-- [controller_aeneas::multiply::process_multiply::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::multiply::process_multiply::{closure#1}<'_0, '_1>}::call_once]:
+    Source: 'src/../../../../contracts/controller/src/strategies/multiply.rs', lines 101:24-101:77 -/
+def
+  multiply.process_multiply.closure_1.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+  (c : multiply.process_multiply.closure_1) (_ : Unit) : Result Std.I128 := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::multiply::process_multiply::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::multiply::process_multiply::{closure#1}<'_0, '_1>}]
+    Source: 'src/../../../../contracts/controller/src/strategies/multiply.rs', lines 101:24-101:77 -/
+@[reducible]
+def multiply.process_multiply.closure_1.Insts.CoreOpsFunctionFnOnceTupleI128 :
+  core.ops.function.FnOnce multiply.process_multiply.closure_1 Unit Std.I128
+  := {
+  call_once :=
+    multiply.process_multiply.closure_1.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+}
+
+/-- [controller_aeneas::multiply::process_multiply::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::multiply::process_multiply::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/../../../../contracts/controller/src/strategies/multiply.rs', lines 88:24-88:77 -/
+def
+  multiply.process_multiply.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+  (c : multiply.process_multiply.closure) (_ : Unit) : Result Std.I128 := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::multiply::process_multiply::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::multiply::process_multiply::{closure}<'_0, '_1>}]
+    Source: 'src/../../../../contracts/controller/src/strategies/multiply.rs', lines 88:24-88:77 -/
+@[reducible]
+def multiply.process_multiply.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
+  core.ops.function.FnOnce multiply.process_multiply.closure Unit Std.I128 := {
+  call_once :=
+    multiply.process_multiply.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+}
+
+/-- [controller_aeneas::multiply::process_multiply]:
+    Source: 'src/../../../../contracts/controller/src/strategies/multiply.rs', lines 33:0-125:1 -/
+def multiply.process_multiply
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (params : multiply.MultiplyParams) :
+  Result Std.U64
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  multiply.validate_multiply_request env params.collateral params.debt
+    params.mode params.debt_to_flash_loan
+  let cache ← context.Context.new env
+  let ((account_id, account), cache1) ←
+    account_store.load_or_create_account env caller params.account_id
+      params.spoke_id params.mode account_store.AccountGuard.Multiply cache
+  let cache2 ←
+    positions.require_can_supply env cache1 account.spoke_id params.collateral
+  let a ←
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone
+      params.collateral.asset
+  let a1 ←
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone params.debt.asset
+  let extra_assets ←
+    aeneas_soroban_shim.Vec.from_array env (Array.make 2#usize [ a, a1 ])
+  let (initial_payment, extra_assets1) ←
+    match params.initial_payment with
+    | none => ok (none, extra_assets)
+    | some p =>
+      do
+      let (payment, _) := p
+      let a2 ←
+        aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone payment.asset
+      let extra_assets2 ← aeneas_soroban_shim.Vec.push_back extra_assets a2
+      ok (params.initial_payment, extra_assets2)
+  let cache3 ←
+    strategies.prefetch_strategy_prices cache2 account extra_assets1
+  let (collateral_amount, debt_extra) ←
+    multiply.collect_initial_multiply_payment env caller params.collateral
+      params.debt initial_payment params.convert_swap
+  let (amount_received, account1, cache4) ←
+    strategies.borrow_into_controller env account params.debt
+      params.debt_to_flash_loan true events.PositionAction.Multiply cache3
+  let o ← lift (I128.checked_add amount_received debt_extra)
+  let swap_amount_in ←
+    core.option.Option.unwrap_or_else
+      multiply.process_multiply.closure.Insts.CoreOpsFunctionFnOnceTupleI128 o
+      env
+  let swapped_collateral ←
+    routed_strategy.swap_tokens_or_passthrough env caller params.debt.asset
+      swap_amount_in params.collateral.asset params.swap
+  let o1 ← lift (I128.checked_add collateral_amount swapped_collateral)
+  let total_collateral ←
+    core.option.Option.unwrap_or_else
+      multiply.process_multiply.closure_1.Insts.CoreOpsFunctionFnOnceTupleI128
+      o1 env
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone params.collateral
+  let deposit_assets ←
+    aeneas_soroban_shim.Vec.from_array env
+      (Array.make 1#usize [ (hak, total_collateral) ])
+  let a2 ← aeneas_soroban_shim.Env.current_contract_address env
+  let (account2, cache5) ←
+    positions.supply_deposit.process_deposit env a2 account1 deposit_assets
+      cache4
+  let _ ← strategies.strategy_finalize env account_id account2 cache5
+  match initial_payment with
+  | none => ok account_id
+  | some p =>
+    let (payment, payment_amount) := p
+    events.InitialMultiplyPaymentEvent.publish
+      { token := payment.asset, amount := payment_amount, account_id } env
+    ok account_id
+
+/-- [controller_aeneas::router_input::remaining_router_input]:
+    Source: 'src/../../../../contracts/controller/src/strategies/swap/settlement.rs', lines 5:0-19:1 -/
+def router_input.remaining_router_input
+  (env : aeneas_soroban_shim.Env) (amount_in : Std.I128) (in_before : Std.I128)
+  (in_after : Std.I128) :
+  Result Std.I128
+  := do
+  massert (in_after <= in_before)
+  let actual_spent ← in_before - in_after
+  massert (actual_spent <= amount_in)
+  amount_in - actual_spent
+
+/-- [controller_aeneas::router_refund::refund_router_input]:
+    Source: 'src/../../../../contracts/controller/src/strategies/swap/refund.rs', lines 6:0-19:1 -/
+def router_refund.refund_router_input
+  (env : aeneas_soroban_shim.Env)
+  (token_in_client : aeneas_soroban_shim.token.Client)
+  (controller : aeneas_soroban_shim.Address)
+  (refund_to : aeneas_soroban_shim.Address) (amount_in : Std.I128)
+  (in_before : Std.I128) (in_after : Std.I128) :
+  Result Unit
+  := do
+  let leftover ←
+    router_input.remaining_router_input env amount_in in_before in_after
+  if leftover > 0#i128
+  then
+    aeneas_soroban_shim.token.Client.transfer token_in_client controller
+      refund_to leftover
+  else ok ()
+
+/-- [controller_aeneas::router_validation::require_router_input]:
+    Source: 'src/../../../../contracts/controller/src/strategies/swap/validation.rs', lines 7:0-10:1 -/
+def router_validation.require_router_input
+  (env : aeneas_soroban_shim.Env) (amount_in : Std.I128)
+  (swap : aeneas_soroban_shim.Bytes) :
+  Result Unit
+  := do
+  validation.require_positive_amount env amount_in
+  let b ← aeneas_soroban_shim.Bytes.is_empty swap
+  massert (¬ b)
+
+/-- [controller_aeneas::router_validation::verify_router_output]:
+    Source: 'src/../../../../contracts/controller/src/strategies/swap/validation.rs', lines 27:0-36:1 -/
+def router_validation.verify_router_output
+  (env : aeneas_soroban_shim.Env) (token_out : aeneas_soroban_shim.Address)
+  (balance_before : Std.I128) :
+  Result Std.I128
+  := do
+  let a ← aeneas_soroban_shim.Env.current_contract_address env
+  let received ←
+    payment_legs.balance_delta_since env token_out a balance_before
+  massert (received > 0#i128)
+  ok received
+
+/-- [controller_aeneas::account_store::remove_account_and_burn_nft]:
+    Source: 'src/account_store.rs', lines 155:0-159:1 -/
+def account_store.remove_account_and_burn_nft
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64) : Result Unit := do
+  storage.remove_account_entry env account_id
+  let nft ← storage.protocol.get_position_nft env
+  external.position_nft.nft_burn_call env nft account_id
+
+/-- [controller_aeneas::events::{controller_aeneas::events::CreateMarketEvent}::from_params]:
+    Source: 'src/events.rs', lines 105:4-125:5
+    Visibility: public -/
+def events.CreateMarketEvent.from_params
+  (hub_id : Std.U32) (base_asset : aeneas_soroban_shim.Address)
+  (market_address : aeneas_soroban_shim.Address)
+  (params : types.MarketParamsRaw) :
+  Result events.CreateMarketEvent
+  := do
+  ok
+    {
+      hub_id,
+      base_asset,
+      max_borrow_rate := params.max_borrow_rate,
+      base_borrow_rate := params.base_borrow_rate,
+      slope1 := params.slope1,
+      slope2 := params.slope2,
+      slope3 := params.slope3,
+      mid_utilization := params.mid_utilization,
+      optimal_utilization := params.optimal_utilization,
+      max_utilization := params.max_utilization,
+      reserve_factor := params.reserve_factor,
+      market_address
+    }
+
+/-- [controller_aeneas::events::{controller_aeneas::events::UpdateMarketParamsEvent}::from_rate_model]:
+    Source: 'src/events.rs', lines 150:4-164:5
+    Visibility: public -/
+def events.UpdateMarketParamsEvent.from_rate_model
+  (hub_id : Std.U32) (asset : aeneas_soroban_shim.Address)
+  (model : types.InterestRateModel) :
+  Result events.UpdateMarketParamsEvent
+  := do
+  ok
+    {
+      hub_id,
+      asset,
+      max_borrow_rate := model.max_borrow_rate,
+      base_borrow_rate := model.base_borrow_rate,
+      slope1 := model.slope1,
+      slope2 := model.slope2,
+      slope3 := model.slope3,
+      mid_utilization := model.mid_utilization,
+      optimal_utilization := model.optimal_utilization,
+      max_utilization := model.max_utilization,
+      reserve_factor := model.reserve_factor
+    }
+
+/-- [controller_aeneas::ownable::get_owner]:
+    Source: 'src/ownable.rs', lines 15:0-17:1
+    Visibility: public -/
+def ownable.get_owner
+  (e : aeneas_soroban_shim.Env) :
+  Result (Option aeneas_soroban_shim.Address)
+  := do
+  let s ← aeneas_soroban_shim.Env.storage e
+  let i ← aeneas_soroban_shim.Storage.instance s
+  aeneas_soroban_shim.Instance.get aeneas_soroban_shim.Address i
+    ownable.OwnableStorageKey.Owner
+
+/-- [controller_aeneas::ownable::enforce_owner_auth]:
+    Source: 'src/ownable.rs', lines 19:0-25:1
+    Visibility: public -/
+def ownable.enforce_owner_auth
+  (e : aeneas_soroban_shim.Env) : Result aeneas_soroban_shim.Address := do
+  let o ← ownable.get_owner e
+  match o with
+  | none => fail panic
+  | some owner => aeneas_soroban_shim.Address.require_auth owner
+                  ok owner
+
+/-- [controller_aeneas::storage::get_pool::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Address> for controller_aeneas::storage::get_pool::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/storage.rs', lines 226:37-226:96 -/
+def storage.get_pool.closure.Insts.CoreOpsFunctionFnOnceTupleAddress.call_once
+  (c : storage.get_pool.closure) (_ : Unit) :
+  Result aeneas_soroban_shim.Address
+  := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::storage::get_pool::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Address> for controller_aeneas::storage::get_pool::{closure}<'_0, '_1>}]
+    Source: 'src/storage.rs', lines 226:37-226:96 -/
+@[reducible]
+def storage.get_pool.closure.Insts.CoreOpsFunctionFnOnceTupleAddress :
+  core.ops.function.FnOnce storage.get_pool.closure Unit
+  aeneas_soroban_shim.Address := {
+  call_once :=
+    storage.get_pool.closure.Insts.CoreOpsFunctionFnOnceTupleAddress.call_once
+}
+
+/-- [controller_aeneas::storage::get_pool]:
+    Source: 'src/storage.rs', lines 225:0-227:1 -/
+def storage.get_pool
+  (env : aeneas_soroban_shim.Env) : Result aeneas_soroban_shim.Address := do
+  let o ← storage.try_get_pool env
+  core.option.Option.unwrap_or_else
+    storage.get_pool.closure.Insts.CoreOpsFunctionFnOnceTupleAddress o env
+
+/-- [controller_aeneas::markets::create_liquidity_pool]:
+    Source: 'src/markets.rs', lines 121:0-137:1 -/
+def markets.create_liquidity_pool
+  (env : aeneas_soroban_shim.Env) (hub_id : Std.U32)
+  (asset : aeneas_soroban_shim.Address) (params : types.MarketParamsRaw) :
+  Result aeneas_soroban_shim.Address
+  := do
+  spoke_config.require_hub_active env hub_id
+  let b ←
+    aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress.eq
+      params.asset_id asset
+  massert b
+  let pool_address ← storage.get_pool env
+  external.pool.pool_create_market_call env pool_address hub_id params
+  let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone pool_address
+  let cme ← events.CreateMarketEvent.from_params hub_id asset a params
+  events.CreateMarketEvent.publish cme env
+  ok pool_address
+
+/-- [controller_aeneas::market_admin_entry::create_liquidity_pool]:
+    Source: 'src/market_admin_entry.rs', lines 15:0-15:13 -/
+def market_admin_entry.create_liquidity_pool
+  (env : aeneas_soroban_shim.Env) (hub_id : Std.U32)
+  (asset : aeneas_soroban_shim.Address) (params : types.MarketParamsRaw) :
+  Result aeneas_soroban_shim.Address
+  := do
+  let _ ← ownable.enforce_owner_auth env
+  storage.renew_controller_instance env
+  markets.create_liquidity_pool env hub_id asset params
+
+/-- [controller_aeneas::markets::market_params_update::{controller_aeneas::markets::market_params_update::FreshPoolContext}::cached_pool_address]:
+    Source: 'src/markets.rs', lines 154:8-156:9 -/
+def markets.market_params_update.FreshPoolContext.cached_pool_address
+  (self : markets.market_params_update.FreshPoolContext) :
+  Result (aeneas_soroban_shim.Address ×
+    markets.market_params_update.FreshPoolContext)
+  := do
+  let a ← storage.get_pool self.env
+  ok (a, self)
+
+/-- [controller_aeneas::markets::market_params_update::{controller_aeneas::markets::market_params_update::FreshPoolContext}::new]:
+    Source: 'src/markets.rs', lines 150:8-152:9 -/
+def markets.market_params_update.FreshPoolContext.new
+  (env : aeneas_soroban_shim.Env) :
+  Result markets.market_params_update.FreshPoolContext
+  := do
+  let c ← context.Context.new env
+  ok c
+
+/-- [controller_aeneas::markets::market_params_update::upgrade_liquidity_pool_params]:
+    Source: 'src/markets.rs', lines 161:4-176:5 -/
+def markets.market_params_update.upgrade_liquidity_pool_params
+  (env : aeneas_soroban_shim.Env) (hub_asset : types.HubAssetKey)
+  (params : types.InterestRateModel) :
+  Result Unit
+  := do
+  let cache ← markets.market_params_update.FreshPoolContext.new env
+  let (pool_addr, _) ←
+    markets.market_params_update.FreshPoolContext.cached_pool_address cache
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+  let v ← aeneas_soroban_shim.Vec.from_array env (Array.make 1#usize [ hak ])
+  external.pool.pool_update_indexes_call env pool_addr v
+  external.pool.pool_update_params_call env pool_addr hub_asset params
+  let a ←
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone hub_asset.asset
+  let umpe ←
+    events.UpdateMarketParamsEvent.from_rate_model hub_asset.hub_id a params
+  events.UpdateMarketParamsEvent.publish umpe env
+
+/-- [controller_aeneas::market_admin_entry::upgrade_liquidity_pool_params]:
+    Source: 'src/market_admin_entry.rs', lines 28:0-28:13 -/
+def market_admin_entry.upgrade_liquidity_pool_params
+  (env : aeneas_soroban_shim.Env) (hub_asset : types.HubAssetKey)
+  (params : types.InterestRateModel) :
+  Result Unit
+  := do
+  let _ ← ownable.enforce_owner_auth env
+  storage.renew_controller_instance env
+  markets.market_params_update.upgrade_liquidity_pool_params env hub_asset
+    params
+
+/-- [controller_aeneas::positions::liquidation::curve::is_socializable_bad_debt]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 42:0-44:1 -/
+def positions.liquidation.curve.is_socializable_bad_debt
+  (total_debt : math.fp.Wad) (total_collateral : math.fp.Wad) :
+  Result Bool
+  := do
+  let b ←
+    core.cmp.PartialOrd.gt.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      total_debt total_collateral
+  if b
+  then
+    let i ← constants.controller.BAD_DEBT_USD_THRESHOLD
+    let w ←
+      math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        i
+    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      total_collateral w
+  else ok false
+
+/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::DebtPosition> for controller_aeneas::types::ScaledPositionRaw}::from]:
+    Source: 'src/types.rs', lines 183:4-187:5
+    Visibility: public -/
+def types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from
+  (t : types.DebtPosition) : Result types.ScaledPositionRaw := do
+  let i ← math.fp.Ray.raw t.scaled_amount
+  ok { scaled_amount := i }
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::DebtPosition> for controller_aeneas::types::ScaledPositionRaw}]
+    Source: 'src/types.rs', lines 182:0-188:1 -/
+@[reducible]
+def types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition :
+  core.convert.From types.ScaledPositionRaw types.DebtPosition := {
+  «from» :=
+    types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from
+}
+
+/-- [controller_aeneas::positions::liquidation::bad_debt::execute_bad_debt_cleanup]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/bad_debt.rs', lines 22:4-34:5 -/
+@[rust_loop_body]
+def positions.liquidation.bad_debt.execute_bad_debt_cleanup_loop0.body
+  (i : Std.U32)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+  types.AccountPosition)) (cache : context.Context)
+  (entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    types.AccountPosition)) × context.Context × (aeneas_soroban_shim.Vec
+    types.PoolSeizeEntry)) (context.Context × (aeneas_soroban_shim.Vec
+    types.PoolSeizeEntry)))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (cache, entries))
+  | some p =>
+    let (hub_asset, position) := p
+    let cache1 ←
+      context.Context.apply_spoke_exit cache i spoke_usage.UsageSide.Supply
+        hub_asset position.scaled_amount
+    let spr ←
+      core.convert.IntoFrom.into
+        types.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition
+        position
+    let entries1 ←
+      aeneas_soroban_shim.Vec.push_back entries
+        ({
+           hub_asset,
+           side := types.AccountPositionType.Deposit,
+           position := spr
+         } : types.PoolSeizeEntry)
+    ok (cont (iter1, cache1, entries1))
+
+/-- [controller_aeneas::positions::liquidation::bad_debt::execute_bad_debt_cleanup]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/bad_debt.rs', lines 22:4-34:5 -/
+@[rust_loop]
+def positions.liquidation.bad_debt.execute_bad_debt_cleanup_loop0
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+  types.AccountPosition)) (cache : context.Context) (i : Std.U32)
+  (entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry) :
+  Result (context.Context × (aeneas_soroban_shim.Vec types.PoolSeizeEntry))
+  := do
+  loop
+    (fun (iter1, cache1, entries1) =>
+      positions.liquidation.bad_debt.execute_bad_debt_cleanup_loop0.body i
+      iter1 cache1 entries1)
+    (iter, cache, entries)
+
+/-- [controller_aeneas::positions::liquidation::bad_debt::execute_bad_debt_cleanup]: loop body 1:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/bad_debt.rs', lines 35:4-47:5 -/
+@[rust_loop_body]
+def positions.liquidation.bad_debt.execute_bad_debt_cleanup_loop1.body
+  (i : Std.U32)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+  types.DebtPosition)) (cache : context.Context)
+  (entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    types.DebtPosition)) × context.Context × (aeneas_soroban_shim.Vec
+    types.PoolSeizeEntry)) (context.Context × (aeneas_soroban_shim.Vec
+    types.PoolSeizeEntry)))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (cache, entries))
+  | some p =>
+    let (hub_asset, position) := p
+    let cache1 ←
+      context.Context.apply_spoke_exit cache i spoke_usage.UsageSide.Borrow
+        hub_asset position.scaled_amount
+    let spr ←
+      core.convert.IntoFrom.into
+        types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition
+        position
+    let entries1 ←
+      aeneas_soroban_shim.Vec.push_back entries
+        ({ hub_asset, side := types.AccountPositionType.Borrow, position := spr
+         } : types.PoolSeizeEntry)
+    ok (cont (iter1, cache1, entries1))
+
+/-- [controller_aeneas::positions::liquidation::bad_debt::execute_bad_debt_cleanup]: loop 1:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/bad_debt.rs', lines 35:4-47:5 -/
+@[rust_loop]
+def positions.liquidation.bad_debt.execute_bad_debt_cleanup_loop1
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+  types.DebtPosition)) (cache : context.Context) (i : Std.U32)
+  (entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry) :
+  Result (context.Context × (aeneas_soroban_shim.Vec types.PoolSeizeEntry))
+  := do
+  loop
+    (fun (iter1, cache1, entries1) =>
+      positions.liquidation.bad_debt.execute_bad_debt_cleanup_loop1.body i
+      iter1 cache1 entries1)
+    (iter, cache, entries)
+
+/-- [controller_aeneas::positions::liquidation::bad_debt::execute_bad_debt_cleanup]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/bad_debt.rs', lines 14:0-61:1 -/
+def positions.liquidation.bad_debt.execute_bad_debt_cleanup
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (account_id : Std.U64) (account : types.Account)
+  (totals : risk.totals.AccountRiskTotals) :
+  Result context.Context
+  := do
+  let entries ← aeneas_soroban_shim.Vec.new types.PoolSeizeEntry env
+  let iter ← storage.iter_typed_positions account.supply_positions
+  let (cache1, entries1) ←
+    positions.liquidation.bad_debt.execute_bad_debt_cleanup_loop0 iter cache
+      account.spoke_id entries
+  let iter1 ← storage.iter_debt_positions account.borrow_positions
+  let (cache2, entries2) ←
+    positions.liquidation.bad_debt.execute_bad_debt_cleanup_loop1 iter1 cache1
+      account.spoke_id entries1
+  let (pool_addr, cache3) ← context.Context.cached_pool_address cache2
+  external.pool.pool_seize_positions_call env pool_addr entries2
+  let cache4 ← context.Context.persist_spoke_usage cache3
+  let i ← math.fp.Wad.raw totals.total_debt
+  let i1 ← math.fp.Wad.raw totals.total_collateral
+  events.CleanBadDebtEvent.publish
+    { account_id, total_borrow_usd_wad := i, total_collateral_usd_wad := i1 }
+    env
+  account_store.remove_account_and_burn_nft env account_id
+  ok cache4
+
+/-- [controller_aeneas::positions::liquidation::socialize_bad_debt]:
+    Source: 'src/positions/liquidation/mod.rs', lines 49:0-75:1 -/
+def positions.liquidation.socialize_bad_debt
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64)
+  (gate : positions.liquidation.BadDebtGate) :
+  Result Unit
+  := do
+  let cache ← context.Context.new env
+  let account ← storage.get_account env account_id
+  let b ← aeneas_soroban_shim.Map.is_empty account.borrow_positions
+  massert (¬ b)
+  let (totals, cache1) ←
+    risk.totals.calculate_account_risk_totals env cache
+      account.supply_positions account.borrow_positions
+  let admits ←
+    match gate with
+    | positions.liquidation.BadDebtGate.DustCapped =>
+      positions.liquidation.curve.is_socializable_bad_debt totals.total_debt
+        totals.total_collateral
+    | positions.liquidation.BadDebtGate.InsolventOnly =>
+      core.cmp.PartialOrd.gt.trait_default
+        math.fp.Wad.Insts.CoreCmpPartialOrdWad totals.total_debt
+        totals.total_collateral
+  massert admits
+  let _ ←
+    positions.liquidation.bad_debt.execute_bad_debt_cleanup env cache1
+      account_id account totals
+  ok ()
+
+/-- [controller_aeneas::positions::liquidation::process_force_socialize_bad_debt]:
+    Source: 'src/positions/liquidation/mod.rs', lines 83:0-86:1 -/
+def positions.liquidation.process_force_socialize_bad_debt
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64) : Result Unit := do
+  risk.validation.entry_auth.require_not_flash_loaning env
+  positions.liquidation.socialize_bad_debt env account_id
+    positions.liquidation.BadDebtGate.InsolventOnly
+
+/-- [controller_aeneas::market_admin_entry::force_socialize_bad_debt]:
+    Source: 'src/market_admin_entry.rs', lines 36:0-36:13 -/
+def market_admin_entry.force_socialize_bad_debt
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64) : Result Unit := do
+  let _ ← ownable.enforce_owner_auth env
+  storage.renew_controller_instance env
+  positions.liquidation.process_force_socialize_bad_debt env account_id
+
+/-- [controller_aeneas::markets::update_indexes]:
+    Source: 'src/markets.rs', lines 27:0-33:1 -/
+def markets.update_indexes
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (assets : aeneas_soroban_shim.Vec types.HubAssetKey) :
+  Result Unit
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  let cache ← context.Context.new env
+  let (pool_addr, _) ← context.Context.cached_pool_address cache
+  external.pool.pool_update_indexes_call env pool_addr assets
+
+/-- [controller_aeneas::market_entry::update_indexes]:
+    Source: 'src/market_entry.rs', lines 10:0-10:18 -/
+def market_entry.update_indexes
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (assets : aeneas_soroban_shim.Vec types.HubAssetKey) :
+  Result Unit
+  := do
+  pausable.when_not_paused env
+  markets.update_indexes env caller assets
+
+/-- [controller_aeneas::markets::claim_revenue_for_asset::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Address> for controller_aeneas::markets::claim_revenue_for_asset::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/markets.rs', lines 83:24-83:77 -/
+def
+  markets.claim_revenue_for_asset.closure.Insts.CoreOpsFunctionFnOnceTupleAddress.call_once
+  (c : markets.claim_revenue_for_asset.closure) (_ : Unit) :
+  Result aeneas_soroban_shim.Address
+  := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::markets::claim_revenue_for_asset::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Address> for controller_aeneas::markets::claim_revenue_for_asset::{closure}<'_0, '_1>}]
+    Source: 'src/markets.rs', lines 83:24-83:77 -/
+@[reducible]
+def
+  markets.claim_revenue_for_asset.closure.Insts.CoreOpsFunctionFnOnceTupleAddress
+  : core.ops.function.FnOnce markets.claim_revenue_for_asset.closure Unit
+  aeneas_soroban_shim.Address := {
+  call_once :=
+    markets.claim_revenue_for_asset.closure.Insts.CoreOpsFunctionFnOnceTupleAddress.call_once
+}
+
+/-- [controller_aeneas::markets::claim_revenue_for_asset]:
+    Source: 'src/markets.rs', lines 76:0-117:1 -/
+def markets.claim_revenue_for_asset
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (hub_asset : types.HubAssetKey) (cache : context.Context) :
+  Result (Std.I128 × context.Context)
+  := do
+  let o ← storage.try_get_accumulator env
+  let accumulator ←
+    core.option.Option.unwrap_or_else
+      markets.claim_revenue_for_asset.closure.Insts.CoreOpsFunctionFnOnceTupleAddress
+      o env
+  let (pool_addr, cache1) ← context.Context.cached_pool_address cache
+  let controller ← aeneas_soroban_shim.Env.current_contract_address env
+  let c ← aeneas_soroban_shim.token.Client.new env hub_asset.asset
+  let before ← aeneas_soroban_shim.token.Client.balance c controller
+  let _ ← external.pool.pool_claim_revenue_call env pool_addr hub_asset
+  let received ←
+    payment_legs.balance_delta_since env hub_asset.asset controller before
+  if received > 0#i128
+  then
+    let _ ←
+      payment_legs.transfer_amount_measured env hub_asset.asset controller
+        accumulator received errors.GenericError.AmountMustBePositive
+    let a ←
+      aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone hub_asset.asset
+    let a1 ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone caller
+    events.ClaimRevenueEvent.publish
+      {
+        hub_id := hub_asset.hub_id,
+        asset := a,
+        caller := a1,
+        accumulator,
+        amount := received
+      } env
+    ok (received, cache1)
+  else ok (received, cache1)
+
+/-- [controller_aeneas::markets::claim_revenue]: loop body 0:
+    Source: 'src/markets.rs', lines 41:4-44:5 -/
+@[rust_loop_body]
+def markets.claim_revenue_loop.body
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (results : aeneas_soroban_shim.Vec Std.I128) (cache : context.Context) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.HubAssetKey) ×
+    (aeneas_soroban_shim.Vec Std.I128) × context.Context)
+    (aeneas_soroban_shim.Vec Std.I128))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done results)
+  | some hub_asset =>
+    let (amount, cache1) ←
+      markets.claim_revenue_for_asset env caller hub_asset cache
+    let results1 ← aeneas_soroban_shim.Vec.push_back results amount
+    ok (cont (iter1, results1, cache1))
+
+/-- [controller_aeneas::markets::claim_revenue]: loop 0:
+    Source: 'src/markets.rs', lines 41:4-44:5 -/
+@[rust_loop]
+def markets.claim_revenue_loop
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (results : aeneas_soroban_shim.Vec Std.I128) (cache : context.Context) :
+  Result (aeneas_soroban_shim.Vec Std.I128)
+  := do
+  loop
+    (fun (iter1, results1, cache1) => markets.claim_revenue_loop.body env
+      caller iter1 results1 cache1)
+    (iter, results, cache)
+
+/-- [controller_aeneas::markets::claim_revenue]:
+    Source: 'src/markets.rs', lines 37:0-46:1 -/
+def markets.claim_revenue
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (assets : aeneas_soroban_shim.Vec types.HubAssetKey) :
+  Result (aeneas_soroban_shim.Vec Std.I128)
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  let results ← aeneas_soroban_shim.Vec.new Std.I128 env
+  let cache ← context.Context.new env
+  let iter ←
+    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
+      assets
+  markets.claim_revenue_loop iter env caller results cache
+
+/-- [controller_aeneas::market_entry::claim_revenue]:
+    Source: 'src/market_entry.rs', lines 15:0-15:18 -/
+def market_entry.claim_revenue
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (assets : aeneas_soroban_shim.Vec types.HubAssetKey) :
+  Result (aeneas_soroban_shim.Vec Std.I128)
+  := do
+  pausable.when_not_paused env
+  markets.claim_revenue env caller assets
+
+/-- [controller_aeneas::markets::recapitalize]:
+    Source: 'src/markets.rs', lines 50:0-72:1 -/
+def markets.recapitalize
+  (env : aeneas_soroban_shim.Env) (payer : aeneas_soroban_shim.Address)
+  (hub_asset : types.HubAssetKey) (amount : Std.I128) :
+  Result Std.I128
+  := do
+  risk.validation.entry_auth.require_authorized_caller env payer
+  validation.require_positive_amount env amount
+  let cache ← context.Context.new env
+  let (pool_addr, _) ← context.Context.cached_pool_address cache
+  let received ←
+    payment_legs.transfer_amount_measured env hub_asset.asset payer pool_addr
+      amount errors.GenericError.AmountMustBePositive
+  let pam ←
+    external.pool.pool_recapitalize_call env pool_addr hub_asset payer received
+  ok pam.actual_amount
+
+/-- [controller_aeneas::migration_observations::snapshot_balances]: loop body 0:
+    Source: 'src/migration_observations.rs', lines 36:4-42:5 -/
+@[rust_loop_body]
+def migration_observations.snapshot_balances_loop.body
+  {T0 : Type _} {Clause0_IntoIter : Type _}
+  (coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst :
+  core.iter.traits.collect.IntoIterator T0 aeneas_soroban_shim.Address
+  Clause0_IntoIter) (env : aeneas_soroban_shim.Env)
+  (holder : aeneas_soroban_shim.Address)
+  (stage : migration_observations.BalanceStage) (iter : Clause0_IntoIter)
+  (snapshot : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128) :
+  Result (ControlFlow (Clause0_IntoIter × (aeneas_soroban_shim.Map
+    aeneas_soroban_shim.Address Std.I128)) (aeneas_soroban_shim.Map
+    aeneas_soroban_shim.Address Std.I128))
+  := do
+  let (o, iter1) ←
+    coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst.iteratorInst.next
+      iter
+  match o with
+  | none => ok (done snapshot)
+  | some asset =>
+    let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone asset
+    let b ← aeneas_soroban_shim.Map.contains_key snapshot a
+    if b
+    then ok (cont (iter1, snapshot))
+    else
+      let balance ←
+        migration_observations.observe_balance env asset holder stage
+      let snapshot1 ← aeneas_soroban_shim.Map.set snapshot asset balance
+      ok (cont (iter1, snapshot1))
+
+/-- [controller_aeneas::migration_observations::snapshot_balances]: loop 0:
+    Source: 'src/migration_observations.rs', lines 36:4-42:5 -/
+@[rust_loop]
+def migration_observations.snapshot_balances_loop
+  {T0 : Type _} {Clause0_IntoIter : Type _}
+  (coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst :
+  core.iter.traits.collect.IntoIterator T0 aeneas_soroban_shim.Address
+  Clause0_IntoIter) (iter : Clause0_IntoIter) (env : aeneas_soroban_shim.Env)
+  (holder : aeneas_soroban_shim.Address)
+  (stage : migration_observations.BalanceStage)
+  (snapshot : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128) :
+  Result (aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128)
+  := do
+  loop
+    (fun (iter1, snapshot1) =>
+      migration_observations.snapshot_balances_loop.body
+      coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst env holder
+      stage iter1 snapshot1)
+    (iter, snapshot)
+
+/-- [controller_aeneas::migration_observations::snapshot_balances]:
+    Source: 'src/migration_observations.rs', lines 29:0-44:1 -/
+def migration_observations.snapshot_balances
+  {T0 : Type _} {Clause0_IntoIter : Type _}
+  (coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst :
+  core.iter.traits.collect.IntoIterator T0 aeneas_soroban_shim.Address
+  Clause0_IntoIter) (env : aeneas_soroban_shim.Env)
+  (holder : aeneas_soroban_shim.Address) (assets : T0)
+  (stage : migration_observations.BalanceStage) :
+  Result (aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128)
+  := do
+  let snapshot ←
+    aeneas_soroban_shim.Map.new aeneas_soroban_shim.Address Std.I128 env
+  let iter ←
+    coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst.into_iter
+      assets
+  migration_observations.snapshot_balances_loop
+    coreitertraitscollectIntoIteratorT0AddressClause0_IntoIterInst iter env
+    holder stage snapshot
+
+/-- [controller_aeneas::migration_observations::balance_delta_since::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::migration_observations::balance_delta_since::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/migration_observations.rs', lines 26:24-26:78 -/
+def
+  migration_observations.balance_delta_since.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+  (c : migration_observations.balance_delta_since.closure) (_ : Unit) :
+  Result Std.I128
+  := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::migration_observations::balance_delta_since::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::migration_observations::balance_delta_since::{closure}<'_0, '_1>}]
+    Source: 'src/migration_observations.rs', lines 26:24-26:78 -/
+@[reducible]
+def
+  migration_observations.balance_delta_since.closure.Insts.CoreOpsFunctionFnOnceTupleI128
+  : core.ops.function.FnOnce migration_observations.balance_delta_since.closure
+  Unit Std.I128 := {
+  call_once :=
+    migration_observations.balance_delta_since.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+}
+
+/-- [controller_aeneas::migration_observations::balance_delta_since]:
+    Source: 'src/migration_observations.rs', lines 17:0-27:1 -/
+def migration_observations.balance_delta_since
+  (env : aeneas_soroban_shim.Env) (asset : aeneas_soroban_shim.Address)
+  (holder : aeneas_soroban_shim.Address) (before : Std.I128)
+  (stage : migration_observations.BalanceStage) :
+  Result Std.I128
+  := do
+  let i ← migration_observations.observe_balance env asset holder stage
+  let o ← lift (I128.checked_sub i before)
+  core.option.Option.unwrap_or_else
+    migration_observations.balance_delta_since.closure.Insts.CoreOpsFunctionFnOnceTupleI128
+    o env
+
+/-- [controller_aeneas::migrate_blend::deposit_withdrawn]: loop body 0:
+    Source: 'src/migrate_blend.rs', lines 215:4-222:5 -/
+@[rust_loop_body]
+def migrate_blend.deposit_withdrawn_loop.body
+  (env : aeneas_soroban_shim.Env) (hub_id : Std.U32)
+  (before : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128)
+  (controller : aeneas_soroban_shim.Address)
+  (iter : aeneas_soroban_shim.VecIter aeneas_soroban_shim.Address)
+  (deposits : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter
+    aeneas_soroban_shim.Address) × (aeneas_soroban_shim.Vec (types.HubAssetKey
+    × Std.I128))) (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done deposits)
+  | some asset =>
+    let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone asset
+    let o1 ← aeneas_soroban_shim.Map.get before a
+    let prev ← lift (core.option.Option.unwrap_or o1 0#i128)
+    let received ←
+      migration_observations.balance_delta_since env asset controller prev
+        migration_observations.BalanceStage.AfterWithdraw
+    if received > 0#i128
+    then
+      let deposits1 ←
+        aeneas_soroban_shim.Vec.push_back deposits (({ hub_id, asset } :
+          types.HubAssetKey), received)
+      ok (cont (iter1, deposits1))
+    else ok (cont (iter1, deposits))
+
+/-- [controller_aeneas::migrate_blend::deposit_withdrawn]: loop 0:
+    Source: 'src/migrate_blend.rs', lines 215:4-222:5 -/
+@[rust_loop]
+def migrate_blend.deposit_withdrawn_loop
+  (iter : aeneas_soroban_shim.VecIter aeneas_soroban_shim.Address)
+  (env : aeneas_soroban_shim.Env) (hub_id : Std.U32)
+  (before : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128)
+  (deposits : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (controller : aeneas_soroban_shim.Address) :
+  Result (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  := do
+  loop
+    (fun (iter1, deposits1) => migrate_blend.deposit_withdrawn_loop.body env
+      hub_id before controller iter1 deposits1)
+    (iter, deposits)
+
+/-- [controller_aeneas::migrate_blend::deposit_withdrawn]:
+    Source: 'src/migrate_blend.rs', lines 205:0-232:1 -/
+def migrate_blend.deposit_withdrawn
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (cache : context.Context) (hub_id : Std.U32)
+  (withdraw_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  (before : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128) :
+  Result (types.Account × context.Context)
+  := do
+  let deposits ←
+    aeneas_soroban_shim.Vec.new (types.HubAssetKey × Std.I128) env
+  let controller ← aeneas_soroban_shim.Env.current_contract_address env
+  let iter ← aeneas_soroban_shim.Vec.iter withdraw_assets
+  let deposits1 ←
+    migrate_blend.deposit_withdrawn_loop iter env hub_id before deposits
+      controller
+  let b ← aeneas_soroban_shim.Vec.is_empty deposits1
+  if b
+  then ok (account, cache)
+  else
+    let a ← aeneas_soroban_shim.Env.current_contract_address env
+    positions.supply_deposit.process_deposit env a account deposits1 cache
+
+/-- [controller_aeneas::migrate_blend::require_unique_debt_assets]: loop body 0:
+    Source: 'src/migrate_blend.rs', lines 194:4-201:5 -/
+@[rust_loop_body]
+def migrate_blend.require_unique_debt_assets_loop.body
+  (iter : aeneas_soroban_shim.VecIter (aeneas_soroban_shim.Address ×
+  Std.I128)) (seen : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Bool)
+  :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter
+    (aeneas_soroban_shim.Address × Std.I128)) × (aeneas_soroban_shim.Map
+    aeneas_soroban_shim.Address Bool)) Unit)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done ())
+  | some p =>
+    let (asset, _) := p
+    let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone asset
+    let b ← aeneas_soroban_shim.Map.contains_key seen a
+    massert (¬ b)
+    let seen1 ← aeneas_soroban_shim.Map.set seen asset true
+    ok (cont (iter1, seen1))
+
+/-- [controller_aeneas::migrate_blend::require_unique_debt_assets]: loop 0:
+    Source: 'src/migrate_blend.rs', lines 194:4-201:5 -/
+@[rust_loop]
+def migrate_blend.require_unique_debt_assets_loop
+  (iter : aeneas_soroban_shim.VecIter (aeneas_soroban_shim.Address ×
+  Std.I128)) (seen : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Bool)
+  :
+  Result Unit
+  := do
+  loop
+    (fun (iter1, seen1) => migrate_blend.require_unique_debt_assets_loop.body
+      iter1 seen1)
+    (iter, seen)
+
+/-- [controller_aeneas::migrate_blend::require_unique_debt_assets]:
+    Source: 'src/migrate_blend.rs', lines 192:0-202:1 -/
+def migrate_blend.require_unique_debt_assets
+  (env : aeneas_soroban_shim.Env)
+  (debt_caps : aeneas_soroban_shim.Vec (aeneas_soroban_shim.Address ×
+  Std.I128)) :
+  Result Unit
+  := do
+  let seen ← aeneas_soroban_shim.Map.new aeneas_soroban_shim.Address Bool env
+  let iter ← aeneas_soroban_shim.Vec.iter debt_caps
+  migrate_blend.require_unique_debt_assets_loop iter seen
+
+/-- [controller_aeneas::migrate_blend::validate_migration_request]:
+    Source: 'src/migrate_blend.rs', lines 171:0-189:1 -/
+def migrate_blend.validate_migration_request
+  (env : aeneas_soroban_shim.Env) (blend_pool : aeneas_soroban_shim.Address)
+  (collateral_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  (supply_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  (debt_caps : aeneas_soroban_shim.Vec (aeneas_soroban_shim.Address ×
+  Std.I128)) :
+  Result Unit
+  := do
+  let b ← aeneas_soroban_shim.Vec.is_empty collateral_assets
+  if b
+  then
+    do
+    let b1 ← aeneas_soroban_shim.Vec.is_empty supply_assets
+    if b1
+    then let b2 ← aeneas_soroban_shim.Vec.is_empty debt_caps
+         massert (¬ b2)
+    else ok ()
+  else ok ()
+  let b1 ← storage.is_blend_pool_approved env blend_pool
+  massert b1
+
+/-- [controller_aeneas::validation::expect_invariant::{impl core::ops::function::FnOnce<(), T> for controller_aeneas::validation::expect_invariant::{closure}<'_0, '_1, T>}::call_once]:
+    Source: 'src/validation.rs', lines 25:23-25:77 -/
+def
+  validation.expect_invariant.closure.Insts.CoreOpsFunctionFnOnceTupleT.call_once
+  {T : Type _} (c : validation.expect_invariant.closure T) (_ : Unit) :
+  Result T
+  := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::validation::expect_invariant::{impl core::ops::function::FnOnce<(), T> for controller_aeneas::validation::expect_invariant::{closure}<'_0, '_1, T>}]
+    Source: 'src/validation.rs', lines 25:23-25:77 -/
+@[reducible]
+def validation.expect_invariant.closure.Insts.CoreOpsFunctionFnOnceTupleT (T :
+  Type _) : core.ops.function.FnOnce (validation.expect_invariant.closure T)
+  Unit T := {
+  call_once :=
+    validation.expect_invariant.closure.Insts.CoreOpsFunctionFnOnceTupleT.call_once
+}
+
+/-- [controller_aeneas::validation::expect_invariant]:
+    Source: 'src/validation.rs', lines 24:0-26:1
+    Visibility: public -/
+def validation.expect_invariant
+  {T : Type _} (env : aeneas_soroban_shim.Env) (opt : Option T) :
+  Result T
+  := do
+  core.option.Option.unwrap_or_else
+    (validation.expect_invariant.closure.Insts.CoreOpsFunctionFnOnceTupleT T)
+    opt env
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::DebtPositionRaw> for controller_aeneas::types::DebtPosition}]
+    Source: 'src/types.rs', lines 259:0-265:1 -/
+@[reducible]
+def types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw :
+  core.convert.From types.DebtPosition types.DebtPositionRaw := {
+  «from» :=
+    types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from
+}
+
+/-- [controller_aeneas::positions::get_debt_position_or_panic::{impl core::ops::function::FnOnce<(), controller_aeneas::types::DebtPositionRaw> for controller_aeneas::positions::get_debt_position_or_panic::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/positions/mod.rs', lines 258:24-258:88 -/
+def
+  positions.get_debt_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw.call_once
+  (c : positions.get_debt_position_or_panic.closure) (_ : Unit) :
+  Result types.DebtPositionRaw
+  := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::positions::get_debt_position_or_panic::{impl core::ops::function::FnOnce<(), controller_aeneas::types::DebtPositionRaw> for controller_aeneas::positions::get_debt_position_or_panic::{closure}<'_0, '_1>}]
+    Source: 'src/positions/mod.rs', lines 258:24-258:88 -/
+@[reducible]
+def
+  positions.get_debt_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw
+  : core.ops.function.FnOnce positions.get_debt_position_or_panic.closure Unit
+  types.DebtPositionRaw := {
+  call_once :=
+    positions.get_debt_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw.call_once
+}
+
+/-- [controller_aeneas::positions::get_debt_position_or_panic]:
+    Source: 'src/positions/mod.rs', lines 250:0-260:1 -/
+def positions.get_debt_position_or_panic
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (hub_asset : types.HubAssetKey) :
+  Result types.DebtPosition
+  := do
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+  let o ← aeneas_soroban_shim.Map.get account.borrow_positions hak
+  let dpr ←
+    core.option.Option.unwrap_or_else
+      positions.get_debt_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw
+      o env
+  core.convert.IntoFrom.into
+    types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw dpr
+
+/-- [controller_aeneas::positions::debt_settlement::merge_debt_leg::{impl core::ops::function::FnOnce<(controller_aeneas::types::DebtPositionRaw,), controller_aeneas::math::fp::Ray> for controller_aeneas::positions::debt_settlement::merge_debt_leg::{closure}}::call_once]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/debt_settlement.rs', lines 28:31-28:61 -/
+def
+  positions.debt_settlement.merge_debt_leg.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRawRay.call_once
+  (c : positions.debt_settlement.merge_debt_leg.closure)
+  (tupled_args : types.DebtPositionRaw) :
+  Result math.fp.Ray
+  := do
+  math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+    tupled_args.scaled_amount
+
+/-- Trait implementation: [controller_aeneas::positions::debt_settlement::merge_debt_leg::{impl core::ops::function::FnOnce<(controller_aeneas::types::DebtPositionRaw,), controller_aeneas::math::fp::Ray> for controller_aeneas::positions::debt_settlement::merge_debt_leg::{closure}}]
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/debt_settlement.rs', lines 28:31-28:61 -/
+@[reducible]
+def
+  positions.debt_settlement.merge_debt_leg.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRawRay
+  : core.ops.function.FnOnce positions.debt_settlement.merge_debt_leg.closure
+  types.DebtPositionRaw math.fp.Ray := {
+  call_once :=
+    positions.debt_settlement.merge_debt_leg.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRawRay.call_once
+}
+
+/-- [controller_aeneas::positions::debt_settlement::merge_debt_leg]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/debt_settlement.rs', lines 15:0-54:1 -/
+def positions.debt_settlement.merge_debt_leg
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (action : events.PositionAction) (hub_asset : types.HubAssetKey)
+  (direction : positions.LegDirection) (outcome : positions.LegOutcome)
+  (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  let (account1, old_scaled) ←
+    match direction with
+    | positions.LegDirection.Entry _ =>
+      do
+      let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+      let o ← aeneas_soroban_shim.Map.get account.borrow_positions hak
+      let old_scaled1 ←
+        core.option.Option.map_or
+          positions.debt_settlement.merge_debt_leg.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRawRay
+          o math.fp.Ray.ZERO ()
+      ok (account, old_scaled1)
+    | positions.LegDirection.Exit =>
+      do
+      let dp ← positions.get_debt_position_or_panic env account hub_asset
+      ok (account, dp.scaled_amount)
+  let cache1 ←
+    positions.apply_leg_usage env cache account1.spoke_id
+      spoke_usage.UsageSide.Borrow hub_asset direction old_scaled outcome
+  let cache2 ←
+    context.Context.put_market_index cache1 hub_asset outcome.market_index
+  let cache3 ←
+    context.Context.record_debt_position_update cache2 action hub_asset
+      outcome.market_index.borrow_index outcome.amount
+      { scaled_amount := outcome.new_scaled }
+  let account2 ←
+    supply_position.update_or_remove_debt_position account1 hub_asset
+      { scaled_amount := outcome.new_scaled }
+  ok (account2, cache3)
+
+/-- [controller_aeneas::positions::debt_settlement::apply_repay_batch]: loop body 0:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/debt_settlement.rs', lines 73:4-83:5 -/
+@[rust_loop_body]
+def positions.debt_settlement.apply_repay_batch_loop.body
+  (env : aeneas_soroban_shim.Env) (action : events.PositionAction)
+  (iter : core.iter.adapters.zip.Zip (aeneas_soroban_shim.VecIter
+  types.PoolAction) (aeneas_soroban_shim.VecIter types.PoolPositionMutation))
+  (account : types.Account) (cache : context.Context) :
+  Result (ControlFlow ((core.iter.adapters.zip.Zip (aeneas_soroban_shim.VecIter
+    types.PoolAction) (aeneas_soroban_shim.VecIter types.PoolPositionMutation))
+    × types.Account × context.Context) (types.Account × context.Context))
+  := do
+  let (o, iter1) ←
+    core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolAction)
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolPositionMutation) iter
+  match o with
+  | none => ok (done (account, cache))
+  | some p =>
+    let (entry, result) := p
+    let lo ←
+      positions.LegOutcome.Insts.CoreConvertFromShared0PoolPositionMutation.from
+        result
+    let (account1, cache1) ←
+      positions.debt_settlement.merge_debt_leg env account action
+        entry.hub_asset positions.LegDirection.Exit lo cache
+    ok (cont (iter1, account1, cache1))
+
+/-- [controller_aeneas::positions::debt_settlement::apply_repay_batch]: loop 0:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/debt_settlement.rs', lines 73:4-83:5 -/
+@[rust_loop]
+def positions.debt_settlement.apply_repay_batch_loop
+  (iter : core.iter.adapters.zip.Zip (aeneas_soroban_shim.VecIter
+  types.PoolAction) (aeneas_soroban_shim.VecIter types.PoolPositionMutation))
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (action : events.PositionAction) (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  loop
+    (fun (iter1, account1, cache1) =>
+      positions.debt_settlement.apply_repay_batch_loop.body env action iter1
+      account1 cache1)
+    (iter, account, cache)
+
+/-- [controller_aeneas::positions::debt_settlement::apply_repay_batch]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/debt_settlement.rs', lines 58:0-85:1 -/
+def positions.debt_settlement.apply_repay_batch
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (payer : aeneas_soroban_shim.Address) (action : events.PositionAction)
+  (actions : aeneas_soroban_shim.Vec types.PoolAction)
+  (cache : context.Context) :
+  Result ((aeneas_soroban_shim.Vec types.PoolPositionMutation) × types.Account
+    × context.Context)
+  := do
+  let (pool_addr, cache1) ← context.Context.cached_pool_address cache
+  let results ← external.pool.pool_repay_call env pool_addr payer actions
+  let i ← aeneas_soroban_shim.Vec.len results
+  let i1 ← aeneas_soroban_shim.Vec.len actions
+  massert (i = i1)
+  let vi ← aeneas_soroban_shim.Vec.iter actions
+  let vi1 ← aeneas_soroban_shim.Vec.iter results
+  let iter ←
+    core.iter.traits.iterator.Iterator.zip.trait_default
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolAction) (core.iter.traits.collect.IntoIterator.Blanket
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolPositionMutation)) vi vi1
+  let (account1, cache2) ←
+    positions.debt_settlement.apply_repay_batch_loop iter env account action
+      cache1
+  ok (results, account1, cache2)
+
+/-- [controller_aeneas::positions::repay_prefunded::repay_prefunded_position]:
+    Source: 'src/positions/repay_prefunded.rs', lines 23:0-44:1 -/
+def positions.repay_prefunded.repay_prefunded_position
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (refund_to : aeneas_soroban_shim.Address) (action : events.PositionAction)
+  (req : positions.repay_prefunded.RepaymentRequest) (cache : context.Context)
+  :
+  Result (types.PoolPositionMutation × types.Account × context.Context)
+  := do
+  let cache1 ←
+    positions.enforce_spoke_asset_flags env cache account.spoke_id
+      req.hub_asset positions.FreezePolicy.AllowOnExit
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone req.hub_asset
+  let pa ←
+    positions.make_pool_action (core.convert.IntoFrom
+      types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition)
+      req.position req.amount hak
+  let actions ←
+    aeneas_soroban_shim.Vec.from_array env (Array.make 1#usize [ pa ])
+  let (results, account1, cache2) ←
+    positions.debt_settlement.apply_repay_batch env account refund_to action
+      actions cache1
+  let o ← aeneas_soroban_shim.Vec.get results 0#u32
+  let ppm ← validation.expect_invariant env o
+  ok (ppm, account1, cache2)
+
+/-- [controller_aeneas::strategies::repay_debt_from_controller]:
+    Source: 'src/strategies.rs', lines 56:0-97:1 -/
+def strategies.repay_debt_from_controller
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (cache : context.Context) (caller : aeneas_soroban_shim.Address)
+  (req : strategies.StrategyRepay) :
+  Result (types.Account × context.Context)
+  := do
+  let (debt_pool_addr, cache1) ← context.Context.cached_pool_address cache
+  let debt_tok ← aeneas_soroban_shim.token.Client.new env req.debt.asset
+  let a ← aeneas_soroban_shim.Env.current_contract_address env
+  let received ←
+    payment_legs.transfer_amount_measured env req.debt.asset a debt_pool_addr
+      req.debt_available errors.GenericError.InternalError
+  let controller_balance_before_repay ←
+    aeneas_soroban_shim.token.Client.balance debt_tok a
+  let (_, account1, cache2) ←
+    positions.repay_prefunded.repay_prefunded_position env account a
+      req.action
+      { hub_asset := req.debt, position := req.debt_pos, amount := received }
+      cache1
+  payment_legs.refund_controller_balance_delta env req.debt.asset
+    controller_balance_before_repay caller
+  ok (account1, cache2)
+
+/-- [controller_aeneas::migrate_blend::reconcile_debt_refunds]: loop body 0:
+    Source: 'src/migrate_blend.rs', lines 246:4-270:5 -/
+@[rust_loop_body]
+def migrate_blend.reconcile_debt_refunds_loop.body
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (hub_id : Std.U32)
+  (before : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128)
+  (controller : aeneas_soroban_shim.Address)
+  (iter : aeneas_soroban_shim.VecIter (aeneas_soroban_shim.Address ×
+  Std.I128)) (account : types.Account) (cache : context.Context) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter
+    (aeneas_soroban_shim.Address × Std.I128)) × types.Account ×
+    context.Context) (types.Account × context.Context))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (account, cache))
+  | some p =>
+    let (debt_asset, _) := p
+    let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone debt_asset
+    let o1 ← aeneas_soroban_shim.Map.get before a
+    let prev ← lift (core.option.Option.unwrap_or o1 0#i128)
+    let refund ←
+      migration_observations.balance_delta_since env debt_asset controller prev
+        migration_observations.BalanceStage.AfterDebt
+    if refund > 0#i128
+    then
+      let hak ←
+        types.HubAssetKey.Insts.CoreCloneClone.clone { hub_id, asset := a }
+      let o2 ← aeneas_soroban_shim.Map.get account.borrow_positions hak
+      let raw ← validation.expect_invariant env o2
+      let debt_pos ←
+        types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from raw
+      let (account1, cache1) ←
+        strategies.repay_debt_from_controller env account cache caller
+          {
+            debt := { hub_id, asset := a },
+            debt_available := refund,
+            debt_pos,
+            action := events.PositionAction.Migrate
+          }
+      ok (cont (iter1, account1, cache1))
+    else ok (cont (iter1, account, cache))
+
+/-- [controller_aeneas::migrate_blend::reconcile_debt_refunds]: loop 0:
+    Source: 'src/migrate_blend.rs', lines 246:4-270:5 -/
+@[rust_loop]
+def migrate_blend.reconcile_debt_refunds_loop
+  (iter : aeneas_soroban_shim.VecIter (aeneas_soroban_shim.Address ×
+  Std.I128)) (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (cache : context.Context) (caller : aeneas_soroban_shim.Address)
+  (hub_id : Std.U32)
+  (before : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128)
+  (controller : aeneas_soroban_shim.Address) :
+  Result (types.Account × context.Context)
+  := do
+  loop
+    (fun (iter1, account1, cache1) =>
+      migrate_blend.reconcile_debt_refunds_loop.body env caller hub_id before
+      controller iter1 account1 cache1)
+    (iter, account, cache)
+
+/-- [controller_aeneas::migrate_blend::reconcile_debt_refunds]:
+    Source: 'src/migrate_blend.rs', lines 236:0-271:1 -/
+def migrate_blend.reconcile_debt_refunds
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (cache : context.Context) (caller : aeneas_soroban_shim.Address)
+  (hub_id : Std.U32)
+  (debt_caps : aeneas_soroban_shim.Vec (aeneas_soroban_shim.Address ×
+  Std.I128))
+  (before : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Std.I128) :
+  Result (types.Account × context.Context)
+  := do
+  let controller ← aeneas_soroban_shim.Env.current_contract_address env
+  let iter ← aeneas_soroban_shim.Vec.iter debt_caps
+  migrate_blend.reconcile_debt_refunds_loop iter env account cache caller
+    hub_id before controller
+
+/-- [controller_aeneas::migrate_blend::execute_migration_debt_leg::{impl core::ops::function::FnMut<((aeneas_soroban_shim::Address, i128),), aeneas_soroban_shim::Address> for controller_aeneas::migrate_blend::execute_migration_debt_leg::{closure}}::call_mut]:
+    Source: 'src/migrate_blend.rs', lines 147:29-147:47 -/
+def
+  migrate_blend.execute_migration_debt_leg.closure.Insts.CoreOpsFunctionFnMutTuplePairAddressI128Address.call_mut
+  (c : migrate_blend.execute_migration_debt_leg.closure)
+  (tupled_args : (aeneas_soroban_shim.Address × Std.I128)) :
+  Result (aeneas_soroban_shim.Address ×
+    migrate_blend.execute_migration_debt_leg.closure)
+  := do
+  let (asset, _) := tupled_args
+  ok (asset, c)
+
+/-- [controller_aeneas::migrate_blend::execute_migration_debt_leg::{impl core::ops::function::FnOnce<((aeneas_soroban_shim::Address, i128),), aeneas_soroban_shim::Address> for controller_aeneas::migrate_blend::execute_migration_debt_leg::{closure}}::call_once]:
+    Source: 'src/migrate_blend.rs', lines 147:29-147:47 -/
+def
+  migrate_blend.execute_migration_debt_leg.closure.Insts.CoreOpsFunctionFnOnceTuplePairAddressI128Address.call_once
+  (c : migrate_blend.execute_migration_debt_leg.closure)
+  (p : (aeneas_soroban_shim.Address × Std.I128)) :
+  Result aeneas_soroban_shim.Address
+  := do
+  let (a, _) ←
+    migrate_blend.execute_migration_debt_leg.closure.Insts.CoreOpsFunctionFnMutTuplePairAddressI128Address.call_mut
+      c p
+  ok a
+
+/-- Trait implementation: [controller_aeneas::migrate_blend::execute_migration_debt_leg::{impl core::ops::function::FnOnce<((aeneas_soroban_shim::Address, i128),), aeneas_soroban_shim::Address> for controller_aeneas::migrate_blend::execute_migration_debt_leg::{closure}}]
+    Source: 'src/migrate_blend.rs', lines 147:29-147:47 -/
+@[reducible]
+def
+  migrate_blend.execute_migration_debt_leg.closure.Insts.CoreOpsFunctionFnOnceTuplePairAddressI128Address
+  : core.ops.function.FnOnce migrate_blend.execute_migration_debt_leg.closure
+  (aeneas_soroban_shim.Address × Std.I128) aeneas_soroban_shim.Address := {
+  call_once :=
+    migrate_blend.execute_migration_debt_leg.closure.Insts.CoreOpsFunctionFnOnceTuplePairAddressI128Address.call_once
+}
+
+/-- Trait implementation: [controller_aeneas::migrate_blend::execute_migration_debt_leg::{impl core::ops::function::FnMut<((aeneas_soroban_shim::Address, i128),), aeneas_soroban_shim::Address> for controller_aeneas::migrate_blend::execute_migration_debt_leg::{closure}}]
+    Source: 'src/migrate_blend.rs', lines 147:29-147:47 -/
+@[reducible]
+def
+  migrate_blend.execute_migration_debt_leg.closure.Insts.CoreOpsFunctionFnMutTuplePairAddressI128Address
+  : core.ops.function.FnMut migrate_blend.execute_migration_debt_leg.closure
+  (aeneas_soroban_shim.Address × Std.I128) aeneas_soroban_shim.Address := {
+  FnOnceInst :=
+    migrate_blend.execute_migration_debt_leg.closure.Insts.CoreOpsFunctionFnOnceTuplePairAddressI128Address
+  call_mut :=
+    migrate_blend.execute_migration_debt_leg.closure.Insts.CoreOpsFunctionFnMutTuplePairAddressI128Address.call_mut
+}
+
+/-- [controller_aeneas::migrate_blend::execute_migration_debt_leg]: loop body 0:
+    Source: 'src/migrate_blend.rs', lines 150:4-165:5 -/
+@[rust_loop_body]
+def migrate_blend.execute_migration_debt_leg_loop.body
+  (env : aeneas_soroban_shim.Env) (hub_id : Std.U32)
+  (iter : aeneas_soroban_shim.VecIter (aeneas_soroban_shim.Address ×
+  Std.I128)) (account : types.Account) (cache : context.Context) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter
+    (aeneas_soroban_shim.Address × Std.I128)) × types.Account ×
+    context.Context) (types.Account × context.Context))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (account, cache))
+  | some p =>
+    let (debt_asset, max) := p
+    validation.require_positive_amount env max
+    let (_, account1, cache1) ←
+      strategies.borrow_into_controller env account
+        { hub_id, asset := debt_asset } max false events.PositionAction.Migrate
+        cache
+    ok (cont (iter1, account1, cache1))
+
+/-- [controller_aeneas::migrate_blend::execute_migration_debt_leg]: loop 0:
+    Source: 'src/migrate_blend.rs', lines 150:4-165:5 -/
+@[rust_loop]
+def migrate_blend.execute_migration_debt_leg_loop
+  (iter : aeneas_soroban_shim.VecIter (aeneas_soroban_shim.Address ×
+  Std.I128)) (env : aeneas_soroban_shim.Env) (hub_id : Std.U32)
+  (account : types.Account) (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  loop
+    (fun (iter1, account1, cache1) =>
+      migrate_blend.execute_migration_debt_leg_loop.body env hub_id iter1
+      account1 cache1)
+    (iter, account, cache)
+
+/-- [controller_aeneas::migrate_blend::execute_migration_debt_leg]:
+    Source: 'src/migrate_blend.rs', lines 131:0-168:1 -/
+def migrate_blend.execute_migration_debt_leg
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (blend_pool : aeneas_soroban_shim.Address) (hub_id : Std.U32)
+  (debt_caps : aeneas_soroban_shim.Vec (aeneas_soroban_shim.Address ×
+  Std.I128)) (account : types.Account) (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  let b ← aeneas_soroban_shim.Vec.is_empty debt_caps
+  if b
+  then ok (account, cache)
+  else
+    let a ← aeneas_soroban_shim.Env.current_contract_address env
+    let vi ← aeneas_soroban_shim.Vec.iter debt_caps
+    let m ←
+      core.iter.traits.iterator.Iterator.map.default
+        (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+        (aeneas_soroban_shim.Address × Std.I128))
+        migrate_blend.execute_migration_debt_leg.closure.Insts.CoreOpsFunctionFnMutTuplePairAddressI128Address
+        vi ()
+    let before_debt ←
+      migration_observations.snapshot_balances
+        (core.iter.traits.collect.IntoIterator.Blanket
+        (core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator
+        (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+        (aeneas_soroban_shim.Address × Std.I128))
+        migrate_blend.execute_migration_debt_leg.closure.Insts.CoreOpsFunctionFnMutTuplePairAddressI128Address))
+        env a m migration_observations.BalanceStage.BeforeDebt
+    let (account1, cache1) ←
+      migrate_blend.execute_migration_debt_leg_loop vi env hub_id account cache
+    external.blend.blend_repay_all env blend_pool caller debt_caps
+    migrate_blend.reconcile_debt_refunds env account1 cache1 caller hub_id
+      debt_caps before_debt
+
+/-- [controller_aeneas::migrate_blend::process_migrate_blend]: loop body 0:
+    Source: 'src/migrate_blend.rs', lines 76:4-78:5 -/
+@[rust_loop_body]
+def migrate_blend.process_migrate_blend_loop0.body
+  (iter : core.iter.adapters.chain.Chain (aeneas_soroban_shim.VecIter
+  aeneas_soroban_shim.Address) (aeneas_soroban_shim.VecIter
+  aeneas_soroban_shim.Address))
+  (withdraw_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (ControlFlow ((core.iter.adapters.chain.Chain
+    (aeneas_soroban_shim.VecIter aeneas_soroban_shim.Address)
+    (aeneas_soroban_shim.VecIter aeneas_soroban_shim.Address)) ×
+    (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address))
+    (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address))
+  := do
+  let (o, iter1) ←
+    core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.next
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      aeneas_soroban_shim.Address)
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      aeneas_soroban_shim.Address) iter
+  match o with
+  | none => ok (done withdraw_assets)
+  | some asset =>
+    let withdraw_assets1 ←
+      collections.push_unique_address withdraw_assets asset
+    ok (cont (iter1, withdraw_assets1))
+
+/-- [controller_aeneas::migrate_blend::process_migrate_blend]: loop 0:
+    Source: 'src/migrate_blend.rs', lines 76:4-78:5 -/
+@[rust_loop]
+def migrate_blend.process_migrate_blend_loop0
+  (iter : core.iter.adapters.chain.Chain (aeneas_soroban_shim.VecIter
+  aeneas_soroban_shim.Address) (aeneas_soroban_shim.VecIter
+  aeneas_soroban_shim.Address))
+  (withdraw_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  := do
+  loop
+    (fun (iter1, withdraw_assets1) =>
+      migrate_blend.process_migrate_blend_loop0.body iter1 withdraw_assets1)
+    (iter, withdraw_assets)
+
+/-- [controller_aeneas::migrate_blend::process_migrate_blend]: loop body 1:
+    Source: 'src/migrate_blend.rs', lines 80:4-82:5 -/
+@[rust_loop_body]
+def migrate_blend.process_migrate_blend_loop1.body
+  (iter : aeneas_soroban_shim.VecIter (aeneas_soroban_shim.Address ×
+  Std.I128))
+  (price_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter
+    (aeneas_soroban_shim.Address × Std.I128)) × (aeneas_soroban_shim.Vec
+    aeneas_soroban_shim.Address)) (aeneas_soroban_shim.Vec
+    aeneas_soroban_shim.Address))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done price_assets)
+  | some p =>
+    let (asset, _) := p
+    let price_assets1 ← aeneas_soroban_shim.Vec.push_back price_assets asset
+    ok (cont (iter1, price_assets1))
+
+/-- [controller_aeneas::migrate_blend::process_migrate_blend]: loop 1:
+    Source: 'src/migrate_blend.rs', lines 80:4-82:5 -/
+@[rust_loop]
+def migrate_blend.process_migrate_blend_loop1
+  (iter : aeneas_soroban_shim.VecIter (aeneas_soroban_shim.Address ×
+  Std.I128))
+  (price_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result (aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  := do
+  loop
+    (fun (iter1, price_assets1) =>
+      migrate_blend.process_migrate_blend_loop1.body iter1 price_assets1)
+    (iter, price_assets)
+
+/-- [controller_aeneas::migrate_blend::process_migrate_blend]: loop body 2:
+    Source: 'src/migrate_blend.rs', lines 86:4-89:5 -/
+@[rust_loop_body]
+def migrate_blend.process_migrate_blend_loop2.body
+  (env : aeneas_soroban_shim.Env) (spoke_id : Std.U32) (hub_id : Std.U32)
+  (iter : aeneas_soroban_shim.VecIter aeneas_soroban_shim.Address)
+  (cache : context.Context) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter
+    aeneas_soroban_shim.Address) × context.Context) context.Context)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done cache)
+  | some asset =>
+    let cache1 ←
+      positions.require_can_supply env cache spoke_id { hub_id, asset }
+    ok (cont (iter1, cache1))
+
+/-- [controller_aeneas::migrate_blend::process_migrate_blend]: loop 2:
+    Source: 'src/migrate_blend.rs', lines 86:4-89:5 -/
+@[rust_loop]
+def migrate_blend.process_migrate_blend_loop2
+  (iter : aeneas_soroban_shim.VecIter aeneas_soroban_shim.Address)
+  (env : aeneas_soroban_shim.Env) (spoke_id : Std.U32) (hub_id : Std.U32)
+  (cache : context.Context) :
+  Result context.Context
+  := do
+  loop
+    (fun (iter1, cache1) => migrate_blend.process_migrate_blend_loop2.body env
+      spoke_id hub_id iter1 cache1)
+    (iter, cache)
+
+/-- [controller_aeneas::migrate_blend::process_migrate_blend]:
+    Source: 'src/migrate_blend.rs', lines 35:0-127:1 -/
+def migrate_blend.process_migrate_blend
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (params : migrate_blend.MigrateBlendParams) :
+  Result Std.U64
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  spoke_config.require_hub_active env params.hub_id
+  migrate_blend.validate_migration_request env params.blend_pool
+    params.collateral_assets params.supply_assets params.debt_caps
+  migrate_blend.require_unique_debt_assets env params.debt_caps
+  let cache ← context.Context.new env
+  let ((account_id, account), cache1) ←
+    account_store.load_or_create_account env caller params.account_id
+      params.spoke_id types.PositionMode.Normal
+      account_store.AccountGuard.Migrate cache
+  let withdraw_assets ←
+    aeneas_soroban_shim.Vec.new aeneas_soroban_shim.Address env
+  let vi ← aeneas_soroban_shim.Vec.iter params.collateral_assets
+  let vi1 ← aeneas_soroban_shim.Vec.iter params.supply_assets
+  let iter ←
+    core.iter.traits.iterator.Iterator.chain.default
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      aeneas_soroban_shim.Address)
+      (core.iter.traits.collect.IntoIterator.Blanket
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      aeneas_soroban_shim.Address)) vi vi1
+  let withdraw_assets1 ←
+    migrate_blend.process_migrate_blend_loop0 iter withdraw_assets
+  let price_assets ←
+    aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone
+      aeneas_soroban_shim.Address.Insts.CoreCloneClone withdraw_assets1
+  let iter1 ← aeneas_soroban_shim.Vec.iter params.debt_caps
+  let price_assets1 ←
+    migrate_blend.process_migrate_blend_loop1 iter1 price_assets
+  let cache2 ←
+    strategies.prefetch_strategy_prices cache1 account price_assets1
+  let iter2 ← aeneas_soroban_shim.Vec.iter withdraw_assets1
+  let cache3 ←
+    migrate_blend.process_migrate_blend_loop2 iter2 env params.spoke_id
+      params.hub_id cache2
+  let (account1, cache4) ←
+    migrate_blend.execute_migration_debt_leg env caller params.blend_pool
+      params.hub_id params.debt_caps account cache3
+  let b ← aeneas_soroban_shim.Vec.is_empty withdraw_assets1
+  let (cache5, account2) ←
+    if b
+    then ok (cache4, account1)
+    else
+      do
+      let a ← aeneas_soroban_shim.Env.current_contract_address env
+      let vi2 ← aeneas_soroban_shim.Vec.iter withdraw_assets1
+      let before_withdraw ←
+        migration_observations.snapshot_balances
+          (core.iter.traits.collect.IntoIterator.Blanket
+          (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+          aeneas_soroban_shim.Address)) env a vi2
+          migration_observations.BalanceStage.BeforeWithdraw
+      external.blend.blend_sweep_all env params.blend_pool caller
+        params.collateral_assets params.supply_assets
+      let (account3, cache6) ←
+        migrate_blend.deposit_withdrawn env account1 cache4 params.hub_id
+          withdraw_assets1 before_withdraw
+      ok (cache6, account3)
+  let _ ← strategies.strategy_finalize env account_id account2 cache5
+  let i ← aeneas_soroban_shim.Vec.len params.collateral_assets
+  let i1 ← aeneas_soroban_shim.Vec.len params.supply_assets
+  let i2 ← aeneas_soroban_shim.Vec.len params.debt_caps
+  events.BlendMigrationEvent.publish
+    {
+      account_id,
+      blend_pool := params.blend_pool,
+      collateral_count := i,
+      supply_count := i1,
+      debt_count := i2
+    } env
+  ok account_id
+
+/-- [controller_aeneas::migration_inputs::validate_migration_request]:
+    Source: 'src/migration_inputs.rs', lines 14:0-32:1 -/
+def migration_inputs.validate_migration_request
+  (env : aeneas_soroban_shim.Env) (blend_pool : aeneas_soroban_shim.Address)
+  (collateral_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  (supply_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  (debt_caps : aeneas_soroban_shim.Vec (aeneas_soroban_shim.Address ×
+  Std.I128)) :
+  Result Unit
+  := do
+  let b ← aeneas_soroban_shim.Vec.is_empty collateral_assets
+  if b
+  then
+    do
+    let b1 ← aeneas_soroban_shim.Vec.is_empty supply_assets
+    if b1
+    then let b2 ← aeneas_soroban_shim.Vec.is_empty debt_caps
+         massert (¬ b2)
+    else ok ()
+  else ok ()
+  let b1 ← migration_inputs.storage.is_blend_pool_approved env blend_pool
+  massert b1
+
+/-- [controller_aeneas::migration_inputs::require_unique_debt_assets]: loop body 0:
+    Source: 'src/migration_inputs.rs', lines 37:4-44:5 -/
+@[rust_loop_body]
+def migration_inputs.require_unique_debt_assets_loop.body
+  (iter : aeneas_soroban_shim.VecIter (aeneas_soroban_shim.Address ×
+  Std.I128)) (seen : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Bool)
+  :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter
+    (aeneas_soroban_shim.Address × Std.I128)) × (aeneas_soroban_shim.Map
+    aeneas_soroban_shim.Address Bool)) Unit)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done ())
+  | some p =>
+    let (asset, _) := p
+    let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone asset
+    let b ← aeneas_soroban_shim.Map.contains_key seen a
+    massert (¬ b)
+    let seen1 ← aeneas_soroban_shim.Map.set seen asset true
+    ok (cont (iter1, seen1))
+
+/-- [controller_aeneas::migration_inputs::require_unique_debt_assets]: loop 0:
+    Source: 'src/migration_inputs.rs', lines 37:4-44:5 -/
+@[rust_loop]
+def migration_inputs.require_unique_debt_assets_loop
+  (iter : aeneas_soroban_shim.VecIter (aeneas_soroban_shim.Address ×
+  Std.I128)) (seen : aeneas_soroban_shim.Map aeneas_soroban_shim.Address Bool)
+  :
+  Result Unit
+  := do
+  loop
+    (fun (iter1, seen1) =>
+      migration_inputs.require_unique_debt_assets_loop.body iter1 seen1)
+    (iter, seen)
+
+/-- [controller_aeneas::migration_inputs::require_unique_debt_assets]:
+    Source: 'src/migration_inputs.rs', lines 35:0-45:1 -/
+def migration_inputs.require_unique_debt_assets
+  (env : aeneas_soroban_shim.Env)
+  (debt_caps : aeneas_soroban_shim.Vec (aeneas_soroban_shim.Address ×
+  Std.I128)) :
+  Result Unit
+  := do
+  let seen ← aeneas_soroban_shim.Map.new aeneas_soroban_shim.Address Bool env
+  let iter ← aeneas_soroban_shim.Vec.iter debt_caps
+  migration_inputs.require_unique_debt_assets_loop iter seen
+
+/-- [controller_aeneas::positions::recipient::require_external_recipient]:
+    Source: 'src/positions/recipient.rs', lines 10:0-17:1 -/
+def positions.recipient.require_external_recipient
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (recipient : aeneas_soroban_shim.Address) :
+  Result context.Context
+  := do
+  let (pool, cache1) ← context.Context.cached_pool_address cache
+  let a ← aeneas_soroban_shim.Env.current_contract_address env
+  let b ←
+    core.cmp.PartialEq.ne.trait_default
+      aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress recipient a
+  massert b
+  let b1 ←
+    core.cmp.PartialEq.ne.trait_default
+      aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress recipient pool
+  massert b1
+  ok cache1
+
+/-- [controller_aeneas::payment_legs::aggregate_payment_amount::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::payment_legs::aggregate_payment_amount::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/payment_legs.rs', lines 48:24-48:77 -/
+def
+  payment_legs.aggregate_payment_amount.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+  (c : payment_legs.aggregate_payment_amount.closure) (_ : Unit) :
+  Result Std.I128
+  := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::payment_legs::aggregate_payment_amount::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::payment_legs::aggregate_payment_amount::{closure}<'_0, '_1>}]
+    Source: 'src/payment_legs.rs', lines 48:24-48:77 -/
+@[reducible]
+def
+  payment_legs.aggregate_payment_amount.closure.Insts.CoreOpsFunctionFnOnceTupleI128
+  : core.ops.function.FnOnce payment_legs.aggregate_payment_amount.closure Unit
+  Std.I128 := {
+  call_once :=
+    payment_legs.aggregate_payment_amount.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+}
+
+/-- [controller_aeneas::payment_legs::aggregate_payment_amount]:
+    Source: 'src/payment_legs.rs', lines 43:0-49:1 -/
+def payment_legs.aggregate_payment_amount
+  (env : aeneas_soroban_shim.Env) (previous : Option Std.I128)
+  (amount : Std.I128) :
+  Result Std.I128
+  := do
+  validation.require_positive_amount env amount
+  let i ← lift (core.option.Option.unwrap_or previous 0#i128)
+  let o ← lift (I128.checked_add i amount)
+  core.option.Option.unwrap_or_else
+    payment_legs.aggregate_payment_amount.closure.Insts.CoreOpsFunctionFnOnceTupleI128
+    o env
+
+/-- [controller_aeneas::payment_legs::aggregate_positive_payments]: loop body 0:
+    Source: 'src/payment_legs.rs', lines 23:4-31:5 -/
+@[rust_loop_body]
+def payment_legs.aggregate_positive_payments_loop0.body
+  (env : aeneas_soroban_shim.Env)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (order : aeneas_soroban_shim.Vec types.HubAssetKey)
+  (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) × (aeneas_soroban_shim.Vec types.HubAssetKey) ×
+    (aeneas_soroban_shim.Map types.HubAssetKey Std.I128))
+    ((aeneas_soroban_shim.Vec types.HubAssetKey) × (aeneas_soroban_shim.Map
+    types.HubAssetKey Std.I128)))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (order, totals))
+  | some p =>
+    let (hub_asset, amount) := p
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    let previous ← aeneas_soroban_shim.Map.get totals hak
+    let next ← payment_legs.aggregate_payment_amount env previous amount
+    let b := core.option.Option.is_none previous
+    let order1 ←
+      if b
+      then aeneas_soroban_shim.Vec.push_back order hak
+      else ok order
+    let totals1 ← aeneas_soroban_shim.Map.set totals hub_asset next
+    ok (cont (iter1, order1, totals1))
+
+/-- [controller_aeneas::payment_legs::aggregate_positive_payments]: loop 0:
+    Source: 'src/payment_legs.rs', lines 23:4-31:5 -/
+@[rust_loop]
+def payment_legs.aggregate_positive_payments_loop0
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (env : aeneas_soroban_shim.Env)
+  (order : aeneas_soroban_shim.Vec types.HubAssetKey)
+  (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128) :
+  Result ((aeneas_soroban_shim.Vec types.HubAssetKey) ×
+    (aeneas_soroban_shim.Map types.HubAssetKey Std.I128))
+  := do
+  loop
+    (fun (iter1, order1, totals1) =>
+      payment_legs.aggregate_positive_payments_loop0.body env iter1 order1
+      totals1)
+    (iter, order, totals)
+
+/-- [controller_aeneas::payment_legs::aggregate_positive_payments]: loop body 1:
+    Source: 'src/payment_legs.rs', lines 34:4-37:5 -/
+@[rust_loop_body]
+def payment_legs.aggregate_positive_payments_loop1.body
+  (env : aeneas_soroban_shim.Env)
+  (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128)
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (result : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.HubAssetKey) ×
+    (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
+    (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done result)
+  | some hub_asset =>
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    let o1 ← aeneas_soroban_shim.Map.get totals hak
+    let amount ← validation.expect_invariant env o1
+    let result1 ←
+      aeneas_soroban_shim.Vec.push_back result (hub_asset, amount)
+    ok (cont (iter1, result1))
+
+/-- [controller_aeneas::payment_legs::aggregate_positive_payments]: loop 1:
+    Source: 'src/payment_legs.rs', lines 34:4-37:5 -/
+@[rust_loop]
+def payment_legs.aggregate_positive_payments_loop1
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (env : aeneas_soroban_shim.Env)
+  (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128)
+  (result : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  := do
+  loop
+    (fun (iter1, result1) =>
+      payment_legs.aggregate_positive_payments_loop1.body env totals iter1
+      result1)
+    (iter, result)
+
+/-- [controller_aeneas::payment_legs::aggregate_positive_payments]:
+    Source: 'src/payment_legs.rs', lines 15:0-40:1 -/
+def payment_legs.aggregate_positive_payments
+  (env : aeneas_soroban_shim.Env)
+  (payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  := do
+  validation.require_non_empty_payments env payments
+  let order ← aeneas_soroban_shim.Vec.new types.HubAssetKey env
+  let totals ← aeneas_soroban_shim.Map.new types.HubAssetKey Std.I128 env
+  let iter ←
+    Shared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
+      payments
+  let (order1, totals1) ←
+    payment_legs.aggregate_positive_payments_loop0 iter env order totals
+  let result ←
+    aeneas_soroban_shim.Vec.new (types.HubAssetKey × Std.I128) env
+  let iter1 ←
+    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
+      order1
+  payment_legs.aggregate_positive_payments_loop1 iter1 env totals1 result
+
+/-- [controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_debt_position::{impl core::ops::function::FnOnce<(controller_aeneas::types::DebtPositionRaw,), controller_aeneas::types::DebtPosition> for controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_debt_position::{closure}}::call_once]:
+    Source: 'src/types.rs', lines 336:17-336:47 -/
+def
+  types.Account.get_or_create_debt_position.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRawDebtPosition.call_once
+  (c : types.Account.get_or_create_debt_position.closure)
+  (tupled_args : types.DebtPositionRaw) :
+  Result types.DebtPosition
+  := do
+  types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from
+    tupled_args
+
+/-- Trait implementation: [controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_debt_position::{impl core::ops::function::FnOnce<(controller_aeneas::types::DebtPositionRaw,), controller_aeneas::types::DebtPosition> for controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_debt_position::{closure}}]
+    Source: 'src/types.rs', lines 336:17-336:47 -/
+@[reducible]
+def
+  types.Account.get_or_create_debt_position.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRawDebtPosition
+  : core.ops.function.FnOnce types.Account.get_or_create_debt_position.closure
+  types.DebtPositionRaw types.DebtPosition := {
+  call_once :=
+    types.Account.get_or_create_debt_position.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRawDebtPosition.call_once
+}
+
+/-- [controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_debt_position]:
+    Source: 'src/types.rs', lines 333:4-340:5
+    Visibility: public -/
+def types.Account.get_or_create_debt_position
+  (self : types.Account) (hub_asset : types.HubAssetKey) :
+  Result types.DebtPosition
+  := do
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+  let o ← aeneas_soroban_shim.Map.get self.borrow_positions hak
+  let o1 ←
+    core.option.Option.map
+      types.Account.get_or_create_debt_position.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRawDebtPosition
+      o ()
+  ok (core.option.Option.unwrap_or o1 ({ scaled_amount := math.fp.Ray.ZERO } :
+    types.DebtPosition))
+
+/-- [controller_aeneas::paused_entry::operations::positions::settle_borrow]: loop body 0:
+    Source: 'src/paused_entry.rs', lines 269:12-274:13 -/
+@[rust_loop_body]
+def paused_entry.operations.positions.settle_borrow_loop0.body
+  (account : types.Account)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (entries : aeneas_soroban_shim.Vec types.PoolBorrowEntry) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) × (aeneas_soroban_shim.Vec types.PoolBorrowEntry))
+    (aeneas_soroban_shim.Vec types.PoolBorrowEntry))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done entries)
+  | some p =>
+    let (hub_asset, amount) := p
+    let position ←
+      types.Account.get_or_create_debt_position account hub_asset
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    let pa ←
+      positions.make_pool_action (core.convert.IntoFrom
+        types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition)
+        position amount hak
+    let entries1 ←
+      aeneas_soroban_shim.Vec.push_back entries ({ action := pa } :
+        types.PoolBorrowEntry)
+    ok (cont (iter1, entries1))
+
+/-- [controller_aeneas::paused_entry::operations::positions::settle_borrow]: loop 0:
+    Source: 'src/paused_entry.rs', lines 269:12-274:13 -/
+@[rust_loop]
+def paused_entry.operations.positions.settle_borrow_loop0
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (account : types.Account)
+  (entries : aeneas_soroban_shim.Vec types.PoolBorrowEntry) :
+  Result (aeneas_soroban_shim.Vec types.PoolBorrowEntry)
+  := do
+  loop
+    (fun (iter1, entries1) =>
+      paused_entry.operations.positions.settle_borrow_loop0.body account iter1
+      entries1)
+    (iter, entries)
+
+/-- [controller_aeneas::paused_entry::operations::positions::settle_borrow]: loop body 1:
+    Source: 'src/paused_entry.rs', lines 281:12-293:13 -/
+@[rust_loop_body]
+def paused_entry.operations.positions.settle_borrow_loop1.body
+  (env : aeneas_soroban_shim.Env)
+  (iter : core.iter.adapters.zip.Zip (aeneas_soroban_shim.VecIter
+  types.PoolBorrowEntry) (aeneas_soroban_shim.VecIter
+  types.PoolPositionMutation)) (account : types.Account)
+  (cache : context.Context) :
+  Result (ControlFlow ((core.iter.adapters.zip.Zip (aeneas_soroban_shim.VecIter
+    types.PoolBorrowEntry) (aeneas_soroban_shim.VecIter
+    types.PoolPositionMutation)) × types.Account × context.Context)
+    (types.Account × context.Context))
+  := do
+  let (o, iter1) ←
+    core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolBorrowEntry)
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolPositionMutation) iter
+  match o with
+  | none => ok (done (account, cache))
+  | some p =>
+    let (entry, result) := p
+    let lo ←
+      positions.LegOutcome.Insts.CoreConvertFromShared0PoolPositionMutation.from
+        result
+    let (account1, cache1) ←
+      positions.debt_settlement.merge_debt_leg env account
+        events.PositionAction.Borrow entry.action.hub_asset
+        (positions.LegDirection.Entry result.asset_decimals) lo cache
+    ok (cont (iter1, account1, cache1))
+
+/-- [controller_aeneas::paused_entry::operations::positions::settle_borrow]: loop 1:
+    Source: 'src/paused_entry.rs', lines 281:12-293:13 -/
+@[rust_loop]
+def paused_entry.operations.positions.settle_borrow_loop1
+  (iter : core.iter.adapters.zip.Zip (aeneas_soroban_shim.VecIter
+  types.PoolBorrowEntry) (aeneas_soroban_shim.VecIter
+  types.PoolPositionMutation)) (env : aeneas_soroban_shim.Env)
+  (account : types.Account) (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  loop
+    (fun (iter1, account1, cache1) =>
+      paused_entry.operations.positions.settle_borrow_loop1.body env iter1
+      account1 cache1)
+    (iter, account, cache)
+
+/-- [controller_aeneas::paused_entry::operations::positions::settle_borrow]:
+    Source: 'src/paused_entry.rs', lines 260:8-294:9 -/
+def paused_entry.operations.positions.settle_borrow
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (recipient : aeneas_soroban_shim.Address)
+  (aggregated : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  let (pool_addr, cache1) ← context.Context.cached_pool_address cache
+  let entries ← aeneas_soroban_shim.Vec.new types.PoolBorrowEntry env
+  let iter ← aeneas_soroban_shim.Vec.iter aggregated
+  let entries1 ←
+    paused_entry.operations.positions.settle_borrow_loop0 iter account entries
+  let results ←
+    external.pool.pool_borrow_call env pool_addr recipient entries1
+  let i ← aeneas_soroban_shim.Vec.len results
+  let i1 ← aeneas_soroban_shim.Vec.len entries1
+  massert (i = i1)
+  let vi ← aeneas_soroban_shim.Vec.iter entries1
+  let vi1 ← aeneas_soroban_shim.Vec.iter results
+  let iter1 ←
+    core.iter.traits.iterator.Iterator.zip.trait_default
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolBorrowEntry) (core.iter.traits.collect.IntoIterator.Blanket
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolPositionMutation)) vi vi1
+  paused_entry.operations.positions.settle_borrow_loop1 iter1 env account
+    cache1
+
+/-- [controller_aeneas::paused_entry::operations::positions::process_borrow::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Address> for controller_aeneas::paused_entry::operations::positions::process_borrow::{closure}<'_0>}::call_once]:
+    Source: 'src/paused_entry.rs', lines 236:46-236:63 -/
+def
+  paused_entry.operations.positions.process_borrow.closure.Insts.CoreOpsFunctionFnOnceTupleAddress.call_once
+  (c : paused_entry.operations.positions.process_borrow.closure) (_ : Unit) :
+  Result aeneas_soroban_shim.Address
+  := do
+  aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone c
+
+/-- Trait implementation: [controller_aeneas::paused_entry::operations::positions::process_borrow::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Address> for controller_aeneas::paused_entry::operations::positions::process_borrow::{closure}<'_0>}]
+    Source: 'src/paused_entry.rs', lines 236:46-236:63 -/
+@[reducible]
+def
+  paused_entry.operations.positions.process_borrow.closure.Insts.CoreOpsFunctionFnOnceTupleAddress
+  : core.ops.function.FnOnce
+  paused_entry.operations.positions.process_borrow.closure Unit
+  aeneas_soroban_shim.Address := {
+  call_once :=
+    paused_entry.operations.positions.process_borrow.closure.Insts.CoreOpsFunctionFnOnceTupleAddress.call_once
+}
+
+/-- [controller_aeneas::paused_entry::operations::positions::process_borrow]:
+    Source: 'src/paused_entry.rs', lines 224:8-257:9 -/
+def paused_entry.operations.positions.process_borrow
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64)
+  (borrows : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  («to» : Option aeneas_soroban_shim.Address) :
+  Result Unit
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  let account ← storage.get_account env account_id
+  account_store.require_owner_or_delegate env account_id caller account.owner
+  let recipient ←
+    core.option.Option.unwrap_or_else
+      paused_entry.operations.positions.process_borrow.closure.Insts.CoreOpsFunctionFnOnceTupleAddress
+      «to» caller
+  let cache ← context.Context.new env
+  let cache1 ←
+    positions.recipient.require_external_recipient env cache recipient
+  let aggregated ← payment_legs.aggregate_positive_payments env borrows
+  let cache2 ←
+    positions.validate_position_entry_gates env account aggregated cache1
+      types.AccountPositionType.Borrow
+  let (account1, cache3) ←
+    paused_entry.operations.positions.settle_borrow env account recipient
+      aggregated cache2
+  let (restamped, cache4, account2) ←
+    positions.enforce_post_pool_solvency env cache3 account1
+  let sides ←
+    if restamped
+    then ok positions.finalize.PositionSides.Both
+    else ok positions.finalize.PositionSides.Debt
+  let _ ←
+    positions.finalize.finalize_position_flow env account_id account2 cache4
+      sides false
+  ok ()
+
+/-- [controller_aeneas::paused_entry::borrow]:
+    Source: 'src/paused_entry.rs', lines 13:0-13:18 -/
+def paused_entry.borrow
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64)
+  (borrows : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  («to» : Option aeneas_soroban_shim.Address) :
+  Result Unit
+  := do
+  pausable.when_not_paused env
+  paused_entry.operations.positions.process_borrow env caller account_id
+    borrows «to»
+
+/-- [controller_aeneas::paused_entry::operations::strategies::flash_loan::process_flash_loan::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::paused_entry::operations::strategies::flash_loan::process_flash_loan::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6>}::call_once]:
+    Source: 'src/paused_entry.rs', lines 328:57-330:17 -/
+def
+  paused_entry.operations.strategies.flash_loan.process_flash_loan.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+  (c :
+  paused_entry.operations.strategies.flash_loan.process_flash_loan.closure)
+  (_ : Unit) :
+  Result Std.I128
+  := do
+  let (e, a, hak, a1, a2, i, b) := c
+  external.pool.pool_flash_loan_call e a hak a1 a2 i b
+
+/-- Trait implementation: [controller_aeneas::paused_entry::operations::strategies::flash_loan::process_flash_loan::{impl core::ops::function::FnOnce<(), i128> for controller_aeneas::paused_entry::operations::strategies::flash_loan::process_flash_loan::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6>}]
+    Source: 'src/paused_entry.rs', lines 328:57-330:17 -/
+@[reducible]
+def
+  paused_entry.operations.strategies.flash_loan.process_flash_loan.closure.Insts.CoreOpsFunctionFnOnceTupleI128
+  : core.ops.function.FnOnce
+  paused_entry.operations.strategies.flash_loan.process_flash_loan.closure Unit
+  Std.I128 := {
+  call_once :=
+    paused_entry.operations.strategies.flash_loan.process_flash_loan.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+}
+
+/-- [controller_aeneas::paused_entry::operations::strategies::flash_loan::process_flash_loan]:
+    Source: 'src/paused_entry.rs', lines 311:12-341:13 -/
+def paused_entry.operations.strategies.flash_loan.process_flash_loan
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (hub_asset : types.HubAssetKey) (amount : Std.I128)
+  (receiver : aeneas_soroban_shim.Address) (data : aeneas_soroban_shim.Bytes) :
+  Result Unit
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  validation.require_positive_amount env amount
+  spoke_config.require_hub_active env hub_asset.hub_id
+  validation.require_wasm_receiver env receiver
+  let cache ← context.Context.new env
+  let (pool_addr, _) ← context.Context.cached_pool_address cache
+  let fee ←
+    storage.with_flash_guard
+      paused_entry.operations.strategies.flash_loan.process_flash_loan.closure.Insts.CoreOpsFunctionFnOnceTupleI128
+      env (env, pool_addr, hub_asset, caller, receiver, amount, data)
+  let a ←
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone hub_asset.asset
+  let a1 ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone receiver
+  let a2 ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone caller
+  events.FlashLoanEvent.publish
+    {
+      hub_id := hub_asset.hub_id,
+      asset := a,
+      receiver := a1,
+      caller := a2,
+      amount,
+      fee
+    } env
+
+/-- [controller_aeneas::paused_entry::flash_loan]:
+    Source: 'src/paused_entry.rs', lines 24:0-24:18 -/
+def paused_entry.flash_loan
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (asset : types.HubAssetKey) (amount : Std.I128)
+  (receiver : aeneas_soroban_shim.Address) (data : aeneas_soroban_shim.Bytes) :
+  Result Unit
+  := do
+  pausable.when_not_paused env
+  paused_entry.operations.strategies.flash_loan.process_flash_loan env caller
+    asset amount receiver data
+
+/-- [controller_aeneas::paused_entry::flash_position]:
+    Source: 'src/paused_entry.rs', lines 36:0-36:18 -/
+def paused_entry.flash_position
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64) (spoke_id : Std.U32) (mode : types.PositionMode)
+  (debt : types.HubAssetKey) (amount : Std.I128)
+  (receiver : aeneas_soroban_shim.Address) (data : aeneas_soroban_shim.Bytes)
+  (collaterals : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (refund_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address) :
+  Result Std.U64
+  := do
+  pausable.when_not_paused env
+  flash_position.process_flash_position env caller
+    {
+      account_id,
+      spoke_id,
+      mode,
+      debt,
+      amount,
+      receiver,
+      data,
+      collaterals,
+      refund_assets
+    }
+
+/-- [controller_aeneas::paused_entry::multiply]:
+    Source: 'src/paused_entry.rs', lines 67:0-67:18 -/
+def paused_entry.multiply
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64) (spoke_id : Std.U32) (collateral : types.HubAssetKey)
+  (debt_to_flash_loan : Std.I128) (debt : types.HubAssetKey)
+  (mode : types.PositionMode) (swap : aeneas_soroban_shim.Bytes)
+  (initial_payment : Option (types.HubAssetKey × Std.I128))
+  (convert_swap : Option aeneas_soroban_shim.Bytes) :
+  Result Std.U64
+  := do
+  pausable.when_not_paused env
+  multiply.process_multiply env caller
+    {
+      account_id,
+      spoke_id,
+      collateral,
+      debt_to_flash_loan,
+      debt,
+      mode,
+      swap,
+      initial_payment,
+      convert_swap
+    }
+
+/-- [controller_aeneas::paused_entry::operations::strategies::swap_debt::process_swap_debt]:
+    Source: 'src/paused_entry.rs', lines 380:12-440:13 -/
+def paused_entry.operations.strategies.swap_debt.process_swap_debt
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (params : paused_entry.operations.strategies.swap_debt.SwapDebtParams) :
+  Result Unit
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  let b ←
+    core.cmp.impls.PartialEqShared.ne
+      types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey params.existing_debt
+      params.new_debt
+  massert b
+  spoke_config.require_hub_active env params.existing_debt.hub_id
+  validation.require_positive_amount env params.new_debt_amount
+  let account ← storage.get_account env params.account_id
+  account_store.require_owner_or_delegate env params.account_id caller
+    account.owner
+  let cache ← context.Context.new env
+  let existing_pos ←
+    positions.get_debt_position_or_panic env account params.existing_debt
+  let a ←
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone
+      params.existing_debt.asset
+  let a1 ←
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone
+      params.new_debt.asset
+  let extra_assets ←
+    aeneas_soroban_shim.Vec.from_array env (Array.make 2#usize [ a, a1 ])
+  let cache1 ← strategies.prefetch_strategy_prices cache account extra_assets
+  let (amount_received, account1, cache2) ←
+    strategies.borrow_into_controller env account params.new_debt
+      params.new_debt_amount true events.PositionAction.SwDebtR cache1
+  let repay_amount ←
+    routed_strategy.swap_tokens_or_passthrough env caller params.new_debt.asset
+      amount_received params.existing_debt.asset params.swap
+  let (account2, cache3) ←
+    strategies.repay_debt_from_controller env account1 cache2 caller
+      {
+        debt := params.existing_debt,
+        debt_available := repay_amount,
+        debt_pos := existing_pos,
+        action := events.PositionAction.SwDebtR
+      }
+  let _ ← strategies.strategy_finalize env params.account_id account2 cache3
+  ok ()
+
+/-- [controller_aeneas::paused_entry::swap_debt]:
+    Source: 'src/paused_entry.rs', lines 98:0-98:18 -/
+def paused_entry.swap_debt
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64) (existing_debt : types.HubAssetKey)
+  (amount : Std.I128) (new_debt : types.HubAssetKey)
+  (swap : aeneas_soroban_shim.Bytes) :
+  Result Unit
+  := do
+  pausable.when_not_paused env
+  paused_entry.operations.strategies.swap_debt.process_swap_debt env caller
+    { account_id, existing_debt, new_debt_amount := amount, new_debt, swap }
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::AccountPositionRaw> for controller_aeneas::types::AccountPosition}]
+    Source: 'src/types.rs', lines 144:0-154:1 -/
+@[reducible]
+def types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw :
+  core.convert.From types.AccountPosition types.AccountPositionRaw := {
+  «from» :=
+    types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from
+}
+
+/-- [controller_aeneas::positions::get_supply_position_or_panic::{impl core::ops::function::FnOnce<(), controller_aeneas::types::AccountPositionRaw> for controller_aeneas::positions::get_supply_position_or_panic::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/positions/mod.rs', lines 194:24-194:94 -/
+def
+  positions.get_supply_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRaw.call_once
+  (c : positions.get_supply_position_or_panic.closure) (_ : Unit) :
+  Result types.AccountPositionRaw
+  := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::positions::get_supply_position_or_panic::{impl core::ops::function::FnOnce<(), controller_aeneas::types::AccountPositionRaw> for controller_aeneas::positions::get_supply_position_or_panic::{closure}<'_0, '_1>}]
+    Source: 'src/positions/mod.rs', lines 194:24-194:94 -/
+@[reducible]
+def
+  positions.get_supply_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRaw
+  : core.ops.function.FnOnce positions.get_supply_position_or_panic.closure
+  Unit types.AccountPositionRaw := {
+  call_once :=
+    positions.get_supply_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRaw.call_once
+}
+
+/-- [controller_aeneas::positions::get_supply_position_or_panic]:
+    Source: 'src/positions/mod.rs', lines 186:0-196:1 -/
+def positions.get_supply_position_or_panic
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (hub_asset : types.HubAssetKey) :
+  Result types.AccountPosition
+  := do
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+  let o ← aeneas_soroban_shim.Map.get account.supply_positions hak
+  let apr ←
+    core.option.Option.unwrap_or_else
+      positions.get_supply_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRaw
+      o env
+  core.convert.IntoFrom.into
+    types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw apr
+
+/-- [controller_aeneas::routed_swap_effects::withdraw_and_swap_from_supply]:
+    Source: 'src/routed_swap_effects.rs', lines 26:0-52:1 -/
+def routed_swap_effects.withdraw_and_swap_from_supply
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (cache : context.Context) (caller : aeneas_soroban_shim.Address)
+  («from» : types.HubAssetKey) (amount : Std.I128)
+  (token_out : aeneas_soroban_shim.Address) (swap : aeneas_soroban_shim.Bytes)
+  (action : events.PositionAction) :
+  Result (Std.I128 × types.Account × context.Context)
+  := do
+  let supply_pos ←
+    positions.get_supply_position_or_panic env account «from»
+  let (actual_withdrawn, account1, cache1) ←
+    routed_swap_effects.withdraw_collateral_to_controller env account cache
+      { hub_asset := «from», amount, position := supply_pos, action }
+  let i ←
+    routed_strategy.swap_tokens_or_passthrough env caller «from».asset
+      actual_withdrawn token_out swap
+  ok (i, account1, cache1)
+
+/-- [controller_aeneas::paused_entry::operations::strategies::swap_collateral::process_swap_collateral]:
+    Source: 'src/paused_entry.rs', lines 470:12-520:13 -/
+def paused_entry.operations.strategies.swap_collateral.process_swap_collateral
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (params :
+  paused_entry.operations.strategies.swap_collateral.SwapCollateralParams) :
+  Result Unit
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  let b ←
+    core.cmp.impls.PartialEqShared.ne
+      types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey params.current
+      params.new
+  massert b
+  spoke_config.require_hub_active env params.current.hub_id
+  validation.require_positive_amount env params.from_amount
+  let account ← storage.get_account env params.account_id
+  account_store.require_owner_or_delegate env params.account_id caller
+    account.owner
+  let cache ← context.Context.new env
+  let cache1 ←
+    positions.require_can_supply env cache account.spoke_id params.new
+  let a ←
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone params.current.asset
+  let a1 ←
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone params.new.asset
+  let extra_assets ←
+    aeneas_soroban_shim.Vec.from_array env (Array.make 2#usize [ a, a1 ])
+  let cache2 ←
+    strategies.prefetch_strategy_prices cache1 account extra_assets
+  let (swapped_amount, account1, cache3) ←
+    routed_swap_effects.withdraw_and_swap_from_supply env account cache2 caller
+      params.current params.from_amount params.new.asset params.swap
+      events.PositionAction.SwColWd
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone params.new
+  let deposit_assets ←
+    aeneas_soroban_shim.Vec.from_array env
+      (Array.make 1#usize [ (hak, swapped_amount) ])
+  let a2 ← aeneas_soroban_shim.Env.current_contract_address env
+  let (account2, cache4) ←
+    positions.supply_deposit.process_deposit env a2 account1 deposit_assets
+      cache3
+  let _ ← strategies.strategy_finalize env params.account_id account2 cache4
+  ok ()
+
+/-- [controller_aeneas::paused_entry::swap_collateral]:
+    Source: 'src/paused_entry.rs', lines 121:0-121:18 -/
+def paused_entry.swap_collateral
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64) (current : types.HubAssetKey) (amount : Std.I128)
+  (new : types.HubAssetKey) (swap : aeneas_soroban_shim.Bytes) :
+  Result Unit
+  := do
+  pausable.when_not_paused env
+  paused_entry.operations.strategies.swap_collateral.process_swap_collateral
+    env caller { account_id, current, from_amount := amount, new, swap }
+
+/-- [controller_aeneas::repay_collateral_routes::close_repaid_position]:
+    Source: 'src/repay_collateral_routes.rs', lines 103:0-117:1 -/
+def repay_collateral_routes.close_repaid_position
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account : types.Account) (cache : context.Context)
+  (collateral : types.HubAssetKey) :
+  Result (types.Account × context.Context)
+  := do
+  let b ← aeneas_soroban_shim.Map.is_empty account.borrow_positions
+  massert b
+  repay_collateral_routes.execute_withdraw_all env account caller cache
+    collateral
+
+/-- [controller_aeneas::repay_collateral_routes::repay_via_collateral_swap]:
+    Source: 'src/repay_collateral_routes.rs', lines 21:0-57:1 -/
+def repay_collateral_routes.repay_via_collateral_swap
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account : types.Account) (cache : context.Context)
+  (collateral : types.HubAssetKey) (collateral_amount : Std.I128)
+  (debt : types.HubAssetKey) (swap : aeneas_soroban_shim.Bytes) :
+  Result (types.Account × context.Context)
+  := do
+  let debt_pos ← positions.get_debt_position_or_panic env account debt
+  let (debt_available, account1, cache1) ←
+    routed_swap_effects.withdraw_and_swap_from_supply env account cache caller
+      collateral collateral_amount debt.asset swap
+      events.PositionAction.RpColWd
+  strategies.repay_debt_from_controller env account1 cache1 caller
+    { debt, debt_available, debt_pos, action := events.PositionAction.RpColR }
+
+/-- [controller_aeneas::repay_collateral_routes::settle_collateral_debt]:
+    Source: 'src/repay_collateral_routes.rs', lines 67:0-100:1 -/
+def repay_collateral_routes.settle_collateral_debt
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account : types.Account) (cache : context.Context)
+  (collateral : types.HubAssetKey) (collateral_amount : Std.I128)
+  (debt : types.HubAssetKey) (swap : aeneas_soroban_shim.Bytes) :
+  Result (types.Account × context.Context)
+  := do
+  let b ←
+    types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq collateral debt
+  if b
+  then
+    let b1 ← aeneas_soroban_shim.Bytes.is_empty swap
+    massert b1
+    let (_, account1, cache1) ←
+      repay_collateral_routes.net_settle_collateral_against_debt env account
+        cache collateral collateral_amount events.PositionAction.RpColNet
+    ok (account1, cache1)
+  else
+    repay_collateral_routes.repay_via_collateral_swap env caller account cache
+      collateral collateral_amount debt swap
+
+/-- [controller_aeneas::paused_entry::operations::strategies::repay_debt_with_collateral::process_repay_debt_with_collateral]:
+    Source: 'src/paused_entry.rs', lines 547:12-590:13 -/
+def
+  paused_entry.operations.strategies.repay_debt_with_collateral.process_repay_debt_with_collateral
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (params :
+  paused_entry.operations.strategies.repay_debt_with_collateral.RepayWithCollateralParams)
+  :
+  Result Unit
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  validation.require_positive_amount env params.collateral_amount
+  spoke_config.require_hub_active env params.collateral.hub_id
+  spoke_config.require_hub_active env params.debt.hub_id
+  let account ← storage.get_account env params.account_id
+  account_store.require_owner_or_delegate env params.account_id caller
+    account.owner
+  let cache ← context.Context.new env
+  let a ←
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone
+      params.collateral.asset
+  let a1 ←
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone params.debt.asset
+  let extra_assets ←
+    aeneas_soroban_shim.Vec.from_array env (Array.make 2#usize [ a, a1 ])
+  let cache1 ← strategies.prefetch_strategy_prices cache account extra_assets
+  let (account1, cache2) ←
+    repay_collateral_routes.settle_collateral_debt env caller account cache1
+      params.collateral params.collateral_amount params.debt params.swap
+  let (account2, cache3) ←
+    if params.close_position
+    then
+      repay_collateral_routes.close_repaid_position env caller account1 cache2
+        params.collateral
+    else ok (account1, cache2)
+  let _ ← strategies.strategy_finalize env params.account_id account2 cache3
+  ok ()
+
+/-- [controller_aeneas::paused_entry::repay_debt_with_collateral]:
+    Source: 'src/paused_entry.rs', lines 144:0-144:18 -/
+def paused_entry.repay_debt_with_collateral
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64) (collateral : types.HubAssetKey)
+  (collateral_amount : Std.I128) (debt : types.HubAssetKey)
+  (swap : aeneas_soroban_shim.Bytes) (close_position : Bool) :
+  Result Unit
+  := do
+  pausable.when_not_paused env
+  paused_entry.operations.strategies.repay_debt_with_collateral.process_repay_debt_with_collateral
+    env caller
+    { account_id, collateral, collateral_amount, debt, swap, close_position }
+
+/-- [controller_aeneas::paused_entry::migrate_from_blend]:
+    Source: 'src/paused_entry.rs', lines 169:0-169:18 -/
+def paused_entry.migrate_from_blend
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64) (spoke_id : Std.U32) (hub_id : Std.U32)
+  (blend_pool : aeneas_soroban_shim.Address)
+  (collateral_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  (supply_assets : aeneas_soroban_shim.Vec aeneas_soroban_shim.Address)
+  (debt_caps : aeneas_soroban_shim.Vec (aeneas_soroban_shim.Address ×
+  Std.I128)) :
+  Result Std.U64
+  := do
+  pausable.when_not_paused env
+  migrate_blend.process_migrate_blend env caller
+    {
+      account_id,
+      spoke_id,
+      hub_id,
+      blend_pool,
+      collateral_assets,
+      supply_assets,
+      debt_caps
+    }
+
+/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::SpokeAssetConfig> for controller_aeneas::types::AssetConfig}::from]:
+    Source: 'src/types.rs', lines 484:4-493:5
+    Visibility: public -/
+def types.AssetConfig.Insts.CoreConvertFromShared0SpokeAssetConfig.from
+  (c : types.SpokeAssetConfig) : Result types.AssetConfig := do
+  let i ← I128.Insts.CoreConvertFromU32.from c.loan_to_value
+  let b ←
+    math.fp.Bps.from (core.convert.IntoFrom (core.convert.FromSame Std.I128)) i
+  let i1 ← I128.Insts.CoreConvertFromU32.from c.liquidation_threshold
+  let b1 ←
+    math.fp.Bps.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      i1
+  let i2 ← I128.Insts.CoreConvertFromU32.from c.liquidation_bonus
+  let b2 ←
+    math.fp.Bps.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      i2
+  let i3 ← I128.Insts.CoreConvertFromU32.from c.liquidation_fees
+  let b3 ←
+    math.fp.Bps.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      i3
+  ok
+    {
+      loan_to_value := b,
+      liquidation_threshold := b1,
+      liquidation_bonus := b2,
+      liquidation_fees := b3,
+      is_collateralizable := c.is_collateralizable,
+      is_borrowable := c.is_borrowable
+    }
+
+/-- [controller_aeneas::risk::health_factor]:
+    Source: 'src/risk/mod.rs', lines 25:0-32:1 -/
+def risk.health_factor
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (supply : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw)
+  (debt : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw) :
+  Result (math.fp.Wad × context.Context)
+  := do
+  risk.supply_refresh.health_factor env cache supply debt
+
+/-- [controller_aeneas::paused_entry::operations::risk::params::sync_account_thresholds]: loop body 0:
+    Source: 'src/paused_entry.rs', lines 669:16-702:17 -/
+@[rust_loop_body]
+def paused_entry.operations.risk.params.sync_account_thresholds_loop.body
+  (env : aeneas_soroban_shim.Env)
+  (scope : risk.supply_refresh.RiskRefreshScope)
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (cache : context.Context) (account : types.Account) (any_changed : Bool) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.HubAssetKey) ×
+    context.Context × types.Account × Bool) (context.Context × types.Account
+    × Bool))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (cache, account, any_changed))
+  | some hub_asset =>
+    let (o1, cache1) ←
+      context.Context.cached_spoke_asset cache account.spoke_id hub_asset
+    match o1 with
+    | none => ok (cont (iter1, cache1, account, any_changed))
+    | some spoke_config =>
+      let asset_config ←
+        types.AssetConfig.Insts.CoreConvertFromShared0SpokeAssetConfig.from
+          spoke_config
+      let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+      let o2 ← aeneas_soroban_shim.Map.get account.supply_positions hak
+      let raw ← validation.expect_invariant env o2
+      let updated ←
+        types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from
+          raw
+      let (changed, cache2, updated1) ←
+        risk.supply_refresh.refresh_supply_risk_params env cache1 account
+          hub_asset updated asset_config scope
+      if changed
+      then
+        let account1 ←
+          supply_position.update_or_remove_supply_position account hub_asset
+            updated1
+        let (market_index, cache3) ←
+          context.Context.cached_market_index cache2 hub_asset
+        let i ← math.fp.Ray.raw market_index.supply_index
+        let cache4 ←
+          context.Context.record_supply_position_update cache3
+            events.PositionAction.ParamUpd hub_asset i 0#i128 updated1
+        ok (cont (iter1, cache4, account1, true))
+      else ok (cont (iter1, cache2, account, any_changed))
+
+/-- [controller_aeneas::paused_entry::operations::risk::params::sync_account_thresholds]: loop 0:
+    Source: 'src/paused_entry.rs', lines 669:16-702:17 -/
+@[rust_loop]
+def paused_entry.operations.risk.params.sync_account_thresholds_loop
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (env : aeneas_soroban_shim.Env)
+  (scope : risk.supply_refresh.RiskRefreshScope) (cache : context.Context)
+  (account : types.Account) (any_changed : Bool) :
+  Result (context.Context × types.Account × Bool)
+  := do
+  loop
+    (fun (iter1, cache1, account1, any_changed1) =>
+      paused_entry.operations.risk.params.sync_account_thresholds_loop.body env
+      scope iter1 cache1 account1 any_changed1)
+    (iter, cache, account, any_changed)
+
+/-- [controller_aeneas::paused_entry::operations::risk::params::sync_account_thresholds]:
+    Source: 'src/paused_entry.rs', lines 635:12-724:13 -/
+def paused_entry.operations.risk.params.sync_account_thresholds
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64)
+  (scope : risk.supply_refresh.RiskRefreshScope) (cache : context.Context) :
+  Result context.Context
+  := do
+  let o ← storage.try_get_account_meta env account_id
+  match o with
+  | none => ok cache
+  | some «meta» =>
+    let supply_positions ← storage.get_supply_positions env account_id
+    let b ← aeneas_soroban_shim.Map.is_empty supply_positions
+    if b
+    then ok cache
+    else
+      let o1 ← storage.try_account_owner env account_id
+      match o1 with
+      | none => ok cache
+      | some owner =>
+        let full_tuple ←
+          risk.supply_refresh.RiskRefreshScope.Insts.CoreCmpPartialEqRiskRefreshScope.eq
+            scope risk.supply_refresh.RiskRefreshScope.FullTuple
+        let borrow_positions ←
+          if full_tuple
+          then storage.get_debt_positions env account_id
+          else
+            aeneas_soroban_shim.Map.new types.HubAssetKey types.DebtPositionRaw
+              env
+        storage.renew_user_account env account_id
+        let prior_supply ←
+          aeneas_soroban_shim.Map.Insts.CoreCloneClone.clone
+            types.HubAssetKey.Insts.CoreCloneClone
+            types.AccountPositionRaw.Insts.CoreCloneClone supply_positions
+        let account ←
+          storage.account_from_parts owner «meta» supply_positions
+            borrow_positions
+        let assets ← aeneas_soroban_shim.Map.keys account.supply_positions
+        let iter ← aeneas_soroban_shim.Vec.iter assets
+        let (cache1, account1, any_changed) ←
+          paused_entry.operations.risk.params.sync_account_thresholds_loop iter
+            env scope cache account false
+        let account2 ←
+          if any_changed
+          then
+            do
+            storage.set_supply_positions env account_id
+              account1.supply_positions
+            ok account1
+          else ok account1
+        let (cache2, account3) ←
+          if full_tuple
+          then
+            do
+            let (hf, cache3) ←
+              risk.health_factor env cache1 account2.supply_positions
+                account2.borrow_positions
+            let b1 ← risk.position_params.clears_refresh_health_gate hf
+            let c ←
+              if b1
+              then ok cache3
+              else
+                do
+                let (w, cache4) ←
+                  risk.health_factor env cache3 prior_supply
+                    account2.borrow_positions
+                let b2 ←
+                  core.cmp.PartialOrd.ge.trait_default
+                    math.fp.Wad.Insts.CoreCmpPartialOrdWad hf w
+                massert b2
+                ok cache4
+            ok (c, account2)
+          else ok (cache1, account2)
+        context.Context.emit_position_batch cache2 account_id account3
+
+/-- [controller_aeneas::paused_entry::operations::risk::params::update_account_threshold]: loop body 0:
+    Source: 'src/paused_entry.rs', lines 626:16-629:17 -/
+@[rust_loop_body]
+def paused_entry.operations.risk.params.update_account_threshold_loop.body
+  (env : aeneas_soroban_shim.Env)
+  (scope : risk.supply_refresh.RiskRefreshScope)
+  (iter : aeneas_soroban_shim.VecIter Std.U64) (cache : context.Context) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter Std.U64) ×
+    context.Context) Unit)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done ())
+  | some account_id =>
+    let cache1 ← context.Context.reset_spoke_context cache
+    let cache2 ←
+      paused_entry.operations.risk.params.sync_account_thresholds env
+        account_id scope cache1
+    ok (cont (iter1, cache2))
+
+/-- [controller_aeneas::paused_entry::operations::risk::params::update_account_threshold]: loop 0:
+    Source: 'src/paused_entry.rs', lines 626:16-629:17 -/
+@[rust_loop]
+def paused_entry.operations.risk.params.update_account_threshold_loop
+  (iter : aeneas_soroban_shim.VecIter Std.U64) (env : aeneas_soroban_shim.Env)
+  (scope : risk.supply_refresh.RiskRefreshScope) (cache : context.Context) :
+  Result Unit
+  := do
+  loop
+    (fun (iter1, cache1) =>
+      paused_entry.operations.risk.params.update_account_threshold_loop.body
+      env scope iter1 cache1)
+    (iter, cache)
+
+/-- [controller_aeneas::paused_entry::operations::risk::params::update_account_threshold]:
+    Source: 'src/paused_entry.rs', lines 610:12-630:13 -/
+def paused_entry.operations.risk.params.update_account_threshold
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (has_risks : Bool) (account_ids : aeneas_soroban_shim.Vec Std.U64) :
+  Result Unit
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  let scope ←
+    if has_risks
+    then ok risk.supply_refresh.RiskRefreshScope.FullTuple
+    else ok risk.supply_refresh.RiskRefreshScope.LtvOnly
+  let cache ← context.Context.new env
+  let iter ←
+    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
+      account_ids
+  paused_entry.operations.risk.params.update_account_threshold_loop iter env
+    scope cache
+
+/-- [controller_aeneas::paused_entry::update_account_threshold]:
+    Source: 'src/paused_entry.rs', lines 196:0-196:18 -/
+def paused_entry.update_account_threshold
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (has_risks : Bool) (account_ids : aeneas_soroban_shim.Vec Std.U64) :
+  Result Unit
+  := do
+  pausable.when_not_paused env
+  paused_entry.operations.risk.params.update_account_threshold env caller
+    has_risks account_ids
+
+/-- [controller_aeneas::positions::supply_entry::require_third_party_existing_supply]: loop body 0:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_entry.rs', lines 76:8-82:9 -/
+@[rust_loop_body]
+def positions.supply_entry.require_third_party_existing_supply_loop.body
+  (m : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128)) :
+  Result (ControlFlow (aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) Unit)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done ())
+  | some p =>
+    let (hub_asset, _) := p
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    let b ← aeneas_soroban_shim.Map.contains_key m hak
+    massert b
+    ok (cont iter1)
+
+/-- [controller_aeneas::positions::supply_entry::require_third_party_existing_supply]: loop 0:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_entry.rs', lines 76:8-82:9 -/
+@[rust_loop]
+def positions.supply_entry.require_third_party_existing_supply_loop
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (m : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw) :
+  Result Unit
+  := do
+  loop
+    (fun iter1 =>
+      positions.supply_entry.require_third_party_existing_supply_loop.body m
+      iter1)
+    iter
+
+/-- [controller_aeneas::positions::supply_entry::require_third_party_existing_supply]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_entry.rs', lines 65:0-84:1 -/
+def positions.supply_entry.require_third_party_existing_supply
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64)
+  (resolved_account_id : Std.U64) (caller : aeneas_soroban_shim.Address)
+  (account : types.Account)
+  (aggregated : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result Unit
+  := do
+  if account_id != 0#u64
+  then
+    let b ←
+      account_store.is_owner_or_delegate env resolved_account_id caller
+        account.owner
+    if b
+    then ok ()
+    else
+      let iter ← aeneas_soroban_shim.Vec.iter aggregated
+      positions.supply_entry.require_third_party_existing_supply_loop iter
+        account.supply_positions
+  else ok ()
+
+/-- [controller_aeneas::positions::supply_entry::process_supply]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_entry.rs', lines 27:0-61:1 -/
+def positions.supply_entry.process_supply
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64) (spoke_id : Std.U32)
+  (assets : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result Std.U64
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  let aggregated ← payment_legs.aggregate_positive_payments env assets
+  let cache ← context.Context.new env
+  let ((acct_id, account), cache1) ←
+    account_store.load_or_create_account env caller account_id spoke_id
+      types.PositionMode.Normal account_store.AccountGuard.Supply cache
+  positions.supply_entry.require_third_party_existing_supply env account_id
+    acct_id caller account aggregated
+  let (account1, cache2) ←
+    positions.supply_deposit.process_deposit env caller account aggregated
+      cache1
+  let _ ←
+    positions.finalize.finalize_position_flow env acct_id account1 cache2
+      positions.finalize.PositionSides.Supply false
+  ok acct_id
+
+/-- [controller_aeneas::positions::supply_entry::supply]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/supply_entry.rs', lines 14:0-14:18 -/
+def positions.supply_entry.supply
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64) (spoke_id : Std.U32)
+  (assets : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result Std.U64
+  := do
+  pausable.when_not_paused env
+  positions.supply_entry.process_supply env caller account_id spoke_id assets
+
+/-- [controller_aeneas::positions::withdraw_settlement::prepare_withdraw_merge]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/withdraw_settlement.rs', lines 12:0-25:1 -/
+def positions.withdraw_settlement.prepare_withdraw_merge
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (hub_asset : types.HubAssetKey) (outcome : positions.LegOutcome)
+  (cache : context.Context) :
+  Result ((types.AccountPosition × math.fp.Ray) × context.Context)
+  := do
+  let position ← positions.get_supply_position_or_panic env account hub_asset
+  let cache1 ←
+    context.Context.put_market_index cache hub_asset outcome.market_index
+  let debit ←
+    math.fp.Ray.checked_sub position.scaled_amount env outcome.new_scaled
+  ok (({ position with scaled_amount := outcome.new_scaled }, debit), cache1)
+
+/-- [controller_aeneas::positions::withdraw_settlement::finish_withdraw_merge]:
+    Source: 'src/positions/../../../../../contracts/controller/src/positions/withdraw_settlement.rs', lines 28:0-44:1 -/
+def positions.withdraw_settlement.finish_withdraw_merge
+  (account : types.Account) (action : events.PositionAction)
+  (hub_asset : types.HubAssetKey) (outcome : positions.LegOutcome)
+  (position : types.AccountPosition) (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  let account1 ←
+    supply_position.update_or_remove_supply_position account hub_asset position
+  let cache1 ←
+    context.Context.record_supply_position_update cache action hub_asset
+      outcome.market_index.supply_index outcome.amount position
+  ok (account1, cache1)
+
+/-- [controller_aeneas::positions::liquidation::apply::credit_repayment_receipt]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 85:0-92:1 -/
+def positions.liquidation.apply.credit_repayment_receipt
+  (env : aeneas_soroban_shim.Env) (entry : types.RepayEntry)
+  (received : Std.I128) :
+  Result math.fp.Wad
+  := do
+  if received >= entry.amount
+  then
+    math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      entry.usd_wad
+  else
+    let w ←
+      math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        entry.usd_wad
+    math.fp.Wad.mul_ratio_floor w env received entry.amount
+
+/-- [controller_aeneas::positions::liquidation::apply::offered_amount::{impl core::ops::function::FnMut<(&'_2 (controller_aeneas::types::HubAssetKey, i128),), bool> for controller_aeneas::positions::liquidation::apply::offered_amount::{closure}<'_0, '_1>}::call_mut]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 95:63-95:90 -/
+def
+  positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnMutTupleShared2PairHubAssetKeyI128Bool.call_mut
+  (c : positions.liquidation.apply.offered_amount.closure)
+  (tupled_args : (types.HubAssetKey × Std.I128)) :
+  Result (Bool × positions.liquidation.apply.offered_amount.closure)
+  := do
+  let (key, _) := tupled_args
+  let b ← types.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq key c
+  ok (b, c)
+
+/-- [controller_aeneas::positions::liquidation::apply::offered_amount::{impl core::ops::function::FnOnce<(&'_2 (controller_aeneas::types::HubAssetKey, i128),), bool> for controller_aeneas::positions::liquidation::apply::offered_amount::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 95:63-95:90 -/
+def
+  positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnOnceTupleShared2PairHubAssetKeyI128Bool.call_once
+  (c : positions.liquidation.apply.offered_amount.closure)
+  (p : (types.HubAssetKey × Std.I128)) :
+  Result Bool
+  := do
+  let (b, _) ←
+    positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnMutTupleShared2PairHubAssetKeyI128Bool.call_mut
+      c p
+  ok b
+
+/-- Trait implementation: [controller_aeneas::positions::liquidation::apply::offered_amount::{impl core::ops::function::FnOnce<(&'_2 (controller_aeneas::types::HubAssetKey, i128),), bool> for controller_aeneas::positions::liquidation::apply::offered_amount::{closure}<'_0, '_1>}]
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 95:63-95:90 -/
+@[reducible]
+def
+  positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnOnceTupleShared2PairHubAssetKeyI128Bool
+  : core.ops.function.FnOnce positions.liquidation.apply.offered_amount.closure
+  (types.HubAssetKey × Std.I128) Bool := {
+  call_once :=
+    positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnOnceTupleShared2PairHubAssetKeyI128Bool.call_once
+}
+
+/-- Trait implementation: [controller_aeneas::positions::liquidation::apply::offered_amount::{impl core::ops::function::FnMut<(&'_2 (controller_aeneas::types::HubAssetKey, i128),), bool> for controller_aeneas::positions::liquidation::apply::offered_amount::{closure}<'_0, '_1>}]
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 95:63-95:90 -/
+@[reducible]
+def
+  positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnMutTupleShared2PairHubAssetKeyI128Bool
+  : core.ops.function.FnMut positions.liquidation.apply.offered_amount.closure
+  (types.HubAssetKey × Std.I128) Bool := {
+  FnOnceInst :=
+    positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnOnceTupleShared2PairHubAssetKeyI128Bool
+  call_mut :=
+    positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnMutTupleShared2PairHubAssetKeyI128Bool.call_mut
+}
+
+/-- [controller_aeneas::positions::liquidation::apply::offered_amount]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 94:0-97:1 -/
+def positions.liquidation.apply.offered_amount
+  (env : aeneas_soroban_shim.Env)
+  (offers : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (hub_asset : types.HubAssetKey) :
+  Result Std.I128
+  := do
+  let vi ← aeneas_soroban_shim.Vec.iter offers
+  let (o, _) ←
+    core.iter.traits.iterator.Iterator.find.default
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      (types.HubAssetKey × Std.I128))
+      positions.liquidation.apply.offered_amount.closure.Insts.CoreOpsFunctionFnMutTupleShared2PairHubAssetKeyI128Bool
+      vi hub_asset
+  let (_, amount) ← validation.expect_invariant env o
+  ok amount
+
+/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments::{impl core::ops::function::FnOnce<(&'_0 aeneas_soroban_shim::Vec<(controller_aeneas::types::HubAssetKey, i128)>,), i128> for controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments::{closure}<'_0, '_1, '_2>}::call_once]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 53:48-55:9 -/
+def
+  positions.liquidation.apply.apply_liquidation_repayments.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecPairHubAssetKeyI128I128.call_once
+  (c : positions.liquidation.apply.apply_liquidation_repayments.closure)
+  (tupled_args : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result Std.I128
+  := do
+  let (e, hak) := c
+  positions.liquidation.apply.offered_amount e tupled_args hak
+
+/-- Trait implementation: [controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments::{impl core::ops::function::FnOnce<(&'_0 aeneas_soroban_shim::Vec<(controller_aeneas::types::HubAssetKey, i128)>,), i128> for controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments::{closure}<'_0, '_1, '_2>}]
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 53:48-55:9 -/
+@[reducible]
+def
+  positions.liquidation.apply.apply_liquidation_repayments.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecPairHubAssetKeyI128I128
+  : core.ops.function.FnOnce
+  positions.liquidation.apply.apply_liquidation_repayments.closure
+  (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) Std.I128 := {
+  call_once :=
+    positions.liquidation.apply.apply_liquidation_repayments.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecPairHubAssetKeyI128I128.call_once
+}
+
+/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 44:4-72:5 -/
+@[rust_loop_body]
+def positions.liquidation.apply.apply_liquidation_repayments_loop.body
+  (env : aeneas_soroban_shim.Env) (liquidator : aeneas_soroban_shim.Address)
+  (account : types.Account)
+  (offered : Option (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
+  (pool_addr : aeneas_soroban_shim.Address)
+  (iter : aeneas_soroban_shim.VecIter types.RepayEntry)
+  (cache : context.Context)
+  (actions : aeneas_soroban_shim.Vec types.PoolAction)
+  (received_usd : math.fp.Wad) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.RepayEntry) ×
+    context.Context × (aeneas_soroban_shim.Vec types.PoolAction) ×
+    math.fp.Wad) (types.Account × context.Context × (aeneas_soroban_shim.Vec
+    types.PoolAction) × math.fp.Wad))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (account, cache, actions, received_usd))
+  | some entry =>
+    let cache1 ←
+      positions.enforce_spoke_asset_flags env cache account.spoke_id
+        entry.hub_asset positions.FreezePolicy.AllowOnExit
+    let pull ←
+      core.option.Option.map_or
+        positions.liquidation.apply.apply_liquidation_repayments.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecPairHubAssetKeyI128I128
+        offered entry.amount (env, entry.hub_asset)
+    let received ←
+      payment_legs.transfer_amount_measured env entry.hub_asset.asset
+        liquidator pool_addr pull errors.GenericError.AmountMustBePositive
+    let leg_usd ←
+      positions.liquidation.apply.credit_repayment_receipt env entry received
+    let received_usd1 ← math.fp.Wad.checked_add received_usd env leg_usd
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone entry.hub_asset
+    let o1 ← aeneas_soroban_shim.Map.get account.borrow_positions hak
+    let dpr ← validation.expect_invariant env o1
+    let position ←
+      core.convert.IntoFrom.into
+        types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw dpr
+    let pa ←
+      positions.make_pool_action (core.convert.IntoFrom
+        types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition)
+        position received entry.hub_asset
+    let actions1 ← aeneas_soroban_shim.Vec.push_back actions pa
+    ok (cont (iter1, cache1, actions1, received_usd1))
+
+/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 44:4-72:5 -/
+@[rust_loop]
+def positions.liquidation.apply.apply_liquidation_repayments_loop
+  (iter : aeneas_soroban_shim.VecIter types.RepayEntry)
+  (env : aeneas_soroban_shim.Env) (liquidator : aeneas_soroban_shim.Address)
+  (account : types.Account)
+  (offered : Option (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
+  (cache : context.Context) (pool_addr : aeneas_soroban_shim.Address)
+  (actions : aeneas_soroban_shim.Vec types.PoolAction)
+  (received_usd : math.fp.Wad) :
+  Result (types.Account × context.Context × (aeneas_soroban_shim.Vec
+    types.PoolAction) × math.fp.Wad)
+  := do
+  loop
+    (fun (iter1, cache1, actions1, received_usd1) =>
+      positions.liquidation.apply.apply_liquidation_repayments_loop.body env
+      liquidator account offered pool_addr iter1 cache1 actions1 received_usd1)
+    (iter, cache, actions, received_usd)
+
+/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 33:0-82:1 -/
+def positions.liquidation.apply.apply_liquidation_repayments
+  (env : aeneas_soroban_shim.Env) (liquidator : aeneas_soroban_shim.Address)
+  (account : types.Account) (repaid : aeneas_soroban_shim.Vec types.RepayEntry)
+  (offered : Option (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
+  (cache : context.Context) :
+  Result (math.fp.Wad × types.Account × context.Context)
+  := do
+  let (pool_addr, cache1) ← context.Context.cached_pool_address cache
+  let actions ← aeneas_soroban_shim.Vec.new types.PoolAction env
+  let iter ← aeneas_soroban_shim.Vec.iter repaid
+  let (account1, cache2, actions1, received_usd) ←
+    positions.liquidation.apply.apply_liquidation_repayments_loop iter env
+      liquidator account offered cache1 pool_addr actions math.fp.Wad.ZERO
+  let (_, account2, cache3) ←
+    positions.debt_settlement.apply_repay_batch env account1 liquidator
+      events.PositionAction.LiqRepay actions1 cache2
+  ok (received_usd, account2, cache3)
+
+/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_seizures]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 109:4-124:5 -/
+@[rust_loop_body]
+def positions.liquidation.apply.apply_liquidation_seizures_loop.body
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
+  (cache : context.Context)
+  (entries : aeneas_soroban_shim.Vec types.PoolWithdrawEntry) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.SeizeEntry) ×
+    context.Context × (aeneas_soroban_shim.Vec types.PoolWithdrawEntry))
+    (types.Account × context.Context × (aeneas_soroban_shim.Vec
+    types.PoolWithdrawEntry)))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (account, cache, entries))
+  | some entry =>
+    let cache1 ←
+      positions.enforce_spoke_asset_flags env cache account.spoke_id
+        entry.hub_asset positions.FreezePolicy.SeizureLeg
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone entry.hub_asset
+    let o1 ← aeneas_soroban_shim.Map.get account.supply_positions hak
+    let apr ← validation.expect_invariant env o1
+    let position ←
+      core.convert.IntoFrom.into
+        types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw
+        apr
+    let pa ←
+      positions.make_pool_action (core.convert.IntoFrom
+        types.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition)
+        position entry.amount entry.hub_asset
+    let entries1 ←
+      aeneas_soroban_shim.Vec.push_back entries
+        ({ action := pa, protocol_fee := entry.protocol_fee } :
+        types.PoolWithdrawEntry)
+    ok (cont (iter1, cache1, entries1))
+
+/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_seizures]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 109:4-124:5 -/
+@[rust_loop]
+def positions.liquidation.apply.apply_liquidation_seizures_loop
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (cache : context.Context)
+  (entries : aeneas_soroban_shim.Vec types.PoolWithdrawEntry) :
+  Result (types.Account × context.Context × (aeneas_soroban_shim.Vec
+    types.PoolWithdrawEntry))
+  := do
+  loop
+    (fun (iter1, cache1, entries1) =>
+      positions.liquidation.apply.apply_liquidation_seizures_loop.body env
+      account iter1 cache1 entries1)
+    (iter, cache, entries)
+
+/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_seizures]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 101:0-134:1 -/
+def positions.liquidation.apply.apply_liquidation_seizures
+  (env : aeneas_soroban_shim.Env) (liquidator : aeneas_soroban_shim.Address)
+  (account : types.Account) (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+  (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  let entries ← aeneas_soroban_shim.Vec.new types.PoolWithdrawEntry env
+  let iter ← aeneas_soroban_shim.Vec.iter seized
+  let (account1, cache1, entries1) ←
+    positions.liquidation.apply.apply_liquidation_seizures_loop iter env
+      account cache entries
+  let (_, account2, cache2) ←
+    positions.apply_withdraw_batch env account1 liquidator
+      positions.WithdrawKind.Liquidation events.PositionAction.LiqSeize
+      entries1 cache1
+  ok (account2, cache2)
+
+/-- [controller_aeneas::positions::liquidation::math::split_seized_shares]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 562:0-588:1 -/
+def positions.liquidation.math.split_seized_shares
+  (env : aeneas_soroban_shim.Env) (seized_scaled : math.fp.Ray)
+  (bonus_scaled : math.fp.Ray) (liquidation_fees_bps : Std.U32) :
+  Result (math.fp.Ray × math.fp.Ray)
+  := do
+  let i ← I128.Insts.CoreConvertFromU32.from liquidation_fees_bps
+  let fees ←
+    math.fp.Bps.from (core.convert.IntoFrom (core.convert.FromSame Std.I128)) i
+  let b ←
+    core.cmp.PartialOrd.lt.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay
+      seized_scaled math.fp.Ray.ZERO
+  massert (¬ b)
+  let b1 ←
+    core.cmp.PartialOrd.lt.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay
+      bonus_scaled math.fp.Ray.ZERO
+  massert (¬ b1)
+  let b2 ←
+    core.cmp.PartialOrd.gt.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay
+      bonus_scaled seized_scaled
+  massert (¬ b2)
+  let b3 ←
+    core.cmp.PartialOrd.ge.trait_default math.fp.Bps.Insts.CoreCmpPartialOrdBps
+      fees math.fp.Bps.ONE
+  massert (¬ b3)
+  let fee_scaled ← math.fp.Bps.apply_to_ray_ceil fees env bonus_scaled
+  let b4 ←
+    core.cmp.PartialOrd.gt.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay
+      fee_scaled seized_scaled
+  massert (¬ b4)
+  let liquidator_scaled ←
+    math.fp.Ray.checked_sub seized_scaled env fee_scaled
+  let r ← math.fp.Ray.checked_add fee_scaled env liquidator_scaled
+  let b5 ←
+    core.cmp.PartialEq.ne.trait_default math.fp.Ray.Insts.CoreCmpPartialEqRay r
+      seized_scaled
+  massert (¬ b5)
+  ok (fee_scaled, liquidator_scaled)
+
+/-- [controller_aeneas::positions::liquidation::apply::credit_supply_shares]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 221:0-240:1 -/
+def positions.liquidation.apply.credit_supply_shares
+  (env : aeneas_soroban_shim.Env) (receiver : types.Account)
+  (hub_asset : types.HubAssetKey) (scaled : math.fp.Ray)
+  (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  let b ← math.fp.Ray.Insts.CoreCmpPartialEqRay.eq scaled math.fp.Ray.ZERO
+  if b
+  then ok (receiver, cache)
+  else
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    let o ← aeneas_soroban_shim.Map.get receiver.supply_positions hak
+    let (cache1, position) ←
+      match o with
+      | none =>
+        do
+        let (config, cache2) ←
+          context.Context.require_spoke_asset cache receiver.spoke_id hub_asset
+        let position1 ←
+          types.Account.get_or_create_supply_position receiver hub_asset config
+        ok (cache2, position1)
+      | some raw =>
+        do
+        let position1 ←
+          types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from
+            raw
+        ok (cache, position1)
+    let r ← math.fp.Ray.checked_add position.scaled_amount env scaled
+    let receiver1 ←
+      supply_position.update_or_remove_supply_position receiver hub_asset
+        { position with scaled_amount := r }
+    ok (receiver1, cache1)
+
+/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_share_credit]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 151:8-192:87 -/
+@[rust_loop_body]
+def positions.liquidation.apply.apply_liquidation_share_credit_loop.body
+  (env : aeneas_soroban_shim.Env)
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
+  (account : types.Account) (receiver : types.Account)
+  (cache : context.Context)
+  (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.SeizeEntry) ×
+    types.Account × types.Account × context.Context ×
+    (aeneas_soroban_shim.Vec types.PoolSeizeEntry)) (types.Account ×
+    types.Account × context.Context × (aeneas_soroban_shim.Vec
+    types.PoolSeizeEntry)))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (account, receiver, cache, fee_entries))
+  | some entry =>
+    let cache1 ←
+      positions.enforce_spoke_asset_flags env cache account.spoke_id
+        entry.hub_asset positions.FreezePolicy.SeizureLeg
+    let seized_scaled ←
+      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        entry.scaled_amount
+    let r ←
+      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        entry.bonus_scaled
+    let (fee_scaled, liquidator_scaled) ←
+      positions.liquidation.math.split_seized_shares env seized_scaled r
+        entry.liquidation_fees
+    massert (receiver.spoke_id = account.spoke_id)
+    let r1 ← math.fp.Ray.checked_sub seized_scaled env liquidator_scaled
+    let b ← math.fp.Ray.Insts.CoreCmpPartialEqRay.eq r1 fee_scaled
+    massert b
+    let position ←
+      positions.get_supply_position_or_panic env account entry.hub_asset
+    let r2 ← math.fp.Ray.checked_sub position.scaled_amount env seized_scaled
+    let account1 ←
+      supply_position.update_or_remove_supply_position account entry.hub_asset
+        { position with scaled_amount := r2 }
+    let cache2 ←
+      context.Context.record_supply_position_update cache1
+        events.PositionAction.LiqSeize entry.hub_asset
+        entry.market_index.supply_index entry.amount
+        { position with scaled_amount := r2 }
+    let (receiver1, cache3) ←
+      positions.liquidation.apply.credit_supply_shares env receiver
+        entry.hub_asset liquidator_scaled cache2
+    let b1 ←
+      core.cmp.PartialOrd.gt.trait_default
+        math.fp.Ray.Insts.CoreCmpPartialOrdRay fee_scaled math.fp.Ray.ZERO
+    if b1
+    then
+      let cache4 ←
+        context.Context.apply_spoke_exit cache3 account1.spoke_id
+          spoke_usage.UsageSide.Supply entry.hub_asset fee_scaled
+      let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone entry.hub_asset
+      let i ← math.fp.Ray.raw fee_scaled
+      let fee_entries1 ←
+        aeneas_soroban_shim.Vec.push_back fee_entries
+          ({
+             hub_asset := hak,
+             side := types.AccountPositionType.Deposit,
+             position := { scaled_amount := i }
+           } : types.PoolSeizeEntry)
+      ok (cont (iter1, account1, receiver1, cache4, fee_entries1))
+    else ok (cont (iter1, account1, receiver1, cache3, fee_entries))
+
+/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_share_credit]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 151:8-192:87 -/
+@[rust_loop]
+def positions.liquidation.apply.apply_liquidation_share_credit_loop
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (receiver : types.Account) (cache : context.Context)
+  (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry) :
+  Result (types.Account × types.Account × context.Context ×
+    (aeneas_soroban_shim.Vec types.PoolSeizeEntry))
+  := do
+  loop
+    (fun (iter1, account1, receiver1, cache1, fee_entries1) =>
+      positions.liquidation.apply.apply_liquidation_share_credit_loop.body env
+      iter1 account1 receiver1 cache1 fee_entries1)
+    (iter, account, receiver, cache, fee_entries)
+
+/-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_share_credit]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 142:0-216:1 -/
+def positions.liquidation.apply.apply_liquidation_share_credit
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (receiver : types.Account)
+  (seized : aeneas_soroban_shim.Vec types.SeizeEntry) (cache : context.Context)
+  :
+  Result (types.Account × types.Account × context.Context)
+  := do
+  let fee_entries ← aeneas_soroban_shim.Vec.new types.PoolSeizeEntry env
+  let iter ← aeneas_soroban_shim.Vec.iter seized
+  let (account1, receiver1, cache1, fee_entries1) ←
+    positions.liquidation.apply.apply_liquidation_share_credit_loop iter env
+      account receiver cache fee_entries
+  let b ← aeneas_soroban_shim.Vec.is_empty fee_entries1
+  if b
+  then ok (account1, receiver1, cache1)
+  else
+    let (pool_addr, cache2) ← context.Context.cached_pool_address cache1
+    external.pool.pool_seize_positions_call env pool_addr fee_entries1
+    ok (account1, receiver1, cache2)
+
+/-- [controller_aeneas::positions::liquidation::apply::credited_shares]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 312:0-320:1 -/
+def positions.liquidation.apply.credited_shares
+  (env : aeneas_soroban_shim.Env) (entry : types.SeizeEntry) :
+  Result math.fp.Ray
+  := do
+  let r ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      entry.scaled_amount
+  let r1 ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      entry.bonus_scaled
+  let (_, liquidator_scaled) ←
+    positions.liquidation.math.split_seized_shares env r r1
+      entry.liquidation_fees
+  ok liquidator_scaled
+
+/-- [controller_aeneas::positions::liquidation::apply::share_credit_update]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 266:0-281:1 -/
+def positions.liquidation.apply.share_credit_update
+  (env : aeneas_soroban_shim.Env) (receiver : types.Account)
+  (entry : types.SeizeEntry) :
+  Result (Option (types.AccountPosition × Std.I128))
+  := do
+  let net ← positions.liquidation.apply.credited_shares env entry
+  let b ← math.fp.Ray.Insts.CoreCmpPartialEqRay.eq net math.fp.Ray.ZERO
+  if b
+  then ok none
+  else
+    let position ←
+      positions.get_supply_position_or_panic env receiver entry.hub_asset
+    let index ←
+      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        entry.market_index.supply_index
+    let r ← math.fp.Ray.mul net env index
+    let amount ← math.fp.Ray.to_asset_floor r env entry.feed.asset_decimals
+    ok (some (position, amount))
+
+/-- [controller_aeneas::positions::liquidation::apply::record_share_credit_updates]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 250:4-262:5 -/
+@[rust_loop_body]
+def positions.liquidation.apply.record_share_credit_updates_loop.body
+  (env : aeneas_soroban_shim.Env) (receiver : types.Account)
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
+  (cache : context.Context) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.SeizeEntry) ×
+    context.Context) context.Context)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done cache)
+  | some entry =>
+    let o1 ←
+      positions.liquidation.apply.share_credit_update env receiver entry
+    match o1 with
+    | none => ok (cont (iter1, cache))
+    | some p =>
+      let (position, amount) := p
+      let cache1 ←
+        context.Context.record_supply_position_update cache
+          events.PositionAction.LiqCredit entry.hub_asset
+          entry.market_index.supply_index amount position
+      ok (cont (iter1, cache1))
+
+/-- [controller_aeneas::positions::liquidation::apply::record_share_credit_updates]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 250:4-262:5 -/
+@[rust_loop]
+def positions.liquidation.apply.record_share_credit_updates_loop
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
+  (env : aeneas_soroban_shim.Env) (receiver : types.Account)
+  (cache : context.Context) :
+  Result context.Context
+  := do
+  loop
+    (fun (iter1, cache1) =>
+      positions.liquidation.apply.record_share_credit_updates_loop.body env
+      receiver iter1 cache1)
+    (iter, cache)
+
+/-- [controller_aeneas::positions::liquidation::apply::record_share_credit_updates]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 244:0-263:1 -/
+def positions.liquidation.apply.record_share_credit_updates
+  (env : aeneas_soroban_shim.Env) (receiver : types.Account)
+  (seized : aeneas_soroban_shim.Vec types.SeizeEntry) (cache : context.Context)
+  :
+  Result context.Context
+  := do
+  let iter ← aeneas_soroban_shim.Vec.iter seized
+  positions.liquidation.apply.record_share_credit_updates_loop iter env
+    receiver cache
+
+/-- [controller_aeneas::positions::liquidation::apply::require_credit_position_limit]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 295:8-296:51 -/
+@[rust_loop_body]
+def positions.liquidation.apply.require_credit_position_limit_loop.body
+  (env : aeneas_soroban_shim.Env)
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
+  (aggregated : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.SeizeEntry) ×
+    (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
+    (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done aggregated)
+  | some entry =>
+    let r ← positions.liquidation.apply.credited_shares env entry
+    let b ←
+      core.cmp.PartialOrd.gt.trait_default
+        math.fp.Ray.Insts.CoreCmpPartialOrdRay r math.fp.Ray.ZERO
+    if b
+    then
+      let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone entry.hub_asset
+      let aggregated1 ←
+        aeneas_soroban_shim.Vec.push_back aggregated (hak, entry.amount)
+      ok (cont (iter1, aggregated1))
+    else ok (cont (iter1, aggregated))
+
+/-- [controller_aeneas::positions::liquidation::apply::require_credit_position_limit]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 295:8-296:51 -/
+@[rust_loop]
+def positions.liquidation.apply.require_credit_position_limit_loop
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
+  (env : aeneas_soroban_shim.Env)
+  (aggregated : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  := do
+  loop
+    (fun (iter1, aggregated1) =>
+      positions.liquidation.apply.require_credit_position_limit_loop.body env
+      iter1 aggregated1)
+    (iter, aggregated)
+
+/-- [controller_aeneas::positions::liquidation::apply::require_credit_position_limit]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 287:0-309:1 -/
+def positions.liquidation.apply.require_credit_position_limit
+  (env : aeneas_soroban_shim.Env) (receiver : types.Account)
+  (seized : aeneas_soroban_shim.Vec types.SeizeEntry) (fresh : Bool)
+  (cache : context.Context) :
+  Result context.Context
+  := do
+  let aggregated ←
+    aeneas_soroban_shim.Vec.new (types.HubAssetKey × Std.I128) env
+  let iter ← aeneas_soroban_shim.Vec.iter seized
+  let aggregated1 ←
+    positions.liquidation.apply.require_credit_position_limit_loop iter env
+      aggregated
+  if fresh
+  then ok ()
+  else
+    risk.validation.validate_bulk_position_limits env receiver
+      types.AccountPositionType.Deposit aggregated1
+  risk.validation.require_whole_unit_isolation env cache receiver aggregated1
+
+/-- [controller_aeneas::positions::liquidation::apply::check_bad_debt_after_liquidation]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 323:0-338:1 -/
+def positions.liquidation.apply.check_bad_debt_after_liquidation
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (account_id : Std.U64) (account : types.Account)
+  (totals : risk.totals.AccountRiskTotals) :
+  Result context.Context
+  := do
+  let b ← aeneas_soroban_shim.Map.is_empty account.borrow_positions
+  if b
+  then account_store.cleanup_account_if_empty env account account_id
+       ok cache
+  else
+    let b1 ←
+      positions.liquidation.curve.is_socializable_bad_debt totals.total_debt
+        totals.total_collateral
+    if b1
+    then
+      positions.liquidation.bad_debt.execute_bad_debt_cleanup env cache
+        account_id account totals
+    else ok cache
+
+/-- [controller_aeneas::positions::liquidation::curve::{controller_aeneas::positions::liquidation::curve::LiquidationCurve}::from_config]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 53:4-59:5 -/
+def positions.liquidation.curve.LiquidationCurve.from_config
+  (cfg : types.SpokeConfig) :
+  Result positions.liquidation.curve.LiquidationCurve
+  := do
+  let w ←
+    math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      cfg.liquidation_target_hf_wad
+  let w1 ←
+    math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      cfg.hf_for_max_bonus_wad
+  let b ←
+    math.fp.Bps.from (core.convert.IntoFrom I128.Insts.CoreConvertFromU32)
+      cfg.liquidation_bonus_factor_bps
+  ok { target_hf := w, hf_for_max_bonus := w1, bonus_factor := b }
+
+/-- [controller_aeneas::positions::liquidation::curve::{controller_aeneas::positions::liquidation::curve::LiquidationCurve}::bonus_scale]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 63:4-72:5 -/
+def positions.liquidation.curve.LiquidationCurve.bonus_scale
+  (self : positions.liquidation.curve.LiquidationCurve)
+  (env : aeneas_soroban_shim.Env) (hf : math.fp.Wad) (target : math.fp.Wad) :
+  Result math.fp.Wad
+  := do
+  let b ←
+    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      target self.hf_for_max_bonus
+  if b
+  then ok math.fp.Wad.ONE
+  else
+    let w ← math.fp.Wad.checked_sub target env hf
+    let w1 ← math.fp.Wad.checked_sub target env self.hf_for_max_bonus
+    let w2 ← math.fp.Wad.div w env w1
+    core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd w2
+      math.fp.Wad.ONE
+
+/-- [controller_aeneas::positions::liquidation::curve::calculate_linear_bonus_with_target]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 78:0-93:1 -/
+def positions.liquidation.curve.calculate_linear_bonus_with_target
+  (env : aeneas_soroban_shim.Env) (hf : math.fp.Wad) (base : math.fp.Bps)
+  (max : math.fp.Bps) (curve : positions.liquidation.curve.LiquidationCurve)
+  (target : math.fp.Wad) :
+  Result math.fp.Bps
+  := do
+  let b ←
+    core.cmp.PartialOrd.ge.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      hf target
+  if b
+  then ok base
+  else
+    let scale ←
+      positions.liquidation.curve.LiquidationCurve.bonus_scale curve env hf
+        target
+    let b1 ← math.fp.Bps.checked_sub max env base
+    let bonus_increment ← math.fp.Bps.mul_wad b1 env scale
+    let b2 ← math.fp.Bps.mul bonus_increment env curve.bonus_factor
+    math.fp.Bps.checked_add base env b2
+
+/-- [controller_aeneas::positions::liquidation::curve::max_hf_preserving_bonus_bps]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 98:0-112:1 -/
+def positions.liquidation.curve.max_hf_preserving_bonus_bps
+  (env : aeneas_soroban_shim.Env)
+  (snap : positions.liquidation.curve.LiquidationSnapshot) :
+  Result (Option positions.liquidation.curve.HfPreservingBonusCap)
+  := do
+  let b ←
+    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      snap.proportion_seized math.fp.Wad.ZERO
+  if b
+  then ok none
+  else
+    let b1 ←
+      core.cmp.PartialOrd.ge.trait_default
+        math.fp.Wad.Insts.CoreCmpPartialOrdWad snap.hf math.fp.Wad.ONE
+    if b1
+    then ok none
+    else
+      let hf_over_seizure ←
+        math.fp.Bps.from_fraction_floor env snap.hf snap.proportion_seized
+      let b2 ←
+        core.cmp.PartialOrd.lt.trait_default
+          math.fp.Bps.Insts.CoreCmpPartialOrdBps hf_over_seizure
+          math.fp.Bps.ONE
+      if b2
+      then ok (some positions.liquidation.curve.HfPreservingBonusCap.BelowZero)
+      else
+        let b3 ← math.fp.Bps.checked_sub hf_over_seizure env math.fp.Bps.ONE
+        ok (some (positions.liquidation.curve.HfPreservingBonusCap.NonNegative
+          b3))
+
+/-- [controller_aeneas::positions::liquidation::curve::liquidation_at_target]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 192:0-209:1 -/
+def positions.liquidation.curve.liquidation_at_target
+  (env : aeneas_soroban_shim.Env)
+  (snap : positions.liquidation.curve.LiquidationSnapshot)
+  (bonus : math.fp.Bps) (target_hf : math.fp.Wad) :
+  Result math.fp.Wad
+  := do
+  let w ← math.fp.Bps.to_wad bonus env
+  let one_plus_bonus ← math.fp.Wad.checked_add math.fp.Wad.ONE env w
+  let d_max ← math.fp.Wad.div snap.total_collateral env one_plus_bonus
+  let denom_term ← math.fp.Wad.mul snap.proportion_seized env one_plus_bonus
+  let target_debt ← math.fp.Wad.mul target_hf env snap.total_debt
+  let b ←
+    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      target_hf denom_term
+  if b
+  then
+    core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd d_max
+      snap.total_debt
+  else
+    let b1 ←
+      core.cmp.PartialOrd.le.trait_default
+        math.fp.Wad.Insts.CoreCmpPartialOrdWad target_debt
+        snap.weighted_collateral
+    if b1
+    then
+      core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd d_max
+        snap.total_debt
+    else
+      let numerator ←
+        math.fp.Wad.checked_sub target_debt env snap.weighted_collateral
+      let denominator ← math.fp.Wad.checked_sub target_hf env denom_term
+      let w1 ← math.fp.Wad.div numerator env denominator
+      let w2 ←
+        core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd w1 d_max
+      core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd w2
+        snap.total_debt
+
+/-- [controller_aeneas::positions::liquidation::curve::estimate_liquidation_amount]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 119:0-158:1 -/
+def positions.liquidation.curve.estimate_liquidation_amount
+  (env : aeneas_soroban_shim.Env)
+  (snap : positions.liquidation.curve.LiquidationSnapshot)
+  (bounds : positions.liquidation.curve.BonusBounds)
+  (curve : positions.liquidation.curve.LiquidationCurve) :
+  Result (math.fp.Wad × math.fp.Bps)
+  := do
+  let scaled_bonus ←
+    positions.liquidation.curve.calculate_linear_bonus_with_target env
+      snap.hf bounds.base bounds.max curve curve.target_hf
+  let o ← positions.liquidation.curve.max_hf_preserving_bonus_bps env snap
+  match o with
+  | none =>
+    let ideal ←
+      positions.liquidation.curve.liquidation_at_target env snap scaled_bonus
+        curve.target_hf
+    let remaining_debt ← math.fp.Wad.checked_sub snap.total_debt env ideal
+    let b ←
+      core.cmp.PartialOrd.gt.trait_default
+        math.fp.Wad.Insts.CoreCmpPartialOrdWad remaining_debt math.fp.Wad.ZERO
+    if b
+    then
+      let i ← constants.controller.BAD_DEBT_USD_THRESHOLD
+      let w ←
+        math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame
+          Std.I128)) i
+      let b1 ←
+        core.cmp.PartialOrd.lt.trait_default
+          math.fp.Wad.Insts.CoreCmpPartialOrdWad remaining_debt w
+      if b1
+      then ok (snap.total_debt, scaled_bonus)
+      else ok (ideal, scaled_bonus)
+    else ok (ideal, scaled_bonus)
+  | some hpbc =>
+    let b ←
+      core.cmp.PartialOrd.lt.trait_default
+        math.fp.Wad.Insts.CoreCmpPartialOrdWad snap.total_collateral
+        snap.total_debt
+    if b
+    then
+      let w ← math.fp.Bps.to_wad bounds.base env
+      let one_plus_base ← math.fp.Wad.checked_add math.fp.Wad.ONE env w
+      let backed ←
+        math.fp.Wad.div_floor snap.total_collateral env one_plus_base
+      let w1 ←
+        core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd backed
+          snap.total_debt
+      ok (w1, bounds.base)
+    else
+      match hpbc with
+      | positions.liquidation.curve.HfPreservingBonusCap.BelowZero =>
+        ok (snap.total_debt, math.fp.Bps.ZERO)
+      | positions.liquidation.curve.HfPreservingBonusCap.NonNegative cap =>
+        let b1 ←
+          core.cmp.PartialOrd.lt.trait_default
+            math.fp.Bps.Insts.CoreCmpPartialOrdBps cap bounds.base
+        if b1
+        then ok (snap.total_debt, cap)
+        else
+          let bonus ←
+            core.cmp.Ord.min.trait_default math.fp.Bps.Insts.CoreCmpOrd
+              scaled_bonus cap
+          let ideal ←
+            positions.liquidation.curve.liquidation_at_target env snap bonus
+              curve.target_hf
+          let remaining_debt ←
+            math.fp.Wad.checked_sub snap.total_debt env ideal
+          let b2 ←
+            core.cmp.PartialOrd.gt.trait_default
+              math.fp.Wad.Insts.CoreCmpPartialOrdWad remaining_debt
+              math.fp.Wad.ZERO
+          if b2
+          then
+            let i ← constants.controller.BAD_DEBT_USD_THRESHOLD
+            let w ←
+              math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame
+                Std.I128)) i
+            let b3 ←
+              core.cmp.PartialOrd.lt.trait_default
+                math.fp.Wad.Insts.CoreCmpPartialOrdWad remaining_debt w
+            if b3
+            then ok (snap.total_debt, bonus)
+            else ok (ideal, bonus)
+          else ok (ideal, bonus)
+
+/-- [controller_aeneas::positions::liquidation::curve::max_bonus_for_threshold]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/curve.rs', lines 213:0-223:1 -/
+def positions.liquidation.curve.max_bonus_for_threshold
+  (env : aeneas_soroban_shim.Env) (proportion_seized : math.fp.Wad) :
+  Result math.fp.Bps
+  := do
+  let b ←
+    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      proportion_seized math.fp.Wad.ZERO
+  if b
+  then ok math.fp.Bps.ZERO
+  else
+    let b1 ←
+      math.fp.Bps.from_fraction_ceil env proportion_seized math.fp.Wad.ONE
+    let b2 ←
+      math.fp.Bps.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        1#i128
+    let effective_threshold ←
+      core.cmp.Ord.clamp.trait_default math.fp.Bps.Insts.CoreCmpOrd b1 b2
+        math.fp.Bps.ONE
+    let b3 ← math.fp.Bps.checked_sub math.fp.Bps.ONE env effective_threshold
+    math.fp.Bps.div_floor b3 env effective_threshold
+
+/-- [controller_aeneas::positions::liquidation::math::sum_repaid_usd]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 353:4-355:5 -/
+@[rust_loop_body]
+def positions.liquidation.math.sum_repaid_usd_loop.body
+  (env : aeneas_soroban_shim.Env)
+  (iter : aeneas_soroban_shim.VecIter types.RepayEntry) (total : math.fp.Wad) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.RepayEntry) ×
+    math.fp.Wad) math.fp.Wad)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done total)
+  | some entry =>
+    let w ←
+      math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        entry.usd_wad
+    let total1 ← math.fp.Wad.checked_add total env w
+    ok (cont (iter1, total1))
+
+/-- [controller_aeneas::positions::liquidation::math::sum_repaid_usd]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 353:4-355:5 -/
+@[rust_loop]
+def positions.liquidation.math.sum_repaid_usd_loop
+  (iter : aeneas_soroban_shim.VecIter types.RepayEntry)
+  (env : aeneas_soroban_shim.Env) (total : math.fp.Wad) :
+  Result math.fp.Wad
+  := do
+  loop
+    (fun (iter1, total1) => positions.liquidation.math.sum_repaid_usd_loop.body
+      env iter1 total1)
+    (iter, total)
+
+/-- [controller_aeneas::positions::liquidation::math::sum_repaid_usd]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 351:0-357:1 -/
+def positions.liquidation.math.sum_repaid_usd
+  (env : aeneas_soroban_shim.Env)
+  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry) :
+  Result math.fp.Wad
+  := do
+  let iter ← aeneas_soroban_shim.Vec.iter repaid_tokens
+  positions.liquidation.math.sum_repaid_usd_loop iter env math.fp.Wad.ZERO
+
+/-- [controller_aeneas::positions::liquidation::math::{controller_aeneas::positions::liquidation::math::NormalizedRepaymentPlan}::validate]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 40:4-44:5 -/
+def positions.liquidation.math.NormalizedRepaymentPlan.validate
+  (self : positions.liquidation.math.NormalizedRepaymentPlan)
+  (env : aeneas_soroban_shim.Env) :
+  Result Unit
+  := do
+  let w ← positions.liquidation.math.sum_repaid_usd env self.repaid
+  let b ←
+    core.cmp.PartialEq.ne.trait_default math.fp.Wad.Insts.CoreCmpPartialEqWad w
+      self.repay_usd
+  massert (¬ b)
+
+/-- [controller_aeneas::positions::liquidation::math::{controller_aeneas::positions::liquidation::math::LiquidationPlan}::validate]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 59:8-73:5 -/
+@[rust_loop_body]
+def positions.liquidation.math.LiquidationPlan.validate_loop.body
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry) :
+  Result (ControlFlow (aeneas_soroban_shim.VecIter types.SeizeEntry) Unit)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done ())
+  | some entry =>
+    massert (¬ (entry.amount <= 0#i128))
+    massert (¬ (entry.protocol_fee < 0#i128))
+    massert (¬ (entry.protocol_fee > entry.amount))
+    let scaled_amount ←
+      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        entry.scaled_amount
+    let bonus_scaled ←
+      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        entry.bonus_scaled
+    let b ←
+      core.cmp.PartialOrd.le.trait_default
+        math.fp.Ray.Insts.CoreCmpPartialOrdRay scaled_amount math.fp.Ray.ZERO
+    massert (¬ b)
+    let b1 ←
+      core.cmp.PartialOrd.lt.trait_default
+        math.fp.Ray.Insts.CoreCmpPartialOrdRay bonus_scaled math.fp.Ray.ZERO
+    massert (¬ b1)
+    let b2 ←
+      core.cmp.PartialOrd.gt.trait_default
+        math.fp.Ray.Insts.CoreCmpPartialOrdRay bonus_scaled scaled_amount
+    massert (¬ b2)
+    let b3 ←
+      math.fp.Bps.from (core.convert.IntoFrom I128.Insts.CoreConvertFromU32)
+        entry.liquidation_fees
+    let b4 ←
+      core.cmp.PartialOrd.ge.trait_default
+        math.fp.Bps.Insts.CoreCmpPartialOrdBps b3 math.fp.Bps.ONE
+    massert (¬ b4)
+    ok (cont iter1)
+
+/-- [controller_aeneas::positions::liquidation::math::{controller_aeneas::positions::liquidation::math::LiquidationPlan}::validate]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 59:8-73:5 -/
+@[rust_loop]
+def positions.liquidation.math.LiquidationPlan.validate_loop
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry) : Result Unit := do
+  loop
+    (fun iter1 => positions.liquidation.math.LiquidationPlan.validate_loop.body
+      iter1)
+    iter
+
+/-- [controller_aeneas::positions::liquidation::math::{controller_aeneas::positions::liquidation::math::LiquidationPlan}::validate]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 56:4-73:5 -/
+def positions.liquidation.math.LiquidationPlan.validate
+  (self : positions.liquidation.math.LiquidationPlan)
+  (env : aeneas_soroban_shim.Env) :
+  Result Unit
+  := do
+  positions.liquidation.math.NormalizedRepaymentPlan.validate self.repayment
+    env
+  let iter ← aeneas_soroban_shim.Vec.iter self.seized
+  positions.liquidation.math.LiquidationPlan.validate_loop iter
+
+/-- [controller_aeneas::positions::liquidation::math::{controller_aeneas::positions::liquidation::math::LiquidationPlan}::into_result]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 75:4-83:5 -/
+def positions.liquidation.math.LiquidationPlan.into_result
+  (self : positions.liquidation.math.LiquidationPlan) :
+  Result types.LiquidationResult
+  := do
+  let i ← math.fp.Wad.raw self.repayment.repay_usd
+  let i1 ← math.fp.Bps.raw self.repayment.bonus
+  ok
+    {
+      seized := self.seized,
+      repaid := self.repayment.repaid,
+      refunds := self.repayment.refunds,
+      max_debt_usd := i,
+      bonus_bps := i1
+    }
+
+/-- [controller_aeneas::positions::liquidation::math::get_account_bonus_params]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 613:4-631:5 -/
+@[rust_loop_body]
+def positions.liquidation.math.get_account_bonus_params_loop.body
+  (env : aeneas_soroban_shim.Env) (total_collateral : math.fp.Wad)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+  types.AccountPosition)) (cache : context.Context)
+  (weighted_bonus : math.fp.Bps) (weighted_remainder : math.fp.Wad) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    types.AccountPosition)) × context.Context × math.fp.Bps × math.fp.Wad)
+    (context.Context × math.fp.Bps × math.fp.Wad))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (cache, weighted_bonus, weighted_remainder))
+  | some p =>
+    let (hub_asset, position) := p
+    let (feed, cache1) ← context.Context.cached_price cache hub_asset.asset
+    let (market_index, cache2) ←
+      context.Context.cached_market_index cache1 hub_asset
+    let value ←
+      rates.value.position_value env position.scaled_amount
+        market_index.supply_index feed.price
+    let (weighted_bonus1, weighted_remainder1) ←
+      math.fp.Bps.add_weighted_term weighted_bonus env
+        position.liquidation_bonus value total_collateral weighted_remainder
+    ok (cont (iter1, cache2, weighted_bonus1, weighted_remainder1))
+
+/-- [controller_aeneas::positions::liquidation::math::get_account_bonus_params]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 613:4-631:5 -/
+@[rust_loop]
+def positions.liquidation.math.get_account_bonus_params_loop
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+  types.AccountPosition)) (env : aeneas_soroban_shim.Env)
+  (cache : context.Context) (total_collateral : math.fp.Wad)
+  (weighted_bonus : math.fp.Bps) (weighted_remainder : math.fp.Wad) :
+  Result (context.Context × math.fp.Bps × math.fp.Wad)
+  := do
+  loop
+    (fun (iter1, cache1, weighted_bonus1, weighted_remainder1) =>
+      positions.liquidation.math.get_account_bonus_params_loop.body env
+      total_collateral iter1 cache1 weighted_bonus1 weighted_remainder1)
+    (iter, cache, weighted_bonus, weighted_remainder)
+
+/-- [controller_aeneas::positions::liquidation::math::get_account_bonus_params]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 592:0-638:1 -/
+def positions.liquidation.math.get_account_bonus_params
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (supply_positions : aeneas_soroban_shim.Map types.HubAssetKey
+  types.AccountPositionRaw) (total_collateral : math.fp.Wad)
+  (proportion_seized : math.fp.Wad) :
+  Result (positions.liquidation.curve.BonusBounds × context.Context)
+  := do
+  let max ←
+    positions.liquidation.curve.max_bonus_for_threshold env proportion_seized
+  let b ←
+    math.fp.Wad.Insts.CoreCmpPartialEqWad.eq total_collateral math.fp.Wad.ZERO
+  if b
+  then
+    let b1 ←
+      math.fp.Bps.from (core.convert.IntoFrom core.convert.FromI128I32) 0#i32
+    ok ({ base := b1, max }, cache)
+  else
+    let iter ← storage.iter_typed_positions supply_positions
+    let (cache1, weighted_bonus, weighted_remainder) ←
+      positions.liquidation.math.get_account_bonus_params_loop iter env cache
+        total_collateral math.fp.Bps.ZERO math.fp.Wad.ZERO
+    let base ←
+      math.fp.Bps.round_weighted_remainder weighted_bonus env
+        weighted_remainder total_collateral
+    let b1 ←
+      core.cmp.Ord.min.trait_default math.fp.Bps.Insts.CoreCmpOrd base max
+    ok ({ base := b1, max }, cache1)
+
+/-- [controller_aeneas::positions::liquidation::math::calculate_seizure_proportions]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 87:0-109:1 -/
+def positions.liquidation.math.calculate_seizure_proportions
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (total_collateral : math.fp.Wad) (weighted_collateral : math.fp.Wad)
+  (cache : context.Context) :
+  Result ((math.fp.Wad × positions.liquidation.curve.BonusBounds) ×
+    context.Context)
+  := do
+  let b ←
+    core.cmp.PartialOrd.gt.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      total_collateral math.fp.Wad.ZERO
+  let proportion_seized ←
+    if b
+    then math.fp.Wad.div weighted_collateral env total_collateral
+    else ok math.fp.Wad.ZERO
+  let (bounds, cache1) ←
+    positions.liquidation.math.get_account_bonus_params env cache
+      account.supply_positions total_collateral proportion_seized
+  ok ((proportion_seized, bounds), cache1)
+
+/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::MarketIndex> for controller_aeneas::types::MarketIndexRaw}::from]:
+    Source: 'src/types.rs', lines 116:4-121:5
+    Visibility: public -/
+def types.MarketIndexRaw.Insts.CoreConvertFromShared0MarketIndex.from
+  (t : types.MarketIndex) : Result types.MarketIndexRaw := do
+  let i ← math.fp.Ray.raw t.borrow_index
+  let i1 ← math.fp.Ray.raw t.supply_index
+  ok { borrow_index := i, supply_index := i1 }
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::MarketIndex> for controller_aeneas::types::MarketIndexRaw}]
+    Source: 'src/types.rs', lines 115:0-122:1 -/
+@[reducible]
+def types.MarketIndexRaw.Insts.CoreConvertFromShared0MarketIndex :
+  core.convert.From types.MarketIndexRaw types.MarketIndex := {
+  «from» := types.MarketIndexRaw.Insts.CoreConvertFromShared0MarketIndex.from
+}
+
+/-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::PriceFeed> for controller_aeneas::types::PriceFeedRaw}::from]:
+    Source: 'src/types.rs', lines 83:4-89:5
+    Visibility: public -/
+def types.PriceFeedRaw.Insts.CoreConvertFromShared0PriceFeed.from
+  (t : types.PriceFeed) : Result types.PriceFeedRaw := do
+  let i ← math.fp.Wad.raw t.price
+  ok
+    {
+      price_wad := i,
+      asset_decimals := t.asset_decimals,
+      timestamp := t.timestamp
+    }
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::PriceFeed> for controller_aeneas::types::PriceFeedRaw}]
+    Source: 'src/types.rs', lines 82:0-90:1 -/
+@[reducible]
+def types.PriceFeedRaw.Insts.CoreConvertFromShared0PriceFeed :
+  core.convert.From types.PriceFeedRaw types.PriceFeed := {
+  «from» := types.PriceFeedRaw.Insts.CoreConvertFromShared0PriceFeed.from
+}
+
+/-- [controller_aeneas::types::{controller_aeneas::types::PriceFeed}::usd_value_wad]:
+    Source: 'src/types.rs', lines 67:4-69:5
+    Visibility: public -/
+def types.PriceFeed.usd_value_wad
+  (self : types.PriceFeed) (env : aeneas_soroban_shim.Env)
+  (token_amount : Std.I128) :
+  Result math.fp.Wad
+  := do
+  let w ← math.fp.Wad.from_token env token_amount self.asset_decimals
+  math.fp.Wad.mul w env self.price
+
+/-- [controller_aeneas::positions::liquidation::math::calculate_repayment_amounts::{impl core::ops::function::FnOnce<(), controller_aeneas::types::DebtPositionRaw> for controller_aeneas::positions::liquidation::math::calculate_repayment_amounts::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 134:28-134:92 -/
+def
+  positions.liquidation.math.calculate_repayment_amounts.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw.call_once
+  (c : positions.liquidation.math.calculate_repayment_amounts.closure)
+  (_ : Unit) :
+  Result types.DebtPositionRaw
+  := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::positions::liquidation::math::calculate_repayment_amounts::{impl core::ops::function::FnOnce<(), controller_aeneas::types::DebtPositionRaw> for controller_aeneas::positions::liquidation::math::calculate_repayment_amounts::{closure}<'_0, '_1>}]
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 134:28-134:92 -/
+@[reducible]
+def
+  positions.liquidation.math.calculate_repayment_amounts.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw
+  : core.ops.function.FnOnce
+  positions.liquidation.math.calculate_repayment_amounts.closure Unit
+  types.DebtPositionRaw := {
+  call_once :=
+    positions.liquidation.math.calculate_repayment_amounts.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw.call_once
+}
+
+/-- [controller_aeneas::positions::liquidation::math::calculate_repayment_amounts]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 127:4-173:5 -/
+@[rust_loop_body]
+def positions.liquidation.math.calculate_repayment_amounts_loop.body
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
+  (cache : context.Context) (total_repaid_usd : math.fp.Wad)
+  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) × (aeneas_soroban_shim.Vec types.PaymentTuple) ×
+    context.Context × math.fp.Wad × (aeneas_soroban_shim.Vec
+    types.RepayEntry)) ((aeneas_soroban_shim.Vec types.PaymentTuple) ×
+    context.Context × math.fp.Wad × (aeneas_soroban_shim.Vec
+    types.RepayEntry)))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (refunds, cache, total_repaid_usd, repaid_tokens))
+  | some p =>
+    let (hub_asset, amount) := p
+    let (feed, cache1) ← context.Context.cached_price cache hub_asset.asset
+    let (market_index, cache2) ←
+      context.Context.cached_market_index cache1 hub_asset
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    let o1 ← aeneas_soroban_shim.Map.get account.borrow_positions hak
+    let dpr ←
+      core.option.Option.unwrap_or_else
+        positions.liquidation.math.calculate_repayment_amounts.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw
+        o1 env
+    let position ←
+      core.convert.IntoFrom.into
+        types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw dpr
+    let actual_debt ←
+      rates.scaling.unscale_borrow_ceil env position.scaled_amount
+        market_index.borrow_index feed.asset_decimals
+    let (refunds1, payment_amount) ←
+      if amount > actual_debt
+      then
+        do
+        let excess ← amount - actual_debt
+        let a ←
+          aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone
+            hub_asset.asset
+        let refunds2 ←
+          aeneas_soroban_shim.Vec.push_back refunds
+            ({ asset := a, amount := excess } : types.PaymentTuple)
+        ok (refunds2, actual_debt)
+      else ok (refunds, amount)
+    let payment_usd ←
+      if payment_amount = actual_debt
+      then
+        rates.value.position_value_floor env position.scaled_amount
+          market_index.borrow_index feed.price
+      else types.PriceFeed.usd_value_wad feed env payment_amount
+    let total_repaid_usd1 ←
+      math.fp.Wad.checked_add total_repaid_usd env payment_usd
+    let i ← math.fp.Wad.raw payment_usd
+    let pfr ←
+      core.convert.IntoFrom.into
+        types.PriceFeedRaw.Insts.CoreConvertFromShared0PriceFeed feed
+    let mir ←
+      core.convert.IntoFrom.into
+        types.MarketIndexRaw.Insts.CoreConvertFromShared0MarketIndex
+        market_index
+    let repaid_tokens1 ←
+      aeneas_soroban_shim.Vec.push_back repaid_tokens
+        ({
+           hub_asset,
+           amount := payment_amount,
+           usd_wad := i,
+           feed := pfr,
+           market_index := mir
+         } : types.RepayEntry)
+    ok (cont (iter1, refunds1, cache2, total_repaid_usd1, repaid_tokens1))
+
+/-- [controller_aeneas::positions::liquidation::math::calculate_repayment_amounts]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 127:4-173:5 -/
+@[rust_loop]
+def positions.liquidation.math.calculate_repayment_amounts_loop
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
+  (cache : context.Context) (total_repaid_usd : math.fp.Wad)
+  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry) :
+  Result ((aeneas_soroban_shim.Vec types.PaymentTuple) × context.Context ×
+    math.fp.Wad × (aeneas_soroban_shim.Vec types.RepayEntry))
+  := do
+  loop
+    (fun (iter1, refunds1, cache1, total_repaid_usd1, repaid_tokens1) =>
+      positions.liquidation.math.calculate_repayment_amounts_loop.body env
+      account iter1 refunds1 cache1 total_repaid_usd1 repaid_tokens1)
+    (iter, refunds, cache, total_repaid_usd, repaid_tokens)
+
+/-- [controller_aeneas::positions::liquidation::math::calculate_repayment_amounts]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 115:0-176:1 -/
+def positions.liquidation.math.calculate_repayment_amounts
+  (env : aeneas_soroban_shim.Env)
+  (raw_payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (account : types.Account)
+  (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
+  (cache : context.Context) :
+  Result ((math.fp.Wad × (aeneas_soroban_shim.Vec types.RepayEntry)) ×
+    (aeneas_soroban_shim.Vec types.PaymentTuple) × context.Context)
+  := do
+  let repaid_tokens ← aeneas_soroban_shim.Vec.new types.RepayEntry env
+  let merged ← payment_legs.aggregate_positive_payments env raw_payments
+  let iter ←
+    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
+      merged
+  let (refunds1, cache1, total_repaid_usd, repaid_tokens1) ←
+    positions.liquidation.math.calculate_repayment_amounts_loop iter env
+      account refunds cache math.fp.Wad.ZERO repaid_tokens
+  ok ((total_repaid_usd, repaid_tokens1), refunds1, cache1)
+
+/-- [controller_aeneas::positions::liquidation::math::process_excess_payment]: loop body 0:
+    Source: 'src/lib.rs', lines 0:0-0:0 -/
+@[rust_loop_body]
+def positions.liquidation.math.process_excess_payment_loop.body
+  (env : aeneas_soroban_shim.Env) (keep_within_quote : Bool)
+  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry)
+  (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
+  (remaining_excess_usd : math.fp.Wad) (current_index : Std.U32) :
+  Result (ControlFlow ((aeneas_soroban_shim.Vec types.RepayEntry) ×
+    (aeneas_soroban_shim.Vec types.PaymentTuple) × math.fp.Wad × Std.U32)
+    ((aeneas_soroban_shim.Vec types.RepayEntry) × (aeneas_soroban_shim.Vec
+    types.PaymentTuple)))
+  := do
+  let b ←
+    core.cmp.PartialOrd.gt.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      remaining_excess_usd math.fp.Wad.ZERO
+  if b
+  then
+    if current_index > 0#u32
+    then
+      let current_index1 ← current_index - 1#u32
+      let o ← aeneas_soroban_shim.Vec.get repaid_tokens current_index1
+      let entry ← validation.expect_invariant env o
+      if entry.amount <= 0#i128
+      then
+        ok (cont (repaid_tokens, refunds, remaining_excess_usd,
+          current_index1))
+      else
+        let usd ←
+          math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame
+            Std.I128)) entry.usd_wad
+        let b1 ←
+          math.fp.Wad.Insts.CoreCmpPartialEqWad.eq usd math.fp.Wad.ZERO
+        if b1
+        then
+          ok (cont (repaid_tokens, refunds, remaining_excess_usd,
+            current_index1))
+        else
+          let b2 ←
+            core.cmp.PartialOrd.gt.trait_default
+              math.fp.Wad.Insts.CoreCmpPartialOrdWad usd remaining_excess_usd
+          if b2
+          then
+            let price ←
+              math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame
+                Std.I128)) entry.feed.price_wad
+            let new_amount ←
+              if keep_within_quote
+              then
+                do
+                let w ← math.fp.Wad.checked_sub usd env remaining_excess_usd
+                let w1 ← math.fp.Wad.div_floor w env price
+                let i ←
+                  math.fp.Wad.to_token_floor w1 env entry.feed.asset_decimals
+                ok (core.cmp.impls.OrdI128.min i entry.amount)
+              else
+                do
+                let kept_usd ←
+                  math.fp.Wad.checked_sub usd env remaining_excess_usd
+                let w ← math.fp.Wad.div_floor kept_usd env price
+                let floor ←
+                  math.fp.Wad.to_token_floor w env entry.feed.asset_decimals
+                let w1 ←
+                  math.fp.Wad.from_token env floor entry.feed.asset_decimals
+                let w2 ← math.fp.Wad.mul_floor w1 env price
+                let covered ←
+                  core.cmp.PartialOrd.ge.trait_default
+                    math.fp.Wad.Insts.CoreCmpPartialOrdWad w2 kept_usd
+                let floor1 ← if covered
+                               then ok floor
+                               else floor + 1#i128
+                ok (core.cmp.impls.OrdI128.min floor1 entry.amount)
+            let w ←
+              math.fp.Wad.from_token env new_amount entry.feed.asset_decimals
+            let w1 ← math.fp.Wad.mul w env price
+            let new_usd ←
+              core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd w1
+                usd
+            let refund_amount ← entry.amount - new_amount
+            let (refunds1, hak) ←
+              if refund_amount > 0#i128
+              then
+                do
+                let a ←
+                  aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone
+                    entry.hub_asset.asset
+                let refunds2 ←
+                  aeneas_soroban_shim.Vec.push_back refunds
+                    ({ asset := a, amount := refund_amount } :
+                    types.PaymentTuple)
+                ok (refunds2, entry.hub_asset)
+              else ok (refunds, entry.hub_asset)
+            let repaid_tokens1 ←
+              if new_amount = 0#i128
+              then
+                do
+                let (_, repaid_tokens2) ←
+                  aeneas_soroban_shim.Vec.remove repaid_tokens current_index1
+                ok repaid_tokens2
+              else
+                do
+                let i ← math.fp.Wad.raw new_usd
+                aeneas_soroban_shim.Vec.set repaid_tokens current_index1
+                  {
+                    entry
+                      with
+                      hub_asset := hak, amount := new_amount, usd_wad := i
+                  }
+            if keep_within_quote
+            then
+              let removed_usd ← math.fp.Wad.checked_sub usd env new_usd
+              let b3 ←
+                core.cmp.PartialOrd.ge.trait_default
+                  math.fp.Wad.Insts.CoreCmpPartialOrdWad removed_usd
+                  remaining_excess_usd
+              if b3
+              then
+                ok (cont (repaid_tokens1, refunds1, math.fp.Wad.ZERO,
+                  current_index1))
+              else
+                let remaining_excess_usd1 ←
+                  math.fp.Wad.checked_sub remaining_excess_usd env removed_usd
+                ok (cont (repaid_tokens1, refunds1, remaining_excess_usd1,
+                  current_index1))
+            else
+              ok (cont (repaid_tokens1, refunds1, math.fp.Wad.ZERO,
+                current_index1))
+          else
+            let a ←
+              aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone
+                entry.hub_asset.asset
+            let refunds1 ←
+              aeneas_soroban_shim.Vec.push_back refunds
+                ({ asset := a, amount := entry.amount } : types.PaymentTuple)
+            let (_, repaid_tokens1) ←
+              aeneas_soroban_shim.Vec.remove repaid_tokens current_index1
+            let remaining_excess_usd1 ←
+              math.fp.Wad.checked_sub remaining_excess_usd env usd
+            ok (cont (repaid_tokens1, refunds1, remaining_excess_usd1,
+              current_index1))
+    else ok (done (repaid_tokens, refunds))
+  else ok (done (repaid_tokens, refunds))
+
+/-- [controller_aeneas::positions::liquidation::math::process_excess_payment]: loop 0:
+    Source: 'src/lib.rs', lines 0:0-0:0 -/
+@[rust_loop]
+def positions.liquidation.math.process_excess_payment_loop
+  (env : aeneas_soroban_shim.Env)
+  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry)
+  (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
+  (keep_within_quote : Bool) (remaining_excess_usd : math.fp.Wad)
+  (current_index : Std.U32) :
+  Result ((aeneas_soroban_shim.Vec types.RepayEntry) ×
+    (aeneas_soroban_shim.Vec types.PaymentTuple))
+  := do
+  loop
+    (fun (repaid_tokens1, refunds1, remaining_excess_usd1, current_index1) =>
+      positions.liquidation.math.process_excess_payment_loop.body env
+      keep_within_quote repaid_tokens1 refunds1 remaining_excess_usd1
+      current_index1)
+    (repaid_tokens, refunds, remaining_excess_usd, current_index)
+
+/-- [controller_aeneas::positions::liquidation::math::process_excess_payment]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 702:0-780:1 -/
+def positions.liquidation.math.process_excess_payment
+  (env : aeneas_soroban_shim.Env)
+  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry)
+  (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
+  (excess_usd : math.fp.Wad) (keep_within_quote : Bool) :
+  Result ((aeneas_soroban_shim.Vec types.RepayEntry) ×
+    (aeneas_soroban_shim.Vec types.PaymentTuple))
+  := do
+  let current_index ← aeneas_soroban_shim.Vec.len repaid_tokens
+  positions.liquidation.math.process_excess_payment_loop env repaid_tokens
+    refunds keep_within_quote excess_usd current_index
+
+/-- [controller_aeneas::positions::liquidation::math::one_unit_per_leg_usd]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 342:4-346:5 -/
+@[rust_loop_body]
+def positions.liquidation.math.one_unit_per_leg_usd_loop.body
+  (env : aeneas_soroban_shim.Env)
+  (iter : aeneas_soroban_shim.VecIter types.RepayEntry) (total : math.fp.Wad) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.RepayEntry) ×
+    math.fp.Wad) math.fp.Wad)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done total)
+  | some entry =>
+    let w ← math.fp.Wad.from_token env 1#i128 entry.feed.asset_decimals
+    let w1 ←
+      math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        entry.feed.price_wad
+    let unit ← math.fp.Wad.mul w env w1
+    let total1 ← math.fp.Wad.checked_add total env unit
+    ok (cont (iter1, total1))
+
+/-- [controller_aeneas::positions::liquidation::math::one_unit_per_leg_usd]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 342:4-346:5 -/
+@[rust_loop]
+def positions.liquidation.math.one_unit_per_leg_usd_loop
+  (iter : aeneas_soroban_shim.VecIter types.RepayEntry)
+  (env : aeneas_soroban_shim.Env) (total : math.fp.Wad) :
+  Result math.fp.Wad
+  := do
+  loop
+    (fun (iter1, total1) =>
+      positions.liquidation.math.one_unit_per_leg_usd_loop.body env iter1
+      total1)
+    (iter, total)
+
+/-- [controller_aeneas::positions::liquidation::math::one_unit_per_leg_usd]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 340:0-348:1 -/
+def positions.liquidation.math.one_unit_per_leg_usd
+  (env : aeneas_soroban_shim.Env)
+  (repaid_tokens : aeneas_soroban_shim.Vec types.RepayEntry) :
+  Result math.fp.Wad
+  := do
+  let iter ← aeneas_soroban_shim.Vec.iter repaid_tokens
+  positions.liquidation.math.one_unit_per_leg_usd_loop iter env
+    math.fp.Wad.ZERO
+
+/-- [controller_aeneas::positions::liquidation::math::repays_every_debt_leg]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 309:4-326:1 -/
+@[rust_loop_body]
+def positions.liquidation.math.repays_every_debt_leg_loop.body
+  (env : aeneas_soroban_shim.Env)
+  (m : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw)
+  (iter : aeneas_soroban_shim.VecIter types.RepayEntry)
+  (cache : context.Context) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.RepayEntry) ×
+    context.Context) (Bool × context.Context))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (true, cache))
+  | some entry =>
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone entry.hub_asset
+    let o1 ← aeneas_soroban_shim.Map.get m hak
+    match o1 with
+    | none => ok (done (false, cache))
+    | some raw =>
+      let position ←
+        core.convert.IntoFrom.into
+          types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw raw
+      let (mi, cache1) ←
+        context.Context.cached_market_index cache entry.hub_asset
+      let balance ←
+        rates.scaling.unscale_borrow_ceil env position.scaled_amount
+          mi.borrow_index entry.feed.asset_decimals
+      if entry.amount < balance
+      then ok (done (false, cache1))
+      else ok (cont (iter1, cache1))
+
+/-- [controller_aeneas::positions::liquidation::math::repays_every_debt_leg]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 309:4-326:1 -/
+@[rust_loop]
+def positions.liquidation.math.repays_every_debt_leg_loop
+  (iter : aeneas_soroban_shim.VecIter types.RepayEntry)
+  (env : aeneas_soroban_shim.Env)
+  (m : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw)
+  (cache : context.Context) :
+  Result (Bool × context.Context)
+  := do
+  loop
+    (fun (iter1, cache1) =>
+      positions.liquidation.math.repays_every_debt_leg_loop.body env m iter1
+      cache1)
+    (iter, cache)
+
+/-- [controller_aeneas::positions::liquidation::math::repays_every_debt_leg]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 300:0-326:1 -/
+def positions.liquidation.math.repays_every_debt_leg
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (repaid : aeneas_soroban_shim.Vec types.RepayEntry) (cache : context.Context)
+  :
+  Result (Bool × context.Context)
+  := do
+  let i ← aeneas_soroban_shim.Vec.len repaid
+  let i1 ← aeneas_soroban_shim.Map.len account.borrow_positions
+  if i != i1
+  then ok (false, cache)
+  else
+    let iter ← aeneas_soroban_shim.Vec.iter repaid
+    positions.liquidation.math.repays_every_debt_leg_loop iter env
+      account.borrow_positions cache
+
+/-- [controller_aeneas::positions::liquidation::math::one_unit_per_debt_leg_usd]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 331:4-335:5 -/
+@[rust_loop_body]
+def positions.liquidation.math.one_unit_per_debt_leg_usd_loop.body
+  (env : aeneas_soroban_shim.Env)
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (cache : context.Context) (total : math.fp.Wad) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.HubAssetKey) ×
+    context.Context × math.fp.Wad) (math.fp.Wad × context.Context))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (total, cache))
+  | some hub_asset =>
+    let (feed, cache1) ← context.Context.cached_price cache hub_asset.asset
+    let w ← math.fp.Wad.from_token env 1#i128 feed.asset_decimals
+    let unit ← math.fp.Wad.mul w env feed.price
+    let total1 ← math.fp.Wad.checked_add total env unit
+    ok (cont (iter1, cache1, total1))
+
+/-- [controller_aeneas::positions::liquidation::math::one_unit_per_debt_leg_usd]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 331:4-335:5 -/
+@[rust_loop]
+def positions.liquidation.math.one_unit_per_debt_leg_usd_loop
+  (iter : aeneas_soroban_shim.VecIter types.HubAssetKey)
+  (env : aeneas_soroban_shim.Env) (cache : context.Context)
+  (total : math.fp.Wad) :
+  Result (math.fp.Wad × context.Context)
+  := do
+  loop
+    (fun (iter1, cache1, total1) =>
+      positions.liquidation.math.one_unit_per_debt_leg_usd_loop.body env iter1
+      cache1 total1)
+    (iter, cache, total)
+
+/-- [controller_aeneas::positions::liquidation::math::one_unit_per_debt_leg_usd]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 329:0-337:1 -/
+def positions.liquidation.math.one_unit_per_debt_leg_usd
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (cache : context.Context) :
+  Result (math.fp.Wad × context.Context)
+  := do
+  let v ← aeneas_soroban_shim.Map.keys account.borrow_positions
+  let iter ←
+    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
+      v
+  positions.liquidation.math.one_unit_per_debt_leg_usd_loop iter env cache
+    math.fp.Wad.ZERO
+
+/-- [controller_aeneas::positions::liquidation::math::whole_unit_repayment]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 251:0-297:1 -/
+def positions.liquidation.math.whole_unit_repayment
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (snap : positions.liquidation.curve.LiquidationSnapshot)
+  (quote_usd : math.fp.Wad) (bonus : math.fp.Bps) (cache : context.Context) :
+  Result (math.fp.Wad × context.Context)
+  := do
+  let i ← aeneas_soroban_shim.Map.len account.supply_positions
+  if i != 1#u32
+  then ok (quote_usd, cache)
+  else
+    let vi ← storage.iter_typed_positions account.supply_positions
+    let (o, _) ←
+      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next vi
+    match o with
+    | none => ok (quote_usd, cache)
+    | some p =>
+      let (hub_asset, position) := p
+      let (feed, cache1) ← context.Context.cached_price cache hub_asset.asset
+      if feed.asset_decimals >=
+        constants.production.shared.MIN_BORROWABLE_ASSET_DECIMALS
+      then ok (quote_usd, cache1)
+      else
+        let (mi, cache2) ←
+          context.Context.cached_market_index cache1 hub_asset
+        let r ← math.fp.Ray.mul position.scaled_amount env mi.supply_index
+        let held_units ← math.fp.Ray.to_asset_floor r env feed.asset_decimals
+        if held_units < 1#i128
+        then ok (quote_usd, cache2)
+        else
+          let w ← math.fp.Bps.to_wad bonus env
+          let one_plus_bonus ← math.fp.Wad.checked_add math.fp.Wad.ONE env w
+          let w1 ← math.fp.Wad.from_token env 1#i128 feed.asset_decimals
+          let unit_usd ← math.fp.Wad.mul w1 env feed.price
+          let w2 ← math.fp.Wad.div_by_int_floor unit_usd env 1000000#i128
+          let w3 ←
+            math.fp.Wad.from (core.convert.IntoFrom core.convert.FromI128I32)
+              1#i32
+          let margin ←
+            core.cmp.Ord.max.trait_default math.fp.Wad.Insts.CoreCmpOrd w2 w3
+          let unit_with_margin ← math.fp.Wad.checked_add unit_usd env margin
+          let w4 ← math.fp.Wad.mul quote_usd env one_plus_bonus
+          let b ←
+            core.cmp.PartialOrd.ge.trait_default
+              math.fp.Wad.Insts.CoreCmpPartialOrdWad w4 unit_with_margin
+          if b
+          then ok (quote_usd, cache2)
+          else
+            let unit_at_bonus ←
+              math.fp.Wad.div_floor unit_usd env one_plus_bonus
+            let (w5, cache3) ←
+              positions.liquidation.math.one_unit_per_debt_leg_usd env account
+                cache2
+            let full_close_ceiling ←
+              math.fp.Wad.checked_add snap.total_debt env w5
+            let b1 ←
+              core.cmp.PartialOrd.ge.trait_default
+                math.fp.Wad.Insts.CoreCmpPartialOrdWad unit_at_bonus
+                full_close_ceiling
+            if b1
+            then ok (snap.total_debt, cache3)
+            else
+              let unit_repayment ←
+                math.fp.Wad.div_ceil unit_with_margin env one_plus_bonus
+              let b2 ←
+                core.cmp.PartialOrd.ge.trait_default
+                  math.fp.Wad.Insts.CoreCmpPartialOrdWad unit_repayment
+                  snap.total_debt
+              if b2
+              then ok (quote_usd, cache3)
+              else ok (unit_repayment, cache3)
+
+/-- [controller_aeneas::positions::liquidation::math::normalize_repayment_plan]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 186:0-242:1 -/
+def positions.liquidation.math.normalize_repayment_plan
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (raw_payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (snap : positions.liquidation.curve.LiquidationSnapshot)
+  (bonus_bounds : positions.liquidation.curve.BonusBounds)
+  (curve : positions.liquidation.curve.LiquidationCurve)
+  (cache : context.Context) :
+  Result (positions.liquidation.math.NormalizedRepaymentPlan ×
+    context.Context)
+  := do
+  let refunds ← aeneas_soroban_shim.Vec.new types.PaymentTuple env
+  let ((total_debt_payment_usd, repaid_tokens), refunds1, cache1) ←
+    positions.liquidation.math.calculate_repayment_amounts env raw_payments
+      account refunds cache
+  let (curve_repayment_usd, bonus) ←
+    positions.liquidation.curve.estimate_liquidation_amount env snap
+      bonus_bounds curve
+  let insolvent ←
+    core.cmp.PartialOrd.lt.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      snap.total_collateral snap.total_debt
+  let (cache2, refunds2, ideal_repayment_usd) ←
+    if insolvent
+    then ok (cache1, refunds1, curve_repayment_usd)
+    else
+      do
+      let b ←
+        core.cmp.PartialOrd.ge.trait_default
+          math.fp.Wad.Insts.CoreCmpPartialOrdWad curve_repayment_usd
+          snap.total_debt
+      let (c, w) ←
+        if b
+        then ok (cache1, curve_repayment_usd)
+        else
+          do
+          let (ideal_repayment_usd1, cache3) ←
+            positions.liquidation.math.whole_unit_repayment env account snap
+              curve_repayment_usd bonus cache1
+          ok (cache3, ideal_repayment_usd1)
+      ok (c, refunds1, w)
+  let full_close ←
+    core.cmp.PartialOrd.ge.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      ideal_repayment_usd snap.total_debt
+  let (refunds3, final_repayment_tokens) ←
+    if full_close
+    then ok (refunds2, repaid_tokens)
+    else
+      do
+      let b ←
+        core.cmp.PartialOrd.gt.trait_default
+          math.fp.Wad.Insts.CoreCmpPartialOrdWad total_debt_payment_usd
+          ideal_repayment_usd
+      if b
+      then
+        let excess_usd ←
+          math.fp.Wad.checked_sub total_debt_payment_usd env
+            ideal_repayment_usd
+        let (repaid_tokens1, refunds4) ←
+          positions.liquidation.math.process_excess_payment env repaid_tokens
+            refunds2 excess_usd insolvent
+        ok (refunds4, repaid_tokens1)
+      else ok (refunds2, repaid_tokens)
+  let repay_usd ←
+    positions.liquidation.math.sum_repaid_usd env final_repayment_tokens
+  let seize_all ←
+    if insolvent
+    then
+      do
+      let b ←
+        core.cmp.PartialOrd.gt.trait_default
+          math.fp.Wad.Insts.CoreCmpPartialOrdWad repay_usd math.fp.Wad.ZERO
+      if b
+      then
+        let w ←
+          positions.liquidation.math.one_unit_per_leg_usd env
+            final_repayment_tokens
+        let i ← constants.controller.MAX_LIQUIDATION_QUOTE_SHORTFALL_WAD
+        let w1 ←
+          math.fp.Wad.from (core.convert.IntoFrom (core.convert.FromSame
+            Std.I128)) i
+        let rounding_allowance ←
+          core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd w w1
+        let w2 ← math.fp.Wad.checked_add repay_usd env rounding_allowance
+        core.cmp.PartialOrd.ge.trait_default
+          math.fp.Wad.Insts.CoreCmpPartialOrdWad w2 ideal_repayment_usd
+      else ok false
+    else ok false
+  if full_close
+  then
+    let (repays_all_debt, cache3) ←
+      positions.liquidation.math.repays_every_debt_leg env account
+        final_repayment_tokens cache2
+    ok
+      ({
+         repaid := final_repayment_tokens,
+         refunds := refunds3,
+         repay_usd,
+         bonus,
+         full_close,
+         repays_all_debt,
+         seize_all
+       }, cache3)
+  else
+    ok
+      ({
+         repaid := final_repayment_tokens,
+         refunds := refunds3,
+         repay_usd,
+         bonus,
+         full_close,
+         repays_all_debt := false,
+         seize_all
+       }, cache2)
+
+/-- [controller_aeneas::positions::liquidation::math::calculate_seized_collateral]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 391:9-429:9 -/
+@[rust_loop_body]
+def positions.liquidation.math.calculate_seized_collateral_loop.body
+  (env : aeneas_soroban_shim.Env) (total_collateral : math.fp.Wad) (b : Bool)
+  (b1 : Bool) (one_plus_bonus : math.fp.Wad) (total_seizure_usd : math.fp.Wad)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+  types.AccountPosition)) (cache : context.Context)
+  (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+  (unseized_usd : math.fp.Wad) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    types.AccountPosition)) × context.Context × (aeneas_soroban_shim.Vec
+    types.SeizeEntry) × math.fp.Wad) (context.Context ×
+    (aeneas_soroban_shim.Vec types.SeizeEntry) × math.fp.Wad))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (cache, seized, unseized_usd))
+  | some p =>
+    let (hub_asset, position) := p
+    let (feed, cache1) ← context.Context.cached_price cache hub_asset.asset
+    let (market_index, cache2) ←
+      context.Context.cached_market_index cache1 hub_asset
+    let actual_ray ←
+      math.fp.Ray.mul position.scaled_amount env market_index.supply_index
+    let asset_value ←
+      rates.value.position_value env position.scaled_amount
+        market_index.supply_index feed.price
+    let share ← math.fp.Wad.div asset_value env total_collateral
+    let seizure_for_asset_usd ← math.fp.Wad.mul total_seizure_usd env share
+    let seizure_amount_wad ←
+      math.fp.Wad.div seizure_for_asset_usd env feed.price
+    let seizure_ray ← math.fp.Wad.to_ray_saturating seizure_amount_wad env
+    let (cache3, unseized_usd1, iter2, seizure_amount_wad1, seizure_ray1) ←
+      if b1
+      then ok (cache2, unseized_usd, iter1, seizure_amount_wad, seizure_ray)
+      else
+        if feed.asset_decimals <
+          constants.production.shared.MIN_BORROWABLE_ASSET_DECIMALS
+        then
+          do
+          let b2 ←
+            core.cmp.PartialOrd.lt.trait_default
+              math.fp.Ray.Insts.CoreCmpPartialOrdRay seizure_ray actual_ray
+          if b2
+          then
+            if b
+            then
+              let whole ←
+                math.fp.Ray.to_asset_ceil seizure_ray env feed.asset_decimals
+              let r ← math.fp.Ray.from_asset env whole feed.asset_decimals
+              let seizure_ray2 ←
+                core.cmp.Ord.min.trait_default math.fp.Ray.Insts.CoreCmpOrd r
+                  actual_ray
+              let seizure_amount_wad2 ← math.fp.Ray.to_wad seizure_ray2 env
+              ok (cache2, unseized_usd, iter1, seizure_amount_wad2,
+                seizure_ray2)
+            else
+              let whole ←
+                math.fp.Ray.to_asset_floor seizure_ray env feed.asset_decimals
+              let seizure_ray2 ←
+                math.fp.Ray.from_asset env whole feed.asset_decimals
+              let seizure_amount_wad2 ← math.fp.Ray.to_wad seizure_ray2 env
+              let whole_usd ←
+                math.fp.Wad.mul seizure_amount_wad2 env feed.price
+              let b3 ←
+                core.cmp.PartialOrd.gt.trait_default
+                  math.fp.Wad.Insts.CoreCmpPartialOrdWad seizure_for_asset_usd
+                  whole_usd
+              let w ←
+                if b3
+                then
+                  do
+                  let w1 ←
+                    math.fp.Wad.checked_sub seizure_for_asset_usd env whole_usd
+                  math.fp.Wad.checked_add unseized_usd env w1
+                else ok unseized_usd
+              ok (cache2, w, iter1, seizure_amount_wad2, seizure_ray2)
+          else
+            ok (cache2, unseized_usd, iter1, seizure_amount_wad, seizure_ray)
+        else ok (cache2, unseized_usd, iter1, seizure_amount_wad, seizure_ray)
+    let b2 ←
+      core.cmp.PartialOrd.le.trait_default
+        math.fp.Ray.Insts.CoreCmpPartialOrdRay seizure_ray1 math.fp.Ray.ZERO
+    if b2
+    then ok (cont (iter2, cache3, seized, unseized_usd1))
+    else
+      let capped_ray ←
+        if b1
+        then ok actual_ray
+        else
+          core.cmp.Ord.min.trait_default math.fp.Ray.Insts.CoreCmpOrd
+            seizure_ray1 actual_ray
+      let b3 ←
+        core.cmp.PartialOrd.le.trait_default
+          math.fp.Ray.Insts.CoreCmpPartialOrdRay capped_ray math.fp.Ray.ZERO
+      if b3
+      then ok (cont (iter2, cache3, seized, unseized_usd1))
+      else
+        let is_full_close ←
+          math.fp.Ray.Insts.CoreCmpPartialEqRay.eq capped_ray actual_ray
+        let w ← math.fp.Wad.div_floor seizure_amount_wad1 env one_plus_bonus
+        let base_ray ← math.fp.Wad.to_ray_saturating w env
+        let b4 ←
+          core.cmp.PartialOrd.gt.trait_default
+            math.fp.Ray.Insts.CoreCmpPartialOrdRay capped_ray base_ray
+        let bonus_ray ←
+          if b4
+          then math.fp.Ray.checked_sub capped_ray env base_ray
+          else ok math.fp.Ray.ZERO
+        let protocol_fee_ray ←
+          math.fp.Bps.apply_to_ray position.liquidation_fees env bonus_ray
+        let seized_scaled ←
+          if is_full_close
+          then ok position.scaled_amount
+          else math.fp.Ray.div_floor capped_ray env market_index.supply_index
+        let r ← math.fp.Ray.div_floor bonus_ray env market_index.supply_index
+        let bonus_scaled ←
+          core.cmp.Ord.min.trait_default math.fp.Ray.Insts.CoreCmpOrd r
+            seized_scaled
+        let b5 ←
+          core.cmp.PartialOrd.le.trait_default
+            math.fp.Ray.Insts.CoreCmpPartialOrdRay seized_scaled
+            math.fp.Ray.ZERO
+        if b5
+        then ok (cont (iter2, cache3, seized, unseized_usd1))
+        else
+          let capped_amount ←
+            if is_full_close
+            then math.fp.Ray.to_asset capped_ray env feed.asset_decimals
+            else math.fp.Ray.to_asset_floor capped_ray env feed.asset_decimals
+          if capped_amount <= 0#i128
+          then ok (cont (iter2, cache3, seized, unseized_usd1))
+          else
+            let (_, pool_gross) ←
+              rates.scaling.resolve_withdrawal env capped_amount
+                position.scaled_amount market_index.supply_index
+                feed.asset_decimals
+            let fee_asset ←
+              math.fp.Ray.to_asset_floor protocol_fee_ray env
+                feed.asset_decimals
+            let b6 ←
+              core.cmp.PartialOrd.gt.trait_default
+                math.fp.Ray.Insts.CoreCmpPartialOrdRay protocol_fee_ray
+                math.fp.Ray.ZERO
+            let bumped_fee ←
+              if b6
+              then if fee_asset = 0#i128
+                   then ok 1#i128
+                   else ok fee_asset
+              else ok fee_asset
+            let paid_ray ←
+              math.fp.Ray.from_asset env pool_gross feed.asset_decimals
+            let b7 ←
+              core.cmp.PartialOrd.gt.trait_default
+                math.fp.Ray.Insts.CoreCmpPartialOrdRay paid_ray base_ray
+            let realised_excess ←
+              if b7
+              then
+                do
+                let r1 ← math.fp.Ray.checked_sub paid_ray env base_ray
+                math.fp.Ray.to_asset_floor r1 env feed.asset_decimals
+              else ok 0#i128
+            let protocol_fee ←
+              lift (core.cmp.impls.OrdI128.min bumped_fee realised_excess)
+            let i ← math.fp.Ray.raw seized_scaled
+            let i1 ← math.fp.Ray.raw bonus_scaled
+            let i2 ← math.fp.Bps.raw position.liquidation_fees
+            let i3 ← lift (IScalar.hcast .U32 i2)
+            let pfr ←
+              core.convert.IntoFrom.into
+                types.PriceFeedRaw.Insts.CoreConvertFromShared0PriceFeed feed
+            let mir ←
+              core.convert.IntoFrom.into
+                types.MarketIndexRaw.Insts.CoreConvertFromShared0MarketIndex
+                market_index
+            let seized1 ←
+              aeneas_soroban_shim.Vec.push_back seized
+                ({
+                   hub_asset,
+                   amount := capped_amount,
+                   protocol_fee,
+                   scaled_amount := i,
+                   bonus_scaled := i1,
+                   liquidation_fees := i3,
+                   feed := pfr,
+                   market_index := mir
+                 } : types.SeizeEntry)
+            ok (cont (iter2, cache3, seized1, unseized_usd1))
+
+/-- [controller_aeneas::positions::liquidation::math::calculate_seized_collateral]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 391:9-429:9 -/
+@[rust_loop]
+def positions.liquidation.math.calculate_seized_collateral_loop
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+  types.AccountPosition)) (env : aeneas_soroban_shim.Env)
+  (total_collateral : math.fp.Wad) (b : Bool) (b1 : Bool)
+  (cache : context.Context) (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+  (one_plus_bonus : math.fp.Wad) (total_seizure_usd : math.fp.Wad)
+  (unseized_usd : math.fp.Wad) :
+  Result (context.Context × (aeneas_soroban_shim.Vec types.SeizeEntry) ×
+    math.fp.Wad)
+  := do
+  loop
+    (fun (iter1, cache1, seized1, unseized_usd1) =>
+      positions.liquidation.math.calculate_seized_collateral_loop.body env
+      total_collateral b b1 one_plus_bonus total_seizure_usd iter1 cache1
+      seized1 unseized_usd1)
+    (iter, cache, seized, unseized_usd)
+
+/-- [controller_aeneas::positions::liquidation::math::calculate_seized_collateral]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 371:0-519:1 -/
+def positions.liquidation.math.calculate_seized_collateral
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (total_collateral : math.fp.Wad)
+  (repayment : positions.liquidation.math.NormalizedRepaymentPlan)
+  (cache : context.Context) :
+  Result (((aeneas_soroban_shim.Vec types.SeizeEntry) × math.fp.Wad) ×
+    context.Context)
+  := do
+  let seized ← aeneas_soroban_shim.Vec.new types.SeizeEntry env
+  let b ←
+    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      total_collateral math.fp.Wad.ZERO
+  if b
+  then ok ((seized, math.fp.Wad.ZERO), cache)
+  else
+    let w ← math.fp.Bps.to_wad repayment.bonus env
+    let one_plus_bonus ← math.fp.Wad.checked_add math.fp.Wad.ONE env w
+    let total_seizure_usd ←
+      math.fp.Wad.mul repayment.repay_usd env one_plus_bonus
+    let iter ← storage.iter_typed_positions account.supply_positions
+    let (cache1, seized1, unseized_usd) ←
+      positions.liquidation.math.calculate_seized_collateral_loop iter env
+        total_collateral repayment.repays_all_debt repayment.seize_all cache
+        seized one_plus_bonus total_seizure_usd math.fp.Wad.ZERO
+    let w1 ← math.fp.Wad.div_floor unseized_usd env one_plus_bonus
+    ok ((seized1, w1), cache1)
+
+/-- [controller_aeneas::positions::liquidation::math::release_unbacked_repayment]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 523:0-541:1 -/
+def positions.liquidation.math.release_unbacked_repayment
+  (env : aeneas_soroban_shim.Env)
+  (repayment : positions.liquidation.math.NormalizedRepaymentPlan)
+  (excess_usd : math.fp.Wad) :
+  Result positions.liquidation.math.NormalizedRepaymentPlan
+  := do
+  let b ←
+    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      excess_usd math.fp.Wad.ZERO
+  if b
+  then ok repayment
+  else
+    let (v, v1) ←
+      positions.liquidation.math.process_excess_payment env repayment.repaid
+        repayment.refunds excess_usd false
+    let w ← positions.liquidation.math.sum_repaid_usd env v
+    ok
+      {
+        repayment
+          with
+          repaid := v,
+          refunds := v1,
+          repay_usd := w,
+          full_close := false,
+          repays_all_debt := false
+      }
+
+/-- [controller_aeneas::positions::liquidation::math::release_all_repayment]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 546:4-551:5 -/
+@[rust_loop_body]
+def positions.liquidation.math.release_all_repayment_loop.body
+  (iter : aeneas_soroban_shim.VecIter types.RepayEntry)
+  (v : aeneas_soroban_shim.Vec types.PaymentTuple) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.RepayEntry) ×
+    (aeneas_soroban_shim.Vec types.PaymentTuple)) (aeneas_soroban_shim.Vec
+    types.PaymentTuple))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done v)
+  | some entry =>
+    let v1 ←
+      aeneas_soroban_shim.Vec.push_back v
+        ({ asset := entry.hub_asset.asset, amount := entry.amount } :
+        types.PaymentTuple)
+    ok (cont (iter1, v1))
+
+/-- [controller_aeneas::positions::liquidation::math::release_all_repayment]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 546:4-551:5 -/
+@[rust_loop]
+def positions.liquidation.math.release_all_repayment_loop
+  (iter : aeneas_soroban_shim.VecIter types.RepayEntry)
+  (v : aeneas_soroban_shim.Vec types.PaymentTuple) :
+  Result (aeneas_soroban_shim.Vec types.PaymentTuple)
+  := do
+  loop
+    (fun (iter1, v1) =>
+      positions.liquidation.math.release_all_repayment_loop.body iter1 v1)
+    (iter, v)
+
+/-- [controller_aeneas::positions::liquidation::math::release_all_repayment]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 545:0-557:1 -/
+def positions.liquidation.math.release_all_repayment
+  (env : aeneas_soroban_shim.Env)
+  (repayment : positions.liquidation.math.NormalizedRepaymentPlan) :
+  Result positions.liquidation.math.NormalizedRepaymentPlan
+  := do
+  let iter ← aeneas_soroban_shim.Vec.iter repayment.repaid
+  let v ←
+    positions.liquidation.math.release_all_repayment_loop iter
+      repayment.refunds
+  let v1 ← aeneas_soroban_shim.Vec.new types.RepayEntry env
+  ok
+    {
+      repayment
+        with
+        repaid := v1,
+        refunds := v,
+        repay_usd := math.fp.Wad.ZERO,
+        full_close := false,
+        repays_all_debt := false,
+        seize_all := false
+    }
+
+/-- [controller_aeneas::types::{impl core::clone::Clone for controller_aeneas::types::PriceFeedRaw}::clone]:
+    Source: 'src/types.rs', lines 49:9-49:14
+    Visibility: public -/
+def types.PriceFeedRaw.Insts.CoreCloneClone.clone
+  (self : types.PriceFeedRaw) : Result types.PriceFeedRaw := do
+  let i ← lift (core.clone.impls.CloneI128.clone self.price_wad)
+  let i1 ← lift (core.clone.impls.CloneU32.clone self.asset_decimals)
+  let i2 ← lift (core.clone.impls.CloneU64.clone self.timestamp)
+  ok { price_wad := i, asset_decimals := i1, timestamp := i2 }
+
+/-- [controller_aeneas::types::{impl core::clone::Clone for controller_aeneas::types::SeizeEntry}::clone]:
+    Source: 'src/types.rs', lines 283:9-283:14
+    Visibility: public -/
+def types.SeizeEntry.Insts.CoreCloneClone.clone
+  (self : types.SeizeEntry) : Result types.SeizeEntry := do
+  let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone self.hub_asset
+  let i ← lift (core.clone.impls.CloneI128.clone self.amount)
+  let i1 ← lift (core.clone.impls.CloneI128.clone self.protocol_fee)
+  let i2 ← lift (core.clone.impls.CloneI128.clone self.scaled_amount)
+  let i3 ← lift (core.clone.impls.CloneI128.clone self.bonus_scaled)
+  let i4 ← lift (core.clone.impls.CloneU32.clone self.liquidation_fees)
+  let pfr ← types.PriceFeedRaw.Insts.CoreCloneClone.clone self.feed
+  let mir ← types.MarketIndexRaw.Insts.CoreCloneClone.clone self.market_index
+  ok
+    {
+      hub_asset := hak,
+      amount := i,
+      protocol_fee := i1,
+      scaled_amount := i2,
+      bonus_scaled := i3,
+      liquidation_fees := i4,
+      feed := pfr,
+      market_index := mir
+    }
+
+/-- Trait implementation: [controller_aeneas::types::{impl core::clone::Clone for controller_aeneas::types::SeizeEntry}]
+    Source: 'src/types.rs', lines 283:9-283:14 -/
+@[reducible]
+def types.SeizeEntry.Insts.CoreCloneClone : core.clone.Clone types.SeizeEntry
+  := {
+  clone := types.SeizeEntry.Insts.CoreCloneClone.clone
+}
+
+/-- [controller_aeneas::positions::liquidation::math::scale_seizures_to_received]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 662:4-693:5 -/
+@[rust_loop_body]
+def positions.liquidation.math.scale_seizures_to_received_loop.body
+  (env : aeneas_soroban_shim.Env) (received_usd : math.fp.Wad)
+  (planned_usd : math.fp.Wad)
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
+  (scaled : aeneas_soroban_shim.Vec types.SeizeEntry) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.SeizeEntry) ×
+    (aeneas_soroban_shim.Vec types.SeizeEntry)) (aeneas_soroban_shim.Vec
+    types.SeizeEntry))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done scaled)
+  | some entry =>
+    massert (entry.feed.asset_decimals >=
+      constants.production.shared.MIN_BORROWABLE_ASSET_DECIMALS)
+    let r ←
+      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        entry.scaled_amount
+    let scaled_amount ←
+      math.fp.Ray.mul_wad_ratio_floor r env received_usd planned_usd
+    let r1 ←
+      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        entry.market_index.supply_index
+    let shares_amount ←
+      rates.scaling.unscale_supply_floor env scaled_amount r1
+        entry.feed.asset_decimals
+    let i ←
+      math.fp.Wad.apply_ratio_to_amount_floor received_usd env planned_usd
+        entry.amount
+    let amount ← lift (core.cmp.impls.OrdI128.min i shares_amount)
+    let i1 ←
+      math.fp.Wad.apply_ratio_to_amount_floor received_usd env planned_usd
+        entry.protocol_fee
+    let i2 ← lift (core.cmp.impls.OrdI128.min i1 amount)
+    let i3 ← math.fp.Ray.raw scaled_amount
+    let r2 ←
+      math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+        entry.bonus_scaled
+    let r3 ← math.fp.Ray.mul_wad_ratio_floor r2 env received_usd planned_usd
+    let i4 ← math.fp.Ray.raw r3
+    let scaled1 ←
+      aeneas_soroban_shim.Vec.push_back scaled
+        {
+          entry
+            with
+            amount, protocol_fee := i2, scaled_amount := i3, bonus_scaled := i4
+        }
+    ok (cont (iter1, scaled1))
+
+/-- [controller_aeneas::positions::liquidation::math::scale_seizures_to_received]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 662:4-693:5 -/
+@[rust_loop]
+def positions.liquidation.math.scale_seizures_to_received_loop
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
+  (env : aeneas_soroban_shim.Env) (received_usd : math.fp.Wad)
+  (planned_usd : math.fp.Wad)
+  (scaled : aeneas_soroban_shim.Vec types.SeizeEntry) :
+  Result (aeneas_soroban_shim.Vec types.SeizeEntry)
+  := do
+  loop
+    (fun (iter1, scaled1) =>
+      positions.liquidation.math.scale_seizures_to_received_loop.body env
+      received_usd planned_usd iter1 scaled1)
+    (iter, scaled)
+
+/-- [controller_aeneas::positions::liquidation::math::scale_seizures_to_received]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 651:0-695:1 -/
+def positions.liquidation.math.scale_seizures_to_received
+  (env : aeneas_soroban_shim.Env)
+  (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+  (received_usd : math.fp.Wad) (planned_usd : math.fp.Wad) :
+  Result (aeneas_soroban_shim.Vec types.SeizeEntry)
+  := do
+  let b ←
+    core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
+      planned_usd math.fp.Wad.ZERO
+  if b
+  then
+    aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone
+      types.SeizeEntry.Insts.CoreCloneClone seized
+  else
+    let b1 ←
+      core.cmp.PartialOrd.ge.trait_default
+        math.fp.Wad.Insts.CoreCmpPartialOrdWad received_usd planned_usd
+    if b1
+    then
+      aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone
+        types.SeizeEntry.Insts.CoreCloneClone seized
+    else
+      let scaled ← aeneas_soroban_shim.Vec.new types.SeizeEntry env
+      let iter ← aeneas_soroban_shim.Vec.iter seized
+      positions.liquidation.math.scale_seizures_to_received_loop iter env
+        received_usd planned_usd scaled
+
+/-- [controller_aeneas::positions::liquidation::plan::finish_liquidation_plan]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/plan.rs', lines 113:4-121:5 -/
+@[rust_loop_body]
+def positions.liquidation.plan.finish_liquidation_plan_loop.body
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
+  (cache : context.Context) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.SeizeEntry) ×
+    context.Context) context.Context)
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done cache)
+  | some entry =>
+    let cache1 ←
+      positions.enforce_spoke_asset_flags env cache account.spoke_id
+        entry.hub_asset positions.FreezePolicy.SeizureLeg
+    ok (cont (iter1, cache1))
+
+/-- [controller_aeneas::positions::liquidation::plan::finish_liquidation_plan]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/plan.rs', lines 113:4-121:5 -/
+@[rust_loop]
+def positions.liquidation.plan.finish_liquidation_plan_loop
+  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (cache : context.Context) :
+  Result context.Context
+  := do
+  loop
+    (fun (iter1, cache1) =>
+      positions.liquidation.plan.finish_liquidation_plan_loop.body env account
+      iter1 cache1)
+    (iter, cache)
+
+/-- [controller_aeneas::positions::liquidation::plan::finish_liquidation_plan]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/plan.rs', lines 85:0-129:1 -/
+def positions.liquidation.plan.finish_liquidation_plan
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (raw_payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (snap : positions.liquidation.curve.LiquidationSnapshot)
+  (bonus_bounds : positions.liquidation.curve.BonusBounds)
+  (config : types.SpokeConfig) (cache : context.Context) :
+  Result (positions.liquidation.math.LiquidationPlan × context.Context)
+  := do
+  let curve ← positions.liquidation.curve.LiquidationCurve.from_config config
+  let (repayment, cache1) ←
+    positions.liquidation.math.normalize_repayment_plan env account
+      raw_payments snap bonus_bounds curve cache
+  let ((seized_collaterals, unbacked_usd), cache2) ←
+    positions.liquidation.math.calculate_seized_collateral env account
+      snap.total_collateral repayment cache1
+  let b ← aeneas_soroban_shim.Vec.is_empty seized_collaterals
+  let repayment1 ←
+    if b
+    then positions.liquidation.math.release_all_repayment env repayment
+    else
+      positions.liquidation.math.release_unbacked_repayment env repayment
+        unbacked_usd
+  let iter ← aeneas_soroban_shim.Vec.iter seized_collaterals
+  let cache3 ←
+    positions.liquidation.plan.finish_liquidation_plan_loop iter env account
+      cache2
+  positions.liquidation.math.LiquidationPlan.validate
+    { repayment := repayment1, seized := seized_collaterals } env
+  ok ({ repayment := repayment1, seized := seized_collaterals }, cache3)
+
+/-- [controller_aeneas::positions::liquidation::plan::prepare_liquidation_snapshot]: loop body 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/plan.rs', lines 43:4-51:5 -/
+@[rust_loop_body]
+def positions.liquidation.plan.prepare_liquidation_snapshot_loop.body
   (env : aeneas_soroban_shim.Env) (i : Std.U32)
   (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
   (cache : context.Context) :
@@ -4731,67 +10692,34 @@ def positions.liquidation.plan.build_liquidation_plan_loop0.body
         positions.FreezePolicy.AllowOnExit
     ok (cont (iter1, cache1))
 
-/-- [controller_aeneas::positions::liquidation::plan::build_liquidation_plan]: loop 0:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/plan.rs', lines 24:4-32:5 -/
+/-- [controller_aeneas::positions::liquidation::plan::prepare_liquidation_snapshot]: loop 0:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/plan.rs', lines 43:4-51:5 -/
 @[rust_loop]
-def positions.liquidation.plan.build_liquidation_plan_loop0
+def positions.liquidation.plan.prepare_liquidation_snapshot_loop
   (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
   (env : aeneas_soroban_shim.Env) (i : Std.U32) (cache : context.Context) :
   Result context.Context
   := do
   loop
     (fun (iter1, cache1) =>
-      positions.liquidation.plan.build_liquidation_plan_loop0.body env i iter1
-      cache1)
+      positions.liquidation.plan.prepare_liquidation_snapshot_loop.body env i
+      iter1 cache1)
     (iter, cache)
 
-/-- [controller_aeneas::positions::liquidation::plan::build_liquidation_plan]: loop body 1:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/plan.rs', lines 83:4-91:5 -/
-@[rust_loop_body]
-def positions.liquidation.plan.build_liquidation_plan_loop1.body
-  (env : aeneas_soroban_shim.Env) (i : Std.U32)
-  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
-  (cache : context.Context) :
-  Result (ControlFlow ((aeneas_soroban_shim.VecIter types.SeizeEntry) ×
-    context.Context) context.Context)
-  := do
-  let (o, iter1) ←
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
-  match o with
-  | none => ok (done cache)
-  | some entry =>
-    let cache1 ←
-      positions.enforce_spoke_asset_flags env cache i entry.hub_asset
-        positions.FreezePolicy.SeizureLeg
-    ok (cont (iter1, cache1))
-
-/-- [controller_aeneas::positions::liquidation::plan::build_liquidation_plan]: loop 1:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/plan.rs', lines 83:4-91:5 -/
-@[rust_loop]
-def positions.liquidation.plan.build_liquidation_plan_loop1
-  (iter : aeneas_soroban_shim.VecIter types.SeizeEntry)
-  (env : aeneas_soroban_shim.Env) (i : Std.U32) (cache : context.Context) :
-  Result context.Context
-  := do
-  loop
-    (fun (iter1, cache1) =>
-      positions.liquidation.plan.build_liquidation_plan_loop1.body env i iter1
-      cache1)
-    (iter, cache)
-
-/-- [controller_aeneas::positions::liquidation::plan::build_liquidation_plan]:
-    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/plan.rs', lines 14:0-99:1 -/
-def positions.liquidation.plan.build_liquidation_plan
+/-- [controller_aeneas::positions::liquidation::plan::prepare_liquidation_snapshot]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/plan.rs', lines 33:0-83:1 -/
+def positions.liquidation.plan.prepare_liquidation_snapshot
   (env : aeneas_soroban_shim.Env) (account : types.Account)
   (raw_payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
   (cache : context.Context) :
-  Result (positions.liquidation.math.LiquidationPlan × context.Context)
+  Result ((positions.liquidation.curve.LiquidationSnapshot ×
+    positions.liquidation.curve.BonusBounds) × context.Context)
   := do
   let b ← aeneas_soroban_shim.Map.is_empty account.borrow_positions
   massert (¬ b)
   let iter ← aeneas_soroban_shim.Vec.iter raw_payments
   let cache1 ←
-    positions.liquidation.plan.build_liquidation_plan_loop0 iter env
+    positions.liquidation.plan.prepare_liquidation_snapshot_loop iter env
       account.spoke_id cache
   let (totals, cache2) ←
     risk.totals.calculate_account_risk_totals env cache1
@@ -4803,38 +10731,613 @@ def positions.liquidation.plan.build_liquidation_plan
   let ((proportion_seized, bonus_bounds), cache3) ←
     positions.liquidation.math.calculate_seizure_proportions env account
       totals.total_collateral totals.weighted_collateral cache2
-  let (sc, cache4) ← context.Context.spoke_config cache3 account.spoke_id
-  let curve ← positions.liquidation.curve.LiquidationCurve.from_config sc
-  let (repayment, cache5) ←
-    positions.liquidation.math.normalize_repayment_plan env account
-      raw_payments
-      {
+  ok
+    (({
         total_debt := totals.total_debt,
         total_collateral := totals.total_collateral,
         weighted_collateral := totals.weighted_collateral,
         proportion_seized,
         hf := totals.health_factor
-      } bonus_bounds curve cache4
-  let ((seized_collaterals, unbacked_usd), cache6) ←
-    positions.liquidation.math.calculate_seized_collateral env account
-      totals.total_collateral repayment cache5
-  let repayment1 ←
-    positions.liquidation.math.release_unbacked_repayment env repayment
-      unbacked_usd
-  let b2 ← aeneas_soroban_shim.Vec.is_empty seized_collaterals
-  let repayment2 ←
-    if b2
+      }, bonus_bounds), cache3)
+
+/-- [controller_aeneas::positions::liquidation::plan::build_liquidation_plan]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/plan.rs', lines 14:0-31:1 -/
+def positions.liquidation.plan.build_liquidation_plan
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (raw_payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (cache : context.Context) :
+  Result (positions.liquidation.math.LiquidationPlan × context.Context)
+  := do
+  let ((snap, bonus_bounds), cache1) ←
+    positions.liquidation.plan.prepare_liquidation_snapshot env account
+      raw_payments cache
+  let (config, cache2) ← context.Context.spoke_config cache1 account.spoke_id
+  positions.liquidation.plan.finish_liquidation_plan env account raw_payments
+    snap bonus_bounds config cache2
+
+/-- [controller_aeneas::positions::liquidation::receiver_guards::require_distinct]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/receiver_guards.rs', lines 8:0-14:1 -/
+def positions.liquidation.receiver_guards.require_distinct
+  (env : aeneas_soroban_shim.Env) (target_id : Std.U64) (receiver_id : Std.U64)
+  :
+  Result Unit
+  := do
+  massert (receiver_id != target_id)
+
+/-- [controller_aeneas::positions::liquidation::receiver_guards::require_same_spoke]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/receiver_guards.rs', lines 17:0-23:1 -/
+def positions.liquidation.receiver_guards.require_same_spoke
+  (env : aeneas_soroban_shim.Env) (target_spoke : Std.U32)
+  (receiver_spoke : Std.U32) :
+  Result Unit
+  := do
+  massert (receiver_spoke = target_spoke)
+
+/-- [controller_aeneas::positions::liquidation::receiver_guards::require_normal_mode]:
+    Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/receiver_guards.rs', lines 26:0-32:1 -/
+def positions.liquidation.receiver_guards.require_normal_mode
+  (env : aeneas_soroban_shim.Env) (receiver_mode : types.PositionMode) :
+  Result Unit
+  := do
+  let b ←
+    types.PositionMode.Insts.CoreCmpPartialEqPositionMode.eq receiver_mode
+      types.PositionMode.Normal
+  massert b
+
+/-- [controller_aeneas::positions::liquidation::clean_bad_debt_standalone]:
+    Source: 'src/positions/liquidation/mod.rs', lines 78:0-80:1 -/
+def positions.liquidation.clean_bad_debt_standalone
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64) : Result Unit := do
+  positions.liquidation.socialize_bad_debt env account_id
+    positions.liquidation.BadDebtGate.DustCapped
+
+/-- [controller_aeneas::positions::liquidation::process_clean_bad_debt]:
+    Source: 'src/positions/liquidation/mod.rs', lines 33:0-37:1 -/
+def positions.liquidation.process_clean_bad_debt
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64) :
+  Result Unit
+  := do
+  aeneas_soroban_shim.Address.require_auth caller
+  risk.validation.entry_auth.require_not_flash_loaning env
+  positions.liquidation.clean_bad_debt_standalone env account_id
+
+/-- [controller_aeneas::positions::liquidation::resolve_seize_receiver]:
+    Source: 'src/positions/liquidation/mod.rs', lines 117:0-145:1 -/
+def positions.liquidation.resolve_seize_receiver
+  (env : aeneas_soroban_shim.Env) (liquidator : aeneas_soroban_shim.Address)
+  (account_id : Std.U64) (account : types.Account)
+  (seize_mode : types.SeizeMode) (cache : context.Context) :
+  Result ((Option (Std.U64 × types.Account)) × context.Context)
+  := do
+  match seize_mode with
+  | types.SeizeMode.Transfer => ok (none, cache)
+  | types.SeizeMode.Credit id =>
+    if id = 0#u64
     then
-      positions.liquidation.math.release_unbacked_repayment env repayment1
-        repayment1.repay_usd
-    else ok repayment1
-  let iter1 ← aeneas_soroban_shim.Vec.iter seized_collaterals
-  let cache7 ←
-    positions.liquidation.plan.build_liquidation_plan_loop1 iter1 env
-      account.spoke_id cache6
-  positions.liquidation.math.LiquidationPlan.validate
-    { repayment := repayment2, seized := seized_collaterals } env
-  ok ({ repayment := repayment2, seized := seized_collaterals }, cache7)
+      let (p, cache1) ←
+        account_store.create_account_with env liquidator account.spoke_id
+          types.PositionMode.Normal cache
+          account_store.SpokeAdmission.AllowDeprecated
+      ok (some p, cache1)
+    else
+      let receiver ←
+        positions.liquidation.load_credit_receiver env account_id account id
+      account_store.require_owner_or_delegate env id liquidator receiver.owner
+      ok (some (id, receiver), cache)
+
+/-- [controller_aeneas::positions::liquidation::admit_liquidation]:
+    Source: 'src/positions/liquidation/mod.rs', lines 89:0-111:1 -/
+def positions.liquidation.admit_liquidation
+  (env : aeneas_soroban_shim.Env) (liquidator : aeneas_soroban_shim.Address)
+  (account_id : Std.U64)
+  (debt_payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (seize_mode : types.SeizeMode) :
+  Result (types.Account × context.Context × (Option (Std.U64 ×
+    types.Account)))
+  := do
+  aeneas_soroban_shim.Address.require_auth liquidator
+  risk.validation.entry_auth.require_not_flash_loaning env
+  let account ← storage.get_account env account_id
+  let cache ← context.Context.new env
+  validation.require_non_empty_payments env debt_payments
+  let (receiver, cache1) ←
+    positions.liquidation.resolve_seize_receiver env liquidator account_id
+      account seize_mode cache
+  ok (account, cache1, receiver)
+
+/-- [controller_aeneas::types::{impl core::cmp::PartialEq<controller_aeneas::types::SeizeMode> for controller_aeneas::types::SeizeMode}::eq]:
+    Source: 'src/types.rs', lines 472:33-472:42
+    Visibility: public -/
+def types.SeizeMode.Insts.CoreCmpPartialEqSeizeMode.eq
+  (self : types.SeizeMode) (other : types.SeizeMode) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  if self1 = other1
+  then
+    match self with
+    | types.SeizeMode.Transfer => ok true
+    | types.SeizeMode.Credit __self_0 =>
+      match other with
+      | types.SeizeMode.Transfer => ok true
+      | types.SeizeMode.Credit __arg1_0 =>
+        lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
+  else ok false
+
+/-- [controller_aeneas::positions::liquidation::process_liquidation::{impl core::ops::function::FnOnce<((u64, controller_aeneas::types::Account),), u64> for controller_aeneas::positions::liquidation::process_liquidation::{closure#1}}::call_once]:
+    Source: 'src/positions/liquidation/mod.rs', lines 255:23-255:35 -/
+def
+  positions.liquidation.process_liquidation.closure_1.Insts.CoreOpsFunctionFnOnceTuplePairU64AccountU64.call_once
+  (c : positions.liquidation.process_liquidation.closure_1)
+  (tupled_args : (Std.U64 × types.Account)) :
+  Result Std.U64
+  := do
+  let (id, _) := tupled_args
+  ok id
+
+/-- Trait implementation: [controller_aeneas::positions::liquidation::process_liquidation::{impl core::ops::function::FnOnce<((u64, controller_aeneas::types::Account),), u64> for controller_aeneas::positions::liquidation::process_liquidation::{closure#1}}]
+    Source: 'src/positions/liquidation/mod.rs', lines 255:23-255:35 -/
+@[reducible]
+def
+  positions.liquidation.process_liquidation.closure_1.Insts.CoreOpsFunctionFnOnceTuplePairU64AccountU64
+  : core.ops.function.FnOnce
+  positions.liquidation.process_liquidation.closure_1 (Std.U64 ×
+  types.Account) Std.U64 := {
+  call_once :=
+    positions.liquidation.process_liquidation.closure_1.Insts.CoreOpsFunctionFnOnceTuplePairU64AccountU64.call_once
+}
+
+/-- [controller_aeneas::positions::liquidation::process_liquidation::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Vec<(controller_aeneas::types::HubAssetKey, i128)>> for controller_aeneas::positions::liquidation::process_liquidation::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/positions/liquidation/mod.rs', lines 174:14-174:74 -/
+def
+  positions.liquidation.process_liquidation.closure.Insts.CoreOpsFunctionFnOnceTupleVecPairHubAssetKeyI128.call_once
+  (c : positions.liquidation.process_liquidation.closure) (_ : Unit) :
+  Result (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  := do
+  let (e, v) := c
+  payment_legs.aggregate_positive_payments e v
+
+/-- Trait implementation: [controller_aeneas::positions::liquidation::process_liquidation::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Vec<(controller_aeneas::types::HubAssetKey, i128)>> for controller_aeneas::positions::liquidation::process_liquidation::{closure}<'_0, '_1>}]
+    Source: 'src/positions/liquidation/mod.rs', lines 174:14-174:74 -/
+@[reducible]
+def
+  positions.liquidation.process_liquidation.closure.Insts.CoreOpsFunctionFnOnceTupleVecPairHubAssetKeyI128
+  : core.ops.function.FnOnce positions.liquidation.process_liquidation.closure
+  Unit (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) := {
+  call_once :=
+    positions.liquidation.process_liquidation.closure.Insts.CoreOpsFunctionFnOnceTupleVecPairHubAssetKeyI128.call_once
+}
+
+/-- [controller_aeneas::positions::liquidation::process_liquidation]:
+    Source: 'src/positions/liquidation/mod.rs', lines 159:0-256:1 -/
+def positions.liquidation.process_liquidation
+  (env : aeneas_soroban_shim.Env) (liquidator : aeneas_soroban_shim.Address)
+  (account_id : Std.U64)
+  (debt_payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (seize_mode : types.SeizeMode) :
+  Result Std.U64
+  := do
+  let (account, cache, receiver) ←
+    positions.liquidation.admit_liquidation env liquidator account_id
+      debt_payments seize_mode
+  let (liquidation_plan, cache1) ←
+    positions.liquidation.plan.build_liquidation_plan env account debt_payments
+      cache
+  let offered ←
+    core.bool.Bool.then
+      positions.liquidation.process_liquidation.closure.Insts.CoreOpsFunctionFnOnceTupleVecPairHubAssetKeyI128
+      liquidation_plan.repayment.full_close (env, debt_payments)
+  let result ←
+    positions.liquidation.math.LiquidationPlan.into_result liquidation_plan
+  validation.require_non_empty_payments env result.repaid
+  let o ← core.option.Option.as_ref offered
+  let (received_usd, account1, cache2) ←
+    positions.liquidation.apply.apply_liquidation_repayments env liquidator
+      account result.repaid o cache1
+  let repay_usd ← positions.liquidation.math.sum_repaid_usd env result.repaid
+  let seized ←
+    positions.liquidation.math.scale_seizures_to_received env result.seized
+      received_usd repay_usd
+  let (account2, cache3, receiver1) ←
+    match receiver with
+    | none =>
+      do
+      let (account3, cache4) ←
+        positions.liquidation.apply.apply_liquidation_seizures env liquidator
+          account1 seized cache2
+      ok (account3, cache4, none)
+    | some p =>
+      do
+      let (i, receiving_account) := p
+      let b ←
+        types.SeizeMode.Insts.CoreCmpPartialEqSeizeMode.eq seize_mode
+          (types.SeizeMode.Credit 0#u64)
+      let cache4 ←
+        positions.liquidation.apply.require_credit_position_limit env
+          receiving_account seized b cache2
+      let (account3, receiving_account1, cache5) ←
+        positions.liquidation.apply.apply_liquidation_share_credit env account1
+          receiving_account seized cache4
+      ok (account3, cache5, some (i, receiving_account1))
+  let a ← aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone liquidator
+  let i ← math.fp.Wad.raw received_usd
+  events.LiquidationEvent.publish
+    {
+      liquidator := a,
+      account_id,
+      repaid_usd_wad := i,
+      bonus_bps := result.bonus_bps
+    } env
+  let (post_totals, cache4) ←
+    risk.totals.calculate_account_risk_totals env cache3
+      account2.supply_positions account2.borrow_positions
+  let cache5 ←
+    positions.finalize.finalize_position_flow env account_id account2 cache4
+      positions.finalize.PositionSides.Both false
+  let (cache6, receiver2) ←
+    match receiver1 with
+    | none => ok (cache5, none)
+    | some p =>
+      do
+      let (receiver_id, receiving_account) := p
+      let cache7 ←
+        positions.liquidation.apply.record_share_credit_updates env
+          receiving_account seized cache5
+      let cache8 ←
+        positions.finalize.finalize_position_flow env receiver_id
+          receiving_account cache7 positions.finalize.PositionSides.Supply
+          false
+      ok (cache8, receiver1)
+  let _ ←
+    positions.liquidation.apply.check_bad_debt_after_liquidation env cache6
+      account_id account2 post_totals
+  core.option.Option.map_or
+    positions.liquidation.process_liquidation.closure_1.Insts.CoreOpsFunctionFnOnceTuplePairU64AccountU64
+    receiver2 0#u64 ()
+
+/-- [controller_aeneas::storage::get_account_meta::{impl core::ops::function::FnOnce<(), controller_aeneas::types::AccountMeta> for controller_aeneas::storage::get_account_meta::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/storage.rs', lines 159:24-159:83 -/
+def
+  storage.get_account_meta.closure.Insts.CoreOpsFunctionFnOnceTupleAccountMeta.call_once
+  (c : storage.get_account_meta.closure) (_ : Unit) :
+  Result types.AccountMeta
+  := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::storage::get_account_meta::{impl core::ops::function::FnOnce<(), controller_aeneas::types::AccountMeta> for controller_aeneas::storage::get_account_meta::{closure}<'_0, '_1>}]
+    Source: 'src/storage.rs', lines 159:24-159:83 -/
+@[reducible]
+def
+  storage.get_account_meta.closure.Insts.CoreOpsFunctionFnOnceTupleAccountMeta
+  : core.ops.function.FnOnce storage.get_account_meta.closure Unit
+  types.AccountMeta := {
+  call_once :=
+    storage.get_account_meta.closure.Insts.CoreOpsFunctionFnOnceTupleAccountMeta.call_once
+}
+
+/-- [controller_aeneas::storage::get_account_meta]:
+    Source: 'src/storage.rs', lines 157:0-160:1 -/
+def storage.get_account_meta
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64) :
+  Result types.AccountMeta
+  := do
+  let o ← storage.try_get_account_meta env account_id
+  core.option.Option.unwrap_or_else
+    storage.get_account_meta.closure.Insts.CoreOpsFunctionFnOnceTupleAccountMeta
+    o env
+
+/-- [controller_aeneas::storage::account_owner::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Address> for controller_aeneas::storage::account_owner::{closure}<'_0, '_1>}::call_once]:
+    Source: 'src/storage.rs', lines 153:24-153:80 -/
+def
+  storage.account_owner.closure.Insts.CoreOpsFunctionFnOnceTupleAddress.call_once
+  (c : storage.account_owner.closure) (_ : Unit) :
+  Result aeneas_soroban_shim.Address
+  := do
+  fail panic
+
+/-- Trait implementation: [controller_aeneas::storage::account_owner::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Address> for controller_aeneas::storage::account_owner::{closure}<'_0, '_1>}]
+    Source: 'src/storage.rs', lines 153:24-153:80 -/
+@[reducible]
+def storage.account_owner.closure.Insts.CoreOpsFunctionFnOnceTupleAddress :
+  core.ops.function.FnOnce storage.account_owner.closure Unit
+  aeneas_soroban_shim.Address := {
+  call_once :=
+    storage.account_owner.closure.Insts.CoreOpsFunctionFnOnceTupleAddress.call_once
+}
+
+/-- [controller_aeneas::storage::account_owner]:
+    Source: 'src/storage.rs', lines 151:0-154:1 -/
+def storage.account_owner
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64) :
+  Result aeneas_soroban_shim.Address
+  := do
+  let o ← storage.try_account_owner env account_id
+  core.option.Option.unwrap_or_else
+    storage.account_owner.closure.Insts.CoreOpsFunctionFnOnceTupleAddress o env
+
+/-- [controller_aeneas::storage::get_account_borrow_only]:
+    Source: 'src/storage.rs', lines 143:0-148:1 -/
+def storage.get_account_borrow_only
+  (env : aeneas_soroban_shim.Env) (account_id : Std.U64) :
+  Result types.Account
+  := do
+  let «meta» ← storage.get_account_meta env account_id
+  let owner ← storage.account_owner env account_id
+  let borrow_positions ← storage.get_debt_positions env account_id
+  let m ←
+    aeneas_soroban_shim.Map.new types.HubAssetKey types.AccountPositionRaw env
+  storage.account_from_parts owner «meta» m borrow_positions
+
+/-- [controller_aeneas::positions::repay_entry::settle_repay]: loop body 0:
+    Source: 'src/positions/repay_entry.rs', lines 53:4-71:5 -/
+@[rust_loop_body]
+def positions.repay_entry.settle_repay_loop.body
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (payer : aeneas_soroban_shim.Address)
+  (pool_addr : aeneas_soroban_shim.Address)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (cache : context.Context)
+  (actions : aeneas_soroban_shim.Vec types.PoolAction) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) × context.Context × (aeneas_soroban_shim.Vec
+    types.PoolAction)) (types.Account × context.Context ×
+    (aeneas_soroban_shim.Vec types.PoolAction)))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (account, cache, actions))
+  | some p =>
+    let (hub_asset, amount) := p
+    let cache1 ←
+      positions.enforce_spoke_asset_flags env cache account.spoke_id hub_asset
+        positions.FreezePolicy.AllowOnExit
+    let position ← positions.get_debt_position_or_panic env account hub_asset
+    let amount_in ←
+      payment_legs.transfer_amount_measured env hub_asset.asset payer pool_addr
+        amount errors.GenericError.AmountMustBePositive
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    let pa ←
+      positions.make_pool_action (core.convert.IntoFrom
+        types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition)
+        position amount_in hak
+    let actions1 ← aeneas_soroban_shim.Vec.push_back actions pa
+    ok (cont (iter1, cache1, actions1))
+
+/-- [controller_aeneas::positions::repay_entry::settle_repay]: loop 0:
+    Source: 'src/positions/repay_entry.rs', lines 53:4-71:5 -/
+@[rust_loop]
+def positions.repay_entry.settle_repay_loop
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (payer : aeneas_soroban_shim.Address) (cache : context.Context)
+  (pool_addr : aeneas_soroban_shim.Address)
+  (actions : aeneas_soroban_shim.Vec types.PoolAction) :
+  Result (types.Account × context.Context × (aeneas_soroban_shim.Vec
+    types.PoolAction))
+  := do
+  loop
+    (fun (iter1, cache1, actions1) =>
+      positions.repay_entry.settle_repay_loop.body env account payer pool_addr
+      iter1 cache1 actions1)
+    (iter, cache, actions)
+
+/-- [controller_aeneas::positions::repay_entry::settle_repay]:
+    Source: 'src/positions/repay_entry.rs', lines 44:0-80:1 -/
+def positions.repay_entry.settle_repay
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (payer : aeneas_soroban_shim.Address)
+  (aggregated : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (cache : context.Context) :
+  Result (types.Account × context.Context)
+  := do
+  let (pool_addr, cache1) ← context.Context.cached_pool_address cache
+  let actions ← aeneas_soroban_shim.Vec.new types.PoolAction env
+  let iter ← aeneas_soroban_shim.Vec.iter aggregated
+  let (account1, cache2, actions1) ←
+    positions.repay_entry.settle_repay_loop iter env account payer cache1
+      pool_addr actions
+  let (_, account2, cache3) ←
+    positions.debt_settlement.apply_repay_batch env account1 payer
+      events.PositionAction.Repay actions1 cache2
+  ok (account2, cache3)
+
+/-- [controller_aeneas::positions::repay_entry::process_repay]:
+    Source: 'src/positions/repay_entry.rs', lines 19:0-41:1 -/
+def positions.repay_entry.process_repay
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64)
+  (payments_in : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result Unit
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  let aggregated ← payment_legs.aggregate_positive_payments env payments_in
+  let account ← storage.get_account_borrow_only env account_id
+  let cache ← context.Context.new env
+  let (account1, cache1) ←
+    positions.repay_entry.settle_repay env account caller aggregated cache
+  let _ ←
+    positions.finalize.finalize_position_flow env account_id account1 cache1
+      positions.finalize.PositionSides.Debt false
+  ok ()
+
+/-- [controller_aeneas::positions::withdraw_entry::settle_withdraw]: loop body 0:
+    Source: 'src/positions/withdraw_entry.rs', lines 63:4-76:5 -/
+@[rust_loop_body]
+def positions.withdraw_entry.settle_withdraw_loop0.body
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (cache : context.Context)
+  (entries : aeneas_soroban_shim.Vec types.PoolWithdrawEntry) :
+  Result (ControlFlow ((aeneas_soroban_shim.VecIter (types.HubAssetKey ×
+    Std.I128)) × context.Context × (aeneas_soroban_shim.Vec
+    types.PoolWithdrawEntry)) (types.Account × context.Context ×
+    (aeneas_soroban_shim.Vec types.PoolWithdrawEntry)))
+  := do
+  let (o, iter1) ←
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done (account, cache, entries))
+  | some p =>
+    let (hub_asset, amount) := p
+    let cache1 ←
+      positions.enforce_spoke_asset_flags env cache account.spoke_id hub_asset
+        positions.FreezePolicy.AllowOnExit
+    let position ←
+      positions.get_supply_position_or_panic env account hub_asset
+    let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    let pa ←
+      positions.make_pool_action (core.convert.IntoFrom
+        types.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition)
+        position amount hak
+    let entries1 ←
+      aeneas_soroban_shim.Vec.push_back entries
+        ({ action := pa, protocol_fee := 0#i128 } : types.PoolWithdrawEntry)
+    ok (cont (iter1, cache1, entries1))
+
+/-- [controller_aeneas::positions::withdraw_entry::settle_withdraw]: loop 0:
+    Source: 'src/positions/withdraw_entry.rs', lines 63:4-76:5 -/
+@[rust_loop]
+def positions.withdraw_entry.settle_withdraw_loop0
+  (iter : aeneas_soroban_shim.VecIter (types.HubAssetKey × Std.I128))
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (cache : context.Context)
+  (entries : aeneas_soroban_shim.Vec types.PoolWithdrawEntry) :
+  Result (types.Account × context.Context × (aeneas_soroban_shim.Vec
+    types.PoolWithdrawEntry))
+  := do
+  loop
+    (fun (iter1, cache1, entries1) =>
+      positions.withdraw_entry.settle_withdraw_loop0.body env account iter1
+      cache1 entries1)
+    (iter, cache, entries)
+
+/-- [controller_aeneas::positions::withdraw_entry::settle_withdraw]: loop body 1:
+    Source: 'src/positions/withdraw_entry.rs', lines 93:4-95:5 -/
+@[rust_loop_body]
+def positions.withdraw_entry.settle_withdraw_loop1.body
+  (iter : core.iter.adapters.zip.Zip (aeneas_soroban_shim.VecIter
+  types.PoolWithdrawEntry) (aeneas_soroban_shim.VecIter
+  types.PoolPositionMutation))
+  (paid : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result (ControlFlow ((core.iter.adapters.zip.Zip (aeneas_soroban_shim.VecIter
+    types.PoolWithdrawEntry) (aeneas_soroban_shim.VecIter
+    types.PoolPositionMutation)) × (aeneas_soroban_shim.Vec (types.HubAssetKey
+    × Std.I128))) (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)))
+  := do
+  let (o, iter1) ←
+    core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolWithdrawEntry)
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolPositionMutation) iter
+  match o with
+  | none => ok (done paid)
+  | some p =>
+    let (entry, result) := p
+    let paid1 ←
+      aeneas_soroban_shim.Vec.push_back paid (entry.action.hub_asset,
+        result.actual_amount)
+    ok (cont (iter1, paid1))
+
+/-- [controller_aeneas::positions::withdraw_entry::settle_withdraw]: loop 1:
+    Source: 'src/positions/withdraw_entry.rs', lines 93:4-95:5 -/
+@[rust_loop]
+def positions.withdraw_entry.settle_withdraw_loop1
+  (iter : core.iter.adapters.zip.Zip (aeneas_soroban_shim.VecIter
+  types.PoolWithdrawEntry) (aeneas_soroban_shim.VecIter
+  types.PoolPositionMutation))
+  (paid : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+  Result (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  := do
+  loop
+    (fun (iter1, paid1) => positions.withdraw_entry.settle_withdraw_loop1.body
+      iter1 paid1)
+    (iter, paid)
+
+/-- [controller_aeneas::positions::withdraw_entry::settle_withdraw]:
+    Source: 'src/positions/withdraw_entry.rs', lines 55:0-97:1 -/
+def positions.withdraw_entry.settle_withdraw
+  (env : aeneas_soroban_shim.Env) (account : types.Account)
+  (recipient : aeneas_soroban_shim.Address)
+  (aggregated : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  (cache : context.Context) :
+  Result ((aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) ×
+    types.Account × context.Context)
+  := do
+  let entries ← aeneas_soroban_shim.Vec.new types.PoolWithdrawEntry env
+  let iter ← aeneas_soroban_shim.Vec.iter aggregated
+  let (account1, cache1, entries1) ←
+    positions.withdraw_entry.settle_withdraw_loop0 iter env account cache
+      entries
+  let (results, account2, cache2) ←
+    positions.apply_withdraw_batch env account1 recipient
+      positions.WithdrawKind.Normal events.PositionAction.Withdraw entries1
+      cache1
+  let paid ← aeneas_soroban_shim.Vec.new (types.HubAssetKey × Std.I128) env
+  let i ← aeneas_soroban_shim.Vec.len results
+  let i1 ← aeneas_soroban_shim.Vec.len entries1
+  massert (i = i1)
+  let vi ← aeneas_soroban_shim.Vec.iter entries1
+  let vi1 ← aeneas_soroban_shim.Vec.iter results
+  let iter1 ←
+    core.iter.traits.iterator.Iterator.zip.trait_default
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolWithdrawEntry) (core.iter.traits.collect.IntoIterator.Blanket
+      (aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator
+      types.PoolPositionMutation)) vi vi1
+  let paid1 ← positions.withdraw_entry.settle_withdraw_loop1 iter1 paid
+  ok (paid1, account2, cache2)
+
+/-- [controller_aeneas::positions::withdraw_entry::process_withdraw::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Address> for controller_aeneas::positions::withdraw_entry::process_withdraw::{closure}<'_0>}::call_once]:
+    Source: 'src/positions/withdraw_entry.rs', lines 35:38-35:55 -/
+def
+  positions.withdraw_entry.process_withdraw.closure.Insts.CoreOpsFunctionFnOnceTupleAddress.call_once
+  (c : positions.withdraw_entry.process_withdraw.closure) (_ : Unit) :
+  Result aeneas_soroban_shim.Address
+  := do
+  aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone c
+
+/-- Trait implementation: [controller_aeneas::positions::withdraw_entry::process_withdraw::{impl core::ops::function::FnOnce<(), aeneas_soroban_shim::Address> for controller_aeneas::positions::withdraw_entry::process_withdraw::{closure}<'_0>}]
+    Source: 'src/positions/withdraw_entry.rs', lines 35:38-35:55 -/
+@[reducible]
+def
+  positions.withdraw_entry.process_withdraw.closure.Insts.CoreOpsFunctionFnOnceTupleAddress
+  : core.ops.function.FnOnce positions.withdraw_entry.process_withdraw.closure
+  Unit aeneas_soroban_shim.Address := {
+  call_once :=
+    positions.withdraw_entry.process_withdraw.closure.Insts.CoreOpsFunctionFnOnceTupleAddress.call_once
+}
+
+/-- [controller_aeneas::positions::withdraw_entry::process_withdraw]:
+    Source: 'src/positions/withdraw_entry.rs', lines 23:0-52:1 -/
+def positions.withdraw_entry.process_withdraw
+  (env : aeneas_soroban_shim.Env) (caller : aeneas_soroban_shim.Address)
+  (account_id : Std.U64)
+  (withdrawals : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  («to» : Option aeneas_soroban_shim.Address) :
+  Result (aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+  := do
+  risk.validation.entry_auth.require_authorized_caller env caller
+  let account ← storage.get_account env account_id
+  account_store.require_owner_or_delegate env account_id caller account.owner
+  let recipient ←
+    core.option.Option.unwrap_or_else
+      positions.withdraw_entry.process_withdraw.closure.Insts.CoreOpsFunctionFnOnceTupleAddress
+      «to» caller
+  let cache ← context.Context.new env
+  let cache1 ←
+    positions.recipient.require_external_recipient env cache recipient
+  let aggregated ← payment_legs.aggregate_positive_payments env withdrawals
+  let (paid, account1, cache2) ←
+    positions.withdraw_entry.settle_withdraw env account recipient aggregated
+      cache1
+  let (_, cache3, account2) ←
+    positions.enforce_post_pool_solvency env cache2 account1
+  let _ ←
+    positions.finalize.finalize_position_flow env account_id account2 cache3
+      positions.finalize.PositionSides.Supply true
+  ok paid
 
 /-- [controller_aeneas::risk::totals::sum_debt_usd]:
     Source: 'src/risk/totals.rs', lines 70:0-77:1 -/

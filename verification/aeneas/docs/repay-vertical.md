@@ -39,28 +39,23 @@ the documented opaque planning calls return.  The linked endpoint proof must
 discharge those assumptions or retain them as reviewed external-callee
 assumptions.
 
-## Soroban Lean obligations
+## Soroban Lean correspondence
 
-A complete public repay proof still needs the exact pinned Controller and Pool
-Wasm artifacts to establish:
+The [public Repay theorem](../integration/ControllerPublicRepay.lean)
+composes modeled payer authorization, the measured payment into the Pool,
+the linked Pool call, and Controller debt and usage writeback. It ties each
+Pool mutation and snapshot to the full generated `ops.repay.apply`.
+The generated call runs with ledger reads and the token callback in one
+environment. Installing that callback preserves the exact accounting
+result through accrual, debt burn, and cash credit.
 
-1. Controller authorization and account/spoke ownership checks, in their exact
-   order.
-2. The measured token transfer into the Controller and the amount passed to the
-   Pool.
-3. The linked Controller-to-Pool invocation and the refinement of the compiled
-   Pool function to `repay_accounting_summary_nofit`.
-4. The overpayment refund transfer and token conservation across both
-   contracts.
-5. Persistent account and market writes, TTL changes and equality outside the
-   reviewed write footprint.
-6. Exact emitted events and their order.
-7. Exact first errors for every rejected branch, including malformed values,
-   authorization, transfer, decoding, Host resource and child-call failures.
-8. Atomic outer rollback after any late failure.
-9. Native Protocol 28 replay and production correspondence for the same Wasm
-   hashes.
+The [refund bridge](../integration/PoolSupplyHost.lean) interprets the
+token callback on the staged ledger. It ties successful refunds to the
+market token, payer, and extracted overpayment. The rejection theorem
+transports a refund error after any successful prefix through the
+generated Pool abort and restores the entry state. The Controller theorem
+propagates that error across the child frame and rolls back funding along
+with the Pool effects.
 
-Until those obligations are composed through `LinkedArtifact.Satisfies` and
-`LinkedLedger.runExport`, this source theorem receives no whole-endpoint or
-release-verification credit.
+General correspondence with the production Controller and Host, exact
+malformed-row ordering, and metered resource failures remain open.

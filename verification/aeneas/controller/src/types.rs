@@ -7,6 +7,7 @@
 //! reads it).
 
 use crate::math::fp::{Bps, Ray, Wad};
+pub(crate) use crate::routed_strategy::StrategySwap;
 use soroban_sdk::{Address, Env, Map, Vec};
 
 /// `common/src/types/controller.rs`.
@@ -16,6 +17,11 @@ pub struct SpokeConfig {
     pub liquidation_target_hf_wad: i128,
     pub hf_for_max_bonus_wad: i128,
     pub liquidation_bonus_factor_bps: u32,
+}
+
+/// `common/src/types/controller.rs`.
+pub struct HubConfig {
+    pub is_active: bool,
 }
 
 /// `common/src/types/pool.rs`.
@@ -192,6 +198,12 @@ pub struct PoolAction {
 
 /// `common/src/types/pool.rs`.
 #[derive(Clone, Debug)]
+pub struct PoolSupplyEntry {
+    pub action: PoolAction,
+}
+
+/// `common/src/types/pool.rs`.
+#[derive(Clone, Debug)]
 pub struct PoolWithdrawEntry {
     pub action: PoolAction,
 
@@ -207,10 +219,15 @@ pub struct PoolSeizeEntry {
 }
 
 /// `common/src/types/pool.rs` (the pool's per-leg mutation result). The
-/// included code never reads it; its fields are left out.
+/// fields are read by the extracted Controller repayment merge.
 #[derive(Clone, Debug)]
 pub struct PoolPositionMutation {
-    _opaque: (),
+    pub position: ScaledPositionRaw,
+    pub market_index: MarketIndexRaw,
+
+    pub actual_amount: i128,
+
+    pub asset_decimals: u32,
 }
 
 /// `common/src/types/controller.rs`.
@@ -243,6 +260,14 @@ impl From<&DebtPositionRaw> for DebtPosition {
     fn from(r: &DebtPositionRaw) -> Self {
         Self {
             scaled_amount: Ray::from(r.scaled_amount),
+        }
+    }
+}
+
+impl From<&DebtPosition> for DebtPositionRaw {
+    fn from(t: &DebtPosition) -> Self {
+        Self {
+            scaled_amount: t.scaled_amount.raw(),
         }
     }
 }
@@ -297,6 +322,23 @@ pub struct Account {
 }
 
 impl Account {
+    pub fn is_empty(&self) -> bool {
+        self.supply_positions.is_empty() && self.borrow_positions.is_empty()
+    }
+
+    pub fn debt_free(&self) -> bool {
+        self.borrow_positions.is_empty()
+    }
+
+    pub fn get_or_create_debt_position(&self, hub_asset: &HubAssetKey) -> DebtPosition {
+        self.borrow_positions
+            .get(hub_asset.clone())
+            .map(|raw| DebtPosition::from(&raw))
+            .unwrap_or(DebtPosition {
+                scaled_amount: Ray::ZERO,
+            })
+    }
+
     /// Copied verbatim from `common/src/types/controller.rs`.
     pub fn get_or_create_supply_position(
         &self,
@@ -313,5 +355,140 @@ impl Account {
                 loan_to_value: config.loan_to_value,
                 liquidation_fees: config.liquidation_fees,
             })
+    }
+}
+
+/// `common/src/types/controller.rs`.
+#[derive(Clone, Debug)]
+pub struct SpokeAssetConfig {
+    pub is_collateralizable: bool,
+    pub is_borrowable: bool,
+    pub paused: bool,
+    pub frozen: bool,
+
+    pub no_seize: bool,
+    pub loan_to_value: u32,
+    pub liquidation_threshold: u32,
+    pub liquidation_bonus: u32,
+    pub liquidation_fees: u32,
+    pub supply_cap: i128,
+    pub borrow_cap: i128,
+}
+
+/// `common/src/types/controller.rs`.
+#[derive(Clone, Debug, Default)]
+pub struct SpokeUsageRaw {
+    pub supplied_scaled_ray: i128,
+
+    pub borrowed_scaled_ray: i128,
+}
+
+#[derive(Clone, Copy)]
+pub struct AccountMeta {
+    pub spoke_id: u32,
+    pub mode: PositionMode,
+}
+
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum PositionMode {
+    Normal = 0,
+    Multiply = 1,
+    Long = 2,
+    Short = 3,
+}
+
+/// Per-account caps on the number of distinct supply and borrow positions held at once.
+#[derive(Clone, Debug)]
+pub struct PositionLimits {
+    pub max_borrow_positions: u32,
+    pub max_supply_positions: u32,
+}
+
+/// Projection of the Pool sync response used by entry isolation.
+pub struct PoolSyncData {
+    pub params: MarketParamsRaw,
+}
+
+pub struct MarketParamsRaw {
+    pub max_borrow_rate: i128,
+
+    pub base_borrow_rate: i128,
+
+    pub slope1: i128,
+
+    pub slope2: i128,
+
+    pub slope3: i128,
+
+    pub mid_utilization: i128,
+
+    pub optimal_utilization: i128,
+
+    pub max_utilization: i128,
+
+    pub reserve_factor: u32,
+
+    pub is_flashloanable: bool,
+
+    pub flashloan_fee: u32,
+    pub asset_id: Address,
+
+    pub asset_decimals: u32,
+}
+
+pub struct InterestRateModel {
+    pub max_borrow_rate: i128,
+
+    pub base_borrow_rate: i128,
+    pub slope1: i128,
+    pub slope2: i128,
+    pub slope3: i128,
+
+    pub mid_utilization: i128,
+
+    pub optimal_utilization: i128,
+
+    pub max_utilization: i128,
+
+    pub reserve_factor: u32,
+
+    pub is_flashloanable: bool,
+
+    pub flashloan_fee: u32,
+}
+
+#[derive(Clone, Debug)]
+pub struct PoolAmountMutation {
+    pub actual_amount: i128,
+}
+
+/// Stored configuration for a registered position manager: whether it is currently active.
+#[derive(Clone, Debug)]
+pub struct PositionManagerConfig {
+    pub is_active: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SeizeMode {
+    Transfer,
+    Credit(u64),
+}
+
+#[derive(Clone, Debug)]
+pub struct PoolBorrowEntry {
+    pub action: PoolAction,
+}
+
+impl From<&SpokeAssetConfig> for AssetConfig {
+    fn from(c: &SpokeAssetConfig) -> Self {
+        Self {
+            loan_to_value: Bps::from(i128::from(c.loan_to_value)),
+            liquidation_threshold: Bps::from(i128::from(c.liquidation_threshold)),
+            liquidation_bonus: Bps::from(i128::from(c.liquidation_bonus)),
+            liquidation_fees: Bps::from(i128::from(c.liquidation_fees)),
+            is_collateralizable: c.is_collateralizable,
+            is_borrowable: c.is_borrowable,
+        }
     }
 }

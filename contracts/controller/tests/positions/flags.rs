@@ -1,5 +1,6 @@
 use super::*;
-use crate::Controller;
+use super::finalize::persist_account_positions;
+use crate::{storage, Controller};
 use common::types::{HubConfig, SpokeAssetConfig, SpokeConfig};
 use soroban_sdk::testutils::Address as _;
 use soroban_sdk::{Address, Env};

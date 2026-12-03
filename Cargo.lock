@@ -1423,6 +1423,7 @@ dependencies = [
  "cvlr-soroban",
  "cvlr-soroban-derive",
  "cvlr-soroban-macros",
+ "ed25519-dalek",
  "pool-interface",
  "soroban-sdk",
  "stellar-access",
@@ -2278,6 +2279,7 @@ version = "0.1.0"
 dependencies = [
  "common",
  "controller",
+ "ed25519-dalek",
  "flash-loan-receiver",
  "governance",
  "governance-interface",

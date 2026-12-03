@@ -1,10 +1,26 @@
-//! Stand-in for `stellar_access::ownable` (OpenZeppelin Stellar), reached as
-//! `stellar_access::ownable` through `extern crate self as stellar_access` in
-//! `lib.rs`. Only `ops::revenue::apply` (owner lookup before the payout
-//! transfer) names it, and no extraction root reaches it.
+//! Pool extraction of the production OpenZeppelin owner prelude.
+use soroban_sdk::{contracttype, panic_with_error, Address, Env};
 
-use soroban_sdk::{Address, Env};
+#[contracttype]
+pub enum OwnableStorageKey {
+    Owner,
+    PendingOwner,
+}
 
-pub fn get_owner(_env: &Env) -> Option<Address> {
-    unimplemented!("ownable storage")
+#[derive(Copy, Clone)]
+#[repr(u32)]
+pub enum OwnableError {
+    OwnerNotSet = 2100,
+}
+
+pub fn get_owner(e: &Env) -> Option<Address> {
+    e.storage().instance().get::<_, Address>(&OwnableStorageKey::Owner)
+}
+
+pub fn enforce_owner_auth(e: &Env) -> Address {
+    let Some(owner) = get_owner(e) else {
+        panic_with_error!(e, OwnableError::OwnerNotSet);
+    };
+    owner.require_auth();
+    owner
 }

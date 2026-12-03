@@ -442,8 +442,12 @@ fn blend(env: &Env, oracle: &AssetOracle, legs: Legs) -> Outcome {
                 || anchor.stale
                 || (spread_bounded && age_spread > MAX_LEG_AGE_SPREAD_SECONDS);
             let ts = primary.timestamp.min(anchor.timestamp);
-            let deviation =
-                !within_tolerance_band(env, anchor.price_wad, primary.price_wad, &oracle.tolerance);
+            let deviation = !within_tolerance_band(
+                env,
+                anchor.price_wad,
+                primary.price_wad,
+                oracle.tolerance.upper_ratio_bps,
+            );
 
             let price_wad = midpoint_price_or_zero(anchor.price_wad, primary.price_wad);
             Outcome {

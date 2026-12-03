@@ -114,6 +114,132 @@ noncomputable def DebtAfter (ctx : context.Context) (aOf uOf : types.HubAssetKey
 /-- Threshold of a raw supply entry, as an integer. -/
 def haLT (e : types.HubAssetKey × types.AccountPositionRaw) : Int := e.2.liquidation_threshold.val
 
+/-- In the seize-all branch, each emitted leg removes its full held balance.
+The weighted collateral after applying the plan comes from skipped legs. -/
+theorem seize_all_weighted_collateral
+    (ctx : context.Context) (tc : Int)
+    (rep : positions.liquidation.math.NormalizedRepaymentPlan)
+    (hsa : rep.seize_all = true)
+    {sup sup' : List (types.HubAssetKey × types.AccountPositionRaw)}
+    (applied : List.Forall₂ (SupplyAfter (planLeg ctx tc rep)) sup sup') :
+    lsum (rLt ctx) sup' =
+      lsum (fun e => if (planLeg ctx tc rep e).Emit then 0 else rLt ctx e) sup := by
+  induction applied with
+  | nil => rfl
+  | @cons e e' xs ys step rest ih =>
+    obtain ⟨key, balance, threshold⟩ := step
+    rw [lsum_cons, lsum_cons, ih]
+    congr 1
+    by_cases emits : (planLeg ctx tc rep e).Emit
+    · have full : (planLeg ctx tc rep e).Seized = e.2.scaled_amount.val := by
+        simp [SzLeg.Seized, SzLeg.Capped, planLeg, legOfRaw, hsa]
+      have zero : e'.2.scaled_amount.val = 0 := by
+        simpa [haSigma, emits, full] using balance
+      simp [emits, rLt, rFloor, fv, zero]
+    · have unchanged : e'.2.scaled_amount.val = e.2.scaled_amount.val := by
+        simpa [haSigma, emits] using balance
+      simp [emits, rLt, rFloor, rLT, key, threshold, unchanged]
+
+/-- Exact post-state health for the full, unscaled seize-all share update.
+Skipped legs retain their value. If all legs emit and debt remains,
+the returned health factor is zero. -/
+theorem health_after_seize_all (env : Env) (ctx : context.Context) (tc : Int)
+    (rep : positions.liquidation.math.NormalizedRepaymentPlan) (hsa : rep.seize_all = true)
+    (sup sup' : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw)
+    (debt' : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw)
+    (applied : List.Forall₂ (SupplyAfter (planLeg ctx tc rep)) sup sup')
+    (hs : ∀ e ∈ sup', RawSupplyOK ctx e) (hb : ∀ e ∈ debt', RawDebtOK ctx e)
+    (hsfit : lsum (rCeil ctx) sup' < 2^127) (hbfit : lsum (rDebt .Ceil ctx) debt' < 2^127) :
+    ∃ post : risk.totals.AccountRiskTotals,
+      risk.totals.calculate_account_risk_totals env ctx sup' debt' = ok (post, ctx) ∧
+      post.weighted_collateral.val =
+        lsum (fun e => if (planLeg ctx tc rep e).Emit then 0 else rLt ctx e) sup ∧
+      post.health_factor.val =
+        (if post.total_debt.val = 0 then 2^127 - 1
+         else min (2^127 - 1) (post.weighted_collateral.val * 10^18 / post.total_debt.val)) ∧
+      ((∀ e ∈ sup, (planLeg ctx tc rep e).Emit) →
+        post.total_debt.val ≠ 0 → post.health_factor.val = 0) := by
+  obtain ⟨⟨post, next⟩, returned, same, -, -, weighted, debt, health⟩ :=
+    spec_imp_eq_ok (calculate_account_risk_totals_spec env ctx sup' debt' hs hb hsfit hbfit)
+  dsimp only at same weighted debt health
+  subst next
+  have remaining := seize_all_weighted_collateral ctx tc rep hsa applied
+  refine ⟨post, returned, weighted.trans remaining, by rw [health, debt, weighted], ?_⟩
+  intro allEmit debtRemains
+  have zero : lsum (fun e => if (planLeg ctx tc rep e).Emit then 0 else rLt ctx e) sup = 0 := by
+    unfold lsum
+    have allZero : List.map (fun e => if (planLeg ctx tc rep e).Emit then 0 else rLt ctx e) sup =
+        List.map (fun _ => (0 : Int)) sup :=
+      List.map_congr_left (fun e member => ite_eq_left (allEmit e member))
+    rw [allZero]
+    simp
+  rw [debt] at debtRemains
+  rw [health, remaining, zero, ite_eq_right debtRemains]
+  simp
+
+/-- Shares remaining on a seize-all leg after the measured-credit adjustment.
+The floor is taken on the debit, so any fractional share stays in the account. -/
+noncomputable def seizeAllRemainingShares (ctx : context.Context) (tc received planned : Int)
+    (rep : positions.liquidation.math.NormalizedRepaymentPlan)
+    (e : types.HubAssetKey × types.AccountPositionRaw) : Int :=
+  e.2.scaled_amount.val -
+    (if (planLeg ctx tc rep e).Emit then e.2.scaled_amount.val * received / planned else 0)
+
+private theorem weighted_collateral_drop_zero_rows (ctx : context.Context)
+    (rows : List (types.HubAssetKey × types.AccountPositionRaw)) :
+    lsum (rLt ctx) (rows.filter (fun e => e.2.scaled_amount != 0#i128)) =
+      lsum (rLt ctx) rows := by
+  induction rows with
+  | nil => rfl
+  | cons row rest ih =>
+    by_cases zero : row.2.scaled_amount = 0#i128
+    · have value : rLt ctx row = 0 := by simp [rLt, rFloor, fv, zero]
+      simp [zero, lsum_cons, value, ih]
+    · simp [zero, lsum_cons, ih]
+
+/-- Exact health at the risk check for a receipt-adjusted seize-all share update.
+The post-state relation describes the scaled Credit debit and preserves risk
+stamps. The stored map omits zero rows, which contribute zero to health.
+The debt denominator comes from the post-repayment map. -/
+theorem health_after_credit_seize_all (env : Env) (planCtx ctx : context.Context)
+    (tc received planned : Int) (rep : positions.liquidation.math.NormalizedRepaymentPlan)
+    (sup sup' : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw)
+    (debt' : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw)
+    (debited : List (types.HubAssetKey × types.AccountPositionRaw))
+    (applied : List.Forall₂ (fun e e' =>
+      e'.1 = e.1 ∧ e'.2.scaled_amount.val = seizeAllRemainingShares planCtx tc received planned rep e ∧
+      e'.2.liquidation_threshold = e.2.liquidation_threshold) sup debited)
+    (stored : sup' = debited.filter (fun e => e.2.scaled_amount != 0#i128))
+    (hs : ∀ e ∈ sup', RawSupplyOK ctx e) (hb : ∀ e ∈ debt', RawDebtOK ctx e)
+    (hsfit : lsum (rCeil ctx) sup' < 2^127) (hbfit : lsum (rDebt .Ceil ctx) debt' < 2^127) :
+    ∃ post : risk.totals.AccountRiskTotals,
+      risk.totals.calculate_account_risk_totals env ctx sup' debt' = ok (post, ctx) ∧
+      post.weighted_collateral.val = lsum (fun e =>
+        fv (seizeAllRemainingShares planCtx tc received planned rep e) (supplyIndexOf ctx e.1)
+          (priceOf ctx e.1.asset) * rLT e / 10^4) sup ∧
+      post.total_debt.val = lsum (rDebt .Ceil ctx) debt' ∧
+      post.health_factor.val =
+        (if post.total_debt.val = 0 then 2^127 - 1
+         else min (2^127 - 1) (post.weighted_collateral.val * 10^18 / post.total_debt.val)) ∧
+      (received = 0 → post.weighted_collateral.val = lsum (rLt ctx) sup) := by
+  obtain ⟨⟨post, next⟩, returned, same, -, -, weighted, debt, health⟩ :=
+    spec_imp_eq_ok (calculate_account_risk_totals_spec env ctx sup' debt' hs hb hsfit hbfit)
+  dsimp only at same weighted debt health
+  subst next
+  have remaining : lsum (rLt ctx) sup' = lsum (fun e =>
+      fv (seizeAllRemainingShares planCtx tc received planned rep e) (supplyIndexOf ctx e.1)
+        (priceOf ctx e.1.asset) * rLT e / 10^4) sup := by
+    rw [stored, weighted_collateral_drop_zero_rows]
+    apply ha_forall2_lsum _ (rLt ctx) _ applied
+    rintro e e' ⟨key, balance, threshold⟩
+    simp [rLt, rFloor, rLT, key, balance, threshold]
+  refine ⟨post, returned, weighted.trans remaining, debt, by rw [health, debt, weighted], ?_⟩
+  intro zero
+  rw [weighted, remaining, zero]
+  change _ = lsum (fun e =>
+    fv e.2.scaled_amount.val (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset) * rLT e / 10^4) sup
+  simp [seizeAllRemainingShares]
+
 /-- **Post-liquidation health factor, HF-preserving bonus (headline).**
 
 Setting: a pre-liquidation account (supply map `sup`, debt map `debt`) whose

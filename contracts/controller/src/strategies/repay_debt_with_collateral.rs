@@ -54,13 +54,42 @@ pub(crate) fn process_repay_debt_with_collateral(
     let extra_assets = vec![env, collateral.asset.clone(), debt.asset.clone()];
     prefetch_strategy_prices(&mut cache, &account, &extra_assets);
 
+    settle_collateral_debt(
+        env,
+        caller,
+        &mut account,
+        &mut cache,
+        collateral,
+        collateral_amount,
+        debt,
+        swap,
+    );
+
+    if close_position {
+        close_repaid_position(env, caller, &mut account, &mut cache, collateral);
+    }
+
+    strategy_finalize(env, account_id, &mut account, &mut cache);
+}
+
+/// Dispatches an empty same-market route directly to net settlement.
+fn settle_collateral_debt(
+    env: &Env,
+    caller: &Address,
+    account: &mut Account,
+    cache: &mut Context,
+    collateral: &HubAssetKey,
+    collateral_amount: i128,
+    debt: &HubAssetKey,
+    swap: &StrategySwap,
+) {
     if collateral == debt {
         // Same-market netting moves no tokens, so a swap route is invalid.
         assert_with_error!(env, swap.is_empty(), GenericError::InvalidPayments);
         net_settle_collateral_against_debt(
             env,
-            &mut account,
-            &mut cache,
+            account,
+            cache,
             collateral,
             collateral_amount,
             events::PositionAction::RpColNet,
@@ -69,26 +98,31 @@ pub(crate) fn process_repay_debt_with_collateral(
         repay_via_collateral_swap(
             env,
             caller,
-            &mut account,
-            &mut cache,
+            account,
+            cache,
             collateral,
             collateral_amount,
             debt,
             swap,
         );
     }
+}
 
-    if close_position {
-        assert_with_error!(
-            env,
-            account.borrow_positions.is_empty(),
-            CollateralError::CannotCloseWithRemainingDebt
-        );
+/// Returns remaining collateral to the caller only after all debt is gone.
+fn close_repaid_position(
+    env: &Env,
+    caller: &Address,
+    account: &mut Account,
+    cache: &mut Context,
+    collateral: &HubAssetKey,
+) {
+    assert_with_error!(
+        env,
+        account.borrow_positions.is_empty(),
+        CollateralError::CannotCloseWithRemainingDebt
+    );
 
-        execute_withdraw_all(env, &mut account, caller, &mut cache, collateral);
-    }
-
-    strategy_finalize(env, account_id, &mut account, &mut cache);
+    execute_withdraw_all(env, account, caller, cache, collateral);
 }
 
 /// Confirms debt exists before it withdraws collateral, then swaps and repays with measured

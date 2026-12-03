@@ -10,7 +10,13 @@ functions, plus the enum itself (appended). Every substitution must match
 exactly once, so a production edit near these lines fails the extraction
 instead of silently changing the copy. See ../docs/extraction.md.
 """
-import pathlib, sys
+import argparse
+import pathlib
+import sys
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--check", action="store_true", help="check the generated stand-in without writing it")
+args = parser.parse_args()
 
 here = pathlib.Path(__file__).resolve().parent
 src = here / "../../../contracts/controller/src/risk/totals.rs"
@@ -58,4 +64,9 @@ impl DebtValue {
     }
 }
 '''
-dst.write_text(header + text + footer)
+generated = (header + text + footer).encode()
+if args.check:
+    if not dst.is_file() or dst.read_bytes() != generated:
+        sys.exit("gen_totals.py: stale src/risk/totals.rs. Run ./gen_totals.py to regenerate it.")
+else:
+    dst.write_bytes(generated)

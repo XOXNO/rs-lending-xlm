@@ -37,6 +37,34 @@ fn clamped_hf_preserving_bonus_bps(env: &Env, snap: &LiquidationSnapshot) -> Opt
     max_hf_preserving_bonus_bps(env, snap).map(HfPreservingBonusCap::clamped)
 }
 
+/// Pins the v2.1.0 overflow at `target_hf.mul(total_debt)`. The quote's
+/// collateral and HF branches are otherwise eligible for target sizing.
+#[test]
+#[should_panic(expected = "Error(Contract, #33)")]
+fn target_hf_quote_overflows_before_repayment_cap() {
+    let env = Env::default();
+    let s = snap(
+        2 * 10i128.pow(37),
+        22 * 10i128.pow(36),
+        198 * 10i128.pow(35),
+        900_000_000_000_000_000,
+        990_000_000_000_000_000,
+    );
+    let target = Wad::from(10 * WAD);
+    let bonus = Bps::from(500i128);
+    let one_plus_bonus = Wad::ONE.checked_add(&env, bonus.to_wad(&env));
+
+    assert!(s.total_debt.raw() < common::constants::MAX_MARKET_ENTRY_RAY);
+    assert!(s.total_collateral >= s.total_debt);
+    assert!(s.hf < Wad::ONE);
+    assert!(clamped_hf_preserving_bonus_bps(&env, &s).unwrap() >= bonus);
+    assert!(s.total_collateral.div(&env, one_plus_bonus) > Wad::ZERO);
+    assert!(target > s.proportion_seized.mul(&env, one_plus_bonus));
+    assert!(target.try_mul(&env, s.total_debt).is_none());
+
+    let _ = liquidation_at_target(&env, &s, bonus, target);
+}
+
 #[test]
 fn bad_debt_threshold_is_five_usd_wad() {
     assert_eq!(BAD_DEBT_USD_THRESHOLD, 5_000_000_000_000_000_000);
@@ -1292,6 +1320,39 @@ fn neutral_rate_slicing_arithmetic_is_additive_model_only_not_the_clamp() {
 /// the seized proportion is zero.
 fn zero_threshold_snap(debt: i128, collateral: i128) -> LiquidationSnapshot {
     snap(debt, collateral, 0, 0, 0)
+}
+
+#[test]
+fn insolvent_rounded_zero_proportion_raises_the_short_quote_to_full_debt() {
+    let env = Env::default();
+    let collateral = Wad::from(100 * WAD);
+    let debt = Wad::from(collateral.raw() + 1);
+    let weighted = Wad::from(20);
+    let proportion = weighted.div(&env, collateral);
+    let health = weighted.div_floor_saturating(&env, debt);
+    let snapshot = snap(
+        debt.raw(),
+        collateral.raw(),
+        weighted.raw(),
+        proportion.raw(),
+        health.raw(),
+    );
+    let bounds = BonusBounds {
+        base: Bps::ZERO,
+        max: max_bonus_for_threshold(&env, proportion),
+    };
+    let curve = LiquidationCurve::from_config(&default_spoke_config());
+
+    assert_eq!(proportion, Wad::ZERO);
+    assert_eq!(bounds.max, Bps::ZERO);
+    let provisional = liquidation_at_target(&env, &snapshot, Bps::ZERO, curve.target_hf);
+    assert!(provisional < collateral);
+    assert!(debt.checked_sub(&env, provisional) < Wad::from(BAD_DEBT_USD_THRESHOLD));
+
+    assert_eq!(
+        estimate_liquidation_amount(&env, &snapshot, bounds, &curve),
+        (debt, Bps::ZERO)
+    );
 }
 
 #[test]

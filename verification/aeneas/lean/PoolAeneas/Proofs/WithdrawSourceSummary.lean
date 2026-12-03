@@ -155,6 +155,36 @@ theorem withdraw_source_path_complete (env : Env) (isl : Bool)
     exact .requested rr halfUpValue floorValue roundRay roundAsset floorClaim selected'
       (by apply IScalar.eq_of_val_eq; exact requested.1) requested.2
 
+/-- A successful withdrawal pays no more than the value of the shares
+removed from the position, including partial withdrawals and fee deductions. -/
+theorem withdraw_payout_bounded_by_share_burn (env : Env) (isl : Bool)
+    (entry : types.pool.PoolWithdrawEntry) (c : market_cache.Cache)
+    (synced : ops.synced_market env entry.action.hub_asset = ok c)
+    (healthy : PoolInv c) (supported : c.params.asset_decimals.val ≤ 18)
+    (outcome : ops.withdraw.WithdrawOutcome)
+    (ran : ops.withdraw.accounting env isl entry = ok outcome) :
+    outcome.net_transfer.val * (10^(27 - c.params.asset_decimals.val) * 10^27) ≤
+      (entry.action.position.scaled_amount.val - outcome.mutation.position.scaled_amount.val) *
+        c.supply_index.val := by
+  have spec := withdraw_source_spec env isl entry c synced healthy supported outcome ran
+  unfold WithdrawSourceSpec at spec
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, netLe, _⟩ := spec
+  let unit : Int := 10^(27 - c.params.asset_decimals.val) * 10^27
+  have unitPositive : 0 < unit := by unfold unit; positivity
+  change outcome.net_transfer.val * unit ≤ _
+  apply (mul_le_mul_of_nonneg_right netLe unitPositive.le).trans
+  cases withdraw_source_path_complete env isl entry c synced healthy supported outcome ran with
+  | full _ _ _ _ _ floorClaim _ closed paid =>
+    unfold IsFloor at floorClaim
+    rw [ite_eq_left (by positivity)] at floorClaim
+    rw [paid, closed, sub_zero]
+    simpa only [unit, mul_comm (10^27 : Int)] using floorClaim.1
+  | requested _ _ _ _ _ _ _ paid ceilingBurn =>
+    unfold IsCeil at ceilingBurn
+    rw [ite_eq_left healthy.si_pos] at ceilingBurn
+    rw [paid]
+    simpa only [unit, mul_assoc] using ceilingBurn.1
+
 /-- The known zero-request dust behavior is retained by the readable source
 specification: zero half-up value selects full close and returns zero gross.
 This theorem is a negative control against accidentally restoring the false

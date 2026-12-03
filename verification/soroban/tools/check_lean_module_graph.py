@@ -21,14 +21,16 @@ import sys
 
 EXTERNAL_PREFIXES = ("Init", "Lake", "Lean", "SorobanLean")
 GENERATED_MODULES = {"LendingRelease"}
-DRAFT_ALL_EXCLUDED_PREFIXES = ("refinement/",)
+DRAFT_ALL_EXCLUDED_PREFIXES = ("refinement/", "supply/candidate/")
 # The refinement overlay is a separate namespaced Lake package.  Flattening it
 # into the global draft workspace breaks its qualified imports, while compiling
 # its negative controls as ordinary roots would invert their meaning.  Keep the
 # inventory exact so a newly added refinement file cannot silently evade both
 # runners.  `verification/soroban/refinement/run.sh` checks every file below:
-# the library, positive contracts, and expected-to-fail negative controls.
+# the overlay library and its controls. The supply runner checks candidate
+# modules with --foundation-rev against the newer Soroban Lean API.
 DRAFT_ALL_EXCLUDED_PATHS = {
+    "supply/candidate/PoolSupplyLinked.lean",
     "refinement/LendingVerification/Refinement/EndpointSpec.lean",
     "refinement/LendingVerification/Refinement/FnSpec.lean",
     "refinement/LendingVerification/Refinement/FunctionRefinement.lean",
@@ -213,7 +215,7 @@ def draft_all_modules(report: dict[str, object]) -> list[dict[str, str]]:
         if unexpected:
             details.append("unreviewed: " + ", ".join(unexpected))
         raise ValueError(
-            "draft-all refinement exclusion inventory drift ("
+            "draft-all exclusion inventory drift ("
             + "; ".join(details)
             + ")"
         )
@@ -363,7 +365,7 @@ def main() -> int:
         action="store_true",
         help=(
             "select the exact flat-workspace draft inventory; the excluded "
-            "refinement package must be checked by its dedicated runner"
+            "refinement and candidate modules have dedicated checks"
         ),
     )
     parser.add_argument(

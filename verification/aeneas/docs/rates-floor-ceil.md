@@ -117,8 +117,8 @@ The half-up typed wrappers (`Ray::try_div`, `Bps::div`,
 
 | Lean name | Rust functions | Claim | Hypotheses | Invariants |
 |---|---|---|---|---|
-| **`supply_round_trip`** | `calculate_scaled_supply` then `unscale_supply_floor` | Returns. Claim `≤ amount` | `decimals < 27`, `0 < index`, `0 ≤ amount`, `A` and minted shares fit (claim-leg fit derived) | ADR-0003 |
-| **`borrow_round_trip`** | `calculate_scaled_borrow` then `unscale_borrow_ceil` | Returns. Owed `≥ amount` | `decimals < 27`, `0 < index`, `0 ≤ amount`, debt shares fit, `(A+1)*RAY + index ≤ 2^127*RAY` (bounds the intermediate ceiling, and with `index ≤ MAX_BORROW_INDEX_RAY = 10^36` it reads `A + 10^9 + 1 ≤ 2^127`) | ADR-0003 |
+| **`supply_round_trip`** | `calculate_scaled_supply` then `unscale_supply_floor` | Returns. Claim `≤ amount`. If `index ≤ RAY × 10^(27−decimals)`, then `amount − claim ≤ 1` base unit. | `decimals < 27`, `0 < index`, `0 ≤ amount`, `A` and minted shares fit (claim-leg fit derived) | ADR-0003 |
+| **`borrow_round_trip`** | `calculate_scaled_borrow` then `unscale_borrow_ceil` | Returns. Owed `≥ amount`. If `index ≤ RAY × 10^(27−decimals)`, then `owed − amount ≤ 1` base unit. | `decimals < 27`, `0 < index`, `0 ≤ amount`, debt shares fit, `(A+1)*RAY + index ≤ 2^127*RAY` (bounds the intermediate ceiling, and with `index ≤ MAX_BORROW_INDEX_RAY = 10^36` it reads `A + 10^9 + 1 ≤ 2^127`) | ADR-0003 |
 
 ### Resolvers and fee shares (`FloorCeilResolve.lean`)
 

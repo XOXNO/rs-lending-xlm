@@ -2,6 +2,7 @@
 -- [oracle_aeneas]: type definitions
 module
 public import Aeneas
+public meta import LendingAeneas.Discriminant
 public import OracleAeneas.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -39,7 +40,7 @@ structure aeneas_oracle_shim.Error where
 /-- [oracle_aeneas::errors::GenericError]
     Source: 'src/errors.rs', lines 10:0-13:1
     Visibility: public -/
-@[discriminant u32 [33,55]]
+@[lending_discriminant u32 [33,55]]
 inductive errors.GenericError where
 | MathOverflow : errors.GenericError
 | DivisionByZero : errors.GenericError
@@ -150,7 +151,7 @@ structure oracle.lp.LpSupply where
 /-- [oracle_aeneas::errors::OracleError]
     Source: 'src/errors.rs', lines 23:0-26:1
     Visibility: public -/
-@[discriminant u32 [206,217]]
+@[lending_discriminant u32 [206,217]]
 inductive errors.OracleError where
 | PriceFeedStale : errors.OracleError
 | InvalidPrice : errors.OracleError
@@ -164,5 +165,15 @@ def oracle.observation.check_not_future_at.closure := aeneas_oracle_shim.Env
     Source: 'src/../../../../common/src/oracle/observation.rs', lines 80:43-80:96 -/
 @[reducible]
 def oracle.observation.u256_to_i128.closure := aeneas_oracle_shim.Env
+
+/-- [oracle_aeneas::oracle::twap::twap_spacing_valid::{closure}]
+    Source: 'src/../../../../common/src/oracle/twap.rs', lines 13:21-13:63 -/
+@[reducible]
+def oracle.twap.twap_spacing_valid.closure := Std.U32
+
+/-- [oracle_aeneas::oracle::tolerance::midpoint_price_or_zero::{closure}]
+    Source: 'src/../../../../contracts/price-aggregator/src/tolerance.rs', lines 31:13-31:26 -/
+@[reducible]
+def oracle.tolerance.midpoint_price_or_zero.closure := Unit
 
 end oracle_aeneas

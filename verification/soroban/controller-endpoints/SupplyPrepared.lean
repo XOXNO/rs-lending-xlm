@@ -15,24 +15,6 @@ def request (caller : GuestObjects.Account) (id : Word) (spoke : BitVec 32)
     (payments : List RuntimeVal) (grants : List (Auth.Tree RuntimeVal)) : GuestLedger.Request :=
   ⟨"supply", [.address caller, .u64 id, .u32 spoke, .vector payments], grants⟩
 
-private theorem inlineDecoder (id : Word) (small : id.toNat < GuestU64.smallMaxExclusive) :
-    Integer.wrapI64 (GuestU64.encodeInline id) &&& 255 = 6 ∧
-      id = GuestU64.encodeInline id >>> 8 := by
-  have encoded : (GuestU64.encodeInline id).toNat = 256 * id.toNat + 6 := by
-    rw [GuestU64.encodeInline, Value.pack_nat, BitVec.toNat_setWidth,
-      Nat.mod_eq_of_lt (show id.toNat < 2^56 from small)]
-    change id.toNat * 256 + 6 = _
-    omega
-  constructor
-  · apply BitVec.eq_of_toNat_eq
-    simp only [Integer.wrapI64, BitVec.toNat_and, BitVec.toNat_setWidth]
-    change ((GuestU64.encodeInline id).toNat % 2^32) &&& (2^8 - 1) = 6
-    rw [Nat.and_two_pow_sub_one_eq_mod, Nat.mod_mod_of_dvd _ (by decide : 2^8 ∣ 2^32), encoded]
-    omega
-  · apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_ushiftRight, encoded, Nat.shiftRight_eq_div_pow]
-    omega
-
 private def initialState (ctx : GuestLedger.Context) (ledger : GuestLedger.LedgerState)
     (call : GuestLedger.Request) (objects : GuestObjects.Table) : GuestLedger.State :=
   ⟨GuestLedger.startStorageFrame ledger.store,
@@ -100,7 +82,7 @@ theorem prepare_supply (artifact : LinkedLedger.Artifact 28) (ctx : GuestLedger.
       unfold GuestObjects.readAccount
       rw [GuestObjects.lookup_reference objects 0 77 (by decide)]
       rfl
-    have decoded := inlineDecoder id inline
+    have decoded := inline_u64_wire id inline
     refine ⟨args, objects, ?_, referenceTag 0 77, spokeTag spoke, referenceTag 1 75, callerRead, .inline inlineChecked decoded.1,
       .inl decoded, new_payment_entries #[account] payments (by change 1 < 2^31; decide),
       by change 2 ≤ 3; decide⟩

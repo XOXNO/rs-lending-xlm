@@ -144,10 +144,11 @@ threshold above 10,000. The ceiling calculation that feeds the second guard,
 fee validation, and successful writes remain open.
 
 The [spoke cap proof](config/SpokeCap.lean) follows a computed scaled total
-above its computed cap to the exact supply or borrow error. The Aeneas
-arithmetic theorem shows that the shared saturating cap conversion preserves
-the exact comparison. Linking the compiled cap conversion and checked usage
-addition remains open.
+above its computed cap to the exact supply or borrow error. For the released
+Controller's `supply` export, a checked trace to this comparison suffices to
+prove that error 311 rolls back the entire ledger transaction. The arithmetic
+proofs cover the shared saturating cap conversion. Deriving the comparison
+operands and reachability from the entrypoint remains open.
 
 The [Aeneas proofs](../aeneas/README.md) cover specified arithmetic and accounting
 functions. The [host arithmetic bridge](../aeneas/integration/README.md)

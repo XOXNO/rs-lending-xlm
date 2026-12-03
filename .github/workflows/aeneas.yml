@@ -8,8 +8,17 @@ on:
       - "contracts/pool/src/**"
       - "contracts/controller/src/**"
       - "contracts/position-nft/src/**"
+      - "contracts/price-aggregator/src/**"
       - "Cargo.toml"
+      - "Cargo.lock"
       - "verification/aeneas/**"
+      - "verification/soroban/inventory/**"
+      - "verification/soroban/production/check_protocol28_wasmi_fuel.py"
+      - "verification/soroban/production/WasmiFuelPreflight.lean.inc"
+      - "verification/soroban/production/scope_native_wasmi_models.py"
+      - "verification/soroban/controller-endpoints/branches.json"
+      - "verification/soroban/pool-endpoints/branches.json"
+      - ".github/scripts/install-elan.sh"
       - ".github/workflows/aeneas.yml"
   pull_request:
     branches: [master, main, feat/*, rc/*]
@@ -18,8 +27,17 @@ on:
       - "contracts/pool/src/**"
       - "contracts/controller/src/**"
       - "contracts/position-nft/src/**"
+      - "contracts/price-aggregator/src/**"
       - "Cargo.toml"
+      - "Cargo.lock"
       - "verification/aeneas/**"
+      - "verification/soroban/inventory/**"
+      - "verification/soroban/production/check_protocol28_wasmi_fuel.py"
+      - "verification/soroban/production/WasmiFuelPreflight.lean.inc"
+      - "verification/soroban/production/scope_native_wasmi_models.py"
+      - "verification/soroban/controller-endpoints/branches.json"
+      - "verification/soroban/pool-endpoints/branches.json"
+      - ".github/scripts/install-elan.sh"
       - ".github/workflows/aeneas.yml"
   workflow_dispatch:
 
@@ -29,8 +47,6 @@ permissions:
 env:
   AENEAS_RELEASE: nightly-2026.11.12-0d21a9e
   AENEAS_SHA256: 29cc52d27f066f6b1ec3c77ffba7b9f8885d6c641927abc93d2c8fbe991f2c6f
-  ELAN_VERSION: v4.2.4
-  ELAN_SHA256: 42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -61,15 +77,7 @@ jobs:
           echo "AENEAS_HOME=$RUNNER_TEMP/aeneas" >> "$GITHUB_ENV"
 
       - name: Install elan
-        run: |
-          if ! command -v elan >/dev/null; then
-            curl -fsSL -o "$RUNNER_TEMP/elan.tar.gz" \
-              "https://github.com/leanprover/elan/releases/download/${ELAN_VERSION}/elan-x86_64-unknown-linux-gnu.tar.gz"
-            echo "${ELAN_SHA256}  $RUNNER_TEMP/elan.tar.gz" | sha256sum -c -
-            tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
-            "$RUNNER_TEMP/elan-init" -y --no-modify-path --default-toolchain none
-            echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          fi
+        run: bash .github/scripts/install-elan.sh
 
       - name: Restore the Aeneas Lean library build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -80,3 +88,18 @@ jobs:
       - name: Extract, check drift and build proofs
         working-directory: verification/aeneas
         run: ./run.sh
+
+      - name: Check theorem bindings to generated arithmetic
+        working-directory: verification/aeneas/lean
+        run: lake env lean -DwarningAsError=true ../tools/MathBindings.lean
+
+      - name: Audit financial source branch evidence
+        run: python3 verification/soroban/inventory/source_branch_gate.py
+
+      - name: Check pinned SDK and native Host source boundaries
+        run: |
+          cargo fetch --locked --target x86_64-unknown-linux-gnu
+          python3 -B verification/aeneas/integration/check-native-entry-source.py
+
+      - name: Check linked Supply, Withdraw and Repay settlement proofs
+        run: bash verification/aeneas/integration/check-settlement.sh --native-entry-fuel

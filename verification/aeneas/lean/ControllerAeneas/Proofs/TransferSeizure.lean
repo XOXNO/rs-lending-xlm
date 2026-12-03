@@ -1,3 +1,4 @@
+import ControllerAeneas.Proofs.SpokeFlags
 /-
 Source-level action construction for Transfer liquidation.
 
@@ -74,7 +75,7 @@ theorem apply_transfer_loop_spec (env : Env) (account : types.Account)
       rw [positions.liquidation.apply.apply_liquidation_seizures_loop.body]
       simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
         bind_ok]
-      simp [positions.enforce_spoke_asset_flags, flag,
+      simp [ControllerAeneas.Proofs.SpokeFlags.enforce_spoke_flags_exact, flag,
         types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
         core.clone.impls.CloneU32.clone,
         aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone,

@@ -7,3 +7,9 @@ pub mod lp;
 pub mod lp_stable;
 #[path = "../../../../common/src/oracle/observation.rs"]
 pub mod observation;
+
+#[path = "../../../../common/src/oracle/twap.rs"]
+pub mod twap;
+
+#[path = "../../../../contracts/price-aggregator/src/tolerance.rs"]
+pub mod tolerance;

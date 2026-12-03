@@ -179,34 +179,26 @@ preserves the stored-state invariant `get_sync_data_summary` assumes.
 Hypotheses: `PoolInv c`, and for the borrow side the half-up supply value
 `hu(supplied·si, RAY)` fits `i128` (otherwise `apply_bad_debt_to_supply_index`
 aborts). -/
-theorem seize_apply_spec (env : Env) (entry : types.pool.PoolSeizeEntry)
-    (c : market_cache.Cache) (hsync : ops.synced_market env entry.hub_asset = ok c)
-    (hinv : PoolInv c)
+theorem seize_cache_spec (entry : types.pool.PoolSeizeEntry)
+    (c c1 : market_cache.Cache) (hinv : PoolInv c)
     (hV : ∃ V : Int, IsHalfUp (c.supplied.val * c.supply_index.val) (10^27) V ∧ V < 2^127)
-    (r : types.pool.MarketStateSnapshot) (h : ops.seize.apply env entry = ok r) :
-    0 ≤ entry.position.scaled_amount.val ∧
-    ∃ c' : market_cache.Cache, r = snapOf c' ∧ PoolInv c' ∧ c'.cash = c.cash ∧
-      (entry.side = .Deposit →
-        c'.revenue.val = c.revenue.val + entry.position.scaled_amount.val ∧
-        c' = { c with revenue := c'.revenue }) ∧
-      (entry.side = .Borrow →
-        c'.borrowed.val = c.borrowed.val - entry.position.scaled_amount.val ∧
-        c'.supply_index.val ≤ c.supply_index.val ∧
-        c' = { c with borrowed := c'.borrowed, supply_index := c'.supply_index }) := by
-  unfold ops.seize.apply at h
-  obtain ⟨_, h1, h⟩ := bind_eq_ok h
-  have hp := nonneg_of_ok _ _ _ h1
-  obtain ⟨c0, hs0, h⟩ := bind_eq_ok h
-  rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0
-  rw [ray_from_same, bind_ok] at h
-  obtain ⟨c1, hc1, h⟩ := bind_eq_ok h
-  rw [commit_eq, ok.injEq] at h
-  subst h
-  refine ⟨hp, c1, rfl, ?_⟩
+    (nonnegative : 0 ≤ entry.position.scaled_amount.val)
+    (hc1 : (match entry.side with
+      | .Deposit => market_cache.shares.Cache.absorb_supply_as_revenue c entry.position.scaled_amount
+      | .Borrow => do
+        let debt ← market_cache.scale.Cache.unscale_borrow_ceil_ray c entry.position.scaled_amount
+        let socialized ← interest.apply_bad_debt_to_supply_index c debt
+        market_cache.shares.Cache.burn_debt socialized entry.position.scaled_amount) = ok c1) :
+    PoolInv c1 ∧ c1.cash = c.cash ∧
+      (entry.side = .Deposit → c1.revenue.val = c.revenue.val + entry.position.scaled_amount.val ∧
+        c1 = { c with revenue := c1.revenue }) ∧
+      (entry.side = .Borrow → c1.borrowed.val = c.borrowed.val - entry.position.scaled_amount.val ∧
+        c1.supply_index.val ≤ c.supply_index.val ∧
+        c1 = { c with borrowed := c1.borrowed, supply_index := c1.supply_index }) := by
   cases hside : entry.side with
   | Deposit =>
     simp only [hside] at hc1
-    obtain ⟨hsh, hrev, hce⟩ := absorb_supply_as_revenue_preserves c c1 _ hinv.shares hp hc1
+    obtain ⟨hsh, hrev, hce⟩ := absorb_supply_as_revenue_preserves c c1 _ hinv.shares nonnegative hc1
     refine ⟨hinv.of_eq hsh (by rw [hce]; exact hinv.cash) (by rw [hce]) (by rw [hce]),
       by rw [hce], fun _ => ⟨hrev, hce⟩, fun h => by cases h⟩
   | Borrow =>
@@ -242,6 +234,30 @@ theorem seize_apply_spec (env : Env) (entry : types.pool.PoolSeizeEntry)
       fun _ => ⟨by rw [hbor1, show c2.borrowed = c.borrowed by rw [hc2e]], by rw [hsi1]; exact hsi2.2,
         by rw [hc1e, hc2e]⟩⟩
 
+theorem seize_apply_spec (env : Env) (entry : types.pool.PoolSeizeEntry)
+    (c : market_cache.Cache) (hsync : ops.synced_market env entry.hub_asset = ok c)
+    (hinv : PoolInv c)
+    (hV : ∃ V : Int, IsHalfUp (c.supplied.val * c.supply_index.val) (10^27) V ∧ V < 2^127)
+    (r : types.pool.MarketStateSnapshot) (h : ops.seize.apply env entry = ok r) :
+    0 ≤ entry.position.scaled_amount.val ∧
+    ∃ c' : market_cache.Cache, r = snapOf c' ∧ PoolInv c' ∧ c'.cash = c.cash ∧
+      (entry.side = .Deposit →
+        c'.revenue.val = c.revenue.val + entry.position.scaled_amount.val ∧
+        c' = { c with revenue := c'.revenue }) ∧
+      (entry.side = .Borrow →
+        c'.borrowed.val = c.borrowed.val - entry.position.scaled_amount.val ∧
+        c'.supply_index.val ≤ c.supply_index.val ∧
+        c' = { c with borrowed := c'.borrowed, supply_index := c'.supply_index }) := by
+  unfold ops.seize.apply at h
+  obtain ⟨_, h1, h⟩ := bind_eq_ok h
+  have hp := nonneg_of_ok _ _ _ h1
+  obtain ⟨c0, hs0, h⟩ := bind_eq_ok h
+  rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0
+  rw [ray_from_same, bind_ok] at h
+  obtain ⟨c1, hc1, h⟩ := bind_eq_ok h
+  rw [commit_eq, ok.injEq] at h
+  subst h
+  exact ⟨hp, c1, rfl, seize_cache_spec entry c c1 hinv hV hp hc1⟩
 /-! ## `recapitalize` -/
 
 /-- `backing_shortfall` returned `sf`: `sf ≥ 0` (it is a `max(_, 0)`). -/
@@ -543,7 +559,7 @@ last-accrual timestamp of `c0` are exactly those of `st`. So `PoolInv c0` is
 the stored-state invariant on `st`, and each leg's committed `snapOf c'`
 (which `commit` writes back) carries `PoolInv c'` into the next load. -/
 theorem load_ok (env : Env) (k : types.pool.HubAssetKey) (st : types.pool.PoolStateRaw)
-    (c0 : market_cache.Cache) (hst : storedState k = ok st)
+    (c0 : market_cache.Cache) (hst : storage.read_state env k = ok st)
     (h : market_cache.Cache.load env k = ok c0) :
     c0.supplied = st.supplied ∧ c0.borrowed = st.borrowed ∧ c0.revenue = st.revenue ∧
     c0.borrow_index = st.borrow_index ∧ c0.supply_index = st.supply_index ∧
@@ -551,7 +567,7 @@ theorem load_ok (env : Env) (k : types.pool.HubAssetKey) (st : types.pool.PoolSt
   unfold market_cache.Cache.load at h
   obtain ⟨_, _, h⟩ := bind_eq_ok h
   obtain ⟨st', hst', h⟩ := bind_eq_ok h
-  simp only [storage.read_state, hst, ok.injEq] at hst'; subst hst'
+  rw [hst, ok.injEq] at hst'; subst hst'
   obtain ⟨_, _, h⟩ := bind_eq_ok h
   obtain ⟨ps, hps, h⟩ := bind_eq_ok h
   unfold types.pool.PoolState.Insts.CoreConvertFromShared0PoolStateRaw.from at hps
@@ -586,17 +602,18 @@ theorem synced_market_spec (env : Env) (k : types.pool.HubAssetKey) (c0 : market
     (hload : market_cache.Cache.load env k = ok c0) (hinv : PoolInv c0)
     (hp : RatesProofs.ValidRateModel c0.params) :
     ops.synced_market env k ⦃ c => PoolInv c ∧ c.cash = c0.cash ∧ c.params = c0.params ∧
-      c0.borrow_index.val ≤ c.borrow_index.val ∧ c0.supply_index.val ≤ c.supply_index.val ⦄ := by
+      c0.borrow_index.val ≤ c.borrow_index.val ∧ c0.supply_index.val ≤ c.supply_index.val ∧
+      c.hub_asset = c0.hub_asset ⦄ := by
   unfold ops.synced_market
   rw [hload, bind_ok]
   apply WP.spec_mono (global_sync_spec env c0 (AccrualDomain.of_poolInv hinv hp))
   rintro c (⟨_, rfl⟩ | ⟨_, _, x, hx, _, rfl⟩)
-  · exact ⟨hinv, rfl, rfl, le_refl _, le_refl _⟩
+  · exact ⟨hinv, rfl, rfl, le_refl _, le_refl _, rfl⟩
   · obtain ⟨hsh, hb1, hb2, hs1, hs2, sh, _, _, _, hxe⟩ := hx
     have hcash : x.cash = c0.cash := by rw [hxe]
     have hpar : x.params = c0.params := by rw [hxe]
     refine ⟨⟨hsh, by simp [hcash]; exact hinv.cash, by simp; have := hinv.si_lo; omega,
       by simpa using hs2, by simp; have := hinv.bi_lo; omega, by simpa using hb2⟩,
-      by simp [hcash], by simp [hpar], by simpa using hb1, by simpa using hs1⟩
+      by simp [hcash], by simp [hpar], by simpa using hb1, by simpa using hs1, by let key := congrArg market_cache.Cache.hub_asset hxe; exact key⟩
 
 end PoolAeneas.Proofs

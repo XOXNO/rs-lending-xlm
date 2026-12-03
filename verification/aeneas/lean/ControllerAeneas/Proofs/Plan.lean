@@ -1,3 +1,4 @@
+import ControllerAeneas.Proofs.SpokeFlags
 /-
 `build_liquidation_plan` (`contracts/controller/src/positions/liquidation/plan.rs`):
 a liquidation plan never seizes more shares than the account holds
@@ -327,6 +328,201 @@ theorem calculate_seized_collateral_seized_le_held (env : Env) (acc : types.Acco
 
 /-! ## The plan builder -/
 
+private theorem liquidation_flag_loop_keeps_cache {Row : Type}
+    (body : List Row → context.Context → Result (ControlFlow (List Row × context.Context) context.Context))
+    (rows : List Row) (ctx : context.Context)
+    (empty : body [] ctx = ok (.done ctx))
+    (next : ∀ row rest, body (row :: rest) ctx = ok (.cont (rest, ctx)) ∨
+      body (row :: rest) ctx = fail .assertionFailure) :
+    Rets (loop (fun (rows, cache) => body rows cache) (rows, ctx)) (· = ctx) := by
+  induction rows with
+  | nil =>
+    intro result returned
+    rw [loop] at returned
+    obtain ⟨step, evaluated, settled⟩ := pl_bind_ok returned
+    change body [] ctx = ok step at evaluated
+    rw [empty] at evaluated
+    have doneStep := Result.ok_injective evaluated
+    subst step
+    exact (Result.ok_injective settled).symm
+  | cons row rest ih =>
+    intro result returned
+    rw [loop] at returned
+    obtain ⟨step, evaluated, settled⟩ := pl_bind_ok returned
+    change body (row :: rest) ctx = ok step at evaluated
+    rcases next row rest with allowed | denied
+    · rw [allowed] at evaluated
+      have continued := Result.ok_injective evaluated
+      subst step
+      exact ih result settled
+    · rw [denied] at evaluated
+      exact (fail_not_ok evaluated).elim
+
+private theorem liquidation_snapshot_flags_keep_cache (env : Env) (spoke : U32)
+    (payments : List (types.HubAssetKey × I128)) (ctx : context.Context) :
+    Rets (positions.liquidation.plan.prepare_liquidation_snapshot_loop payments env spoke ctx)
+      (· = ctx) := by
+  unfold positions.liquidation.plan.prepare_liquidation_snapshot_loop
+  refine liquidation_flag_loop_keeps_cache _ payments ctx ?_ ?_
+  · simp [positions.liquidation.plan.prepare_liquidation_snapshot_loop.body,
+      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+  · rintro ⟨market, amount⟩ rest
+    by_cases allowed : spokeFlagsAllow spoke market .AllowOnExit <;>
+      simp [positions.liquidation.plan.prepare_liquidation_snapshot_loop.body,
+        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+        ControllerAeneas.Proofs.SpokeFlags.enforce_spoke_flags_exact, allowed]
+
+private theorem liquidation_seizure_flags_keep_cache (env : Env) (account : types.Account)
+    (rows : List types.SeizeEntry) (ctx : context.Context) :
+    Rets (positions.liquidation.plan.finish_liquidation_plan_loop rows env account ctx) (· = ctx) := by
+  unfold positions.liquidation.plan.finish_liquidation_plan_loop
+  refine liquidation_flag_loop_keeps_cache _ rows ctx ?_ ?_
+  · simp [positions.liquidation.plan.finish_liquidation_plan_loop.body,
+      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+  · intro entry rest
+    by_cases allowed : spokeFlagsAllow account.spoke_id entry.hub_asset .SeizureLeg <;>
+      simp [positions.liquidation.plan.finish_liquidation_plan_loop.body,
+        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+        ControllerAeneas.Proofs.SpokeFlags.enforce_spoke_flags_exact, allowed]
+
+theorem prepared_liquidation_snapshot_uses_totals (env : Env) (acc : types.Account)
+    (pays : List (types.HubAssetKey × I128)) (ctx : context.Context) :
+    Rets (positions.liquidation.plan.prepare_liquidation_snapshot env acc pays ctx)
+      (fun r => ∃ totals c2,
+        risk.totals.calculate_account_risk_totals env ctx acc.supply_positions acc.borrow_positions =
+          ok (totals, c2) ∧
+        r.1.1.total_collateral = totals.total_collateral ∧
+        r.1.1.weighted_collateral = totals.weighted_collateral ∧
+        r.1.1.total_debt = totals.total_debt ∧ r.1.1.hf = totals.health_factor ∧
+        positions.liquidation.math.calculate_seizure_proportions env acc
+          totals.total_collateral totals.weighted_collateral c2 =
+          ok ((r.1.1.proportion_seized, r.1.2), r.2) ∧ r.1.1.hf.val < 10^18) := by
+  unfold positions.liquidation.plan.prepare_liquidation_snapshot
+  refine Rets.bind_any fun _ => ?_
+  refine Rets.bind_any fun _ => ?_
+  simp only [aeneas_soroban_shim.Vec.iter, bind_ok]
+  refine Rets.bind (· = ctx) (liquidation_snapshot_flags_keep_cache env acc.spoke_id pays ctx) ?_
+  intro cache1 same
+  subst cache1
+  refine Rets.bind (fun v => risk.totals.calculate_account_risk_totals env ctx
+    acc.supply_positions acc.borrow_positions = ok v) (fun _ hv => hv) ?_
+  rintro ⟨totals, cache2⟩ htot
+  simp only [wad_lt, est_WAD_ONE_val, bind_ok]
+  by_cases unhealthy : totals.health_factor.val < 1000000000000000000
+  swap
+  · intro _ returned
+    simp [massert] at returned
+    rw [ite_eq_right unhealthy, bind_fail] at returned
+    exact (fail_not_ok returned).elim
+  simp [massert]
+  rw [ite_eq_left unhealthy, bind_ok]
+  refine Rets.bind (fun v => positions.liquidation.math.calculate_seizure_proportions env acc
+    totals.total_collateral totals.weighted_collateral cache2 = ok v) (fun _ hv => hv) ?_
+  rintro ⟨⟨proportion, bounds⟩, after⟩ computed
+  exact Rets.ok ⟨_, _, htot, rfl, rfl, rfl, rfl, computed, unhealthy⟩
+
+/-- The configured curve is the one passed into repayment normalization.
+The collateral seizure then uses that normalized repayment and the
+collateral total from the prepared snapshot. -/
+theorem finished_liquidation_plan_uses_config (env : Env) (acc : types.Account)
+    (pays : List (types.HubAssetKey × I128)) (snap : positions.liquidation.curve.LiquidationSnapshot)
+    (bounds : positions.liquidation.curve.BonusBounds) (config : types.SpokeConfig) (ctx : context.Context) :
+    Rets (positions.liquidation.plan.finish_liquidation_plan env acc pays snap bounds config ctx)
+      (fun r => ∃ curve rep c unb c',
+        positions.liquidation.curve.LiquidationCurve.from_config config = ok curve ∧
+        positions.liquidation.math.normalize_repayment_plan env acc pays snap bounds curve ctx = ok (rep, c) ∧
+        positions.liquidation.math.calculate_seized_collateral env acc snap.total_collateral rep c =
+          ok ((r.1.seized, unb), c') ∧
+        (if (r.1.seized : List _).isEmpty then
+          positions.liquidation.math.release_all_repayment env rep
+        else positions.liquidation.math.release_unbacked_repayment env rep unb) = ok r.1.repayment ∧
+        r.2 = c') := by
+  unfold positions.liquidation.plan.finish_liquidation_plan
+  refine Rets.bind (fun c => positions.liquidation.curve.LiquidationCurve.from_config config = ok c)
+    (fun _ h => h) ?_
+  intro curve configured
+  refine Rets.bind (fun v => positions.liquidation.math.normalize_repayment_plan env acc pays
+    snap bounds curve ctx = ok v) (fun _ h => h) ?_
+  rintro ⟨rep, c⟩ normalized
+  refine Rets.bind (fun v => positions.liquidation.math.calculate_seized_collateral env acc
+    snap.total_collateral rep c = ok v) (fun _ h => h) ?_
+  rintro ⟨⟨seized, unb⟩, c'⟩ sized
+  simp only [aeneas_soroban_shim.Vec.is_empty, bind_ok]
+  refine Rets.bind (fun v => (if (seized : List _).isEmpty then
+    positions.liquidation.math.release_all_repayment env rep
+    else positions.liquidation.math.release_unbacked_repayment env rep unb) = ok v) (fun _ h => h) ?_
+  intro final lastRelease
+  simp only [aeneas_soroban_shim.Vec.iter, bind_ok]
+  refine Rets.bind (· = c') (liquidation_seizure_flags_keep_cache env acc seized c') ?_
+  intro finalCache same
+  refine Rets.bind_any fun _ => ?_
+  exact Rets.ok ⟨curve, rep, c, unb, c', configured, normalized, sized, lastRelease, same⟩
+
+private theorem release_all_repayment_loop_eq
+    (rows : List types.RepayEntry) (refunds : List types.PaymentTuple) :
+    positions.liquidation.math.release_all_repayment_loop rows refunds =
+      ok (refunds ++ rows.map (fun entry => { asset := entry.hub_asset.asset, amount := entry.amount })) := by
+  induction rows generalizing refunds with
+  | nil =>
+    unfold positions.liquidation.math.release_all_repayment_loop
+    rw [loop]
+    simp [positions.liquidation.math.release_all_repayment_loop.body,
+      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+  | cons row rest ih =>
+    let refund : types.PaymentTuple := { asset := row.hub_asset.asset, amount := row.amount }
+    have next : positions.liquidation.math.release_all_repayment_loop.body (row :: rest) refunds =
+        ok (.cont (rest, refunds ++ [refund])) := by
+      simp [positions.liquidation.math.release_all_repayment_loop.body, refund,
+        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+        aeneas_soroban_shim.Vec.push_back]
+    conv => lhs; unfold positions.liquidation.math.release_all_repayment_loop; rw [loop]
+    simp only [next, bind_ok]
+    change positions.liquidation.math.release_all_repayment_loop rest (refunds ++ [refund]) = _
+    rw [ih]
+    simp [refund, List.append_assoc]
+
+/-- Every planned token is put in the refund vector. The recorded USD value
+of each leg has no bearing on whether its amount is released. -/
+theorem release_all_repayment_exact (env : Env)
+    (rep : positions.liquidation.math.NormalizedRepaymentPlan) :
+    positions.liquidation.math.release_all_repayment env rep =
+      ok { rep with
+        repaid := []
+        refunds := rep.refunds ++ rep.repaid.map (fun entry =>
+          { asset := entry.hub_asset.asset, amount := entry.amount })
+        repay_usd := math.fp.Wad.ZERO
+        full_close := false
+        repays_all_debt := false
+        seize_all := false } := by
+  simp [positions.liquidation.math.release_all_repayment, aeneas_soroban_shim.Vec.iter,
+    aeneas_soroban_shim.Vec.new, release_all_repayment_loop_eq]
+
+/-- A successful plan with no collectible collateral has no repayment legs
+and refunds the exact token amounts from its normalization result. -/
+theorem finished_liquidation_empty_seizure_refunds_all
+    (finished : positions.liquidation.plan.finish_liquidation_plan
+      env acc pays snap bounds config ctx = ok (plan, after))
+    (empty : (plan.seized : List _).isEmpty = true) :
+    ∃ curve normalized ready,
+      positions.liquidation.curve.LiquidationCurve.from_config config = ok curve ∧
+      positions.liquidation.math.normalize_repayment_plan env acc pays snap bounds curve ctx =
+        ok (normalized, ready) ∧
+      plan.repayment = { normalized with
+        repaid := []
+        refunds := normalized.refunds ++ normalized.repaid.map (fun entry =>
+          { asset := entry.hub_asset.asset, amount := entry.amount })
+        repay_usd := math.fp.Wad.ZERO
+        full_close := false
+        repays_all_debt := false
+        seize_all := false } := by
+  obtain ⟨curve, normalized, ready, _, _, configured, computed, _, released, _⟩ :=
+    finished_liquidation_plan_uses_config env acc pays snap bounds config ctx _ finished
+  change (if (plan.seized : List _).isEmpty then
+    positions.liquidation.math.release_all_repayment env normalized else _) =
+    ok plan.repayment at released
+  simp only [empty, ↓reduceIte, release_all_repayment_exact, Result.ok.injEq] at released
+  exact ⟨curve, normalized, ready, configured, computed, released.symm⟩
+
 /-- **The plan's seizures are computed by `calculate_seized_collateral`.** When
 `build_liquidation_plan` returns a plan, its `seized` list is exactly the
 list one call of `calculate_seized_collateral` returned, on the same account,
@@ -345,26 +541,16 @@ theorem build_liquidation_plan_seized_computed (env : Env) (acc : types.Account)
         positions.liquidation.math.calculate_seized_collateral env acc totals.total_collateral
           rep c = ok ((r.1.seized, unb), c')) := by
   unfold positions.liquidation.plan.build_liquidation_plan
-  refine Rets.bind_any fun b => ?_
-  refine Rets.bind_any fun _ => ?_
-  refine Rets.bind_any fun iter => ?_
-  refine Rets.bind_any fun cache1 => ?_
-  refine Rets.bind (fun v => risk.totals.calculate_account_risk_totals env cache1
-    acc.supply_positions acc.borrow_positions = ok v) (fun _ hv => hv) ?_
-  rintro ⟨totals, cache2⟩ htot
-  refine Rets.bind_any fun b1 => ?_
-  refine Rets.bind_any fun _ => ?_
+  refine Rets.bind _ (prepared_liquidation_snapshot_uses_totals env acc pays ctx) ?_
+  rintro ⟨⟨snap, bounds⟩, prepared⟩ ⟨totals, c2, valued, collateral, _, _, _, _, _⟩
   refine Rets.bind_any fun x => ?_
-  obtain ⟨⟨ps, bb⟩, cache3⟩ := x
-  refine Rets.bind_any fun x => ?_
-  obtain ⟨sc, cache4⟩ := x
-  refine Rets.bind_any fun curve => ?_
-  refine Rets.bind_any fun x => ?_
-  obtain ⟨repayment, cache5⟩ := x
-  refine Rets.bind (fun v => positions.liquidation.math.calculate_seized_collateral env acc
-    totals.total_collateral repayment cache5 = ok v) (fun _ hv => hv) ?_
-  rintro ⟨⟨seized, unb⟩, cache6⟩ hsz
-  rets_all (refine Rets.ok ?_; exact ⟨_, _, _, _, _, _, _, htot, hsz⟩)
+  obtain ⟨config, ready⟩ := x
+  intro result ran
+  obtain ⟨_, rep, c, unb, c', _, _, sized, _, _⟩ :=
+    finished_liquidation_plan_uses_config env acc pays snap bounds config ready result ran
+  change snap.total_collateral = totals.total_collateral at collateral
+  rw [collateral] at sized
+  exact ⟨totals, ctx, c2, rep, c, unb, c', valued, sized⟩
 
 /-- **`build_liquidation_plan`, when it returns.** The plan's seizures are
 `SeizedFrom` the supply map of the account the builder was given. -/
@@ -420,8 +606,8 @@ plan, on an account whose supply map has distinct keys (a Soroban `Map`):
   position is also at most what the position holds.
 
 No other hypothesis: no value domain, no served context, no bound on the
-payments, and every opaque host function (spoke flags, spoke config, oracle,
-pool, `repays_every_debt_leg`) is arbitrary. -/
+payments, and opaque host behavior for spoke flags, spoke config, oracle and
+Pool reads can vary. -/
 theorem build_liquidation_plan_seized_le_held (env : Env) (acc : types.Account)
     (pays : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) (ctx ctx' : context.Context)
     (plan : positions.liquidation.math.LiquidationPlan)
@@ -467,7 +653,7 @@ def exIndex : types.MarketIndexRaw :=
 
 /-- A context that serves the token. -/
 def exCtx : context.Context :=
-  { env := (), token_prices := [((7 : Nat), exFeed)], market_indexes := [(exKey, exIndex)] }
+  { env := default, token_prices := [((7 : Nat), exFeed)], market_indexes := [(exKey, exIndex)] }
 
 /-- A repayment plan worth 100 USD at a 5% bonus. -/
 def exRep : positions.liquidation.math.NormalizedRepaymentPlan :=
@@ -518,7 +704,7 @@ a real run, and the key hypothesis of
 theorem seized_le_held_nonvacuous :
     ((exAcc.supply_positions : List (types.HubAssetKey × types.AccountPositionRaw)).map
       Prod.fst).Nodup ∧
-    ∃ r, positions.liquidation.math.calculate_seized_collateral () exAcc exTc exRep exCtx = ok r ∧
+    ∃ r, positions.liquidation.math.calculate_seized_collateral default exAcc exTc exRep exCtx = ok r ∧
       ∃ x, r.1.1 = [x] ∧ x.hub_asset = exKey ∧ x.scaled_amount.val = 105 * 10^27 ∧
         heldRaw (exKey, exPos) = 10^30 := by
   refine ⟨by simp [exAcc], ?_⟩
@@ -535,7 +721,7 @@ theorem seized_le_held_nonvacuous :
       exLeg_uns]
     norm_num
   obtain ⟨r, hr, -, hout, -⟩ := spec_imp_eq_ok
-    (calculate_seized_collateral_spec () exAcc exTc exRep exCtx (by simp [exTc])
+    (calculate_seized_collateral_spec default exAcc exTc exRep exCtx (by simp [exTc])
       (by simp [exRep]) (by simp [exRep]) (by simp [exRep])
       (by simp only [exRep, szBudget, szOpb, huD]; norm_num) hlegs huns)
   refine ⟨r, hr, ?_⟩

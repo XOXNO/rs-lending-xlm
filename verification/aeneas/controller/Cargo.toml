@@ -14,6 +14,7 @@ members = [".", "shim"]
 path = "src/lib.rs"
 
 [dependencies]
+stellar-macros = "=0.8.0"
 # The production files say `use soroban_sdk::...`; this rename points them at
 # the shim, whose items Charon leaves opaque (signatures only).
 soroban-sdk = { package = "aeneas-soroban-shim", path = "shim" }
