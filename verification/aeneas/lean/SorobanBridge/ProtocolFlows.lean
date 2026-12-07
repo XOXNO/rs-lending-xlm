@@ -20,7 +20,10 @@ colliding `PoolAeneas` and `ControllerAeneas` extractions together.
      atomic rollback), `controllerBorrowFlow` (with HF/LTV post-check atomic
      rollback), `controllerRepayFlow` (with overpayment refund), and
      `controllerLiquidateFlow` (repayment + excess refund + collateral seizure
-     with protocol fee + optional dust bad-debt socialization).
+     with protocol fee + optional bad-debt socialization gated on BOTH
+     post-liquidation insolvency `remDebtUsdWad > remColUsdWad` AND WAD USD
+     collateral ceiling `remColUsdWad ≤ BAD_DEBT_USD_THRESHOLD = 5 * 10^18`,
+     matching `contracts/controller/src/positions/liquidation/curve.rs:42-44`).
    - Cross-contract reentrancy (`Controller → Pool → Controller` and
      `Pool → Receiver → Pool`) blocked under `.prohibited` with complete child
      storage/TTL/classic rollback and `inSuccessfulCall = false` on failed-child
@@ -31,16 +34,23 @@ colliding `PoolAeneas` and `ControllerAeneas` extractions together.
      slippage enforcement `amount_out ≥ min_out` with atomic rollback, and
      exact multi-party token balance conservation.
    - `multiplyFlow`, `repayWithCollateralFlow`, `swapCollateralFlow`,
-     `swapDebtFlow`, `flashPositionFlow`, and `defindexStrategyFlow`
-     (`deposit`, `withdraw`, `harvest`) — each with authorization rollback,
-     slippage / HF / repayment rollback, multi-party SAC balance conservation,
-     zero-stranded-token invariant, persistent storage isolation, and event
-     integrity (`inSuccessfulCall = true`).
+     `swapDebtFlow`, pull-based `flashPositionFlow` (with 1-stroop fee floor
+     matching `Bps::flash_loan_fee_on`, post-callback `afterPayout` balance check
+     rejecting direct pushes, `StellarAsset.allowance` check, and
+     `StellarAsset.transferFrom` repayment pull matching `contracts/pool/src/ops/flash.rs`),
+     and `defindexStrategyFlow` (`deposit`, `withdraw`, `harvest`, with
+     `VaultAccount(vault)` keyed by the authenticated `StellarAsset.Address`
+     and multi-vault isolation) — each with authorization rollback,
+     slippage / HF / direct-push / low-allowance rollback, multi-party SAC
+     balance conservation, zero-stranded-token invariant, persistent storage
+     isolation, and event integrity (`inSuccessfulCall = true`).
 4. **Concrete Non-Vacuity Witnesses**:
    - Executable witnesses on concrete `EnvState` values proving
      `controllerSupplyFlow`, `multiplyFlow` (with `MockSwapAggregator` over two
-     distinct SAC tokens), and `defindexDepositFlow` / `defindexHarvestFlow`
-     concretely succeed with conserved balances and valid events.
+     distinct SAC tokens), `defindexDepositFlow` / `defindexHarvestFlow`, and
+     pull-based `flashPositionFlow` (exercising the 1-stroop fee floor and
+     `approve → allowance → transferFrom`) concretely succeed with conserved
+     balances and valid events.
 -/
 
 namespace SorobanBridge.ProtocolFlows
@@ -107,6 +117,41 @@ theorem sacTransferStep_eq_stellarAsset_transfer {ctx : LedgerState.Context}
     subst next
     exact StellarAsset.transfer_effect ctx st checked live spent received sender dest none amt
       events (Int.not_lt.mp hNeg) hAuth hExt hSpend hRec hEv
+
+/-- Explicit public decomposition of `StellarAsset.transferFrom` into its exact sequence of
+public host steps (`authorize`, `extend`, `SacAllowance.spend`, `spend`, `receive`, `transferEvent`).
+Proven equivalent to `StellarAsset.transferFrom` below via `StellarAsset.transfer_from_effect`. -/
+def sacTransferFromStep (ctx : LedgerState.Context) (state : LedgerState.State)
+    (spender owner dest : StellarAsset.Address) (amt : Int) : Except HostError LedgerState.State := do
+  if amt < 0 then throw (.hostError 0 8)
+  let checked ← StellarAsset.authorize state spender (some ctx)
+  let live ← StellarAsset.extend ctx checked
+  let allowStore ← SacAllowance.spend ctx.storage ctx.time live.store owner.value spender.value amt
+  let delegated := { live with store := allowStore }
+  let spent ← StellarAsset.spend ctx delegated owner amt
+  let received ← StellarAsset.receive ctx spent dest amt
+  let events ← StellarAsset.transferEvent ctx received owner dest none amt
+  return { received with events }
+
+/-- `sacTransferFromStep` agrees exactly with `StellarAsset.transferFrom` on every successful call. -/
+theorem sacTransferFromStep_eq_stellarAsset_transferFrom {ctx : LedgerState.Context}
+    {st next : LedgerState.State} {spender owner dest : StellarAsset.Address} {amt : Int}
+    (h : sacTransferFromStep ctx st spender owner dest amt = .ok next) :
+    StellarAsset.transferFrom ctx st spender owner dest amt = .ok next := by
+  unfold sacTransferFromStep at h
+  by_cases hNeg : amt < 0
+  · simp [hNeg, throw, throwThe, MonadExceptOf.throw, Bind.bind, Except.bind] at h
+  · simp only [hNeg, ↓reduceIte, Bind.bind, Except.bind] at h
+    obtain ⟨checked, hAuth, h⟩ := SacContractBalance.successfulBind h
+    obtain ⟨live, hExt, h⟩ := SacContractBalance.successfulBind h
+    obtain ⟨allowStore, hAllow, h⟩ := SacContractBalance.successfulBind h
+    obtain ⟨spent, hSpend, h⟩ := SacContractBalance.successfulBind h
+    obtain ⟨received, hRec, h⟩ := SacContractBalance.successfulBind h
+    obtain ⟨events, hEv, hPure⟩ := SacContractBalance.successfulBind h
+    simp only [Pure.pure, Except.pure, Except.ok.injEq] at hPure
+    subst next
+    exact StellarAsset.transfer_from_effect ctx st checked live spent received spender owner dest
+      amt allowStore events (Int.not_lt.mp hNeg) hAuth hExt hAllow hSpend hRec hEv
 
 /-- Cross-contract SAC transfer invoking `tokenId.transfer(sender, dest, amt)` through
 `HostBridge.invokeContract` (`LedgerState.call .prohibited`) and `sacTransferStep`
@@ -320,6 +365,22 @@ theorem storageRemoveOn_preserves_other_slots {Key Value DecodeError : Type} {en
     subst e1
     exact (SorobanLean.Host.Storage.del_contract_data_effect _ _ _ _ _ hr).2 slot
       (by simpa [withContractEnv, withContractCtx, Storage.Context.slot] using hNe)
+  · simp [Result.fail_eq_vis] at hRem
+
+theorem storageRemoveOn_clears_slot {Key Value DecodeError : Type} {env next : EnvState}
+    {cid : Auth.ContractId} {codec : Storage.Codec Key RuntimeVal Value RuntimeVal DecodeError}
+    {k : Key} (h : storageRemoveOn env cid codec k = ok next) :
+    next.state.store ⟨cid, .persistent, codec.encodeKey k⟩ = none := by
+  unfold storageRemoveOn at h
+  obtain ⟨e1, hRem, hRet⟩ := result_bind_ok h
+  simp only [ok.injEq] at hRet
+  subst next
+  unfold HostBridge.storageRemove at hRem
+  split at hRem
+  · rename_i store hr
+    simp only [ok.injEq] at hRem
+    subst e1
+    exact (SorobanLean.Host.Storage.del_contract_data_effect _ _ _ _ _ hr).1
   · simp [Result.fail_eq_vis] at hRem
 
 theorem emitEventOn_spec (env : EnvState) (cid : Auth.ContractId)
@@ -695,6 +756,236 @@ theorem sacTransferStep_conserves_sum
       sumBalances_update_single hNodup hDst hNextDst hNextOther
     rw [hStep2, hStep1]; omega
 
+private theorem sacAllowance_write_preserves_non_temp {ctx : LedgerState.StorageContext}
+    {time : SorobanLean.Host.Storage.LedgerTime} {store next : LedgerState.Store}
+    {owner spender : RuntimeVal} {amt : Int} {liveUntil : UInt32}
+    (h : SacAllowance.write ctx time store owner spender amt liveUntil = .ok next)
+    (slot : SorobanLean.Host.Storage.Slot Auth.ContractId RuntimeVal)
+    (hNT : slot.durability ≠ .temporary) :
+    next slot = store slot := by
+  have hValid : ¬(time.maxLiveUntil < liveUntil ∨ (0 < amt ∧ liveUntil < time.sequence)) := by
+    intro hInv; rw [SacAllowance.write_bad_deadline _ _ _ _ _ _ _ hInv] at h; contradiction
+  have hRead : ∃ existing, SacAllowance.readEntry ctx store owner spender = .ok existing := by
+    unfold SacAllowance.write at h
+    simp only [hValid, ↓reduceIte, Bind.bind, Except.bind] at h
+    obtain ⟨existing, hR, _⟩ := SacContractBalance.successfulBind h
+    exact ⟨existing, hR⟩
+  obtain ⟨existing, hR⟩ := hRead
+  by_cases hSkip : existing = none ∧ amt ≤ 0
+  · unfold SacAllowance.write at h
+    simp only [hValid, hR, hSkip.1, hSkip.2, and_self, ↓reduceIte, Bind.bind, Except.bind,
+      Pure.pure, Except.pure, Except.ok.injEq] at h
+    subst next; rfl
+  · have hEff := SacAllowance.write_effect ctx time store next owner spender amt liveUntil existing hR hSkip h
+    exact hEff.2.2.2 slot (fun hEq => hNT (hEq ▸ rfl))
+
+private theorem sacAllowance_spend_preserves_non_temp {ctx : LedgerState.StorageContext}
+    {time : SorobanLean.Host.Storage.LedgerTime} {store next : LedgerState.Store}
+    {owner spender : RuntimeVal} {amt : Int}
+    (h : SacAllowance.spend ctx time store owner spender amt = .ok next)
+    (slot : SorobanLean.Host.Storage.Slot Auth.ContractId RuntimeVal)
+    (hNT : slot.durability ≠ .temporary) :
+    next slot = store slot := by
+  unfold SacAllowance.spend at h
+  obtain ⟨existing, hR, h⟩ := SacContractBalance.successfulBind h
+  by_cases hLt : SacAllowance.available time existing < amt
+  · simp [hLt, Bind.bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
+  · by_cases hPos : 0 < amt
+    · cases existing with
+      | none => simp [hLt, hPos, throw, throwThe, MonadExceptOf.throw] at h
+      | some v =>
+        simp only [hLt, hPos, ↓reduceIte] at h
+        by_cases hFits : SacContractBalance.Fits (SacAllowance.available time (some v) - amt)
+        · simp only [hFits, ↓reduceIte] at h
+          exact sacAllowance_write_preserves_non_temp h slot hNT
+        · simp [hFits, throw, throwThe, MonadExceptOf.throw] at h
+    · simp only [hLt, hPos, ↓reduceIte, Pure.pure, Except.pure,
+        Except.ok.injEq] at h
+      subst next; rfl
+
+private theorem sacAllowance_read_after_write {ctx : LedgerState.StorageContext}
+    {time : SorobanLean.Host.Storage.LedgerTime} {store written : LedgerState.Store}
+    {owner spender : RuntimeVal} {amt allowed : Int} {liveUntil : UInt32}
+    (hW : SacAllowance.write ctx time store owner spender amt liveUntil = .ok written)
+    (hR : SacAllowance.read ctx time written owner spender = .ok allowed) :
+    (allowed = 0 ∨ allowed = amt) ∧ SacContractBalance.Fits allowed := by
+  have hValid : ¬(time.maxLiveUntil < liveUntil ∨ (0 < amt ∧ liveUntil < time.sequence)) := by
+    intro hInv; rw [SacAllowance.write_bad_deadline _ _ _ _ _ _ _ hInv] at hW; contradiction
+  have hRead0 : ∃ existing, SacAllowance.readEntry ctx store owner spender = .ok existing := by
+    unfold SacAllowance.write at hW
+    simp only [hValid, ↓reduceIte, Bind.bind, Except.bind] at hW
+    obtain ⟨existing, hR0, _⟩ := SacContractBalance.successfulBind hW
+    exact ⟨existing, hR0⟩
+  obtain ⟨existing, hR0⟩ := hRead0
+  by_cases hSkip : existing = none ∧ amt ≤ 0
+  · have hEqStore : written = store := by
+      unfold SacAllowance.write at hW
+      simp only [hValid, hR0, hSkip.1, hSkip.2, and_self, ↓reduceIte, Bind.bind, Except.bind,
+        Pure.pure, Except.pure, Except.ok.injEq] at hW
+      exact hW.symm
+    subst hEqStore
+    have hReadNone : SacAllowance.readEntry ctx written owner spender = .ok none := hSkip.1 ▸ hR0
+    have hZero := SacAllowance.read_missing ctx time written owner spender hReadNone
+    rw [hZero] at hR; simp only [Except.ok.injEq] at hR; subst allowed
+    exact ⟨Or.inl rfl, by decide⟩
+  · have hEff := SacAllowance.write_effect ctx time store written owner spender amt liveUntil existing hR0 hSkip hW
+    obtain ⟨hFits, hVal, _, _⟩ := hEff
+    obtain ⟨opt, hEntry, hAvail⟩ := SacContractBalance.map_eq_ok hR
+    have hOpt : opt = some ⟨amt, liveUntil⟩ := by
+      unfold SacAllowance.readEntry SacContractBalance.readLedgerSlot at hEntry
+      obtain ⟨rawOpt, hRaw, hDec⟩ := SacContractBalance.successfulBind hEntry
+      obtain ⟨_, _, hPure⟩ := SacContractBalance.successfulBind hRaw
+      simp only [Pure.pure, Except.pure, Except.ok.injEq] at hPure
+      rw [hVal] at hPure; cases hPure
+      simp only [Option.mapM, Functor.map, Except.map, SacAllowance.decode_encode ⟨amt, liveUntil⟩ hFits,
+        Except.ok.injEq] at hDec
+      exact hDec.symm
+    subst hOpt
+    unfold SacAllowance.available at hAvail
+    by_cases hExp : liveUntil < time.sequence
+    · simp only [hExp, ↓reduceIte] at hAvail; subst allowed
+      exact ⟨Or.inl rfl, by decide⟩
+    · simp only [hExp, ↓reduceIte] at hAvail; subst allowed
+      exact ⟨Or.inr rfl, hFits⟩
+
+theorem sacTransferFromStep_contract_balance_effect
+    {ctx : LedgerState.Context} {st next : LedgerState.State}
+    {spender : StellarAsset.Address} {owner dst : Auth.ContractId} {amt : Int}
+    (hT : sacTransferFromStep ctx st spender (.contract owner) (.contract dst) amt = .ok next) :
+    0 ≤ amt ∧
+    (owner = dst → ∀ p, sacBalOf ctx.contractId next.store p = sacBalOf ctx.contractId st.store p) ∧
+    (owner ≠ dst →
+      sacBalOf ctx.contractId next.store owner = sacBalOf ctx.contractId st.store owner - amt ∧
+      sacBalOf ctx.contractId next.store dst = sacBalOf ctx.contractId st.store dst + amt ∧
+      ∀ p, p ≠ owner → p ≠ dst →
+        sacBalOf ctx.contractId next.store p = sacBalOf ctx.contractId st.store p) := by
+  unfold sacTransferFromStep at hT
+  by_cases hNeg : amt < 0
+  · simp [hNeg, throw, throwThe, MonadExceptOf.throw, Bind.bind, Except.bind] at hT
+  · simp only [hNeg, ↓reduceIte, Bind.bind, Except.bind] at hT
+    have hNonneg : 0 ≤ amt := Int.not_lt.mp hNeg
+    obtain ⟨checked, hAuth, hT⟩ := SacContractBalance.successfulBind hT
+    obtain ⟨live, hExt, hT⟩ := SacContractBalance.successfulBind hT
+    obtain ⟨allowStore, hAllow, hT⟩ := SacContractBalance.successfulBind hT
+    obtain ⟨spent, hSpend, hT⟩ := SacContractBalance.successfulBind hT
+    obtain ⟨received, hRec, hT⟩ := SacContractBalance.successfulBind hT
+    obtain ⟨_, _, hPure⟩ := SacContractBalance.successfulBind hT
+    simp only [Pure.pure, Except.pure, Except.ok.injEq] at hPure
+    subst next
+    have hAuthStore : ∀ p, sacBalOf ctx.contractId checked.store p = sacBalOf ctx.contractId st.store p := by
+      intro p
+      apply sacBalOf_eq_of_slot_eq
+      apply StellarAsset.authorize_preserves_non_nonce_slots hAuth
+      intro key hEq
+      have hDur := congrArg SorobanLean.Host.Storage.Slot.durability hEq
+      simp [LedgerState.nonceSlot_durability] at hDur
+    have hExtStore : live.store = checked.store := by
+      unfold StellarAsset.extend at hExt
+      obtain ⟨_, _, hP⟩ := SacContractBalance.successfulBind hExt
+      simp only [Pure.pure, Except.pure, Except.ok.injEq] at hP
+      subst live; rfl
+    have hAllowBal : ∀ p, sacBalOf ctx.contractId allowStore p = sacBalOf ctx.contractId live.store p := by
+      intro p
+      apply sacBalOf_eq_of_slot_eq
+      exact sacAllowance_spend_preserves_non_temp hAllow _ (by simp)
+    obtain ⟨spentStore, hSpSt, hSpEq⟩ := SacContractBalance.map_eq_ok hSpend
+    obtain ⟨recStore, hRcSt, hRcEq⟩ := SacContractBalance.map_eq_ok hRec
+    have hSpStore : spent.store = spentStore := by rw [← hSpEq]
+    have hRcStore : received.store = recStore := by rw [← hRcEq]
+    rw [hSpStore] at hRcSt
+    have hSpEff := sacContract_spend_bal_effect hNonneg hSpSt
+    have hRcEff := sacContract_receive_bal_effect hRcSt
+    dsimp only [LedgerState.Context.contractId] at hAuthStore hAllowBal ⊢
+    refine ⟨hNonneg, fun hEq => ?_, fun hNe => ?_⟩
+    · subst hEq
+      intro p
+      by_cases hp : p = owner
+      · subst p
+        rw [hRcStore, hRcEff.1, hSpEff.1, hAllowBal owner, hExtStore, hAuthStore owner]; omega
+      · rw [hRcStore, hRcEff.2 p hp, hSpEff.2 p hp, hAllowBal p, hExtStore, hAuthStore p]
+    · refine ⟨?_, ?_, fun p hp1 hp2 => ?_⟩
+      · rw [hRcStore, hRcEff.2 owner hNe, hSpEff.1, hAllowBal owner, hExtStore, hAuthStore owner]
+      · rw [hRcStore, hRcEff.1, hSpEff.2 dst (Ne.symm hNe), hAllowBal dst, hExtStore, hAuthStore dst]
+      · rw [hRcStore, hRcEff.2 p hp2, hSpEff.2 p hp1, hAllowBal p, hExtStore, hAuthStore p]
+
+theorem sacTransferFromStep_conserves_sum
+    {ctx : LedgerState.Context} {st next : LedgerState.State}
+    {spender : StellarAsset.Address} {owner dst : Auth.ContractId} {amt : Int}
+    {parties : List Auth.ContractId}
+    (hNodup : parties.Nodup) (hOwner : owner ∈ parties) (hDst : dst ∈ parties)
+    (hT : sacTransferFromStep ctx st spender (.contract owner) (.contract dst) amt = .ok next) :
+    sumBalances ctx.contractId next.store parties = sumBalances ctx.contractId st.store parties := by
+  obtain ⟨hNonneg, hSame, hDiff⟩ := sacTransferFromStep_contract_balance_effect hT
+  by_cases hEq : owner = dst
+  · exact sumBalances_congr fun p _ => hSame hEq p
+  · obtain ⟨hOwnBal, hDstBal, hOther⟩ := hDiff hEq
+    let mid : LedgerState.Store := fun slot =>
+      if slot = ⟨ctx.contractId, .persistent, SacContractBalance.key owner⟩ then next.store slot
+      else st.store slot
+    have hMidOwn : sacBalOf ctx.contractId mid owner = sacBalOf ctx.contractId st.store owner + (-amt) := by
+      have h1 : sacBalOf ctx.contractId mid owner = sacBalOf ctx.contractId next.store owner :=
+        sacBalOf_eq_of_slot_eq (by simp [mid])
+      rw [h1, hOwnBal]; omega
+    have hMidOther : ∀ p ∈ parties, p ≠ owner → sacBalOf ctx.contractId mid p = sacBalOf ctx.contractId st.store p := by
+      intro p _ hne
+      apply sacBalOf_eq_of_slot_eq
+      have hSlotNe : (⟨ctx.contractId, .persistent, SacContractBalance.key p⟩ :
+          SorobanLean.Host.Storage.Slot Auth.ContractId RuntimeVal) ≠
+          ⟨ctx.contractId, .persistent, SacContractBalance.key owner⟩ := by
+        intro heq; apply hne
+        exact SacContractBalance.key_injective (by simpa using heq)
+      simp [mid, hSlotNe]
+    have hStep1 : sumBalances ctx.contractId mid parties = sumBalances ctx.contractId st.store parties + (-amt) :=
+      sumBalances_update_single hNodup hOwner hMidOwn hMidOther
+    have hNextDst : sacBalOf ctx.contractId next.store dst = sacBalOf ctx.contractId mid dst + amt := by
+      rw [hMidOther dst hDst (Ne.symm hEq), hDstBal]
+    have hNextOther : ∀ p ∈ parties, p ≠ dst → sacBalOf ctx.contractId next.store p = sacBalOf ctx.contractId mid p := by
+      intro p hp hne
+      by_cases hpo : p = owner
+      · subst hpo; exact (sacBalOf_eq_of_slot_eq (by simp [mid])).symm
+      · rw [hMidOther p hp hpo, hOther p hpo hne]
+    have hStep2 : sumBalances ctx.contractId next.store parties = sumBalances ctx.contractId mid parties + amt :=
+      sumBalances_update_single hNodup hDst hNextDst hNextOther
+    rw [hStep2, hStep1]; omega
+
+theorem sacTransferFromStep_preserves_non_sac_slots
+    {ctx : LedgerState.Context} {st next : LedgerState.State}
+    {spender : StellarAsset.Address} {owner dst : Auth.ContractId} {amt : Int}
+    (hT : sacTransferFromStep ctx st spender (.contract owner) (.contract dst) amt = .ok next)
+    (slot : SorobanLean.Host.Storage.Slot Auth.ContractId RuntimeVal)
+    (hNonTemp : slot.durability ≠ .temporary)
+    (hOutside : ∀ o, slot ≠ ⟨ctx.contractId, .persistent, SacContractBalance.key o⟩) :
+    next.store slot = st.store slot := by
+  unfold sacTransferFromStep at hT
+  by_cases hNeg : amt < 0
+  · simp [hNeg, throw, throwThe, MonadExceptOf.throw, Bind.bind, Except.bind] at hT
+  · simp only [hNeg, ↓reduceIte, Bind.bind, Except.bind] at hT
+    obtain ⟨checked, hAuth, hT⟩ := SacContractBalance.successfulBind hT
+    obtain ⟨live, hExt, hT⟩ := SacContractBalance.successfulBind hT
+    obtain ⟨allowStore, hAllow, hT⟩ := SacContractBalance.successfulBind hT
+    obtain ⟨spent, hSpend, hT⟩ := SacContractBalance.successfulBind hT
+    obtain ⟨received, hRec, hT⟩ := SacContractBalance.successfulBind hT
+    obtain ⟨_, _, hPure⟩ := SacContractBalance.successfulBind hT
+    simp only [Pure.pure, Except.pure, Except.ok.injEq] at hPure
+    subst next
+    have hRecSlot : received.store slot = spent.store slot := by
+      obtain ⟨s, hs, hEq⟩ := SacContractBalance.map_eq_ok hRec; cases hEq
+      exact SacContractBalance.receive_preserves_other_slot _ _ _ _ _ _ _ _ hs slot (hOutside dst)
+    have hSpSlot : spent.store slot = allowStore slot := by
+      obtain ⟨s, hs, hEq⟩ := SacContractBalance.map_eq_ok hSpend; cases hEq
+      exact SacContractBalance.spend_preserves_other_slot _ _ _ _ _ _ _ hs slot (hOutside owner)
+    have hAllowSlot : allowStore slot = live.store slot :=
+      sacAllowance_spend_preserves_non_temp hAllow slot hNonTemp
+    have hExtSlot : live.store = checked.store := by
+      unfold StellarAsset.extend at hExt
+      obtain ⟨_, _, hP⟩ := SacContractBalance.successfulBind hExt
+      simp only [Pure.pure, Except.pure, Except.ok.injEq] at hP
+      subst live; rfl
+    have hAuthSlot : checked.store slot = st.store slot :=
+      StellarAsset.authorize_preserves_non_nonce_slots hAuth slot fun key hEq =>
+        hNonTemp (hEq ▸ LedgerState.nonceSlot_durability key)
+    exact hRecSlot.trans (hSpSlot.trans (hAllowSlot.trans (by rw [hExtSlot, hAuthSlot])))
+
 /-- Direct `HostBridge.sacTransfer` agreement & multi-party balance conservation whenever
 `sacTransferStep` succeeds. -/
 theorem sacTransfer_of_step_conserves_sum
@@ -847,6 +1138,25 @@ section ProtocolModel
 /-- Basis-point denominator (`10_000`) matching `common::constants::BPS`. -/
 def BPS : Int := 10000
 
+/-- WAD fixed-point scale (`10^18`) matching `common::constants::WAD`. -/
+def WAD : Int := 10^18
+
+/-- Bad-debt socialization USD ceiling (`5 * 10^18` WAD USD = `5 WAD`) matching
+`contracts/controller/src/constants.rs:BAD_DEBT_USD_THRESHOLD`. -/
+def BAD_DEBT_USD_THRESHOLD : Int := 5 * WAD
+
+/-- Convert a raw token amount (with `decimals` fractional digits) and WAD USD oracle price
+`priceWad` into WAD USD valuation (`(amount * priceWad) / 10^decimals`). -/
+def assetUsdWad (amount priceWad : Int) (decimals : Nat) : Int :=
+  (amount * priceWad) / ((10 : Int) ^ decimals)
+
+/-- Bad-debt socialization predicate matching `is_socializable_bad_debt` in
+`contracts/controller/src/positions/liquidation/curve.rs:42-44`:
+admits socialization iff `totalDebtUsdWad > totalColUsdWad` (strict insolvency) AND
+`totalColUsdWad ≤ BAD_DEBT_USD_THRESHOLD` (`5 WAD` USD). -/
+def isSocializableBadDebt (totalDebtUsdWad totalColUsdWad : Int) : Bool :=
+  decide (totalDebtUsdWad > totalColUsdWad ∧ totalColUsdWad ≤ BAD_DEBT_USD_THRESHOLD)
+
 /-- Maximum combined static + referral fee in basis points (`10%`) matching
 `contracts/swap-aggregator/src/constants.rs:FEE_CAP`. -/
 def SWAP_FEE_CAP : Nat := 1000
@@ -992,13 +1302,20 @@ def swapFeeCodec : Storage.Codec Auth.ContractId RuntimeVal Int RuntimeVal HostE
     | .int128 .signed v => .ok v.toInt
     | _ => .error HostError.unexpectedType
 
-/-- Persistent storage codec for DeFindex `VaultAccount(vault) ↦ accountId` under `defindexId`. -/
-def vaultAccountCodec : Storage.Codec Auth.ContractId RuntimeVal Nat RuntimeVal HostError where
-  encodeKey vault := .vector [.symbol "VaultAccount".toUTF8, .contractAddress vault]
+/-- Persistent storage codec for DeFindex `VaultAccount(vault) ↦ accountId` under `defindexId`,
+keyed by the authenticated `StellarAsset.Address` (`DataKey::VaultAccount(from)` in
+`contracts/defindex-strategy/src/lib.rs:366`). -/
+def vaultAccountCodec : Storage.Codec StellarAsset.Address RuntimeVal Nat RuntimeVal HostError where
+  encodeKey vault := .vector [.symbol "VaultAccount".toUTF8, vault.value]
   encodeValue aid := .u64 (BitVec.ofNat 64 aid)
   decodeValue
     | .u64 v => .ok v.toNat
     | _ => .error HostError.unexpectedType
+
+theorem vaultAccountCodec_encodeKey_injective {v₁ v₂ : StellarAsset.Address}
+    (h : vaultAccountCodec.encodeKey v₁ = vaultAccountCodec.encodeKey v₂) : v₁ = v₂ := by
+  cases v₁ <;> cases v₂ <;> simp [vaultAccountCodec, StellarAsset.Address.value] at h ⊢
+  all_goals exact h
 
 /-! ### Reusable Cross-Contract Call Combinators over `HostBridge.invokeContract` -/
 
@@ -1112,6 +1429,213 @@ theorem nestedSacTransfer_preserves_other_token {baseCtx : LedgerState.Context}
   intro o hEq
   exact hNe (congrArg SorobanLean.Host.Storage.Slot.contract hEq)
 
+/-- Execute a nested `StellarAsset.approve` inside a `LedgerState.State` monad. -/
+def nestedSacApprove (baseCtx : LedgerState.Context) (tokenId : Auth.ContractId)
+    (owner spender : StellarAsset.Address) (amt : Int) (liveUntil : UInt32) :
+    ExceptT HostError (StateM LedgerState.State) Unit := fun st =>
+  let tokenCtx := withContractCtx baseCtx tokenId
+  let args := [owner.value, spender.value, StellarAsset.intValue amt, .u32 liveUntil.toBitVec]
+  let (res, nextSt) := LedgerState.call .prohibited tokenId "approve" args
+    (LedgerState.liftExcept fun s =>
+      (StellarAsset.approve tokenCtx s owner spender amt liveUntil).map (.void, ·)) st
+  match res with
+  | .ok _ => (.ok (), nextSt)
+  | .error e => (.error e, nextSt)
+
+/-- Execute a nested `StellarAsset.allowance` query inside a `LedgerState.State` monad. -/
+def nestedSacAllowance (baseCtx : LedgerState.Context) (tokenId : Auth.ContractId)
+    (owner spender : StellarAsset.Address) :
+    ExceptT HostError (StateM LedgerState.State) Int := fun st =>
+  let tokenCtx := withContractCtx baseCtx tokenId
+  let args := [owner.value, spender.value]
+  let (res, nextSt) := LedgerState.call .prohibited tokenId "allowance" args
+    (LedgerState.liftExcept fun s =>
+      (StellarAsset.allowance tokenCtx s owner spender).map fun (q, s') =>
+        (StellarAsset.intValue q, s')) st
+  match res with
+  | .ok val =>
+    match StellarAsset.amount val with
+    | .ok q => (.ok q, nextSt)
+    | .error e => (.error e, nextSt)
+  | .error e => (.error e, nextSt)
+
+/-- Execute a nested `StellarAsset.transferFrom` inside a `LedgerState.State` monad using
+`sacTransferFromStep` (proven equal to `StellarAsset.transferFrom`). -/
+def nestedSacTransferFrom (baseCtx : LedgerState.Context) (tokenId : Auth.ContractId)
+    (spender owner dest : StellarAsset.Address) (amt : Int) :
+    ExceptT HostError (StateM LedgerState.State) Unit := fun st =>
+  let tokenCtx := withContractCtx baseCtx tokenId
+  let args := [spender.value, owner.value, dest.value, StellarAsset.intValue amt]
+  let (res, nextSt) := LedgerState.call .prohibited tokenId "transfer_from" args
+    (LedgerState.liftExcept fun s =>
+      (sacTransferFromStep tokenCtx s spender owner dest amt).map (.void, ·)) st
+  match res with
+  | .ok _ => (.ok (), nextSt)
+  | .error e => (.error e, nextSt)
+
+theorem nestedSacApprove_elim {baseCtx : LedgerState.Context} {tokenId : Auth.ContractId}
+    {owner spender : StellarAsset.Address} {amt : Int} {liveUntil : UInt32}
+    {st nextSt : LedgerState.State}
+    (h : (nestedSacApprove baseCtx tokenId owner spender amt liveUntil).run st = (.ok (), nextSt)) :
+    0 ≤ amt ∧
+    (∃ store0, SacAllowance.write (withContractCtx baseCtx tokenId).storage
+      (withContractCtx baseCtx tokenId).time store0 owner.value spender.value amt liveUntil =
+        .ok nextSt.store) ∧
+    ∀ slot, slot.durability ≠ .temporary → nextSt.store slot = st.store slot := by
+  dsimp only [ExceptT.run, nestedSacApprove, LedgerState.call] at h
+  cases hRe : LedgerState.checkReentry .prohibited st.activeFrames tokenId with
+  | error => simp only [hRe] at h; cases (Prod.mk.inj h).1
+  | ok u =>
+    cases u
+    simp only [hRe] at h
+    dsimp only [ExceptT.run, LedgerState.liftExcept] at h
+    cases hApp : StellarAsset.approve (withContractCtx baseCtx tokenId)
+        (LedgerState.pushAuthFrame ⟨tokenId, "approve",
+          [owner.value, spender.value, StellarAsset.intValue amt, .u32 liveUntil.toBitVec]⟩ st)
+        owner spender amt liveUntil with
+    | error => simp only [hApp, Except.map] at h; cases (Prod.mk.inj h).1
+    | ok childSt =>
+      simp only [hApp, Except.map] at h
+      have hEq : LedgerState.popAuthFrame childSt = nextSt := (Prod.mk.inj h).2
+      subst hEq
+      unfold StellarAsset.approve at hApp
+      by_cases hNeg : amt < 0
+      · simp [hNeg, throw, throwThe, MonadExceptOf.throw, Bind.bind, Except.bind] at hApp
+      · simp only [hNeg, ↓reduceIte, Bind.bind, Except.bind] at hApp
+        obtain ⟨checked, hAuth, hApp⟩ := SacContractBalance.successfulBind hApp
+        obtain ⟨live, hExt, hApp⟩ := SacContractBalance.successfulBind hApp
+        obtain ⟨store, hW, hEmit⟩ := SacContractBalance.successfulBind hApp
+        have hChildStore : childSt.store = store := by
+          obtain ⟨evs, _, hPure⟩ := SacContractBalance.successfulBind hEmit
+          simp only [Pure.pure, Except.pure, Except.ok.injEq] at hPure
+          subst childSt; rfl
+        have hPopStore : (LedgerState.popAuthFrame childSt).store = store := hChildStore
+        have hExtStore : live.store = checked.store := by
+          unfold StellarAsset.extend at hExt
+          obtain ⟨_, _, hP⟩ := SacContractBalance.successfulBind hExt
+          simp only [Pure.pure, Except.pure, Except.ok.injEq] at hP
+          subst live; rfl
+        refine ⟨Int.not_lt.mp hNeg, ⟨live.store, hPopStore ▸ hW⟩, fun slot hNT => ?_⟩
+        rw [hPopStore, sacAllowance_write_preserves_non_temp hW slot hNT, hExtStore]
+        exact StellarAsset.authorize_preserves_non_nonce_slots hAuth slot fun key hK =>
+          hNT (hK ▸ LedgerState.nonceSlot_durability key)
+
+theorem nestedSacAllowance_elim {baseCtx : LedgerState.Context} {tokenId : Auth.ContractId}
+    {owner spender : StellarAsset.Address} {q : Int} {st nextSt : LedgerState.State}
+    (h : (nestedSacAllowance baseCtx tokenId owner spender).run st = (.ok q, nextSt)) :
+    (∃ rawQ,
+      SacAllowance.read (withContractCtx baseCtx tokenId).storage
+        (withContractCtx baseCtx tokenId).time st.store owner.value spender.value = .ok rawQ ∧
+      StellarAsset.amount (StellarAsset.intValue rawQ) = .ok q) ∧
+    nextSt.store = st.store := by
+  dsimp only [ExceptT.run, nestedSacAllowance, LedgerState.call] at h
+  cases hRe : LedgerState.checkReentry .prohibited st.activeFrames tokenId with
+  | error => simp only [hRe] at h; cases (Prod.mk.inj h).1
+  | ok u =>
+    cases u
+    simp only [hRe] at h
+    dsimp only [ExceptT.run, LedgerState.liftExcept] at h
+    cases hAll : StellarAsset.allowance (withContractCtx baseCtx tokenId)
+        (LedgerState.pushAuthFrame ⟨tokenId, "allowance", [owner.value, spender.value]⟩ st)
+        owner spender with
+    | error => simp only [hAll, Except.map] at h; cases (Prod.mk.inj h).1
+    | ok pair =>
+      rcases pair with ⟨rawQ, childSt⟩
+      simp only [hAll, Except.map] at h
+      cases hAmt : StellarAsset.amount (StellarAsset.intValue rawQ) with
+      | error => simp only [hAmt] at h; cases (Prod.mk.inj h).1
+      | ok q' =>
+        simp only [hAmt] at h
+        have hQ : q' = q := Except.ok.inj (Prod.mk.inj h).1
+        have hSt : LedgerState.popAuthFrame childSt = nextSt := (Prod.mk.inj h).2
+        subst hQ; subst hSt
+        unfold StellarAsset.allowance at hAll
+        obtain ⟨live, hExt, hAll⟩ := SacContractBalance.successfulBind hAll
+        obtain ⟨rawQ', hRead, hPure⟩ := SacContractBalance.successfulBind hAll
+        simp only [Pure.pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hPure
+        obtain ⟨rfl, rfl⟩ := hPure
+        have hExtStore : live.store = st.store := by
+          unfold StellarAsset.extend at hExt
+          obtain ⟨_, _, hP⟩ := SacContractBalance.successfulBind hExt
+          simp only [Pure.pure, Except.pure, Except.ok.injEq] at hP
+          subst live; rfl
+        rw [hExtStore] at hRead
+        exact ⟨⟨rawQ', hRead, hAmt⟩, hExtStore⟩
+
+theorem nestedSacTransferFrom_elim {baseCtx : LedgerState.Context} {tokenId : Auth.ContractId}
+    {spender owner dest : StellarAsset.Address} {amt : Int} {st nextSt : LedgerState.State}
+    (h : (nestedSacTransferFrom baseCtx tokenId spender owner dest amt).run st = (.ok (), nextSt)) :
+    ∃ childSt,
+      sacTransferFromStep (withContractCtx baseCtx tokenId)
+        (LedgerState.pushAuthFrame ⟨tokenId, "transfer_from",
+          [spender.value, owner.value, dest.value, StellarAsset.intValue amt]⟩ st)
+        spender owner dest amt = .ok childSt ∧
+      StellarAsset.transferFrom (withContractCtx baseCtx tokenId)
+        (LedgerState.pushAuthFrame ⟨tokenId, "transfer_from",
+          [spender.value, owner.value, dest.value, StellarAsset.intValue amt]⟩ st)
+        spender owner dest amt = .ok childSt ∧
+      nextSt = LedgerState.popAuthFrame childSt ∧
+      nextSt.store = childSt.store ∧
+      nextSt.events = childSt.events := by
+  dsimp only [ExceptT.run, nestedSacTransferFrom, LedgerState.call] at h
+  cases hRe : LedgerState.checkReentry .prohibited st.activeFrames tokenId with
+  | error => simp only [hRe] at h; cases (Prod.mk.inj h).1
+  | ok u =>
+    cases u
+    simp only [hRe] at h
+    dsimp only [ExceptT.run, LedgerState.liftExcept] at h
+    cases hT : sacTransferFromStep (withContractCtx baseCtx tokenId)
+        (LedgerState.pushAuthFrame ⟨tokenId, "transfer_from",
+          [spender.value, owner.value, dest.value, StellarAsset.intValue amt]⟩ st)
+        spender owner dest amt with
+    | error => simp only [hT, Except.map] at h; cases (Prod.mk.inj h).1
+    | ok childSt =>
+      simp only [hT, Except.map] at h
+      have hEq : LedgerState.popAuthFrame childSt = nextSt := (Prod.mk.inj h).2
+      subst hEq
+      exact ⟨childSt, rfl, sacTransferFromStep_eq_stellarAsset_transferFrom hT, rfl, rfl, rfl⟩
+
+theorem nestedSacTransferFrom_balance_effect {baseCtx : LedgerState.Context}
+    {tokenId : Auth.ContractId} {spender : StellarAsset.Address} {owner dst : Auth.ContractId}
+    {amt : Int} {st nextSt : LedgerState.State}
+    (h : (nestedSacTransferFrom baseCtx tokenId spender (.contract owner) (.contract dst) amt).run st =
+      (.ok (), nextSt)) :
+    0 ≤ amt ∧
+    (owner = dst → ∀ p, sacBalOf tokenId nextSt.store p = sacBalOf tokenId st.store p) ∧
+    (owner ≠ dst →
+      sacBalOf tokenId nextSt.store owner = sacBalOf tokenId st.store owner - amt ∧
+      sacBalOf tokenId nextSt.store dst = sacBalOf tokenId st.store dst + amt ∧
+      ∀ p, p ≠ owner → p ≠ dst →
+        sacBalOf tokenId nextSt.store p = sacBalOf tokenId st.store p) := by
+  obtain ⟨childSt, hStep, _, _, hSt, _⟩ := nestedSacTransferFrom_elim h
+  have hEff := sacTransferFromStep_contract_balance_effect hStep
+  simpa [withContractCtx, LedgerState.Context.contractId, LedgerState.pushAuthFrame, hSt] using hEff
+
+theorem nestedSacTransferFrom_conserves_sum {baseCtx : LedgerState.Context}
+    {tokenId : Auth.ContractId} {spender : StellarAsset.Address} {owner dst : Auth.ContractId}
+    {amt : Int} {st nextSt : LedgerState.State} {parties : List Auth.ContractId}
+    (hNodup : parties.Nodup) (hOwner : owner ∈ parties) (hDst : dst ∈ parties)
+    (h : (nestedSacTransferFrom baseCtx tokenId spender (.contract owner) (.contract dst) amt).run st =
+      (.ok (), nextSt)) :
+    sumBalances tokenId nextSt.store parties = sumBalances tokenId st.store parties := by
+  obtain ⟨childSt, hStep, _, _, hSt, _⟩ := nestedSacTransferFrom_elim h
+  have hSum := sacTransferFromStep_conserves_sum hNodup hOwner hDst hStep
+  simpa [withContractCtx, LedgerState.Context.contractId, LedgerState.pushAuthFrame, hSt] using hSum
+
+theorem nestedSacTransferFrom_preserves_non_sac_slots {baseCtx : LedgerState.Context}
+    {tokenId : Auth.ContractId} {spender : StellarAsset.Address} {owner dest : Auth.ContractId}
+    {amt : Int} {st nextSt : LedgerState.State}
+    (h : (nestedSacTransferFrom baseCtx tokenId spender (.contract owner) (.contract dest) amt).run st =
+      (.ok (), nextSt))
+    (slot : SorobanLean.Host.Storage.Slot Auth.ContractId RuntimeVal)
+    (hNonTemp : slot.durability ≠ .temporary)
+    (hOutside : ∀ o, slot ≠ ⟨tokenId, .persistent, SacContractBalance.key o⟩) :
+    nextSt.store slot = st.store slot := by
+  obtain ⟨childSt, hStep, _, _, hSt, _⟩ := nestedSacTransferFrom_elim h
+  rw [hSt]
+  exact sacTransferFromStep_preserves_non_sac_slots hStep slot hNonTemp
+    (fun o => by simpa [withContractCtx, LedgerState.Context.contractId] using hOutside o)
+
 theorem nestedStorageSet_elim {Key Value DecodeError : Type} {baseCtx : LedgerState.Context}
     {calleeId : Auth.ContractId}
     {codec : Storage.Codec Key RuntimeVal Value RuntimeVal DecodeError}
@@ -1132,6 +1656,24 @@ theorem nestedStorageSet_elim {Key Value DecodeError : Type} {baseCtx : LedgerSt
     refine ⟨rfl, fun slot hNe => ?_⟩
     exact (SorobanLean.Host.Storage.put_contract_data_effect _ _ _ _ _ _ hs).2.2 slot
       (by simpa [withContractCtx, SorobanLean.Host.Storage.Context.slot] using hNe)
+
+theorem nestedStorageSet_writes_value {Key Value DecodeError : Type} {baseCtx : LedgerState.Context}
+    {calleeId : Auth.ContractId}
+    {codec : Storage.Codec Key RuntimeVal Value RuntimeVal DecodeError}
+    {key : Key} {value : Value} {st nextSt : LedgerState.State}
+    (h : (nestedStorageSet baseCtx calleeId codec key value).run st = (.ok (), nextSt)) :
+    SorobanLean.Host.Storage.valueAt nextSt.store ⟨calleeId, .persistent, codec.encodeKey key⟩ =
+      some (codec.encodeValue value) := by
+  dsimp only [ExceptT.run, nestedStorageSet] at h
+  cases hs : Storage.set (withContractCtx baseCtx calleeId).storage st.store .persistent codec key value with
+  | error err =>
+    rw [hs] at h
+    cases (Prod.mk.inj h).1
+  | ok store =>
+    rw [hs] at h
+    have hEq : { st with store := store } = nextSt := (Prod.mk.inj h).2
+    subst hEq
+    exact (SorobanLean.Host.Storage.put_contract_data_effect _ _ _ _ _ _ hs).1
 
 /-- Unpack a sequential bind inside `ExceptT HostError (StateM LedgerState.State)`. -/
 theorem exceptState_bind_ok {α β : Type}
@@ -1722,6 +2264,38 @@ theorem controllerRepayFlow_conservation_and_isolation (addrs : ProtocolAddrs)
     exact (HostBridge.requireAuth_preserves_non_nonce_slots_and_events h1).2 slot fun key hEq =>
       hNT (hEq ▸ LedgerState.nonceSlot_durability key)
 
+theorem invokeTransferWriteEmit_writes_value {Key Value DecodeError : Type} {env next : EnvState}
+    {calleeId : Auth.ContractId} {func : String} {args : List RuntimeVal}
+    {tokenId : Auth.ContractId} {sender dest : StellarAsset.Address} {amt : Int}
+    {codec : Storage.Codec Key RuntimeVal Value RuntimeVal DecodeError}
+    {key : Key} {value : Value} {topic : String} {evData : RuntimeVal}
+    (h : invokeTransferWriteEmit env calleeId func args tokenId sender dest amt
+      codec key value topic evData = ok next) :
+    SorobanLean.Host.Storage.valueAt next.state.store ⟨calleeId, .persistent, codec.encodeKey key⟩ =
+      some (codec.encodeValue value) ∧
+    (∀ slot, slot.durability ≠ .temporary →
+      (∀ owner, slot ≠ ⟨tokenId, .persistent, SacContractBalance.key owner⟩) →
+      slot ≠ ⟨calleeId, .persistent, codec.encodeKey key⟩ →
+      next.state.store slot = env.state.store slot) := by
+  unfold invokeTransferWriteEmit at h
+  obtain ⟨⟨_, mid⟩, hInv, hRet⟩ := result_bind_ok h
+  simp only [ok.injEq] at hRet; subst next
+  obtain ⟨childSt, _, hRun, rfl⟩ := invokeContract_elim hInv
+  obtain ⟨⟨⟩, s1, hTr, hRun⟩ := exceptState_bind_ok hRun
+  obtain ⟨⟨⟩, s2, hSet, hRun⟩ := exceptState_bind_ok hRun
+  obtain ⟨⟨⟩, s3, hEv, hPure⟩ := exceptState_bind_ok hRun
+  dsimp only [ExceptT.run, nestedEmitEvent, Pure.pure, ExceptT.pure, StateT.pure] at hEv hPure
+  have hS3 : { s2 with events := Events.publish s2.events calleeId [.symbol topic.toUTF8] evData } = s3 :=
+    (Prod.mk.inj hEv).2
+  have hCh : s3 = childSt := (Prod.mk.inj hPure).2
+  subst hCh; subst hS3
+  obtain ⟨_, hSlot2⟩ := nestedStorageSet_elim hSet
+  refine ⟨by change SorobanLean.Host.Storage.valueAt s2.store _ = _; exact nestedStorageSet_writes_value hSet,
+    fun slot hNT hNonSac hNonKey => ?_⟩
+  change s2.store slot = _
+  rw [hSlot2 slot hNonKey]
+  exact nestedSacTransfer_preserves_non_sac_slots hTr slot hNT hNonSac
+
 /-! ### 3.5 Controller Liquidation Flow (Repay + Excess Refund + Seizure + Bad-Debt Socialization) -/
 
 structure LiquidateRequest where
@@ -1732,7 +2306,10 @@ structure LiquidateRequest where
   repayOffered : Int
   seizedGross : Int
   protocolFee : Int
-  dustCap : Int
+  colPriceWad : Int
+  debtPriceWad : Int
+  colDecimals : Nat
+  debtDecimals : Nat
   debtMarket : PoolMarketState
   colMarket : PoolMarketState
   account : AccountPositionState
@@ -1741,8 +2318,9 @@ def controllerLiquidateFlow (addrs : ProtocolAddrs) (liquidator : StellarAsset.A
     (env : EnvState) (req : LiquidateRequest) :
     Result ((AccountPositionState × Int × Int × Bool) × EnvState) := do
   let e1 ← HostBridge.requireAuth env liquidator
-  -- Must be unhealthy (`!isHealthyHf`), with valid positive repayment and bounded seizure/fee
+  -- Must be unhealthy (`!isHealthyHf`), with positive oracle prices, valid repayment and bounded seizure/fee
   let () ← requireCond (!req.account.isHealthyHf)
+  let () ← requireCond (decide (0 < req.colPriceWad ∧ 0 < req.debtPriceWad))
   let () ← requireCond (decide (0 < req.repayOffered ∧ 0 < req.account.debt))
   let () ← requireCond (decide (0 < req.seizedGross ∧ req.seizedGross ≤ req.account.collateral))
   let () ← requireCond (decide (0 ≤ req.protocolFee ∧ req.protocolFee ≤ req.seizedGross))
@@ -1772,10 +2350,14 @@ def controllerLiquidateFlow (addrs : ProtocolAddrs) (liquidator : StellarAsset.A
     req.colTokenId (.contract addrs.poolId) liquidator seizedNet
     poolMarketCodec ⟨req.hubId, req.colTokenId⟩ colMarket1
     "pool_liq_seize" (StellarAsset.intValue seizedNet)
-  -- 3. Optional bad-debt socialization when insolvent dust remains (zero token movement)
+  -- 3. Optional bad-debt socialization (`curve.rs:42-44`): requires BOTH strict insolvency
+  -- (`remDebtUsdWad > remColUsdWad`) AND `remColUsdWad ≤ BAD_DEBT_USD_THRESHOLD` (`5 WAD` USD).
   let remDebt := req.account.debt - netRepay
   let remCol := req.account.collateral - req.seizedGross
-  let socialized := decide (remDebt > 0 ∧ remCol ≤ req.dustCap)
+  let remColUsdWad := assetUsdWad remCol req.colPriceWad req.colDecimals
+  let remDebtUsdWad := assetUsdWad remDebt req.debtPriceWad req.debtDecimals
+  let socialized :=
+    decide (remDebt > 0 ∧ remDebtUsdWad > remColUsdWad ∧ remColUsdWad ≤ BAD_DEBT_USD_THRESHOLD)
   let (e5, finalDebt) ←
     if socialized then
       let debtMarket2 : PoolMarketState :=
@@ -1814,6 +2396,53 @@ theorem controllerLiquidateFlow_healthy_rejected_rollback (addrs : ProtocolAddrs
   apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env liquidator); intro e1
   simp [hHealthy]
 
+/-- `controllerLiquidateFlow` NEVER socializes debt when the post-liquidation position is
+solvent (`remDebtUsdWad ≤ remColUsdWad`), even if remaining collateral USD value is at or below
+`BAD_DEBT_USD_THRESHOLD` (`5 WAD`). Matches `is_socializable_bad_debt` in
+`contracts/controller/src/positions/liquidation/curve.rs:42-44`. -/
+theorem controllerLiquidateFlow_solvent_never_socializes (addrs : ProtocolAddrs)
+    (liquidator : StellarAsset.Address) (env next : EnvState) (req : LiquidateRequest)
+    (aOut : AccountPositionState) (excess seizedNet : Int) (socialized : Bool)
+    (hFlow : controllerLiquidateFlow addrs liquidator env req =
+      ok ((aOut, excess, seizedNet, socialized), next))
+    (hSolvent :
+      assetUsdWad (req.account.debt - min req.repayOffered req.account.debt)
+        req.debtPriceWad req.debtDecimals ≤
+      assetUsdWad (req.account.collateral - req.seizedGross)
+        req.colPriceWad req.colDecimals) :
+    socialized = false ∧
+      aOut.debt = req.account.debt - min req.repayOffered req.account.debt := by
+  unfold controllerLiquidateFlow at hFlow
+  obtain ⟨e1, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e2, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e3, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e4, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨e5, finalDebt⟩, h5, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e6, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e7, _, hRet⟩ := result_bind_ok hFlow
+  simp only [ok.injEq, Prod.mk.injEq] at hRet
+  obtain ⟨⟨rfl, rfl, rfl, rfl⟩, rfl⟩ := hRet
+  have hNotSoc :
+      decide (req.account.debt - min req.repayOffered req.account.debt > 0 ∧
+        assetUsdWad (req.account.debt - min req.repayOffered req.account.debt)
+          req.debtPriceWad req.debtDecimals >
+        assetUsdWad (req.account.collateral - req.seizedGross)
+          req.colPriceWad req.colDecimals ∧
+        assetUsdWad (req.account.collateral - req.seizedGross)
+          req.colPriceWad req.colDecimals ≤ BAD_DEBT_USD_THRESHOLD) = false := by
+    simp only [decide_eq_false_iff_not, not_and]
+    intro _ hGt
+    omega
+  simp only [hNotSoc, Bool.false_eq_true, ↓reduceIte, ok.injEq, Prod.mk.injEq] at h5
+  obtain ⟨_, rfl⟩ := h5
+  exact ⟨hNotSoc, rfl⟩
+
 theorem controllerLiquidateFlow_conservation_and_isolation (addrs : ProtocolAddrs)
     (env next : EnvState) (req : LiquidateRequest)
     (aOut : AccountPositionState) (excess seizedNet : Int) (socialized : Bool)
@@ -1824,9 +2453,18 @@ theorem controllerLiquidateFlow_conservation_and_isolation (addrs : ProtocolAddr
     (hFlow : controllerLiquidateFlow addrs (.contract addrs.userId) env req =
       ok ((aOut, excess, seizedNet, socialized), next)) :
     req.account.isHealthyHf = false ∧
+    0 < req.colPriceWad ∧ 0 < req.debtPriceWad ∧
     seizedNet + req.protocolFee = req.seizedGross ∧
     0 ≤ excess ∧ 0 ≤ aOut.collateral ∧ 0 ≤ aOut.debt ∧
-    (socialized = true → aOut.debt = 0) ∧
+    (socialized = true →
+      aOut.debt = 0 ∧
+      isSocializableBadDebt
+        (assetUsdWad (req.account.debt - min req.repayOffered req.account.debt)
+          req.debtPriceWad req.debtDecimals)
+        (assetUsdWad (req.account.collateral - req.seizedGross)
+          req.colPriceWad req.colDecimals) = true) ∧
+    (socialized = false →
+      aOut.debt = req.account.debt - min req.repayOffered req.account.debt) ∧
     sumBalances req.debtTokenId next.state.store addrs.fiveParties =
       sumBalances req.debtTokenId env.state.store addrs.fiveParties ∧
     sumBalances req.colTokenId next.state.store addrs.fiveParties =
@@ -1847,6 +2485,8 @@ theorem controllerLiquidateFlow_conservation_and_isolation (addrs : ProtocolAddr
   have hHF : req.account.isHealthyHf = false := by
     have h := requireCond_eq_ok hUnh
     cases hh : req.account.isHealthyHf <;> simp_all
+  obtain ⟨⟨⟩, hPrc, hFlow⟩ := result_bind_ok hFlow
+  have ⟨hColPrcPos, hDebtPrcPos⟩ := of_decide_eq_true (requireCond_eq_ok hPrc)
   obtain ⟨⟨⟩, hB1, hFlow⟩ := result_bind_ok hFlow
   have ⟨hPosOff, hPosDebt⟩ := of_decide_eq_true (requireCond_eq_ok hB1)
   obtain ⟨⟨⟩, hB2, hFlow⟩ := result_bind_ok hFlow
@@ -1870,24 +2510,42 @@ theorem controllerLiquidateFlow_conservation_and_isolation (addrs : ProtocolAddr
   obtain ⟨e7', h7Eq, _, h7Store, h7Ev⟩ := emitEventOn_spec e6 addrs.controllerId
     [.symbol "ctrl_liquidate".toUTF8] (StellarAsset.intValue (min req.repayOffered req.account.debt))
   rw [h7Eq] at h7; simp only [ok.injEq] at h7; subst e7'
+  set socCond := decide (req.account.debt - min req.repayOffered req.account.debt > 0 ∧
+    assetUsdWad (req.account.debt - min req.repayOffered req.account.debt)
+      req.debtPriceWad req.debtDecimals >
+    assetUsdWad (req.account.collateral - req.seizedGross)
+      req.colPriceWad req.colDecimals ∧
+    assetUsdWad (req.account.collateral - req.seizedGross)
+      req.colPriceWad req.colDecimals ≤ BAD_DEBT_USD_THRESHOLD)
   have h5Spec :
       (∀ tok, tok ≠ addrs.poolId → ∀ p, sacBalOf tok e5.state.store p = sacBalOf tok e4.state.store p) ∧
       (∀ slot, slot ≠ ⟨addrs.poolId, .persistent, poolMarketCodec.encodeKey ⟨req.hubId, req.debtTokenId⟩⟩ →
         e5.state.store slot = e4.state.store slot) ∧
       0 ≤ finalDebt ∧
-      (decide (req.account.debt - min req.repayOffered req.account.debt > 0 ∧
-        req.account.collateral - req.seizedGross ≤ req.dustCap) = true → finalDebt = 0) := by
-    by_cases hSoc : decide (req.account.debt - min req.repayOffered req.account.debt > 0 ∧
-        req.account.collateral - req.seizedGross ≤ req.dustCap) = true
+      (socCond = true →
+        finalDebt = 0 ∧
+        isSocializableBadDebt
+          (assetUsdWad (req.account.debt - min req.repayOffered req.account.debt)
+            req.debtPriceWad req.debtDecimals)
+          (assetUsdWad (req.account.collateral - req.seizedGross)
+            req.colPriceWad req.colDecimals) = true) ∧
+      (socCond = false →
+        finalDebt = req.account.debt - min req.repayOffered req.account.debt) := by
+    by_cases hSoc : socCond = true
     · simp only [hSoc, ↓reduceIte] at h5
       obtain ⟨e5', hW, hOk⟩ := result_bind_ok h5
       simp only [ok.injEq, Prod.mk.injEq] at hOk
       obtain ⟨rfl, rfl⟩ := hOk
       obtain ⟨_, hWSlot, hWTok, _⟩ := invokeWriteEmit_spec hW
-      exact ⟨hWTok, hWSlot, by omega, fun _ => rfl⟩
-    · simp only [ite_eq_right hSoc, ok.injEq, Prod.mk.injEq] at h5
+      have hSocParts := of_decide_eq_true hSoc
+      exact ⟨hWTok, hWSlot, by omega,
+        fun _ => ⟨rfl, by unfold isSocializableBadDebt; exact decide_eq_true ⟨hSocParts.2.1, hSocParts.2.2⟩⟩,
+        fun hF => by rw [hSoc] at hF; cases hF⟩
+    · have hSocFalse : socCond = false := Bool.eq_false_iff.mpr hSoc
+      simp only [hSocFalse, Bool.false_eq_true, ↓reduceIte, ok.injEq, Prod.mk.injEq] at h5
       obtain ⟨rfl, rfl⟩ := h5
-      exact ⟨fun _ _ _ => rfl, fun _ _ => rfl, by omega, fun hc => absurd hc hSoc⟩
+      exact ⟨fun _ _ _ => rfl, fun _ _ => rfl, by omega,
+        fun hc => absurd hc hSoc, fun _ => rfl⟩
   have hDebtSum :
       sumBalances req.debtTokenId e7.state.store addrs.fiveParties =
         sumBalances req.debtTokenId env.state.store addrs.fiveParties := by
@@ -1908,7 +2566,8 @@ theorem controllerLiquidateFlow_conservation_and_isolation (addrs : ProtocolAddr
       sumBalances_congr fun p _ => h3Other req.colTokenId (Ne.symm hTokDiff) hColTok.1 p,
       sacTransferOn_preserves_other_token_sum (Ne.symm hTokDiff) h2,
       sumBalances_congr fun p _ => requireAuth_preserves_sacBal h1 req.colTokenId p]
-  refine ⟨hHF, by omega, by omega, by dsimp only; omega, h5Spec.2.2.1, h5Spec.2.2.2,
+  refine ⟨hHF, hColPrcPos, hDebtPrcPos, by omega, by omega, by dsimp only; omega, h5Spec.2.2.1,
+    h5Spec.2.2.2.1, h5Spec.2.2.2.2,
     hDebtSum, hColSum, fun slot hNT hND hNC hNP1 hNP2 hNCtrl => ?_,
     ⟨e6.state.events.toList, h7Ev⟩⟩
   rw [h7Store, storageSetOn_preserves_other_slots h6 slot hNCtrl,
@@ -3227,7 +3886,7 @@ theorem swapDebtFlow_conservation_no_stranded_and_isolation (addrs : ProtocolAdd
 
 /-! ### 4.6 Flash Loan / Flash Position Flow (`contracts/pool/src/ops/flash.rs` + `controller/src/strategies/flash_{loan,position}.rs`) -/
 
-/-- Half-up flash loan fee matching `Bps::flash_loan_fee_on` in `contracts/pool/src/ops/flash.rs:108`. -/
+/-- Half-up flash loan fee before the 1-stroop minimum floor. -/
 def flashFeeHalfUp (amount : Int) (feeBps : Nat) : Int :=
   (amount * (feeBps : Int) + BPS / 2) / BPS
 
@@ -3236,48 +3895,137 @@ theorem flashFeeHalfUp_isHalfUp (amount : Int) (feeBps : Nat) :
   unfold FixedPoint.HalfUpSpec.IsHalfUp flashFeeHalfUp BPS
   omega
 
-/-- Error code thrown on flash-loan repayment shortfall (`FlashLoanError::InvalidFlashloanRepay`). -/
+/-- Flash loan fee matching `Bps::flash_loan_fee_on` (`common/src/math/fp.rs:492-499`,
+`contracts/pool/src/ops/flash.rs:108`): rounds half up, with a 1-stroop minimum floor
+whenever `feeBps > 0` and half-up rounding produces `0`. -/
+def flashFee (amount : Int) (feeBps : Nat) : Int :=
+  let h := flashFeeHalfUp amount feeBps
+  if 0 < feeBps ∧ h = 0 then 1 else h
+
+theorem flashFee_nonneg {amount : Int} (hAmt : 0 ≤ amount) (feeBps : Nat) :
+    0 ≤ flashFee amount feeBps := by
+  unfold flashFee flashFeeHalfUp BPS
+  dsimp only
+  have hProd : 0 ≤ amount * (feeBps : Int) := Int.mul_nonneg hAmt (by omega)
+  have hDiv : 0 ≤ (amount * (feeBps : Int) + 10000 / 2) / 10000 :=
+    Int.ediv_nonneg (by omega) (by decide)
+  split <;> omega
+
+theorem flashFee_pos_of_pos_bps {amount : Int} (hAmt : 0 ≤ amount) {feeBps : Nat}
+    (hBps : 0 < feeBps) :
+    1 ≤ flashFee amount feeBps := by
+  unfold flashFee flashFeeHalfUp BPS
+  dsimp only
+  have hProd : 0 ≤ amount * (feeBps : Int) := Int.mul_nonneg hAmt (by omega)
+  have hDiv : 0 ≤ (amount * (feeBps : Int) + 10000 / 2) / 10000 :=
+    Int.ediv_nonneg (by omega) (by decide)
+  split <;> omega
+
+theorem flashFee_zero_of_zero_bps (amount : Int) : flashFee amount 0 = 0 := by
+  unfold flashFee flashFeeHalfUp BPS; simp
+
+theorem flashFee_eq_halfUp_or_floor (amount : Int) (feeBps : Nat) :
+    (flashFee amount feeBps = flashFeeHalfUp amount feeBps ∧
+      FixedPoint.HalfUpSpec.IsHalfUp (amount * (feeBps : Int)) BPS (flashFee amount feeBps)) ∨
+    (0 < feeBps ∧ flashFeeHalfUp amount feeBps = 0 ∧ flashFee amount feeBps = 1) := by
+  unfold flashFee
+  dsimp only
+  split
+  · rename_i h; right; exact ⟨h.1, h.2, rfl⟩
+  · left; exact ⟨rfl, flashFeeHalfUp_isHalfUp amount feeBps⟩
+
+/-- Error code thrown on flash-loan repayment / balance reconciliation failure
+(`FlashLoanError::InvalidFlashloanRepay`). -/
 def FLASH_REPAY_ERR : UInt32 := 2001
+
+/-- Receiver behavior inside `execute_flash_loan` (`contracts/pool/src/ops/flash.rs:62-67`):
+- `approveRepayment approvedAmt liveUntil`: legitimate pull-based receiver approves `poolId`
+  for `approvedAmt` via `StellarAsset.approve`.
+- `directPush pushedAmt`: receiver pushes `pushedAmt` directly to `poolId` via
+  `StellarAsset.transfer` inside the callback — rejected by `flash.rs:66` because the pool's
+  post-callback balance must still equal `balance_after_payout`. -/
+inductive FlashCallbackAction where
+  | approveRepayment (approvedAmount : Int) (liveUntil : UInt32)
+  | directPush (pushedAmount : Int)
+  deriving DecidableEq, Repr
 
 structure FlashPositionRequest where
   hubId : Nat
   tokenId : Auth.ContractId
   receiverId : Auth.ContractId
   amount : Int
-  repaidAmount : Int
+  callback : FlashCallbackAction
   market : PoolMarketState
 
-/-- Inner Pool body of `flashPositionFlow`: pays out `amount` to `receiverId`, calls
-`receiverId.execute_flash_loan` under `.prohibited` reentry mode (where `receiverId` transfers
-`repaidAmount` back to `poolId`), enforces mandatory repayment `repaidAmount ≥ amount + fee`
-(rolling back on shortfall), books fee into pool cash & revenue, and emits `"flash_position"`. -/
+/-- Inner Pool body of `flashPositionFlow` matching `contracts/pool/src/ops/flash.rs:53-70, 169-192`:
+1. Snapshot `preBal := sacBalOf req.tokenId st.store addrs.poolId`, compute `fee`,
+   `totalRepayment := req.amount + fee`, `afterPayout := preBal - req.amount`,
+   `afterRepayment := preBal + fee`.
+2. Payout `req.amount` from `poolId` to `receiverId`; require `poolBal == afterPayout`.
+3. Invoke `receiverId.execute_flash_loan` under `.prohibited` reentry mode.
+4. Post-callback balance check (`flash.rs:66`): require `poolBal == afterPayout` (rejects direct
+   token pushes into `poolId` during callback!).
+5. `collect_repayment` (`flash.rs:175-182`): check `StellarAsset.allowance(receiverId, poolId) ≥ totalRepayment`,
+   pull `totalRepayment` via `StellarAsset.transferFrom(poolId, receiverId, poolId, totalRepayment)`,
+   and require `poolBal == afterRepayment`.
+6. `finalize` (`flash.rs:69, 135-139`): book `fee` into `cash` & `revenue`, write `poolMarketCodec`,
+   and emit `"flash_position"`. -/
 def flashPoolBody (addrs : ProtocolAddrs) (baseCtx : LedgerState.Context)
-    (req : FlashPositionRequest) : ExceptT HostError (StateM LedgerState.State) RuntimeVal := do
-  let fee := flashFeeHalfUp req.amount req.market.flashloanFeeBps
-  -- 1. Payout principal from pool to receiver
-  nestedSacTransfer baseCtx req.tokenId (.contract addrs.poolId) (.contract req.receiverId) req.amount
-  -- 2. Invoke receiver callback under `.prohibited` reentry; receiver transfers `repaidAmount` back
-  fun st =>
-    let cbArgs := [StellarAsset.intValue req.amount, StellarAsset.intValue fee]
-    let cbBody : ExceptT HostError (StateM LedgerState.State) RuntimeVal := do
-      nestedSacTransfer baseCtx req.tokenId (.contract req.receiverId) (.contract addrs.poolId) req.repaidAmount
-      pure .void
-    match LedgerState.call .prohibited req.receiverId "execute_flash_loan" cbArgs cbBody st with
-    | (.error e, rolledBack) => (.error e, rolledBack)
-    | (.ok _, stAfterCb) =>
-      -- 3. Mandatory repayment + fee reconciliation check
-      if req.repaidAmount < req.amount + fee then
-        (.error (.contractError FLASH_REPAY_ERR), stAfterCb)
-      else
-        let netGain := req.repaidAmount - req.amount
-        let nextMarket : PoolMarketState :=
-          { req.market with
-            cash := req.market.cash + netGain
-            revenue := req.market.revenue + netGain }
-        (do
-          nestedStorageSet baseCtx addrs.poolId poolMarketCodec ⟨req.hubId, req.tokenId⟩ nextMarket
-          nestedEmitEvent addrs.poolId [.symbol "flash_position".toUTF8] (StellarAsset.intValue fee)
-          pure (StellarAsset.intValue fee)).run stAfterCb
+    (req : FlashPositionRequest) : ExceptT HostError (StateM LedgerState.State) RuntimeVal := fun st =>
+  let preBal := sacBalOf req.tokenId st.store addrs.poolId
+  let fee := flashFee req.amount req.market.flashloanFeeBps
+  let totalRepayment := req.amount + fee
+  let afterPayout := preBal - req.amount
+  let afterRepayment := preBal + fee
+  -- 2. Payout principal from pool to receiver and assert `balance_after_payout`
+  match (nestedSacTransfer baseCtx req.tokenId (.contract addrs.poolId) (.contract req.receiverId) req.amount).run st with
+  | (.error e, stErr) => (.error e, stErr)
+  | (.ok (), stAfterPayout) =>
+    if sacBalOf req.tokenId stAfterPayout.store addrs.poolId ≠ afterPayout then
+      (.error (.contractError FLASH_REPAY_ERR), stAfterPayout)
+    else
+      -- 3. Invoke receiver callback under `.prohibited` reentry
+      let cbArgs := [StellarAsset.intValue req.amount, StellarAsset.intValue fee]
+      let cbBody : ExceptT HostError (StateM LedgerState.State) RuntimeVal :=
+        match req.callback with
+        | .approveRepayment approvedAmt liveUntil => do
+          nestedSacApprove baseCtx req.tokenId (.contract req.receiverId) (.contract addrs.poolId)
+            approvedAmt liveUntil
+          pure .void
+        | .directPush pushedAmt => do
+          nestedSacTransfer baseCtx req.tokenId (.contract req.receiverId) (.contract addrs.poolId)
+            pushedAmt
+          pure .void
+      match LedgerState.call .prohibited req.receiverId "execute_flash_loan" cbArgs cbBody stAfterPayout with
+      | (.error e, rolledBack) => (.error e, rolledBack)
+      | (.ok _, stAfterCb) =>
+        -- 4. Post-callback balance check (`flash.rs:66`): MUST still equal `afterPayout`
+        if sacBalOf req.tokenId stAfterCb.store addrs.poolId ≠ afterPayout then
+          (.error (.contractError FLASH_REPAY_ERR), stAfterCb)
+        else
+          -- 5. `collect_repayment` (`flash.rs:175-182`): allowance check + pull via `transferFrom`
+          match (nestedSacAllowance baseCtx req.tokenId (.contract req.receiverId) (.contract addrs.poolId)).run stAfterCb with
+          | (.error e, stErr) => (.error e, stErr)
+          | (.ok allowed, stAfterAllow) =>
+            if allowed < totalRepayment then
+              (.error (.contractError FLASH_REPAY_ERR), stAfterAllow)
+            else
+              match (nestedSacTransferFrom baseCtx req.tokenId (.contract addrs.poolId)
+                  (.contract req.receiverId) (.contract addrs.poolId) totalRepayment).run stAfterAllow with
+              | (.error e, stErr) => (.error e, stErr)
+              | (.ok (), stAfterPull) =>
+                if sacBalOf req.tokenId stAfterPull.store addrs.poolId ≠ afterRepayment then
+                  (.error (.contractError FLASH_REPAY_ERR), stAfterPull)
+                else
+                  -- 6. `finalize`: book `fee` into cash & revenue, persist market, emit event
+                  let nextMarket : PoolMarketState :=
+                    { req.market with
+                      cash := req.market.cash + fee
+                      revenue := req.market.revenue + fee }
+                  (do
+                    nestedStorageSet baseCtx addrs.poolId poolMarketCodec ⟨req.hubId, req.tokenId⟩ nextMarket
+                    nestedEmitEvent addrs.poolId [.symbol "flash_position".toUTF8] (StellarAsset.intValue fee)
+                    pure (StellarAsset.intValue fee)).run stAfterPull
 
 def flashPositionFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : FlashPositionRequest) :
@@ -3286,15 +4034,14 @@ def flashPositionFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
   let () ← requireCond (req.market.isFlashloanable &&
     decide (0 < req.amount ∧ req.amount ≤ req.market.cash ∧
       req.receiverId ≠ addrs.poolId ∧ req.receiverId ≠ addrs.controllerId))
-  let fee := flashFeeHalfUp req.amount req.market.flashloanFeeBps
+  let fee := flashFee req.amount req.market.flashloanFeeBps
   let res ← HostBridge.invokeContract e1 addrs.poolId "flash_loan"
     [StellarAsset.intValue req.amount]
     (flashPoolBody addrs e1.ctx req)
-  let netGain := req.repaidAmount - req.amount
   let nextMarket : PoolMarketState :=
     { req.market with
-      cash := req.market.cash + netGain
-      revenue := req.market.revenue + netGain }
+      cash := req.market.cash + fee
+      revenue := req.market.revenue + fee }
   ok ((nextMarket, fee), res.2)
 
 theorem flashPositionFlow_unauthorized_rollback (addrs : ProtocolAddrs)
@@ -3315,51 +4062,242 @@ theorem flashPositionFlow_not_flashloanable_rollback (addrs : ProtocolAddrs)
   apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env caller); intro e1
   simp [hDisabled]
 
-/-- If the receiver fails to repay `amount + fee`, `flashPositionFlow` traps and `runAtomic`
-rolls back the principal payout, pool state, and all events atomically. -/
-theorem flashPositionFlow_unrepaid_rollback (addrs : ProtocolAddrs)
+/-- Direct-push rejection (`contracts/pool/src/ops/flash.rs:66`): if the receiver callback
+directly pushes positive tokens (`pushedAmt > 0`) to `poolId` instead of using the allowance +
+`transfer_from` pull flow, the post-callback `require_balance(afterPayout)` check fails with
+`FLASH_REPAY_ERR` and `HostBridge.runAtomic` rolls back completely. -/
+theorem flashPositionFlow_direct_push_rejected_rollback (addrs : ProtocolAddrs)
     (caller : StellarAsset.Address) (env : EnvState) (req : FlashPositionRequest)
-    (hShort : req.repaidAmount < req.amount + flashFeeHalfUp req.amount req.market.flashloanFeeBps) :
+    (pushedAmt : Int)
+    (hCb : req.callback = .directPush pushedAmt)
+    (hPosPush : 0 < pushedAmt) :
     HostBridge.runAtomic (flashPositionFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back
   unfold flashPositionFlow
   apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env caller); intro e1
-  apply okOrPanic_bind_fail_panic (okOrPanic_requireCond _); intro _
-  have hInvFail : HostBridge.invokeContract e1 addrs.poolId "flash_loan"
-      [StellarAsset.intValue req.amount] (flashPoolBody addrs e1.ctx req) = .fail .panic := by
-    unfold HostBridge.invokeContract HostBridge.liftHost LedgerState.call
-    dsimp only
-    cases hRe : LedgerState.checkReentry .prohibited e1.state.activeFrames addrs.poolId with
-    | error => simp [Except.map]
-    | ok u =>
-      cases u
+  by_cases hCond : (req.market.isFlashloanable &&
+      decide (0 < req.amount ∧ req.amount ≤ req.market.cash ∧
+        req.receiverId ≠ addrs.poolId ∧ req.receiverId ≠ addrs.controllerId)) = true
+  · rw [hCond, requireCond_true]; simp only [bind_ok]
+    have hRecvNePool : req.receiverId ≠ addrs.poolId := by
+      rw [Bool.and_eq_true] at hCond
+      exact (of_decide_eq_true hCond.2).2.2.1
+    have hInvFail : HostBridge.invokeContract e1 addrs.poolId "flash_loan"
+        [StellarAsset.intValue req.amount] (flashPoolBody addrs e1.ctx req) = .fail .panic := by
+      unfold HostBridge.invokeContract HostBridge.liftHost LedgerState.call
       dsimp only
-      cases hRun : (flashPoolBody addrs e1.ctx req).run
-          (LedgerState.pushAuthFrame ⟨addrs.poolId, "flash_loan", [StellarAsset.intValue req.amount]⟩ e1.state) with
-      | mk res childSt =>
-        cases res with
-        | error e => simp [Except.map]
-        | ok val =>
-          exfalso
-          unfold flashPoolBody at hRun
-          obtain ⟨⟨⟩, s1, _, hRun⟩ := exceptState_bind_ok hRun
-          dsimp only [ExceptT.run] at hRun
-          cases hCb : LedgerState.call .prohibited req.receiverId "execute_flash_loan" _ _ s1 with
-          | mk rCb stCb =>
-            rw [hCb] at hRun
-            cases rCb with
-            | error e => cases (Prod.mk.inj hRun).1
-            | ok _ =>
-              simp only [hShort, ↓reduceIte] at hRun
-              cases (Prod.mk.inj hRun).1
-  simp [hInvFail]
+      cases hRe : LedgerState.checkReentry .prohibited e1.state.activeFrames addrs.poolId with
+      | error => simp [Except.map]
+      | ok u =>
+        cases u; dsimp only
+        cases hRun : (flashPoolBody addrs e1.ctx req).run
+            (LedgerState.pushAuthFrame ⟨addrs.poolId, "flash_loan", [StellarAsset.intValue req.amount]⟩ e1.state) with
+        | mk res childSt =>
+          cases res with
+          | error e => simp [Except.map]
+          | ok val =>
+            exfalso
+            unfold flashPoolBody at hRun
+            dsimp only [ExceptT.run] at hRun
+            cases hPay : nestedSacTransfer e1.ctx req.tokenId (.contract addrs.poolId)
+                (.contract req.receiverId) req.amount
+                (LedgerState.pushAuthFrame ⟨addrs.poolId, "flash_loan", [StellarAsset.intValue req.amount]⟩ e1.state) with
+            | mk rPay stPay =>
+              rw [hPay] at hRun
+              cases rPay with
+              | error => dsimp only at hRun; cases (Prod.mk.inj hRun).1
+              | ok uPay =>
+                cases uPay
+                dsimp only at hRun
+                split at hRun
+                · cases (Prod.mk.inj hRun).1
+                · rename_i hPayBalEq
+                  have hPayBal : sacBalOf req.tokenId stPay.store addrs.poolId =
+                      sacBalOf req.tokenId (LedgerState.pushAuthFrame ⟨addrs.poolId, "flash_loan",
+                        [StellarAsset.intValue req.amount]⟩ e1.state).store addrs.poolId - req.amount :=
+                    Classical.not_not.mp hPayBalEq
+                  rw [hCb] at hRun; dsimp only at hRun
+                  cases hCall : LedgerState.call .prohibited req.receiverId "execute_flash_loan"
+                      [StellarAsset.intValue req.amount,
+                        StellarAsset.intValue (flashFee req.amount req.market.flashloanFeeBps)]
+                      (do
+                        nestedSacTransfer e1.ctx req.tokenId (.contract req.receiverId)
+                          (.contract addrs.poolId) pushedAmt
+                        pure RuntimeVal.void) stPay with
+                  | mk rCb stCb =>
+                    rw [hCall] at hRun
+                    cases rCb with
+                    | error => dsimp only at hRun; cases (Prod.mk.inj hRun).1
+                    | ok _ =>
+                      dsimp only at hRun
+                      -- Unpack callback `directPush pushedAmt`
+                      unfold LedgerState.call at hCall
+                      cases hReCb : LedgerState.checkReentry .prohibited stPay.activeFrames req.receiverId with
+                      | error => simp [hReCb] at hCall
+                      | ok uCb =>
+                        cases uCb; simp only [hReCb] at hCall
+                        cases hCbRun : (do
+                            nestedSacTransfer e1.ctx req.tokenId (.contract req.receiverId) (.contract addrs.poolId) pushedAmt
+                            pure RuntimeVal.void).run
+                            (LedgerState.pushAuthFrame ⟨req.receiverId, "execute_flash_loan", _⟩ stPay) with
+                        | mk resCb stInner =>
+                          rw [hCbRun] at hCall
+                          cases resCb with
+                          | error => simp at hCall
+                          | ok _ =>
+                            simp only [Prod.mk.injEq, Except.ok.injEq] at hCall
+                            have hStCb : LedgerState.popAuthFrame stInner = stCb := hCall.2
+                            subst hStCb
+                            obtain ⟨⟨⟩, stAfterPush, hPush, hCbPure⟩ := exceptState_bind_ok hCbRun
+                            dsimp only [ExceptT.run, Pure.pure, ExceptT.pure, StateT.pure] at hCbPure
+                            have hIn : stAfterPush = stInner := (Prod.mk.inj hCbPure).2
+                            subst hIn
+                            have hPushEff := (nestedSacTransfer_balance_effect hPush).2.2 hRecvNePool
+                            have hBalChanged :
+                                sacBalOf req.tokenId (LedgerState.popAuthFrame stAfterPush).store addrs.poolId ≠
+                                  sacBalOf req.tokenId (LedgerState.pushAuthFrame ⟨addrs.poolId, "flash_loan",
+                                    [StellarAsset.intValue req.amount]⟩ e1.state).store addrs.poolId - req.amount := by
+                              change sacBalOf req.tokenId stAfterPush.store addrs.poolId ≠ _
+                              rw [hPushEff.2.1]
+                              change sacBalOf req.tokenId stPay.store addrs.poolId + pushedAmt ≠ _
+                              rw [hPayBal]; omega
+                            split at hRun
+                            · cases (Prod.mk.inj hRun).1
+                            · rename_i hEq
+                              exact absurd (Classical.not_not.mp hEq) hBalChanged
+    simp [hInvFail]
+  · have hCondF : (req.market.isFlashloanable &&
+        decide (0 < req.amount ∧ req.amount ≤ req.market.cash ∧
+          req.receiverId ≠ addrs.poolId ∧ req.receiverId ≠ addrs.controllerId)) = false :=
+      Bool.eq_false_iff.mpr hCond
+    rw [hCondF, requireCond_false]; simp
 
-/-- Full reconciliation & conservation theorem for `flashPositionFlow`:
-- Exact half-up fee (`FixedPoint.HalfUpSpec.IsHalfUp`),
-- Mandatory repayment `amount + fee ≤ repaidAmount`,
-- Exact pool balance gain `+(repaidAmount - amount) ≥ fee` and receiver balance delta `-(repaidAmount - amount)`,
+/-- Insufficient-allowance rejection (`contracts/pool/src/ops/flash.rs:176-180`): if the receiver
+callback approves an allowance strictly less than `amount + flashFee`, `collect_repayment`
+rejects with `FLASH_REPAY_ERR` and `HostBridge.runAtomic` rolls back completely. -/
+theorem flashPositionFlow_insufficient_allowance_rollback (addrs : ProtocolAddrs)
+    (caller : StellarAsset.Address) (env : EnvState) (req : FlashPositionRequest)
+    (approvedAmt : Int) (liveUntil : UInt32)
+    (hCb : req.callback = .approveRepayment approvedAmt liveUntil)
+    (hShort : approvedAmt < req.amount + flashFee req.amount req.market.flashloanFeeBps) :
+    HostBridge.runAtomic (flashPositionFlow addrs caller) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back
+  unfold flashPositionFlow
+  apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env caller); intro e1
+  by_cases hCond : (req.market.isFlashloanable &&
+      decide (0 < req.amount ∧ req.amount ≤ req.market.cash ∧
+        req.receiverId ≠ addrs.poolId ∧ req.receiverId ≠ addrs.controllerId)) = true
+  · rw [hCond, requireCond_true]; simp only [bind_ok]
+    have hPosAmt : 0 < req.amount := by
+      rw [Bool.and_eq_true] at hCond; exact (of_decide_eq_true hCond.2).1
+    have hFeeNonneg : 0 ≤ flashFee req.amount req.market.flashloanFeeBps :=
+      flashFee_nonneg (by omega) req.market.flashloanFeeBps
+    have hInvFail : HostBridge.invokeContract e1 addrs.poolId "flash_loan"
+        [StellarAsset.intValue req.amount] (flashPoolBody addrs e1.ctx req) = .fail .panic := by
+      unfold HostBridge.invokeContract HostBridge.liftHost LedgerState.call
+      dsimp only
+      cases hRe : LedgerState.checkReentry .prohibited e1.state.activeFrames addrs.poolId with
+      | error => simp [Except.map]
+      | ok u =>
+        cases u; dsimp only
+        cases hRun : (flashPoolBody addrs e1.ctx req).run
+            (LedgerState.pushAuthFrame ⟨addrs.poolId, "flash_loan", [StellarAsset.intValue req.amount]⟩ e1.state) with
+        | mk res childSt =>
+          cases res with
+          | error => simp [Except.map]
+          | ok val =>
+            exfalso
+            unfold flashPoolBody at hRun
+            dsimp only [ExceptT.run] at hRun
+            cases hPay : nestedSacTransfer e1.ctx req.tokenId (.contract addrs.poolId)
+                (.contract req.receiverId) req.amount
+                (LedgerState.pushAuthFrame ⟨addrs.poolId, "flash_loan", [StellarAsset.intValue req.amount]⟩ e1.state) with
+            | mk rPay stPay =>
+              rw [hPay] at hRun
+              cases rPay with
+              | error => dsimp only at hRun; cases (Prod.mk.inj hRun).1
+              | ok uPay =>
+                cases uPay
+                dsimp only at hRun
+                split at hRun
+                · cases (Prod.mk.inj hRun).1
+                · rw [hCb] at hRun; dsimp only at hRun
+                  cases hCall : LedgerState.call .prohibited req.receiverId "execute_flash_loan"
+                      [StellarAsset.intValue req.amount,
+                        StellarAsset.intValue (flashFee req.amount req.market.flashloanFeeBps)]
+                      (do
+                        nestedSacApprove e1.ctx req.tokenId (.contract req.receiverId)
+                          (.contract addrs.poolId) approvedAmt liveUntil
+                        pure RuntimeVal.void) stPay with
+                  | mk rCb stCb =>
+                    rw [hCall] at hRun
+                    cases rCb with
+                    | error => dsimp only at hRun; cases (Prod.mk.inj hRun).1
+                    | ok _ =>
+                      dsimp only at hRun
+                      split at hRun
+                      · cases (Prod.mk.inj hRun).1
+                      · cases hAllow : nestedSacAllowance e1.ctx req.tokenId
+                            (.contract req.receiverId) (.contract addrs.poolId) stCb with
+                        | mk rAllow stAfterAllow =>
+                          rw [hAllow] at hRun
+                          cases rAllow with
+                          | error => dsimp only at hRun; cases (Prod.mk.inj hRun).1
+                          | ok allowed =>
+                            dsimp only at hRun
+                            -- Unpack `nestedSacApprove` inside callback `hCall`
+                            unfold LedgerState.call at hCall
+                            cases hReCb : LedgerState.checkReentry .prohibited stPay.activeFrames req.receiverId with
+                            | error => simp [hReCb] at hCall
+                            | ok uCb =>
+                              cases uCb; simp only [hReCb] at hCall
+                              cases hCbRun : (do
+                                  nestedSacApprove e1.ctx req.tokenId (.contract req.receiverId)
+                                    (.contract addrs.poolId) approvedAmt liveUntil
+                                  pure RuntimeVal.void).run
+                                  (LedgerState.pushAuthFrame ⟨req.receiverId, "execute_flash_loan", _⟩ stPay) with
+                              | mk resCb stInner =>
+                                rw [hCbRun] at hCall
+                                cases resCb with
+                                | error => simp at hCall
+                                | ok _ =>
+                                  simp only [Prod.mk.injEq, Except.ok.injEq] at hCall
+                                  have hStCb : LedgerState.popAuthFrame stInner = stCb := hCall.2
+                                  subst hStCb
+                                  obtain ⟨⟨⟩, stAfterApp, hApp, hCbPure⟩ := exceptState_bind_ok hCbRun
+                                  dsimp only [ExceptT.run, Pure.pure, ExceptT.pure, StateT.pure] at hCbPure
+                                  have hIn : stAfterApp = stInner := (Prod.mk.inj hCbPure).2
+                                  subst hIn
+                                  obtain ⟨_, ⟨store0, hWrite⟩, _⟩ := nestedSacApprove_elim hApp
+                                  obtain ⟨⟨rawQ, hRead, hAmtDec⟩, _⟩ := nestedSacAllowance_elim hAllow
+                                  have hRead' : SacAllowance.read (withContractCtx e1.ctx req.tokenId).storage
+                                      (withContractCtx e1.ctx req.tokenId).time stAfterApp.store
+                                      (StellarAsset.Address.contract req.receiverId).value
+                                      (StellarAsset.Address.contract addrs.poolId).value = .ok rawQ := hRead
+                                  obtain ⟨hRawOr, hFitsRaw⟩ := sacAllowance_read_after_write hWrite hRead'
+                                  have hAllowedEq : allowed = rawQ := by
+                                    unfold StellarAsset.amount StellarAsset.intValue SacContractBalance.decodeSigned128 at hAmtDec
+                                    simp only [Except.ok.injEq] at hAmtDec
+                                    rw [← hAmtDec]
+                                    exact BitVec.toInt_ofInt_eq_self (by decide) hFitsRaw.1 hFitsRaw.2
+                                  have hLt : allowed < req.amount + flashFee req.amount req.market.flashloanFeeBps := by
+                                    rcases hRawOr with rfl | rfl <;> omega
+                                  simp only [hLt, ↓reduceIte] at hRun
+                                  cases (Prod.mk.inj hRun).1
+    simp [hInvFail]
+  · have hCondF : (req.market.isFlashloanable &&
+        decide (0 < req.amount ∧ req.amount ≤ req.market.cash ∧
+          req.receiverId ≠ addrs.poolId ∧ req.receiverId ≠ addrs.controllerId)) = false :=
+      Bool.eq_false_iff.mpr hCond
+    rw [hCondF, requireCond_false]; simp
+
+/-- Full reconciliation & conservation theorem for pull-based `flashPositionFlow`:
+- Exact fee matching `Bps::flash_loan_fee_on` (half-up with 1-stroop floor when `feeBps > 0`),
+- Exact `afterPayout = preBal - amount` and `afterRepayment = preBal + fee` pool reconciliation,
+- Exact pool balance gain `+fee`, market `cash`/`revenue` gain `+fee`, and receiver delta `-fee`,
 - Multi-party SAC balance conservation across any `Nodup` party list containing `poolId` and `receiverId`,
-- Persistent storage isolation & `"flash_position"` event (`inSuccessfulCall = true`). -/
+- Persistent storage isolation (temporary allowance mutations do not affect persistent slots) &
+  `"flash_position"` event (`inSuccessfulCall = true`). -/
 theorem flashPositionFlow_reconciliation_and_conservation (addrs : ProtocolAddrs)
     (caller : StellarAsset.Address) (env next : EnvState) (req : FlashPositionRequest)
     (mOut : PoolMarketState) (fee : Int) (parties : List Auth.ContractId)
@@ -3367,13 +4305,19 @@ theorem flashPositionFlow_reconciliation_and_conservation (addrs : ProtocolAddrs
     (hNodup : parties.Nodup) (hPoolIn : addrs.poolId ∈ parties) (hRecvIn : req.receiverId ∈ parties)
     (hFlow : flashPositionFlow addrs caller env req = ok ((mOut, fee), next)) :
     req.market.isFlashloanable = true ∧
-    0 < req.amount ∧ 0 ≤ fee ∧
-    FixedPoint.HalfUpSpec.IsHalfUp (req.amount * (req.market.flashloanFeeBps : Int)) BPS fee ∧
-    req.amount + fee ≤ req.repaidAmount ∧
-    sacBalOf req.tokenId next.state.store addrs.poolId =
-      sacBalOf req.tokenId env.state.store addrs.poolId + (req.repaidAmount - req.amount) ∧
+    0 < req.amount ∧
+    fee = flashFee req.amount req.market.flashloanFeeBps ∧
+    0 ≤ fee ∧
+    (0 < req.market.flashloanFeeBps → 1 ≤ fee) ∧
+    mOut.cash = req.market.cash + fee ∧
+    mOut.revenue = req.market.revenue + fee ∧
+    (let preBal := sacBalOf req.tokenId env.state.store addrs.poolId
+     let afterPayout := preBal - req.amount
+     let afterRepayment := preBal + fee
+     afterPayout + (req.amount + fee) = afterRepayment ∧
+     sacBalOf req.tokenId next.state.store addrs.poolId = afterRepayment) ∧
     sacBalOf req.tokenId next.state.store req.receiverId =
-      sacBalOf req.tokenId env.state.store req.receiverId - (req.repaidAmount - req.amount) ∧
+      sacBalOf req.tokenId env.state.store req.receiverId - fee ∧
     sumBalances req.tokenId next.state.store parties =
       sumBalances req.tokenId env.state.store parties ∧
     (∀ slot, slot.durability ≠ .temporary →
@@ -3395,94 +4339,185 @@ theorem flashPositionFlow_reconciliation_and_conservation (addrs : ProtocolAddrs
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hRet
   obtain ⟨childSt, _, hRun, rfl⟩ := invokeContract_elim hInv
   unfold flashPoolBody at hRun
-  obtain ⟨⟨⟩, s1, hPayOut, hRun⟩ := exceptState_bind_ok hRun
   dsimp only [ExceptT.run] at hRun
-  cases hCb : LedgerState.call .prohibited req.receiverId "execute_flash_loan" _ _ s1 with
-  | mk rCb stCb =>
-    rw [hCb] at hRun
-    cases rCb with
-    | error e => cases (Prod.mk.inj hRun).1
-    | ok vCb =>
-      by_cases hShort : req.repaidAmount < req.amount + flashFeeHalfUp req.amount req.market.flashloanFeeBps
-      · simp only [hShort, ↓reduceIte] at hRun
-        cases (Prod.mk.inj hRun).1
-      · simp only [hShort, ↓reduceIte] at hRun
-        obtain ⟨⟨⟩, s2, hSet, hRun⟩ := exceptState_bind_ok hRun
-        obtain ⟨⟨⟩, s3, hEv, hPure⟩ := exceptState_bind_ok hRun
-        dsimp only [ExceptT.run, nestedEmitEvent, Pure.pure, ExceptT.pure, StateT.pure] at hEv hPure
-        have hS3 : { s2 with events := (Events.publish s2.events addrs.poolId
-            [.symbol "flash_position".toUTF8]
-            (StellarAsset.intValue (flashFeeHalfUp req.amount req.market.flashloanFeeBps))) } = s3 :=
-          (Prod.mk.inj hEv).2
-        have hCh : s3 = childSt := (Prod.mk.inj hPure).2
-        subst hCh; subst hS3
-        -- Unpack callback call `hCb` to get the nested repayment `nestedSacTransfer`
-        unfold LedgerState.call at hCb
-        cases hReCb : LedgerState.checkReentry .prohibited s1.activeFrames req.receiverId with
-        | error => simp [hReCb] at hCb
-        | ok u =>
-          cases u
-          simp only [hReCb] at hCb
-          cases hCbRun : (do
-              nestedSacTransfer e1.ctx req.tokenId (.contract req.receiverId) (.contract addrs.poolId) req.repaidAmount
-              pure RuntimeVal.void).run
-              (LedgerState.pushAuthFrame ⟨req.receiverId, "execute_flash_loan",
-                [StellarAsset.intValue req.amount,
-                 StellarAsset.intValue (flashFeeHalfUp req.amount req.market.flashloanFeeBps)]⟩ s1) with
-          | mk resCb stInner =>
-            rw [hCbRun] at hCb
-            cases resCb with
-            | error => simp at hCb
-            | ok _ =>
-              simp only [Prod.mk.injEq, Except.ok.injEq] at hCb
-              have hCbSt : LedgerState.popAuthFrame stInner = stCb := hCb.2
-              subst hCbSt
-              obtain ⟨⟨⟩, stAfterRepay, hRepay, hCbPure⟩ := exceptState_bind_ok hCbRun
-              dsimp only [ExceptT.run, Pure.pure, ExceptT.pure, StateT.pure] at hCbPure
-              have hStInner : stAfterRepay = stInner := (Prod.mk.inj hCbPure).2
-              subst hStInner
-              obtain ⟨_, hSetSlot⟩ := nestedStorageSet_elim hSet
-              have hSetPres : ∀ p, sacBalOf req.tokenId s2.store p =
-                  sacBalOf req.tokenId stAfterRepay.store p := by
-                intro p; apply sacBalOf_eq_of_slot_eq; apply hSetSlot
-                intro hEq; exact hTok.1 (congrArg SorobanLean.Host.Storage.Slot.contract hEq)
-              have hPayEff := (nestedSacTransfer_balance_effect hPayOut).2.2 (Ne.symm hRecvNePool)
-              have hRepEff := (nestedSacTransfer_balance_effect hRepay).2.2 hRecvNePool
-              have hFeeNonneg : 0 ≤ flashFeeHalfUp req.amount req.market.flashloanFeeBps := by
-                unfold flashFeeHalfUp BPS
-                have hProd : 0 ≤ req.amount * (req.market.flashloanFeeBps : Int) :=
-                  Int.mul_nonneg (by omega) (by omega)
-                exact Int.ediv_nonneg (by omega) (by decide)
-              refine ⟨hEnabled, hPosAmt, hFeeNonneg,
-                flashFeeHalfUp_isHalfUp req.amount req.market.flashloanFeeBps, by omega,
-                ?_, ?_, ?_, fun slot hNT hNonSac hNonMkt => ?_,
-                ⟨s2.events.toList, Events.publish_spec _ _ _ _⟩⟩
-              · change sacBalOf req.tokenId s2.store addrs.poolId = _
-                rw [hSetPres addrs.poolId, hRepEff.2.1]
-                change sacBalOf req.tokenId s1.store addrs.poolId + req.repaidAmount = _
-                rw [hPayEff.1]
-                change sacBalOf req.tokenId e1.state.store addrs.poolId - req.amount + req.repaidAmount = _
-                rw [requireAuth_preserves_sacBal h1]; omega
-              · change sacBalOf req.tokenId s2.store req.receiverId = _
-                rw [hSetPres req.receiverId, hRepEff.1]
-                change sacBalOf req.tokenId s1.store req.receiverId - req.repaidAmount = _
-                rw [hPayEff.2.1]
-                change sacBalOf req.tokenId e1.state.store req.receiverId + req.amount - req.repaidAmount = _
-                rw [requireAuth_preserves_sacBal h1]; omega
-              · change sumBalances req.tokenId s2.store parties = _
-                rw [sumBalances_congr fun p _ => hSetPres p,
-                  nestedSacTransfer_conserves_sum hNodup hRecvIn hPoolIn hRepay]
-                change sumBalances req.tokenId s1.store parties = _
-                rw [nestedSacTransfer_conserves_sum hNodup hPoolIn hRecvIn hPayOut]
-                exact sumBalances_congr fun p _ => requireAuth_preserves_sacBal h1 req.tokenId p
-              · change s2.store slot = env.state.store slot
-                rw [hSetSlot slot hNonMkt]
-                change stAfterRepay.store slot = env.state.store slot
-                rw [nestedSacTransfer_preserves_non_sac_slots hRepay slot hNT hNonSac]
-                change s1.store slot = env.state.store slot
-                rw [nestedSacTransfer_preserves_non_sac_slots hPayOut slot hNT hNonSac]
-                exact (HostBridge.requireAuth_preserves_non_nonce_slots_and_events h1).2 slot fun key hEq =>
-                  hNT (hEq ▸ LedgerState.nonceSlot_durability key)
+  set st0 := LedgerState.pushAuthFrame ⟨addrs.poolId, "flash_loan", [StellarAsset.intValue req.amount]⟩ e1.state
+  set fFee := flashFee req.amount req.market.flashloanFeeBps
+  cases hPay : nestedSacTransfer e1.ctx req.tokenId (.contract addrs.poolId)
+      (.contract req.receiverId) req.amount st0 with
+  | mk rPay stPay =>
+    rw [hPay] at hRun
+    cases rPay with
+    | error => dsimp only at hRun; cases (Prod.mk.inj hRun).1
+    | ok uPay =>
+      cases uPay
+      dsimp only at hRun
+      split at hRun
+      · cases (Prod.mk.inj hRun).1
+      · rename_i hPayBalEq
+        have hPayBal : sacBalOf req.tokenId stPay.store addrs.poolId =
+            sacBalOf req.tokenId st0.store addrs.poolId - req.amount :=
+          Classical.not_not.mp hPayBalEq
+        cases hCall : LedgerState.call .prohibited req.receiverId "execute_flash_loan"
+            [StellarAsset.intValue req.amount, StellarAsset.intValue fFee]
+            (match req.callback with
+            | .approveRepayment approvedAmt liveUntil => do
+              nestedSacApprove e1.ctx req.tokenId (.contract req.receiverId) (.contract addrs.poolId)
+                approvedAmt liveUntil
+              pure .void
+            | .directPush pushedAmt => do
+              nestedSacTransfer e1.ctx req.tokenId (.contract req.receiverId) (.contract addrs.poolId)
+                pushedAmt
+              pure .void) stPay with
+        | mk rCb stCb =>
+          rw [hCall] at hRun
+          cases rCb with
+          | error => dsimp only at hRun; cases (Prod.mk.inj hRun).1
+          | ok _ =>
+            dsimp only at hRun
+            split at hRun
+            · cases (Prod.mk.inj hRun).1
+            · rename_i hCbBalEq
+              have hCbBal : sacBalOf req.tokenId stCb.store addrs.poolId =
+                  sacBalOf req.tokenId st0.store addrs.poolId - req.amount :=
+                Classical.not_not.mp hCbBalEq
+              cases hAllow : nestedSacAllowance e1.ctx req.tokenId
+                  (.contract req.receiverId) (.contract addrs.poolId) stCb with
+              | mk rAllow stAfterAllow =>
+                rw [hAllow] at hRun
+                cases rAllow with
+                | error => dsimp only at hRun; cases (Prod.mk.inj hRun).1
+                | ok allowed =>
+                  dsimp only at hRun
+                  split at hRun
+                  · cases (Prod.mk.inj hRun).1
+                  · cases hPull : nestedSacTransferFrom e1.ctx req.tokenId (.contract addrs.poolId)
+                        (.contract req.receiverId) (.contract addrs.poolId) (req.amount + fFee) stAfterAllow with
+                    | mk rPull stAfterPull =>
+                      rw [hPull] at hRun
+                      cases rPull with
+                      | error => dsimp only at hRun; cases (Prod.mk.inj hRun).1
+                      | ok uPull =>
+                        cases uPull
+                        dsimp only at hRun
+                        split at hRun
+                        · cases (Prod.mk.inj hRun).1
+                        · rename_i hAfterRepayEq
+                          have hAfterRepay : sacBalOf req.tokenId stAfterPull.store addrs.poolId =
+                              sacBalOf req.tokenId st0.store addrs.poolId + fFee :=
+                            Classical.not_not.mp hAfterRepayEq
+                          obtain ⟨⟨⟩, s2, hSet, hRun⟩ := exceptState_bind_ok hRun
+                          obtain ⟨⟨⟩, s3, hEv, hPure⟩ := exceptState_bind_ok hRun
+                          dsimp only [ExceptT.run, nestedEmitEvent, Pure.pure, ExceptT.pure, StateT.pure] at hEv hPure
+                          have hS3 : { s2 with events := (Events.publish s2.events addrs.poolId
+                              [.symbol "flash_position".toUTF8] (StellarAsset.intValue fFee)) } = s3 :=
+                            (Prod.mk.inj hEv).2
+                          have hCh : s3 = childSt := (Prod.mk.inj hPure).2
+                          subst hCh; subst hS3
+                          obtain ⟨_, hSetSlot⟩ := nestedStorageSet_elim hSet
+                          have hSetPres : ∀ p, sacBalOf req.tokenId s2.store p =
+                              sacBalOf req.tokenId stAfterPull.store p := by
+                            intro p; apply sacBalOf_eq_of_slot_eq; apply hSetSlot
+                            intro hEq; exact hTok.1 (congrArg SorobanLean.Host.Storage.Slot.contract hEq)
+                          obtain ⟨_, hAllowStore⟩ := nestedSacAllowance_elim hAllow
+                          have hPayEff := (nestedSacTransfer_balance_effect hPay).2.2 (Ne.symm hRecvNePool)
+                          have hPullEff := (nestedSacTransferFrom_balance_effect hPull).2.2 hRecvNePool
+                          -- Extract callback balance & slot preservation for both `approveRepayment` and `directPush`
+                          have hCbSpec :
+                              sacBalOf req.tokenId stCb.store req.receiverId =
+                                sacBalOf req.tokenId stPay.store req.receiverId ∧
+                              sumBalances req.tokenId stCb.store parties =
+                                sumBalances req.tokenId stPay.store parties ∧
+                              (∀ slot, slot.durability ≠ .temporary →
+                                (∀ owner, slot ≠ ⟨req.tokenId, .persistent, SacContractBalance.key owner⟩) →
+                                stCb.store slot = stPay.store slot) := by
+                            unfold LedgerState.call at hCall
+                            cases hReCb : LedgerState.checkReentry .prohibited stPay.activeFrames req.receiverId with
+                            | error => simp [hReCb] at hCall
+                            | ok uCb =>
+                              cases uCb; simp only [hReCb] at hCall
+                              cases hCbKind : req.callback with
+                              | approveRepayment approvedAmt liveUntil =>
+                                rw [hCbKind] at hCall
+                                cases hCbRun : (do
+                                    nestedSacApprove e1.ctx req.tokenId (.contract req.receiverId)
+                                      (.contract addrs.poolId) approvedAmt liveUntil
+                                    pure RuntimeVal.void).run
+                                    (LedgerState.pushAuthFrame ⟨req.receiverId, "execute_flash_loan", _⟩ stPay) with
+                                | mk resCb stInner =>
+                                  rw [hCbRun] at hCall
+                                  cases resCb with
+                                  | error => simp at hCall
+                                  | ok _ =>
+                                    simp only [Prod.mk.injEq, Except.ok.injEq] at hCall
+                                    have hStCb : LedgerState.popAuthFrame stInner = stCb := hCall.2
+                                    subst hStCb
+                                    obtain ⟨⟨⟩, stApp, hApp, hCbPure⟩ := exceptState_bind_ok hCbRun
+                                    dsimp only [ExceptT.run, Pure.pure, ExceptT.pure, StateT.pure] at hCbPure
+                                    have hIn : stApp = stInner := (Prod.mk.inj hCbPure).2
+                                    subst hIn
+                                    obtain ⟨_, _, hAppSlot⟩ := nestedSacApprove_elim hApp
+                                    refine ⟨?_, ?_, fun slot hNT _ => hAppSlot slot hNT⟩
+                                    · exact sacBalOf_eq_of_slot_eq (hAppSlot _ (by simp))
+                                    · exact sumBalances_congr fun p _ => sacBalOf_eq_of_slot_eq (hAppSlot _ (by simp))
+                              | directPush pushedAmt =>
+                                rw [hCbKind] at hCall
+                                cases hCbRun : (do
+                                    nestedSacTransfer e1.ctx req.tokenId (.contract req.receiverId)
+                                      (.contract addrs.poolId) pushedAmt
+                                    pure RuntimeVal.void).run
+                                    (LedgerState.pushAuthFrame ⟨req.receiverId, "execute_flash_loan", _⟩ stPay) with
+                                | mk resCb stInner =>
+                                  rw [hCbRun] at hCall
+                                  cases resCb with
+                                  | error => simp at hCall
+                                  | ok _ =>
+                                    simp only [Prod.mk.injEq, Except.ok.injEq] at hCall
+                                    have hStCb : LedgerState.popAuthFrame stInner = stCb := hCall.2
+                                    subst hStCb
+                                    obtain ⟨⟨⟩, stPush, hPush, hCbPure⟩ := exceptState_bind_ok hCbRun
+                                    dsimp only [ExceptT.run, Pure.pure, ExceptT.pure, StateT.pure] at hCbPure
+                                    have hIn : stPush = stInner := (Prod.mk.inj hCbPure).2
+                                    subst hIn
+                                    have hPushEff := (nestedSacTransfer_balance_effect hPush).2.2 hRecvNePool
+                                    have hPushZero : pushedAmt = 0 := by
+                                      have h1' : sacBalOf req.tokenId stPush.store addrs.poolId =
+                                          sacBalOf req.tokenId stPay.store addrs.poolId + pushedAmt := hPushEff.2.1
+                                      change sacBalOf req.tokenId stPush.store addrs.poolId = _ at hCbBal
+                                      omega
+                                    refine ⟨?_, ?_, fun slot hNT hNonSac =>
+                                      nestedSacTransfer_preserves_non_sac_slots hPush slot hNT hNonSac⟩
+                                    · change sacBalOf req.tokenId stPush.store req.receiverId = _
+                                      rw [hPushEff.1, hPushZero]; change sacBalOf req.tokenId stPay.store req.receiverId - 0 = _; omega
+                                    · change sumBalances req.tokenId stPush.store parties = _
+                                      simpa [LedgerState.pushAuthFrame] using
+                                        nestedSacTransfer_conserves_sum hNodup hRecvIn hPoolIn hPush
+                          have hFeeNonneg : 0 ≤ fFee := flashFee_nonneg (by omega) req.market.flashloanFeeBps
+                          refine ⟨hEnabled, hPosAmt, rfl, hFeeNonneg,
+                            fun hBps => flashFee_pos_of_pos_bps (by omega) hBps,
+                            rfl, rfl, ⟨by omega, ?_⟩, ?_, ?_,
+                            fun slot hNT hNonSac hNonMkt => ?_,
+                            ⟨s2.events.toList, Events.publish_spec _ _ _ _⟩⟩
+                          · change sacBalOf req.tokenId s2.store addrs.poolId = _
+                            rw [hSetPres addrs.poolId, hAfterRepay]
+                            change sacBalOf req.tokenId e1.state.store addrs.poolId + fFee = _
+                            rw [requireAuth_preserves_sacBal h1]
+                          · change sacBalOf req.tokenId s2.store req.receiverId = _
+                            rw [hSetPres req.receiverId, hPullEff.1, hAllowStore, hCbSpec.1, hPayEff.2.1]
+                            change sacBalOf req.tokenId e1.state.store req.receiverId + req.amount - (req.amount + fFee) = _
+                            rw [requireAuth_preserves_sacBal h1]; omega
+                          · change sumBalances req.tokenId s2.store parties = _
+                            rw [sumBalances_congr fun p _ => hSetPres p,
+                              nestedSacTransferFrom_conserves_sum hNodup hRecvIn hPoolIn hPull,
+                              hAllowStore, hCbSpec.2.1,
+                              nestedSacTransfer_conserves_sum hNodup hPoolIn hRecvIn hPay]
+                            exact sumBalances_congr fun p _ => requireAuth_preserves_sacBal h1 req.tokenId p
+                          · change s2.store slot = env.state.store slot
+                            rw [hSetSlot slot hNonMkt,
+                              nestedSacTransferFrom_preserves_non_sac_slots hPull slot hNT hNonSac,
+                              hAllowStore, hCbSpec.2.2 slot hNT hNonSac,
+                              nestedSacTransfer_preserves_non_sac_slots hPay slot hNT hNonSac]
+                            exact (HostBridge.requireAuth_preserves_non_nonce_slots_and_events h1).2 slot fun key hEq =>
+                              hNT (hEq ▸ LedgerState.nonceSlot_durability key)
 
 /-! ### 4.7 DeFindex Strategy Adapter (`contracts/defindex-strategy/src/lib.rs`) -/
 
@@ -3504,11 +4539,11 @@ def defindexDepositFlow (addrs : ProtocolAddrs) (vault : StellarAsset.Address)
   let () ← requireCond (decide (0 < req.amount))
   -- 1. Pull `amount` from vault into DeFindex strategy contract
   let e2 ← sacTransferOn e1 req.tokenId vault (.contract addrs.defindexId) req.amount
-  -- 2. DeFindex strategy forwards `amount` to Pool and records VaultAccount mapping
+  -- 2. DeFindex strategy forwards `amount` to Pool and records VaultAccount(vault) mapping
   let e3 ← invokeTransferWriteEmit e2 addrs.defindexId "forward_deposit"
     [StellarAsset.intValue req.amount]
     req.tokenId (.contract addrs.defindexId) (.contract addrs.poolId) req.amount
-    vaultAccountCodec addrs.userId req.accountId
+    vaultAccountCodec vault req.accountId
     "defindex_deposit" (StellarAsset.intValue req.amount)
   -- 3. Pool supplies and Controller credits collateral
   let nextMarket : PoolMarketState :=
@@ -3549,7 +4584,7 @@ theorem defindexDepositFlow_conservation_and_isolation (addrs : ProtocolAddrs)
       sacBalOf req.tokenId env.state.store addrs.poolId + req.amount ∧
     (∀ slot, slot.durability ≠ .temporary →
       (∀ owner, slot ≠ ⟨req.tokenId, .persistent, SacContractBalance.key owner⟩) →
-      slot ≠ ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey addrs.userId⟩ →
+      slot ≠ ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey (.contract addrs.userId)⟩ →
       slot ≠ ⟨addrs.poolId, .persistent, poolMarketCodec.encodeKey ⟨req.hubId, req.tokenId⟩⟩ →
       slot ≠ ⟨addrs.controllerId, .persistent, controllerAccountCodec.encodeKey req.accountId⟩ →
       next.state.store slot = env.state.store slot) := by
@@ -3598,6 +4633,67 @@ theorem defindexDepositFlow_conservation_and_isolation (addrs : ProtocolAddrs)
     exact (HostBridge.requireAuth_preserves_non_nonce_slots_and_events h1).2 slot fun key hEq =>
       hNT (hEq ▸ LedgerState.nonceSlot_durability key)
 
+/-- Multi-vault isolation for `defindexDepositFlow`: a deposit by `vault₁` writes
+`VaultAccount(vault₁) ↦ req.accountId` while leaving `VaultAccount(vault₂)` untouched for every
+other vault `vault₂ ≠ vault₁`. -/
+theorem defindexDepositFlow_multi_vault_isolation (addrs : ProtocolAddrs)
+    (vault₁ vault₂ : StellarAsset.Address) (env next : EnvState) (req : DeFindexDepositRequest)
+    (mOut : PoolMarketState) (aOut : AccountPositionState)
+    (hDist : addrs.Distinct) (hTok : TokenDisjointFromContracts addrs req.tokenId)
+    (hVaultNe : vault₂ ≠ vault₁)
+    (hFlow : defindexDepositFlow addrs vault₁ env req = ok ((mOut, aOut), next)) :
+    SorobanLean.Host.Storage.valueAt next.state.store
+      ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey vault₁⟩ =
+        some (vaultAccountCodec.encodeValue req.accountId) ∧
+    next.state.store ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey vault₂⟩ =
+      env.state.store ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey vault₂⟩ := by
+  unfold defindexDepositFlow at hFlow
+  obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e2, h2, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e3, h3, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e4, h4, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e5, h5, hRet⟩ := result_bind_ok hFlow
+  simp only [ok.injEq, Prod.mk.injEq] at hRet
+  obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hRet
+  have hDefNePool : addrs.defindexId ≠ addrs.poolId := by
+    unfold ProtocolAddrs.Distinct ProtocolAddrs.allParties at hDist
+    simp only [List.nodup_cons, List.mem_cons, not_or] at hDist; exact Ne.symm hDist.2.1.2.2.2.1
+  have hDefNeCtrl : addrs.defindexId ≠ addrs.controllerId := by
+    unfold ProtocolAddrs.Distinct ProtocolAddrs.allParties at hDist
+    simp only [List.nodup_cons, List.mem_cons, not_or] at hDist; exact Ne.symm hDist.2.2.1.2.2.1
+  obtain ⟨h3Val, h3Slot⟩ := invokeTransferWriteEmit_writes_value h3
+  obtain ⟨_, h4Slot, _, _⟩ := invokeWriteEmit_spec h4
+  have hKeyNe : vaultAccountCodec.encodeKey vault₂ ≠ vaultAccountCodec.encodeKey vault₁ :=
+    fun hEq => hVaultNe (vaultAccountCodec_encodeKey_injective hEq)
+  have hSlotNeCtrl : ∀ v : StellarAsset.Address,
+      (⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey v⟩ :
+        SorobanLean.Host.Storage.Slot Auth.ContractId RuntimeVal) ≠
+      ⟨addrs.controllerId, .persistent, controllerAccountCodec.encodeKey req.accountId⟩ :=
+    fun v hEq => hDefNeCtrl (congrArg SorobanLean.Host.Storage.Slot.contract hEq)
+  have hSlotNePool : ∀ v : StellarAsset.Address,
+      (⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey v⟩ :
+        SorobanLean.Host.Storage.Slot Auth.ContractId RuntimeVal) ≠
+      ⟨addrs.poolId, .persistent, poolMarketCodec.encodeKey ⟨req.hubId, req.tokenId⟩⟩ :=
+    fun v hEq => hDefNePool (congrArg SorobanLean.Host.Storage.Slot.contract hEq)
+  have hSlotNeSac : ∀ (v : StellarAsset.Address) (owner : Auth.ContractId),
+      (⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey v⟩ :
+        SorobanLean.Host.Storage.Slot Auth.ContractId RuntimeVal) ≠
+      ⟨req.tokenId, .persistent, SacContractBalance.key owner⟩ :=
+    fun v owner hEq => hTok.2.2.2 (congrArg SorobanLean.Host.Storage.Slot.contract hEq).symm
+  constructor
+  · unfold SorobanLean.Host.Storage.valueAt
+    rw [storageSetOn_preserves_other_slots h5 _ (hSlotNeCtrl vault₁),
+      h4Slot _ (hSlotNePool vault₁)]
+    exact h3Val
+  · rw [storageSetOn_preserves_other_slots h5 _ (hSlotNeCtrl vault₂),
+      h4Slot _ (hSlotNePool vault₂),
+      h3Slot _ (by simp) (hSlotNeSac vault₂) (fun hEq => hKeyNe (congrArg SorobanLean.Host.Storage.Slot.key hEq)),
+      sacTransferOn_preserves_non_sac_slots h2 _ (by simp) (hSlotNeSac vault₂)]
+    exact (HostBridge.requireAuth_preserves_non_nonce_slots_and_events h1).2 _ fun key hEq => by
+      have hDur := congrArg SorobanLean.Host.Storage.Slot.durability hEq
+      simp [LedgerState.nonceSlot_durability] at hDur
+
 structure DeFindexWithdrawRequest where
   accountId : Nat
   hubId : Nat
@@ -3629,7 +4725,7 @@ def defindexWithdrawFlow (addrs : ProtocolAddrs) (vault : StellarAsset.Address)
   let () ← requireCond nextAccount.isHealthyLtv
   let e3 ← storageSetOn e2 addrs.controllerId controllerAccountCodec req.accountId nextAccount
   let isFull := decide (req.amount = req.account.collateral)
-  let e4 ← if isFull then storageRemoveOn e3 addrs.defindexId vaultAccountCodec addrs.userId else ok e3
+  let e4 ← if isFull then storageRemoveOn e3 addrs.defindexId vaultAccountCodec vault else ok e3
   let e5 ← emitEventOn e4 addrs.defindexId [.symbol "defindex_withdraw".toUTF8]
     (StellarAsset.intValue req.amount)
   ok ((nextMarket, nextAccount, isFull), e5)
@@ -3669,7 +4765,7 @@ theorem defindexWithdrawFlow_conservation_and_isolation (addrs : ProtocolAddrs)
       (∀ owner, slot ≠ ⟨req.tokenId, .persistent, SacContractBalance.key owner⟩) →
       slot ≠ ⟨addrs.poolId, .persistent, poolMarketCodec.encodeKey ⟨req.hubId, req.tokenId⟩⟩ →
       slot ≠ ⟨addrs.controllerId, .persistent, controllerAccountCodec.encodeKey req.accountId⟩ →
-      slot ≠ ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey addrs.userId⟩ →
+      slot ≠ ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey vault⟩ →
       next.state.store slot = env.state.store slot) ∧
     ∃ prior, next.state.events.toList = prior ++
       [⟨addrs.defindexId, [.symbol "defindex_withdraw".toUTF8], StellarAsset.intValue req.amount,
@@ -3692,7 +4788,7 @@ theorem defindexWithdrawFlow_conservation_and_isolation (addrs : ProtocolAddrs)
     [.symbol "defindex_withdraw".toUTF8] (StellarAsset.intValue req.amount)
   rw [h5Eq] at h5; simp only [ok.injEq] at h5; subst e5'
   have h4Pres : (∀ p, sacBalOf req.tokenId e4.state.store p = sacBalOf req.tokenId e3.state.store p) ∧
-      (∀ slot, slot ≠ ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey addrs.userId⟩ →
+      (∀ slot, slot ≠ ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey vault⟩ →
         e4.state.store slot = e3.state.store slot) := by
     by_cases hFull : decide (req.amount = req.account.collateral) = true
     · simp only [hFull, ↓reduceIte] at h4
@@ -3714,6 +4810,71 @@ theorem defindexWithdrawFlow_conservation_and_isolation (addrs : ProtocolAddrs)
       h2Slot slot hNT hNonSac hNonPool]
     exact (HostBridge.requireAuth_preserves_non_nonce_slots_and_events h1).2 slot fun key hEq =>
       hNT (hEq ▸ LedgerState.nonceSlot_durability key)
+
+/-- Multi-vault isolation for `defindexWithdrawFlow`: a full withdrawal by `vault₁` clears
+`VaultAccount(vault₁)` (partial withdrawal preserves it), while leaving `VaultAccount(vault₂)`
+untouched for every other vault `vault₂ ≠ vault₁`. -/
+theorem defindexWithdrawFlow_multi_vault_isolation (addrs : ProtocolAddrs)
+    (vault₁ vault₂ : StellarAsset.Address) (env next : EnvState) (req : DeFindexWithdrawRequest)
+    (mOut : PoolMarketState) (aOut : AccountPositionState) (isFull : Bool)
+    (hDist : addrs.Distinct) (hTok : TokenDisjointFromContracts addrs req.tokenId)
+    (hVaultNe : vault₂ ≠ vault₁)
+    (hFlow : defindexWithdrawFlow addrs vault₁ env req = ok ((mOut, aOut, isFull), next)) :
+    (isFull = true →
+      next.state.store ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey vault₁⟩ = none) ∧
+    (isFull = false →
+      next.state.store ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey vault₁⟩ =
+        env.state.store ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey vault₁⟩) ∧
+    next.state.store ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey vault₂⟩ =
+      env.state.store ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey vault₂⟩ := by
+  unfold defindexWithdrawFlow at hFlow
+  obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e2, h2, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e3, h3, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e4, h4, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e5, h5, hRet⟩ := result_bind_ok hFlow
+  simp only [ok.injEq, Prod.mk.injEq] at hRet
+  obtain ⟨⟨rfl, rfl, rfl⟩, rfl⟩ := hRet
+  have hDefNePool : addrs.defindexId ≠ addrs.poolId := by
+    unfold ProtocolAddrs.Distinct ProtocolAddrs.allParties at hDist
+    simp only [List.nodup_cons, List.mem_cons, not_or] at hDist; exact Ne.symm hDist.2.1.2.2.2.1
+  have hDefNeCtrl : addrs.defindexId ≠ addrs.controllerId := by
+    unfold ProtocolAddrs.Distinct ProtocolAddrs.allParties at hDist
+    simp only [List.nodup_cons, List.mem_cons, not_or] at hDist; exact Ne.symm hDist.2.2.1.2.2.1
+  obtain ⟨_, _, _, _, _, _, h2Slot, _⟩ := invokeTransferWriteEmit_spec hTok.1 h2
+  obtain ⟨e5', h5Eq, _, h5Store, _⟩ := emitEventOn_spec e4 addrs.defindexId
+    [.symbol "defindex_withdraw".toUTF8] (StellarAsset.intValue req.amount)
+  rw [h5Eq] at h5; simp only [ok.injEq] at h5; subst e5'
+  have hKeyNe : vaultAccountCodec.encodeKey vault₂ ≠ vaultAccountCodec.encodeKey vault₁ :=
+    fun hEq => hVaultNe (vaultAccountCodec_encodeKey_injective hEq)
+  have hSlotPresE3 : ∀ v : StellarAsset.Address,
+      e3.state.store ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey v⟩ =
+        env.state.store ⟨addrs.defindexId, .persistent, vaultAccountCodec.encodeKey v⟩ := by
+    intro v
+    rw [storageSetOn_preserves_other_slots h3 _
+        (fun hEq => hDefNeCtrl (congrArg SorobanLean.Host.Storage.Slot.contract hEq)),
+      h2Slot _ (by simp)
+        (fun owner hEq => hTok.2.2.2 (congrArg SorobanLean.Host.Storage.Slot.contract hEq).symm)
+        (fun hEq => hDefNePool (congrArg SorobanLean.Host.Storage.Slot.contract hEq))]
+    exact (HostBridge.requireAuth_preserves_non_nonce_slots_and_events h1).2 _ fun key hEq => by
+      have hDur := congrArg SorobanLean.Host.Storage.Slot.durability hEq
+      simp [LedgerState.nonceSlot_durability] at hDur
+  by_cases hFull : decide (req.amount = req.account.collateral) = true
+  · simp only [hFull, ↓reduceIte] at h4
+    refine ⟨fun _ => ?_, fun hF => (by rw [hFull] at hF; cases hF), ?_⟩
+    · rw [h5Store]; exact storageRemoveOn_clears_slot h4
+    · rw [h5Store, storageRemoveOn_preserves_other_slots h4 _
+        (fun hEq => hKeyNe (congrArg SorobanLean.Host.Storage.Slot.key hEq))]
+      exact hSlotPresE3 vault₂
+  · have hFullFalse : decide (req.amount = req.account.collateral) = false :=
+      Bool.eq_false_iff.mpr hFull
+    simp only [hFullFalse, Bool.false_eq_true, ↓reduceIte, ok.injEq] at h4
+    subst h4
+    refine ⟨fun hT => (by rw [hFullFalse] at hT; cases hT), fun _ => ?_, ?_⟩
+    · rw [h5Store]; exact hSlotPresE3 vault₁
+    · rw [h5Store]; exact hSlotPresE3 vault₂
 
 /-- DeFindex `harvest`: requires authorization, rescales RAY `supplyIndex` to 12-decimal PPS
 via floor division (`supplyIndex / PPS_SCALE`), moves ZERO tokens, mutates ZERO storage slots,
@@ -5443,7 +6604,7 @@ theorem defindex_deposit_and_harvest_nonvacuous :
       simpa [InvokerAuth.expire, InvokerAuth.Tracker.pending, InvokerAuth.Tracker.start, usedUser] using h2Auth0
     obtain ⟨e3, h3, h3Ctx, _, h3Auth, _, h3NoS, _⟩ :=
       invokeTransferWriteEmit_direct_ok e2 wDefx "forward_deposit" [StellarAsset.intValue 1000]
-        wPool 1000 vaultAccountCodec wUser 1 "defindex_deposit" (StellarAsset.intValue 1000)
+        wPool 1000 vaultAccountCodec (.contract wUser) 1 "defindex_deposit" (StellarAsset.intValue 1000)
         (by rw [h2Ctx]; rfl) h2Wf
         (by rw [h2Auth]; rfl)
         (by rw [h2Auth]; rfl)
@@ -5502,6 +6663,535 @@ theorem defindex_deposit_and_harvest_nonvacuous :
     unfold defindexHarvestFlow
     have hNonneg : decide ((0 : Int) ≤ 105 * 10^25) = true := by decide
     simp only [wAddrs, hAuth, hNonneg, requireCond_true, hH, bind_ok]
+
+/-- Store matching `wStore` on all persistent/instance slots with an explicit zero-allowance
+temporary slot `(wSwap, wPool)` on `wTokB` (`allowance = 0` before the callback). -/
+private def wFlashStore : LedgerState.Store :=
+  SorobanLean.Host.Storage.updateSlot wStore
+    ⟨wTokB, .temporary, SacAllowance.key (.contractAddress wSwap) (.contractAddress wPool)⟩
+    (some ⟨SacAllowance.encode ⟨0, 1000⟩, some 1000⟩)
+
+private theorem sacAllowance_readEntry_at {tok owner spender : Auth.ContractId}
+    {store : LedgerState.Store} {v : SacAllowance.AllowanceValue} {ttl : Option UInt32}
+    (hFits : SacContractBalance.Fits v.amount)
+    (hSlot : store ⟨tok, .temporary, SacAllowance.key (.contractAddress owner) (.contractAddress spender)⟩ =
+      some ⟨SacAllowance.encode v, ttl⟩) :
+    SacAllowance.readEntry (wCtx tok).storage store (.contractAddress owner) (.contractAddress spender) =
+      .ok (some v) := by
+  have hEnf : SorobanLean.Host.Storage.enforce (wCtx tok).storage
+      ⟨tok, .temporary, SacAllowance.key (.contractAddress owner) (.contractAddress spender)⟩ .readOnly = .ok () := by
+    simp [SorobanLean.Host.Storage.enforce, SorobanLean.Host.Storage.Access.permits, wCtx]
+  unfold SacAllowance.readEntry SacContractBalance.readLedgerSlot
+  have hSlotEq : (wCtx tok).storage.slot .temporary
+      (SacAllowance.key (.contractAddress owner) (.contractAddress spender)) =
+      ⟨tok, .temporary, SacAllowance.key (.contractAddress owner) (.contractAddress spender)⟩ := rfl
+  simp only [hSlotEq, hEnf, SorobanLean.Host.Storage.valueAt, hSlot, Option.map_some, Except.mapError,
+    Bind.bind, Except.bind, Pure.pure, Except.pure, Option.mapM, Functor.map, Except.map,
+    SacAllowance.decode_encode v hFits]
+
+private theorem sacAllowance_write_same_deadline_ok {tok owner spender : Auth.ContractId}
+    {store : LedgerState.Store} {oldAmt newAmt : Int} {liveUntil : UInt32}
+    (hOldFits : SacContractBalance.Fits oldAmt) (hNewFits : SacContractBalance.Fits newAmt)
+    (hLive : wTime.sequence ≤ liveUntil) (hMax : liveUntil ≤ wTime.maxLiveUntil)
+    (hSlot : store ⟨tok, .temporary, SacAllowance.key (.contractAddress owner) (.contractAddress spender)⟩ =
+      some ⟨SacAllowance.encode ⟨oldAmt, liveUntil⟩, some liveUntil⟩) :
+    SacAllowance.write (wCtx tok).storage wTime store (.contractAddress owner) (.contractAddress spender)
+        newAmt liveUntil =
+      .ok (SorobanLean.Host.Storage.updateSlot store
+        ⟨tok, .temporary, SacAllowance.key (.contractAddress owner) (.contractAddress spender)⟩
+        (some ⟨SacAllowance.encode ⟨newAmt, liveUntil⟩, some liveUntil⟩)) := by
+  have hNotBad : ¬(wTime.maxLiveUntil < liveUntil ∨ (0 < newAmt ∧ liveUntil < wTime.sequence)) := by
+    intro hBad
+    rcases hBad with hGt | ⟨_, hLt⟩
+    · exact absurd hGt (UInt32.not_lt.mpr hMax)
+    · exact absurd hLt (UInt32.not_lt.mpr hLive)
+  have hRead := sacAllowance_readEntry_at hOldFits hSlot
+  have hNotSkip : ¬((some ⟨oldAmt, liveUntil⟩ : Option SacAllowance.AllowanceValue) = none ∧ newAmt ≤ 0) := by
+    simp
+  have hNoExt : ¬(0 < newAmt ∧ ((some ⟨oldAmt, liveUntil⟩ : Option SacAllowance.AllowanceValue).map (·.liveUntil)).getD 0 < liveUntil) := by
+    simp [UInt32.lt_irrefl]
+  have hPut : SorobanLean.Host.Storage.putContractData (wCtx tok).storage store .temporary
+      (SacAllowance.key (.contractAddress owner) (.contractAddress spender))
+      (SacAllowance.encode ⟨newAmt, liveUntil⟩) =
+      .ok (SorobanLean.Host.Storage.updateSlot store
+        ⟨tok, .temporary, SacAllowance.key (.contractAddress owner) (.contractAddress spender)⟩
+        (some ⟨SacAllowance.encode ⟨newAmt, liveUntil⟩, some liveUntil⟩)) := by
+    unfold SorobanLean.Host.Storage.putContractData
+    have hSlotEq : (wCtx tok).storage.slot .temporary
+        (SacAllowance.key (.contractAddress owner) (.contractAddress spender)) =
+        ⟨tok, .temporary, SacAllowance.key (.contractAddress owner) (.contractAddress spender)⟩ := rfl
+    have hEnf : SorobanLean.Host.Storage.enforce (wCtx tok).storage
+        ⟨tok, .temporary, SacAllowance.key (.contractAddress owner) (.contractAddress spender)⟩ .readWrite = .ok () := by
+      simp [SorobanLean.Host.Storage.enforce, SorobanLean.Host.Storage.Access.permits, wCtx]
+    simp only [hSlotEq, hEnf, hSlot, Bind.bind, Except.bind, Pure.pure, Except.pure]
+  unfold SacAllowance.write
+  simp only [hNotBad, hRead, hNotSkip, hNewFits, hPut, hNoExt, ↓reduceIte,
+    Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
+
+/-- Concrete non-vacuity witness 4: full pull-based `flashPositionFlow` concretely succeeds on
+`EnvState` starting from zero pre-loan allowance (`SacAllowance.read = .ok 0`), exercising:
+- The 1-stroop fee floor (`amount = 100`, `flashloanFeeBps = 9`, `flashFeeHalfUp 100 9 = 0`,
+  `flashFee 100 9 = 1`, `totalRepayment = 101`),
+- Payout `50000 → 49900` (`afterPayout`),
+- Receiver callback `wSwap.execute_flash_loan` calling `StellarAsset.approve(wSwap, wPool, 101, 1000)`,
+- Post-callback `afterPayout = 49900` check,
+- `collect_repayment` calling `StellarAsset.allowance` (`101 ≥ 101`) and
+  `StellarAsset.transferFrom(wPool, wSwap, wPool, 101)` (`49900 → 50001 = afterRepayment`),
+- Exact 6-party SAC conservation, pool balance `50001`, receiver balance `49999`, and
+  `"flash_position"` event emission. -/
+theorem flash_position_pull_nonvacuous :
+    let baseEnv := wEnv wCtrl wUser "flash_loan" []
+    let env : EnvState := { baseEnv with state := { baseEnv.state with store := wFlashStore } }
+    let req : FlashPositionRequest :=
+      { hubId := 1, tokenId := wTokB, receiverId := wSwap, amount := 100,
+        callback := .approveRepayment 101 1000,
+        market := { wMarket with flashloanFeeBps := 9 } }
+    SacAllowance.read (wCtx wTokB).storage wTime env.state.store
+      (.contractAddress wSwap) (.contractAddress wPool) = .ok 0 ∧
+    flashFeeHalfUp 100 9 = 0 ∧
+    flashFee 100 9 = 1 ∧
+    ∃ mOut next,
+      flashPositionFlow wAddrs (.contract wUser) env req = ok ((mOut, 1), next) ∧
+      mOut.cash = 50001 ∧ mOut.revenue = 1 ∧
+      sumBalances wTokB next.state.store wAddrs.allParties =
+        sumBalances wTokB env.state.store wAddrs.allParties ∧
+      sacBalOf wTokB next.state.store wPool = 50001 ∧
+      sacBalOf wTokB next.state.store wSwap = 49999 := by
+  intro baseEnv env req
+  have hFeeHalf : flashFeeHalfUp 100 9 = 0 := by unfold flashFeeHalfUp BPS; decide
+  have hFeeOne : flashFee 100 9 = 1 := by unfold flashFee; rw [hFeeHalf]; decide
+  have hInitSlot : wFlashStore ⟨wTokB, .temporary, SacAllowance.key (.contractAddress wSwap) (.contractAddress wPool)⟩ =
+      some ⟨SacAllowance.encode ⟨0, 1000⟩, some 1000⟩ := by
+    simp [wFlashStore]
+  have hInitReadEntry : SacAllowance.readEntry (wCtx wTokB).storage wFlashStore
+      (.contractAddress wSwap) (.contractAddress wPool) = .ok (some ⟨0, 1000⟩) :=
+    sacAllowance_readEntry_at (by unfold SacContractBalance.Fits; decide) hInitSlot
+  have hInitAllowZero : SacAllowance.read (wCtx wTokB).storage wTime env.state.store
+      (.contractAddress wSwap) (.contractAddress wPool) = .ok 0 :=
+    SacAllowance.read_live (wCtx wTokB).storage wTime wFlashStore
+      (.contractAddress wSwap) (.contractAddress wPool) ⟨0, 1000⟩ hInitReadEntry (by unfold wTime; decide)
+  refine ⟨hInitAllowZero, hFeeHalf, hFeeOne, ?_⟩
+  -- WellFormedToken on `env.state` (every non-temporary slot of `wFlashStore` equals `wStore`)
+  have hWfBase : WellFormedToken wTokB baseEnv.state wInitBal := wStore_wellFormed wTokB (Or.inr rfl) _
+  have hFlashNonTemp : ∀ slot : SorobanLean.Host.Storage.Slot Auth.ContractId RuntimeVal,
+      slot.durability ≠ .temporary → wFlashStore slot = wStore slot := by
+    intro slot hNT
+    have hNe : slot ≠ ⟨wTokB, .temporary, SacAllowance.key (.contractAddress wSwap) (.contractAddress wPool)⟩ :=
+      fun hEq => hNT (hEq ▸ rfl)
+    simp [wFlashStore, SorobanLean.Host.Storage.updateSlot, hNe]
+  have hWfEnv : WellFormedToken wTokB env.state wInitBal :=
+    ⟨rfl, hWfBase.ttlLive,
+      fun cid ref => by rw [show env.state.store = wFlashStore from rfl, hFlashNonTemp _ (by simp)]; exact hWfBase.noRef cid ref,
+      hWfBase.noRefTtl,
+      by rw [show env.state.store = wFlashStore from rfl, hFlashNonTemp _ (by simp)]; exact hWfBase.hasAsset,
+      by rw [show env.state.store = wFlashStore from rfl, hFlashNonTemp _ (by simp)]; exact hWfBase.hasMeta,
+      fun owner hIn => by rw [show env.state.store = wFlashStore from rfl, hFlashNonTemp _ (by simp)]; exact hWfBase.hasBal owner hIn⟩
+  have hAuth : HostBridge.requireAuth env (.contract wUser) = ok env :=
+    requireAuth_direct_invoker env wUser rfl rfl
+      (by simp [Auth.Invocation.isContractCall, Auth.creationFrameMarker]) rfl
+  -- Push Pool frame for `flash_loan`
+  let poolInv : Auth.Invocation RuntimeVal := ⟨wPool, "flash_loan", [StellarAsset.intValue 100]⟩
+  let st0 := LedgerState.pushAuthFrame poolInv env.state
+  have hSt0NoS : st0.signedAuthorization = none := rfl
+  have hWf0 : WellFormedToken wTokB st0 wInitBal :=
+    ⟨hSt0NoS, hWfEnv.ttlLive, hWfEnv.noRef, hWfEnv.noRefTtl, hWfEnv.hasAsset, hWfEnv.hasMeta, hWfEnv.hasBal⟩
+  have hSt0Frames : st0.auth.frames = poolInv :: ⟨wCtrl, "flash_loan", []⟩ :: [⟨wUser, "caller", []⟩] := rfl
+  have hSt0Trackers : InvokerAuth.expire st0.auth.invokerTrackers = st0.auth.invokerTrackers := rfl
+  -- Step 1: Payout 100 wTokB from wPool to wSwap (direct invoker wPool)
+  obtain ⟨st1, hPay, hWf1, hSt1Auth, hSt1Ttl, hSt1NoS, _⟩ :=
+    nestedSacTransfer_direct_ok wPool wSwap 100 hWf0
+      (by rw [hSt0Frames]; rfl) hSt0Frames
+      (by simp [poolInv, Auth.Invocation.isContractCall, Auth.creationFrameMarker]) rfl
+      hSt0Trackers
+      (by simp [ProtocolAddrs.allParties, wAddrs]) (by simp [ProtocolAddrs.allParties, wAddrs])
+      (by decide) (by decide)
+      (by unfold wInitBal wUser wPool; decide)
+      (by unfold wInitBal SacContractBalance.Fits wUser wPool; decide)
+      (by unfold wInitBal SacContractBalance.Fits wUser wPool wSwap; decide)
+  have hCtxTokB : withContractCtx env.ctx wTokB = wCtx wTokB := by unfold withContractCtx wCtx; rfl
+  have hCtxTokB0 : withContractCtx (wCtx wTokB) wTokB = wCtx wTokB := by unfold withContractCtx wCtx; rfl
+  have hPay' : (nestedSacTransfer env.ctx wTokB (.contract wPool) (.contract wSwap) 100).run st0 = (.ok (), st1) := by
+    unfold nestedSacTransfer at hPay ⊢; simpa [hCtxTokB, hCtxTokB0] using hPay
+  have hPreBal : sacBalOf wTokB st0.store wPool = 50000 := by
+    have hEq := sacBalOf_eq_of_slot_eq (hFlashNonTemp ⟨wTokB, .persistent, SacContractBalance.key wPool⟩ (by simp))
+    change sacBalOf wTokB wFlashStore wPool = 50000
+    rw [hEq, wStore_sacBal_tok wTokB (Or.inr rfl) wPool (Or.inr (Or.inl rfl))]
+    unfold wInitBal wUser wPool; decide
+  have hPayBal : sacBalOf wTokB st1.store wPool = 49900 := by
+    have hEff := (nestedSacTransfer_balance_effect hPay').2.2 (by decide)
+    rw [hEff.1, hPreBal]; decide
+  have hSt1AllowSlot : st1.store ⟨wTokB, .temporary, SacAllowance.key (.contractAddress wSwap) (.contractAddress wPool)⟩ =
+      some ⟨SacAllowance.encode ⟨0, 1000⟩, some 1000⟩ := by
+    obtain ⟨childSt, _, hTr, _, hPopSt, _⟩ := nestedSacTransfer_elim hPay'
+    rw [hPopSt]
+    have hNoS : (LedgerState.pushAuthFrame ⟨wTokB, "transfer",
+        [(StellarAsset.Address.contract wPool).value, (StellarAsset.Address.contract wSwap).value,
+         StellarAsset.intValue 100]⟩ st0).signedAuthorization = none := rfl
+    have hPres := StellarAsset.transfer_preserves_other_slots hNoS hTr
+      ⟨wTokB, .temporary, SacAllowance.key (.contractAddress wSwap) (.contractAddress wPool)⟩
+      (fun owner hEq => by cases hEq)
+    exact hPres.trans hInitSlot
+  -- Step 2: Callback `wSwap.execute_flash_loan` calls `nestedSacApprove` (101, liveUntil = 1000)
+  let cbInv : Auth.Invocation RuntimeVal :=
+    ⟨wSwap, "execute_flash_loan", [StellarAsset.intValue 100, StellarAsset.intValue 1]⟩
+  let cbEntered := LedgerState.pushAuthFrame cbInv st1
+  let appInv : Auth.Invocation RuntimeVal :=
+    ⟨wTokB, "approve", [.contractAddress wSwap, .contractAddress wPool,
+      StellarAsset.intValue 101, .u32 (1000 : UInt32).toBitVec]⟩
+  let appEntered := LedgerState.pushAuthFrame appInv cbEntered
+  have hAppNoS : appEntered.signedAuthorization = none := by
+    simp [appEntered, cbEntered, LedgerState.pushAuthFrame, hSt1NoS]
+  have hAppFrames : appEntered.auth.frames =
+      appInv :: cbInv :: poolInv :: ⟨wCtrl, "flash_loan", []⟩ :: [⟨wUser, "caller", []⟩] := by
+    simp [appEntered, cbEntered, LedgerState.pushAuthFrame, SourceAccountAuth.State.pushFrame, hSt1Auth, hSt0Frames]
+  have hAppAuth : StellarAsset.authorize appEntered (.contract wSwap) (some (wCtx wTokB)) = .ok appEntered :=
+    authorize_direct_invoker appEntered wSwap (wCtx wTokB) hAppNoS hAppFrames
+      (by simp [cbInv, Auth.Invocation.isContractCall, Auth.creationFrameMarker]) rfl
+  have hWfAppIn : WellFormedToken wTokB appEntered (updateBal wInitBal wPool wSwap 100) :=
+    ⟨hAppNoS, hWf1.ttlLive, hWf1.noRef, hWf1.noRefTtl, hWf1.hasAsset, hWf1.hasMeta, hWf1.hasBal⟩
+  have hAppExt : StellarAsset.extend (wCtx wTokB) appEntered = .ok appEntered :=
+    sacExtend_wellFormed hWfAppIn
+  have hAppWrite := sacAllowance_write_same_deadline_ok
+    (tok := wTokB) (owner := wSwap) (spender := wPool) (store := st1.store)
+    (oldAmt := 0) (newAmt := 101) (liveUntil := 1000)
+    (by unfold SacContractBalance.Fits; decide) (by unfold SacContractBalance.Fits; decide)
+    (by unfold wTime; decide) (by unfold wTime; decide) hSt1AllowSlot
+  set stAppStore := SorobanLean.Host.Storage.updateSlot st1.store
+    ⟨wTokB, .temporary, SacAllowance.key (.contractAddress wSwap) (.contractAddress wPool)⟩
+    (some ⟨SacAllowance.encode ⟨101, 1000⟩, some 1000⟩)
+  have hAppMeta : SacMetadata.metadata (wCtx wTokB).storage stAppStore = .ok (SacMetadata.text .native) := by
+    have hSlotNe : (⟨wTokB, .instance, SacMetadata.metadataKey⟩ :
+        SorobanLean.Host.Storage.Slot Auth.ContractId RuntimeVal) ≠
+        ⟨wTokB, .temporary, SacAllowance.key (.contractAddress wSwap) (.contractAddress wPool)⟩ := by
+      intro h; cases h
+    have hHasMeta : stAppStore ⟨wTokB, .instance, SacMetadata.metadataKey⟩ =
+        some ⟨SacMetadata.encodeText (SacMetadata.text .native), none⟩ := by
+      simp [stAppStore, SorobanLean.Host.Storage.updateSlot, hSlotNe, hWf1.hasMeta]
+    have hRaw : SacMetadata.read (wCtx wTokB).storage stAppStore SacMetadata.metadataKey =
+        .ok (SacMetadata.encodeText (SacMetadata.text .native)) := by
+      simp [SacMetadata.read, SorobanLean.Host.Storage.getContractData,
+        SorobanLean.Host.Storage.enforce, SorobanLean.Host.Storage.Access.permits,
+        SorobanLean.Host.Storage.Context.slot, SorobanLean.Host.Storage.valueAt, wCtx,
+        hHasMeta, Bind.bind, Except.bind, Except.mapError, Pure.pure, Except.pure]
+    simp [SacMetadata.metadata, hRaw, decodeText_native, Except.bind]
+  have hAppOk := StellarAsset.approve_effect (wCtx wTokB) appEntered appEntered appEntered
+    (.contract wSwap) (.contract wPool) 101 1000 stAppStore (SacMetadata.text .native)
+    (by decide) hAppAuth hAppExt hAppWrite hAppMeta
+  set stAppChild : LedgerState.State :=
+    { appEntered with
+      store := stAppStore
+      events := Events.record appEntered.events (wCtx wTokB).contractId
+        [SacMetadata.symbolValue "approve", .contractAddress wSwap, .contractAddress wPool,
+         .string (SacMetadata.text .native).name]
+        (.vector [StellarAsset.intValue 101, .u32 (1000 : UInt32).toBitVec]) }
+  have hAppReentry : LedgerState.reentryDistance cbEntered.activeFrames wTokB = none := by
+    simp [LedgerState.State.activeFrames, cbEntered, LedgerState.pushAuthFrame,
+      SourceAccountAuth.State.pushFrame, hSt1NoS, hSt1Auth, hSt0Frames]; rfl
+  have hAppCall := ledgerCall_ok (callee := wTokB) (func := "approve")
+    (args := [.contractAddress wSwap, .contractAddress wPool,
+      StellarAsset.intValue 101, .u32 (1000 : UInt32).toBitVec])
+    hAppReentry (by
+      show (LedgerState.liftExcept fun s =>
+          (StellarAsset.approve (withContractCtx env.ctx wTokB) s (.contract wSwap) (.contract wPool) 101 1000).map
+            (RuntimeVal.void, ·)).run appEntered = (.ok .void, stAppChild)
+      simp only [LedgerState.liftExcept, ExceptT.run]
+      rw [hCtxTokB, hAppOk]
+      rfl)
+  set stAfterApp := LedgerState.popAuthFrame stAppChild
+  have hNestedApp : (nestedSacApprove env.ctx wTokB (.contract wSwap) (.contract wPool) 101 1000).run cbEntered =
+      (.ok (), stAfterApp) := by
+    unfold nestedSacApprove
+    simp only [ExceptT.run, StellarAsset.Address.value]
+    rw [hAppCall]
+  have hCbReentry : LedgerState.reentryDistance st1.activeFrames wSwap = none := by
+    simp [LedgerState.State.activeFrames, hSt1NoS, hSt1Auth, hSt0Frames]; rfl
+  have hCbCall := ledgerCall_ok (callee := wSwap) (func := "execute_flash_loan")
+    (args := [StellarAsset.intValue 100, StellarAsset.intValue 1])
+    hCbReentry (by
+      show (do
+        nestedSacApprove env.ctx wTokB (.contract wSwap) (.contract wPool) 101 1000
+        pure RuntimeVal.void).run cbEntered = (.ok .void, stAfterApp)
+      simp only [Bind.bind, ExceptT.bind, ExceptT.bindCont, ExceptT.run, ExceptT.mk, StateT.bind,
+        Pure.pure, ExceptT.pure]
+      have h' : nestedSacApprove env.ctx wTokB (.contract wSwap) (.contract wPool) 101 1000 cbEntered =
+          (.ok (), stAfterApp) := hNestedApp
+      rw [h']; rfl)
+  set stAfterCb := LedgerState.popAuthFrame stAfterApp
+  have hStAfterCbStore : stAfterCb.store = stAppStore := rfl
+  have hStAfterCbAuth : stAfterCb.auth = st0.auth := by
+    have hPop1 : stAfterApp.auth = cbEntered.auth := by
+      change (cbEntered.auth.pushFrame appInv).popFrame = cbEntered.auth
+      rw [SourceAccountAuth.pop_pushed_frame_expires_pending_grants]
+      exact afterFailedChild_eq_self cbEntered.auth (by
+        simp [cbEntered, LedgerState.pushAuthFrame, SourceAccountAuth.State.pushFrame, hSt1Auth,
+          st0, env, baseEnv, wEnv, wAuthWithGrants, InvokerAuth.pushTrackers, InvokerAuth.expire])
+    change stAfterApp.auth.popFrame = st0.auth
+    rw [hPop1]
+    change (st1.auth.pushFrame cbInv).popFrame = st0.auth
+    rw [SourceAccountAuth.pop_pushed_frame_expires_pending_grants]
+    rw [afterFailedChild_eq_self st1.auth (by rw [hSt1Auth]; exact hSt0Trackers), hSt1Auth]
+  have hStAfterCbNoS : stAfterCb.signedAuthorization = none := by
+    simp [stAfterCb, stAfterApp, stAppChild, LedgerState.popAuthFrame, hAppNoS]
+  have hAppNonTemp : ∀ slot : SorobanLean.Host.Storage.Slot Auth.ContractId RuntimeVal,
+      slot.durability ≠ .temporary → stAppStore slot = st1.store slot := by
+    intro slot hNT
+    have hNe : slot ≠ ⟨wTokB, .temporary, SacAllowance.key (.contractAddress wSwap) (.contractAddress wPool)⟩ :=
+      fun hEq => hNT (hEq ▸ rfl)
+    simp [stAppStore, SorobanLean.Host.Storage.updateSlot, hNe]
+  have hWfAfterCb : WellFormedToken wTokB stAfterCb (updateBal wInitBal wPool wSwap 100) :=
+    ⟨hStAfterCbNoS, hWf1.ttlLive,
+      fun cid ref => by rw [hStAfterCbStore, hAppNonTemp _ (by simp)]; exact hWf1.noRef cid ref,
+      hWf1.noRefTtl,
+      by rw [hStAfterCbStore, hAppNonTemp _ (by simp)]; exact hWf1.hasAsset,
+      by rw [hStAfterCbStore, hAppNonTemp _ (by simp)]; exact hWf1.hasMeta,
+      fun owner hIn => by rw [hStAfterCbStore, hAppNonTemp _ (by simp)]; exact hWf1.hasBal owner hIn⟩
+  have hCbBal : sacBalOf wTokB stAfterCb.store wPool = 49900 := by
+    rw [hStAfterCbStore, sacBalOf_eq_of_slot_eq (hAppNonTemp _ (by simp)), hPayBal]
+  -- Step 3: `nestedSacAllowance` returns `101`
+  let allowInv : Auth.Invocation RuntimeVal :=
+    ⟨wTokB, "allowance", [.contractAddress wSwap, .contractAddress wPool]⟩
+  let allowEntered := LedgerState.pushAuthFrame allowInv stAfterCb
+  have hWfAllowIn : WellFormedToken wTokB allowEntered (updateBal wInitBal wPool wSwap 100) :=
+    ⟨by simp [allowEntered, LedgerState.pushAuthFrame, hStAfterCbNoS],
+      hWfAfterCb.ttlLive, hWfAfterCb.noRef, hWfAfterCb.noRefTtl,
+      hWfAfterCb.hasAsset, hWfAfterCb.hasMeta, hWfAfterCb.hasBal⟩
+  have hAllowExt : StellarAsset.extend (wCtx wTokB) allowEntered = .ok allowEntered :=
+    sacExtend_wellFormed hWfAllowIn
+  have hAllowSlot101 : stAppStore ⟨wTokB, .temporary, SacAllowance.key (.contractAddress wSwap) (.contractAddress wPool)⟩ =
+      some ⟨SacAllowance.encode ⟨101, 1000⟩, some 1000⟩ := by
+    simp [stAppStore]
+  have hAllowReadEntry101 : SacAllowance.readEntry (wCtx wTokB).storage stAppStore
+      (.contractAddress wSwap) (.contractAddress wPool) = .ok (some ⟨101, 1000⟩) :=
+    sacAllowance_readEntry_at (by unfold SacContractBalance.Fits; decide) hAllowSlot101
+  have hAllowRead101 : SacAllowance.read (wCtx wTokB).storage wTime stAppStore
+      (.contractAddress wSwap) (.contractAddress wPool) = .ok 101 :=
+    SacAllowance.read_live (wCtx wTokB).storage wTime stAppStore
+      (.contractAddress wSwap) (.contractAddress wPool) ⟨101, 1000⟩ hAllowReadEntry101
+      (by unfold wTime; decide)
+  have hAllowEff := StellarAsset.allowance_effect (wCtx wTokB) allowEntered allowEntered
+    (.contract wSwap) (.contract wPool) 101 hAllowExt hAllowRead101
+  have hAllowReentry : LedgerState.reentryDistance stAfterCb.activeFrames wTokB = none := by
+    simp [LedgerState.State.activeFrames, hStAfterCbNoS, hStAfterCbAuth, hSt0Frames]; rfl
+  have hAllowCall := ledgerCall_ok (callee := wTokB) (func := "allowance")
+    (args := [.contractAddress wSwap, .contractAddress wPool]) hAllowReentry (by
+      show (LedgerState.liftExcept fun s =>
+          (StellarAsset.allowance (withContractCtx env.ctx wTokB) s (.contract wSwap) (.contract wPool)).map
+            fun (q, s') => (StellarAsset.intValue q, s')).run allowEntered =
+        (.ok (StellarAsset.intValue 101), allowEntered)
+      simp [LedgerState.liftExcept, ExceptT.run, hCtxTokB, hAllowEff, Except.map])
+  set stAfterAllow := LedgerState.popAuthFrame allowEntered
+  have hAllowAmt101 : StellarAsset.amount (StellarAsset.intValue 101) = .ok 101 := by
+    unfold StellarAsset.amount StellarAsset.intValue SacContractBalance.decodeSigned128
+    simp only [Except.ok.injEq]
+    exact BitVec.toInt_ofInt_eq_self (by decide) (by decide) (by decide)
+  have hNestedAllow : (nestedSacAllowance env.ctx wTokB (.contract wSwap) (.contract wPool)).run stAfterCb =
+      (.ok 101, stAfterAllow) := by
+    unfold nestedSacAllowance
+    simp only [ExceptT.run, StellarAsset.Address.value]
+    rw [hAllowCall]; dsimp only; rw [hAllowAmt101]
+  have hStAfterAllowAuth : stAfterAllow.auth = st0.auth := by
+    change (stAfterCb.auth.pushFrame allowInv).popFrame = st0.auth
+    rw [SourceAccountAuth.pop_pushed_frame_expires_pending_grants,
+      afterFailedChild_eq_self stAfterCb.auth (by rw [hStAfterCbAuth]; exact hSt0Trackers),
+      hStAfterCbAuth]
+  have hStAfterAllowNoS : stAfterAllow.signedAuthorization = none := by
+    simp [stAfterAllow, allowEntered, LedgerState.popAuthFrame, LedgerState.pushAuthFrame, hStAfterCbNoS]
+  have hStAfterAllowStore : stAfterAllow.store = stAppStore := rfl
+  -- Step 4: `nestedSacTransferFrom` pulls `101` from `wSwap` to `wPool` (direct invoker `wPool`)
+  let pullInv : Auth.Invocation RuntimeVal :=
+    ⟨wTokB, "transfer_from", [.contractAddress wPool, .contractAddress wSwap, .contractAddress wPool,
+      StellarAsset.intValue 101]⟩
+  let pullEntered := LedgerState.pushAuthFrame pullInv stAfterAllow
+  have hPullNoS : pullEntered.signedAuthorization = none := by
+    simp [pullEntered, LedgerState.pushAuthFrame, hStAfterAllowNoS]
+  have hPullFrames : pullEntered.auth.frames =
+      pullInv :: poolInv :: ⟨wCtrl, "flash_loan", []⟩ :: [⟨wUser, "caller", []⟩] := by
+    simp [pullEntered, LedgerState.pushAuthFrame, SourceAccountAuth.State.pushFrame, hStAfterAllowAuth, hSt0Frames]
+  have hPullAuth : StellarAsset.authorize pullEntered (.contract wPool) (some (wCtx wTokB)) = .ok pullEntered :=
+    authorize_direct_invoker pullEntered wPool (wCtx wTokB) hPullNoS hPullFrames
+      (by simp [poolInv, Auth.Invocation.isContractCall, Auth.creationFrameMarker]) rfl
+  have hWfPullIn : WellFormedToken wTokB pullEntered (updateBal wInitBal wPool wSwap 100) :=
+    ⟨hPullNoS, hWfAfterCb.ttlLive, hWfAfterCb.noRef, hWfAfterCb.noRefTtl,
+      hWfAfterCb.hasAsset, hWfAfterCb.hasMeta, hWfAfterCb.hasBal⟩
+  have hPullExt : StellarAsset.extend (wCtx wTokB) pullEntered = .ok pullEntered :=
+    sacExtend_wellFormed hWfPullIn
+  have hPullAllowSpend : SacAllowance.spend (wCtx wTokB).storage wTime stAppStore
+      (.contractAddress wSwap) (.contractAddress wPool) 101 =
+      .ok (SorobanLean.Host.Storage.updateSlot stAppStore
+        ⟨wTokB, .temporary, SacAllowance.key (.contractAddress wSwap) (.contractAddress wPool)⟩
+        (some ⟨SacAllowance.encode ⟨0, 1000⟩, some 1000⟩)) := by
+    have hW0 := sacAllowance_write_same_deadline_ok
+      (tok := wTokB) (owner := wSwap) (spender := wPool) (store := stAppStore)
+      (oldAmt := 101) (newAmt := 0) (liveUntil := 1000)
+      (by unfold SacContractBalance.Fits; decide) (by unfold SacContractBalance.Fits; decide)
+      (by unfold wTime; decide) (by unfold wTime; decide) hAllowSlot101
+    unfold SacAllowance.spend
+    have hAvail : SacAllowance.available wTime (some ⟨101, 1000⟩) = 101 := by
+      unfold SacAllowance.available wTime; decide
+    have hNotLt : ¬((101 : Int) < 101) := by decide
+    have hPos : (0 : Int) < 101 := by decide
+    have hFits0 : SacContractBalance.Fits ((101 : Int) - 101) := by
+      unfold SacContractBalance.Fits; decide
+    simp only [hAllowReadEntry101, hAvail, hNotLt, hPos, hFits0, ↓reduceIte,
+      Bind.bind, Except.bind]
+    simpa using hW0
+  set stAfterAllowSpendStore := SorobanLean.Host.Storage.updateSlot stAppStore
+    ⟨wTokB, .temporary, SacAllowance.key (.contractAddress wSwap) (.contractAddress wPool)⟩
+    (some ⟨SacAllowance.encode ⟨0, 1000⟩, some 1000⟩)
+  let stDelegated : LedgerState.State := { pullEntered with store := stAfterAllowSpendStore }
+  have hDelNonTemp : ∀ slot : SorobanLean.Host.Storage.Slot Auth.ContractId RuntimeVal,
+      slot.durability ≠ .temporary → stAfterAllowSpendStore slot = stAppStore slot := by
+    intro slot hNT
+    have hNe : slot ≠ ⟨wTokB, .temporary, SacAllowance.key (.contractAddress wSwap) (.contractAddress wPool)⟩ :=
+      fun hEq => hNT (hEq ▸ rfl)
+    simp [stAfterAllowSpendStore, SorobanLean.Host.Storage.updateSlot, hNe]
+  have hWfDelegated : WellFormedToken wTokB stDelegated (updateBal wInitBal wPool wSwap 100) :=
+    ⟨hPullNoS, hWfPullIn.ttlLive,
+      fun cid ref => by rw [show stDelegated.store = stAfterAllowSpendStore from rfl, hDelNonTemp _ (by simp)]; exact hWfPullIn.noRef cid ref,
+      hWfPullIn.noRefTtl,
+      by rw [show stDelegated.store = stAfterAllowSpendStore from rfl, hDelNonTemp _ (by simp)]; exact hWfPullIn.hasAsset,
+      by rw [show stDelegated.store = stAfterAllowSpendStore from rfl, hDelNonTemp _ (by simp)]; exact hWfPullIn.hasMeta,
+      fun owner hIn => by rw [show stDelegated.store = stAfterAllowSpendStore from rfl, hDelNonTemp _ (by simp)]; exact hWfPullIn.hasBal owner hIn⟩
+  have hPullSpend := sacSpend_wellFormed (src := wSwap) (amt := 101) hWfDelegated
+    (by simp [ProtocolAddrs.allParties, wAddrs])
+    (by unfold updateBal wInitBal wUser wPool wSwap; decide)
+    (by unfold updateBal wInitBal SacContractBalance.Fits wUser wPool wSwap; decide)
+  let stPullSpent : LedgerState.State := { stDelegated with
+    store := SorobanLean.Host.Storage.updateSlot stAfterAllowSpendStore
+      ⟨wTokB, .persistent, SacContractBalance.key wSwap⟩
+      (some ⟨SacContractBalance.encode ⟨updateBal wInitBal wPool wSwap 100 wSwap - 101, true, false⟩, some 600000⟩) }
+  have hWfPullSpent : WellFormedToken wTokB stPullSpent
+      (fun p => if p = wSwap then updateBal wInitBal wPool wSwap 100 wSwap - 101 else updateBal wInitBal wPool wSwap 100 p) :=
+    wellFormed_updateSlot_bal hWfDelegated wSwap
+      (by unfold updateBal wInitBal SacContractBalance.Fits wUser wPool wSwap; decide)
+  have hPullRecv := sacReceive_wellFormed (dst := wPool) (amt := 101) hWfPullSpent
+    (by simp [ProtocolAddrs.allParties, wAddrs])
+    (by unfold updateBal wInitBal SacContractBalance.Fits wUser wPool wSwap; decide)
+  let stPullRec : LedgerState.State := { stPullSpent with
+    store := SorobanLean.Host.Storage.updateSlot stPullSpent.store
+      ⟨wTokB, .persistent, SacContractBalance.key wPool⟩
+      (some ⟨SacContractBalance.encode ⟨(if wPool = wSwap then updateBal wInitBal wPool wSwap 100 wSwap - 101
+          else updateBal wInitBal wPool wSwap 100 wPool) + 101, true, false⟩, some 600000⟩) }
+  have hWfPullRec : WellFormedToken wTokB stPullRec
+      (fun p => if p = wPool then
+          (if wPool = wSwap then updateBal wInitBal wPool wSwap 100 wSwap - 101
+           else updateBal wInitBal wPool wSwap 100 wPool) + 101
+        else if p = wSwap then updateBal wInitBal wPool wSwap 100 wSwap - 101
+        else updateBal wInitBal wPool wSwap 100 p) :=
+    wellFormed_updateSlot_bal hWfPullSpent wPool
+      (by unfold updateBal wInitBal SacContractBalance.Fits wUser wPool wSwap; decide)
+  obtain ⟨pullEvs, hPullEv⟩ := transferEvent_wellFormed hWfPullRec wSwap wPool 101
+  set stPullChild : LedgerState.State := { stPullRec with events := pullEvs }
+  have hPullAllowSpend' : SacAllowance.spend (wCtx wTokB).storage (wCtx wTokB).time pullEntered.store
+      (StellarAsset.Address.contract wSwap).value (StellarAsset.Address.contract wPool).value 101 =
+      .ok stAfterAllowSpendStore := hPullAllowSpend
+  have hPullStep : sacTransferFromStep (wCtx wTokB) pullEntered (.contract wPool) (.contract wSwap) (.contract wPool) 101 =
+      .ok stPullChild := by
+    unfold sacTransferFromStep
+    have hNotNeg : ¬((101 : Int) < 0) := by decide
+    have hSp' : StellarAsset.spend (wCtx wTokB) { pullEntered with store := stAfterAllowSpendStore }
+        (.contract wSwap) 101 = .ok stPullSpent := hPullSpend
+    have hRc' : StellarAsset.receive (wCtx wTokB) stPullSpent (.contract wPool) 101 =
+        .ok stPullRec := hPullRecv
+    simp only [hNotNeg, ↓reduceIte, hPullAuth, hPullExt, hPullAllowSpend', hSp', hRc', hPullEv,
+      Bind.bind, Except.bind, Pure.pure, Except.pure]
+    rfl
+  have hPullReentry : LedgerState.reentryDistance stAfterAllow.activeFrames wTokB = none := by
+    simp [LedgerState.State.activeFrames, hStAfterAllowNoS, hStAfterAllowAuth, hSt0Frames]; rfl
+  have hPullCall := ledgerCall_ok (callee := wTokB) (func := "transfer_from")
+    (args := [.contractAddress wPool, .contractAddress wSwap, .contractAddress wPool, StellarAsset.intValue 101])
+    hPullReentry (by
+      show (LedgerState.liftExcept fun s =>
+          (sacTransferFromStep (withContractCtx env.ctx wTokB) s (.contract wPool) (.contract wSwap) (.contract wPool) 101).map
+            (RuntimeVal.void, ·)).run pullEntered = (.ok .void, stPullChild)
+      simp [LedgerState.liftExcept, ExceptT.run, hCtxTokB, hPullStep, Except.map])
+  set stAfterPull := LedgerState.popAuthFrame stPullChild
+  have hNestedPull : (nestedSacTransferFrom env.ctx wTokB (.contract wPool) (.contract wSwap) (.contract wPool) 101).run stAfterAllow =
+      (.ok (), stAfterPull) := by
+    unfold nestedSacTransferFrom
+    simp only [ExceptT.run, StellarAsset.Address.value]
+    rw [hPullCall]
+  have hPullBal : sacBalOf wTokB stAfterPull.store wPool = 50001 := by
+    have hEff := (nestedSacTransferFrom_balance_effect hNestedPull).2.2 (by decide)
+    rw [hEff.2.1]
+    change sacBalOf wTokB stAfterCb.store wPool + 101 = 50001
+    rw [hCbBal]; decide
+  -- Step 5: `finalize` writes updated market (`cash := 50001`, `revenue := 1`) and emits `"flash_position"`
+  let nextMkt : PoolMarketState :=
+    { { wMarket with flashloanFeeBps := 9 } with
+      cash := ({ wMarket with flashloanFeeBps := 9 } : PoolMarketState).cash + 1
+      revenue := ({ wMarket with flashloanFeeBps := 9 } : PoolMarketState).revenue + 1 }
+  have hSet := nestedStorageSet_ok env.ctx stAfterPull wPool poolMarketCodec ⟨1, wTokB⟩ nextMkt rfl
+  set stSetStore := SorobanLean.Host.Storage.updateSlot stAfterPull.store
+    ⟨wPool, .persistent, poolMarketCodec.encodeKey ⟨1, wTokB⟩⟩
+    (some ⟨poolMarketCodec.encodeValue nextMkt, match stAfterPull.store ⟨wPool, .persistent, poolMarketCodec.encodeKey ⟨1, wTokB⟩⟩ with
+      | some previous => previous.liveUntilLedger
+      | none => (wCtx wPool).storage.ttlForNewEntry .persistent⟩)
+  let stSet : LedgerState.State := { stAfterPull with store := stSetStore }
+  let stFin : LedgerState.State :=
+    { stSet with events := Events.publish stSet.events wPool [.symbol "flash_position".toUTF8] (StellarAsset.intValue 1) }
+  have hBody : (flashPoolBody wAddrs env.ctx req).run st0 = (.ok (StellarAsset.intValue 1), stFin) := by
+    unfold flashPoolBody
+    dsimp only [ExceptT.run, wAddrs, req]
+    rw [hFeeOne]
+    have hP1 : nestedSacTransfer env.ctx wTokB (.contract wPool) (.contract wSwap) 100 st0 = (.ok (), st1) := hPay'
+    rw [hP1]; dsimp only
+    have hCheck1 : ¬(sacBalOf wTokB st1.store wPool ≠ sacBalOf wTokB st0.store wPool - 100) := by
+      rw [hPayBal, hPreBal]; decide
+    simp only [hCheck1, ↓reduceIte]
+    rw [hCbCall]; dsimp only
+    have hCheck2 : ¬(sacBalOf wTokB stAfterCb.store wPool ≠ sacBalOf wTokB st0.store wPool - 100) := by
+      rw [hCbBal, hPreBal]; decide
+    simp only [hCheck2, ↓reduceIte]
+    have hA1 : nestedSacAllowance env.ctx wTokB (.contract wSwap) (.contract wPool) stAfterCb =
+        (.ok 101, stAfterAllow) := hNestedAllow
+    rw [hA1]; dsimp only
+    have hNotShort : ¬((101 : Int) < 100 + 1) := by decide
+    simp only [hNotShort, ↓reduceIte]
+    have hPull1 : nestedSacTransferFrom env.ctx wTokB (.contract wPool) (.contract wSwap) (.contract wPool) (100 + 1) stAfterAllow =
+        (.ok (), stAfterPull) := hNestedPull
+    rw [hPull1]; dsimp only
+    have hCheck3 : ¬(sacBalOf wTokB stAfterPull.store wPool ≠ sacBalOf wTokB st0.store wPool + 1) := by
+      rw [hPullBal, hPreBal]; decide
+    simp only [hCheck3, ↓reduceIte]
+    simp only [Bind.bind, ExceptT.bind, ExceptT.bindCont, ExceptT.mk, StateT.bind,
+      Pure.pure, ExceptT.pure]
+    have hSet1 : nestedStorageSet env.ctx wPool poolMarketCodec ⟨1, wTokB⟩ nextMkt stAfterPull =
+        (.ok (), stSet) := hSet
+    rw [hSet1]; rfl
+  have hPoolReentry : LedgerState.reentryDistance env.state.activeFrames wPool = none := by
+    simp [LedgerState.State.activeFrames, env, baseEnv, wEnv, wAuthWithGrants]; rfl
+  have hPoolCall := ledgerCall_ok hPoolReentry hBody
+  let nextEnv : EnvState := { env with state := LedgerState.popAuthFrame stFin }
+  have hFlow : flashPositionFlow wAddrs (.contract wUser) env req = ok ((nextMkt, 1), nextEnv) := by
+    unfold flashPositionFlow HostBridge.invokeContract HostBridge.liftHost
+    have hCond : (req.market.isFlashloanable &&
+        decide (0 < req.amount ∧ req.amount ≤ req.market.cash ∧
+          req.receiverId ≠ wAddrs.poolId ∧ req.receiverId ≠ wAddrs.controllerId)) = true := by
+      unfold req wAddrs wMarket wSwap wPool wCtrl; decide
+    simp only [hAuth, hCond, requireCond_true, bind_ok]
+    have hPoolCall' : LedgerState.call .prohibited wAddrs.poolId "flash_loan"
+        [StellarAsset.intValue req.amount] (flashPoolBody wAddrs env.ctx req) env.state =
+        (.ok (StellarAsset.intValue 1), LedgerState.popAuthFrame stFin) := hPoolCall
+    rw [hPoolCall']
+    simp only [Except.map, bind_ok]
+    have hF : flashFee req.amount req.market.flashloanFeeBps = 1 := hFeeOne
+    rw [hF]
+  have hSpec := flashPositionFlow_reconciliation_and_conservation wAddrs (.contract wUser) env nextEnv req
+    nextMkt 1 wAddrs.allParties wTokB_disjoint wAddrs_distinct
+    (by simp [ProtocolAddrs.allParties, wAddrs]) (by simp [ProtocolAddrs.allParties, wAddrs, req]) hFlow
+  have hEnvPool : sacBalOf wTokB env.state.store wPool = 50000 := hPreBal
+  have hEnvSwap : sacBalOf wTokB env.state.store wSwap = 50000 := by
+    have hEq := sacBalOf_eq_of_slot_eq (hFlashNonTemp ⟨wTokB, .persistent, SacContractBalance.key wSwap⟩ (by simp))
+    change sacBalOf wTokB wFlashStore wSwap = 50000
+    rw [hEq, wStore_sacBal_tok wTokB (Or.inr rfl) wSwap (Or.inr (Or.inr (Or.inr (Or.inl rfl))))]
+    unfold wInitBal wUser wPool wSwap; decide
+  refine ⟨nextMkt, nextEnv, hFlow, by unfold nextMkt wMarket; decide, by unfold nextMkt wMarket; decide,
+    hSpec.2.2.2.2.2.2.2.2.2.1, ?_, ?_⟩
+  · have hP := hSpec.2.2.2.2.2.2.2.1.2
+    simp only [wAddrs, req] at hP; rw [hP, hEnvPool]; decide
+  · have hS := hSpec.2.2.2.2.2.2.2.2.1
+    simp only [req] at hS; rw [hS, hEnvSwap]; decide
 
 end NonVacuity
 
