@@ -24,6 +24,7 @@ import ControllerAeneas.Proofs.HealthAfterPlan
 import ControllerAeneas.Proofs.Plan
 -- Validation gates and curve construction
 import ControllerAeneas.Proofs.Validate
+import ControllerAeneas.Proofs.NegativeAndCredit
 import Audit
 
 -- Fails the build on any `sorry`, `native_decide` or added axiom in this
