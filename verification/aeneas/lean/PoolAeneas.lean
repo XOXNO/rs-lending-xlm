@@ -40,6 +40,7 @@ import PoolAeneas.Proofs.Summaries
 import PoolAeneas.Proofs.NoFit
 -- The market value ceiling as a stored-state invariant of every leg.
 import PoolAeneas.Proofs.ValueCeiling
+import PoolAeneas.Proofs.NegativeInputs
 import Audit
 
 -- Fails the build on any `sorry`, `native_decide` or added axiom in this
