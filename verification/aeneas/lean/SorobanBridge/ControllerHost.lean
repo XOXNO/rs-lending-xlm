@@ -28,9 +28,12 @@ import Audit
      preserving `0 ≤ scaled_seized ≤ held` and `Nodup`),
    - Post-liquidation health-factor preservation (`health_after_executed_plan`),
    - Bad-debt socialization threshold (`check_bad_debt_after_liquidation`, `INV-LIQ-04`),
-   - SAC balance conservation + persistent storage slot isolation + `"liquidate"` event integrity
-     (`inSuccessfulCall = true`) + unauthorized & failed-plan atomic rollback, and
-   - Concrete non-vacuity witnesses for both host SAC/storage transitions and controller arithmetic.
+   - SAC balance conservation + persistent storage slot isolation + persisted `Account`
+     derivation & `HostBridge.storageGet` round-trip (`applyLiquidationToAccount`,
+     `deriveRepayTransferAmount`) + `"liquidate"` event integrity (`inSuccessfulCall = true`)
+     + unauthorized & failed-plan atomic rollback, and
+   - Concrete non-vacuity witnesses for host SAC/storage transitions, constructive account
+     mutation, derived transfer amounts, and controller arithmetic.
 -/
 
 namespace SorobanBridge.ControllerHost
@@ -448,6 +451,15 @@ theorem accountCodec_slot_ne_sac_slot (ctx : LedgerState.StorageContext)
   exact accountCodec_key_ne_sac_key accountId owner (by
     simpa [SorobanLean.Host.Storage.Context.slot] using congrArg (·.key) h)
 
+/-- Predicate stating that all `Address` handles stored in an `Account` fit in `u64`
+(the width encoded by `accountCodec`). -/
+def AccountHandlesFit (acc : types.Account) : Prop :=
+  acc.owner < 2^64 ∧
+  (∀ p ∈ (acc.supply_positions : List (types.HubAssetKey × types.AccountPositionRaw)),
+    p.1.asset < 2^64) ∧
+  (∀ p ∈ (acc.borrow_positions : List (types.HubAssetKey × types.DebtPositionRaw)),
+    p.1.asset < 2^64)
+
 /-- `accountCodec` decodes back any `Account` whose owner and asset handles fit in `u64`. -/
 theorem accountCodec_roundtrip (acc : types.Account)
     (hOwner : acc.owner < 2^64)
@@ -486,26 +498,657 @@ theorem accountCodec_roundtrip (acc : types.Account)
   simp only [accountCodec, hSupMap sups hSup, hDebtMap debts hDebt,
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt hOwner, Bind.bind, Except.bind, Pure.pure, Except.pure]
 
+theorem accountCodec_roundtrip_of_handlesFit {acc : types.Account} (hFit : AccountHandlesFit acc) :
+    accountCodec.decodeValue (accountCodec.encodeValue acc) = .ok acc :=
+  accountCodec_roundtrip acc hFit.1 hFit.2.1 hFit.2.2
+
+/-! ## 2b. Constructive Post-Liquidation Account Mutation & Derived SAC Transfer -/
+
+/-- Decidable equality check on `types.HubAssetKey`. -/
+def hubAssetKeyBEq (a b : types.HubAssetKey) : Bool :=
+  decide (a.hub_id = b.hub_id ∧ a.asset = b.asset)
+
+theorem hubAssetKeyBEq_eq_true_iff (a b : types.HubAssetKey) :
+    hubAssetKeyBEq a b = true ↔ a = b := by
+  rcases a with ⟨ha, aa⟩
+  rcases b with ⟨hb, ab⟩
+  simp [hubAssetKeyBEq]
+
+/-- Planned SAC token transfer amount for `repayAsset` summed across all matching entries of
+`plan.repayment.repaid`. -/
+def plannedRepayAmountForAsset (repaid : List types.RepayEntry)
+    (repayAsset : aeneas_soroban_shim.Address) : Int :=
+  ((repaid.filter (fun e => decide (e.hub_asset.asset = repayAsset))).map
+    (fun e => e.amount.val)).sum
+
+/-- Derives the exact positive SAC transfer amount for `repayAsset` directly from
+`plan.repayment.repaid`: requires at least one planned repayment leg for `repayAsset` and every
+matching leg to carry a strictly positive `amount` (matching `require_non_empty_payments` in
+`mod.rs` and `GenericError::AmountMustBePositive` in `apply.rs`). -/
+def deriveRepayTransferAmount (repaid : List types.RepayEntry)
+    (repayAsset : aeneas_soroban_shim.Address) : Result Int :=
+  let matching := repaid.filter (fun e => decide (e.hub_asset.asset = repayAsset))
+  if matching.isEmpty then
+    fail .assertionFailure
+  else if matching.all (fun e => decide (0 < e.amount.val)) then
+    ok ((matching.map (fun e => e.amount.val)).sum)
+  else
+    fail .assertionFailure
+
+private theorem list_sum_pos_of_nonempty_pos {α : Type} (f : α → Int) :
+    ∀ (l : List α), l ≠ [] → (∀ x ∈ l, 0 < f x) → 0 < (l.map f).sum
+  | [], hne, _ => absurd rfl hne
+  | [x], _, hpos => by simpa using hpos x (by simp)
+  | x :: y :: tl, _, hpos => by
+    have hx : 0 < f x := hpos x (by simp)
+    have hrest : 0 < ((y :: tl).map f).sum :=
+      list_sum_pos_of_nonempty_pos f (y :: tl) (by simp) (fun z hz => hpos z (by simp [hz]))
+    rw [List.map_cons, List.sum_cons]
+    omega
+
+private theorem list_filter_map_sum_le {α : Type} (p : α → Bool) (f : α → Int) :
+    ∀ (l : List α), (∀ x ∈ l, 0 ≤ f x) →
+      ((l.filter p).map f).sum ≤ (l.map f).sum
+  | [], _ => le_refl _
+  | x :: tl, hnonneg => by
+    have hx : 0 ≤ f x := hnonneg x (by simp)
+    have htl := list_filter_map_sum_le p f tl (fun y hy => hnonneg y (by simp [hy]))
+    cases hp : p x <;> simp [hp] <;> omega
+
+/-- Exact characterization of `deriveRepayTransferAmount`: whenever it returns `ok amt`,
+`amt` is the exact sum of `entry.amount.val` across all entries in `repaid` for `repayAsset`,
+is strictly positive, witnesses at least one positive repayment entry for `repayAsset`, is bounded
+above by `amtSum repaid` when all entries are non-negative, and equals `amtSum repaid` exactly
+in the single-repay-asset case. -/
+theorem deriveRepayTransferAmount_spec (repaid : List types.RepayEntry)
+    (repayAsset : aeneas_soroban_shim.Address) (amt : Int)
+    (h : deriveRepayTransferAmount repaid repayAsset = ok amt) :
+    amt = plannedRepayAmountForAsset repaid repayAsset ∧
+    0 < amt ∧
+    (∃ e ∈ repaid, e.hub_asset.asset = repayAsset ∧ 0 < e.amount.val) ∧
+    (∀ e ∈ repaid, e.hub_asset.asset = repayAsset → 0 < e.amount.val) ∧
+    ((∀ e ∈ repaid, 0 ≤ e.amount.val) → amt ≤ ControllerAeneas.Proofs.amtSum repaid) ∧
+    ((∀ e ∈ repaid, e.hub_asset.asset = repayAsset) →
+      amt = ControllerAeneas.Proofs.amtSum repaid) := by
+  unfold deriveRepayTransferAmount at h
+  set matching := repaid.filter (fun e => decide (e.hub_asset.asset = repayAsset)) with hMatchDef
+  by_cases hEmp : matching.isEmpty = true
+  · simp [hEmp, Result.fail_eq_vis] at h
+  · simp only [hEmp, Bool.false_eq_true, ↓reduceIte] at h
+    by_cases hAll : matching.all (fun e => decide (0 < e.amount.val)) = true
+    · simp only [hAll, ↓reduceIte, ok.injEq] at h
+      subst h
+      have hNe : matching ≠ [] := by
+        intro hNil
+        exact hEmp (by simp [hNil])
+      have hPosAll : ∀ e ∈ matching, 0 < e.amount.val := by
+        intro e he
+        have := List.all_eq_true.mp hAll e he
+        simpa using this
+      have hPosSum : 0 < (matching.map (fun e => e.amount.val)).sum :=
+        list_sum_pos_of_nonempty_pos (fun e => e.amount.val) matching hNe hPosAll
+      have hWitness : ∃ e ∈ repaid, e.hub_asset.asset = repayAsset ∧ 0 < e.amount.val := by
+        cases hCons : matching with
+        | nil => exact absurd hCons hNe
+        | cons e _ =>
+          have hMemM : e ∈ matching := by rw [hCons]; simp
+          have hFilt := List.mem_filter.mp (hMatchDef ▸ hMemM)
+          exact ⟨e, hFilt.1, by simpa using hFilt.2, hPosAll e hMemM⟩
+      have hAllMatch : ∀ e ∈ repaid, e.hub_asset.asset = repayAsset → 0 < e.amount.val := by
+        intro e he hAsset
+        have hMemM : e ∈ matching := by
+          rw [hMatchDef]
+          exact List.mem_filter.mpr ⟨he, by simp [hAsset]⟩
+        exact hPosAll e hMemM
+      refine ⟨rfl, hPosSum, hWitness, hAllMatch, ?_, ?_⟩
+      · intro hNonneg
+        unfold ControllerAeneas.Proofs.amtSum
+        exact list_filter_map_sum_le (fun e => decide (e.hub_asset.asset = repayAsset))
+          (fun e => e.amount.val) repaid hNonneg
+      · intro hSingle
+        have hFiltEq : matching = repaid := by
+          rw [hMatchDef, List.filter_eq_self]
+          intro e he
+          simp [hSingle e he]
+        unfold ControllerAeneas.Proofs.amtSum
+        rw [hFiltEq]
+    · simp [hAll, Result.fail_eq_vis] at h
+
+theorem deriveRepayTransferAmount_nil_fail (repayAsset : aeneas_soroban_shim.Address) :
+    deriveRepayTransferAmount [] repayAsset = fail .assertionFailure := by
+  simp [deriveRepayTransferAmount]
+
+/-- Total scaled supply shares seized for hub asset `k` across `scaledSeized`. -/
+def seizedScaledForKey (scaledSeized : List types.SeizeEntry) (k : types.HubAssetKey) : Int :=
+  ((scaledSeized.filter (fun s => hubAssetKeyBEq s.hub_asset k)).map
+    (fun s => s.scaled_amount.val)).sum
+
+/-- Total repaid token amount for hub asset `k` across `repaid`. -/
+def repaidAmountForKey (repaid : List types.RepayEntry) (k : types.HubAssetKey) : Int :=
+  ((repaid.filter (fun r => hubAssetKeyBEq r.hub_asset k)).map
+    (fun r => r.amount.val)).sum
+
+theorem seizedScaledForKey_eq_zero_of_not_mem (scaledSeized : List types.SeizeEntry)
+    (k : types.HubAssetKey) (hNotMem : k ∉ scaledSeized.map (fun s => s.hub_asset)) :
+    seizedScaledForKey scaledSeized k = 0 := by
+  unfold seizedScaledForKey
+  have hNil : scaledSeized.filter (fun s => hubAssetKeyBEq s.hub_asset k) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro s hs hEq
+    exact hNotMem (List.mem_map.mpr ⟨s, hs, (hubAssetKeyBEq_eq_true_iff s.hub_asset k).mp hEq⟩)
+  rw [hNil]
+  rfl
+
+theorem seizedScaledForKey_eq_of_mem_nodup (scaledSeized : List types.SeizeEntry)
+    (hNodup : (scaledSeized.map (fun s => s.hub_asset)).Nodup)
+    (s : types.SeizeEntry) (hs : s ∈ scaledSeized) :
+    seizedScaledForKey scaledSeized s.hub_asset = s.scaled_amount.val := by
+  unfold seizedScaledForKey
+  induction scaledSeized with
+  | nil => simp at hs
+  | cons x tl ih =>
+    rw [List.map_cons, List.nodup_cons] at hNodup
+    rcases List.mem_cons.mp hs with rfl | htl
+    · have hNil : tl.filter (fun y => hubAssetKeyBEq y.hub_asset s.hub_asset) = [] := by
+        rw [List.filter_eq_nil_iff]
+        intro y hy hEq
+        exact hNodup.1 (List.mem_map.mpr ⟨y, hy, (hubAssetKeyBEq_eq_true_iff _ _).mp hEq⟩)
+      have hSelf : hubAssetKeyBEq s.hub_asset s.hub_asset = true :=
+        (hubAssetKeyBEq_eq_true_iff _ _).mpr rfl
+      simp [hSelf, hNil]
+    · have hNe : hubAssetKeyBEq x.hub_asset s.hub_asset = false := by
+        cases hB : hubAssetKeyBEq x.hub_asset s.hub_asset with
+        | false => rfl
+        | true =>
+          have hEq := (hubAssetKeyBEq_eq_true_iff _ _).mp hB
+          exact absurd (hEq ▸ List.mem_map_of_mem htl) hNodup.1
+      simp [hNe]
+      exact ih hNodup.2 htl
+
+/-- Debt scaled-share burn for a debt position with scaled balance `t`, borrow index `ib`,
+asset decimals `dec`, and repaid token amount `repayAmt`, matching `resolve_repay` and
+`ControllerAeneas.Proofs.DebtStep`:
+* `0` when `repayAmt ≤ 0`,
+* full burn `t` when `clD (t * ib) (10^27 * 10^(27 - dec)) ≤ repayAmt`,
+* floor burn `⌊repayAmt * 10^(27 - dec) * 10^27 / ib⌋` otherwise. -/
+def computeDebtBurn (t ib : Int) (dec : Nat) (repayAmt : Int) : Int :=
+  if repayAmt ≤ 0 then 0
+  else if ControllerAeneas.Proofs.clD (t * ib) (10^27 * 10^(27 - dec)) ≤ repayAmt then t
+  else repayAmt * 10^(27 - dec) * 10^27 / ib
+
+theorem computeDebtBurn_bounds (t ib : Int) (dec : Nat) (repayAmt : Int)
+    (ht : 0 ≤ t) (hib : 0 < ib) :
+    0 ≤ computeDebtBurn t ib dec repayAmt ∧ computeDebtBurn t ib dec repayAmt ≤ t := by
+  unfold computeDebtBurn
+  split
+  · exact ⟨le_refl _, ht⟩
+  · rename_i hPos
+    split
+    · exact ⟨ht, le_refl _⟩
+    · rename_i hLt
+      have hDPos : (0 : Int) < 10^27 * 10^(27 - dec) := by positivity
+      have hNumNonneg : 0 ≤ repayAmt * 10^(27 - dec) * 10^27 := by
+        have : (0 : Int) ≤ 10^(27 - dec) := by positivity
+        have : (0 : Int) ≤ 10^27 := by positivity
+        nlinarith
+      have hBurn0 : 0 ≤ repayAmt * 10^(27 - dec) * 10^27 / ib :=
+        Int.ediv_nonneg hNumNonneg hib.le
+      have hClBounds := ControllerAeneas.Proofs.sz_clD_bounds (t * ib) (10^27 * 10^(27 - dec)) hDPos
+      have hMulLt : repayAmt * (10^27 * 10^(27 - dec)) < t * ib := by
+        have h1 : repayAmt * (10^27 * 10^(27 - dec)) ≤
+            (ControllerAeneas.Proofs.clD (t * ib) (10^27 * 10^(27 - dec)) - 1) *
+              (10^27 * 10^(27 - dec)) :=
+          mul_le_mul_of_nonneg_right (by omega) hDPos.le
+        linarith
+      have hBurnLe : repayAmt * 10^(27 - dec) * 10^27 / ib ≤ t :=
+        ControllerAeneas.Proofs.sz_div_le_of _ _ _ hib (by nlinarith)
+      exact ⟨hBurn0, hBurnLe⟩
+
+/-- Applies `scaledSeized` to a single supply position with checked non-negative subtraction,
+preserving all risk stamps (`liquidation_threshold`, `liquidation_bonus`, `loan_to_value`,
+`liquidation_fees`) and returning the entry identically when untouched (`delta = 0`). -/
+def applySupplyPos (scaledSeized : List types.SeizeEntry)
+    (entry : types.HubAssetKey × types.AccountPositionRaw) :
+    Result (types.HubAssetKey × types.AccountPositionRaw) :=
+  let k := entry.1
+  let pos := entry.2
+  let delta := seizedScaledForKey scaledSeized k
+  if decide (0 ≤ delta ∧ delta ≤ pos.scaled_amount.val) then
+    if delta = 0 then
+      ok (k, pos)
+    else
+      match IScalar.tryMkOpt .I128 (pos.scaled_amount.val - delta) with
+      | some nextScaled => ok (k, { pos with scaled_amount := nextScaled })
+      | none => fail .integerOverflow
+  else
+    fail .assertionFailure
+
+def applySupplyList (scaledSeized : List types.SeizeEntry) :
+    List (types.HubAssetKey × types.AccountPositionRaw) →
+    Result (List (types.HubAssetKey × types.AccountPositionRaw))
+  | [] => ok []
+  | e :: rest => do
+    let e' ← applySupplyPos scaledSeized e
+    let rest' ← applySupplyList scaledSeized rest
+    ok (e' :: rest')
+
+/-- Applies `scaledSeized` across the account's supply map, rejecting negative seizure entries
+or seizure entries targeting a market absent from `sups`. -/
+def applySupplySeizures
+    (sups : List (types.HubAssetKey × types.AccountPositionRaw))
+    (scaledSeized : List types.SeizeEntry) :
+    Result (List (types.HubAssetKey × types.AccountPositionRaw)) :=
+  if scaledSeized.all (fun s => decide (0 ≤ s.scaled_amount.val) &&
+      sups.any (fun e => hubAssetKeyBEq e.1 s.hub_asset)) then
+    applySupplyList scaledSeized sups
+  else
+    fail .assertionFailure
+
+/-- Applies `repaid` to a single debt position using `computeDebtBurn`, rejecting negative debt
+or invalid index/decimals and returning the entry identically when untouched. -/
+def applyDebtPos (repaid : List types.RepayEntry)
+    (entry : types.HubAssetKey × types.DebtPositionRaw) :
+    Result (types.HubAssetKey × types.DebtPositionRaw) :=
+  let k := entry.1
+  let debt := entry.2
+  match repaid.filter (fun r => hubAssetKeyBEq r.hub_asset k) with
+  | [] =>
+    if decide (0 ≤ debt.scaled_amount.val) then
+      ok (k, debt)
+    else
+      fail .assertionFailure
+  | r :: rest =>
+    let repayAmt := ((r :: rest).map (fun e => e.amount.val)).sum
+    let ib := r.market_index.borrow_index.val
+    let dec := r.feed.asset_decimals.val
+    if decide (0 ≤ debt.scaled_amount.val ∧ 0 ≤ repayAmt ∧ 0 < ib ∧ dec ≤ 18) then
+      let burn := computeDebtBurn debt.scaled_amount.val ib dec repayAmt
+      if decide (0 ≤ burn ∧ burn ≤ debt.scaled_amount.val) then
+        match IScalar.tryMkOpt .I128 (debt.scaled_amount.val - burn) with
+        | some nextScaled => ok (k, { scaled_amount := nextScaled })
+        | none => fail .integerOverflow
+      else
+        fail .assertionFailure
+    else
+      fail .assertionFailure
+
+def applyDebtList (repaid : List types.RepayEntry) :
+    List (types.HubAssetKey × types.DebtPositionRaw) →
+    Result (List (types.HubAssetKey × types.DebtPositionRaw))
+  | [] => ok []
+  | e :: rest => do
+    let e' ← applyDebtPos repaid e
+    let rest' ← applyDebtList repaid rest
+    ok (e' :: rest')
+
+/-- Applies `repaid` across the account's borrow map, rejecting negative repayment entries
+or repayment entries targeting a debt market absent from `debts`. -/
+def applyDebtRepayments
+    (debts : List (types.HubAssetKey × types.DebtPositionRaw))
+    (repaid : List types.RepayEntry) :
+    Result (List (types.HubAssetKey × types.DebtPositionRaw)) :=
+  if repaid.all (fun r => decide (0 ≤ r.amount.val) &&
+      debts.any (fun e => hubAssetKeyBEq e.1 r.hub_asset)) then
+    applyDebtList repaid debts
+  else
+    fail .assertionFailure
+
+/-- **Constructive, deterministic post-liquidation account mutation** mirroring
+`contracts/controller/src/positions/liquidation/mod.rs` and `apply.rs`:
+* Preserves `owner` and `spoke_id` strictly.
+* Reduces every supply position's `scaled_amount` by the exact `scaledSeized` share amount
+  (checked `0 ≤ s - seized ≤ s`, preserving all risk stamps and leaving un-seized supply
+  markets unchanged).
+* Reduces every debt position's `scaled_amount` by the exact `computeDebtBurn` share delta
+  from `repaid` (leaving un-repaid debt markets unchanged), OR clears residual debt
+  (`borrow_positions := []`) when `socializeBadDebt = true` (which liquidation flows invoke
+  if and only if `positions.liquidation.curve.is_socializable_bad_debt postDebt postCol = ok true`). -/
+def applyLiquidationToAccount
+    (acc : types.Account)
+    (repaid : List types.RepayEntry)
+    (scaledSeized : List types.SeizeEntry)
+    (socializeBadDebt : Bool) : Result types.Account := do
+  let nextSupply ← applySupplySeizures acc.supply_positions scaledSeized
+  let nextBorrow ←
+    if socializeBadDebt then ok []
+    else applyDebtRepayments acc.borrow_positions repaid
+  ok { owner := acc.owner,
+       spoke_id := acc.spoke_id,
+       supply_positions := nextSupply,
+       borrow_positions := nextBorrow }
+
+/-- Per-entry supply postcondition guaranteed by `applySupplyList` / `applyLiquidationToAccount`. -/
+def SupplyPostRel (scaledSeized : List types.SeizeEntry)
+    (e e' : types.HubAssetKey × types.AccountPositionRaw) : Prop :=
+  e'.1 = e.1 ∧
+  e'.2.scaled_amount.val = e.2.scaled_amount.val - seizedScaledForKey scaledSeized e.1 ∧
+  0 ≤ e'.2.scaled_amount.val ∧
+  e'.2.scaled_amount.val ≤ e.2.scaled_amount.val ∧
+  e'.2.liquidation_threshold = e.2.liquidation_threshold ∧
+  e'.2.liquidation_bonus = e.2.liquidation_bonus ∧
+  e'.2.loan_to_value = e.2.loan_to_value ∧
+  e'.2.liquidation_fees = e.2.liquidation_fees ∧
+  (e.1 ∉ scaledSeized.map (fun s => s.hub_asset) → e'.2 = e.2)
+
+/-- Per-entry debt postcondition guaranteed by `applyDebtList` / `applyLiquidationToAccount`
+when `socializeBadDebt = false`. -/
+def DebtPostRel (repaid : List types.RepayEntry)
+    (e e' : types.HubAssetKey × types.DebtPositionRaw) : Prop :=
+  e'.1 = e.1 ∧
+  0 ≤ e'.2.scaled_amount.val ∧
+  e'.2.scaled_amount.val ≤ e.2.scaled_amount.val ∧
+  (e.1 ∉ repaid.map (fun r => r.hub_asset) → e'.2 = e.2) ∧
+  (∀ r rest, repaid.filter (fun x => hubAssetKeyBEq x.hub_asset e.1) = r :: rest →
+    e'.2.scaled_amount.val = e.2.scaled_amount.val -
+      computeDebtBurn e.2.scaled_amount.val r.market_index.borrow_index.val
+        r.feed.asset_decimals.val (repaidAmountForKey repaid e.1))
+
+private theorem applySupplyPos_spec (scaledSeized : List types.SeizeEntry)
+    (e e' : types.HubAssetKey × types.AccountPositionRaw)
+    (h : applySupplyPos scaledSeized e = ok e') :
+    SupplyPostRel scaledSeized e e' := by
+  unfold applySupplyPos at h
+  dsimp only at h
+  generalize hDelta : seizedScaledForKey scaledSeized e.1 = delta at h
+  split at h
+  · rename_i hBoundsDec
+    have hBounds : 0 ≤ delta ∧ delta ≤ e.2.scaled_amount.val := by simpa using hBoundsDec
+    split at h
+    · rename_i hZero
+      simp only [ok.injEq] at h
+      subst h
+      have hB1 := hBounds.1
+      have hB2 := hBounds.2
+      exact ⟨rfl, by dsimp only; rw [hDelta, hZero]; omega, by dsimp only; omega, le_refl _,
+        rfl, rfl, rfl, rfl, fun _ => rfl⟩
+    · rename_i hZero
+      have hMk := IScalar.tryMkOpt_eq IScalarTy.I128 (e.2.scaled_amount.val - delta)
+      cases hOpt : IScalar.tryMkOpt IScalarTy.I128 (e.2.scaled_amount.val - delta) with
+      | none => simp [hOpt, Result.fail_eq_vis] at h
+      | some nextScaled =>
+        simp only [hOpt, ok.injEq] at h
+        rw [hOpt] at hMk
+        subst h
+        refine ⟨rfl, by rw [hDelta]; exact hMk.1, by rw [hMk.1]; omega, by rw [hMk.1]; omega,
+          rfl, rfl, rfl, rfl, fun hNotMem => ?_⟩
+        exact absurd (hDelta ▸ seizedScaledForKey_eq_zero_of_not_mem scaledSeized e.1 hNotMem) hZero
+  · simp [Result.fail_eq_vis] at h
+
+private theorem applySupplyList_spec (scaledSeized : List types.SeizeEntry) :
+    ∀ (sups sups' : List (types.HubAssetKey × types.AccountPositionRaw)),
+      applySupplyList scaledSeized sups = ok sups' →
+      List.Forall₂ (SupplyPostRel scaledSeized) sups sups'
+  | [], sups', h => by
+    simp only [applySupplyList, ok.injEq] at h
+    subst h
+    exact List.Forall₂.nil
+  | e :: rest, sups', h => by
+    unfold applySupplyList at h
+    obtain ⟨e', he', h⟩ := ControllerAeneas.Proofs.pl_bind_ok h
+    obtain ⟨rest', hrest', hRet⟩ := ControllerAeneas.Proofs.pl_bind_ok h
+    simp only [ok.injEq] at hRet
+    subst hRet
+    exact List.Forall₂.cons (applySupplyPos_spec scaledSeized e e' he')
+      (applySupplyList_spec scaledSeized rest rest' hrest')
+
+private theorem applyDebtPos_spec (repaid : List types.RepayEntry)
+    (e e' : types.HubAssetKey × types.DebtPositionRaw)
+    (h : applyDebtPos repaid e = ok e') :
+    DebtPostRel repaid e e' := by
+  unfold applyDebtPos at h
+  cases hFilt : repaid.filter (fun r => hubAssetKeyBEq r.hub_asset e.1) with
+  | nil =>
+    simp only [hFilt] at h
+    by_cases hNonneg : 0 ≤ e.2.scaled_amount.val
+    · simp only [hNonneg, decide_true, ↓reduceIte, ok.injEq] at h
+      subst h
+      refine ⟨rfl, hNonneg, le_refl _, fun _ => rfl, fun r rest hEq => ?_⟩
+      rw [hFilt] at hEq
+      cases hEq
+    · simp [hNonneg, Result.fail_eq_vis] at h
+  | cons r rest =>
+    simp only [hFilt] at h
+    set repayAmt := ((r :: rest).map (fun x => x.amount.val)).sum with hAmtDef
+    set ib := r.market_index.borrow_index.val
+    set dec := r.feed.asset_decimals.val
+    by_cases hDom : 0 ≤ e.2.scaled_amount.val ∧ 0 ≤ repayAmt ∧ 0 < ib ∧ dec ≤ 18
+    · simp only [hDom, and_self, decide_true, ↓reduceIte] at h
+      set burn := computeDebtBurn e.2.scaled_amount.val ib dec repayAmt
+      by_cases hBurn : 0 ≤ burn ∧ burn ≤ e.2.scaled_amount.val
+      · simp only [hBurn, and_self, decide_true, ↓reduceIte] at h
+        have hMk := IScalar.tryMkOpt_eq IScalarTy.I128 (e.2.scaled_amount.val - burn)
+        cases hOpt : IScalar.tryMkOpt IScalarTy.I128 (e.2.scaled_amount.val - burn) with
+        | none => simp [hOpt, Result.fail_eq_vis] at h
+        | some nextScaled =>
+          simp only [hOpt, ok.injEq] at h
+          rw [hOpt] at hMk
+          subst h
+          have hNotMemAbsurd : e.1 ∉ repaid.map (fun x => x.hub_asset) → False := by
+            intro hNotMem
+            have hMemF : r ∈ repaid.filter (fun x => hubAssetKeyBEq x.hub_asset e.1) := by
+              rw [hFilt]; simp
+            have ⟨hrMem, hrKey⟩ := List.mem_filter.mp hMemF
+            exact hNotMem (List.mem_map.mpr
+              ⟨r, hrMem, (hubAssetKeyBEq_eq_true_iff r.hub_asset e.1).mp hrKey⟩)
+          refine ⟨rfl, by rw [hMk.1]; omega, by rw [hMk.1]; omega,
+            fun hNotMem => False.elim (hNotMemAbsurd hNotMem), fun r' rest' hEq => ?_⟩
+          rw [hFilt, List.cons.injEq] at hEq
+          obtain ⟨rfl, rfl⟩ := hEq
+          have hRepEq : repaidAmountForKey repaid e.1 = repayAmt := by
+            unfold repaidAmountForKey
+            rw [hFilt]
+          rw [hRepEq, hMk.1]
+      · simp [hBurn, Result.fail_eq_vis] at h
+    · simp [hDom, Result.fail_eq_vis] at h
+
+private theorem applyDebtList_spec (repaid : List types.RepayEntry) :
+    ∀ (debts debts' : List (types.HubAssetKey × types.DebtPositionRaw)),
+      applyDebtList repaid debts = ok debts' →
+      List.Forall₂ (DebtPostRel repaid) debts debts'
+  | [], debts', h => by
+    simp only [applyDebtList, ok.injEq] at h
+    subst h
+    exact List.Forall₂.nil
+  | e :: rest, debts', h => by
+    unfold applyDebtList at h
+    obtain ⟨e', he', h⟩ := ControllerAeneas.Proofs.pl_bind_ok h
+    obtain ⟨rest', hrest', hRet⟩ := ControllerAeneas.Proofs.pl_bind_ok h
+    simp only [ok.injEq] at hRet
+    subst hRet
+    exact List.Forall₂.cons (applyDebtPos_spec repaid e e' he')
+      (applyDebtList_spec repaid rest rest' hrest')
+
+/-- **Structural invariants of `applyLiquidationToAccount`:**
+1. `owner` and `spoke_id` are strictly preserved (`nextAcc.owner = acc.owner`,
+   `nextAcc.spoke_id = acc.spoke_id`).
+2. Every supply position keeps its key/order/risk stamps, decreases in `scaled_amount` by the
+   exact `seizedScaledForKey scaledSeized k`, stays in `[0, old_scaled]`, and every un-seized
+   supply market is literally unchanged.
+3. Residual debt is cleared (`borrow_positions = []`) when `socializeBadDebt = true`; when
+   `socializeBadDebt = false`, every debt position keeps its key/order, decreases in
+   `scaled_amount` by `computeDebtBurn`, stays in `[0, old_scaled]`, every un-repaid debt market
+   is literally unchanged, and non-empty debt is never cleared wholesale. -/
+theorem applyLiquidationToAccount_invariants
+    (acc nextAcc : types.Account)
+    (repaid : List types.RepayEntry) (scaledSeized : List types.SeizeEntry)
+    (socializeBadDebt : Bool)
+    (hApply : applyLiquidationToAccount acc repaid scaledSeized socializeBadDebt = ok nextAcc) :
+    nextAcc.owner = acc.owner ∧
+    nextAcc.spoke_id = acc.spoke_id ∧
+    List.Forall₂ (SupplyPostRel scaledSeized) acc.supply_positions nextAcc.supply_positions ∧
+    (socializeBadDebt = true → nextAcc.borrow_positions = []) ∧
+    (socializeBadDebt = false →
+      List.Forall₂ (DebtPostRel repaid) acc.borrow_positions nextAcc.borrow_positions ∧
+      ((acc.borrow_positions : List _) ≠ [] → (nextAcc.borrow_positions : List _) ≠ [])) := by
+  unfold applyLiquidationToAccount at hApply
+  obtain ⟨nextSupply, hSup, hApply⟩ := ControllerAeneas.Proofs.pl_bind_ok hApply
+  obtain ⟨nextBorrow, hDebt, hRet⟩ := ControllerAeneas.Proofs.pl_bind_ok hApply
+  simp only [ok.injEq] at hRet
+  subst hRet
+  have hSupRel : List.Forall₂ (SupplyPostRel scaledSeized) acc.supply_positions nextSupply := by
+    unfold applySupplySeizures at hSup
+    split at hSup
+    · exact applySupplyList_spec scaledSeized acc.supply_positions nextSupply hSup
+    · simp [Result.fail_eq_vis] at hSup
+  refine ⟨rfl, rfl, hSupRel, ?_, ?_⟩
+  · intro hSoc
+    simp only [hSoc, ↓reduceIte, ok.injEq] at hDebt
+    exact hDebt.symm
+  · intro hNoSoc
+    simp only [hNoSoc, Bool.false_eq_true, ↓reduceIte] at hDebt
+    have hDebtRel : List.Forall₂ (DebtPostRel repaid) acc.borrow_positions nextBorrow := by
+      unfold applyDebtRepayments at hDebt
+      split at hDebt
+      · exact applyDebtList_spec repaid acc.borrow_positions nextBorrow hDebt
+      · simp [Result.fail_eq_vis] at hDebt
+    refine ⟨hDebtRel, fun hNe hNil => ?_⟩
+    dsimp only at hNil
+    have hLen := hDebtRel.length_eq
+    rw [hNil, List.length_nil] at hLen
+    exact hNe (List.eq_nil_of_length_eq_zero hLen)
+
+/-- `applyLiquidationToAccount` preserves `AccountHandlesFit` (so `accountCodec_roundtrip`
+holds automatically on the persisted post-liquidation account). -/
+theorem applyLiquidationToAccount_preserves_handlesFit
+    {acc nextAcc : types.Account}
+    {repaid : List types.RepayEntry} {scaledSeized : List types.SeizeEntry}
+    {socializeBadDebt : Bool}
+    (hFit : AccountHandlesFit acc)
+    (hApply : applyLiquidationToAccount acc repaid scaledSeized socializeBadDebt = ok nextAcc) :
+    AccountHandlesFit nextAcc := by
+  obtain ⟨hOwn, -, hSupRel, hSocT, hSocF⟩ :=
+    applyLiquidationToAccount_invariants acc nextAcc repaid scaledSeized socializeBadDebt hApply
+  refine ⟨hOwn ▸ hFit.1, ?_, ?_⟩
+  · intro p hp
+    obtain ⟨e, he, hRel⟩ := ControllerAeneas.Proofs.rp_forall2_mem_right hSupRel p hp
+    rw [hRel.1]
+    exact hFit.2.1 e he
+  · cases hSoc : socializeBadDebt with
+    | true =>
+      rw [hSocT hSoc]
+      intro p hp
+      simp at hp
+    | false =>
+      have hDebtRel := (hSocF hSoc).1
+      intro p hp
+      obtain ⟨e, he, hRel⟩ := ControllerAeneas.Proofs.rp_forall2_mem_right hDebtRel p hp
+      rw [hRel.1]
+      exact hFit.2.2 e he
+
+/-- `applyLiquidationToAccount` preserves distinct supply and borrow map keys (`Nodup`). -/
+theorem applyLiquidationToAccount_preserves_nodup
+    {acc nextAcc : types.Account}
+    {repaid : List types.RepayEntry} {scaledSeized : List types.SeizeEntry}
+    {socializeBadDebt : Bool}
+    (hApply : applyLiquidationToAccount acc repaid scaledSeized socializeBadDebt = ok nextAcc) :
+    (nextAcc.supply_positions : List (types.HubAssetKey × types.AccountPositionRaw)).map Prod.fst =
+      (acc.supply_positions : List (types.HubAssetKey × types.AccountPositionRaw)).map Prod.fst ∧
+    (socializeBadDebt = false →
+      (nextAcc.borrow_positions : List (types.HubAssetKey × types.DebtPositionRaw)).map Prod.fst =
+        (acc.borrow_positions : List (types.HubAssetKey × types.DebtPositionRaw)).map Prod.fst) := by
+  obtain ⟨-, -, hSupRel, -, hSocF⟩ :=
+    applyLiquidationToAccount_invariants acc nextAcc repaid scaledSeized socializeBadDebt hApply
+  have hMapEq : ∀ {V : Type} {R : (types.HubAssetKey × V) → (types.HubAssetKey × V) → Prop}
+      {l₁ l₂ : List (types.HubAssetKey × V)},
+      List.Forall₂ R l₁ l₂ → (∀ a b, R a b → b.1 = a.1) →
+      l₂.map Prod.fst = l₁.map Prod.fst := by
+    intro V R l₁ l₂ hf hK
+    induction hf with
+    | nil => rfl
+    | cons hab _ ih => simp [hK _ _ hab, ih]
+  exact ⟨hMapEq hSupRel (fun _ _ h => h.1),
+    fun hNoSoc => hMapEq (hSocF hNoSoc).1 (fun _ _ h => h.1)⟩
+
+private theorem forall2_supplyPostRel_to_supplyAfter
+    {scaledSeized : List types.SeizeEntry}
+    {G : types.HubAssetKey × types.AccountPositionRaw → ControllerAeneas.Proofs.SzLeg}
+    {l₁ l₂ : List (types.HubAssetKey × types.AccountPositionRaw)}
+    (hRel : List.Forall₂ (SupplyPostRel scaledSeized) l₁ l₂)
+    (hMatch : ∀ e ∈ l₁, seizedScaledForKey scaledSeized e.1 = ControllerAeneas.Proofs.haSigma G e) :
+    List.Forall₂ (ControllerAeneas.Proofs.SupplyAfter G) l₁ l₂ := by
+  induction hRel with
+  | nil => exact List.Forall₂.nil
+  | @cons a b l₁ l₂ hab _ ih =>
+    refine List.Forall₂.cons ?_ (ih (fun e he => hMatch e (by simp [he])))
+    exact ⟨hab.1, by rw [hab.2.1, hMatch a (by simp)], hab.2.2.2.2.1⟩
+
+/-- Whenever `scaledSeized` agrees per-market with `haSigma G`, `applyLiquidationToAccount`
+constructively satisfies `List.Forall₂ (SupplyAfter G)` for `health_after_executed_plan`. -/
+theorem applyLiquidationToAccount_supplyAfter_of_eq
+    {acc nextAcc : types.Account}
+    {repaid : List types.RepayEntry} {scaledSeized : List types.SeizeEntry}
+    {socializeBadDebt : Bool}
+    {G : types.HubAssetKey × types.AccountPositionRaw → ControllerAeneas.Proofs.SzLeg}
+    (hApply : applyLiquidationToAccount acc repaid scaledSeized socializeBadDebt = ok nextAcc)
+    (hMatch : ∀ e ∈ (acc.supply_positions : List (types.HubAssetKey × types.AccountPositionRaw)),
+      seizedScaledForKey scaledSeized e.1 = ControllerAeneas.Proofs.haSigma G e) :
+    List.Forall₂ (ControllerAeneas.Proofs.SupplyAfter G)
+      acc.supply_positions nextAcc.supply_positions := by
+  obtain ⟨-, -, hSupRel, -, -⟩ :=
+    applyLiquidationToAccount_invariants acc nextAcc repaid scaledSeized socializeBadDebt hApply
+  exact forall2_supplyPostRel_to_supplyAfter hSupRel hMatch
+
+/-- Helper lemma: `HostBridge.storageGet` is invariant under `HostBridge.emitEvent`. -/
+private theorem storageGet_after_emitEvent {Key Value DecodeError : Type}
+    {env next : EnvState} {durability : SorobanLean.Host.Storage.Durability}
+    {codec : Storage.Codec Key RuntimeVal Value RuntimeVal DecodeError}
+    {key : Key} {topics : List RuntimeVal} {data : RuntimeVal}
+    (hEmit : HostBridge.emitEvent env topics data = ok next) :
+    HostBridge.storageGet next durability codec key =
+      HostBridge.storageGet env durability codec key := by
+  unfold HostBridge.emitEvent at hEmit
+  simp only [ok.injEq] at hEmit
+  subst hEmit
+  rfl
+
+/-- Helper lemma: `is_socializable_bad_debt` returning `ok b` satisfies the exact bad-debt
+threshold iff `b = true ↔ postCol < postDebt ∧ postCol ≤ 5 * 10^18`. -/
+private theorem is_socializable_bad_debt_ok_iff (debt coll : math.fp.Wad) (b : Bool)
+    (h : positions.liquidation.curve.is_socializable_bad_debt debt coll = ok b) :
+    b = true ↔ (coll.val < debt.val ∧ coll.val ≤ 5 * 10^18) :=
+  ControllerAeneas.Proofs.pl_spec_ok (ControllerAeneas.Proofs.is_socializable_bad_debt_spec debt coll) h
+
 /-! ## 3. Stateful Liquidation Envelopes & Full Liquidation Invariant Chain -/
 
+/-- Request for the plan-based liquidation envelope: contains ONLY pre-state inputs
+(`accountId`, `account`, `payments`, `ctx`, `repayAsset`); both the SAC transfer amount and the
+persisted post-liquidation `Account` are derived constructively inside `liquidatePlanFlow`. -/
 structure LiquidationPlanRequest where
   accountId : Nat
   account : types.Account
-  nextAccount : types.Account
   payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)
   ctx : context.Context
-  repayTransferAmount : Int
+  repayAsset : aeneas_soroban_shim.Address
+
+structure LiquidationPlanOutput where
+  plan : positions.liquidation.math.LiquidationPlan
+  transferAmount : Int
+  midAccount : types.Account
+  postTotals : risk.totals.AccountRiskTotals
+  socializeBadDebt : Bool
+  nextAccount : types.Account
+  ctxAfterPlan : context.Context
+  ctxAfterTotals : context.Context
 
 noncomputable def liquidatePlanFlow (liquidator poolAddr : StellarAsset.Address) (env : EnvState)
     (req : LiquidationPlanRequest) :
-    Result ((positions.liquidation.math.LiquidationPlan × context.Context) × EnvState) := do
+    Result (LiquidationPlanOutput × EnvState) := do
   let e1 ← HostBridge.requireAuth env liquidator
-  let (plan, ctx') ← positions.liquidation.plan.build_liquidation_plan () req.account req.payments req.ctx
-  let e2 ← HostBridge.sacTransfer e1 liquidator poolAddr req.repayTransferAmount
-  let e3 ← HostBridge.storageSet e2 .persistent accountCodec req.accountId req.nextAccount
+  let (plan, ctx1) ← positions.liquidation.plan.build_liquidation_plan () req.account req.payments req.ctx
+  let transferAmount ← deriveRepayTransferAmount plan.repayment.repaid req.repayAsset
+  let midAccount ← applyLiquidationToAccount req.account plan.repayment.repaid plan.seized false
+  let (postTotals, ctx2) ← risk.totals.calculate_account_risk_totals () ctx1
+    midAccount.supply_positions midAccount.borrow_positions
+  let socializeBadDebt ← positions.liquidation.curve.is_socializable_bad_debt
+    postTotals.total_debt postTotals.total_collateral
+  let nextAccount ← applyLiquidationToAccount req.account plan.repayment.repaid plan.seized
+    socializeBadDebt
+  let e2 ← HostBridge.sacTransfer e1 liquidator poolAddr transferAmount
+  let e3 ← HostBridge.storageSet e2 .persistent accountCodec req.accountId nextAccount
   let e4 ← HostBridge.emitEvent e3 [.symbol "liquidate".toUTF8]
     (.int128 .signed plan.repayment.repay_usd.bv)
-  ok ((plan, ctx'), e4)
+  ok ({ plan, transferAmount, midAccount, postTotals, socializeBadDebt, nextAccount,
+        ctxAfterPlan := ctx1, ctxAfterTotals := ctx2 }, e4)
 
 theorem liquidatePlanFlow_unauthorized_rollback (liquidator : SourceAccountAuth.Account)
     (poolAddr : StellarAsset.Address) (env : EnvState) (req : LiquidationPlanRequest)
@@ -518,33 +1161,65 @@ theorem liquidatePlanFlow_unauthorized_rollback (liquidator : SourceAccountAuth.
 
 theorem liquidatePlanFlow_seized_le_held_and_isolated
     (liquidator poolAddr : StellarAsset.Address) (env next : EnvState)
-    (req : LiquidationPlanRequest) (plan : positions.liquidation.math.LiquidationPlan)
-    (ctx' : context.Context)
+    (req : LiquidationPlanRequest) (out : LiquidationPlanOutput)
     (hkeys : ((req.account.supply_positions : List (types.HubAssetKey × types.AccountPositionRaw)).map
       Prod.fst).Nodup)
-    (hFlow : liquidatePlanFlow liquidator poolAddr env req = ok ((plan, ctx'), next)) :
-    (∀ x ∈ (plan.seized : List types.SeizeEntry), ∃ pos : types.AccountPositionRaw,
+    (hHandles : AccountHandlesFit req.account)
+    (hFlow : liquidatePlanFlow liquidator poolAddr env req = ok (out, next)) :
+    (∀ x ∈ (out.plan.seized : List types.SeizeEntry), ∃ pos : types.AccountPositionRaw,
         ControllerAeneas.Proofs.mapLookup req.account.supply_positions x.hub_asset = some pos ∧
         0 < x.scaled_amount.val ∧ x.scaled_amount.val ≤ pos.scaled_amount.val) ∧
-    ((plan.seized : List types.SeizeEntry).map (fun x => x.hub_asset)).Nodup ∧
+    ((out.plan.seized : List types.SeizeEntry).map (fun x => x.hub_asset)).Nodup ∧
+    -- Derived transfer amount tied to `out.plan.repayment.repaid`
+    (out.transferAmount = plannedRepayAmountForAsset out.plan.repayment.repaid req.repayAsset ∧
+      0 < out.transferAmount ∧
+      ∃ e ∈ (out.plan.repayment.repaid : List types.RepayEntry),
+        e.hub_asset.asset = req.repayAsset ∧ 0 < e.amount.val) ∧
+    -- Persisted account read back from storage equals the constructively derived post-liquidation account
+    (HostBridge.storageGet next .persistent accountCodec req.accountId = ok (some out.nextAccount) ∧
+      out.nextAccount.owner = req.account.owner ∧
+      out.nextAccount.spoke_id = req.account.spoke_id ∧
+      List.Forall₂ (SupplyPostRel out.plan.seized)
+        req.account.supply_positions out.nextAccount.supply_positions ∧
+      (out.socializeBadDebt = true ↔
+        out.postTotals.total_collateral.val < out.postTotals.total_debt.val ∧
+        out.postTotals.total_collateral.val ≤ 5 * 10^18) ∧
+      (out.socializeBadDebt = true → out.nextAccount.borrow_positions = []) ∧
+      (out.socializeBadDebt = false →
+        List.Forall₂ (DebtPostRel out.plan.repayment.repaid)
+          req.account.borrow_positions out.nextAccount.borrow_positions)) ∧
     (∀ slot, slot.durability ≠ .temporary →
       (∀ owner, slot ≠ env.ctx.storage.slot .persistent (SacContractBalance.key owner)) →
       slot ≠ env.ctx.storage.slot .persistent (accountCodec.encodeKey req.accountId) →
       next.state.store slot = env.state.store slot) ∧
     ∃ prior, next.state.events.toList = prior ++
       [⟨env.ctx.contractId, [.symbol "liquidate".toUTF8],
-        .int128 .signed plan.repayment.repay_usd.bv, false, true⟩] := by
+        .int128 .signed out.plan.repayment.repay_usd.bv, false, true⟩] := by
   unfold liquidatePlanFlow at hFlow
   obtain ⟨e1, h1, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
-  obtain ⟨⟨plan', ctx''⟩, hPlan, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨⟨plan', ctx1⟩, hPlan, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨tAmt, hAmt, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨midAcc, hMid, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨⟨postT, ctx2⟩, hTot, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨soc, hSoc, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨nextAcc, hNext, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   obtain ⟨e2, h2, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   obtain ⟨e3, h3, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   obtain ⟨e4, h4, hRet⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   simp only [ok.injEq, Prod.mk.injEq] at hRet
-  obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hRet
+  obtain ⟨rfl, rfl⟩ := hRet
   obtain ⟨hSeized, hNodup⟩ :=
     ControllerAeneas.Proofs.build_liquidation_plan_seized_le_held () req.account req.payments
-      req.ctx ctx'' plan' hkeys hPlan
+      req.ctx ctx1 plan' hkeys hPlan
+  obtain ⟨hAmtEq, hAmtPos, hAmtWit, -, -, -⟩ :=
+    deriveRepayTransferAmount_spec plan'.repayment.repaid req.repayAsset tAmt hAmt
+  obtain ⟨hOwn, hSpoke, hSupRel, hDebtSocT, hDebtSocF⟩ :=
+    applyLiquidationToAccount_invariants req.account nextAcc plan'.repayment.repaid plan'.seized soc hNext
+  have hSocIff := is_socializable_bad_debt_ok_iff postT.total_debt postT.total_collateral soc hSoc
+  have hFitNext := applyLiquidationToAccount_preserves_handlesFit hHandles hNext
+  have hGet3 := HostBridge.storageGet_after_set h3 (accountCodec_roundtrip_of_handlesFit hFitNext)
+  have hGet4 : HostBridge.storageGet e4 .persistent accountCodec req.accountId = ok (some nextAcc) := by
+    rw [storageGet_after_emitEvent h4, hGet3]
   have hCtx1 := requireAuth_preserves_ctx h1
   have hCtx2 := sacTransfer_preserves_ctx h2
   have hCtx3 := storageSet_preserves_ctx h3
@@ -553,8 +1228,10 @@ theorem liquidatePlanFlow_seized_le_held_and_isolated
   rw [hEv] at h4
   simp only [ok.injEq] at h4
   subst h4
-  refine ⟨hSeized, hNodup, fun slot hNonTemp hNonSac hNonAcc => ?_, ⟨e3.state.events.toList, by
-    rw [hList, hCtx3, hCtx2, hCtx1]⟩⟩
+  refine ⟨hSeized, hNodup, ⟨hAmtEq, hAmtPos, hAmtWit⟩,
+    ⟨hGet4, hOwn, hSpoke, hSupRel, hSocIff, hDebtSocT, fun hF => (hDebtSocF hF).1⟩,
+    fun slot hNonTemp hNonSac hNonAcc => ?_,
+    ⟨e3.state.events.toList, by rw [hList, hCtx3, hCtx2, hCtx1]⟩⟩
   have hNonNonce : ∀ key, slot ≠ LedgerState.nonceSlot key := by
     intro key heq
     apply hNonTemp
@@ -577,36 +1254,54 @@ theorem liquidatePlanFlow_seized_le_held_and_isolated
 `contracts/controller/src/positions/liquidation/mod.rs::process_liquidation`:
 auth → `build_liquidation_plan` (including `LiquidationCurve::from_config`,
 `normalize_repayment_plan`, `calculate_seized_collateral`, `LiquidationPlan::validate`) →
+`deriveRepayTransferAmount` (exact positive SAC transfer derived from `plan.repayment.repaid`) →
 `scale_seizures_to_received` (INV-LIQ-03 underdelivery scaling) →
+`applyLiquidationToAccount` (constructive supply/debt mutation) →
+`calculate_account_risk_totals` + `is_socializable_bad_debt` (INV-LIQ-04) →
 SAC repayment transfer (`HostBridge.sacTransfer`) →
 persistent `Account` storage update (`HostBridge.storageSet`) →
-`"liquidate"` event (`HostBridge.emitEvent`). -/
+`"liquidate"` event (`HostBridge.emitEvent`).
+Contains ZERO unconstrained `nextAccount` or `repayTransferAmount` fields. -/
 structure LiquidationExecutionRequest where
   accountId : Nat
   account : types.Account
-  nextAccount : types.Account
   payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)
   ctx : context.Context
+  repayAsset : aeneas_soroban_shim.Address
   receivedUsd : math.fp.Wad
-  repayTransferAmount : Int
 
 structure LiquidationExecutionOutput where
   plan : positions.liquidation.math.LiquidationPlan
   scaledSeized : aeneas_soroban_shim.Vec types.SeizeEntry
+  transferAmount : Int
+  midAccount : types.Account
+  postTotals : risk.totals.AccountRiskTotals
+  socializeBadDebt : Bool
+  nextAccount : types.Account
   ctxAfterPlan : context.Context
+  ctxAfterTotals : context.Context
 
 noncomputable def liquidateExecutionFlow (liquidator poolAddr : StellarAsset.Address)
     (env : EnvState) (req : LiquidationExecutionRequest) :
     Result (LiquidationExecutionOutput × EnvState) := do
   let e1 ← HostBridge.requireAuth env liquidator
   let (plan, ctx1) ← positions.liquidation.plan.build_liquidation_plan () req.account req.payments req.ctx
+  let transferAmount ← deriveRepayTransferAmount plan.repayment.repaid req.repayAsset
   let scaledSeized ← positions.liquidation.math.scale_seizures_to_received ()
     plan.seized req.receivedUsd plan.repayment.repay_usd
-  let e2 ← HostBridge.sacTransfer e1 liquidator poolAddr req.repayTransferAmount
-  let e3 ← HostBridge.storageSet e2 .persistent accountCodec req.accountId req.nextAccount
+  let midAccount ← applyLiquidationToAccount req.account plan.repayment.repaid scaledSeized false
+  let (postTotals, ctx2) ← risk.totals.calculate_account_risk_totals () ctx1
+    midAccount.supply_positions midAccount.borrow_positions
+  let socializeBadDebt ← positions.liquidation.curve.is_socializable_bad_debt
+    postTotals.total_debt postTotals.total_collateral
+  let nextAccount ← applyLiquidationToAccount req.account plan.repayment.repaid scaledSeized
+    socializeBadDebt
+  let e2 ← HostBridge.sacTransfer e1 liquidator poolAddr transferAmount
+  let e3 ← HostBridge.storageSet e2 .persistent accountCodec req.accountId nextAccount
   let e4 ← HostBridge.emitEvent e3 [.symbol "liquidate".toUTF8]
     (.int128 .signed req.receivedUsd.bv)
-  ok ({ plan, scaledSeized, ctxAfterPlan := ctx1 }, e4)
+  ok ({ plan, scaledSeized, transferAmount, midAccount, postTotals, socializeBadDebt,
+        nextAccount, ctxAfterPlan := ctx1, ctxAfterTotals := ctx2 }, e4)
 
 /-- Unauthorized liquidator rolls back the entire `EnvState` under `HostBridge.runAtomic`. -/
 theorem liquidateExecutionFlow_unauthorized_rollback (liquidator : SourceAccountAuth.Account)
@@ -632,6 +1327,21 @@ theorem liquidateExecutionFlow_plan_fail_rolls_back
   unfold liquidateExecutionFlow
   rw [hAuth, bind_ok, hFail]
   simp only [Result.fail_eq_vis, Std.bind_vis]
+  congr 1; funext x; exact PEmpty.elim x
+
+/-- Any failure inside `deriveRepayTransferAmount` (e.g., empty repayment or mismatched
+`req.repayAsset`) rolls back the entire `EnvState` under `HostBridge.runAtomic`. -/
+theorem liquidateExecutionFlow_repay_asset_fail_rolls_back
+    (liquidator poolAddr : StellarAsset.Address) (env e1 : EnvState)
+    (req : LiquidationExecutionRequest) (plan : positions.liquidation.math.LiquidationPlan)
+    (ctx1 : context.Context) (err : Error)
+    (hAuth : HostBridge.requireAuth env liquidator = ok e1)
+    (hPlan : positions.liquidation.plan.build_liquidation_plan () req.account req.payments req.ctx =
+      ok (plan, ctx1))
+    (hFail : deriveRepayTransferAmount plan.repayment.repaid req.repayAsset = .fail err) :
+    HostBridge.runAtomic (liquidateExecutionFlow liquidator poolAddr) env req = (.fail err, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back
+  simp [liquidateExecutionFlow, hAuth, hPlan, hFail, Result.fail_eq_vis]
   congr 1; funext x; exact PEmpty.elim x
 
 /-- Helper: proportional underdelivery scaling preserves the per-position seizure cap
@@ -661,29 +1371,57 @@ theorem scaled_seizures_le_held
     hPos0.le hNum hLt.le (by omega) hxy.2.2.2.2.1
   exact ⟨pos, by rw [hxy.1]; exact hMap, hBounds.1, le_trans hBounds.2 hPosLe⟩
 
-/-- **Host SAC balance conservation + persistent storage isolation across `liquidateExecutionFlow`.**
+/-- **Host SAC balance conservation, derived transfer & persisted account read-back across
+`liquidateExecutionFlow`.**
 For distinct contract addresses `lId ≠ pId`, every returning `liquidateExecutionFlow`:
+* derives a strictly positive SAC transfer amount `out.transferAmount` directly from
+  `out.plan.repayment.repaid` for `req.repayAsset` (`0 < out.transferAmount ≤ lBefore.amount`),
 * conserves SAC token balances (`lAfter.amount + pAfter.amount = lBefore.amount + pBefore`,
-  with `lAfter.amount = lBefore.amount - amt`, `pAfter.amount = pBefore + amt`, and
-  `0 ≤ amt ≤ lBefore.amount`),
-* preserves every third-party contract's SAC balance slot,
-* preserves every non-temporary storage slot outside SAC balances and `req.accountId`, and
+  with `lAfter.amount = lBefore.amount - out.transferAmount` and
+  `pAfter.amount = pBefore.amount + out.transferAmount`),
+* persists the constructively derived `out.nextAccount` so reading back via
+  `HostBridge.storageGet next .persistent accountCodec req.accountId` yields `ok (some out.nextAccount)`
+  with `owner`/`spoke_id` preserved, supply positions reduced by exact `out.scaledSeized`
+  (`0 ≤ next_scaled ≤ old_scaled`), and debt positions reduced by `out.plan.repayment.repaid`
+  or cleared iff `is_socializable_bad_debt`,
+* preserves every third-party contract's SAC balance slot and every unrelated non-temporary
+  storage slot, and
 * appends the `"liquidate"` event (`inSuccessfulCall = true`). -/
 theorem liquidateExecutionFlow_sac_conserves_balance_and_isolated
     (lId pId : Auth.ContractId) (env next : EnvState)
     (req : LiquidationExecutionRequest) (out : LiquidationExecutionOutput)
     (lBefore pBefore : SacContractBalance.BalanceValue)
     (hNe : lId ≠ pId)
+    (hHandles : AccountHandlesFit req.account)
     (hReadL : SacContractBalance.read env.ctx.storage env.state.store lId = .ok (some lBefore))
     (hReadP : SacContractBalance.read env.ctx.storage env.state.store pId = .ok (some pBefore))
     (hFlow : liquidateExecutionFlow (.contract lId) (.contract pId) env req = ok (out, next)) :
-    0 ≤ req.repayTransferAmount ∧ req.repayTransferAmount ≤ lBefore.amount ∧
+    -- Derived transfer amount bound & provenance
+    (out.transferAmount = plannedRepayAmountForAsset out.plan.repayment.repaid req.repayAsset ∧
+      0 < out.transferAmount ∧ out.transferAmount ≤ lBefore.amount ∧
+      ∃ e ∈ (out.plan.repayment.repaid : List types.RepayEntry),
+        e.hub_asset.asset = req.repayAsset ∧ 0 < e.amount.val) ∧
+    -- SAC balance conservation
     (∃ lAfter pAfter : SacContractBalance.BalanceValue,
       SacContractBalance.read next.ctx.storage next.state.store lId = .ok (some lAfter) ∧
       SacContractBalance.read next.ctx.storage next.state.store pId = .ok (some pAfter) ∧
-      lAfter.amount = lBefore.amount - req.repayTransferAmount ∧
-      pAfter.amount = pBefore.amount + req.repayTransferAmount ∧
+      lAfter.amount = lBefore.amount - out.transferAmount ∧
+      pAfter.amount = pBefore.amount + out.transferAmount ∧
       lAfter.amount + pAfter.amount = lBefore.amount + pBefore.amount) ∧
+    -- Persisted account read-back & constructive derivation invariants
+    (HostBridge.storageGet next .persistent accountCodec req.accountId = ok (some out.nextAccount) ∧
+      out.nextAccount.owner = req.account.owner ∧
+      out.nextAccount.spoke_id = req.account.spoke_id ∧
+      List.Forall₂ (SupplyPostRel out.scaledSeized)
+        req.account.supply_positions out.nextAccount.supply_positions ∧
+      (out.socializeBadDebt = true ↔
+        out.postTotals.total_collateral.val < out.postTotals.total_debt.val ∧
+        out.postTotals.total_collateral.val ≤ 5 * 10^18) ∧
+      (out.socializeBadDebt = true → out.nextAccount.borrow_positions = []) ∧
+      (out.socializeBadDebt = false →
+        List.Forall₂ (DebtPostRel out.plan.repayment.repaid)
+          req.account.borrow_positions out.nextAccount.borrow_positions)) ∧
+    -- Third-party SAC & unrelated storage isolation
     (∀ other : Auth.ContractId, other ≠ lId → other ≠ pId →
       next.state.store (env.ctx.storage.slot .persistent (SacContractBalance.key other)) =
         env.state.store (env.ctx.storage.slot .persistent (SacContractBalance.key other))) ∧
@@ -691,18 +1429,33 @@ theorem liquidateExecutionFlow_sac_conserves_balance_and_isolated
       (∀ owner, slot ≠ env.ctx.storage.slot .persistent (SacContractBalance.key owner)) →
       slot ≠ env.ctx.storage.slot .persistent (accountCodec.encodeKey req.accountId) →
       next.state.store slot = env.state.store slot) ∧
+    -- `"liquidate"` event integrity
     ∃ prior, next.state.events.toList = prior ++
       [⟨env.ctx.contractId, [.symbol "liquidate".toUTF8],
         .int128 .signed req.receivedUsd.bv, false, true⟩] := by
   unfold liquidateExecutionFlow at hFlow
   obtain ⟨e1, h1, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   obtain ⟨⟨plan', ctx1⟩, hPlan, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨tAmt, hAmt, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   obtain ⟨scaled', hScale, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨midAcc, hMid, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨⟨postT, ctx2⟩, hTot, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨soc, hSoc, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨nextAcc, hNext, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   obtain ⟨e2, h2, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   obtain ⟨e3, h3, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   obtain ⟨e4, h4, hRet⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   simp only [ok.injEq, Prod.mk.injEq] at hRet
   obtain ⟨rfl, rfl⟩ := hRet
+  obtain ⟨hAmtEq, hAmtPos, hAmtWit, -, -, -⟩ :=
+    deriveRepayTransferAmount_spec plan'.repayment.repaid req.repayAsset tAmt hAmt
+  obtain ⟨hOwn, hSpoke, hSupRel, hDebtSocT, hDebtSocF⟩ :=
+    applyLiquidationToAccount_invariants req.account nextAcc plan'.repayment.repaid scaled' soc hNext
+  have hSocIff := is_socializable_bad_debt_ok_iff postT.total_debt postT.total_collateral soc hSoc
+  have hFitNext := applyLiquidationToAccount_preserves_handlesFit hHandles hNext
+  have hGet3 := HostBridge.storageGet_after_set h3 (accountCodec_roundtrip_of_handlesFit hFitNext)
+  have hGet4 : HostBridge.storageGet e4 .persistent accountCodec req.accountId = ok (some nextAcc) := by
+    rw [storageGet_after_emitEvent h4, hGet3]
   have hCtx1 := requireAuth_preserves_ctx h1
   have hCtx2 := sacTransfer_preserves_ctx h2
   have hCtx3 := storageSet_preserves_ctx h3
@@ -716,7 +1469,7 @@ theorem liquidateExecutionFlow_sac_conserves_balance_and_isolated
   have hReadP1 : SacContractBalance.read e1.ctx.storage e1.state.store pId = .ok (some pBefore) := by
     rw [hCtx1]
     exact sac_read_of_same_slot (hAuthNonTemp _ (by simp [SorobanLean.Host.Storage.Context.slot])) hReadP
-  obtain ⟨hAmt0, hAmtLe, ⟨lAfter, pAfter, hReadL2, hReadP2, hLAmt, hPAmt, hCons⟩, hThird2⟩ :=
+  obtain ⟨-, hAmtLe, ⟨lAfter, pAfter, hReadL2, hReadP2, hLAmt, hPAmt, hCons⟩, hThird2⟩ :=
     sacTransfer_contract_to_contract_conserves_balance hNe h2 hReadL1 hReadP1
   obtain ⟨next', hEv, hList⟩ := HostBridge.emitEvent_appends e3 [.symbol "liquidate".toUTF8]
     (.int128 .signed req.receivedUsd.bv)
@@ -733,7 +1486,10 @@ theorem liquidateExecutionFlow_sac_conserves_balance_and_isolated
     storageSet_preserves_other_slots h3 _ (by
       rw [hCtx2, hCtx1]
       exact (accountCodec_slot_ne_sac_slot env.ctx.storage req.accountId owner).symm)
-  refine ⟨hAmt0, hAmtLe, ⟨lAfter, pAfter, ?_, ?_, hLAmt, hPAmt, hCons⟩, ?_, ?_,
+  refine ⟨⟨hAmtEq, hAmtPos, hAmtLe, hAmtWit⟩,
+    ⟨lAfter, pAfter, ?_, ?_, hLAmt, hPAmt, hCons⟩,
+    ⟨hGet4, hOwn, hSpoke, hSupRel, hSocIff, hDebtSocT, fun hF => (hDebtSocF hF).1⟩,
+    ?_, ?_,
     ⟨e3.state.events.toList, by rw [hList, hCtx3, hCtx2, hCtx1]⟩⟩
   · rw [hEvCtx, hCtx3, hEvStore]
     exact sac_read_of_same_slot (by rw [hCtx2, hCtx1]; exact hSacPres3 lId) hReadL2
@@ -767,15 +1523,20 @@ Aeneas-extracted `ControllerAeneas` code and `SorobanLeanAeneas.HostBridge`:
    by `⌊· * received / planned⌋` (`ScaledEntry`), and scaled seizures stay within held collateral
    (`0 ≤ scaled_seized ≤ held`, `Nodup`).
 4. **Post-liquidation health-factor preservation** (`health_after_executed_plan`):
-   pre- and post-liquidation `calculate_account_risk_totals` return `pre` and `post` satisfying
-   the HF-preservation inequality.
+   pre- and post-liquidation `calculate_account_risk_totals` on `req.account` and the
+   constructively derived `out.midAccount` return `pre` and `post` satisfying the HF-preservation
+   inequality, with `SupplyAfter` derived directly from `applyLiquidationToAccount`.
 5. **Bad-debt socialization threshold** (`check_bad_debt_after_liquidation`, `INV-LIQ-04`):
    exact 3-way dispatch on empty debt (account cleanup only) vs
    `post.total_collateral < post.total_debt ∧ post.total_collateral ≤ 5 WAD` (bad-debt cleanup)
-   vs no-op.
-6. **Host SAC token balance conservation, storage isolation & event integrity**:
-   `lAfter.amount + pAfter.amount = lBefore.amount + pBefore`, third-party SAC balances and
-   unrelated non-temporary storage slots are untouched, and `"liquidate"` event is emitted with
+   vs no-op, aligned with `out.socializeBadDebt`.
+6. **Host SAC token balance conservation, derived transfer, persisted account read-back,
+   storage isolation & event integrity**:
+   `out.transferAmount` is derived directly from `out.plan.repayment.repaid`,
+   `lAfter.amount + pAfter.amount = lBefore.amount + pBefore`,
+   `HostBridge.storageGet next .persistent accountCodec req.accountId = ok (some out.nextAccount)`
+   where `out.nextAccount` is the exact derived post-liquidation account, third-party SAC balances
+   and unrelated non-temporary storage slots are untouched, and `"liquidate"` event is emitted with
    `inSuccessfulCall = true`. -/
 theorem full_liquidation_invariant_chain
     -- Host & flow parameters
@@ -783,6 +1544,7 @@ theorem full_liquidation_invariant_chain
     (req : LiquidationExecutionRequest) (out : LiquidationExecutionOutput)
     (lBefore pBefore : SacContractBalance.BalanceValue)
     (hNe : lId ≠ pId)
+    (hHandles : AccountHandlesFit req.account)
     (hReadL : SacContractBalance.read env.ctx.storage env.state.store lId = .ok (some lBefore))
     (hReadP : SacContractBalance.read env.ctx.storage env.state.store pId = .ok (some pBefore))
     (hFlow : liquidateExecutionFlow (.contract lId) (.contract pId) env req = ok (out, next))
@@ -821,19 +1583,19 @@ theorem full_liquidation_invariant_chain
         out.plan.repayment.repaid)
     (hSzOk : req.receivedUsd.val < out.plan.repayment.repay_usd.val →
       ∀ e ∈ (out.plan.seized : List types.SeizeEntry), ControllerAeneas.Proofs.SeizeEntryOk e)
-    -- Pre/post totals domain & HF-preserving cap for `health_after_executed_plan`
+    -- Pre/post totals domain & HF-preserving cap for `health_after_executed_plan` on `out.midAccount`
     (hs : ∀ e ∈ req.account.supply_positions, ControllerAeneas.Proofs.RawSupplyOK req.ctx e)
     (hb : ∀ e ∈ req.account.borrow_positions, ControllerAeneas.Proofs.RawDebtOK req.ctx e)
     (hsfit : ControllerAeneas.Proofs.lsum (ControllerAeneas.Proofs.rCeil req.ctx)
       req.account.supply_positions < 2^127)
     (hbfit : ControllerAeneas.Proofs.lsum (ControllerAeneas.Proofs.rDebt .Ceil req.ctx)
       req.account.borrow_positions < 2^127)
-    (hs' : ∀ e ∈ req.nextAccount.supply_positions, ControllerAeneas.Proofs.RawSupplyOK req.ctx e)
-    (hb' : ∀ e ∈ req.nextAccount.borrow_positions, ControllerAeneas.Proofs.RawDebtOK req.ctx e)
+    (hs' : ∀ e ∈ out.midAccount.supply_positions, ControllerAeneas.Proofs.RawSupplyOK req.ctx e)
+    (hb' : ∀ e ∈ out.midAccount.borrow_positions, ControllerAeneas.Proofs.RawDebtOK req.ctx e)
     (hsfit' : ControllerAeneas.Proofs.lsum (ControllerAeneas.Proofs.rCeil req.ctx)
-      req.nextAccount.supply_positions < 2^127)
+      out.midAccount.supply_positions < 2^127)
     (hbfit' : ControllerAeneas.Proofs.lsum (ControllerAeneas.Proofs.rDebt .Ceil req.ctx)
-      req.nextAccount.borrow_positions < 2^127)
+      out.midAccount.borrow_positions < 2^127)
     (hb0 : 0 ≤ normRes.1.bonus.val) (hbB : normRes.1.bonus.val ≤ 10^8)
     (hsa : normRes.1.seize_all = false)
     (hlegs : ∀ e ∈ req.account.supply_positions,
@@ -841,16 +1603,16 @@ theorem full_liquidation_invariant_chain
         (ControllerAeneas.Proofs.planLeg req.ctx
           (ControllerAeneas.Proofs.lsum (ControllerAeneas.Proofs.rHU req.ctx)
             req.account.supply_positions) normRes.1 e))
-    (hsup : List.Forall₂
-      (ControllerAeneas.Proofs.SupplyAfter
-        (ControllerAeneas.Proofs.planLeg req.ctx
-          (ControllerAeneas.Proofs.lsum (ControllerAeneas.Proofs.rHU req.ctx)
-            req.account.supply_positions) normRes.1))
-      req.account.supply_positions req.nextAccount.supply_positions)
+    (hSzMatch : ∀ e ∈ (req.account.supply_positions : List (types.HubAssetKey × types.AccountPositionRaw)),
+      seizedScaledForKey out.scaledSeized e.1 =
+        ControllerAeneas.Proofs.haSigma
+          (ControllerAeneas.Proofs.planLeg req.ctx
+            (ControllerAeneas.Proofs.lsum (ControllerAeneas.Proofs.rHU req.ctx)
+              req.account.supply_positions) normRes.1) e)
     (hdebt : List.Forall₂
       (ControllerAeneas.Proofs.DebtAfter req.ctx
         (ControllerAeneas.Proofs.planA normRes.1) (ControllerAeneas.Proofs.planU normRes.1))
-      req.account.borrow_positions req.nextAccount.borrow_positions)
+      req.account.borrow_positions out.midAccount.borrow_positions)
     (hdl : ∀ e ∈ req.account.borrow_positions,
       0 < ControllerAeneas.Proofs.borrowIndexOf req.ctx e.1 ∧
       ControllerAeneas.Proofs.borrowIndexOf req.ctx e.1 ≤ 10^36 ∧
@@ -904,7 +1666,7 @@ theorem full_liquidation_invariant_chain
       risk.totals.calculate_account_risk_totals () req.ctx
         req.account.supply_positions req.account.borrow_positions = ok (pre, req.ctx) ∧
       risk.totals.calculate_account_risk_totals () req.ctx
-        req.nextAccount.supply_positions req.nextAccount.borrow_positions = ok (post, req.ctx) ∧
+        out.midAccount.supply_positions out.midAccount.borrow_positions = ok (post, req.ctx) ∧
       (pre.weighted_collateral.val : ℚ) * post.total_debt.val -
           pre.weighted_collateral.val *
             (ControllerAeneas.Proofs.lsum
@@ -932,22 +1694,41 @@ theorem full_liquidation_invariant_chain
               req.account.supply_positions)
         ≤ (post.weighted_collateral.val : ℚ) * pre.total_debt.val ∧
       positions.liquidation.apply.check_bad_debt_after_liquidation () req.ctx accIdU64
-        req.nextAccount post =
-        if (req.nextAccount.borrow_positions : List _) = [] then
-          (do account_store.cleanup_account_if_empty () req.nextAccount accIdU64; ok req.ctx)
+        out.midAccount post =
+        if (out.midAccount.borrow_positions : List _) = [] then
+          (do account_store.cleanup_account_if_empty () out.midAccount accIdU64; ok req.ctx)
         else if post.total_collateral.val < post.total_debt.val ∧
             post.total_collateral.val ≤ 5 * 10^18 then
           positions.liquidation.bad_debt.execute_bad_debt_cleanup () req.ctx accIdU64
-            req.nextAccount post
+            out.midAccount post
         else ok req.ctx) ∧
-    -- (6) Host SAC balance conservation, storage isolation & `"liquidate"` event integrity
-    (0 ≤ req.repayTransferAmount ∧ req.repayTransferAmount ≤ lBefore.amount ∧
+    -- (6) Host SAC balance conservation, derived transfer, persisted account read-back,
+    --     third-party & persistent storage isolation, and `"liquidate"` event integrity
+    ((out.transferAmount = plannedRepayAmountForAsset out.plan.repayment.repaid req.repayAsset ∧
+        0 < out.transferAmount ∧ out.transferAmount ≤ lBefore.amount ∧
+        ∃ e ∈ (out.plan.repayment.repaid : List types.RepayEntry),
+          e.hub_asset.asset = req.repayAsset ∧ 0 < e.amount.val) ∧
       (∃ lAfter pAfter : SacContractBalance.BalanceValue,
         SacContractBalance.read next.ctx.storage next.state.store lId = .ok (some lAfter) ∧
         SacContractBalance.read next.ctx.storage next.state.store pId = .ok (some pAfter) ∧
-        lAfter.amount = lBefore.amount - req.repayTransferAmount ∧
-        pAfter.amount = pBefore.amount + req.repayTransferAmount ∧
+        lAfter.amount = lBefore.amount - out.transferAmount ∧
+        pAfter.amount = pBefore.amount + out.transferAmount ∧
         lAfter.amount + pAfter.amount = lBefore.amount + pBefore.amount) ∧
+      (HostBridge.storageGet next .persistent accountCodec req.accountId = ok (some out.nextAccount) ∧
+        out.nextAccount.owner = req.account.owner ∧
+        out.nextAccount.spoke_id = req.account.spoke_id ∧
+        List.Forall₂ (SupplyPostRel out.scaledSeized)
+          req.account.supply_positions out.nextAccount.supply_positions ∧
+        (out.socializeBadDebt = true ↔
+          out.postTotals.total_collateral.val < out.postTotals.total_debt.val ∧
+          out.postTotals.total_collateral.val ≤ 5 * 10^18) ∧
+        (out.socializeBadDebt = true → out.nextAccount.borrow_positions = []) ∧
+        (out.socializeBadDebt = false →
+          List.Forall₂ (DebtPostRel out.plan.repayment.repaid)
+            req.account.borrow_positions out.nextAccount.borrow_positions)) ∧
+      (∀ other : Auth.ContractId, other ≠ lId → other ≠ pId →
+        next.state.store (env.ctx.storage.slot .persistent (SacContractBalance.key other)) =
+          env.state.store (env.ctx.storage.slot .persistent (SacContractBalance.key other))) ∧
       (∀ slot, slot.durability ≠ .temporary →
         (∀ owner, slot ≠ env.ctx.storage.slot .persistent (SacContractBalance.key owner)) →
         slot ≠ env.ctx.storage.slot .persistent (accountCodec.encodeKey req.accountId) →
@@ -957,11 +1738,16 @@ theorem full_liquidation_invariant_chain
           .int128 .signed req.receivedUsd.bv, false, true⟩]) := by
   -- Extract intermediate steps of `liquidateExecutionFlow`
   have hHost := liquidateExecutionFlow_sac_conserves_balance_and_isolated lId pId env next req out
-    lBefore pBefore hNe hReadL hReadP hFlow
+    lBefore pBefore hNe hHandles hReadL hReadP hFlow
   unfold liquidateExecutionFlow at hFlow
   obtain ⟨e1, -, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   obtain ⟨⟨plan', ctx1⟩, hPlan, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨tAmt, -, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   obtain ⟨scaled', hScale, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨midAcc, hMid, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨⟨postT, ctx2⟩, -, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨soc, -, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
+  obtain ⟨nextAcc, -, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   obtain ⟨e2, -, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   obtain ⟨e3, -, hFlow⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
   obtain ⟨e4, -, hRet⟩ := ControllerAeneas.Proofs.pl_bind_ok hFlow
@@ -1008,19 +1794,21 @@ theorem full_liquidation_invariant_chain
       exact ⟨fun y hy => by
         obtain ⟨pos, hm, h0, hle⟩ := hSeized y hy
         exact ⟨pos, hm, h0.le, hle⟩, hNodup⟩
-  -- (4) Post-liquidation health factor + (5) Bad-debt threshold (INV-LIQ-04)
+  -- (4) Derive `SupplyAfter` constructively from `applyLiquidationToAccount`, then prove
+  --     post-liquidation health factor + (5) Bad-debt threshold (INV-LIQ-04)
+  have hsup := applyLiquidationToAccount_supplyAfter_of_eq hMid hSzMatch
   obtain ⟨pre, post, hPre, hPost, hHf⟩ :=
     ControllerAeneas.Proofs.health_after_executed_plan () req.account req.payments snap bb curve
       req.ctx P hagg hok htrim hlen hfit hd hwu hrep normRes hnorm
-      req.nextAccount.supply_positions req.nextAccount.borrow_positions
+      midAcc.supply_positions midAcc.borrow_positions
       hDebtKeys hs hb hsfit hbfit hs' hb' hsfit' hbfit' hb0 hbB hsa hlegs hsup hdebt hdl hD hC hcap
   have hBadDebt := ControllerAeneas.Proofs.check_bad_debt_after_liquidation_eq () req.ctx accIdU64
-    req.nextAccount post
-  refine ⟨⟨hRepSpec.2.1, hNormVal, hNorm0, hNormSum⟩,
+    midAcc post
+  exact ⟨⟨hRepSpec.2.1, hNormVal, hNorm0, hNormSum⟩,
     ⟨hSeized, hNodup, hPlanVal, hSeizeValid⟩,
     ⟨hRcvLe, hFullScale, hShortScale, hScaledBounded.1, hScaledBounded.2⟩,
     ⟨pre, post, hPre, hPost, hHf, hBadDebt⟩,
-    ⟨hHost.1, hHost.2.1, hHost.2.2.1, hHost.2.2.2.2.1, hHost.2.2.2.2.2⟩⟩
+    hHost⟩
 
 /-! ## 4. Non-Vacuity Witnesses (Host + Controller Arithmetic) -/
 
@@ -1171,11 +1959,10 @@ theorem host_sac_and_storage_nonvacuous :
     let dummyReq : LiquidationExecutionRequest :=
       { accountId := 7,
         account := ControllerAeneas.Proofs.exAcc,
-        nextAccount := ControllerAeneas.Proofs.exAcc,
         payments := [],
         ctx := ControllerAeneas.Proofs.exCtx,
-        receivedUsd := 250#i128,
-        repayTransferAmount := 250 }
+        repayAsset := ControllerAeneas.Proofs.exKey.asset,
+        receivedUsd := 250#i128 }
     ∃ live e2 e3,
       lId ≠ pId ∧
       HostBridge.requireAuth env (.contract lId) = ok env ∧
@@ -1234,11 +2021,10 @@ theorem host_sac_and_storage_nonvacuous :
   let dummyReq : LiquidationExecutionRequest :=
     { accountId := 7,
       account := ControllerAeneas.Proofs.exAcc,
-      nextAccount := ControllerAeneas.Proofs.exAcc,
       payments := [],
       ctx := ControllerAeneas.Proofs.exCtx,
-      receivedUsd := 250#i128,
-      repayTransferAmount := 250 }
+      repayAsset := ControllerAeneas.Proofs.exKey.asset,
+      receivedUsd := 250#i128 }
   have hNeLP : lId ≠ pId := by decide
   have hSlotNeLP : storageCtx.slot .persistent (SacContractBalance.key pId) ≠
       storageCtx.slot .persistent (SacContractBalance.key lId) := by
@@ -1379,6 +2165,248 @@ theorem host_sac_and_storage_nonvacuous :
     exact sac_read_of_same_slot (storageSet_preserves_other_slots hSet _
       (accountCodec_slot_ne_sac_slot env.ctx.storage 7 pId).symm) hReadP0
   exact ⟨live, e2, e3, hNeLP, hAuthOk, hExtEq, hRollback, hSet, hGet, hEmit, hEvEq, hReadL3, hReadP3⟩
+
+/-- Concrete non-vacuity witness for `deriveRepayTransferAmount` and `applyLiquidationToAccount`:
+on a two-market account (`exKey` + untouched market `exKey2`):
+1. `deriveRepayTransferAmount [exRepayEntry] exKey.asset` returns `ok (10^9)` (matching
+   `exRepayEntry.amount.val`, strictly positive), while an unmatched asset `999` fails.
+2. `applyLiquidationToAccount acc [exRepayEntry] [exValidSeizeEntry] false` succeeds and:
+   - preserves `owner` and `spoke_id`,
+   - reduces `exKey` supply shares from `10^30` to `895 * 10^27` (`10^30 - 105 * 10^27`),
+   - leaves the un-seized supply market `exKey2` literally unchanged (`5 * 10^29`),
+   - reduces `exKey` debt shares from `2 * 10^29` to `10^29` (exact `computeDebtBurn`), and
+   - leaves the un-repaid debt market `exKey2` literally unchanged (`3 * 10^29`).
+3. `applyLiquidationToAccount acc [exRepayEntry] [exValidSeizeEntry] true` clears residual
+   `borrow_positions = []` while keeping `owner`, `spoke_id`, and `supply_positions` identical.
+4. `AccountHandlesFit` and `accountCodec_roundtrip` hold on both derived accounts. -/
+theorem constructive_account_mutation_and_transfer_nonvacuous :
+    let exKey2 : types.HubAssetKey := { hub_id := 0#u32, asset := (8 : Nat) }
+    let exPos2 : types.AccountPositionRaw :=
+      { scaled_amount := 500000000000000000000000000000#i128,
+        liquidation_threshold := 8000#u32,
+        liquidation_bonus := 500#u32,
+        loan_to_value := 7500#u32,
+        liquidation_fees := 1000#u32 }
+    let exDebt1 : types.DebtPositionRaw :=
+      { scaled_amount := 200000000000000000000000000000#i128 }
+    let exDebt2 : types.DebtPositionRaw :=
+      { scaled_amount := 300000000000000000000000000000#i128 }
+    let acc : types.Account :=
+      { owner := (1 : Nat),
+        spoke_id := 1#u32,
+        supply_positions := [(ControllerAeneas.Proofs.exKey, ControllerAeneas.Proofs.exPos),
+          (exKey2, exPos2)],
+        borrow_positions := [(ControllerAeneas.Proofs.exKey, exDebt1), (exKey2, exDebt2)] }
+    deriveRepayTransferAmount [ControllerAeneas.Proofs.exRepayEntry]
+        ControllerAeneas.Proofs.exKey.asset = ok (10^9) ∧
+    deriveRepayTransferAmount [ControllerAeneas.Proofs.exRepayEntry] 999 =
+        fail .assertionFailure ∧
+    ∃ midAcc socAcc,
+      applyLiquidationToAccount acc
+        [ControllerAeneas.Proofs.exRepayEntry] [ControllerAeneas.Proofs.exValidSeizeEntry] false =
+          ok midAcc ∧
+      applyLiquidationToAccount acc
+        [ControllerAeneas.Proofs.exRepayEntry] [ControllerAeneas.Proofs.exValidSeizeEntry] true =
+          ok socAcc ∧
+      midAcc.owner = acc.owner ∧ midAcc.spoke_id = acc.spoke_id ∧
+      midAcc.supply_positions =
+        [(ControllerAeneas.Proofs.exKey,
+            { ControllerAeneas.Proofs.exPos with
+              scaled_amount := 895000000000000000000000000000#i128 }),
+         (exKey2, exPos2)] ∧
+      midAcc.borrow_positions =
+        [(ControllerAeneas.Proofs.exKey,
+            { scaled_amount := 100000000000000000000000000000#i128 }),
+         (exKey2, exDebt2)] ∧
+      socAcc.owner = acc.owner ∧ socAcc.spoke_id = acc.spoke_id ∧
+      socAcc.supply_positions = midAcc.supply_positions ∧
+      socAcc.borrow_positions = [] ∧
+      accountCodec.decodeValue (accountCodec.encodeValue midAcc) = .ok midAcc ∧
+      accountCodec.decodeValue (accountCodec.encodeValue socAcc) = .ok socAcc := by
+  dsimp only
+  let exKey2 : types.HubAssetKey := { hub_id := 0#u32, asset := (8 : Nat) }
+  let exPos2 : types.AccountPositionRaw :=
+    { scaled_amount := 500000000000000000000000000000#i128,
+      liquidation_threshold := 8000#u32,
+      liquidation_bonus := 500#u32,
+      loan_to_value := 7500#u32,
+      liquidation_fees := 1000#u32 }
+  let exDebt1 : types.DebtPositionRaw :=
+    { scaled_amount := 200000000000000000000000000000#i128 }
+  let exDebt2 : types.DebtPositionRaw :=
+    { scaled_amount := 300000000000000000000000000000#i128 }
+  let acc : types.Account :=
+    { owner := (1 : Nat),
+      spoke_id := 1#u32,
+      supply_positions := [(ControllerAeneas.Proofs.exKey, ControllerAeneas.Proofs.exPos),
+        (exKey2, exPos2)],
+      borrow_positions := [(ControllerAeneas.Proofs.exKey, exDebt1), (exKey2, exDebt2)] }
+  have hTransferOk : deriveRepayTransferAmount [ControllerAeneas.Proofs.exRepayEntry]
+      ControllerAeneas.Proofs.exKey.asset = ok (10^9) := by
+    simp [deriveRepayTransferAmount, ControllerAeneas.Proofs.exRepayEntry,
+      ControllerAeneas.Proofs.exKey]
+  have hTransferBad : deriveRepayTransferAmount [ControllerAeneas.Proofs.exRepayEntry] 999 =
+      fail .assertionFailure := by
+    simp [deriveRepayTransferAmount, ControllerAeneas.Proofs.exRepayEntry,
+      ControllerAeneas.Proofs.exKey]
+  have hKeyEq : hubAssetKeyBEq ControllerAeneas.Proofs.exKey ControllerAeneas.Proofs.exKey = true := by
+    decide
+  have hKeyNe : hubAssetKeyBEq ControllerAeneas.Proofs.exKey exKey2 = false := by
+    decide
+  have hKeyNe' : hubAssetKeyBEq exKey2 ControllerAeneas.Proofs.exKey = false := by
+    decide
+  have hTrySup : IScalar.tryMkOpt .I128 (895000000000000000000000000000 : Int) =
+      some 895000000000000000000000000000#i128 := by
+    have hMk := IScalar.tryMkOpt_eq .I128 (895000000000000000000000000000 : Int)
+    cases hOpt : IScalar.tryMkOpt .I128 (895000000000000000000000000000 : Int) with
+    | none =>
+      rw [hOpt] at hMk
+      exfalso; apply hMk
+      norm_num [IScalar.inBounds, IScalarTy.numBits]
+    | some v =>
+      rw [hOpt] at hMk
+      congr 1
+      apply IScalar.eq_of_val_eq
+      exact hMk.1
+  have hTryDebt : IScalar.tryMkOpt .I128 (100000000000000000000000000000 : Int) =
+      some 100000000000000000000000000000#i128 := by
+    have hMk := IScalar.tryMkOpt_eq .I128 (100000000000000000000000000000 : Int)
+    cases hOpt : IScalar.tryMkOpt .I128 (100000000000000000000000000000 : Int) with
+    | none =>
+      rw [hOpt] at hMk
+      exfalso; apply hMk
+      norm_num [IScalar.inBounds, IScalarTy.numBits]
+    | some v =>
+      rw [hOpt] at hMk
+      congr 1
+      apply IScalar.eq_of_val_eq
+      exact hMk.1
+  have hSupPos1 : applySupplyPos [ControllerAeneas.Proofs.exValidSeizeEntry]
+      (ControllerAeneas.Proofs.exKey, ControllerAeneas.Proofs.exPos) =
+      ok (ControllerAeneas.Proofs.exKey,
+        { ControllerAeneas.Proofs.exPos with
+          scaled_amount := 895000000000000000000000000000#i128 }) := by
+    unfold applySupplyPos
+    have hSeiz : seizedScaledForKey [ControllerAeneas.Proofs.exValidSeizeEntry]
+        ControllerAeneas.Proofs.exKey = 105000000000000000000000000000 := by
+      simp [seizedScaledForKey, ControllerAeneas.Proofs.exValidSeizeEntry, hKeyEq]
+    have hHeld : (ControllerAeneas.Proofs.exPos.scaled_amount.val : Int) =
+        1000000000000000000000000000000 := by
+      simp [ControllerAeneas.Proofs.exPos]
+    dsimp only
+    rw [hSeiz, hHeld]
+    norm_num
+    rw [hTrySup]
+  have hSupPos2 : applySupplyPos [ControllerAeneas.Proofs.exValidSeizeEntry] (exKey2, exPos2) =
+      ok (exKey2, exPos2) := by
+    unfold applySupplyPos
+    have hSeiz : seizedScaledForKey [ControllerAeneas.Proofs.exValidSeizeEntry] exKey2 = 0 := by
+      simp [seizedScaledForKey, ControllerAeneas.Proofs.exValidSeizeEntry, hKeyNe]
+    have hHeld : (exPos2.scaled_amount.val : Int) = 500000000000000000000000000000 := by
+      simp [exPos2]
+    dsimp only
+    rw [hSeiz, hHeld]
+    norm_num
+  have hSupApply : applySupplySeizures acc.supply_positions
+      [ControllerAeneas.Proofs.exValidSeizeEntry] =
+      ok [(ControllerAeneas.Proofs.exKey,
+            { ControllerAeneas.Proofs.exPos with
+              scaled_amount := 895000000000000000000000000000#i128 }),
+          (exKey2, exPos2)] := by
+    have hAll : ([ControllerAeneas.Proofs.exValidSeizeEntry].all (fun s =>
+        decide (0 ≤ s.scaled_amount.val) &&
+        acc.supply_positions.any (fun e => hubAssetKeyBEq e.1 s.hub_asset))) = true := by
+      simp [acc, ControllerAeneas.Proofs.exValidSeizeEntry, hKeyEq]
+    unfold applySupplySeizures
+    rw [hAll]
+    simp only [↓reduceIte, acc, applySupplyList, hSupPos1, hSupPos2, bind_ok]
+  have hDebtPos1 : applyDebtPos [ControllerAeneas.Proofs.exRepayEntry]
+      (ControllerAeneas.Proofs.exKey, exDebt1) =
+      ok (ControllerAeneas.Proofs.exKey,
+        { scaled_amount := 100000000000000000000000000000#i128 }) := by
+    unfold applyDebtPos
+    have hFilt : [ControllerAeneas.Proofs.exRepayEntry].filter
+        (fun r => hubAssetKeyBEq r.hub_asset ControllerAeneas.Proofs.exKey) =
+        [ControllerAeneas.Proofs.exRepayEntry] := by
+      simp [ControllerAeneas.Proofs.exRepayEntry, hKeyEq]
+    have hBurn : computeDebtBurn (200000000000000000000000000000 : Int)
+        (1000000000000000000000000000 : Int) 7 (1000000000 : Int) =
+        100000000000000000000000000000 := by
+      unfold computeDebtBurn ControllerAeneas.Proofs.clD
+      norm_num
+    dsimp only
+    rw [hFilt]
+    have hD1 : (exDebt1.scaled_amount.val : Int) = 200000000000000000000000000000 := by
+      simp [exDebt1]
+    have hIb : (ControllerAeneas.Proofs.exRepayEntry.market_index.borrow_index.val : Int) =
+        1000000000000000000000000000 := by
+      simp [ControllerAeneas.Proofs.exRepayEntry, ControllerAeneas.Proofs.exIndex]
+    have hDec : ControllerAeneas.Proofs.exRepayEntry.feed.asset_decimals.val = 7 := by
+      simp [ControllerAeneas.Proofs.exRepayEntry, ControllerAeneas.Proofs.exFeed]
+    have hAmt : ([ControllerAeneas.Proofs.exRepayEntry].map (fun e => e.amount.val)).sum =
+        1000000000 := by
+      simp [ControllerAeneas.Proofs.exRepayEntry]
+    simp only [hD1, hIb, hDec, hAmt, hBurn]
+    norm_num
+    rw [hTryDebt]
+  have hDebtPos2 : applyDebtPos [ControllerAeneas.Proofs.exRepayEntry] (exKey2, exDebt2) =
+      ok (exKey2, exDebt2) := by
+    unfold applyDebtPos
+    have hFilt : [ControllerAeneas.Proofs.exRepayEntry].filter
+        (fun r => hubAssetKeyBEq r.hub_asset exKey2) = [] := by
+      simp [ControllerAeneas.Proofs.exRepayEntry, hKeyNe]
+    have hD2 : (exDebt2.scaled_amount.val : Int) = 300000000000000000000000000000 := by
+      simp [exDebt2]
+    dsimp only
+    rw [hFilt, hD2]
+    norm_num
+  have hDebtApply : applyDebtRepayments acc.borrow_positions
+      [ControllerAeneas.Proofs.exRepayEntry] =
+      ok [(ControllerAeneas.Proofs.exKey,
+            { scaled_amount := 100000000000000000000000000000#i128 }),
+          (exKey2, exDebt2)] := by
+    have hAll : ([ControllerAeneas.Proofs.exRepayEntry].all (fun r =>
+        decide (0 ≤ r.amount.val) &&
+        acc.borrow_positions.any (fun e => hubAssetKeyBEq e.1 r.hub_asset))) = true := by
+      simp [acc, ControllerAeneas.Proofs.exRepayEntry, hKeyEq]
+    unfold applyDebtRepayments
+    rw [hAll]
+    simp only [↓reduceIte, acc, applyDebtList, hDebtPos1, hDebtPos2, bind_ok]
+  let midAcc : types.Account :=
+    { owner := acc.owner,
+      spoke_id := acc.spoke_id,
+      supply_positions :=
+        [(ControllerAeneas.Proofs.exKey,
+            { ControllerAeneas.Proofs.exPos with
+              scaled_amount := 895000000000000000000000000000#i128 }),
+         (exKey2, exPos2)],
+      borrow_positions :=
+        [(ControllerAeneas.Proofs.exKey,
+            { scaled_amount := 100000000000000000000000000000#i128 }),
+         (exKey2, exDebt2)] }
+  let socAcc : types.Account := { midAcc with borrow_positions := [] }
+  have hMid : applyLiquidationToAccount acc
+      [ControllerAeneas.Proofs.exRepayEntry] [ControllerAeneas.Proofs.exValidSeizeEntry] false =
+      ok midAcc := by
+    simp [applyLiquidationToAccount, hSupApply, hDebtApply, midAcc]
+  have hSoc : applyLiquidationToAccount acc
+      [ControllerAeneas.Proofs.exRepayEntry] [ControllerAeneas.Proofs.exValidSeizeEntry] true =
+      ok socAcc := by
+    simp [applyLiquidationToAccount, hSupApply, socAcc, midAcc]
+  have hFitAcc : AccountHandlesFit acc := by
+    refine ⟨by simp [acc], ?_, ?_⟩
+    · intro p hp
+      simp [acc, ControllerAeneas.Proofs.exKey, exKey2] at hp
+      rcases hp with rfl | rfl <;> norm_num
+    · intro p hp
+      simp [acc, ControllerAeneas.Proofs.exKey, exKey2] at hp
+      rcases hp with rfl | rfl <;> norm_num
+  have hRtMid := accountCodec_roundtrip_of_handlesFit
+    (applyLiquidationToAccount_preserves_handlesFit hFitAcc hMid)
+  have hRtSoc := accountCodec_roundtrip_of_handlesFit
+    (applyLiquidationToAccount_preserves_handlesFit hFitAcc hSoc)
+  exact ⟨hTransferOk, hTransferBad, midAcc, socAcc, hMid, hSoc, rfl, rfl, rfl, rfl, rfl, rfl,
+    rfl, rfl, hRtMid, hRtSoc⟩
 
 end SorobanBridge.ControllerHost
 
