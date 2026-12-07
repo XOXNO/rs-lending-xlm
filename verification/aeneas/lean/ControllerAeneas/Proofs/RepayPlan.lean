@@ -242,6 +242,75 @@ theorem rp_lsum_sublist_le {α : Type} {f : α → Int} {S L : List α} (h : S.S
   apply (h.map f).sum_le_sum
   intro a ha; obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ha; exact hf x hx
 
+private theorem normalize_trim_spec (env : Env)
+    (snap : positions.liquidation.curve.LiquidationSnapshot)
+    (es : List types.RepayEntry) (rs : List types.PaymentTuple)
+    (tot I : math.fp.Wad)
+    (hlen : es.length < 2^32) (htot : tot.val = usdSum es) (hI0 : 0 ≤ I.val)
+    (hok : ∀ e ∈ es, ExcessLegOK (decide (snap.total_collateral.val < snap.total_debt.val)) e)
+    (hzero : ∀ e ∈ es, e.amount.val ≤ 0 → e.usd_wad.val = 0) :
+    (if decide (snap.total_debt.val ≤ I.val) = true then ok (rs, es)
+      else
+        if decide (I.val < tot.val) = true then do
+          let excess_usd ← math.fp.Wad.checked_sub tot env I
+          let (repaid_tokens1, refunds4) ←
+            positions.liquidation.math.process_excess_payment env es rs excess_usd
+              (decide (snap.total_collateral.val < snap.total_debt.val))
+          ok (refunds4, repaid_tokens1)
+        else ok (rs, es)) ⦃ out =>
+      ∃ new, out.1 = rs ++ new ∧ (∃ S, S.Sublist es ∧ List.Forall₂ LegLe S out.2) ∧
+        amtSum out.2 + refSum new = amtSum es ∧ usdSum out.2 ≤ usdSum es ∧
+        (snap.total_debt.val ≤ I.val → out.2 = es ∧ new = []) ∧
+        (¬ snap.total_debt.val ≤ I.val → snap.total_collateral.val < snap.total_debt.val →
+          usdSum out.2 ≤ I.val) ∧
+        (¬ snap.total_debt.val ≤ I.val → snap.total_debt.val ≤ snap.total_collateral.val →
+          min (usdSum es) I.val ≤ usdSum out.2) ⦄ := by
+  have hid : ∃ S, S.Sublist es ∧ List.Forall₂ LegLe S es :=
+    ⟨es, List.Sublist.refl _, List.forall₂_same.mpr (fun _ _ => Or.inl rfl)⟩
+  by_cases hfc : snap.total_debt.val ≤ I.val
+  · rw [ite_eq_left (by simpa using hfc), WP.spec_ok]
+    exact ⟨[], by simp, hid, by simp [refSum], le_refl _, fun _ => ⟨rfl, rfl⟩,
+      fun h => absurd hfc h, fun h => absurd hfc h⟩
+  rw [ite_eq_right (by simpa using hfc)]
+  by_cases hgt : I.val < tot.val
+  swap
+  · rw [ite_eq_right (by simpa using hgt), WP.spec_ok]
+    refine ⟨[], by simp, hid, by simp [refSum], le_refl _, fun h => absurd h hfc,
+      fun _ _ => by rw [← htot]; omega, fun _ _ => min_le_left _ _⟩
+  rw [ite_eq_left (by simpa using hgt)]
+  unfold math.fp.Wad.checked_sub
+  step with checked_sub_nonneg_spec env tot I hI0 hgt.le as ⟨ex, hex⟩
+  have hx := process_excess_payment_spec env es rs ex
+    (decide (snap.total_collateral.val < snap.total_debt.val)) hlen (by omega) hok
+  apply WP.spec_bind hx
+  rintro ⟨v, v1⟩ ⟨k, hsh, hle, hnk, hk⟩
+  apply (WP.spec_ok (v1, v)).mpr
+  obtain ⟨new, hnew, hcons⟩ := excess_tokens_conserved hsh
+  obtain ⟨S, hS, hf⟩ := excess_sublist hsh
+  refine ⟨new, hnew, ⟨S, hS, hf⟩, hcons, hle, fun h => absurd h hfc, fun _ hins => ?_,
+    fun _ hsol => ?_⟩
+  · have hk' := hk (by simp [hins])
+    rcases hk' with h | ⟨-, hall⟩
+    · simp only at h; rw [hex, htot] at h; linarith
+    · have : usdSum v = 0 := by
+        have hz : ∀ x ∈ v, x.usd_wad.val = 0 := by
+          intro x hx
+          obtain ⟨s, hs, hsx⟩ := rp_forall2_mem_right hf x hx
+          rcases hall x hx with ha | hu
+          · rcases hsx with h | ⟨a, u, h, ha', -⟩
+            · rw [h] at ha ⊢; exact hzero s (hS.subset hs) ha
+            · rw [h] at ha; simp at ha; omega
+          · exact hu
+        unfold usdSum
+        rw [List.sum_eq_zero]
+        intro y hy; obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy; exact hz x hx
+      simp only; rw [this]; exact hI0
+  · have hnk' := hnk (by simp; omega)
+    simp only at hnk' ⊢; rw [hex, htot] at hnk'
+    have : usdSum es - (usdSum es - I.val) = I.val := by ring
+    rw [this] at hnk'
+    exact le_trans (min_le_right _ _) hnk'
+
 /-- The part of `normalize_repayment_plan` after the ideal repayment `I` is
 known: excess trimming, the USD total, `seize_all`, and the plan record. -/
 theorem normalize_tail_spec (env : Env) (acc : types.Account)
@@ -306,69 +375,7 @@ theorem normalize_tail_spec (env : Env) (acc : types.Account)
     exact unitUsd_nonneg _ _ (hfeed y hy).2
   have hS0 : 0 ≤ usdSum es := (usdSum_take_bounds es hes_nn es.length).1.trans (by simp)
   -- Step 1: the trimming `if`.
-  have hX : (if decide (snap.total_debt.val ≤ I.val) = true then ok (rs, es)
-        else
-          if decide (I.val < tot.val) = true then do
-            let excess_usd ← math.fp.Wad.checked_sub tot env I
-            let (repaid_tokens1, refunds4) ←
-              positions.liquidation.math.process_excess_payment env es rs excess_usd
-                (decide (snap.total_collateral.val < snap.total_debt.val))
-            ok (refunds4, repaid_tokens1)
-          else ok (rs, es)) ⦃ out =>
-        ∃ new, out.1 = rs ++ new ∧ (∃ S, S.Sublist es ∧ List.Forall₂ LegLe S out.2) ∧
-          amtSum out.2 + refSum new = amtSum es ∧ usdSum out.2 ≤ usdSum es ∧
-          (snap.total_debt.val ≤ I.val → out.2 = es ∧ new = []) ∧
-          (¬ snap.total_debt.val ≤ I.val → snap.total_collateral.val < snap.total_debt.val →
-            usdSum out.2 ≤ I.val) ∧
-          (¬ snap.total_debt.val ≤ I.val → snap.total_debt.val ≤ snap.total_collateral.val →
-            min (usdSum es) I.val ≤ usdSum out.2) ⦄ := by
-    have hid : ∃ S, S.Sublist es ∧ List.Forall₂ LegLe S es :=
-      ⟨es, List.Sublist.refl _, List.forall₂_same.mpr (fun x _ => Or.inl rfl)⟩
-    by_cases hfc : snap.total_debt.val ≤ I.val
-    · rw [ite_eq_left (by simpa using hfc), WP.spec_ok]
-      exact ⟨[], by simp, hid, by simp [refSum], le_refl _, fun _ => ⟨rfl, rfl⟩,
-        fun h => absurd hfc h, fun h => absurd hfc h⟩
-    rw [ite_eq_right (by simpa using hfc)]
-    by_cases hgt : I.val < tot.val
-    swap
-    · rw [ite_eq_right (by simpa using hgt), WP.spec_ok]
-      refine ⟨[], by simp, hid, by simp [refSum], le_refl _, fun h => absurd h hfc,
-        fun _ _ => by rw [← htot]; omega, fun _ _ => min_le_left _ _⟩
-    rw [ite_eq_left (by simpa using hgt)]
-    unfold math.fp.Wad.checked_sub
-    step with checked_sub_nonneg_spec env tot I hI0 hgt.le as ⟨ex, hex⟩
-    have hx := process_excess_payment_spec env es rs ex
-      (decide (snap.total_collateral.val < snap.total_debt.val)) hlen (by omega) hok
-    apply WP.spec_bind hx
-    rintro ⟨v, v1⟩ ⟨k, hsh, hle, hnk, hk⟩
-    apply (WP.spec_ok (v1, v)).mpr
-    obtain ⟨new, hnew, hcons⟩ := excess_tokens_conserved hsh
-    obtain ⟨S, hS, hf⟩ := excess_sublist hsh
-    refine ⟨new, hnew, ⟨S, hS, hf⟩, hcons, hle, fun h => absurd h hfc, fun _ hins => ?_,
-      fun _ hsol => ?_⟩
-    · have hk' := hk (by simp [hins])
-      rcases hk' with h | ⟨-, hall⟩
-      · simp only at h; rw [hex, htot] at h; linarith
-      · -- every leg left has value zero
-        have : usdSum v = 0 := by
-          have hz : ∀ x ∈ v, x.usd_wad.val = 0 := by
-            intro x hx
-            obtain ⟨s, hs, hsx⟩ := rp_forall2_mem_right hf x hx
-            rcases hall x hx with ha | hu
-            · rcases hsx with h | ⟨a, u, h, ha', -⟩
-              · rw [h] at ha ⊢; exact hzero s (hS.subset hs) ha
-              · rw [h] at ha; simp at ha; omega
-            · exact hu
-          unfold usdSum
-          rw [List.sum_eq_zero]
-          intro y hy; obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy; exact hz x hx
-        simp only; rw [this]; exact hI0
-    · have hnk' := hnk (by simp; omega)
-      simp only at hnk' ⊢; rw [hex, htot] at hnk'
-      have : usdSum es - (usdSum es - I.val) = I.val := by ring
-      rw [this] at hnk'
-      exact le_trans (min_le_right _ _) hnk'
-  apply WP.spec_bind hX
+  apply WP.spec_bind (normalize_trim_spec env snap es rs tot I hlen htot hI0 hok hzero)
   rintro ⟨r3, fin⟩ ⟨new, hnew, ⟨S, hS, hf⟩, hcons, hle, hfull, hins_le, hsol_ge⟩
   simp only at hnew hf hcons hle hfull hins_le hsol_ge
   -- Step 2: the USD total.
@@ -406,7 +413,7 @@ theorem normalize_tail_spec (env : Env) (acc : types.Account)
         step with one_unit_per_leg_usd_spec env fin hfin_feed (by linarith) as ⟨u, hu⟩
         unfold math.fp.Wad.checked_add
         step with checked_add_raw_spec env w u (by rw [hu, hw]; constructor <;> linarith) as ⟨t, ht⟩
-        simp [hins]
+        simp
       · simp
     · simp [hins]
   apply WP.spec_bind hseize
@@ -576,7 +583,6 @@ theorem normalize_repayment_plan_spec (env : Env) (acc : types.Account)
     intro res h
     exact hbase res.1 q h (fun _ => rfl)
   · rw [ite_eq_right (by simpa using hins)]
-    try simp only [bind_ok, Std.uncurry_apply_pair]
     by_cases hqD' : snap.total_debt.val ≤ q.val
     · rw [ite_eq_left (by simpa using hqD')]
       try simp only [bind_ok, Std.uncurry_apply_pair]

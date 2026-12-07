@@ -114,6 +114,208 @@ noncomputable def DebtAfter (ctx : context.Context) (aOf uOf : types.HubAssetKey
 /-- Threshold of a raw supply entry, as an integer. -/
 def haLT (e : types.HubAssetKey × types.AccountPositionRaw) : Int := e.2.liquidation_threshold.val
 
+private theorem health_after_common_bounds (env : Env) (ctx : context.Context)
+    (sup sup' : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw)
+    (debt debt' : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw)
+    (rep : positions.liquidation.math.NormalizedRepaymentPlan)
+    (aOf uOf : types.HubAssetKey → Int)
+    (hs : ∀ e ∈ sup, RawSupplyOK ctx e) (hb : ∀ e ∈ debt, RawDebtOK ctx e)
+    (hsfit : lsum (rCeil ctx) sup < 2^127) (hbfit : lsum (rDebt .Ceil ctx) debt < 2^127)
+    (hs' : ∀ e ∈ sup', RawSupplyOK ctx e) (hb' : ∀ e ∈ debt', RawDebtOK ctx e)
+    (hsfit' : lsum (rCeil ctx) sup' < 2^127) (hbfit' : lsum (rDebt .Ceil ctx) debt' < 2^127)
+    (hr0 : 0 ≤ rep.repay_usd.val) (hb0 : 0 ≤ rep.bonus.val)
+    (hsa : rep.seize_all = false)
+    (hlegs : ∀ e ∈ sup, SzLegOK (planLeg ctx (lsum (rHU ctx) sup) rep e))
+    (hsup : List.Forall₂ (SupplyAfter (planLeg ctx (lsum (rHU ctx) sup) rep)) sup sup')
+    (hdebt : List.Forall₂ (DebtAfter ctx aOf uOf) debt debt')
+    (hrep : rep.repay_usd.val = lsum (fun e => uOf e.1) debt)
+    (hdl : ∀ e ∈ debt, 0 < borrowIndexOf ctx e.1 ∧ borrowIndexOf ctx e.1 ≤ 10^36 ∧
+      decOf ctx e.1.asset ≤ 18)
+    (hC : 0 < lsum (rHU ctx) sup) :
+    ∃ pre post : risk.totals.AccountRiskTotals,
+      risk.totals.calculate_account_risk_totals env ctx sup debt = ok (pre, ctx) ∧
+      risk.totals.calculate_account_risk_totals env ctx sup' debt' = ok (post, ctx) ∧
+      let G := planLeg ctx (lsum (rHU ctx) sup) rep
+      let C := lsum (rHU ctx) sup
+      let Wc := lsum (rLt ctx) sup
+      let D := lsum (rDebt .Ceil ctx) debt
+      let B := szBudget rep.repay_usd.val rep.bonus.val
+      let opb := szOpb rep.bonus.val
+      let prop := huD (Wc * 10^18) C
+      let X := lsum (fun e => haLT e * (haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset)) sup
+      let Y := lsum (fun e => haLT e * (G e).L) sup
+      let Z := lsum (fun e => haLT e * rHU ctx e) sup
+      let Ec := lsum (fun e => haLT e * (10^54 + 2 * 10^36 * priceOf ctx e.1.asset)) sup
+      let Es := lsum (fun e => haLT e * (G e).Slack) sup
+      let Ev := lsum (fun e => haLT e * (2 * 10^54 + 4 * 10^36 * priceOf ctx e.1.asset)) sup
+      let Ed := lsum (fun e => 3 * 10^54 + 6 * 10^36 * priceOf ctx e.1.asset) debt
+      let SLT := lsum haLT sup
+      pre.total_collateral.val = C ∧ pre.weighted_collateral.val = Wc ∧ pre.total_debt.val = D ∧
+      post.weighted_collateral.val = lsum (rLt ctx) sup' ∧
+      post.total_debt.val = lsum (rDebt .Ceil ctx) debt' ∧
+      0 ≤ B ∧ 0 ≤ opb ∧ 0 ≤ Wc ∧ Wc ≤ C ∧
+      10^4 * 10^54 * (Wc - lsum (rLt ctx) sup') ≤ X + Ec + sup.length * 10^4 * 10^54 ∧
+      2 * X ≤ 2 * 10^54 * Y + Es ∧
+      4 * 10^18 * C * Y ≤ 4 * B * 10^18 * Z + 2 * C * (B + 10^18) * SLT ∧
+      10^54 * Z ≤ 10^54 * 10^4 * (Wc + sup.length) + Ev ∧
+      2 * 10^18 * B ≤ 2 * rep.repay_usd.val * opb + 10^18 ∧
+      2 * Wc * 10^18 ≤ C * (2 * prop + 1) ∧
+      2 * 10^54 * rep.repay_usd.val - Ed ≤ 2 * 10^54 * (D - lsum (rDebt .Ceil ctx) debt') := by
+  -- the two totals calls
+  obtain ⟨pre, hpre, hpc, hC1, -, hW1, hD1, -⟩ :=
+    spec_imp_eq_ok (calculate_account_risk_totals_spec env ctx sup debt hs hb hsfit hbfit)
+  obtain ⟨pre2, hpre2, -, -, -, hWC, -, -, -⟩ :=
+    spec_imp_eq_ok (calculate_account_risk_totals_conservative env ctx sup debt hs hb hsfit hbfit)
+  obtain ⟨post, hpost, hqc, -, -, hW2, hD2, -⟩ :=
+    spec_imp_eq_ok (calculate_account_risk_totals_spec env ctx sup' debt' hs' hb' hsfit' hbfit')
+  obtain ⟨pre, c⟩ := pre
+  obtain ⟨post, c'⟩ := post
+  simp only at hpc hqc hC1 hW1 hD1 hW2 hD2
+  subst c c'
+  rw [hpre] at hpre2
+  have hpp : pre2 = (pre, ctx) := by simpa using hpre2.symm
+  subst hpp
+  simp only at hWC
+  refine ⟨pre, post, hpre, hpost, ?_⟩
+  -- notation
+  set G := planLeg ctx (lsum (rHU ctx) sup) rep
+  set C := lsum (rHU ctx) sup
+  set Wc := lsum (rLt ctx) sup
+  set D := lsum (rDebt .Ceil ctx) debt
+  set B := szBudget rep.repay_usd.val rep.bonus.val
+  set opb := szOpb rep.bonus.val
+  set prop := huD (Wc * 10^18) C
+  have gC : ∀ e, (G e).C = C := fun _ => rfl
+  have gB : ∀ e, (G e).B = B := fun _ => rfl
+  have gi : ∀ e, (G e).i = supplyIndexOf ctx e.1 := fun _ => rfl
+  have gp : ∀ e, (G e).p = priceOf ctx e.1.asset := fun _ => rfl
+  have gsa : ∀ e, (G e).sa = false := fun _ => hsa
+  have gV : ∀ e, (G e).V = rHU ctx e := fun _ => rfl
+  -- (1) floor-weighted loss
+  set X := lsum (fun e => haLT e * (haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset)) sup
+  set Ec := lsum (fun e => haLT e * (10^54 + 2 * 10^36 * priceOf ctx e.1.asset)) sup
+  have hWc' : lsum (rLt ctx) sup' =
+      lsum (fun e => fv (e.2.scaled_amount.val - haSigma G e) (supplyIndexOf ctx e.1)
+        (priceOf ctx e.1.asset) * haLT e / 10^4) sup := by
+    apply ha_forall2_lsum _ _ _ hsup
+    rintro e e' ⟨h1, h2, h3⟩
+    simp only [rLt, rFloor, rLT, haLT, h1, h2, h3]
+  have h1 : 10^4 * 10^54 * (Wc - lsum (rLt ctx) sup') ≤ X + Ec + sup.length * 10^4 * 10^54 := by
+    rw [hWc']
+    have hl : lsum (fun e => 10^4 * 10^54 * (rLt ctx e - fv (e.2.scaled_amount.val - haSigma G e)
+          (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset) * haLT e / 10^4)) sup ≤
+        lsum (fun e => haLT e * (haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset) +
+          haLT e * (10^54 + 2 * 10^36 * priceOf ctx e.1.asset)) sup + sup.length * (10^4 * 10^54) := by
+      apply ha_lsum_le_add
+      intro e he
+      obtain ⟨-, ⟨hs0, hi0, hp0, -, -⟩, -⟩ := hs e he
+      have hl := hlegs e he
+      have hσ0 : 0 ≤ haSigma G e := by
+        unfold haSigma; split_ifs with c
+        · exact (hl.seized_le c).1.le
+        · exact le_refl _
+      have hσs : haSigma G e ≤ e.2.scaled_amount.val := by
+        unfold haSigma; split_ifs with c
+        · exact (hl.seized_le c).2
+        · exact hs0
+      have := ha_coll_leg e.2.scaled_amount.val (haSigma G e) (supplyIndexOf ctx e.1)
+        (priceOf ctx e.1.asset) (haLT e) hσ0 hσs hi0 hp0 (by unfold haLT; positivity)
+      simp only [rLt, rFloor, rLT]; unfold haLT at this ⊢
+      linarith
+    have e1 : lsum (fun e => 10^4 * 10^54 * (rLt ctx e - fv (e.2.scaled_amount.val - haSigma G e)
+          (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset) * haLT e / 10^4)) sup =
+        10^4 * 10^54 * (Wc - lsum (fun e => fv (e.2.scaled_amount.val - haSigma G e)
+          (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset) * haLT e / 10^4) sup) := by
+      rw [sz_lsum_mul_left, ha_lsum_sub]
+    have e2 : lsum (fun e => haLT e * (haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset) +
+          haLT e * (10^54 + 2 * 10^36 * priceOf ctx e.1.asset)) sup = X + Ec :=
+      ha_lsum_add _ _ _
+    rw [e1, e2] at hl
+    linarith
+  -- (2) seized value ≤ leg budget + slack
+  set Y := lsum (fun e => haLT e * (G e).L) sup
+  set Es := lsum (fun e => haLT e * (G e).Slack) sup
+  have h2 : 2 * X ≤ 2 * 10^54 * Y + Es := by
+    have hl : lsum (fun e => 2 * (haLT e * (haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset)))
+        sup ≤ lsum (fun e => 2 * 10^54 * (haLT e * (G e).L) + haLT e * (G e).Slack) sup := by
+      apply lsum_le
+      intro e he
+      have hLT : 0 ≤ haLT e := by unfold haLT; positivity
+      have hv := (hlegs e he).seizedVal_le (gsa e)
+      have hsv : haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset = (G e).SeizedVal := by
+        unfold haSigma SzLeg.SeizedVal; split_ifs <;> simp [gi, gp]
+      rw [hsv]
+      have := mul_le_mul_of_nonneg_left hv hLT
+      linarith
+    rw [sz_lsum_mul_left, sz_lsum_lin] at hl
+    exact hl
+  -- (3) leg budget ≈ pro-rata share of the budget
+  set Z := lsum (fun e => haLT e * rHU ctx e) sup
+  set SLT := lsum haLT sup
+  have h3 : 4 * 10^18 * C * Y ≤ 4 * B * 10^18 * Z + 2 * C * (B + 10^18) * SLT := by
+    have hl : lsum (fun e => 4 * 10^18 * C * (haLT e * (G e).L)) sup ≤
+        lsum (fun e => 4 * B * 10^18 * (haLT e * rHU ctx e) + 2 * C * (B + 10^18) * haLT e) sup := by
+      apply lsum_le
+      intro e he
+      have hLT : 0 ≤ haLT e := by unfold haLT; positivity
+      have hv := (hlegs e he).L_share
+      rw [gC, gB, gV] at hv
+      have := mul_le_mul_of_nonneg_left hv hLT
+      nlinarith
+    rw [sz_lsum_mul_left, ha_lsum_add, sz_lsum_mul_left, sz_lsum_mul_left] at hl
+    exact hl
+  -- (4) half-up value vs weighted floor value
+  set Ev := lsum (fun e => haLT e * (2 * 10^54 + 4 * 10^36 * priceOf ctx e.1.asset)) sup
+  have h4 : 10^54 * Z ≤ 10^54 * 10^4 * (Wc + sup.length) + Ev := by
+    have hl : lsum (fun e => 10^54 * (haLT e * rHU ctx e)) sup ≤
+        lsum (fun e => 10^54 * 10^4 * rLt ctx e + haLT e * (2 * 10^54 + 4 * 10^36 * priceOf ctx e.1.asset))
+          sup + sup.length * (10^54 * 10^4) := by
+      apply ha_lsum_le_add
+      intro e he
+      obtain ⟨-, ⟨hs0, hi0, hp0, -, -⟩, -, -⟩ := hs e he
+      have := ha_huv_weighted e.2.scaled_amount.val (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset)
+        (haLT e) (mul_nonneg hs0 hi0) hp0 (by unfold haLT; positivity)
+      simp only [rHU, rLt, rFloor, rLT]; unfold haLT at this ⊢
+      linarith
+    rw [sz_lsum_mul_left, sz_lsum_lin] at hl
+    linarith
+  -- (5) half-up budget; (6) half-up proportion
+  have h5 : 2 * 10^18 * B ≤ 2 * rep.repay_usd.val * opb + 10^18 := by
+    have := (sz_huD_bounds (rep.repay_usd.val * opb) (10^18) (by norm_num)).1
+    have hB' : B = huD (rep.repay_usd.val * opb) (10^18) := rfl
+    rw [← hB'] at this; linarith
+  have h6 : 2 * Wc * 10^18 ≤ C * (2 * prop + 1) := by
+    have := (sz_huD_bounds (Wc * 10^18) C hC).2
+    linarith
+  -- (9) debt shed
+  set Ed := lsum (fun e => 3 * 10^54 + 6 * 10^36 * priceOf ctx e.1.asset) debt
+  have h9 : 2 * 10^54 * rep.repay_usd.val - Ed ≤ 2 * 10^54 * (D - lsum (rDebt .Ceil ctx) debt') := by
+    have hl : lsum (fun e => 2 * 10^54 * uOf e.1 - (3 * 10^54 + 6 * 10^36 * priceOf ctx e.1.asset)) debt ≤
+        lsum (fun e => 2 * 10^54 * rDebt .Ceil ctx e) debt -
+          lsum (fun e => 2 * 10^54 * rDebt .Ceil ctx e) debt' := by
+      apply ha_forall2_sum_le_mem _ _ _ hdebt
+      rintro e he e' ⟨hk, hst⟩
+      obtain ⟨hib0, hibB, hdec⟩ := hdl e he
+      obtain ⟨-, ⟨ht0, -, hp0, -, -⟩⟩ := hb e he
+      have := ha_debt_leg _ _ _ _ _ _ _ ht0 hib0 hibB hp0 hdec hst
+      simp only [rDebt, debtVal, hk]
+      linarith [this.2.2]
+    rw [sz_lsum_mul_left, sz_lsum_mul_left, ha_lsum_sub, sz_lsum_mul_left, ← hrep] at hl
+    linarith
+  have hWcC : Wc ≤ C := by rw [← hW1, ← hC1]; exact hWC
+  have hWc0 : 0 ≤ Wc := by
+    unfold Wc lsum; apply List.sum_nonneg
+    intro x hx
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
+    obtain ⟨-, ⟨hs0, hi0, hp0, -, -⟩, -, -⟩ := hs y hy
+    unfold rLt rFloor rLT fv
+    apply sz_div_nonneg _ _ (by norm_num); apply mul_nonneg _ (by positivity)
+    apply sz_div_nonneg _ _ (by norm_num); apply mul_nonneg _ hp0
+    exact sz_div_nonneg _ _ (by norm_num) (sz_div_nonneg _ _ (by norm_num) (mul_nonneg hs0 hi0))
+  have hopb0 : 0 ≤ opb := by unfold opb szOpb; nlinarith
+  have hB0 : 0 ≤ B := sz_huD_nonneg _ _ (by norm_num) (mul_nonneg hr0 hopb0)
+  exact ⟨hC1, hW1, hD1, hW2, hD2, hB0, hopb0, hWc0, hWcC, h1, h2, h3, h4, h5, h6, h9⟩
+
 /-- **Post-liquidation health factor, HF-preserving bonus (headline).**
 
 Setting: a pre-liquidation account (supply map `sup`, debt map `debt`) whose
@@ -180,166 +382,30 @@ theorem health_after_hf_preserving (env : Env) (ctx : context.Context)
             (lsum (fun e => haLT e * (planLeg ctx (lsum (rHU ctx) sup) rep e).Slack) sup)
             (lsum (fun e => haLT e * (2 * 10^54 + 4 * 10^36 * priceOf ctx e.1.asset)) sup)
         ≤ (post.weighted_collateral.val : ℚ) * pre.total_debt.val := by
-  -- the two totals calls
-  obtain ⟨pre, hpre, hpc, hC1, hL1, hW1, hD1, hH1⟩ :=
-    spec_imp_eq_ok (calculate_account_risk_totals_spec env ctx sup debt hs hb hsfit hbfit)
-  obtain ⟨pre2, hpre2, -, -, -, hWC, -, -, -⟩ :=
-    spec_imp_eq_ok (calculate_account_risk_totals_conservative env ctx sup debt hs hb hsfit hbfit)
-  obtain ⟨post, hpost, hqc, -, -, hW2, hD2, -⟩ :=
-    spec_imp_eq_ok (calculate_account_risk_totals_spec env ctx sup' debt' hs' hb' hsfit' hbfit')
-  obtain ⟨pre, c⟩ := pre
-  obtain ⟨post, c'⟩ := post
-  simp only at hpc hqc hC1 hL1 hW1 hD1 hW2 hD2
-  subst c c'
-  rw [hpre] at hpre2
-  have hpp : pre2 = (pre, ctx) := by simpa using hpre2.symm
-  subst hpp
-  simp only at hWC
+  obtain ⟨pre, post, hpre, hpost, hC1, hW1, hD1, hW2, hD2, hB0, hopb0, hWc0, hWcC,
+      h1, h2, h3, h4, h5, h6, h9⟩ :=
+    health_after_common_bounds env ctx sup sup' debt debt' rep aOf uOf hs hb hsfit hbfit
+      hs' hb' hsfit' hbfit' hr0 hb0 hsa hlegs hsup hdebt hrep hdl hC
   refine ⟨pre, post, hpre, hpost, ?_⟩
-  -- notation
-  set G := planLeg ctx (lsum (rHU ctx) sup) rep with hG
-  set C := lsum (rHU ctx) sup with hCdef
-  set Wc := lsum (rLt ctx) sup with hWcdef
-  set D := lsum (rDebt .Ceil ctx) debt with hDdef
-  set B := szBudget rep.repay_usd.val rep.bonus.val with hBdef
-  set opb := szOpb rep.bonus.val with hopbdef
-  set prop := huD (Wc * 10^18) C with hpropdef
-  set hf := Wc * 10^18 / D with hhfdef
-  have gC : ∀ e, (G e).C = C := fun e => rfl
-  have gB : ∀ e, (G e).B = B := fun e => rfl
-  have gs : ∀ e, (G e).s = e.2.scaled_amount.val := fun e => rfl
-  have gi : ∀ e, (G e).i = supplyIndexOf ctx e.1 := fun e => rfl
-  have gp : ∀ e, (G e).p = priceOf ctx e.1.asset := fun e => rfl
-  have gsa : ∀ e, (G e).sa = false := fun e => hsa
-  have gV : ∀ e, (G e).V = rHU ctx e := fun e => rfl
-  -- (1) floor-weighted loss
-  set X := lsum (fun e => haLT e * (haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset)) sup
-  set Ec := lsum (fun e => haLT e * (10^54 + 2 * 10^36 * priceOf ctx e.1.asset)) sup
-  have hWc' : lsum (rLt ctx) sup' =
-      lsum (fun e => fv (e.2.scaled_amount.val - haSigma G e) (supplyIndexOf ctx e.1)
-        (priceOf ctx e.1.asset) * haLT e / 10^4) sup := by
-    apply ha_forall2_lsum _ _ _ hsup
-    rintro e e' ⟨h1, h2, h3⟩
-    simp only [rLt, rFloor, rLT, haLT, h1, h2, h3]
-  have h1 : 10^4 * 10^54 * (Wc - lsum (rLt ctx) sup') ≤ X + Ec + sup.length * 10^4 * 10^54 := by
-    rw [hWc']
-    have hl : lsum (fun e => 10^4 * 10^54 * (rLt ctx e - fv (e.2.scaled_amount.val - haSigma G e)
-          (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset) * haLT e / 10^4)) sup ≤
-        lsum (fun e => haLT e * (haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset) +
-          haLT e * (10^54 + 2 * 10^36 * priceOf ctx e.1.asset)) sup + sup.length * (10^4 * 10^54) := by
-      apply ha_lsum_le_add
-      intro e he
-      obtain ⟨-, ⟨hs0, hi0, hp0, -, -⟩, hLTB, -⟩ := hs e he
-      have hl := hlegs e he
-      have hσ0 : 0 ≤ haSigma G e := by
-        unfold haSigma; split_ifs with c
-        · exact (hl.seized_le c).1.le
-        · exact le_refl _
-      have hσs : haSigma G e ≤ e.2.scaled_amount.val := by
-        unfold haSigma; split_ifs with c
-        · exact (hl.seized_le c).2
-        · exact hs0
-      have := ha_coll_leg e.2.scaled_amount.val (haSigma G e) (supplyIndexOf ctx e.1)
-        (priceOf ctx e.1.asset) (haLT e) hσ0 hσs hi0 hp0 (by unfold haLT; positivity)
-      simp only [rLt, rFloor, rLT]; unfold haLT at this ⊢
-      linarith
-    have e1 : lsum (fun e => 10^4 * 10^54 * (rLt ctx e - fv (e.2.scaled_amount.val - haSigma G e)
-          (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset) * haLT e / 10^4)) sup =
-        10^4 * 10^54 * (Wc - lsum (fun e => fv (e.2.scaled_amount.val - haSigma G e)
-          (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset) * haLT e / 10^4) sup) := by
-      rw [sz_lsum_mul_left, ha_lsum_sub]
-    have e2 : lsum (fun e => haLT e * (haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset) +
-          haLT e * (10^54 + 2 * 10^36 * priceOf ctx e.1.asset)) sup = X + Ec := by
-      exact ha_lsum_add _ _ _
-    rw [e1, e2] at hl
-    linarith
-  -- (2) seized value ≤ leg budget + slack
-  set Y := lsum (fun e => haLT e * (G e).L) sup
-  set Es := lsum (fun e => haLT e * (G e).Slack) sup
-  have h2 : 2 * X ≤ 2 * 10^54 * Y + Es := by
-    have hl : lsum (fun e => 2 * (haLT e * (haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset)))
-        sup ≤ lsum (fun e => 2 * 10^54 * (haLT e * (G e).L) + haLT e * (G e).Slack) sup := by
-      apply lsum_le
-      intro e he
-      have hLT : 0 ≤ haLT e := by unfold haLT; positivity
-      have hv := (hlegs e he).seizedVal_le (gsa e)
-      have hsv : haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset = (G e).SeizedVal := by
-        unfold haSigma SzLeg.SeizedVal; split_ifs <;> simp [gi, gp]
-      rw [hsv]
-      have := mul_le_mul_of_nonneg_left hv hLT
-      linarith
-    rw [sz_lsum_mul_left, sz_lsum_lin] at hl
-    exact hl
-  -- (3) leg budget ≈ pro-rata share of the budget
-  set Z := lsum (fun e => haLT e * rHU ctx e) sup
-  set SLT := lsum haLT sup
-  have h3 : 4 * 10^18 * C * Y ≤ 4 * B * 10^18 * Z + 2 * C * (B + 10^18) * SLT := by
-    have hl : lsum (fun e => 4 * 10^18 * C * (haLT e * (G e).L)) sup ≤
-        lsum (fun e => 4 * B * 10^18 * (haLT e * rHU ctx e) + 2 * C * (B + 10^18) * haLT e) sup := by
-      apply lsum_le
-      intro e he
-      have hLT : 0 ≤ haLT e := by unfold haLT; positivity
-      have hv := (hlegs e he).L_share
-      rw [gC, gB, gV] at hv
-      have := mul_le_mul_of_nonneg_left hv hLT
-      nlinarith
-    rw [sz_lsum_mul_left, ha_lsum_add, sz_lsum_mul_left, sz_lsum_mul_left] at hl
-    exact hl
-  -- (4) half-up value vs weighted floor value
-  set Ev := lsum (fun e => haLT e * (2 * 10^54 + 4 * 10^36 * priceOf ctx e.1.asset)) sup
-  have h4 : 10^54 * Z ≤ 10^54 * 10^4 * (Wc + sup.length) + Ev := by
-    have hl : lsum (fun e => 10^54 * (haLT e * rHU ctx e)) sup ≤
-        lsum (fun e => 10^54 * 10^4 * rLt ctx e + haLT e * (2 * 10^54 + 4 * 10^36 * priceOf ctx e.1.asset))
-          sup + sup.length * (10^54 * 10^4) := by
-      apply ha_lsum_le_add
-      intro e he
-      obtain ⟨-, ⟨hs0, hi0, hp0, -, -⟩, -, -⟩ := hs e he
-      have := ha_huv_weighted e.2.scaled_amount.val (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset)
-        (haLT e) (mul_nonneg hs0 hi0) hp0 (by unfold haLT; positivity)
-      simp only [rHU, rLt, rFloor, rLT]; unfold haLT at this ⊢
-      linarith
-    rw [sz_lsum_mul_left, sz_lsum_lin] at hl
-    linarith
-  -- (5) half-up budget; (6) half-up proportion; (7) cap; (8) floored HF
-  have h5 : 2 * 10^18 * B ≤ 2 * rep.repay_usd.val * opb + 10^18 := by
-    have := (sz_huD_bounds (rep.repay_usd.val * opb) (10^18) (by norm_num)).1
-    have hB' : B = huD (rep.repay_usd.val * opb) (10^18) := rfl
-    rw [← hB'] at this; linarith
-  have h6 : 2 * Wc * 10^18 ≤ C * (2 * prop + 1) := by
-    have := (sz_huD_bounds (Wc * 10^18) C hC).2
-    linarith
+  set C := lsum (rHU ctx) sup
+  set Wc := lsum (rLt ctx) sup
+  set D := lsum (rDebt .Ceil ctx) debt
+  set B := szBudget rep.repay_usd.val rep.bonus.val
+  set opb := szOpb rep.bonus.val
+  set prop := huD (Wc * 10^18) C
+  set hf := Wc * 10^18 / D
   have h7 : opb * prop ≤ hf * 10^18 := by
-    have e : opb = (10^4 + rep.bonus.val) * 10^14 := by rw [hopbdef]; unfold szOpb; ring
+    have e : opb = (10^4 + rep.bonus.val) * 10^14 := by unfold opb szOpb; ring
     rw [e]; nlinarith
   have h8 : hf * D ≤ Wc * 10^18 := (sz_div_bounds (Wc * 10^18) D hD).1
-  -- (9) debt shed
+  set X := lsum (fun e => haLT e * (haSigma (planLeg ctx C rep) e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset)) sup
+  set Y := lsum (fun e => haLT e * (planLeg ctx C rep e).L) sup
+  set Z := lsum (fun e => haLT e * rHU ctx e) sup
+  set Ec := lsum (fun e => haLT e * (10^54 + 2 * 10^36 * priceOf ctx e.1.asset)) sup
+  set Es := lsum (fun e => haLT e * (planLeg ctx C rep e).Slack) sup
+  set Ev := lsum (fun e => haLT e * (2 * 10^54 + 4 * 10^36 * priceOf ctx e.1.asset)) sup
   set Ed := lsum (fun e => 3 * 10^54 + 6 * 10^36 * priceOf ctx e.1.asset) debt
-  have h9 : 2 * 10^54 * rep.repay_usd.val - Ed ≤ 2 * 10^54 * (D - lsum (rDebt .Ceil ctx) debt') := by
-    have hl : lsum (fun e => 2 * 10^54 * uOf e.1 - (3 * 10^54 + 6 * 10^36 * priceOf ctx e.1.asset)) debt ≤
-        lsum (fun e => 2 * 10^54 * rDebt .Ceil ctx e) debt -
-          lsum (fun e => 2 * 10^54 * rDebt .Ceil ctx e) debt' := by
-      apply ha_forall2_sum_le_mem _ _ _ hdebt
-      rintro e he e' ⟨hk, hst⟩
-      obtain ⟨hib0, hibB, hdec⟩ := hdl e he
-      obtain ⟨-, ⟨ht0, -, hp0, -, -⟩⟩ := hb e he
-      have := ha_debt_leg _ _ _ _ _ _ _ ht0 hib0 hibB hp0 hdec hst
-      simp only [rDebt, debtVal, hk]
-      linarith [this.2.2]
-    rw [sz_lsum_mul_left, sz_lsum_mul_left, ha_lsum_sub, sz_lsum_mul_left, ← hrep] at hl
-    linarith
-  -- combine
-  have hWcC : Wc ≤ C := by rw [← hW1, ← hC1]; exact hWC
-  have hWc0 : 0 ≤ Wc := by
-    rw [hWcdef]; unfold lsum; apply List.sum_nonneg
-    intro x hx
-    obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
-    obtain ⟨-, ⟨hs0, hi0, hp0, -, -⟩, -, -⟩ := hs y hy
-    unfold rLt rFloor rLT fv
-    apply sz_div_nonneg _ _ (by norm_num); apply mul_nonneg _ (by positivity)
-    apply sz_div_nonneg _ _ (by norm_num); apply mul_nonneg _ hp0
-    exact sz_div_nonneg _ _ (by norm_num) (sz_div_nonneg _ _ (by norm_num) (mul_nonneg hs0 hi0))
-  have hopb0 : 0 ≤ opb := by rw [hopbdef]; unfold szOpb; nlinarith
-  have hB0 : 0 ≤ B := sz_huD_nonneg _ _ (by norm_num) (mul_nonneg hr0 hopb0)
+  set SLT := lsum haLT sup
   have key := ha_combine (Wc : ℚ) (lsum (rLt ctx) sup' : ℚ) (D : ℚ) (lsum (rDebt .Ceil ctx) debt' : ℚ)
     (C : ℚ) (B : ℚ) (rep.repay_usd.val : ℚ) (opb : ℚ) (prop : ℚ) (hf : ℚ) (X : ℚ) (Y : ℚ) (Z : ℚ)
     (Ec : ℚ) (Es : ℚ) (Ev : ℚ) (Ed : ℚ) (sup.length : ℚ) (SLT : ℚ)
@@ -386,7 +452,7 @@ theorem health_after_target (env : Env) (ctx : context.Context)
     (hrep : rep.repay_usd.val = lsum (fun e => uOf e.1) debt)
     (hdl : ∀ e ∈ debt, 0 < borrowIndexOf ctx e.1 ∧ borrowIndexOf ctx e.1 ≤ 10^36 ∧
       decOf ctx e.1.asset ≤ 18)
-    -- the pre-liquidation snapshot and the HF-preserving cap
+    -- the pre-liquidation snapshot and the curve target
     (hD : 0 < lsum (rDebt .Ceil ctx) debt) (hC : 0 < lsum (rHU ctx) sup)
     (T r : Int) (hT0 : 0 ≤ T) (hrr : r ≤ rep.repay_usd.val)
     (htgt : HitsTarget (lsum (rDebt .Ceil ctx) debt) (lsum (rLt ctx) sup)
@@ -405,168 +471,31 @@ theorem health_after_target (env : Env) (ctx : context.Context)
             (lsum (fun e => haLT e * (planLeg ctx (lsum (rHU ctx) sup) rep e).Slack) sup)
             (lsum (fun e => haLT e * (2 * 10^54 + 4 * 10^36 * priceOf ctx e.1.asset)) sup))
         ≤ 10^18 * (post.weighted_collateral.val : ℚ) := by
-  -- the two totals calls
-  obtain ⟨pre, hpre, hpc, hC1, hL1, hW1, hD1, hH1⟩ :=
-    spec_imp_eq_ok (calculate_account_risk_totals_spec env ctx sup debt hs hb hsfit hbfit)
-  obtain ⟨pre2, hpre2, -, -, -, hWC, -, -, -⟩ :=
-    spec_imp_eq_ok (calculate_account_risk_totals_conservative env ctx sup debt hs hb hsfit hbfit)
-  obtain ⟨post, hpost, hqc, -, -, hW2, hD2, -⟩ :=
-    spec_imp_eq_ok (calculate_account_risk_totals_spec env ctx sup' debt' hs' hb' hsfit' hbfit')
-  obtain ⟨pre, c⟩ := pre
-  obtain ⟨post, c'⟩ := post
-  simp only at hpc hqc hC1 hL1 hW1 hD1 hW2 hD2
-  subst c c'
-  rw [hpre] at hpre2
-  have hpp : pre2 = (pre, ctx) := by simpa using hpre2.symm
-  subst hpp
-  simp only at hWC
+  obtain ⟨pre, post, hpre, hpost, hC1, -, -, hW2, hD2, hB0, hopb0, hWc0, hWcC,
+      h1, h2, h3, h4, h5, h6, h9⟩ :=
+    health_after_common_bounds env ctx sup sup' debt debt' rep aOf uOf hs hb hsfit hbfit
+      hs' hb' hsfit' hbfit' hr0 hb0 hsa hlegs hsup hdebt hrep hdl hC
   refine ⟨pre, post, hpre, hpost, ?_⟩
-  -- notation
-  set G := planLeg ctx (lsum (rHU ctx) sup) rep with hG
-  set C := lsum (rHU ctx) sup with hCdef
-  set Wc := lsum (rLt ctx) sup with hWcdef
-  set D := lsum (rDebt .Ceil ctx) debt with hDdef
-  set B := szBudget rep.repay_usd.val rep.bonus.val with hBdef
-  set opb := szOpb rep.bonus.val with hopbdef
-  set prop := huD (Wc * 10^18) C with hpropdef
-  set hf := Wc * 10^18 / D with hhfdef
-  have gC : ∀ e, (G e).C = C := fun e => rfl
-  have gB : ∀ e, (G e).B = B := fun e => rfl
-  have gs : ∀ e, (G e).s = e.2.scaled_amount.val := fun e => rfl
-  have gi : ∀ e, (G e).i = supplyIndexOf ctx e.1 := fun e => rfl
-  have gp : ∀ e, (G e).p = priceOf ctx e.1.asset := fun e => rfl
-  have gsa : ∀ e, (G e).sa = false := fun e => hsa
-  have gV : ∀ e, (G e).V = rHU ctx e := fun e => rfl
-  -- (1) floor-weighted loss
-  set X := lsum (fun e => haLT e * (haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset)) sup
-  set Ec := lsum (fun e => haLT e * (10^54 + 2 * 10^36 * priceOf ctx e.1.asset)) sup
-  have hWc' : lsum (rLt ctx) sup' =
-      lsum (fun e => fv (e.2.scaled_amount.val - haSigma G e) (supplyIndexOf ctx e.1)
-        (priceOf ctx e.1.asset) * haLT e / 10^4) sup := by
-    apply ha_forall2_lsum _ _ _ hsup
-    rintro e e' ⟨h1, h2, h3⟩
-    simp only [rLt, rFloor, rLT, haLT, h1, h2, h3]
-  have h1 : 10^4 * 10^54 * (Wc - lsum (rLt ctx) sup') ≤ X + Ec + sup.length * 10^4 * 10^54 := by
-    rw [hWc']
-    have hl : lsum (fun e => 10^4 * 10^54 * (rLt ctx e - fv (e.2.scaled_amount.val - haSigma G e)
-          (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset) * haLT e / 10^4)) sup ≤
-        lsum (fun e => haLT e * (haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset) +
-          haLT e * (10^54 + 2 * 10^36 * priceOf ctx e.1.asset)) sup + sup.length * (10^4 * 10^54) := by
-      apply ha_lsum_le_add
-      intro e he
-      obtain ⟨-, ⟨hs0, hi0, hp0, -, -⟩, hLTB, -⟩ := hs e he
-      have hl := hlegs e he
-      have hσ0 : 0 ≤ haSigma G e := by
-        unfold haSigma; split_ifs with c
-        · exact (hl.seized_le c).1.le
-        · exact le_refl _
-      have hσs : haSigma G e ≤ e.2.scaled_amount.val := by
-        unfold haSigma; split_ifs with c
-        · exact (hl.seized_le c).2
-        · exact hs0
-      have := ha_coll_leg e.2.scaled_amount.val (haSigma G e) (supplyIndexOf ctx e.1)
-        (priceOf ctx e.1.asset) (haLT e) hσ0 hσs hi0 hp0 (by unfold haLT; positivity)
-      simp only [rLt, rFloor, rLT]; unfold haLT at this ⊢
-      linarith
-    have e1 : lsum (fun e => 10^4 * 10^54 * (rLt ctx e - fv (e.2.scaled_amount.val - haSigma G e)
-          (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset) * haLT e / 10^4)) sup =
-        10^4 * 10^54 * (Wc - lsum (fun e => fv (e.2.scaled_amount.val - haSigma G e)
-          (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset) * haLT e / 10^4) sup) := by
-      rw [sz_lsum_mul_left, ha_lsum_sub]
-    have e2 : lsum (fun e => haLT e * (haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset) +
-          haLT e * (10^54 + 2 * 10^36 * priceOf ctx e.1.asset)) sup = X + Ec := by
-      exact ha_lsum_add _ _ _
-    rw [e1, e2] at hl
-    linarith
-  -- (2) seized value ≤ leg budget + slack
-  set Y := lsum (fun e => haLT e * (G e).L) sup
-  set Es := lsum (fun e => haLT e * (G e).Slack) sup
-  have h2 : 2 * X ≤ 2 * 10^54 * Y + Es := by
-    have hl : lsum (fun e => 2 * (haLT e * (haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset)))
-        sup ≤ lsum (fun e => 2 * 10^54 * (haLT e * (G e).L) + haLT e * (G e).Slack) sup := by
-      apply lsum_le
-      intro e he
-      have hLT : 0 ≤ haLT e := by unfold haLT; positivity
-      have hv := (hlegs e he).seizedVal_le (gsa e)
-      have hsv : haSigma G e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset = (G e).SeizedVal := by
-        unfold haSigma SzLeg.SeizedVal; split_ifs <;> simp [gi, gp]
-      rw [hsv]
-      have := mul_le_mul_of_nonneg_left hv hLT
-      linarith
-    rw [sz_lsum_mul_left, sz_lsum_lin] at hl
-    exact hl
-  -- (3) leg budget ≈ pro-rata share of the budget
-  set Z := lsum (fun e => haLT e * rHU ctx e) sup
-  set SLT := lsum haLT sup
-  have h3 : 4 * 10^18 * C * Y ≤ 4 * B * 10^18 * Z + 2 * C * (B + 10^18) * SLT := by
-    have hl : lsum (fun e => 4 * 10^18 * C * (haLT e * (G e).L)) sup ≤
-        lsum (fun e => 4 * B * 10^18 * (haLT e * rHU ctx e) + 2 * C * (B + 10^18) * haLT e) sup := by
-      apply lsum_le
-      intro e he
-      have hLT : 0 ≤ haLT e := by unfold haLT; positivity
-      have hv := (hlegs e he).L_share
-      rw [gC, gB, gV] at hv
-      have := mul_le_mul_of_nonneg_left hv hLT
-      nlinarith
-    rw [sz_lsum_mul_left, ha_lsum_add, sz_lsum_mul_left, sz_lsum_mul_left] at hl
-    exact hl
-  -- (4) half-up value vs weighted floor value
-  set Ev := lsum (fun e => haLT e * (2 * 10^54 + 4 * 10^36 * priceOf ctx e.1.asset)) sup
-  have h4 : 10^54 * Z ≤ 10^54 * 10^4 * (Wc + sup.length) + Ev := by
-    have hl : lsum (fun e => 10^54 * (haLT e * rHU ctx e)) sup ≤
-        lsum (fun e => 10^54 * 10^4 * rLt ctx e + haLT e * (2 * 10^54 + 4 * 10^36 * priceOf ctx e.1.asset))
-          sup + sup.length * (10^54 * 10^4) := by
-      apply ha_lsum_le_add
-      intro e he
-      obtain ⟨-, ⟨hs0, hi0, hp0, -, -⟩, -, -⟩ := hs e he
-      have := ha_huv_weighted e.2.scaled_amount.val (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset)
-        (haLT e) (mul_nonneg hs0 hi0) hp0 (by unfold haLT; positivity)
-      simp only [rHU, rLt, rFloor, rLT]; unfold haLT at this ⊢
-      linarith
-    rw [sz_lsum_mul_left, sz_lsum_lin] at hl
-    linarith
-  -- (5) half-up budget; (6) half-up proportion; (7) cap; (8) floored HF
-  have h5 : 2 * 10^18 * B ≤ 2 * rep.repay_usd.val * opb + 10^18 := by
-    have := (sz_huD_bounds (rep.repay_usd.val * opb) (10^18) (by norm_num)).1
-    have hB' : B = huD (rep.repay_usd.val * opb) (10^18) := rfl
-    rw [← hB'] at this; linarith
-  have h6 : 2 * Wc * 10^18 ≤ C * (2 * prop + 1) := by
-    have := (sz_huD_bounds (Wc * 10^18) C hC).2
-    linarith
+  set C := lsum (rHU ctx) sup
+  set Wc := lsum (rLt ctx) sup
+  set D := lsum (rDebt .Ceil ctx) debt
+  set B := szBudget rep.repay_usd.val rep.bonus.val
+  set opb := szOpb rep.bonus.val
+  set prop := huD (Wc * 10^18) C
   obtain ⟨δ, hδ, hδT, hT1, -⟩ := htgt
   have hδe : δ = huD (prop * opb) (10^18) := by
-    rw [hopbdef]; unfold szOpb; exact isHalfUp_eq (by norm_num) hδ
+    unfold opb szOpb; exact isHalfUp_eq (by norm_num) hδ
   have h7 : 2 * (opb * prop) < 2 * δ * 10^18 + 10^18 := by
     have := (sz_huD_bounds (prop * opb) (10^18) (by norm_num)).2
     rw [← hδe] at this; linarith
-  -- (9) debt shed
+  set X := lsum (fun e => haLT e * (haSigma (planLeg ctx C rep) e * supplyIndexOf ctx e.1 * priceOf ctx e.1.asset)) sup
+  set Y := lsum (fun e => haLT e * (planLeg ctx C rep e).L) sup
+  set Z := lsum (fun e => haLT e * rHU ctx e) sup
+  set Ec := lsum (fun e => haLT e * (10^54 + 2 * 10^36 * priceOf ctx e.1.asset)) sup
+  set Es := lsum (fun e => haLT e * (planLeg ctx C rep e).Slack) sup
+  set Ev := lsum (fun e => haLT e * (2 * 10^54 + 4 * 10^36 * priceOf ctx e.1.asset)) sup
   set Ed := lsum (fun e => 3 * 10^54 + 6 * 10^36 * priceOf ctx e.1.asset) debt
-  have h9 : 2 * 10^54 * rep.repay_usd.val - Ed ≤ 2 * 10^54 * (D - lsum (rDebt .Ceil ctx) debt') := by
-    have hl : lsum (fun e => 2 * 10^54 * uOf e.1 - (3 * 10^54 + 6 * 10^36 * priceOf ctx e.1.asset)) debt ≤
-        lsum (fun e => 2 * 10^54 * rDebt .Ceil ctx e) debt -
-          lsum (fun e => 2 * 10^54 * rDebt .Ceil ctx e) debt' := by
-      apply ha_forall2_sum_le_mem _ _ _ hdebt
-      rintro e he e' ⟨hk, hst⟩
-      obtain ⟨hib0, hibB, hdec⟩ := hdl e he
-      obtain ⟨-, ⟨ht0, -, hp0, -, -⟩⟩ := hb e he
-      have := ha_debt_leg _ _ _ _ _ _ _ ht0 hib0 hibB hp0 hdec hst
-      simp only [rDebt, debtVal, hk]
-      linarith [this.2.2]
-    rw [sz_lsum_mul_left, sz_lsum_mul_left, ha_lsum_sub, sz_lsum_mul_left, ← hrep] at hl
-    linarith
-  -- combine
-  have hWcC : Wc ≤ C := by rw [← hW1, ← hC1]; exact hWC
-  have hWc0 : 0 ≤ Wc := by
-    rw [hWcdef]; unfold lsum; apply List.sum_nonneg
-    intro x hx
-    obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
-    obtain ⟨-, ⟨hs0, hi0, hp0, -, -⟩, -, -⟩ := hs y hy
-    unfold rLt rFloor rLT fv
-    apply sz_div_nonneg _ _ (by norm_num); apply mul_nonneg _ (by positivity)
-    apply sz_div_nonneg _ _ (by norm_num); apply mul_nonneg _ hp0
-    exact sz_div_nonneg _ _ (by norm_num) (sz_div_nonneg _ _ (by norm_num) (mul_nonneg hs0 hi0))
-  have hopb0 : 0 ≤ opb := by rw [hopbdef]; unfold szOpb; nlinarith
-  have hB0 : 0 ≤ B := sz_huD_nonneg _ _ (by norm_num) (mul_nonneg hr0 hopb0)
+  set SLT := lsum haLT sup
   have key := ha_combine_target (Wc : ℚ) (lsum (rLt ctx) sup' : ℚ) (D : ℚ)
     (lsum (rDebt .Ceil ctx) debt' : ℚ) (C : ℚ) (B : ℚ) (rep.repay_usd.val : ℚ) (opb : ℚ) (prop : ℚ)
     (δ : ℚ) (T : ℚ) (r : ℚ) (X : ℚ) (Y : ℚ) (Z : ℚ)
@@ -576,8 +505,7 @@ theorem health_after_target (env : Env) (ctx : context.Context)
     (by exact_mod_cast h1) (by exact_mod_cast h2) (by exact_mod_cast h3) (by exact_mod_cast h4)
     (by exact_mod_cast h5) (by exact_mod_cast h6) (by exact_mod_cast h7) (by exact_mod_cast hδT)
     (by exact_mod_cast hrr) (by exact_mod_cast hT1) (by exact_mod_cast h9)
-  rw [hC1, hW2, hD2]
-  rw [← hδe]
+  rw [hC1, hW2, hD2, ← hδe]
   convert key using 2
 
 /-- The leg of `ha_counterexample`: USD 1100 of an 18-decimal asset at price

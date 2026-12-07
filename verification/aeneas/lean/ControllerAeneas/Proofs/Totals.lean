@@ -12,7 +12,7 @@ scaled amount `s`, index `i` and price `p` (all read from the context):
 -/
 import ControllerAeneas.Proofs.Model
 import ControllerAeneas.Proofs.Value
-import ControllerAeneas.Proofs.Saturating
+import ControllerAeneas.Proofs.FloorCeilCore
 
 open Aeneas Aeneas.Std Result
 open FixedPoint.Spec FixedPoint.HalfUpSpec
@@ -196,10 +196,9 @@ theorem cached_index_served (ctx : context.Context) (k : types.HubAssetKey)
     core.cmp.Ord.min.trait_default math.fp.Bps.Insts.CoreCmpOrd a b
       = ok (if b.val < a.val then b else a) := by
   simp only [core.cmp.Ord.min.trait_default, core.cmp.Ord.min.default, core.cmp.Ord.min_body,
-    math.fp.Bps.Insts.CoreCmpOrd, math.fp.Bps.Insts.CoreCmpPartialOrdBps,
     core.cmp.PartialOrd.lt.default, core.cmp.PartialOrd.lt_body,
     math.fp.Bps.Insts.CoreCmpPartialOrdBps.partial_cmp, math.fp.Bps.Insts.CoreCmpOrd.cmp,
-    core.cmp.impls.OrdI128.cmp, bind_ok, Option.some.injEq]
+    core.cmp.impls.OrdI128.cmp, bind_ok]
   by_cases h : b.val < a.val
   · simp [compare_lt_iff_lt.mpr h]; intro h'; omega
   · simp [compare_lt_iff_lt, h]
@@ -210,6 +209,32 @@ theorem apply_to_wad_floor_val (env : Env) (rate : math.fp.Bps) (v : math.fp.Wad
     math.fp.Bps.apply_to_wad_floor rate env v ⦃ r => r.val = v.val * rate.val / 10^4 ⦄ := by
   apply WP.spec_mono (apply_to_wad_floor_spec env rate v hr hrB hv)
   intro r hr'; exact isFloor_eq (by norm_num) hr'
+
+private theorem lsum_collCeil_nonneg (ctx : context.Context)
+    (L : List (types.HubAssetKey × types.AccountPosition))
+    (h : ∀ e ∈ L, SupplyLegOK ctx e) : 0 ≤ lsum (collCeil ctx) L := by
+  unfold lsum; apply List.sum_nonneg
+  intro x hx; obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
+  obtain ⟨-, ⟨hs', hi', hp', -, -⟩, -⟩ := h y hy
+  exact cv_nonneg _ _ _ hs' hi' hp'
+
+private theorem weighted_coll_step_spec (env : Env) (rate : math.fp.Bps) (g : math.fp.Wad)
+    (hr : 0 ≤ rate.val) (hrB : rate.val ≤ 10^4) (hg : 0 ≤ g.val) :
+    math.fp.Bps.apply_to_wad_floor rate env g ⦃ w =>
+      w.val = g.val * rate.val / 10^4 ∧ 0 ≤ w.val ∧ w.val ≤ g.val ⦄ := by
+  apply WP.spec_mono (apply_to_wad_floor_val env rate g hr hrB hg)
+  intro w hw
+  refine ⟨hw, ?_, ?_⟩
+  · rw [hw]; exact Int.ediv_nonneg (mul_nonneg hg hr) (by norm_num)
+  · rw [hw]; apply Int.ediv_le_of_le_mul (by norm_num); nlinarith
+
+private theorem min_lt_ltv_props (pos : types.AccountPosition)
+    (hlt0 : 0 ≤ pos.liquidation_threshold.val) (hltB : pos.liquidation_threshold.val ≤ 10^4)
+    (hltv0 : 0 ≤ pos.loan_to_value.val) (hltvB : pos.loan_to_value.val ≤ 10^4) :
+    let r := if pos.liquidation_threshold.val < pos.loan_to_value.val
+      then pos.liquidation_threshold else pos.loan_to_value
+    0 ≤ r.val ∧ r.val ≤ 10^4 ∧ r.val = min pos.loan_to_value.val pos.liquidation_threshold.val := by
+  dsimp only; split <;> omega
 
 /-! ## The collateral loop of `calculate_account_risk_totals_body` -/
 
@@ -254,13 +279,7 @@ theorem totals_loop_spec (env : Env) (ctx : context.Context) :
       simp [collFloor, hms, hfp]
     have hch : collHU ctx (k, pos) = huv pos.scaled_amount.val mi.supply_index.val feed.price.val := by
       simp [collHU, hms, hfp]
-    have hsum0 : 0 ≤ lsum (collCeil ctx) L := by
-      unfold lsum
-      apply List.sum_nonneg
-      intro x hx
-      obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
-      obtain ⟨-, ⟨hs', hi', hp', -, -⟩, -⟩ := hrest y hy
-      exact cv_nonneg _ _ _ hs' hi' hp'
+    have hsum0 := lsum_collCeil_nonneg ctx L hrest
     unfold risk.totals.calculate_account_risk_totals_body_loop
     rw [loop]
     dsimp only
@@ -271,29 +290,12 @@ theorem totals_loop_spec (env : Env) (ctx : context.Context) :
     step with pvf_val env pos.scaled_amount mi.supply_index feed.price hvd' as ⟨g, hg⟩
     step with checked_add_raw_spec env t v (by
       rw [hv]; rw [lsum_cons, hcc] at bt; constructor <;> omega) as ⟨t1, ht1⟩
-    have hmin0 : 0 ≤ (if pos.liquidation_threshold.val < pos.loan_to_value.val
-        then pos.liquidation_threshold else pos.loan_to_value).val := by split <;> omega
-    have hminB : (if pos.liquidation_threshold.val < pos.loan_to_value.val
-        then pos.liquidation_threshold else pos.loan_to_value).val ≤ 10^4 := by split <;> omega
-    have hminv : (if pos.liquidation_threshold.val < pos.loan_to_value.val
-        then pos.liquidation_threshold else pos.loan_to_value).val =
-        min pos.loan_to_value.val pos.liquidation_threshold.val := by
-      split <;> omega
+    obtain ⟨hmin0, hminB, hminv⟩ := min_lt_ltv_props pos hlt0 hltB hltv0 hltvB
     have hg0 : 0 ≤ g.val := by rw [hg]; exact f0
-    step with apply_to_wad_floor_val env _ g hmin0 hminB hg0 as ⟨w0, hw0⟩
-    have hw0le : w0.val ≤ g.val := by
-      rw [hw0]
-      apply Int.ediv_le_of_le_mul (by norm_num)
-      nlinarith
-    have hw00 : 0 ≤ w0.val := by rw [hw0]; apply Int.ediv_nonneg (mul_nonneg hg0 hmin0) (by norm_num)
+    step with weighted_coll_step_spec env _ g hmin0 hminB hg0 as ⟨w0, hw0, hw00, hw0le⟩
     step with checked_add_raw_spec env l w0 (by
       rw [lsum_cons, hcc] at bl; constructor <;> omega) as ⟨l1, hl1⟩
-    step with apply_to_wad_floor_val env _ g hlt0 hltB hg0 as ⟨w2, hw2⟩
-    have hw2le : w2.val ≤ g.val := by
-      rw [hw2]
-      apply Int.ediv_le_of_le_mul (by norm_num)
-      nlinarith
-    have hw20 : 0 ≤ w2.val := by rw [hw2]; apply Int.ediv_nonneg (mul_nonneg hg0 hlt0) (by norm_num)
+    step with weighted_coll_step_spec env _ g hlt0 hltB hg0 as ⟨w2, hw2, hw20, hw2le⟩
     step with checked_add_raw_spec env w w2 (by
       rw [lsum_cons, hcc] at bw; constructor <;> omega) as ⟨w1, hw1⟩
     rw [lsum_cons, hcc] at bt bl bw
@@ -333,19 +335,12 @@ theorem ltv_loop_spec (env : Env) (ctx : context.Context) :
     obtain ⟨mi, hmi, hms, -⟩ := cached_index_served ctx k hserve.2
     have hvd' : VD pos.scaled_amount.val mi.supply_index.val feed.price.val := by
       rw [hms, hfp]; exact hvd
-    obtain ⟨f0, -, -, -, -, -⟩ := chains_bounds pos.scaled_amount mi.supply_index feed.price hvd'
-    obtain ⟨-, fh, hc, -, -, -⟩ := chains_bounds pos.scaled_amount mi.supply_index feed.price hvd'
+    obtain ⟨f0, fh, hc, -, -, -⟩ := chains_bounds pos.scaled_amount mi.supply_index feed.price hvd'
     have hcc : collCeil ctx (k, pos) = cv pos.scaled_amount.val mi.supply_index.val feed.price.val := by
       simp [collCeil, hms, hfp]
     have hcf : collFloor ctx (k, pos) = fv pos.scaled_amount.val mi.supply_index.val feed.price.val := by
       simp [collFloor, hms, hfp]
-    have hsum0 : 0 ≤ lsum (collCeil ctx) L := by
-      unfold lsum
-      apply List.sum_nonneg
-      intro x hx
-      obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
-      obtain ⟨-, ⟨hs', hi', hp', -, -⟩, -⟩ := hrest y hy
-      exact cv_nonneg _ _ _ hs' hi' hp'
+    have hsum0 := lsum_collCeil_nonneg ctx L hrest
     unfold risk.totals.calculate_ltv_collateral_wad_loop
     rw [loop]
     dsimp only
@@ -353,21 +348,9 @@ theorem ltv_loop_spec (env : Env) (ctx : context.Context) :
     simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, bind_ok]
     simp [hfeed, hmi, math.fp.Wad.checked_add]
     step with pvf_val env pos.scaled_amount mi.supply_index feed.price hvd' as ⟨g, hg⟩
-    have hmin0 : 0 ≤ (if pos.liquidation_threshold.val < pos.loan_to_value.val
-        then pos.liquidation_threshold else pos.loan_to_value).val := by split <;> omega
-    have hminB : (if pos.liquidation_threshold.val < pos.loan_to_value.val
-        then pos.liquidation_threshold else pos.loan_to_value).val ≤ 10^4 := by split <;> omega
-    have hminv : (if pos.liquidation_threshold.val < pos.loan_to_value.val
-        then pos.liquidation_threshold else pos.loan_to_value).val =
-        min pos.loan_to_value.val pos.liquidation_threshold.val := by
-      split <;> omega
+    obtain ⟨hmin0, hminB, hminv⟩ := min_lt_ltv_props pos hlt0 hltB hltv0 hltvB
     have hg0 : 0 ≤ g.val := by rw [hg]; exact f0
-    step with apply_to_wad_floor_val env _ g hmin0 hminB hg0 as ⟨w0, hw0⟩
-    have hw0le : w0.val ≤ g.val := by
-      rw [hw0]
-      apply Int.ediv_le_of_le_mul (by norm_num)
-      nlinarith
-    have hw00 : 0 ≤ w0.val := by rw [hw0]; apply Int.ediv_nonneg (mul_nonneg hg0 hmin0) (by norm_num)
+    step with weighted_coll_step_spec env _ g hmin0 hminB hg0 as ⟨w0, hw0, hw00, hw0le⟩
     rw [lsum_cons, hcc] at ba
     step with checked_add_raw_spec env a w0 (by constructor <;> omega) as ⟨a1, ha1⟩
     have := ih a1 hrest (by rw [ha1]; omega) (by rw [ha1]; omega)
@@ -647,7 +630,6 @@ theorem calculate_account_risk_totals_spec (env : Env) (ctx : context.Context)
   rintro ⟨c, tc, lc, wc⟩ ⟨hc, htc, hlc, hwc⟩
   simp only at hc htc hlc hwc
   subst c
-  try simp only
   unfold risk.totals.sum_debt_usd_loaded
   step with iter_debt_positions_spec borrow as ⟨D, hD⟩
   subst hD
@@ -657,7 +639,6 @@ theorem calculate_account_risk_totals_spec (env : Env) (ctx : context.Context)
   rintro ⟨td, c'⟩ ⟨hc', htd⟩
   simp only at hc' htd
   subst c'
-  try simp only
   rw [h0, debt_sums, zero_add] at htd
   rw [h0, e1, zero_add] at htc
   rw [h0, e3, zero_add] at hlc

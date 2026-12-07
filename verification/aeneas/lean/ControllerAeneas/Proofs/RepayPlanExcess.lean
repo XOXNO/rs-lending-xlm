@@ -18,129 +18,6 @@ set_option maxHeartbeats 4000000
 
 namespace ControllerAeneas.Proofs
 
-/-! ## Per-leg arithmetic of the partial branch -/
-
-/-- Kept amount with `keep_within_quote` (insolvent account): the floor of the
-backed value in tokens, capped at the leg amount. It is in `[0, amount]` and
-its exact value `a·10^(18−dec)·p/W` is at most the kept USD `usd − rem`. -/
-theorem keep_amount_spec (env : Env) (usd rem price : math.fp.Wad) (dec : Std.U32)
-    (amount : Std.I128)
-    (hrem : 0 ≤ rem.val) (hlt : rem.val < usd.val) (hp : 0 < price.val) (hdec : dec.val ≤ 18)
-    (hfit : usd.val * 10^18 ≤ (2^127 - 1) * price.val) (ham : 0 < amount.val) :
-    (do
-      let w ← math.fp.Wad.checked_sub usd env rem
-      let w1 ← math.fp.Wad.div_floor w env price
-      let i ← math.fp.Wad.to_token_floor w1 env dec
-      ok (core.cmp.impls.OrdI128.min i amount)) ⦃ a =>
-        0 ≤ a.val ∧ a.val ≤ amount.val ∧
-        a.val * 10^(18 - dec.val) * price.val ≤ (usd.val - rem.val) * 10^18 ⦄ := by
-  unfold math.fp.Wad.checked_sub
-  step with checked_sub_nonneg_spec env usd rem hrem hlt.le as ⟨w, hw⟩
-  have hw0 : 0 ≤ w.val := by linarith
-  step with rp_div_floor_spec env w price hw0 hp (by rw [hw]; nlinarith) as ⟨w1, hw1⟩
-  have hw1' := (isFloor_pos hp).mp hw1
-  have hw10 : 0 ≤ w1.val := IsFloor.nonneg_of hp hw1 (by positivity)
-  step with rp_to_token_floor_spec env w1 dec hdec hw10 as ⟨i, hi⟩
-  have hS : (0 : Int) < 10^(18 - dec.val) := by positivity
-  have hi' := (isFloor_pos hS).mp hi
-  have hi0 : 0 ≤ i.val := IsFloor.nonneg_of hS hi hw10
-  simp only [WP.spec_ok, core.cmp.impls.OrdI128.min_val]
-  generalize (10:Int)^(18 - dec.val) = S at hS hi' ⊢
-  refine ⟨le_min hi0 ham.le, min_le_right _ _, ?_⟩
-  have h1 : min i.val amount.val * S ≤ i.val * S :=
-    mul_le_mul_of_nonneg_right (min_le_left _ _) hS.le
-  have h2 : min i.val amount.val * S * price.val ≤ i.val * S * price.val :=
-    mul_le_mul_of_nonneg_right h1 hp.le
-  have h3 : i.val * S * price.val ≤ w1.val * price.val :=
-    mul_le_mul_of_nonneg_right hi'.1 hp.le
-  rw [← hw]; linarith [hw1'.1]
-
-/-- Kept amount without `keep_within_quote` (solvent account, or a release of
-unbacked repayment): the ceiling of the backed value in tokens (`floor`, or
-`floor + 1` when `floor` does not cover it), capped at the leg amount. It is
-in `[1, amount]`, and either it is the whole amount or its exact value
-`a·10^(18−dec)·p/W` covers the kept USD `usd − rem`. -/
-theorem ceil_amount_spec (env : Env) (usd rem price : math.fp.Wad) (dec : Std.U32)
-    (amount : Std.I128)
-    (hrem : 0 < rem.val) (hlt : rem.val < usd.val) (hp : 0 < price.val) (hdec : dec.val ≤ 18)
-    (hfit : usd.val * 10^18 ≤ (2^127 - 1) * price.val) (ham : 0 < amount.val) :
-    (do
-      let kept_usd ← math.fp.Wad.checked_sub usd env rem
-      let w ← math.fp.Wad.div_floor kept_usd env price
-      let floor ← math.fp.Wad.to_token_floor w env dec
-      let w1 ← math.fp.Wad.from_token env floor dec
-      let w2 ← math.fp.Wad.mul_floor w1 env price
-      let covered ← core.cmp.PartialOrd.ge.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad
-        w2 kept_usd
-      let floor1 ← if covered then ok floor else floor + 1#i128
-      ok (core.cmp.impls.OrdI128.min floor1 amount)) ⦃ a =>
-        0 < a.val ∧ a.val ≤ amount.val ∧
-        (a.val = amount.val ∨ (usd.val - rem.val) * 10^18 ≤ a.val * 10^(18 - dec.val) * price.val) ⦄ := by
-  unfold math.fp.Wad.checked_sub
-  step with checked_sub_nonneg_spec env usd rem hrem.le hlt.le as ⟨k, hk⟩
-  have hk0 : 0 < k.val := by linarith
-  have hkW : k.val * 10^18 < (2^127 - 1) * price.val := by
-    have hku : k.val < usd.val := by linarith
-    have : k.val * 10^18 < usd.val * 10^18 := mul_lt_mul_of_pos_right hku (by norm_num)
-    linarith
-  step with rp_div_floor_spec env k price hk0.le hp (by nlinarith) as ⟨w, hw⟩
-  have hw' := (isFloor_pos hp).mp hw
-  have hw0 : 0 ≤ w.val := IsFloor.nonneg_of hp hw (by positivity)
-  have hwhi : w.val < 2^127 - 1 := by
-    by_contra h
-    have : (2^127 - 1) * price.val ≤ w.val * price.val :=
-      mul_le_mul_of_nonneg_right (not_lt.mp h) hp.le
-    linarith [hw'.1]
-  step with rp_to_token_floor_spec env w dec hdec hw0 as ⟨f, hf⟩
-  have hS : (0 : Int) < 10^(18 - dec.val) := by positivity
-  have hf' := (isFloor_pos hS).mp hf
-  have hf0 : 0 ≤ f.val := IsFloor.nonneg_of hS hf hw0
-  have hfS : f.val * 10^(18 - dec.val) ≤ w.val := hf'.1
-  step with from_token_spec env f dec hdec (by constructor <;> nlinarith) as ⟨w1, hw1⟩
-  have hw10 : 0 ≤ w1.val := by rw [hw1]; positivity
-  have hw1p : w1.val * price.val < 2^127 * 10^18 := by
-    have : w1.val * price.val ≤ w.val * price.val := by
-      rw [hw1]; exact mul_le_mul_of_nonneg_right hfS hp.le
-    have hkb := k.hBounds
-    simp only [IScalarTy.numBits] at hkb
-    have : k.val * 10^18 < 2^127 * 10^18 := mul_lt_mul_of_pos_right (by omega) (by norm_num)
-    linarith [hw'.1]
-  step with rp_mul_floor_spec env w1 price hw10 hp.le hw1p as ⟨w2, hw2⟩
-  have hw2' := (isFloor_pos (by norm_num : (0:Int) < 10^18)).mp hw2
-  simp only [wad_ge, bind_ok]
-  generalize hSdef : (10:Int)^(18 - dec.val) = S at hS hf' hfS hw1
-  by_cases hcov : k.val ≤ w2.val
-  · simp only [hcov, decide_true, ↓reduceIte, bind_ok, WP.spec_ok,
-      core.cmp.impls.OrdI128.min_val]
-    have hf1 : 1 ≤ f.val := by
-      by_contra h
-      have hf00 : f.val = 0 := by omega
-      rw [hf00, zero_mul] at hw1
-      rw [hw1, zero_mul] at hw2'
-      have : w2.val * 10^18 ≤ 0 := hw2'.1
-      have : w2.val ≤ 0 := by nlinarith
-      omega
-    refine ⟨lt_min (by omega) ham, min_le_right _ _, ?_⟩
-    rcases le_total f.val amount.val with hle | hle
-    · right
-      rw [min_eq_left hle, ← hk]
-      have : k.val * 10^18 ≤ w2.val * 10^18 := mul_le_mul_of_nonneg_right hcov (by norm_num)
-      rw [← hw1]; linarith [hw2'.1]
-    · left; exact min_eq_right hle
-  · simp only [hcov, decide_false, ↓reduceIte, Bool.false_eq_true]
-    step as ⟨f1, hf1⟩
-    simp only [core.cmp.impls.OrdI128.min_val]
-    refine ⟨lt_min (by omega) ham, min_le_right _ _, ?_⟩
-    rcases le_total f1.val amount.val with hle | hle
-    · right
-      rw [min_eq_left hle, ← hk, hf1]
-      -- k·W < (w+1)·p ≤ (f+1)·S·p
-      have h1 : w.val + 1 ≤ (f.val + 1) * S := by linarith [hf'.2]
-      have h2 : (w.val + 1) * price.val ≤ (f.val + 1) * S * price.val :=
-        mul_le_mul_of_nonneg_right h1 hp.le
-      linarith [hw'.2]
-    · left; exact min_eq_right hle
-
 /-! ## Pure arithmetic of the kept amounts -/
 
 /-- `keep_within_quote`: `a = min(⌊⌊kept·W/p⌋/S⌋, amount)` is in `[0, amount]`
@@ -160,7 +37,7 @@ theorem keep_amount_arith {S p usd rem kw w0 fi amount : Int} (hS : 0 < S) (hp :
 
 /-- Without `keep_within_quote`, covered case: `a = min(f, amount)` with
 `⌊f·S·p/W⌋ ≥ kept > 0`; then `a ≥ 1` and either `a = amount` or `kept·W ≤ a·S·p`. -/
-theorem ceil_covered_arith {S p usd rem kw f v1 v2 amount : Int} (hS : 0 < S) (hp : 0 < p)
+theorem ceil_covered_arith {S p usd rem kw f v1 v2 amount : Int}
     (hkw : kw = usd - rem) (hk0 : 0 < kw) (hf0 : 0 ≤ f) (hv1 : v1 = f * S)
     (hv2 : v2 * 10^18 ≤ v1 * p ∧ v1 * p < v2 * 10^18 + 10^18) (hcv : kw ≤ v2) (ham : 0 < amount) :
     0 < min f amount ∧ min f amount ≤ amount ∧
@@ -183,7 +60,7 @@ theorem ceil_covered_arith {S p usd rem kw f v1 v2 amount : Int} (hS : 0 < S) (h
 
 /-- Without `keep_within_quote`, uncovered case: `a = min(f + 1, amount)`; then
 `a ≥ 1` and either `a = amount` or `kept·W ≤ a·S·p` (the ceiling covers). -/
-theorem ceil_uncovered_arith {S p usd rem kw w0 f amount : Int} {f1 : Int} (hS : 0 < S) (hp : 0 < p)
+theorem ceil_uncovered_arith {S p usd rem kw w0 f amount : Int} {f1 : Int} (hp : 0 < p)
     (hkw : kw = usd - rem) (hw : w0 * p ≤ kw * 10^18 ∧ kw * 10^18 < w0 * p + p)
     (hf : f * S ≤ w0 ∧ w0 < f * S + S) (hf0 : 0 ≤ f) (hf1 : f1 = f + 1) (ham : 0 < amount) :
     0 < min f1 amount ∧ min f1 amount ≤ amount ∧
@@ -457,6 +334,31 @@ theorem inv_remove {L : List types.RepayEntry} {r0 : List types.PaymentTuple} {E
     rw [rp_drop_mid' hlen'] at hx
     exact hz (by linarith) x (by rw [rp_drop_mid hlen']; exact hx)
 
+private theorem partial_trim_usd_spec (env : Env) (e : types.RepayEntry) (a : Std.I128)
+    (ha0 : 0 ≤ a.val) (hale : a.val ≤ e.amount.val)
+    (hp : 0 < e.feed.price_wad.val) (hdec : e.feed.asset_decimals.val ≤ 18)
+    (hfitA : e.amount.val * 10^(18 - e.feed.asset_decimals.val) < 2^127)
+    (hfitT : tokUsd e.amount.val e.feed.asset_decimals.val e.feed.price_wad.val < 2^127) :
+    (do
+      let w ← math.fp.Wad.from_token env a e.feed.asset_decimals
+      math.fp.Wad.mul w env e.feed.price_wad) ⦃ w1 =>
+        w1.val = huD (a.val * 10^(18 - e.feed.asset_decimals.val) * e.feed.price_wad.val) (10^18) ∧
+        0 ≤ w1.val ⦄ := by
+  have hS : (0:Int) < 10^(18 - e.feed.asset_decimals.val) := by positivity
+  have haS' : a.val * 10^(18 - e.feed.asset_decimals.val) ≤
+      e.amount.val * 10^(18 - e.feed.asset_decimals.val) :=
+    mul_le_mul_of_nonneg_right hale hS.le
+  step with from_token_spec env a e.feed.asset_decimals hdec
+    (by constructor <;> nlinarith) as ⟨w, hw⟩
+  have hw0 : 0 ≤ w.val := by rw [hw]; positivity
+  have htokle : huD (w.val * e.feed.price_wad.val) (10^18) ≤
+      tokUsd e.amount.val e.feed.asset_decimals.val e.feed.price_wad.val := by
+    rw [hw]; unfold tokUsd; apply rp_huD_mono (by norm_num)
+    exact mul_le_mul_of_nonneg_right haS' hp.le
+  step with rp_mul_spec env w e.feed.price_wad hw0 hp.le (by linarith) as ⟨w1, hw1⟩
+  have hw10 : 0 ≤ w1.val := by rw [hw1]; apply rp_huD_nonneg (by norm_num); positivity
+  exact ⟨by rw [hw1, hw], hw10⟩
+
 /-- **Loop invariant of `process_excess_payment`.** From any state satisfying `ExcessInv` at index `k` (with `idx = k`), the generated loop returns (never aborts) an output satisfying `ExcessPost`. Induction on `k`; each iteration keeps, trims or removes leg `L[k−1]`. -/
 theorem excess_loop_spec (env : Env) (L : List types.RepayEntry) (r0 : List types.PaymentTuple)
     (E : Int) (keep : Bool) (hok : ∀ e ∈ L, ExcessLegOK keep e) :
@@ -552,21 +454,11 @@ theorem excess_loop_spec (env : Env) (L : List types.RepayEntry) (r0 : List type
       obtain ⟨ha0, hale, haS⟩ := keep_amount_arith hS hp hkw hw0f hfi hw0nn hamp
       rw [← core.cmp.impls.OrdI128.min_val] at ha0 hale haS
       generalize core.cmp.impls.OrdI128.min fi e.amount = a at ha0 hale haS ⊢
-      have haS' : a.val * 10^(18 - e.feed.asset_decimals.val) ≤
-          e.amount.val * 10^(18 - e.feed.asset_decimals.val) :=
-        mul_le_mul_of_nonneg_right hale hS.le
-      step with from_token_spec env a e.feed.asset_decimals hdec
-        (by constructor <;> nlinarith) as ⟨w, hw⟩
-      have hw0 : 0 ≤ w.val := by rw [hw]; positivity
-      have htokle : huD (w.val * e.feed.price_wad.val) (10^18) ≤
-          tokUsd e.amount.val e.feed.asset_decimals.val e.feed.price_wad.val := by
-        rw [hw]; unfold tokUsd; apply rp_huD_mono (by norm_num)
-        exact mul_le_mul_of_nonneg_right haS' hp.le
-      step with rp_mul_spec env w e.feed.price_wad hw0 hp.le (by linarith) as ⟨w1, hw1⟩
+      rw [← Std.bind_assoc]
+      apply WP.spec_bind (partial_trim_usd_spec env e a ha0 hale hp hdec hfitA hfitT)
+      rintro w1 ⟨hw1, hw10⟩
       have hw1le : w1.val ≤ e.usd_wad.val - rem.val := by
-        rw [hw1, hw]; apply rp_huD_le_of (by norm_num); linarith [haS]
-      have hw10 : 0 ≤ w1.val := by
-        rw [hw1]; apply rp_huD_nonneg (by norm_num); positivity
+        rw [hw1]; apply rp_huD_le_of (by norm_num); linarith [haS]
       have hnlt : ¬ (e.usd_wad.val < w1.val) := by linarith
       simp only [wad_min, hnlt, ↓reduceIte, bind_ok,
         aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone, aeneas_soroban_shim.Vec.push_back,
@@ -639,42 +531,31 @@ theorem excess_loop_spec (env : Env) (L : List types.RepayEntry) (r0 : List type
       by_cases hcv : kw.val ≤ v2.val
       on_goal 1 =>
         simp only [hcv, decide_true, ↓reduceIte, bind_ok]
-        obtain ⟨ha1, hale, hcov⟩ := ceil_covered_arith hS hp hkw hk0 hf0 hv1 hv2' hcv hamp
+        obtain ⟨ha1, hale, hcov⟩ := ceil_covered_arith hkw hk0 hf0 hv1 hv2' hcv hamp
         rw [← core.cmp.impls.OrdI128.min_val] at ha1 hale hcov
         generalize core.cmp.impls.OrdI128.min f e.amount = a at ha1 hale hcov ⊢
       on_goal 2 =>
         simp only [hcv, decide_false, Bool.false_eq_true, ↓reduceIte, bind_ok]
         step as ⟨f1, hf1⟩
-        obtain ⟨ha1, hale, hcov⟩ := ceil_uncovered_arith hS hp hkw hw' hf' hf0 hf1 hamp
+        obtain ⟨ha1, hale, hcov⟩ := ceil_uncovered_arith hp hkw hw' hf' hf0 hf1 hamp
         rw [← core.cmp.impls.OrdI128.min_val] at ha1 hale hcov
         generalize core.cmp.impls.OrdI128.min f1 e.amount = a at ha1 hale hcov ⊢
       all_goals
-        have haS' : a.val * 10^(18 - e.feed.asset_decimals.val) ≤
-            e.amount.val * 10^(18 - e.feed.asset_decimals.val) :=
-          mul_le_mul_of_nonneg_right hale hS.le
-        step with from_token_spec env a e.feed.asset_decimals hdec
-          (by constructor <;> nlinarith) as ⟨w, hw⟩
-        have hw0 : 0 ≤ w.val := by rw [hw]; positivity
-        have htokle : huD (w.val * e.feed.price_wad.val) (10^18) ≤
-            tokUsd e.amount.val e.feed.asset_decimals.val e.feed.price_wad.val := by
-          rw [hw]; unfold tokUsd; apply rp_huD_mono (by norm_num)
-          exact mul_le_mul_of_nonneg_right haS' hp.le
-        step with rp_mul_spec env w e.feed.price_wad hw0 hp.le (by linarith) as ⟨w1, hw1⟩
+        rw [← Std.bind_assoc]
+        apply WP.spec_bind (partial_trim_usd_spec env e a ha1.le hale hp hdec hfitA hfitT)
+        rintro w1 ⟨hw1, hw10⟩
         have hw1ge : e.usd_wad.val - rem.val ≤ w1.val := by
           rcases hcov with heq | hcv
           · have := hback rfl
-            rw [hw1, hw, heq]; unfold tokUsd at this; linarith
-          · rw [hw1, hw]; exact rp_huD_ge_of (by norm_num) hcv
-        have hw10 : 0 ≤ w1.val := by
-          rw [hw1]; apply rp_huD_nonneg (by norm_num); positivity
+            rw [hw1, heq]; unfold tokUsd at this; linarith
+          · rw [hw1]; exact rp_huD_ge_of (by norm_num) hcv
         have ha00 : ¬ (a = 0#i128) := fun h => by rw [h] at ha1; simp at ha1
         rcases lt_or_ge e.usd_wad.val w1.val with hlt2 | hlt2
         · simp only [wad_min, hlt2, ↓reduceIte, bind_ok,
             aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone,
             aeneas_soroban_shim.Vec.push_back, math.fp.Wad.raw]
           step as ⟨r, hr⟩
-          simp only [trim_refund_step, bind_ok]
-          simp only [ha00, ↓reduceIte, hset, bind_ok]
+          simp only [trim_refund_step, bind_ok, ha00, ↓reduceIte, hset]
           have hi := inv_partial hinv0 he
             (LegFate.trim a e.usd_wad r ha1 hale husd0 (le_refl _) hr)
             (by simp [usdSum]) (fun h => by cases h) (fun _ => by simp [usdSum]; linarith)
@@ -686,8 +567,7 @@ theorem excess_loop_spec (env : Env) (L : List types.RepayEntry) (r0 : List type
             aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone,
             aeneas_soroban_shim.Vec.push_back, math.fp.Wad.raw]
           step as ⟨r, hr⟩
-          simp only [trim_refund_step, bind_ok]
-          simp only [ha00, ↓reduceIte, hset, bind_ok]
+          simp only [trim_refund_step, bind_ok, ha00, ↓reduceIte, hset]
           have hi := inv_partial hinv0 he
             (LegFate.trim a w1 r ha1 hale hw10 hlt2 hr)
             (by simp [usdSum]; linarith) (fun h => by cases h) (fun _ => by simp [usdSum]; linarith)

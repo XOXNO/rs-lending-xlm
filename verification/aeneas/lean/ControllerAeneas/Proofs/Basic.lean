@@ -28,10 +28,9 @@ namespace ControllerAeneas.Proofs
     core.cmp.PartialOrd.le.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad a b
       = ok (decide (a.val ≤ b.val)) := by
   simp only [core.cmp.PartialOrd.le.trait_default, core.cmp.PartialOrd.le.default,
-    core.cmp.PartialOrd.le_body, math.fp.Wad.Insts.CoreCmpPartialOrdWad,
+    core.cmp.PartialOrd.le_body,
     math.fp.Wad.Insts.CoreCmpPartialOrdWad.partial_cmp,
-    math.fp.Wad.Insts.CoreCmpOrd.cmp, core.cmp.impls.OrdI128.cmp, bind_ok, Option.some.injEq]
-  congr 1
+    math.fp.Wad.Insts.CoreCmpOrd.cmp, core.cmp.impls.OrdI128.cmp, bind_ok]
   rcases lt_trichotomy a.val b.val with h | h | h
   · simp [compare_lt_iff_lt.mpr h, h.le]
   · simp [compare_eq_iff_eq.mpr h, h.le]
@@ -48,10 +47,9 @@ namespace ControllerAeneas.Proofs
     core.cmp.PartialOrd.ge.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad a b
       = ok (decide (b.val ≤ a.val)) := by
   simp only [core.cmp.PartialOrd.ge.trait_default, core.cmp.PartialOrd.ge.default,
-    core.cmp.PartialOrd.ge_body, math.fp.Wad.Insts.CoreCmpPartialOrdWad,
+    core.cmp.PartialOrd.ge_body,
     math.fp.Wad.Insts.CoreCmpPartialOrdWad.partial_cmp,
-    math.fp.Wad.Insts.CoreCmpOrd.cmp, core.cmp.impls.OrdI128.cmp, bind_ok, Option.some.injEq]
-  congr 1
+    math.fp.Wad.Insts.CoreCmpOrd.cmp, core.cmp.impls.OrdI128.cmp, bind_ok]
   rcases lt_trichotomy a.val b.val with h | h | h
   · simp [compare_lt_iff_lt.mpr h, not_le.mpr h]
   · simp [compare_eq_iff_eq.mpr h, h.ge]
@@ -61,10 +59,9 @@ namespace ControllerAeneas.Proofs
     core.cmp.Ord.min.trait_default math.fp.Wad.Insts.CoreCmpOrd a b
       = ok (if b.val < a.val then b else a) := by
   simp only [core.cmp.Ord.min.trait_default, core.cmp.Ord.min.default, core.cmp.Ord.min_body,
-    math.fp.Wad.Insts.CoreCmpOrd, math.fp.Wad.Insts.CoreCmpPartialOrdWad,
     core.cmp.PartialOrd.lt.default, core.cmp.PartialOrd.lt_body,
     math.fp.Wad.Insts.CoreCmpPartialOrdWad.partial_cmp, math.fp.Wad.Insts.CoreCmpOrd.cmp,
-    core.cmp.impls.OrdI128.cmp, bind_ok, Option.some.injEq]
+    core.cmp.impls.OrdI128.cmp, bind_ok]
   by_cases h : b.val < a.val
   · simp [compare_lt_iff_lt.mpr h]; intro h'; omega
   · simp [compare_lt_iff_lt, h]
@@ -73,10 +70,9 @@ theorem wad_max_if (a b : math.fp.Wad) :
     core.cmp.Ord.max.trait_default math.fp.Wad.Insts.CoreCmpOrd a b
       = ok (if b.val < a.val then a else b) := by
   simp only [core.cmp.Ord.max.trait_default, core.cmp.Ord.max.default, core.cmp.Ord.max_body,
-    math.fp.Wad.Insts.CoreCmpOrd, math.fp.Wad.Insts.CoreCmpPartialOrdWad,
     core.cmp.PartialOrd.lt.default, core.cmp.PartialOrd.lt_body,
     math.fp.Wad.Insts.CoreCmpPartialOrdWad.partial_cmp, math.fp.Wad.Insts.CoreCmpOrd.cmp,
-    core.cmp.impls.OrdI128.cmp, bind_ok, Option.some.injEq]
+    core.cmp.impls.OrdI128.cmp, bind_ok]
   by_cases h : b.val < a.val
   · simp [compare_lt_iff_lt.mpr h]; intro h'; omega
   · simp [compare_lt_iff_lt, h]
@@ -123,10 +119,9 @@ theorem wad_max_if (a b : math.fp.Wad) :
     core.cmp.PartialOrd.le.trait_default math.fp.Bps.Insts.CoreCmpPartialOrdBps a b
       = ok (decide (a.val ≤ b.val)) := by
   simp only [core.cmp.PartialOrd.le.trait_default, core.cmp.PartialOrd.le.default,
-    core.cmp.PartialOrd.le_body, math.fp.Bps.Insts.CoreCmpPartialOrdBps,
+    core.cmp.PartialOrd.le_body,
     math.fp.Bps.Insts.CoreCmpPartialOrdBps.partial_cmp,
-    math.fp.Bps.Insts.CoreCmpOrd.cmp, core.cmp.impls.OrdI128.cmp, bind_ok, Option.some.injEq]
-  congr 1
+    math.fp.Bps.Insts.CoreCmpOrd.cmp, core.cmp.impls.OrdI128.cmp, bind_ok]
   rcases lt_trichotomy a.val b.val with h | h | h
   · simp [compare_lt_iff_lt.mpr h, h.le]
   · simp [compare_eq_iff_eq.mpr h, h.le]
@@ -143,10 +138,9 @@ theorem wad_max_if (a b : math.fp.Wad) :
     core.cmp.PartialOrd.ge.trait_default math.fp.Bps.Insts.CoreCmpPartialOrdBps a b
       = ok (decide (b.val ≤ a.val)) := by
   simp only [core.cmp.PartialOrd.ge.trait_default, core.cmp.PartialOrd.ge.default,
-    core.cmp.PartialOrd.ge_body, math.fp.Bps.Insts.CoreCmpPartialOrdBps,
+    core.cmp.PartialOrd.ge_body,
     math.fp.Bps.Insts.CoreCmpPartialOrdBps.partial_cmp,
-    math.fp.Bps.Insts.CoreCmpOrd.cmp, core.cmp.impls.OrdI128.cmp, bind_ok, Option.some.injEq]
-  congr 1
+    math.fp.Bps.Insts.CoreCmpOrd.cmp, core.cmp.impls.OrdI128.cmp, bind_ok]
   rcases lt_trichotomy a.val b.val with h | h | h
   · simp [compare_lt_iff_lt.mpr h, not_le.mpr h]
   · simp [compare_eq_iff_eq.mpr h, h.ge]

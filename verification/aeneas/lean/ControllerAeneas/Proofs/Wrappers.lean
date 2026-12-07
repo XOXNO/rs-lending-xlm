@@ -52,59 +52,7 @@ theorem apply_to_ray_ceil_eq (env : Env) (b : math.fp.Bps) (v : math.fp.Ray) :
 
 /-! ## A ratio at most one keeps the floor in range -/
 
-/-- A floor `⌊x·num/den⌋` with `0 ≤ num < den` lies between `x` and 0, so it
-fits `i128`. -/
-theorem floor_ratio_fits (x num den : Int) (hn : 0 ≤ num) (hnd : num < den)
-    (hx : -2^127 ≤ x ∧ x < 2^127) :
-    ∃ q, IsFloor (x * num) den q ∧ -2^127 ≤ q ∧ q < 2^127 := by
-  obtain ⟨q, hq⟩ := isFloor_exists (x * num) den (by omega)
-  have hq' := (isFloor_pos (by omega)).mp hq
-  refine ⟨q, hq, ?_, ?_⟩
-  · by_contra h
-    have : q + 1 ≤ -2^127 := by omega
-    have h1 : (q + 1) * den ≤ -2^127 * den := mul_le_mul_of_nonneg_right this (by omega)
-    rcases le_or_gt 0 x with hx0 | hx0
-    · nlinarith
-    · have : x * den ≤ x * num := mul_le_mul_of_nonpos_left hnd.le hx0.le
-      nlinarith
-  · by_contra h
-    have h1 : 2^127 * den ≤ q * den := mul_le_mul_of_nonneg_right (by omega) (by omega)
-    rcases le_or_gt 0 x with hx0 | hx0
-    · have : x * num ≤ x * den := mul_le_mul_of_nonneg_left hnd.le hx0
-      nlinarith
-    · have : x * num ≤ 0 := mul_nonpos_of_nonpos_of_nonneg hx0.le hn
-      nlinarith
-
-/-- The same with `0 ≤ num ≤ den`, `0 < den`, for a non-negative `x`: the
-floor is in `[0, x]`. -/
-theorem floor_ratio_le (x num den : Int) (hx : 0 ≤ x) (hn : 0 ≤ num) (hnd : num ≤ den)
-    (hd : 0 < den) {q : Int} (hq : IsFloor (x * num) den q) : 0 ≤ q ∧ q ≤ x := by
-  have hq' := (isFloor_pos hd).mp hq
-  have h1 : x * num ≤ x * den := mul_le_mul_of_nonneg_left hnd hx
-  have h2 : 0 ≤ x * num := mul_nonneg hx hn
-  constructor
-  · by_contra h
-    have : (q + 1) * den ≤ 0 := mul_nonpos_of_nonpos_of_nonneg (by omega) hd.le
-    nlinarith
-  · by_contra h
-    have : (x + 1) * den ≤ q * den := mul_le_mul_of_nonneg_right (by omega) hd.le
-    nlinarith
-
-/-- Ceiling counterpart: for `0 ≤ x`, `0 ≤ num ≤ den`, `0 < den`, the
-ceiling `⌈x·num/den⌉` exists and lies in `[0, x]`. -/
-theorem ceil_ratio_le (x num den : Int) (hx : 0 ≤ x) (hn : 0 ≤ num) (hnd : num ≤ den)
-    (hd : 0 < den) : ∃ c, IsCeil (x * num) den c ∧ 0 ≤ c ∧ c ≤ x := by
-  obtain ⟨c, hc⟩ := isCeil_exists (x * num) den (by omega)
-  have hc' := (isCeil_pos hd).mp hc
-  have h1 : x * num ≤ x * den := mul_le_mul_of_nonneg_left hnd hx
-  have h2 : 0 ≤ x * num := mul_nonneg hx hn
-  refine ⟨c, hc, ?_, ?_⟩
-  · by_contra h
-    have : c * den ≤ (-1) * den := mul_le_mul_of_nonneg_right (by omega) hd.le
-    nlinarith
-  · by_contra h
-    have : (x + 1) * den ≤ c * den := mul_le_mul_of_nonneg_right (by omega) hd.le
-    nlinarith
+export FixedPoint.Rounding (floor_ratio_fits floor_ratio_le ceil_ratio_le)
 
 /-! ## `Ray::mul_wad_ratio_floor` -/
 

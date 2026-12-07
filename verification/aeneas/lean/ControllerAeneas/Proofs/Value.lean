@@ -117,6 +117,23 @@ theorem ceil_chain_bounds (R B W M s i p c1 c2 c3 : Int) (hR : 0 < R) (hB : 1 �
     have : M * (W * R * B) ≤ c3 * (W * R * B) := mul_le_mul_of_nonneg_right (by omega) hWRB.le
     nlinarith
 
+private theorem ceil_chain_setup (s i p : Int) (hs : 0 ≤ s) (hi : 0 ≤ i) (hp : 0 ≤ p)
+    (hA : s * i + 10^27 ≤ 2^127 * 10^27)
+    (hB : (s * i + 2 * 10^27 * 10^9) * p + 10^18 * 10^27 * 10^9
+      ≤ 2^127 * (10^18 * 10^27 * 10^9)) :
+    ∃ c1 c2 c3 : Int,
+      IsCeil (s * i) (10^27) c1 ∧ IsCeil c1 (10^9) c2 ∧ IsCeil (c2 * p) (10^18) c3 ∧
+      0 ≤ c1 ∧ c1 < 2^127 ∧ 0 ≤ c2 ∧ 0 ≤ c3 ∧ c3 < 2^127 := by
+  obtain ⟨c1, hc1⟩ := isCeil_exists (s * i) (10^27) (by norm_num)
+  obtain ⟨c2, hc2⟩ := isCeil_exists c1 (10^9) (by norm_num)
+  obtain ⟨c3, hc3⟩ := isCeil_exists (c2 * p) (10^18) (by norm_num)
+  obtain ⟨hc1M, hc3M⟩ := ceil_chain_bounds _ _ _ _ _ _ _ c1 c2 c3 (by norm_num) (by norm_num)
+    (by norm_num) hp hc1 hc2 hc3 hA hB
+  have hc1n : 0 ≤ c1 := IsCeil.ge_of (by norm_num) hc1 (by simpa using mul_nonneg hs hi)
+  have hc2n : 0 ≤ c2 := IsCeil.ge_of (by norm_num) hc2 (by simpa using hc1n)
+  have hc3n : 0 ≤ c3 := IsCeil.ge_of (by norm_num) hc3 (by simpa using mul_nonneg hc2n hp)
+  exact ⟨c1, c2, c3, hc1, hc2, hc3, hc1n, hc1M, hc2n, hc3n, hc3M⟩
+
 /-- **`position_value_floor` is the exact floor chain.** For non-negative
 `scaled`, `index` and `price` satisfying the domain bound, the call returns
 (does not abort) `⌊⌊⌊scaled·index / R⌋ / B⌋ · price / W⌋`.
@@ -136,11 +153,8 @@ theorem position_value_floor_spec (env : Env) (s i p : Std.I128)
       ∃ f1 f2, IsFloor (s.val * i.val) (10^27) f1 ∧ IsFloor f1 (10^9) f2 ∧
         IsFloor (f2 * p.val) (10^18) v.val ⦄ := by
   have hsi : 0 ≤ s.val * i.val := mul_nonneg hs hi
-  obtain ⟨c1, hc1⟩ := isCeil_exists (s.val * i.val) (10^27) (by norm_num)
-  obtain ⟨c2, hc2⟩ := isCeil_exists c1 (10^9) (by norm_num)
-  obtain ⟨c3, hc3⟩ := isCeil_exists (c2 * p.val) (10^18) (by norm_num)
-  obtain ⟨hc1M, hc3M⟩ := ceil_chain_bounds _ _ _ _ _ _ _ c1 c2 c3 (by norm_num) (by norm_num)
-    (by norm_num) hp hc1 hc2 hc3 hA hB
+  obtain ⟨c1, c2, c3, hc1, hc2, hc3, -, hc1M, -, -, hc3M⟩ :=
+    ceil_chain_setup s.val i.val p.val hs hi hp hA hB
   have hc1' := (isCeil_pos (by norm_num)).mp hc1
   have hc2' := (isCeil_pos (by norm_num)).mp hc2
   obtain ⟨q1, hq1⟩ := isFloor_exists (s.val * i.val) (10^27) (by norm_num)
@@ -153,7 +167,6 @@ theorem position_value_floor_spec (env : Env) (s i p : Std.I128)
   rw [RAY_val] at ha1
   have ha1n : 0 ≤ a1.val := IsFloor.nonneg_of (by norm_num) ha1 hsi
   have ha1c : a1.val ≤ c1 := IsFloor.le_of (by norm_num) ha1 hc1'.1
-  try simp only [bind_ok]
   step with to_wad_floor_spec env a1 ha1n as ⟨a2, ha2⟩
   have ha2n : 0 ≤ a2.val := IsFloor.nonneg_of (by norm_num) ha2 ha1n
   have ha2c : a2.val ≤ c2 := IsFloor.le_of (by norm_num) ha2 (by linarith [hc2'.1])
@@ -183,11 +196,8 @@ theorem position_value_spec (env : Env) (s i p : Std.I128)
       ∃ h1 h2, IsHalfUp (s.val * i.val) (10^27) h1 ∧ IsHalfUp h1 (10^9) h2 ∧
         IsHalfUp (h2 * p.val) (10^18) v.val ⦄ := by
   have hsi : 0 ≤ s.val * i.val := mul_nonneg hs hi
-  obtain ⟨c1, hc1⟩ := isCeil_exists (s.val * i.val) (10^27) (by norm_num)
-  obtain ⟨c2, hc2⟩ := isCeil_exists c1 (10^9) (by norm_num)
-  obtain ⟨c3, hc3⟩ := isCeil_exists (c2 * p.val) (10^18) (by norm_num)
-  obtain ⟨hc1M, hc3M⟩ := ceil_chain_bounds _ _ _ _ _ _ _ c1 c2 c3 (by norm_num) (by norm_num)
-    (by norm_num) hp hc1 hc2 hc3 hA hB
+  obtain ⟨c1, c2, c3, hc1, hc2, hc3, -, hc1M, -, -, hc3M⟩ :=
+    ceil_chain_setup s.val i.val p.val hs hi hp hA hB
   have hc1' := (isCeil_pos (by norm_num)).mp hc1
   have hc2' := (isCeil_pos (by norm_num)).mp hc2
   have hc3' := (isCeil_pos (by norm_num)).mp hc3
@@ -200,7 +210,6 @@ theorem position_value_spec (env : Env) (s i p : Std.I128)
   rw [RAY_val] at ha1
   have ha1n : 0 ≤ a1.val := IsHalfUp.nonneg (by norm_num) hsi ha1
   have ha1c : a1.val ≤ c1 := IsHalfUp.le_of (by norm_num) ha1 hc1'.1
-  try simp only [bind_ok]
   step with to_wad_spec env a1 ha1n as ⟨a2, ha2⟩
   have ha2n : 0 ≤ a2.val := IsHalfUp.nonneg (by norm_num) ha1n ha2
   have ha2c : a2.val ≤ c2 := IsHalfUp.le_of (by norm_num) ha2 (by linarith [hc2'.1])
@@ -226,22 +235,14 @@ theorem position_value_ceil_spec (env : Env) (s i p : Std.I128)
     rates.value.position_value_ceil env s i p ⦃ v =>
       ∃ c1 c2, IsCeil (s.val * i.val) (10^27) c1 ∧ IsCeil c1 (10^9) c2 ∧
         IsCeil (c2 * p.val) (10^18) v.val ⦄ := by
-  have hsi : 0 ≤ s.val * i.val := mul_nonneg hs hi
-  obtain ⟨c1, hc1⟩ := isCeil_exists (s.val * i.val) (10^27) (by norm_num)
-  obtain ⟨c2, hc2⟩ := isCeil_exists c1 (10^9) (by norm_num)
-  obtain ⟨c3, hc3⟩ := isCeil_exists (c2 * p.val) (10^18) (by norm_num)
-  obtain ⟨hc1M, hc3M⟩ := ceil_chain_bounds _ _ _ _ _ _ _ c1 c2 c3 (by norm_num) (by norm_num)
-    (by norm_num) hp hc1 hc2 hc3 hA hB
-  have hc1n : 0 ≤ c1 := IsCeil.ge_of (by norm_num) hc1 (by simpa using hsi)
-  have hc2n : 0 ≤ c2 := IsCeil.ge_of (by norm_num) hc2 (by simpa using hc1n)
-  have hc3n : 0 ≤ c3 := IsCeil.ge_of (by norm_num) hc3 (by simpa using mul_nonneg hc2n hp)
+  obtain ⟨c1, c2, c3, hc1, hc2, hc3, hc1n, hc1M, hc2n, hc3n, hc3M⟩ :=
+    ceil_chain_setup s.val i.val p.val hs hi hp hA hB
   unfold rates.value.position_value_ceil math.fp.Ray.mul_ceil
   step with mul_div_ceil_spec env s i constants.production.shared.RAY
     (by rw [RAY_val]; norm_num)
     ⟨c1, by rw [RAY_val]; exact hc1, by omega, hc1M⟩ as ⟨a1, ha1⟩
   rw [RAY_val] at ha1
   have ha1e : a1.val = c1 := IsCeil.unique (by norm_num) ha1 hc1
-  try simp only [bind_ok]
   step with to_wad_ceil_spec env a1 as ⟨a2, ha2⟩
   rw [ha1e] at ha2
   have ha2e : a2.val = c2 := IsCeil.unique (by norm_num) ha2 hc2
@@ -357,7 +358,6 @@ theorem apply_to_wad_floor_spec (env : Env) (rate : math.fp.Bps) (v : math.fp.Wa
       nlinarith⟩ as ⟨w, hw⟩
   rw [WAD_val, BPS_val] at hw
   have hwe : w.val = rate.val * 10^14 := IsHalfUp.unique (by norm_num) hw hex
-  try simp only [bind_ok]
   unfold math.fp.Wad.mul_floor
   obtain ⟨q, hq⟩ := isFloor_exists (v.val * rate.val) (10^4) (by norm_num)
   have hq' := (isFloor_pos (by norm_num)).mp hq

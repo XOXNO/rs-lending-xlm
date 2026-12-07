@@ -1,9 +1,7 @@
 -- Hand-written: meanings for the functions Aeneas leaves abstract. Trusted base.
 --
 -- Three groups:
--- * Rust core library functions the Aeneas standard library does not model
---   yet. Each follows the Rust documentation. Copied from
---   `RatesAeneas/FunsExternal.lean`, plus `i128::from(u32)`.
+-- * The shared Rust `core` library models come from `SorobanLeanAeneas.CoreModels`.
 -- * The Soroban host's I256 functions, copied from
 --   `RatesAeneas/FunsExternal.lean`: exact integer arithmetic with the host's
 --   traps (add/sub/mul/div trap when the exact result leaves the 256-bit range,
@@ -25,6 +23,7 @@
 module
 public import Aeneas
 public import ControllerAeneas.Types
+public import SorobanLeanAeneas.CoreModels
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 open controller_aeneas
@@ -35,44 +34,6 @@ set_option linter.style.whitespace false
 set_option linter.style.setOption false
 set_option linter.style.longLine false
 set_option linter.internalConstructors false
-
-/-! ## Rust core library -/
-
-/-- `i128::from(u32)`: the same number; every `u32` fits `i128`. -/
-def I128.Insts.CoreConvertFromU32.from (x : Std.U32) : Result Std.I128 :=
-  IScalar.tryMk .I128 x.val
-
-/-- `i128::checked_pow`: the exact power when it fits `i128`, else `None`. -/
-def core.num.I128.checked_pow (x : Std.I128) (e : Std.U32) : Result (Option Std.I128) :=
-  ok (IScalar.tryMkOpt .I128 (x.val ^ e.val))
-
-/-- `u32::abs_diff`: `|a - b|`, which always fits. -/
-def core.num.U32.abs_diff (a b : Std.U32) : Result Std.U32 :=
-  UScalar.tryMk .U32 (if b.val ≤ a.val then a.val - b.val else b.val - a.val)
-
-def core.option.Option.unwrap_or_else {T : Type _} {F : Type _}
-    (inst : core.ops.function.FnOnce F Unit T) (o : Option T) (f : F) : Result T :=
-  match o with
-  | some x => ok x
-  | none => inst.call_once f ()
-
-def core.option.Option.and_then {T : Type _} {U : Type _} {F : Type _}
-    (inst : core.ops.function.FnOnce F T (Option U)) (o : Option T) (f : F) :
-    Result (Option U) :=
-  match o with
-  | some x => inst.call_once f x
-  | none => ok none
-
-/-- The `?` operator on `Option`: continue with the value, or break with `None`. -/
-def core.option.Option.Insts.CoreOpsTry_traitTry.branch {T : Type _} (o : Option T) :
-    Result (core.ops.control_flow.ControlFlow (Option Never) T) :=
-  match o with
-  | some x => ok (.Continue x)
-  | none => ok (.Break none)
-
-def core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-    (T : Type _) (_ : Option Never) : Result (Option T) :=
-  ok none
 
 /-! ## Soroban host: I256 -/
 
@@ -155,51 +116,6 @@ def aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next {T : T
   match (it : List T) with
   | [] => ok (none, ([] : List T))
   | x :: xs => ok (some x, xs)
-
-/-! ## Rust core library (added for the liquidation flow) -/
-
-/-- `i128::saturating_mul`: the exact product clamped to `[i128::MIN, i128::MAX]`. -/
-def core.num.I128.saturating_mul (a b : Std.I128) : Result Std.I128 :=
-  IScalar.tryMk .I128 (max (-2^127) (min (2^127 - 1) (a.val * b.val)))
-
-/-- `Option::map_or`: `f x` for `Some x`, the default for `None`. -/
-def core.option.Option.map_or {T : Type _} {U : Type _} {F : Type _}
-    (inst : core.ops.function.FnOnce F T U) (o : Option T) (d : U) (f : F) : Result U :=
-  match o with
-  | some x => inst.call_once f x
-  | none => ok d
-
-/-- `Iterator::all`: calls the predicate on each item front to back and stops
-at the first `false`; `true` when every item satisfies it (also when empty).
-Returns the iterator in the state where it stopped. -/
-def core.iter.traits.iterator.Iterator.all.default
-    {Self : Type _} {F : Type _} {Item : Type _}
-    (it : core.iter.traits.iterator.Iterator Self Item)
-    (fm : core.ops.function.FnMut F Item Bool) (s : Self) (f : F) : Result (Bool × Self) :=
-  loop (fun (p : Self × F) => do
-      let (o, s1) ← it.next p.1
-      match o with
-      | none => ok (ControlFlow.done (true, s1))
-      | some x => do
-        let (b, f1) ← fm.call_mut p.2 x
-        if b then ok (ControlFlow.cont (s1, f1)) else ok (ControlFlow.done (false, s1)))
-    (s, f)
-
-/-- `Iterator::find`: the first item (front to back) satisfying the
-predicate, or `None`; returns the iterator in the state where it stopped. -/
-def core.iter.traits.iterator.Iterator.find.default
-    {Self : Type _} {P : Type _} {Item : Type _}
-    (it : core.iter.traits.iterator.Iterator Self Item)
-    (fm : core.ops.function.FnMut P Item Bool) (s : Self) (f : P) :
-    Result (Option Item × Self) :=
-  loop (fun (p : Self × P) => do
-      let (o, s1) ← it.next p.1
-      match o with
-      | none => ok (ControlFlow.done (none, s1))
-      | some x => do
-        let (b, f1) ← fm.call_mut p.2 x
-        if b then ok (ControlFlow.done (some x, s1)) else ok (ControlFlow.cont (s1, f1)))
-    (s, f)
 
 /-! ## Soroban SDK: Address equality, more Vec methods -/
 

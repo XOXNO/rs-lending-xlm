@@ -11,6 +11,7 @@ and liquidation proofs:
 * `iter_typed_positions_spec` / `iter_debt_positions_spec`: the stand-in
   iterators yield the map's entries in order, converted field by field.
 -/
+import SorobanLeanAeneas.ResultLemmas
 import ControllerAeneas.Proofs.Basic
 
 open Aeneas Aeneas.Std Result
@@ -44,16 +45,8 @@ theorem mapLookup_some_any {K V : Type} (m : List (K × V)) (k : K) (v : V)
 
 /-- `i128::from(u32)` keeps the value. -/
 theorem i128_from_u32_val (x : Std.U32) :
-    I128.Insts.CoreConvertFromU32.from x ⦃ y => y.val = x.val ⦄ := by
-  have hx : x.val ≤ 4294967295 := by scalar_tac
-  simp only [I128.Insts.CoreConvertFromU32.from, IScalar.tryMk]
-  generalize hz : (x.val : Int) = z
-  have h := IScalar.tryMkOpt_eq IScalarTy.I128 z
-  cases hm : IScalar.tryMkOpt IScalarTy.I128 z with
-  | some y => rw [hm] at h; simp [Result.ofOption, h.1]
-  | none =>
-    rw [hm] at h; exfalso; apply h
-    simp only [IScalar.inBounds, IScalarTy.numBits]; omega
+    I128.Insts.CoreConvertFromU32.from x ⦃ y => y.val = x.val ⦄ :=
+  SorobanLeanAeneas.ResultLemmas.i128_from_u32_spec x
 
 /-- `Context::cached_price` on a cached asset returns the cached feed
 (`price = price_wad`, same decimals) and leaves the context unchanged. -/
