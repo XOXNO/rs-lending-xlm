@@ -87,8 +87,8 @@ theorem positive_of_ok (env : Env) (a : Std.I128) (u : Unit)
   simp [this, massert] at h
 
 /-- `massert b` returned: `b` held. -/
-theorem massert_ok {b : Prop} [Decidable b] {u : Unit} (h : massert b = ok u) : b := by
-  by_contra hc; simp [massert, hc] at h
+theorem massert_ok {b : Prop} [Decidable b] {u : Unit} (h : massert b = ok u) : b :=
+  SorobanLeanAeneas.ResultLemmas.massert_eq_ok h
 
 /-- `Cache::commit` never aborts (the storage write returns `()`), and
 returns the snapshot of the committed cache. -/
@@ -156,6 +156,46 @@ theorem PoolInv.of_eq {c c' : market_cache.Cache} (h : PoolInv c)
     PoolInv c' :=
   ⟨hs, hcash, hsi ▸ h.si_lo, hsi ▸ h.si_hi, hbi ▸ h.bi_lo, hbi ▸ h.bi_hi⟩
 
+theorem sync_bind_ok {α : Type} {env : Env} {k : types.pool.HubAssetKey}
+    {c : market_cache.Cache} (hsync : ops.synced_market env k = ok c)
+    {cont : market_cache.Cache → Result α} {r : α}
+    (h : (do let c0 ← ops.synced_market env k; cont c0) = ok r) : cont c = ok r := by
+  obtain ⟨c0, hs0, hcont⟩ := bind_eq_ok h
+  rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0; exact hcont
+
+theorem renew_bind_ok {α : Type} {env : Env} {k : types.pool.HubAssetKey}
+    {c : market_cache.Cache} (hsync : ops.synced_market env k = ok c)
+    {cont : market_cache.Cache → Result α} {r : α}
+    (h : (do let c0 ← ops.renewed_market env k; cont c0) = ok r) : cont c = ok r := by
+  obtain ⟨c0, hs0, hcont⟩ := bind_eq_ok h
+  have hs0' := renewed_market_ok env k c0 hs0
+  rw [hsync] at hs0'; simp only [ok.injEq] at hs0'; subst hs0'; exact hcont
+
+theorem load_bind_ok {α : Type} {env : Env} {a : types.pool.PoolAction}
+    {c : market_cache.Cache} (hsync : ops.synced_market env a.hub_asset = ok c)
+    {cont : market_cache.Cache → math.fp.Ray → Result α} {r : α}
+    (h : (do let (c0, p0) ← ops.load_leg env a; cont c0 p0) = ok r) :
+    0 ≤ a.amount.val ∧ 0 ≤ a.position.scaled_amount.val ∧
+      cont c a.position.scaled_amount = ok r := by
+  obtain ⟨⟨c0, p0⟩, hl, hcont⟩ := bind_eq_ok h
+  obtain ⟨hamt, hpos, hs0, rfl⟩ := load_leg_ok env _ _ _ hl
+  rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0
+  exact ⟨hamt, hpos, hcont⟩
+
+theorem require_within_entry_ceiling_of_cash (env : Env) {c c' : market_cache.Cache}
+    (hc : c' = { c with cash := c'.cash }) :
+    guards.require_within_entry_ceiling env c' = guards.require_within_entry_ceiling env c :=
+  require_within_entry_ceiling_congr env c c'
+    (by rw [hc]) (by rw [hc]) (by rw [hc]) (by rw [hc])
+
+private theorem isFloor_zero_eq {d q : Int} (hd : 0 < d) (hq : IsFloor 0 d q) : q = 0 :=
+  IsFloor.unique (by omega) hq
+    (by unfold IsFloor; rw [ite_eq_left hd]; constructor <;> nlinarith)
+
+private theorem isCeil_zero_eq {d q : Int} (hd : 0 < d) (hq : IsCeil 0 d q) : q = 0 :=
+  IsCeil.unique (by omega) hq
+    (by unfold IsCeil; rw [ite_eq_left hd]; constructor <;> nlinarith)
+
 /-! ## `supply` -/
 
 /-- **`ops::supply::apply` (the supply leg).** Whenever it returns
@@ -202,9 +242,7 @@ theorem supply_apply_spec (env : Env) (entry : types.pool.PoolSupplyEntry)
       c' = { c with supplied := c'.supplied, cash := c'.cash } ∧
       (∃ u, guards.require_within_entry_ceiling env c' = ok u) := by
   unfold ops.supply.apply at h
-  obtain ⟨⟨c0, p0⟩, hl, h⟩ := bind_eq_ok h
-  obtain ⟨hamt, hpos, hs0, rfl⟩ := load_leg_ok env _ _ _ hl
-  rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0
+  obtain ⟨hamt, hpos, h⟩ := load_bind_ok hsync h
   obtain ⟨_, _, h⟩ := bind_eq_ok h
   obtain ⟨m, hm, h⟩ := bind_eq_ok h
   obtain ⟨_, hif, h⟩ := bind_eq_ok h
@@ -237,10 +275,8 @@ theorem supply_apply_spec (env : Env) (entry : types.pool.PoolSupplyEntry)
       simpa [IScalar.lt_equiv] using this
   have hmz : entry.action.amount.val = 0 → m.val = 0 := by
     intro h0
-    rw [h0] at hmv
-    simp only [zero_mul] at hmv
-    exact IsFloor.unique (by have := hinv.si_pos; omega) hmv
-      (by unfold IsFloor; rw [ite_eq_left hinv.si_pos]; constructor <;> nlinarith [hinv.si_pos])
+    rw [h0] at hmv; simp only [zero_mul] at hmv
+    exact isFloor_zero_eq hinv.si_pos hmv
   have hp1v := ray_checked_add_eq_ok _ _ _ _ hp1
   obtain ⟨hsh1, hsup1, hc1e⟩ := mint_supply_preserves c c1 m hinv.shares hm0 hc1
   obtain ⟨hcash2, hc2e⟩ := (credit_cash_spec c1 _).2 c2 hc2
@@ -251,9 +287,7 @@ theorem supply_apply_spec (env : Env) (entry : types.pool.PoolSupplyEntry)
   have hpar : c2.params = c.params := by rw [hc2e, hc1e]
   have hidx : indexOf c2 = indexOf c := by unfold indexOf; rw [hc2e, hc1e]
   have hceil2 : guards.require_within_entry_ceiling env c2 = ok uc := by
-    rw [require_within_entry_ceiling_congr env c1 c2 (by rw [hc2e]) (by rw [hc2e]) (by rw [hc2e])
-      (by rw [hc2e])]
-    exact hceil
+    rw [require_within_entry_ceiling_of_cash env hc2e]; exact hceil
   refine ⟨hamt, hpos, m.val, c2, hmv, hm0, hmpos, hmz, hp1v, rfl, hidx, by simp [hpar], rfl,
     ?_, ?_, hcash2', hc2full, ⟨uc, hceil2⟩⟩
   · have hs2 : SharesInv c2 := by rw [hc2e]; exact hsh1
@@ -373,9 +407,7 @@ theorem borrow_accounting_spec (env : Env) (entry : types.pool.PoolBorrowEntry)
         = ok u) ∧
       (∃ u, guards.require_within_entry_ceiling env r.cache = ok u) := by
   unfold ops.borrow.accounting at h
-  obtain ⟨⟨c0, p0⟩, hl, h⟩ := bind_eq_ok h
-  obtain ⟨hamt, hpos, hs0, rfl⟩ := load_leg_ok env _ _ _ hl
-  rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0
+  obtain ⟨hamt, hpos, h⟩ := load_bind_ok hsync h
   obtain ⟨⟨c1, p1⟩, hmd, h⟩ := bind_eq_ok h
   obtain ⟨c2, hc2, h⟩ := bind_eq_ok h
   rw [commit_eq, bind_ok, position_mutation_eq, bind_ok, ok.injEq] at h
@@ -389,9 +421,7 @@ theorem borrow_accounting_spec (env : Env) (entry : types.pool.PoolBorrowEntry)
   have hc2full : c2 = { c with borrowed := c2.borrowed, cash := c2.cash } := by
     rw [hbor2, hc2e, hc1e]
   have hceil2 : guards.require_within_entry_ceiling env c2 = ok uc := by
-    rw [require_within_entry_ceiling_congr env c1 c2 (by rw [hc2e]) (by rw [hc2e]) (by rw [hc2e])
-      (by rw [hc2e])]
-    exact hceil
+    rw [require_within_entry_ceiling_of_cash env hc2e]; exact hceil
   refine ⟨hpos', hpos, hres, hbuf, minted, hmc, hm0, hp1, rfl, hidx, by simp [hpar], rfl,
     ?_, by rw [hbor2]; exact hbor1, by rw [hcash2, hc1e], hc2full,
     by rw [hbor2, ← hc1e]; exact hutil, ⟨uc, hceil2⟩⟩
@@ -407,14 +437,7 @@ theorem sub_unwrap_eq_ok {C : Type} (inst : core.ops.function.FnOnce C Unit Std.
     (ho : lift (I128.checked_sub a b) = ok o)
     (h : core.option.Option.unwrap_or_else inst o cl = ok n) : n.val = a.val - b.val := by
   simp only [lift, ok.injEq] at ho; subst ho
-  have hs := I128.checked_sub_bv_spec a b
-  rw [show I128.checked_sub a b = core.num.checked_sub_IScalar a b from rfl] at h
-  cases hc : core.num.checked_sub_IScalar a b with
-  | none => rw [hc] at h; exact absurd h (hf n)
-  | some z =>
-    rw [hc] at hs h
-    simp only [core.option.Option.unwrap_or_else, ok.injEq] at h
-    rw [← h]; exact hs.2.2.1
+  exact SorobanLeanAeneas.ResultLemmas.unwrap_or_else_checked_sub_eq_ok (fun _ => rfl) hf h
 
 /-- **`ops::repay::accounting` (the repay leg, before the refund transfer).**
 Whenever it returns `r` on a market synced to `c` with `PoolInv c`, with
@@ -468,9 +491,7 @@ theorem repay_accounting_spec (env : Env) (action : types.pool.PoolAction)
     r.cache.cash.val = c.cash.val + r.mutation.actual_amount.val ∧
     r.cache = { c with borrowed := r.cache.borrowed, cash := r.cache.cash } := by
   unfold ops.repay.accounting at h
-  obtain ⟨⟨c0, p0⟩, hl, h⟩ := bind_eq_ok h
-  obtain ⟨hamt, hpos, hs0, rfl⟩ := load_leg_ok env _ _ _ hl
-  rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0
+  obtain ⟨hamt, hpos, h⟩ := load_bind_ok hsync h
   obtain ⟨⟨bu, ov⟩, hrr, h⟩ := bind_eq_ok h
   obtain ⟨o, ho, h⟩ := bind_eq_ok h
   obtain ⟨net, hnet, h⟩ := bind_eq_ok h
@@ -561,8 +582,7 @@ theorem repay_accounting_spec (env : Env) (action : types.pool.PoolAction)
         nlinarith
       obtain ⟨_, hfl, _, _⟩ := key.2 (by omega)
       rw [ha0] at hfl; simp only [zero_mul] at hfl
-      have : bu.val = 0 := IsFloor.unique (by have := hinv.bi_pos; omega) hfl
-        (by unfold IsFloor; rw [ite_eq_left hinv.bi_pos]; constructor <;> nlinarith [hinv.bi_pos])
+      have := isFloor_zero_eq hinv.bi_pos hfl
       omega
   · exact hinv.of_eq hs2 (by rw [hcash2, hc1e]; simp; have := hinv.cash; omega)
       (by rw [hc2full]) (by rw [hc2full])
@@ -613,7 +633,7 @@ theorem withhold_liquidation_fee_ok (env : Env) (c : market_cache.Cache) (g fee 
     · have hv : fee.val ≠ 0 := fun he => hf0 (by apply IScalar.eq_of_val_eq; simpa using he)
       simp only [hf0, ↓reduceIte] at h
       have hle : fee.val ≤ g.val := by
-        simp only [hf0, Bool.not_true, Bool.false_or, decide_eq_true_eq, false_or] at ha
+        simp only [hf0] at ha
         simpa [IScalar.le_equiv] using ha
       obtain ⟨mp, hmp, h⟩ := bind_eq_ok h
       simp only [market_cache.Cache.impl.params, ok.injEq] at hmp; subst hmp
@@ -744,9 +764,7 @@ theorem withdraw_accounting_spec (env : Env) (isl : Bool) (entry : types.pool.Po
   unfold ops.withdraw.accounting at h
   obtain ⟨_, hfee, h⟩ := bind_eq_ok h
   have hfee := nonneg_of_ok _ _ _ hfee
-  obtain ⟨⟨c0, p0⟩, hl, h⟩ := bind_eq_ok h
-  obtain ⟨hamt, hpos, hs0, rfl⟩ := load_leg_ok env _ _ _ hl
-  rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0
+  obtain ⟨hamt, hpos, h⟩ := load_bind_ok hsync h
   obtain ⟨⟨bu, gr⟩, hrc, h⟩ := bind_eq_ok h
   obtain ⟨⟨rem, c1⟩, hbp, h⟩ := bind_eq_ok h
   obtain ⟨⟨nt, c2⟩, hwh, h⟩ := bind_eq_ok h
@@ -758,13 +776,11 @@ theorem withdraw_accounting_spec (env : Env) (isl : Bool) (entry : types.pool.Po
   have hgb : gr = gr0 ∧ bu = bu0 ∧ (gr0.val ≠ 0 → 0 < bu0.val) := by
     by_cases hg : gr0 = 0#i128
     · simp [hg] at hrc
-      try simp only [ok.injEq, Prod.mk.injEq] at hrc
       obtain ⟨h1, h2⟩ := hrc
       exact ⟨by rw [← h2, hg], h1.symm, fun hn => absurd (by simp [hg]) hn⟩
     · by_cases hb : 0 < bu0.val
       · have hb' : bu0 > 0#i128 := by simpa [IScalar.lt_equiv] using hb
         simp [hg, hb, math.fp.Ray.raw] at hrc
-        try simp only [ok.injEq, Prod.mk.injEq] at hrc
         obtain ⟨h1, h2⟩ := hrc
         exact ⟨h2.symm, h1.symm, fun _ => hb⟩
       · have hb' : ¬ bu0 > 0#i128 := by simpa [IScalar.lt_equiv] using hb
@@ -865,12 +881,6 @@ theorem withdraw_accounting_spec (env : Env) (isl : Bool) (entry : types.pool.Po
           rw [hge]; exact hc
       exact le_of_mul_le_mul_right (le_trans hsb (le_trans hfee_le hgb)) hinv.si_pos
     · rw [hsz hz]; exact hb0
-  have hceil0 : ∀ q' : Int, IsCeil (0 * 10^(27 - c.params.asset_decimals.val) * 10^27)
-      c.supply_index.val q' → q' = 0 := by
-    intro q' hq'
-    simp only [zero_mul] at hq'
-    exact IsCeil.unique (by have := hinv.si_pos; omega) hq'
-      (by unfold IsCeil; rw [ite_eq_left hinv.si_pos]; constructor <;> nlinarith [hinv.si_pos])
   refine ⟨hamt, hpos, hfee, hg0, hga, by rw [hremv]; omega, by rw [hremv]; omega, ?_, ?_, ?_,
     ?_, ?_, ?_, hnt0, hntG, hidx, by simp [hpar3], by simp, ?_, ?_,
     ⟨s, hs0, hsz, by rw [hremv]; omega, ?_, ?_⟩, ?_, hc3full⟩
@@ -886,7 +896,7 @@ theorem withdraw_accounting_spec (env : Env) (isl : Bool) (entry : types.pool.Po
       exact ⟨by rw [hg], by rw [hremv]; simpa using hc⟩
     · obtain ⟨_, hc, _, _⟩ := hpart (by omega)
       rw [ha0] at hc
-      have := hceil0 _ hc
+      have := isCeil_zero_eq hinv.si_pos (by simpa only [zero_mul] using hc)
       rw [hremv]; omega
   · intro hG; have := hbpos (by omega); rw [hremv]; omega
   · intro ha hp
@@ -897,11 +907,8 @@ theorem withdraw_accounting_spec (env : Env) (isl : Bool) (entry : types.pool.Po
   · intro hp0; rw [hremv]; omega
   · intro hn; rw [hfe hn]
   · exact hwf
-  · refine ⟨⟨?_, ?_, ?_⟩, by rw [hcash3]; omega, by rw [hsi3]; exact hinv.si_lo,
-      by rw [hsi3]; exact hinv.si_hi, by rw [hbi3]; exact hinv.bi_lo, by rw [hbi3]; exact hinv.bi_hi⟩
-    · rw [hrev3]; exact hsh2.1
-    · rw [hrev3, hsup3]; exact hsh2.2.1
-    · rw [hbor3]; exact hinv.shares.2.2
+  · exact hinv.of_eq ⟨by rw [hrev3]; exact hsh2.1, by rw [hrev3, hsup3]; exact hsh2.2.1,
+      by rw [hbor3]; exact hinv.shares.2.2⟩ (by rw [hcash3]; omega) (by rw [hc3full]) (by rw [hc3full])
   · rw [hsup3, hbor3]; rw [show c.borrowed = c2.borrowed by rw [hc2e, hc1e]]; exact h09
   · rw [hsup3, hsup2, hsup1, hremv]; ring
   · rw [hrev3, hrev2, show c1.revenue = c.revenue by rw [hc1e]]

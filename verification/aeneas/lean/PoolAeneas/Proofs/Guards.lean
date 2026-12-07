@@ -78,7 +78,7 @@ theorem require_utilization_below_max_spec (env : Env) (c : market_cache.Cache) 
   obtain ⟨b, hbeq, hbv⟩ := spec_imp_eq_ok (ray_mul_ceil_spec env c.borrowed c.borrow_index
     ⟨B, hB, by omega, hBfit⟩)
   have hbB : b.val = B := IsCeil.unique (by norm_num) hbv hB
-  rw [hbeq]; simp only [bind_ok, ray_eq_eq, zero_val, hbB]
+  rw [hbeq]; simp only [bind_ok, hbB]
   by_cases hB0' : B = 0
   · simp [hB0']
   simp only [hB0', decide_false, Bool.false_eq_true, ↓reduceIte, false_or]

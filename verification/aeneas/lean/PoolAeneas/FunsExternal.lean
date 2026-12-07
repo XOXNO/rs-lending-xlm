@@ -1,21 +1,13 @@
 -- Hand-written: meanings for the functions Aeneas leaves abstract. Trusted base.
 --
--- Copied from RatesAeneas/FunsExternal.lean (namespace renamed) and extended
--- for the pool extraction: `i128::from(u32)`, `i128::from(u64)` (since #224)
--- and the array by-value iterator.
---
--- Two groups:
--- * Rust core library functions the Aeneas standard library does not model
---   yet (checked_pow, abs_diff, Range::contains, three Option combinators and
---   the `?` operator on Option). Each follows the Rust documentation.
--- * The Soroban host's I256 functions, as exact integer arithmetic with the
---   host's traps: add/sub/mul/div trap when the exact result leaves the
---   256-bit range, div and rem_euclid trap on a zero divisor, rem_euclid traps
---   on (MIN, -1) like `checked_rem_euclid`. Division truncates toward zero
---   (`Int.tdiv`); the Euclidean remainder is `Int.emod` (in [0, |d|)).
+-- Shared Rust `core` library models come from `SorobanLeanAeneas.CoreModels`.
+-- This file provides pool-specific `core` additions (`Array`/`NonZeroU64`),
+-- the Soroban host's `I256` arithmetic, and uninterpreted storage/ledger-time
+-- handles for the `ops/*` legs.
 module
 public import Aeneas
 public import PoolAeneas.Types
+public import SorobanLeanAeneas.CoreModels
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 open pool_aeneas
@@ -27,66 +19,7 @@ set_option linter.style.setOption false
 set_option linter.style.longLine false
 set_option linter.internalConstructors false
 
-/-! ## Rust core library -/
-
-/-- `i128::checked_pow`: the exact power when it fits `i128`, else `None`. -/
-def core.num.I128.checked_pow (x : Std.I128) (e : Std.U32) : Result (Option Std.I128) :=
-  ok (IScalar.tryMkOpt .I128 (x.val ^ e.val))
-
-/-- `u32::abs_diff`: `|a - b|`, which always fits. -/
-def core.num.U32.abs_diff (a b : Std.U32) : Result Std.U32 :=
-  UScalar.tryMk .U32 (if b.val ≤ a.val then a.val - b.val else b.val - a.val)
-
-/-- `Range::contains`: `start <= item && item < end` (short-circuiting). -/
-def core.ops.range.Range.contains {Idx : Type _} {U : Type _}
-    (_ : core.cmp.PartialOrd Idx Idx) (idxU : core.cmp.PartialOrd Idx U)
-    (uIdx : core.cmp.PartialOrd U Idx) (r : core.ops.range.Range Idx) (item : U) :
-    Result Bool := do
-  let lo ← idxU.le r.start item
-  if lo then uIdx.lt item r.«end» else ok false
-
-def core.option.Option.unwrap_or_else {T : Type _} {F : Type _}
-    (inst : core.ops.function.FnOnce F Unit T) (o : Option T) (f : F) : Result T :=
-  match o with
-  | some x => ok x
-  | none => inst.call_once f ()
-
-def core.option.Option.map_or {T : Type _} {U : Type _} {F : Type _}
-    (inst : core.ops.function.FnOnce F T U) (o : Option T) (default : U) (f : F) : Result U :=
-  match o with
-  | some x => inst.call_once f x
-  | none => ok default
-
-def core.option.Option.and_then {T : Type _} {U : Type _} {F : Type _}
-    (inst : core.ops.function.FnOnce F T (Option U)) (o : Option T) (f : F) :
-    Result (Option U) :=
-  match o with
-  | some x => inst.call_once f x
-  | none => ok none
-
-/-- The `?` operator on `Option`: continue with the value, or break with `None`. -/
-def core.option.Option.Insts.CoreOpsTry_traitTry.branch {T : Type _} (o : Option T) :
-    Result (core.ops.control_flow.ControlFlow (Option Never) T) :=
-  match o with
-  | some x => ok (.Continue x)
-  | none => ok (.Break none)
-
-def core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-    (T : Type _) (_ : Option Never) : Result (Option T) :=
-  ok none
-
-/-! ## Rust core library: additions for the pool extraction -/
-
-/-- `impl From<u32> for i128`: the same integer (always fits). -/
-def I128.Insts.CoreConvertFromU32.from (x : Std.U32) : Result Std.I128 :=
-  IScalar.tryMk .I128 (x.val : Int)
-
-/-- `impl From<u64> for i128` (Rust core, infallible lossless widening): the
-same integer. It always fits, since `u64::MAX < 2^127`, so `tryMk` never takes
-its failure branch (proved as `i128_from_u64_spec` in `Proofs/Wrappers.lean`). Reached
-through `rates::compound::compound_interest` (`i128::from(delta_ms)`) since #224. -/
-def I128.Insts.CoreConvertFromU64.from (x : Std.U64) : Result Std.I128 :=
-  IScalar.tryMk .I128 (x.val : Int)
+/-! ## Rust core library: pool-specific additions (`Array` iterator) -/
 
 /-- `<[T; N] as IntoIterator>::into_iter`: an iterator over the elements in order. -/
 def Array.Insts.CoreIterTraitsCollectIntoIteratorTIntoIter.into_iter {T : Type} {N : Std.Usize}

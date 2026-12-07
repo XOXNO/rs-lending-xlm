@@ -76,7 +76,7 @@ The per-millisecond rate is `r = half_up(a / 31_556_926_000)` with
 `0 ≤ a ≤ max_borrow_rate ≤ 2·RAY` (`calculate_borrow_rate_spec`,
 `MAX_BORROW_RATE_RAY`), and `delta_ms ≤ MAX_COMPOUND_DELTA_MS = 31_556_926_000`,
 so `r·delta_ms ≤ a + 31_556_926_000/2 ≤ 2·RAY + 1.6·10^10`. -/
-theorem compound_x_le {a r d : Int} (ha : 0 ≤ a) (haM : a ≤ 2 * 10^27) (hd0 : 0 ≤ d)
+theorem compound_x_le {a r d : Int} (ha : 0 ≤ a) (haM : a ≤ 2 * 10^27) (_hd0 : 0 ≤ d)
     (hd : d ≤ 31556926000) (h : IsHalfUp a 31556926000 r) :
     0 ≤ r ∧ r * d ≤ 3 * 10^27 := by
   have hr0 := IsHalfUp.nonneg (by norm_num) ha h
@@ -225,7 +225,7 @@ theorem market_value_spec (env : Env) (x i : math.fp.Ray) (hx : 0 ≤ x.val) (hi
 /-- **`value_room` is the distance of the larger market total from
 `MAX_MARKET_VALUE_RAY`, floored at zero.** Never aborts for non-negative
 values: `room = max(0, MAX_MARKET_VALUE_RAY − max(debt_value, supply_value))`. -/
-theorem value_room_spec (env : Env) (d s : math.fp.Ray) (hd : 0 ≤ d.val) (hs : 0 ≤ s.val) :
+theorem value_room_spec (env : Env) (d s : math.fp.Ray) (hd : 0 ≤ d.val) (_hs : 0 ≤ s.val) :
     rates.simulate.value_room env d s ⦃ r =>
       r.val = max 0 (MaxMarketValue - max d.val s.val) ⦄ := by
   unfold rates.simulate.value_room

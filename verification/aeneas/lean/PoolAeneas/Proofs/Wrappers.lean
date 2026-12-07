@@ -29,20 +29,13 @@ theorem bps_val : (constants.shared.BPS).val = 10000 := by
 and returns the same integer: every `u64` fits `i128`. -/
 theorem i128_from_u64_spec (x : Std.U64) :
     I128.Insts.CoreConvertFromU64.from x ⦃ r => r.val = x.val ⦄ := by
-  unfold I128.Insts.CoreConvertFromU64.from IScalar.tryMk
   have hxb := x.hBounds
   simp only [UScalarTy.numBits] at hxb
-  generalize hv : (x.val : Int) = v
-  have hv0 : 0 ≤ v ∧ v < 2^64 := by omega
-  have h := IScalar.tryMkOpt_eq .I128 v
-  cases ho : IScalar.tryMkOpt .I128 v with
-  | none =>
-    rw [ho] at h; exfalso; apply h
-    simp only [IScalar.inBounds, IScalarTy.numBits]
-    omega
-  | some y =>
-    rw [ho] at h
-    simp [Result.ofOption, h.1]
+  obtain ⟨z, hz, hzv⟩ := SorobanLeanAeneas.ResultLemmas.tryMkOpt_i128_of_bounds
+    (v := (x.val : Int)) (by omega) (by omega)
+  unfold I128.Insts.CoreConvertFromU64.from IScalar.tryMk
+  rw [hz]
+  simpa [Result.ofOption] using hzv
 
 /-- `Bps::from(v)` for an `i128` wraps `v` unchanged. -/
 theorem bps_from_same (v : Std.I128) :
@@ -98,20 +91,10 @@ exactly `a * m`. Reached through `rates::compound::compound_interest`
 theorem ray_mul_int_spec (env : Env) (a m : Std.I128)
     (hfit : -2^127 ≤ a.val * m.val ∧ a.val * m.val < 2^127) :
     math.fp.Ray.mul_int a env m ⦃ r => r.val = a.val * m.val ⦄ := by
+  obtain ⟨z, _, hzv⟩ := SorobanLeanAeneas.ResultLemmas.tryMkOpt_i128_of_bounds hfit.1 hfit.2
   unfold math.fp.Ray.mul_int
-  have hmul := I128.checked_mul_bv_spec a m
-  rw [show I128.checked_mul a m = core.num.checked_mul_IScalar a m from rfl]
-  simp only [lift, bind_ok]
-  cases hc : core.num.checked_mul_IScalar a m with
-  | none =>
-    rw [hc] at hmul
-    exfalso; apply hmul
-    simp only [I128.min, I128.max, I128.numBits, IScalarTy.numBits]
-    omega
-  | some z =>
-    rw [hc] at hmul
-    simp only [core.option.Option.unwrap_or_else, bind_ok, WP.spec_ok]
-    exact hmul.2.2.1
+  rw [SorobanLeanAeneas.ResultLemmas.i128_checked_mul_some a m z hzv.symm]
+  simp [lift, core.option.Option.unwrap_or_else, hzv]
 
 /-- **`Ray::mul_int` aborts on overflow** (the `MathOverflow` panic): when
 `a * m` does not fit `i128`, it never returns. Together with
@@ -136,7 +119,6 @@ theorem ray_mul_int_overflow (env : Env) (a m : Std.I128)
 /-- `Ray::from(v)` for an `i128` wraps `v` unchanged. -/
 theorem ray_from_same (v : Std.I128) :
     math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128)) v = ok v := by
-  simp [math.fp.Ray.from, core.convert.IntoFrom, core.convert.IntoFrom.into,
-    core.convert.FromSame, core.convert.FromSame.from]
+  simp [math.fp.Ray.from, core.convert.IntoFrom.into, core.convert.FromSame.from]
 
 end PoolAeneas.Proofs

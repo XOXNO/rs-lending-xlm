@@ -16,44 +16,30 @@ open pool_aeneas
 namespace PoolAeneas.Proofs
 
 /-- Every `i128` lies in `[-2^127, 2^127)`. -/
-theorem i128_bounds (a : Std.I128) : -2^127 ≤ a.val ∧ a.val < 2^127 := by
-  have := a.hBounds; simp only [IScalarTy.numBits] at this; omega
+abbrev i128_bounds := @SorobanLeanAeneas.ResultLemmas.i128_bounds
 
 /-- A `do` block that returned `ok` ran its first step to `ok` and its continuation to the same result. -/
-theorem bind_eq_ok {α β : Type} {m : Result α} {k : α → Result β} {y : β}
-    (h : (do let x ← m; k x) = ok y) : ∃ x, m = ok x ∧ k x = ok y := by
-  cases m <;> simp_all
+abbrev bind_eq_ok := @SorobanLeanAeneas.ResultLemmas.bind_eq_ok
 
 /-- `fp::checked_add_raw` returned `r`: `r = a + b` exactly (it aborts on overflow). -/
 theorem checked_add_raw_eq_ok (env : Env) (a b r : Std.I128)
     (h : math.fp.checked_add_raw env a b = ok r) : r.val = a.val + b.val := by
   unfold math.fp.checked_add_raw at h
-  have hs := I128.checked_add_bv_spec a b
-  rw [show I128.checked_add a b = core.num.checked_add_IScalar a b from rfl] at h
-  cases hc : core.num.checked_add_IScalar a b with
-  | none => simp [hc, lift, core.option.Option.unwrap_or_else,
-      math.fp.checked_add_raw.closure.Insts.CoreOpsFunctionFnOnceTupleI128,
-      math.fp.checked_add_raw.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at h
-  | some z =>
-    rw [hc] at hs
-    simp [hc, lift, core.option.Option.unwrap_or_else] at h
-    rw [← h]; exact hs.2.2.1
+  simp only [lift, bind_ok] at h
+  exact SorobanLeanAeneas.ResultLemmas.unwrap_or_else_checked_add_eq_ok
+    (fun _ => rfl)
+    (fun _ => by simp [core.option.Option.unwrap_or_else,
+      math.fp.checked_add_raw.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once])
+    h
 
 /-- `fp::checked_add_raw` returns `a + b` whenever the sum fits `i128`. -/
 theorem checked_add_raw_spec (env : Env) (a b : Std.I128)
     (hlo : -2^127 ≤ a.val + b.val) (hhi : a.val + b.val < 2^127) :
     math.fp.checked_add_raw env a b ⦃ r => r.val = a.val + b.val ⦄ := by
+  obtain ⟨z, _, hzv⟩ := SorobanLeanAeneas.ResultLemmas.tryMkOpt_i128_of_bounds hlo hhi
   unfold math.fp.checked_add_raw
-  have hs := I128.checked_add_bv_spec a b
-  rw [show I128.checked_add a b = core.num.checked_add_IScalar a b from rfl]
-  cases hc : core.num.checked_add_IScalar a b with
-  | none =>
-    rw [hc] at hs; exfalso; apply hs
-    simp only [I128.min_eq, I128.max_eq]; omega
-  | some z =>
-    rw [hc] at hs
-    simp [lift, core.option.Option.unwrap_or_else]
-    exact hs.2.2.1
+  rw [SorobanLeanAeneas.ResultLemmas.i128_checked_add_some a b z hzv.symm]
+  simp [lift, core.option.Option.unwrap_or_else, hzv]
 
 /-- `fp::checked_sub_nonneg` returned `r`: both operands were non-negative, `b ≤ a`, and `r = a - b`. -/
 theorem checked_sub_nonneg_eq_ok (env : Env) (a b r : Std.I128)
@@ -128,16 +114,8 @@ theorem isFloor_ediv (n d : Int) (hd : 0 < d) : IsFloor n d (n / d) := by
   · nlinarith [mul_comm d (n / d)]
 
 /-- Every positive divisor has a ceiling. -/
-theorem isCeil_exists (n d : Int) (hd : 0 < d) : ∃ q, IsCeil n d q := by
-  by_cases h : d ∣ n
-  · obtain ⟨k, hk⟩ := h
-    exact ⟨k, by unfold IsCeil; rw [ite_eq_left hd]; constructor <;> nlinarith⟩
-  · refine ⟨n / d + 1, ?_⟩
-    have hf := isFloor_ediv n d hd
-    unfold IsFloor at hf; unfold IsCeil; rw [ite_eq_left hd] at hf ⊢
-    have hne : (n / d) * d ≠ n := by
-      intro he; exact h ⟨n / d, by rw [mul_comm]; exact he.symm⟩
-    constructor <;> nlinarith [lt_of_le_of_ne hf.1 hne]
+theorem isCeil_exists (n d : Int) (hd : 0 < d) : ∃ q, IsCeil n d q :=
+  IsCeil.exists n d (by omega)
 
 /-- A floor of a non-negative `n` below `2^127 * d` fits `i128`. -/
 theorem floor_fits (n d : Int) (hd : 0 < d) (hn : 0 ≤ n) (hlt : n < 2^127 * d) :
@@ -217,7 +195,7 @@ theorem ray_min_eq (a b : math.fp.Ray) :
     core.cmp.Ord.min.trait_default math.fp.Ray.Insts.CoreCmpOrd a b
       = ok (if b.val < a.val then b else a) := by
   simp only [core.cmp.Ord.min.trait_default, core.cmp.Ord.min.default, core.cmp.Ord.min_body,
-    math.fp.Ray.Insts.CoreCmpOrd, ray_lt_eq, bind_ok]
+    ray_lt_eq, bind_ok]
   by_cases h : (b : Int) < a <;> simp [h]
 
 /-- `Ord::max` on `Ray` is the maximum of the raw values (second argument on ties, as in Rust). -/
@@ -225,7 +203,7 @@ theorem ray_max_eq (a b : math.fp.Ray) :
     core.cmp.Ord.max.trait_default math.fp.Ray.Insts.CoreCmpOrd a b
       = ok (if b.val < a.val then a else b) := by
   simp only [core.cmp.Ord.max.trait_default, core.cmp.Ord.max.default, core.cmp.Ord.max_body,
-    math.fp.Ray.Insts.CoreCmpOrd, ray_lt_eq, bind_ok]
+    ray_lt_eq, bind_ok]
   by_cases h : (b : Int) < a <;> simp [h]
 
 /-- `Ray::ZERO` is 0. -/
@@ -283,7 +261,6 @@ theorem mul_div_ceil_eq_ok (env : Env) (x y d q : Std.I128) (hd : d.val ≠ 0)
     | none =>
       rw [ho] at hv
       simp [core.option.Option.unwrap_or_else,
-        math.fp_core.to_i128.closure.Insts.CoreOpsFunctionFnOnceTupleI128,
         math.fp_core.to_i128.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at hv
     | some w =>
       rw [ho] at hv htm

@@ -76,8 +76,7 @@ theorem net_settle_apply_spec (env : Env) (entry : types.pool.PoolNetSettleEntry
   have hamt := nonneg_of_ok _ _ _ h1
   have hss := nonneg_of_ok _ _ _ h2
   have hds := nonneg_of_ok _ _ _ h3
-  obtain ⟨c0, hs0, h⟩ := bind_eq_ok h
-  rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0
+  have h := sync_bind_ok hsync h
   rw [ray_from_same, bind_ok, ray_from_same, bind_ok] at h
   obtain ⟨⟨bs, bd, gr⟩, hrn, h⟩ := bind_eq_ok h
   obtain ⟨_, hif, h⟩ := bind_eq_ok h
@@ -191,8 +190,7 @@ theorem seize_apply_spec (env : Env) (entry : types.pool.PoolSeizeEntry)
   unfold ops.seize.apply at h
   obtain ⟨_, h1, h⟩ := bind_eq_ok h
   have hp := nonneg_of_ok _ _ _ h1
-  obtain ⟨c0, hs0, h⟩ := bind_eq_ok h
-  rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0
+  have h := sync_bind_ok hsync h
   rw [ray_from_same, bind_ok] at h
   obtain ⟨c1, hc1, h⟩ := bind_eq_ok h
   rw [commit_eq, ok.injEq] at h
@@ -282,9 +280,7 @@ theorem recapitalize_accounting_spec (env : Env) (k : types.pool.HubAssetKey) (a
   unfold ops.recapitalize.accounting at h
   obtain ⟨_, h1, h⟩ := bind_eq_ok h
   have hamt := nonneg_of_ok _ _ _ h1
-  obtain ⟨c0, hs0, h⟩ := bind_eq_ok h
-  have hs0 := renewed_market_ok env k c0 hs0
-  rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0
+  have h := renew_bind_ok hsync h
   obtain ⟨sf, hsf, h⟩ := bind_eq_ok h
   obtain ⟨ap, hap, h⟩ := bind_eq_ok h
   simp only [lift, ok.injEq] at hap; subst hap
@@ -308,23 +304,6 @@ theorem recapitalize_accounting_spec (env : Env) (k : types.pool.HubAssetKey) (a
 private theorem bps_from_into_eq {T : Type _} (f : T → Result Std.I128) (x : T) :
     math.fp.Bps.from (core.convert.IntoFrom ⟨f⟩) x = (do let i ← f x; ok i) := rfl
 
-private theorem bps_from_u32_ok (u : Std.U32) (k : math.fp.Bps)
-    (h : math.fp.Bps.from (core.convert.IntoFrom I128.Insts.CoreConvertFromU32) u = ok k) :
-    k.val = u.val := by
-  rw [I128.Insts.CoreConvertFromU32.eq_def, bps_from_into_eq] at h
-  obtain ⟨i, hi, hk⟩ := bind_eq_ok h
-  simp only [ok.injEq] at hk
-  subst hk
-  simp only [I128.Insts.CoreConvertFromU32.from, IScalar.tryMk] at hi
-  generalize hx : (u.val : Int) = x at hi ⊢
-  have hm := IScalar.tryMkOpt_eq IScalarTy.I128 x
-  cases ho : IScalar.tryMkOpt IScalarTy.I128 x with
-  | none => rw [ho] at hi; simp [Result.ofOption] at hi
-  | some z =>
-    rw [ho] at hi hm
-    simp only [Result.ofOption, ok.injEq] at hi
-    rw [← hi, hm.1]
-
 /-- **`strategy::compute_fee`.** Whenever it returns `fee` (for `amount ≥ 0`
 and a stored `flashloan_fee ≤ 10000` bps): `0 ≤ fee ≤ amount`
 (`StrategyFeeExceeds`); without `charge_fee` the fee is 0; with it, it is
@@ -346,12 +325,18 @@ theorem compute_fee_ok (env : Env) (c : market_cache.Cache) (amount : Std.I128) 
   | true =>
     simp only [↓reduceIte, market_cache.Cache.impl.params, bind_ok] at h
     obtain ⟨k, hk, h⟩ := bind_eq_ok h
-    have hkv : k.val = c.params.flashloan_fee.val := bps_from_u32_ok c.params.flashloan_fee k hk
+    rw [I128.Insts.CoreConvertFromU32.eq_def, bps_from_into_eq] at hk
+    obtain ⟨i, hi, hki⟩ := bind_eq_ok hk
+    simp only [ok.injEq] at hki
+    subst hki
+    unfold I128.Insts.CoreConvertFromU32.from at hi
+    have hkv : i.val = c.params.flashloan_fee.val :=
+      SorobanLeanAeneas.ResultLemmas.i128_from_u32_eq_ok hi
     obtain ⟨f, hf, h⟩ := bind_eq_ok h
     obtain ⟨_, ha, h⟩ := bind_eq_ok h
     simp only [ok.injEq] at h; subst h
     have hfle : f.val ≤ amount.val := by simpa [IScalar.le_equiv] using massert_ok ha
-    obtain ⟨hh, hhu, hh0, _, hfv⟩ := spec_ok_eq (flash_loan_fee_on_spec env k amount
+    obtain ⟨hh, hhu, hh0, _, hfv⟩ := spec_ok_eq (flash_loan_fee_on_spec env i amount
       (by rw [hkv]; omega) (by rw [hkv]; omega) hamt) hf
     rw [hkv] at hhu hfv
     refine ⟨by rw [hfv]; split <;> omega, hfle, fun h => absurd h (by simp), fun _ => ⟨hh, hhu, hfv⟩⟩
@@ -407,9 +392,7 @@ theorem strategy_accounting_spec (env : Env) (action : types.pool.PoolAction) (c
   obtain ⟨_, h2, h⟩ := bind_eq_ok h
   have hamt := nonneg_of_ok _ _ _ h1
   have hpos := nonneg_of_ok _ _ _ h2
-  obtain ⟨c0, hs0, h⟩ := bind_eq_ok h
-  have hs0 := renewed_market_ok env _ c0 hs0
-  rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0
+  have h := renew_bind_ok hsync h
   obtain ⟨fee, hfee, h⟩ := bind_eq_ok h
   rw [ray_from_same, bind_ok] at h
   obtain ⟨⟨c1, p1⟩, hmd, h⟩ := bind_eq_ok h
@@ -458,21 +441,12 @@ theorem strategy_accounting_spec (env : Env) (action : types.pool.PoolAction) (c
   have hsup3 : c3.supplied = c2.supplied := by rw [hc3e]
   have hbor3 : c3.borrowed = c1.borrowed := by rw [hc3e, hc2e]
   have hceil3 : guards.require_within_entry_ceiling env c3 = ok uc := by
-    rw [require_within_entry_ceiling_congr env c2 c3 (by rw [hc3e]) (by rw [hc3e]) (by rw [hc3e])
-      (by rw [hc3e])]
-    exact hceil
+    rw [require_within_entry_ceiling_of_cash env hc3e]; exact hceil
   refine ⟨hpos', hpos, hbuf, hf0, hfle, hfz, minted, hmc, hm0, hp1, trivial, hsndv, hidx,
     by simp [hpar3], ?_, by rw [hbor3, hbor1], ⟨s, hs0, hsz, ?_, ?_⟩, ?_, hc3full,
     ⟨uc, hceil3⟩⟩
-  · refine ⟨⟨?_, ?_, ?_⟩, hcash30, ?_, ?_, ?_, ?_⟩
-    · rw [hrev3]; exact hsh2.1
-    · rw [hrev3, hsup3]; exact hsh2.2.1
-    · rw [hbor3]; exact hsh1.2.2
-    all_goals rw [hc3full]
-    · exact hinv.si_lo
-    · exact hinv.si_hi
-    · exact hinv.bi_lo
-    · exact hinv.bi_hi
+  · exact hinv.of_eq ⟨by rw [hrev3]; exact hsh2.1, by rw [hrev3, hsup3]; exact hsh2.2.1,
+      by rw [hbor3]; exact hsh1.2.2⟩ hcash30 (by rw [hc3full]) (by rw [hc3full])
   · rw [hrev3, hr2, show c1.revenue = c.revenue by rw [hc1e]]
   · rw [hsup3, hsu2, show c1.supplied = c.supplied by rw [hc1e]]
   · rw [hcash3, hsndv, show c2.cash = c.cash by rw [hc2e, hc1e]]
@@ -507,9 +481,7 @@ theorem revenue_accounting_spec (env : Env) (k : types.pool.HubAssetKey)
       r.cache = { c1 with cash := r.cache.cash } ∧ PoolInv r.cache ∧
       ¬ (r.cache.supplied.val = 0 ∧ r.cache.borrowed.val ≠ 0) := by
   unfold ops.revenue.accounting at h
-  obtain ⟨c0, hs0, h⟩ := bind_eq_ok h
-  have hs0 := renewed_market_ok env k c0 hs0
-  rw [hsync] at hs0; simp only [ok.injEq] at hs0; subst hs0
+  have h := renew_bind_ok hsync h
   obtain ⟨⟨nt, c1⟩, hb, h⟩ := bind_eq_ok h
   obtain ⟨u1, hu, h⟩ := bind_eq_ok h
   obtain ⟨u2, hsd, h⟩ := bind_eq_ok h
@@ -533,11 +505,7 @@ theorem revenue_accounting_spec (env : Env) (k : types.pool.HubAssetKey)
     · rw [hz he.symm]
   refine ⟨T, c1, hT, ⟨hle, by omega, h0, by assumption, by assumption, hz, hp⟩, h0, hle,
     ⟨u1, hu⟩, hcash2, hc2e, ?_, by rw [hc2e]; exact h09⟩
-  refine ⟨by rw [hc2e]; exact hsh1, hc20, ?_, ?_, ?_, ?_⟩ <;> rw [hc2e, hc1]
-  · exact hinv.si_lo
-  · exact hinv.si_hi
-  · exact hinv.bi_lo
-  · exact hinv.bi_hi
+  exact hinv.of_eq (by rw [hc2e]; exact hsh1) hc20 (by rw [hc2e, hc1]) (by rw [hc2e, hc1])
 
 /-! ## Load and accrual (`Cache::load`, `ops::synced_market`) -/
 
