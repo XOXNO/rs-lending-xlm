@@ -102,20 +102,27 @@ for area in "${AREAS[@]}"; do
   lake env lean "${mod//./\/}.lean"
 done
 
-# Fail if any .lean file under SorobanBridge/ is not in BRIDGE when running all areas.
-if [ $# -eq 0 ] && [ -d SorobanBridge ]; then
+# Fail if any .lean file under SorobanBridge/ lacks #assert_module_standard_axioms
+# or (when running all areas) is not in BRIDGE.
+if [ -d SorobanBridge ]; then
   for f in SorobanBridge/*.lean; do
-    mod="SorobanBridge.$(basename "$f" .lean)"
-    found=0
-    for registered in "${BRIDGE[@]}"; do
-      if [ "$registered" = "$mod" ]; then
-        found=1
-        break
-      fi
-    done
-    if [ "$found" = 0 ]; then
-      echo "unlisted SorobanBridge module: $f (not in BRIDGE)" >&2
+    if ! grep -Eq '^[[:space:]]*#assert_module_standard_axioms([[:space:]]|$)' "$f"; then
+      echo "missing #assert_module_standard_axioms in $f" >&2
       exit 1
+    fi
+    if [ $# -eq 0 ]; then
+      mod="SorobanBridge.$(basename "$f" .lean)"
+      found=0
+      for registered in "${BRIDGE[@]}"; do
+        if [ "$registered" = "$mod" ]; then
+          found=1
+          break
+        fi
+      done
+      if [ "$found" = 0 ]; then
+        echo "unlisted SorobanBridge module: $f (not in BRIDGE)" >&2
+        exit 1
+      fi
     fi
   done
 fi

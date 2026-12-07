@@ -11,6 +11,7 @@ Validation gates and curve construction in `contracts/controller/src/positions/l
   of `credited_shares_spec`, and unconditional satisfaction on every returning
   `build_liquidation_plan`.
 -/
+import SorobanLeanAeneas.ResultLemmas
 import ControllerAeneas.Proofs.Sum
 import ControllerAeneas.Proofs.Curve
 import ControllerAeneas.Proofs.Shares
@@ -36,34 +37,13 @@ namespace ControllerAeneas.Proofs
     math.fp.Wad.Insts.CoreCmpPartialEqWad.eq]
   exact ⟨fun h => by rw [h], fun h => IScalar.eq_of_val_eq h⟩
 
-@[simp] theorem ray_le (a b : math.fp.Ray) :
-    core.cmp.PartialOrd.le.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay a b
-      = ok (decide (a.val ≤ b.val)) := by
-  simp only [core.cmp.PartialOrd.le.trait_default, core.cmp.PartialOrd.le.default,
-    core.cmp.PartialOrd.le_body,
-    math.fp.Ray.Insts.CoreCmpPartialOrdRay.partial_cmp,
-    math.fp.Ray.Insts.CoreCmpOrd.cmp, core.cmp.impls.OrdI128.cmp, bind_ok]
-  rcases lt_trichotomy a.val b.val with h | h | h
-  · simp [compare_lt_iff_lt.mpr h, h.le]
-  · simp [compare_eq_iff_eq.mpr h, h.le]
-  · simp [compare_gt_iff_gt.mpr h, not_le.mpr h]
-
 /-- `checked_add_raw` only returns `ok c` when `c.val = a.val + b.val` (no hypothesis). -/
 theorem checked_add_raw_ok_val (env : Env) (a b c : Std.I128)
     (h : math.fp.checked_add_raw env a b = ok c) : c.val = a.val + b.val := by
-  unfold math.fp.checked_add_raw at h
-  have hs := core.num.checked_add_IScalar_bv_spec a b
-  rw [show I128.checked_add a b = core.num.checked_add_IScalar a b from rfl] at h
-  cases hc : core.num.checked_add_IScalar a b with
-  | none =>
-    rw [hc] at h
-    simp [lift, core.option.Option.unwrap_or_else,
-      math.fp.checked_add_raw.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at h
-  | some c' =>
-    rw [hc] at h hs
-    simp [lift, core.option.Option.unwrap_or_else] at h
-    subst h
-    exact hs.2.2.1
+  by_cases hfit : -2^127 ≤ a.val + b.val ∧ a.val + b.val < 2^127
+  · obtain ⟨c', hc', hv⟩ := spec_imp_eq_ok (checked_add_raw_spec env a b hfit)
+    rw [h] at hc'; simp only [ok.injEq] at hc'; rw [hc', hv]
+  · exact absurd h (checked_add_raw_fail env a b hfit c)
 
 /-- Unconditional inversion for `sum_repaid_usd_loop`: whenever it returns `ok r`,
 `r.val = acc.val + usdSum l` with no `FitsI128` hypothesis. -/
@@ -73,20 +53,12 @@ theorem sum_repaid_usd_loop_ok_val (env : Env) :
       r.val = acc.val + usdSum l := by
   intro l
   induction l with
-  | nil =>
-    intro acc r hr
-    rw [sum_repaid_usd_loop_nil] at hr
-    simp only [ok.injEq] at hr
-    subst hr
-    simp [usdSum]
+  | nil => intro acc r hr; rw [sum_repaid_usd_loop_nil] at hr; simp only [ok.injEq] at hr; subst hr; simp [usdSum]
   | cons e l ih =>
     intro acc r hr
     rw [sum_repaid_usd_loop_cons] at hr
     obtain ⟨t, ht, hrest⟩ := pl_bind_ok hr
-    have htv := checked_add_raw_ok_val env acc e.usd_wad t ht
-    have hrv := ih t r hrest
-    rw [hrv, htv, usdSum_cons]
-    ring
+    rw [ih t r hrest, checked_add_raw_ok_val env acc e.usd_wad t ht, usdSum_cons]; ring
 
 /-- Unconditional inversion for `sum_repaid_usd`: whenever it returns `ok r`,
 `r.val = usdSum l`. -/
@@ -97,26 +69,22 @@ theorem sum_repaid_usd_ok_val (env : Env) (l : List types.RepayEntry) (r : math.
   simp only [aeneas_soroban_shim.Vec.iter, bind_ok] at h
   have hv := sum_repaid_usd_loop_ok_val env l math.fp.Wad.ZERO r h
   have hz : (math.fp.Wad.ZERO : Std.I128).val = 0 := by unfold math.fp.Wad.ZERO; rfl
-  rw [hz, zero_add] at hv
-  exact hv
+  rwa [hz, zero_add] at hv
 
-private theorem bps_from_intoFrom_eq {T : Type} (f : core.convert.From Std.I128 T) (x : T) :
-    math.fp.Bps.from (core.convert.IntoFrom f) x = (do let i ← f.from x; ok i) := rfl
-
-private theorem from_u32_inst_eq :
-    controller_aeneas.I128.Insts.CoreConvertFromU32 =
-      core.convert.From.mk _root_.I128.Insts.CoreConvertFromU32.from := rfl
-
-private theorem from_mk_field {T U : Type} (g : T → Result U) (x : T) :
-    (core.convert.From.mk g).from x = g x := rfl
+private theorem bps_from_into_eq {T : Type _} (f : T → Result Std.I128) (x : T) :
+    math.fp.Bps.from (core.convert.IntoFrom ⟨f⟩) x = (do let i ← f x; ok i) := rfl
 
 /-- `Bps::from(x : u32)` never aborts and preserves the numeric value `x.val`. -/
 theorem bps_from_u32_spec (x : Std.U32) :
     math.fp.Bps.from (core.convert.IntoFrom I128.Insts.CoreConvertFromU32) x ⦃ r =>
       r.val = (x.val : Int) ⦄ := by
-  rw [bps_from_intoFrom_eq, from_u32_inst_eq, from_mk_field]
-  step with i128_from_u32_spec x as ⟨r, hr⟩
-  exact hr
+  have hx := SorobanLeanAeneas.ResultLemmas.u32_bounds x
+  obtain ⟨y, -, hyv⟩ := SorobanLeanAeneas.ResultLemmas.tryMkOpt_i128_of_bounds
+    (v := (x.val : Int)) (by omega) (by omega)
+  rw [I128.Insts.CoreConvertFromU32.eq_def, bps_from_into_eq,
+    show _root_.I128.Insts.CoreConvertFromU32.from x = IScalar.tryMk .I128 (x.val : Int) from rfl,
+    SorobanLeanAeneas.ResultLemmas.i128_from_u32_ok x y hyv.symm, bind_ok, WP.spec_ok]
+  exact hyv
 
 /-! ## 1. `LiquidationCurve::from_config` -/
 
@@ -161,11 +129,10 @@ theorem liquidation_curve_from_config_valid_bounds (cfg : types.SpokeConfig)
       0 < curve.bonus_factor.val ∧
       curve.bonus_factor.val ≤ 10^4 ⦄ := by
   apply WP.spec_mono (liquidation_curve_from_config_spec cfg)
-  rintro curve ⟨ht, hm, hf, -, -⟩
+  rintro curve ⟨ht, hm, hf, -⟩
   rw [ht, hm, hf]
-  exact ⟨hvalid.max_bonus_hf_pos, hvalid.max_bonus_hf_lt_target,
-    hvalid.target_gt_one, hvalid.target_le_max, by exact_mod_cast hvalid.factor_pos,
-    hvalid.factor_le_bps⟩
+  exact ⟨hvalid.max_bonus_hf_pos, hvalid.max_bonus_hf_lt_target, hvalid.target_gt_one,
+    hvalid.target_le_max, by exact_mod_cast hvalid.factor_pos, hvalid.factor_le_bps⟩
 
 /-- End-to-end curve bounds & monotonicity from `SpokeConfig`: for any validated
 `SpokeConfig`, `LiquidationCurve::from_config` yields a curve whose linear bonus
@@ -193,14 +160,11 @@ theorem liquidation_curve_from_config_linear_bonus_antitone (env : Env)
   obtain ⟨curve, hCurve, hm0, hmt, -, ht, hfac0, hfac⟩ :=
     spec_imp_eq_ok (liquidation_curve_from_config_valid_bounds cfg hvalid)
   obtain ⟨b₁, hb1, hge1, -, hlo1, hhi1⟩ := spec_imp_eq_ok
-    (calculate_linear_bonus_spec env hf₁ base max curve curve.target_hf
-      hm0.le hmt ht hfac0.le hfac hf0 hb0 hbm)
+    (calculate_linear_bonus_spec env hf₁ base max curve curve.target_hf hm0.le hmt ht hfac0.le hfac hf0 hb0 hbm)
   obtain ⟨b₂, hb2, hge2, -, hlo2, hhi2⟩ := spec_imp_eq_ok
-    (calculate_linear_bonus_spec env hf₂ base max curve curve.target_hf
-      hm0.le hmt ht hfac0.le hfac (by omega) hb0 hbm)
+    (calculate_linear_bonus_spec env hf₂ base max curve curve.target_hf hm0.le hmt ht hfac0.le hfac (by omega) hb0 hbm)
   obtain ⟨b₁', b₂', hb1', hb2', hanti⟩ :=
-    calculate_linear_bonus_antitone env hf₁ hf₂ base max curve curve.target_hf
-      hm0.le hmt ht hfac0.le hfac hf0 h12 hb0 hbm
+    calculate_linear_bonus_antitone env hf₁ hf₂ base max curve curve.target_hf hm0.le hmt ht hfac0.le hfac hf0 h12 hb0 hbm
   rw [hb1] at hb1'; rw [hb2] at hb2'
   simp only [ok.injEq] at hb1' hb2'
   subst hb1' hb2'
@@ -215,12 +179,8 @@ theorem liquidation_curve_from_config_degenerate_scale (env : Env) (cfg : types.
       positions.liquidation.curve.LiquidationCurve.from_config cfg = ok curve ∧
       positions.liquidation.curve.LiquidationCurve.bonus_scale curve env hf curve.target_hf =
         ok math.fp.Wad.ONE := by
-  obtain ⟨curve, hCurve, ht, hm, -, -, -⟩ :=
-    spec_imp_eq_ok (liquidation_curve_from_config_spec cfg)
-  refine ⟨curve, hCurve, ?_⟩
-  unfold positions.liquidation.curve.LiquidationCurve.bonus_scale
-  rw [wad_le, ht, hm]
-  simp [hdeg]
+  obtain ⟨curve, hCurve, ht, hm, -⟩ := spec_imp_eq_ok (liquidation_curve_from_config_spec cfg)
+  exact ⟨curve, hCurve, by unfold positions.liquidation.curve.LiquidationCurve.bonus_scale; simp [wad_le, ht, hm, hdeg]⟩
 
 /-! ## 2. `NormalizedRepaymentPlan::validate` -/
 
@@ -237,10 +197,8 @@ theorem normalized_repayment_plan_validate_ok_iff
     simp only [wad_ne, bind_ok, massert] at hrest
     by_cases hne : w ≠ self.repay_usd
     · simp [hne, Result.fail_eq_vis] at hrest
-    · rw [← not_ne_iff.mp hne]
-      exact hw
-  · intro h
-    simp [h, wad_ne, massert]
+    · rwa [not_ne_iff.mp hne] at hw
+  · intro h; simp [h, wad_ne, massert]
 
 /-- Unconditional soundness of `NormalizedRepaymentPlan::validate`: if validation succeeds,
 then `self.repay_usd.val = usdSum self.repaid`. -/
@@ -250,6 +208,13 @@ theorem normalized_repayment_plan_validate_ok_eq_usdSum
     self.repay_usd.val = usdSum self.repaid :=
   sum_repaid_usd_ok_val env self.repaid self.repay_usd
     ((normalized_repayment_plan_validate_ok_iff self env).mp h)
+
+private theorem lsum_nonneg_pos {α : Type} (f : α → Int) (l : List α) (hnn : ∀ e ∈ l, 0 ≤ f e) :
+    0 ≤ (l.map f).sum ∧ ((∃ e ∈ l, 0 < f e) → 0 < (l.map f).sum) := by
+  have hmem : ∀ x ∈ l.map f, 0 ≤ x := by
+    simp only [List.mem_map]; rintro _ ⟨e, he, rfl⟩; exact hnn e he
+  exact ⟨List.sum_nonneg hmem, fun ⟨e0, he0, hp⟩ => by
+    have := List.single_le_sum hmem (f e0) (List.mem_map.mpr ⟨e0, he0, rfl⟩); linarith⟩
 
 /-- Non-negativity and strict positivity corollary for a validated repayment plan:
 if every repayment leg has `0 ≤ usd_wad` and validation succeeds, then `0 ≤ repay_usd`;
@@ -262,30 +227,7 @@ theorem normalized_repayment_plan_validate_nonneg_and_pos
     ((∃ e ∈ (self.repaid : List types.RepayEntry), 0 < e.usd_wad.val) →
       0 < self.repay_usd.val) := by
   have hsum := normalized_repayment_plan_validate_ok_eq_usdSum self env h
-  have hge0 : 0 ≤ usdSum self.repaid := by
-    have := (usdSum_take_bounds self.repaid hnn self.repaid.length).1
-    simpa using this
-  refine ⟨by rw [hsum]; exact hge0, ?_⟩
-  rintro ⟨e0, he0, hpos0⟩
-  rw [hsum]
-  have hpos_list : ∀ (l : List types.RepayEntry),
-      (∀ e ∈ l, 0 ≤ e.usd_wad.val) → (∃ e ∈ l, 0 < e.usd_wad.val) → 0 < usdSum l := by
-    intro l
-    induction l with
-    | nil => rintro _ ⟨_, hmem, _⟩; simp at hmem
-    | cons a tl ih =>
-      rintro ha ⟨x, hx, hxp⟩
-      rw [usdSum_cons]
-      have ha0 := ha a (by simp)
-      have htl0 : ∀ e ∈ tl, 0 ≤ e.usd_wad.val := fun e he => ha e (by simp [he])
-      have htlSum : 0 ≤ usdSum tl := by
-        have := (usdSum_take_bounds tl htl0 tl.length).1
-        simpa using this
-      rcases List.mem_cons.mp hx with rfl | hxtl
-      · omega
-      · have := ih htl0 ⟨x, hxtl, hxp⟩
-        omega
-  exact hpos_list self.repaid hnn ⟨e0, he0, hpos0⟩
+  simpa [usdSum, hsum] using lsum_nonneg_pos (fun e : types.RepayEntry => e.usd_wad.val) self.repaid hnn
 
 /-- Exact pass/fail specification of `NormalizedRepaymentPlan::validate` whenever every
 prefix sum of `self.repaid` fits `i128`:
@@ -303,13 +245,8 @@ theorem normalized_repayment_plan_validate_spec_iff
   obtain ⟨w, hw, hwv⟩ := spec_imp_eq_ok (sum_repaid_usd_spec env self.repaid hfit)
   constructor
   · rw [normalized_repayment_plan_validate_ok_iff, hw]
-    constructor
-    · intro heq
-      simp only [ok.injEq] at heq
-      rw [← heq, hwv]
-    · intro hval
-      congr 1
-      exact IScalar.eq_of_val_eq (by rw [hwv, hval])
+    exact ⟨fun heq => by simp only [ok.injEq] at heq; rw [← heq, hwv],
+      fun hval => by congr 1; exact IScalar.eq_of_val_eq (by rw [hwv, hval])⟩
   · intro hne
     unfold positions.liquidation.math.NormalizedRepaymentPlan.validate
     rw [hw, bind_ok, wad_ne, bind_ok]
@@ -341,21 +278,15 @@ theorem normalized_repayment_plan_validate_of_normalize (env : Env) (acc : types
     0 ≤ res.1.repay_usd.val ∧ res.1.repay_usd.val = usdSum res.1.repaid := by
   obtain ⟨hlegs, -, husd, h0, hle, -, -⟩ := pl_spec_ok
     (repayment_plan_spec env acc raw snap bb curve ctx P hagg hok htrim hlen hfit hd hwu hrep) hnorm
-  have hnn : ∀ e ∈ (res.1.repaid : List types.RepayEntry), 0 ≤ e.usd_wad.val := by
-    intro e he
-    obtain ⟨-, -, -, -, -, -, hu0, -⟩ := hlegs e he
-    exact hu0
-  have hU0 : 0 ≤ lsum (legUnitP ctx) P := by
-    unfold lsum; apply List.sum_nonneg
-    intro x hx; obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
-    exact unitUsd_nonneg _ _ (hok y hy).2.2.1.2.2.1
-  have htot : usdSum res.1.repaid < 2^127 := by linarith
+  have hnn : ∀ e ∈ (res.1.repaid : List types.RepayEntry), 0 ≤ e.usd_wad.val := fun e he => by
+    obtain ⟨-, -, -, -, -, -, hu0, -⟩ := hlegs e he; exact hu0
+  have hU0 : 0 ≤ lsum (legUnitP ctx) P := List.sum_nonneg
+    (by simp only [List.mem_map]; rintro _ ⟨y, hy, rfl⟩; exact unitUsd_nonneg _ _ (hok y hy).2.2.1.2.2.1)
   have hb := usdSum_take_bounds res.1.repaid hnn
   have hfit_res : ∀ k, k ≤ (res.1.repaid : List types.RepayEntry).length →
       FitsI128 (usdSum ((res.1.repaid : List types.RepayEntry).take k)) :=
     fun k _ => ⟨by linarith [(hb k).1], by linarith [(hb k).2]⟩
-  have hval := (normalized_repayment_plan_validate_spec_iff res.1 env hfit_res).1.mpr husd
-  exact ⟨hval, h0, husd⟩
+  exact ⟨(normalized_repayment_plan_validate_spec_iff res.1 env hfit_res).1.mpr husd, h0, husd⟩
 
 /-! ## 3. `LiquidationPlan::validate` -/
 
@@ -387,13 +318,16 @@ theorem validate_loop_nil :
 
 private theorem fail_bind_eq {α β : Type} (err : Error) (k : α → Result β) :
     Std.bind (fail err) k = fail err := by
-  simp only [Result.fail_eq_vis, Std.bind_vis]
-  congr 1
-  funext x
-  exact PEmpty.elim x
+  simp only [Result.fail_eq_vis, Std.bind_vis]; congr 1; funext x; exact PEmpty.elim x
 
-private theorem massert_eq_ite (P : Prop) [Decidable P] :
-    massert P = if P then ok () else fail .assertionFailure := rfl
+private theorem massert_bind_ite (P : Prop) [Decidable P] {α : Type} (k : Result α) :
+    (do massert P; k) = if P then k else fail .assertionFailure := by
+  by_cases h : P <;> simp [massert, h]
+
+private theorem ite_fail_and (P Q : Prop) [Decidable P] [Decidable Q] {α : Type} (r : Result α) :
+    (if P then if Q then r else fail .assertionFailure else fail .assertionFailure) =
+      if P ∧ Q then r else fail .assertionFailure := by
+  by_cases hp : P <;> by_cases hq : Q <;> simp [hp, hq]
 
 /-- Exact one-step behavior of `LiquidationPlan::validate_loop.body`:
 returns `ok (ControlFlow.cont l)` if `SeizeEntryValid e`, and `fail .assertionFailure`
@@ -408,54 +342,17 @@ theorem validate_loop_body_cons (e : types.SeizeEntry) (l : List types.SeizeEntr
   have hB : (math.fp.Bps.ONE : Std.I128).val = 10^4 := by
     unfold math.fp.Bps.ONE; exact BPS_val
   obtain ⟨b3, hbps, hb3v⟩ := spec_imp_eq_ok (bps_from_u32_spec e.liquidation_fees)
-  have h1 : (¬ e.amount ≤ 0#i128) ↔ 0 < e.amount.val := by
-    simp [IScalar.le_equiv]
-  have h2 : (¬ e.protocol_fee < 0#i128) ↔ 0 ≤ e.protocol_fee.val := by
-    simp [IScalar.lt_equiv]
-  have h3 : (¬ e.protocol_fee > e.amount) ↔ e.protocol_fee.val ≤ e.amount.val := by
-    simp [IScalar.lt_equiv]
-  by_cases c1 : 0 < e.amount.val
-  · rw [massert_eq_ite (¬ e.amount ≤ 0#i128), ite_eq_left (h1.mpr c1), bind_ok]
-    by_cases c2 : 0 ≤ e.protocol_fee.val
-    · rw [massert_eq_ite (¬ e.protocol_fee < 0#i128), ite_eq_left (h2.mpr c2), bind_ok]
-      by_cases c3 : e.protocol_fee.val ≤ e.amount.val
-      · rw [massert_eq_ite (¬ e.protocol_fee > e.amount), ite_eq_left (h3.mpr c3), bind_ok]
-        simp only [ray_from_same, ray_le, ray_lt, ray_gt, hZ, bind_ok]
-        by_cases c4 : 0 < e.scaled_amount.val
-        · have hc4 : ¬ (decide (e.scaled_amount.val ≤ 0) = true) := by simp; omega
-          rw [massert_eq_ite, ite_eq_left hc4, bind_ok]
-          by_cases c5 : 0 ≤ e.bonus_scaled.val
-          · have hc5 : ¬ (decide (e.bonus_scaled.val < 0) = true) := by simp; omega
-            rw [massert_eq_ite, ite_eq_left hc5, bind_ok]
-            by_cases c6 : e.bonus_scaled.val ≤ e.scaled_amount.val
-            · have hc6 : ¬ (decide (e.scaled_amount.val < e.bonus_scaled.val) = true) := by
-                simp; omega
-              rw [massert_eq_ite, ite_eq_left hc6, bind_ok, hbps, bind_ok, bps_ge, hB, hb3v, bind_ok]
-              by_cases c7 : (e.liquidation_fees.val : Int) < 10^4
-              · have hc7 : ¬ (decide ((10^4 : Int) ≤ e.liquidation_fees.val) = true) := by
-                  simp; omega
-                rw [massert_eq_ite, ite_eq_left hc7, bind_ok,
-                  ite_eq_left (show SeizeEntryValid e from ⟨c1, c2, c3, c4, c5, c6, c7⟩)]
-              · have hc7 : ¬ ¬ (decide ((10^4 : Int) ≤ e.liquidation_fees.val) = true) := by
-                  simp; omega
-                rw [massert_eq_ite, ite_eq_right hc7, fail_bind_eq,
-                  ite_eq_right (fun h : SeizeEntryValid e => c7 h.2.2.2.2.2.2)]
-            · have hc6 : ¬ ¬ (decide (e.scaled_amount.val < e.bonus_scaled.val) = true) := by
-                simp; omega
-              rw [massert_eq_ite, ite_eq_right hc6, fail_bind_eq,
-                ite_eq_right (fun h : SeizeEntryValid e => c6 h.2.2.2.2.2.1)]
-          · have hc5 : ¬ ¬ (decide (e.bonus_scaled.val < 0) = true) := by simp; omega
-            rw [massert_eq_ite, ite_eq_right hc5, fail_bind_eq,
-              ite_eq_right (fun h : SeizeEntryValid e => c5 h.2.2.2.2.1)]
-        · have hc4 : ¬ ¬ (decide (e.scaled_amount.val ≤ 0) = true) := by simp; omega
-          rw [massert_eq_ite, ite_eq_right hc4, fail_bind_eq,
-            ite_eq_right (fun h : SeizeEntryValid e => c4 h.2.2.2.1)]
-      · rw [massert_eq_ite (¬ e.protocol_fee > e.amount), ite_eq_right (fun h => c3 (h3.mp h)),
-          fail_bind_eq, ite_eq_right (fun h : SeizeEntryValid e => c3 h.2.2.1)]
-    · rw [massert_eq_ite (¬ e.protocol_fee < 0#i128), ite_eq_right (fun h => c2 (h2.mp h)),
-        fail_bind_eq, ite_eq_right (fun h : SeizeEntryValid e => c2 h.2.1)]
-  · rw [massert_eq_ite (¬ e.amount ≤ 0#i128), ite_eq_right (fun h => c1 (h1.mp h)),
-      fail_bind_eq, ite_eq_right (fun h : SeizeEntryValid e => c1 h.1)]
+  simp only [massert_bind_ite, ray_from_same, sz_ray_le, ray_lt, ray_gt, bind_ok, hbps,
+    bps_ge, hZ, hB, hb3v, ite_fail_and]
+  by_cases hv : SeizeEntryValid e
+  · have ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hv
+    simp [hv, IScalar.le_equiv, IScalar.lt_equiv, show (0#i128 : Std.I128).val = 0 from rfl,
+      h1, h2, h3, h4, h5, h6]
+    exact_mod_cast h7
+  · simp [hv, IScalar.le_equiv, IScalar.lt_equiv, show (0#i128 : Std.I128).val = 0 from rfl]
+    intro h1 h2 h3 h4 h5 h6
+    by_contra h7
+    exact hv ⟨h1, h2, h3, h4, h5, h6, by exact_mod_cast (not_le.mp h7)⟩
 
 /-- Exact pass/fail behavior of `LiquidationPlan::validate_loop`:
 returns `ok ()` if every entry satisfies `SeizeEntryValid`, and `fail .assertionFailure`
@@ -464,9 +361,7 @@ theorem liquidation_plan_validate_loop_eq (l : List types.SeizeEntry) :
     positions.liquidation.math.LiquidationPlan.validate_loop l =
       if ∀ e ∈ l, SeizeEntryValid e then ok () else fail .assertionFailure := by
   induction l with
-  | nil =>
-    rw [validate_loop_nil]
-    simp
+  | nil => simp [validate_loop_nil]
   | cons e l ih =>
     conv => lhs; unfold positions.liquidation.math.LiquidationPlan.validate_loop; rw [loop]
     rw [validate_loop_body_cons]
@@ -474,19 +369,8 @@ theorem liquidation_plan_validate_loop_eq (l : List types.SeizeEntry) :
     · simp only [he, ↓reduceIte, bind_ok]
       change positions.liquidation.math.LiquidationPlan.validate_loop l = _
       rw [ih]
-      by_cases hl : ∀ x ∈ l, SeizeEntryValid x
-      · have hall : ∀ x ∈ e :: l, SeizeEntryValid x := by
-          intro x hx
-          rcases List.mem_cons.mp hx with rfl | hxl
-          · exact he
-          · exact hl x hxl
-        rw [ite_eq_left hl, ite_eq_left hall]
-      · have hnot : ¬ (∀ x ∈ e :: l, SeizeEntryValid x) :=
-          fun hall => hl (fun x hxl => hall x (List.mem_cons_of_mem e hxl))
-        rw [ite_eq_right hl, ite_eq_right hnot]
-    · have hnot : ¬ (∀ x ∈ e :: l, SeizeEntryValid x) :=
-        fun hall => he (hall e List.mem_cons_self)
-      rw [ite_eq_right he, fail_bind_eq, ite_eq_right hnot]
+      by_cases hl : ∀ x ∈ l, SeizeEntryValid x <;> simp [he, hl]
+    · simp [he]
 
 theorem liquidation_plan_validate_loop_ok_iff (l : List types.SeizeEntry) :
     positions.liquidation.math.LiquidationPlan.validate_loop l = ok () ↔
@@ -513,9 +397,8 @@ theorem liquidation_plan_validate_ok_iff
     exact ⟨(normalized_repayment_plan_validate_ok_iff plan.repayment env).mp hrep,
       (liquidation_plan_validate_loop_ok_iff plan.seized).mp hrest⟩
   · rintro ⟨hrep, hsz⟩
-    have hv1 := (normalized_repayment_plan_validate_ok_iff plan.repayment env).mpr hrep
-    have hv2 := (liquidation_plan_validate_loop_ok_iff plan.seized).mpr hsz
-    simp [hv1, aeneas_soroban_shim.Vec.iter, hv2]
+    simp [(normalized_repayment_plan_validate_ok_iff plan.repayment env).mpr hrep,
+      aeneas_soroban_shim.Vec.iter, (liquidation_plan_validate_loop_ok_iff plan.seized).mpr hsz]
 
 /-- Exact pass/fail specification of `LiquidationPlan::validate` whenever every prefix sum
 of `plan.repayment.repaid` fits `i128`:
@@ -539,14 +422,9 @@ theorem liquidation_plan_validate_spec_iff
   · intro hnot
     unfold positions.liquidation.math.LiquidationPlan.validate
     by_cases hsum : plan.repayment.repay_usd.val = usdSum plan.repayment.repaid
-    · have hsz : ¬ ∀ e ∈ (plan.seized : List types.SeizeEntry), SeizeEntryValid e :=
-        fun hs => hnot ⟨hsum, hs⟩
-      rw [hrepSpec.1.mpr hsum, bind_ok]
-      simp only [aeneas_soroban_shim.Vec.iter, bind_ok]
-      rw [liquidation_plan_validate_loop_eq, ite_eq_right hsz]
-    · rw [hrepSpec.2 hsum]
-      simp only [Result.fail_eq_vis, Std.bind_vis]
-      congr 1; funext x; exact PEmpty.elim x
+    · have hsz : ¬ ∀ e ∈ (plan.seized : List types.SeizeEntry), SeizeEntryValid e := fun hs => hnot ⟨hsum, hs⟩
+      simp [hrepSpec.1.mpr hsum, aeneas_soroban_shim.Vec.iter, liquidation_plan_validate_loop_eq, hsz]
+    · rw [hrepSpec.2 hsum, fail_bind_eq]
 
 /-- Downstream invariants guaranteed whenever `LiquidationPlan::validate` succeeds:
 1. `plan.repayment.repay_usd.val = usdSum plan.repayment.repaid`;
@@ -573,15 +451,9 @@ theorem liquidation_plan_validate_ok_invariants
   obtain ⟨hsum_ok, hsz⟩ := (liquidation_plan_validate_ok_iff plan env).mp h
   have hsum := sum_repaid_usd_ok_val env plan.repayment.repaid plan.repayment.repay_usd hsum_ok
   have hpos_lsum : ∀ (f : types.SeizeEntry → Int) (l : List types.SeizeEntry),
-      (∀ e ∈ l, 0 < f e) → 0 ≤ lsum f l ∧ (l ≠ [] → 0 < lsum f l) := by
-    intro f l hf
-    induction l with
-    | nil => simp [lsum]
-    | cons a tl ih =>
-      have ha := hf a (by simp)
-      have htl := ih (fun e he => hf e (by simp [he]))
-      rw [lsum_cons]
-      exact ⟨by omega, fun _ => by omega⟩
+      (∀ e ∈ l, 0 < f e) → 0 ≤ lsum f l ∧ (l ≠ [] → 0 < lsum f l) := fun f l hf => by
+    have hp := lsum_nonneg_pos f l (fun e he => (hf e he).le)
+    exact ⟨hp.1, fun hne => hp.2 (let ⟨e, he⟩ := List.exists_mem_of_ne_nil l hne; ⟨e, he, hf e he⟩)⟩
   have hamt := hpos_lsum (fun e => e.amount.val) plan.seized (fun e he => (hsz e he).1)
   have hsc := hpos_lsum (fun e => e.scaled_amount.val) plan.seized
     (fun e he => (hsz e he).2.2.2.1)
@@ -606,12 +478,7 @@ theorem build_liquidation_plan_valid (env : Env) (acc : types.Account)
   have hVal : Rets (positions.liquidation.plan.build_liquidation_plan env acc pays ctx)
       (fun r => positions.liquidation.math.LiquidationPlan.validate r.1 env = ok ()) := by
     unfold positions.liquidation.plan.build_liquidation_plan
-    refine Rets.bind_any fun _ => Rets.bind_any fun _ => Rets.bind_any fun _ =>
-      Rets.bind_any fun _ => Rets.bind_any fun _ => Rets.bind_any fun _ =>
-      Rets.bind_any fun _ => Rets.bind_any fun _ => Rets.bind_any fun _ =>
-      Rets.bind_any fun _ => Rets.bind_any fun _ => Rets.bind_any fun _ =>
-      Rets.bind_any fun _ => Rets.bind_any fun _ => Rets.bind_any fun _ =>
-      Rets.bind_any fun _ => Rets.bind_any fun _ => ?_
+    iterate 17 (refine Rets.bind_any fun _ => ?_)
     refine Rets.bind (fun _ => positions.liquidation.math.LiquidationPlan.validate _ env = ok ())
       (fun u hu => by cases u; exact hu) (fun _ hok => Rets.ok hok)
   have hv := hVal (plan, ctx') hret
@@ -622,40 +489,26 @@ theorem build_liquidation_plan_valid (env : Env) (acc : types.Account)
 
 /-- Concrete valid `SpokeConfig`: target HF 1.25 WAD, max-bonus HF 0.80 WAD, factor 100% BPS. -/
 def exSpokeConfig : types.SpokeConfig :=
-  { is_deprecated := false,
-    liquidation_target_hf_wad := 1250000000000000000#i128,
-    hf_for_max_bonus_wad := 800000000000000000#i128,
-    liquidation_bonus_factor_bps := 10000#u32 }
+  { is_deprecated := false, liquidation_target_hf_wad := 1250000000000000000#i128,
+    hf_for_max_bonus_wad := 800000000000000000#i128, liquidation_bonus_factor_bps := 10000#u32 }
 
 /-- Concrete valid repayment entry worth 100 USD WAD. -/
 def exRepayEntry : types.RepayEntry :=
-  { hub_asset := exKey,
-    amount := 1000000000#i128,
-    usd_wad := 100000000000000000000#i128,
-    feed := exFeed,
-    market_index := exIndex }
+  { hub_asset := exKey, amount := 1000000000#i128, usd_wad := 100000000000000000000#i128,
+    feed := exFeed, market_index := exIndex }
 
 /-- Concrete valid normalized repayment plan matching `exRepayEntry`. -/
 def exValidRepayment : positions.liquidation.math.NormalizedRepaymentPlan :=
-  { repaid := [exRepayEntry],
-    refunds := [],
-    repay_usd := 100000000000000000000#i128,
-    bonus := 500#i128,
-    full_close := false,
-    repays_all_debt := false,
-    seize_all := false }
+  { repaid := [exRepayEntry], refunds := [], repay_usd := 100000000000000000000#i128,
+    bonus := 500#i128, full_close := false, repays_all_debt := false, seize_all := false }
 
 /-- Concrete valid seizure entry: 105 tokens seized, 0.5 token fee, 105e27 shares,
 5e27 bonus shares, 10% liquidation fee rate (1000 bps). -/
 def exValidSeizeEntry : types.SeizeEntry :=
-  { hub_asset := exKey,
-    amount := 1050000000#i128,
-    protocol_fee := 5000000#i128,
+  { hub_asset := exKey, amount := 1050000000#i128, protocol_fee := 5000000#i128,
     scaled_amount := 105000000000000000000000000000#i128,
     bonus_scaled := 5000000000000000000000000000#i128,
-    liquidation_fees := 1000#u32,
-    feed := exFeed,
-    market_index := exIndex }
+    liquidation_fees := 1000#u32, feed := exFeed, market_index := exIndex }
 
 /-- Concrete valid `LiquidationPlan`. -/
 def exValidPlan : positions.liquidation.math.LiquidationPlan :=
@@ -669,12 +522,11 @@ theorem valid_spoke_curve_nonvacuous :
       curve.target_hf.val = 125 * 10^16 ∧
       curve.hf_for_max_bonus.val = 80 * 10^16 ∧
       curve.bonus_factor.val = 10^4 := by
-  have hvalid : ValidSpokeCurveConfig exSpokeConfig := by
-    refine ⟨by simp [exSpokeConfig], by simp [exSpokeConfig], by simp [exSpokeConfig],
-      by simp [exSpokeConfig], by simp [exSpokeConfig], by simp [exSpokeConfig]⟩
   obtain ⟨curve, hc, ht, hm, hf, -, -⟩ :=
     spec_imp_eq_ok (liquidation_curve_from_config_spec exSpokeConfig)
-  refine ⟨hvalid, curve, hc, ?_, ?_, ?_⟩ <;> simp [exSpokeConfig, ht, hm, hf]
+  refine ⟨⟨by simp [exSpokeConfig], by simp [exSpokeConfig], by simp [exSpokeConfig],
+      by simp [exSpokeConfig], by simp [exSpokeConfig], by simp [exSpokeConfig]⟩,
+    curve, hc, ?_, ?_, ?_⟩ <;> simp [exSpokeConfig, ht, hm, hf]
 
 /-- Non-vacuity witness for both passing and failing `LiquidationPlan::validate` and
 `NormalizedRepaymentPlan::validate`. -/
@@ -689,38 +541,21 @@ theorem validate_gates_nonvacuous :
   have hfit : ∀ k, k ≤ (exValidRepayment.repaid : List types.RepayEntry).length →
       FitsI128 (usdSum ((exValidRepayment.repaid : List types.RepayEntry).take k)) := by
     intro k hk
-    cases k with
-    | zero => simp [FitsI128, usdSum]
-    | succ k' =>
-      simp only [exValidRepayment, exRepayEntry, List.length_singleton] at hk ⊢
-      have : k' = 0 := by omega
-      subst this
-      simp [FitsI128, usdSum]
+    simp only [exValidRepayment, List.length_singleton] at hk
+    rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hk with rfl | rfl <;>
+      simp [FitsI128, usdSum, exValidRepayment]; norm_num [exRepayEntry]
   have hrepSpec := normalized_repayment_plan_validate_spec_iff exValidRepayment () hfit
-  have hrepOk : positions.liquidation.math.NormalizedRepaymentPlan.validate exValidRepayment () = ok () :=
-    hrepSpec.1.mpr (by simp [exValidRepayment, exRepayEntry, usdSum])
-  have hszOk : ∀ e ∈ (exValidPlan.seized : List types.SeizeEntry), SeizeEntryValid e := by
-    intro e he
-    simp only [exValidPlan, List.mem_singleton] at he
-    subst he
-    simp [SeizeEntryValid, exValidSeizeEntry]
-  have hplanOk : positions.liquidation.math.LiquidationPlan.validate exValidPlan () = ok () :=
-    (liquidation_plan_validate_spec_iff exValidPlan () hfit).1.mpr
-      ⟨by simp [exValidPlan, exValidRepayment, exRepayEntry, usdSum], hszOk⟩
-  have hrepFail : positions.liquidation.math.NormalizedRepaymentPlan.validate
-      { exValidRepayment with repay_usd := 1#i128 } () = fail .assertionFailure :=
+  have hplanSpec := liquidation_plan_validate_spec_iff exValidPlan () hfit
+  refine ⟨hrepSpec.1.mpr (by simp [exValidRepayment, exRepayEntry, usdSum]),
+    hplanSpec.1.mpr ⟨by simp [exValidPlan, exValidRepayment, exRepayEntry, usdSum],
+      by simp [exValidPlan, SeizeEntryValid, exValidSeizeEntry]⟩,
     (normalized_repayment_plan_validate_spec_iff
       { exValidRepayment with repay_usd := 1#i128 } () hfit).2
-      (by simp [exValidRepayment, exRepayEntry, usdSum])
-  have hplanFail : positions.liquidation.math.LiquidationPlan.validate
-      { exValidPlan with seized := [{ exValidSeizeEntry with liquidation_fees := 10000#u32 }] } () =
-      fail .assertionFailure := by
-    apply (liquidation_plan_validate_spec_iff
+      (by simp [exValidRepayment, exRepayEntry, usdSum]),
+    (liquidation_plan_validate_spec_iff
       { exValidPlan with seized := [{ exValidSeizeEntry with liquidation_fees := 10000#u32 }] }
-      () hfit).2
-    rintro ⟨-, hbad⟩
-    have := hbad { exValidSeizeEntry with liquidation_fees := 10000#u32 } (by simp)
-    simp [SeizeEntryValid] at this
-  exact ⟨hrepOk, hplanOk, hrepFail, hplanFail⟩
+      () hfit).2 (fun h => by
+        have := h.2 { exValidSeizeEntry with liquidation_fees := 10000#u32 } (by simp)
+        simp [SeizeEntryValid] at this)⟩
 
 end ControllerAeneas.Proofs

@@ -41,6 +41,20 @@ partial def collect (env : Environment) (c : Name) : StateM State Unit := do
   | some (.inductInfo v) => go v.type *> v.ctors.forM (collect env)
   | some (.quotInfo _) | none => pure ()
 
+private def checkDecls (label : MessageData) (decls : Array Name) : CommandElabM Unit := do
+  let env ← getEnv
+  let (_, s) := (decls.forM (collect env)).run {}
+  let extra := s.axioms.filter (fun a => !allowed.contains a)
+  unless extra.isEmpty do
+    -- Slow path, only on failure: name the offending declarations.
+    let mut bad : Array MessageData := #[]
+    for n in decls do
+      let (_, t) := (collect env n).run {}
+      let ex := t.axioms.filter (fun a => !allowed.contains a)
+      unless ex.isEmpty do bad := bad.push m!"{n} uses {ex}"
+    throwError "{label}: declarations depend on non-standard axioms {extra}:\n{MessageData.joinSep bad.toList "\n"}"
+  logInfo m!"{label}: {decls.size} declarations audited; axioms used: {s.axioms}"
+
 /-- Fails unless every declaration of the modules `Lib.*` depends only on the
 standard axioms and every source file under `Lib/` is imported. Reports the
 number of declarations checked. -/
@@ -67,17 +81,7 @@ elab "#assert_standard_axioms " lib:ident : command => do
         unless mods.contains m do orphans := orphans.push m
   unless orphans.isEmpty do
     throwError "{pfx}: source files not imported from the library root: {orphans}"
-  let (_, s) := (decls.forM (collect env)).run {}
-  let extra := s.axioms.filter (fun a => !allowed.contains a)
-  unless extra.isEmpty do
-    -- Slow path, only on failure: name the offending declarations.
-    let mut bad : Array MessageData := #[]
-    for n in decls do
-      let (_, t) := (collect env n).run {}
-      let ex := t.axioms.filter (fun a => !allowed.contains a)
-      unless ex.isEmpty do bad := bad.push m!"{n} uses {ex}"
-    throwError "{pfx}: declarations depend on non-standard axioms {extra}:\n{MessageData.joinSep bad.toList "\n"}"
-  logInfo m!"{pfx}: {decls.size} declarations audited; axioms used: {s.axioms}"
+  checkDecls m!"{pfx}" decls
 
 /-- Fails unless every declaration defined in the current module depends only
 on Lean's three standard axioms. Unlike `#assert_standard_axioms Lib`, this
@@ -90,15 +94,6 @@ elab "#assert_module_standard_axioms" : command => do
     decls := decls.push n
   if decls.isEmpty then
     throwError "#assert_module_standard_axioms: no local declaration found in module {env.header.mainModule}"
-  let (_, s) := (decls.forM (collect env)).run {}
-  let extra := s.axioms.filter (fun a => !allowed.contains a)
-  unless extra.isEmpty do
-    let mut bad : Array MessageData := #[]
-    for n in decls do
-      let (_, t) := (collect env n).run {}
-      let ex := t.axioms.filter (fun a => !allowed.contains a)
-      unless ex.isEmpty do bad := bad.push m!"{n} uses {ex}"
-    throwError "{env.header.mainModule}: declarations depend on non-standard axioms {extra}:\n{MessageData.joinSep bad.toList "\n"}"
-  logInfo m!"{env.header.mainModule}: {decls.size} declarations audited; axioms used: {s.axioms}"
+  checkDecls m!"{env.header.mainModule}" decls
 
 end Audit
