@@ -9,8 +9,10 @@ that reviewers and operators must assess. Read
 
 ## Audit coverage
 
-Runtime Verification audited the core contracts and `common/` at `v1.1.0`.
-Findings from the [report](../../audits/2026-11-runtime-verification.pdf) are
+Runtime Verification audited the eight core contracts and `common/` at
+`a2486b25` (`v1.1.0`), plus the Chainlink provider at `0b635d29`. The final
+[report](../../audits/2026-11-runtime-verification.pdf) (delivered 2026-11-27)
+reviews fixes through `b2944843`, which are included in `v2.1.0`. Findings are
 cited by id, such as S-03.
 
 ## Assets and trust roots

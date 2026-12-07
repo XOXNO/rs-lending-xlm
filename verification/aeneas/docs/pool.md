@@ -501,7 +501,7 @@ definitions, not axioms.
 
 ## Audit findings S-03 and S-04
 
-Both Runtime Verification pool findings are fixed in the extracted code. See
+Both Runtime Verification findings S-03 and S-04 are fixed in the extracted code. See
 the rows tagged "audit S-03" and "audit S-04". The S-03 proofs also use
 `utilization_spec` (in `[0, RAY]`, divides only when `borrowed < supplied`, see
 [the rates document](rates-half-up-curve-index.md)), `mint_debt_ok` and
