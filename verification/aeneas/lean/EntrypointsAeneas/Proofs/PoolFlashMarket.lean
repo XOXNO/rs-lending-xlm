@@ -12,13 +12,18 @@ Formal security proofs directly against the Aeneas-extracted production
   `balance_after_payout + total_repayment = balance_after_repayment`.
 - Flash-loan `require_balance`, `collect_repayment` (allowance + post-repayment
   balance equality), `prepare` (`0 < amount`, `is_flashloanable`, `amount ≤ cash`),
-  and end-to-end `ops::flash::apply` lifecycle invariants.
+  `book_fee` (`cash' = cash + fee`, `revenue' - revenue = supplied' - supplied`),
+  `finalize` (`book_fee` + `require_within_entry_ceiling`), and non-vacuous
+  fail-closed rejection theorems on `ops::flash::apply` (documenting Aeneas's
+  stateless `Env`/`hostTokenBalance` boundary for multi-read `apply`).
 - `InterestRateModel::verify` and `MarketParamsRaw::verify` parameter bounds
   (`asset_decimals ≤ 18`, flashloanable decimals `≥ 3`, rate/slope caps,
   utilization monotonicity `0 < mid < optimal < RAY`, `optimal ≤ max ≤ RAY`,
   `reserve_factor < 10000`, `flashloan_fee ≤ 500`).
 - `ops::market::create` (duplicate-market rejection + param verification) and
   `ops::market::replace_rate_model` (post-write verification).
+- Concrete non-vacuity witnesses (`flash_terms_nonvacuous`, `flash_book_fee_zero_nonvacuous`,
+  `market_params_verify_nonvacuous`).
 -/
 import EntrypointsAeneas.Proofs.HostBridge
 import EntrypointsAeneas.Proofs.ControllerStrategies
@@ -328,58 +333,198 @@ theorem flash_prepare_enforces_gates (env : aeneas_entrypoints_shim.Env)
   rw [IScalar.le_equiv] at hres'
   exact ⟨(require_positive_amount_iff env amount).mp hpos, hfl', hres'⟩
 
-/-- **End-to-End Pool Flash-Loan Lifecycle (`ops::flash::apply`)**:
-Whenever `ops::flash::apply env hub_asset initiator receiver amount data = ok fee`:
-1. `0 < amount`,
-2. Receiver is a deployed WASM contract (`Executable.Wasm`),
-3. The synced market has `is_flashloanable = true` and `amount ≤ cash`,
-4. There exist reconciled `FlashTerms` with `t.fee = fee`,
-   `total_repayment = amount + fee`,
-   `balance_after_payout + total_repayment = balance_after_repayment`,
-   receiver allowance `≥ total_repayment`, and exact balance checks verified. -/
-theorem flash_apply_enforces_full_lifecycle
+/-- **Flash-Loan Fee Booking (`ops::flash::book_fee`)**:
+Whenever `book_fee cache fee = ok cache'`:
+- `0 ≤ fee` (enforced via `Cache::credit_cash`),
+- `cache'.cash = cache.cash + fee` (exact cash crediting),
+- `cache'.revenue - cache.revenue = cache'.supplied - cache.supplied`
+  (protocol revenue and total supply shares increase by the exact same `fee_scaled`,
+  or `0` when `protocol_fee = 0`),
+- `borrowed`, `supply_index`, `borrow_index`, and `params` are preserved. -/
+theorem flash_book_fee_spec
+    (cache cache' : pool_ops_aeneas.market_cache.Cache) (fee : Std.I128)
+    (h : pool_ops_aeneas.ops.flash.book_fee cache fee = ok cache') :
+    0 ≤ fee.val ∧
+    cache'.cash.val = cache.cash.val + fee.val ∧
+    cache'.revenue.val - cache.revenue.val = cache'.supplied.val - cache.supplied.val ∧
+    cache'.borrowed = cache.borrowed ∧
+    cache'.supply_index = cache.supply_index ∧
+    cache'.borrow_index = cache.borrow_index ∧
+    cache'.params = cache.params := by
+  have hcredit : ∀ (c1 c2 : pool_ops_aeneas.market_cache.Cache),
+      pool_ops_aeneas.market_cache.cash.Cache.credit_cash c1 fee = ok c2 →
+      0 ≤ fee.val ∧ c2.cash.val = c1.cash.val + fee.val ∧
+      c2.revenue = c1.revenue ∧ c2.supplied = c1.supplied ∧
+      c2.borrowed = c1.borrowed ∧ c2.supply_index = c1.supply_index ∧
+      c2.borrow_index = c1.borrow_index ∧ c2.params = c1.params := by
+    intro c1 c2 hc
+    unfold pool_ops_aeneas.market_cache.cash.Cache.credit_cash at hc
+    obtain ⟨_, hnn, hc⟩ := bind_eq_ok hc
+    have hge0 := (require_nonneg_amount_iff c1.env fee).mp hnn
+    simp only [lift, bind_ok] at hc
+    have hs := I128.checked_add_bv_spec c1.cash fee
+    rw [show I128.checked_add c1.cash fee = core.num.checked_add_IScalar c1.cash fee from rfl] at hc
+    cases hca : core.num.checked_add_IScalar c1.cash fee with
+    | none =>
+      rw [hca] at hc
+      simp [core.option.Option.unwrap_or_else,
+        pool_ops_aeneas.market_cache.cash.Cache.credit_cash.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at hc
+    | some newCash =>
+      rw [hca] at hc hs
+      simp only [core.option.Option.unwrap_or_else, bind_ok, ok.injEq] at hc
+      subst hc
+      exact ⟨hge0, hs.2.2.1, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  unfold pool_ops_aeneas.ops.flash.book_fee
+    pool_ops_aeneas.market_cache.Cache.impl.env
+    pool_ops_aeneas.market_cache.Cache.impl.params at h
+  simp only [bind_ok] at h
+  obtain ⟨pfee, _, h⟩ := bind_eq_ok h
+  obtain ⟨c1, hrev, hcred⟩ := bind_eq_ok h
+  have ⟨hge0, hcash, hrevEq, hsupEq, hborEq, hsiEq, hbiEq, hpEq⟩ := hcredit c1 cache' hcred
+  unfold pool_ops_aeneas.interest.add_protocol_revenue at hrev
+  obtain ⟨bz, _, hrev⟩ := bind_eq_ok hrev
+  cases bz with
+  | true =>
+    simp only [↓reduceIte, ok.injEq] at hrev
+    subst hrev
+    rw [hrevEq, hsupEq, hborEq, hsiEq, hbiEq, hpEq]
+    exact ⟨hge0, hcash, by omega, rfl, rfl, rfl, rfl⟩
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte] at hrev
+    unfold pool_ops_aeneas.market_cache.Cache.impl.env
+      pool_ops_aeneas.market_cache.Cache.impl.supply_index
+      pool_ops_aeneas.market_cache.Cache.impl.supplied at hrev
+    simp only [bind_ok] at hrev
+    obtain ⟨fscaled, _, hacc⟩ := bind_eq_ok hrev
+    unfold pool_ops_aeneas.market_cache.shares.Cache.accrue_revenue at hacc
+    obtain ⟨rNew, hrNew, hacc⟩ := bind_eq_ok hacc
+    obtain ⟨sNew, hsNew, hret⟩ := bind_eq_ok hacc
+    simp only [ok.injEq] at hret
+    subst hret
+    have hRayAdd : ∀ (a b c : common.math.fp.Ray),
+        common.math.fp.Ray.checked_add a cache.env b = ok c → c.val = a.val + b.val := by
+      intro a b c hadd
+      unfold common.math.fp.Ray.checked_add common.math.fp.checked_add_raw at hadd
+      simp only [lift, bind_ok] at hadd
+      have hs := I128.checked_add_bv_spec a b
+      rw [show I128.checked_add a b = core.num.checked_add_IScalar a b from rfl] at hadd
+      cases hca : core.num.checked_add_IScalar a b with
+      | none =>
+        rw [hca] at hadd
+        simp [core.option.Option.unwrap_or_else,
+          common.math.fp.checked_add_raw.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at hadd
+      | some z =>
+        rw [hca] at hadd hs
+        simp only [core.option.Option.unwrap_or_else, bind_ok, ok.injEq] at hadd
+        subst hadd; exact hs.2.2.1
+    have hrVal := hRayAdd cache.revenue fscaled rNew hrNew
+    have hsVal := hRayAdd cache.supplied fscaled sNew hsNew
+    rw [hrevEq, hsupEq, hborEq, hsiEq, hbiEq, hpEq]
+    dsimp at hcash ⊢
+    exact ⟨hge0, hcash, by omega, rfl, rfl, rfl, rfl⟩
+
+/-- **Flash-Loan Finalization (`ops::flash::finalize`)**:
+Books the fee into `cash` and `revenue`/`supplied` AND enforces
+`guards::require_within_entry_ceiling` before committing market state. -/
+theorem flash_finalize_spec
     (env : aeneas_entrypoints_shim.Env)
-    (hub_asset : common.types.pool.HubAssetKey)
-    (initiator receiver : aeneas_entrypoints_shim.Address)
-    (amount fee : Std.I128) (data : aeneas_entrypoints_shim.Bytes)
-    (h : pool_ops_aeneas.ops.flash.apply env hub_asset initiator receiver amount data = ok fee) :
-    0 < amount.val ∧
-    (∃ hash, hostAddressExecutable receiver = ok (some (.Wasm hash))) ∧
-    ∃ (cache : pool_ops_aeneas.market_cache.Cache) (pre allow : Std.I128)
-      (t : pool_ops_aeneas.ops.flash.FlashTerms),
-      cache.params.is_flashloanable = true ∧
-      amount.val ≤ cache.cash.val ∧
-      t.fee = fee ∧
-      0 ≤ fee.val ∧
-      t.total_repayment.val = amount.val + fee.val ∧
-      t.balance_after_payout.val = pre.val - amount.val ∧
-      t.balance_after_repayment.val = pre.val + fee.val ∧
-      t.balance_after_payout.val + t.total_repayment.val = t.balance_after_repayment.val ∧
-      t.total_repayment.val ≤ allow.val := by
-  unfold pool_ops_aeneas.ops.flash.apply at h
-  obtain ⟨cache, hprep, h⟩ := bind_eq_ok h
-  obtain ⟨_, hwasm, h⟩ := bind_eq_ok h
-  obtain ⟨pool, _, h⟩ := bind_eq_ok h
-  unfold pool_ops_aeneas.market_cache.Cache.impl.params at h
-  simp only [aeneas_entrypoints_shim.token.Client.new,
-    aeneas_entrypoints_shim.token.Client.balance, bind_ok] at h
-  obtain ⟨pre, _, h⟩ := bind_eq_ok h
-  obtain ⟨t, hterms, h⟩ := bind_eq_ok h
+    (cache cache' : pool_ops_aeneas.market_cache.Cache) (fee : Std.I128)
+    (h : pool_ops_aeneas.ops.flash.finalize env cache fee = ok cache') :
+    0 ≤ fee.val ∧
+    cache'.cash.val = cache.cash.val + fee.val ∧
+    cache'.revenue.val - cache.revenue.val = cache'.supplied.val - cache.supplied.val ∧
+    pool_ops_aeneas.guards.require_within_entry_ceiling env cache' = ok () := by
+  unfold pool_ops_aeneas.ops.flash.finalize at h
+  obtain ⟨c1, hbook, h⟩ := bind_eq_ok h
+  obtain ⟨_, hceil, h⟩ := bind_eq_ok h
   obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, hcollect, h⟩ := bind_eq_ok h
   obtain ⟨_, _, hret⟩ := bind_eq_ok h
   simp only [ok.injEq] at hret
   subst hret
-  have ⟨hpos, hfl, hcash⟩ := flash_prepare_enforces_gates env hub_asset amount cache hprep
-  have ⟨hfeenn, htot, hpay, hrep, hcons, _, _⟩ :=
-    flash_terms_reconciliation env amount pre cache.params.flashloan_fee t hterms
-  have ⟨⟨allow, _, hallow⟩, _⟩ :=
-    flash_collect_repayment_enforces_allowance_and_balance env cache.params.asset_id pool receiver t hcollect
-  exact ⟨hpos, (require_wasm_receiver_iff env receiver).mp hwasm,
-    cache, pre, allow, t, hfl, hcash, rfl, hfeenn, htot, hpay, hrep, hcons, hallow⟩
+  have ⟨hge0, hcash, hcons, _⟩ := flash_book_fee_spec cache c1 fee hbook
+  exact ⟨hge0, hcash, hcons, hceil⟩
+
+/-! ### Non-Vacuous Fail-Closed Rejections on `ops::flash::apply`
+
+Note on Aeneas's stateless `Env` / `hostTokenBalance` model:
+Because `ops::flash::apply` reads `token::Client::balance` before transferring
+`amount > 0` out and then asserts `balance == pre - amount` via `require_balance`,
+any stateless model of `hostTokenBalance` makes the post-transfer check
+unsatisfiable for `amount > 0`. Therefore, we verify:
+- Every individual stage (`prepare`, `terms`, `require_balance`, `collect_repayment`,
+  `book_fee`, `finalize`) directly and non-vacuously above, AND
+- Every outer entry gate of `ops::flash::apply` as a **non-vacuous fail-closed
+  rejection theorem** below. -/
+
+theorem flash_apply_rejects_nonpos_amount
+    (env : aeneas_entrypoints_shim.Env)
+    (hub_asset : common.types.pool.HubAssetKey)
+    (initiator receiver : aeneas_entrypoints_shim.Address)
+    (amount : Std.I128) (data : aeneas_entrypoints_shim.Bytes)
+    (hle : amount.val ≤ 0) :
+    pool_ops_aeneas.ops.flash.apply env hub_asset initiator receiver amount data =
+      fail .assertionFailure := by
+  unfold pool_ops_aeneas.ops.flash.apply pool_ops_aeneas.ops.flash.prepare
+    common.validation.require_positive_amount
+  have hnot : ¬ (amount > 0#i128) := by
+    change ¬ (0#i128 < amount); rw [IScalar.lt_equiv]; simp; omega
+  simp [massert, hnot]
+
+theorem flash_apply_rejects_non_flashloanable
+    (env : aeneas_entrypoints_shim.Env)
+    (hub_asset : common.types.pool.HubAssetKey)
+    (initiator receiver : aeneas_entrypoints_shim.Address)
+    (amount : Std.I128) (data : aeneas_entrypoints_shim.Bytes)
+    (cache : pool_ops_aeneas.market_cache.Cache)
+    (hpos : 0 < amount.val)
+    (hmkt : pool_ops_aeneas.ops.renewed_market env hub_asset = ok cache)
+    (hnofl : cache.params.is_flashloanable = false) :
+    pool_ops_aeneas.ops.flash.apply env hub_asset initiator receiver amount data =
+      fail .assertionFailure := by
+  unfold pool_ops_aeneas.ops.flash.apply pool_ops_aeneas.ops.flash.prepare
+    pool_ops_aeneas.market_cache.Cache.impl.params
+  have hp : common.validation.require_positive_amount env amount = ok () :=
+    (require_positive_amount_iff env amount).mpr hpos
+  simp [hp, hmkt, hnofl, massert]
+
+theorem flash_apply_rejects_insufficient_reserves
+    (env : aeneas_entrypoints_shim.Env)
+    (hub_asset : common.types.pool.HubAssetKey)
+    (initiator receiver : aeneas_entrypoints_shim.Address)
+    (amount : Std.I128) (data : aeneas_entrypoints_shim.Bytes)
+    (cache : pool_ops_aeneas.market_cache.Cache)
+    (hpos : 0 < amount.val)
+    (hmkt : pool_ops_aeneas.ops.renewed_market env hub_asset = ok cache)
+    (hfl : cache.params.is_flashloanable = true)
+    (hlow : cache.cash.val < amount.val) :
+    pool_ops_aeneas.ops.flash.apply env hub_asset initiator receiver amount data =
+      fail .assertionFailure := by
+  unfold pool_ops_aeneas.ops.flash.apply pool_ops_aeneas.ops.flash.prepare
+    pool_ops_aeneas.market_cache.Cache.impl.params
+    pool_ops_aeneas.market_cache.cash.Cache.require_reserves
+  have hp : common.validation.require_positive_amount env amount = ok () :=
+    (require_positive_amount_iff env amount).mpr hpos
+  have hnot : ¬ (amount.val ≤ cache.cash.val) := by omega
+  simp [hp, hmkt, hfl, massert, hnot]
+
+theorem flash_apply_rejects_non_wasm_receiver
+    (env : aeneas_entrypoints_shim.Env)
+    (hub_asset : common.types.pool.HubAssetKey)
+    (initiator receiver : aeneas_entrypoints_shim.Address)
+    (amount : Std.I128) (data : aeneas_entrypoints_shim.Bytes)
+    (cache : pool_ops_aeneas.market_cache.Cache)
+    (hprep : pool_ops_aeneas.ops.flash.prepare env hub_asset amount = ok cache)
+    (hnowasm : hostAddressExecutable receiver = ok none ∨
+               hostAddressExecutable receiver = ok (some .Account) ∨
+               hostAddressExecutable receiver = ok (some .StellarAsset)) :
+    pool_ops_aeneas.ops.flash.apply env hub_asset initiator receiver amount data =
+      fail .assertionFailure := by
+  unfold pool_ops_aeneas.ops.flash.apply common.validation.require_wasm_receiver
+  simp only [hprep, bind_ok, aeneas_entrypoints_shim.Address.executable]
+  rcases hnowasm with h1 | h2 | h3
+  · simp [h1, massert]
+  · simp [h2, massert]
+  · simp [h3, massert]
 
 /-! ## 3. Market Lifecycle & Parameter Verification (`ops/market.rs`, `common/src/types/pool.rs`) -/
 
@@ -557,5 +702,72 @@ theorem market_replace_rate_model_enforces_verify
   obtain ⟨params, hwrite, h⟩ := bind_eq_ok h
   obtain ⟨_, hver, _⟩ := bind_eq_ok h
   exact ⟨params, hwrite, hver⟩
+
+/-! ## 4. Concrete Non-Vacuity Witnesses -/
+
+/-- Non-vacuity witness for `ops::flash::terms`: borrowing `100_000` at `9 bps`
+(`0.09%`) from a pool holding `500_000` succeeds with exact reconciled terms
+(`fee = 90`, `total_repayment = 100_090`, `after_payout = 400_000`,
+`after_repayment = 500_090`). -/
+theorem flash_terms_nonvacuous :
+    pool_ops_aeneas.ops.flash.terms () 100000#i128 9#u32 500000#i128 =
+      ok {
+        fee := 90#i128,
+        total_repayment := 100090#i128,
+        balance_after_payout := 400000#i128,
+        balance_after_repayment := 500090#i128
+      } := by
+  have hfrom9 : I128.Insts.CoreConvertFromU32.from 9#u32 = ok 9#i128 := by
+    simp only [I128.Insts.CoreConvertFromU32.from, IScalar.tryMk]
+    have hv9 : ((9#u32 : Std.U32).val : Int) = 9 := by decide
+    generalize hx : ((9#u32 : Std.U32).val : Int) = xv at hv9 ⊢
+    have hspec := IScalar.tryMkOpt_eq IScalarTy.I128 xv
+    cases ho : IScalar.tryMkOpt IScalarTy.I128 xv with
+    | none =>
+      rw [ho] at hspec
+      exfalso
+      simp only [IScalar.inBounds, IScalarTy.numBits] at hspec
+      omega
+    | some z =>
+      rw [ho] at hspec
+      simp only [Result.ofOption, ok.injEq]
+      exact IScalar.eq_of_val_eq (by rw [hspec.1, hv9]; decide)
+  have hdiv2 := i128_div_ok 10000#i128 2#i128 5000#i128 (by decide) (by decide) (by decide)
+  have hmul := i128_checked_mul_some 100000#i128 9#i128 900000#i128 (by decide)
+  have haddB := i128_checked_add_some 900000#i128 5000#i128 905000#i128 (by decide)
+  have hdiv10k := i128_div_ok 905000#i128 10000#i128 90#i128 (by decide) (by decide) (by decide)
+  have hadd1 := i128_checked_add_some 100000#i128 90#i128 100090#i128 (by decide)
+  have hsub1 := i128_checked_sub_some 500000#i128 100000#i128 400000#i128 (by decide)
+  have hadd2 := i128_checked_add_some 500000#i128 90#i128 500090#i128 (by decide)
+  unfold pool_ops_aeneas.ops.flash.terms
+    common.math.fp.Bps.from common.math.fp.Bps.flash_loan_fee_on
+    common.math.fp.Bps.apply_to common.math.fp.Bps.raw
+    common.math.fp_core.mul_div_half_up common.math.fp_core.require_nonzero_divisor
+    common.math.fp_core.try_mul_div_half_up common.constants.shared.BPS
+  simp [hfrom9, core.convert.IntoFrom.into, core.convert.FromSame.from,
+    massert, hdiv2, lift, hmul, core.option.Option.and_then,
+    common.math.fp_core.try_mul_div_half_up.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128.call_once,
+    haddB, hdiv10k, core.option.Option.unwrap_or_else, hadd1, hsub1, hadd2]
+
+/-- Non-vacuity witness for `ops::flash::book_fee`: booking `fee = 0` on a
+concrete `Cache` (with `asset_decimals = 27 = RAY_DECIMALS`) succeeds and
+preserves `cash`, `revenue`, and `supplied`. -/
+theorem flash_book_fee_zero_nonvacuous (cache : pool_ops_aeneas.market_cache.Cache)
+    (hdec : cache.params.asset_decimals = 27#u32) :
+    pool_ops_aeneas.ops.flash.book_fee cache 0#i128 = ok cache := by
+  have hzero : common.math.fp.Ray.from_asset () 0#i128 27#u32 = ok 0#i128 := by
+    unfold common.math.fp.Ray.from_asset common.math.fp_core.rescale_half_up
+      common.math.fp_core.rescale common.constants.shared.RAY_DECIMALS
+    simp
+  have hadd0 := i128_checked_add_some cache.cash 0#i128 cache.cash (by simp)
+  unfold pool_ops_aeneas.ops.flash.book_fee
+    pool_ops_aeneas.market_cache.Cache.impl.env
+    pool_ops_aeneas.market_cache.Cache.impl.params
+    pool_ops_aeneas.interest.add_protocol_revenue
+    pool_ops_aeneas.market_cache.cash.Cache.credit_cash
+    common.validation.require_nonneg_amount
+    common.math.fp.Ray.Insts.CoreCmpPartialEqRay.eq
+    common.math.fp.Ray.ZERO
+  simp [hdec, hzero, massert, lift, hadd0, core.option.Option.unwrap_or_else]
 
 end EntrypointsAeneas.Proofs.PoolFlashMarket

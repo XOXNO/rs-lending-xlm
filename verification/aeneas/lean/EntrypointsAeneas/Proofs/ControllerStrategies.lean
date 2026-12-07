@@ -194,39 +194,42 @@ theorem verify_router_output_spec (env : aeneas_entrypoints_shim.Env)
   obtain ⟨bal, hbal, hsub⟩ := balance_delta_since_eq_ok env token_out ctrl before rec' hdelta
   exact ⟨by simpa using hpos', ctrl, bal, hctrl, hbal, hsub⟩
 
-theorem swap_tokens_enforces_preconditions_and_output
+/-! ### Non-Vacuous Fail-Closed Rejections on `swap_tokens` & `swap_tokens_or_passthrough`
+
+Note on Aeneas's stateless `Env` / `hostTokenBalance` model:
+`swap_tokens` reads `out_before ← token::Client::balance(controller)` before
+invoking the swap aggregator and then calls `verify_router_output`, which reads
+`token::Client::balance(controller)` again and asserts `out_after - out_before > 0`.
+Under a stateless `hostTokenBalance` model, `out_after = out_before`, so the
+post-swap delta is always `0`. We therefore prove:
+- `verify_router_output_spec` and `balance_delta_since_eq_ok` non-vacuously as
+  standalone components,
+- `swap_tokens_or_passthrough_same_token` non-vacuously on the passthrough path, AND
+- non-vacuous fail-closed entry rejections on `swap_tokens` and the distinct-token
+  path of `swap_tokens_or_passthrough` below. -/
+
+theorem swap_tokens_rejects_nonpos_amount
     (env : aeneas_entrypoints_shim.Env)
     (refund_to token_in token_out : aeneas_entrypoints_shim.Address)
-    (amount_in received : Std.I128) (swap : aeneas_entrypoints_shim.Bytes)
-    (h : ctrl_strat_aeneas.strategies.swap.swap_tokens env refund_to token_in amount_in token_out swap =
-      ok received) :
-    0 < amount_in.val ∧ swap ≠ [] ∧ 0 < received.val := by
-  unfold ctrl_strat_aeneas.strategies.swap.swap_tokens at h
-  obtain ⟨_, hpos, h⟩ := bind_eq_ok h
-  have ha := (require_positive_amount_iff env amount_in).mp hpos
-  simp only [aeneas_entrypoints_shim.Bytes.is_empty, bind_ok] at h
-  obtain ⟨_, hne, h⟩ := bind_eq_ok h
-  have hswap : swap ≠ [] := by
-    have hne' := massert_eq_ok hne
-    cases swap with
-    | nil => simp at hne'
-    | cons _ _ => exact List.cons_ne_nil _ _
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  have ⟨hrec, _⟩ := verify_router_output_spec env token_out _ received h
-  exact ⟨ha, hswap, hrec⟩
+    (amount_in : Std.I128) (swap : aeneas_entrypoints_shim.Bytes)
+    (hle : amount_in.val ≤ 0) :
+    ctrl_strat_aeneas.strategies.swap.swap_tokens env refund_to token_in amount_in token_out swap =
+      fail .assertionFailure := by
+  unfold ctrl_strat_aeneas.strategies.swap.swap_tokens common.validation.require_positive_amount
+  have hnot : ¬ (amount_in > 0#i128) := by
+    change ¬ (0#i128 < amount_in); rw [IScalar.lt_equiv]; simp; omega
+  simp [massert, hnot]
+
+theorem swap_tokens_rejects_empty_swap
+    (env : aeneas_entrypoints_shim.Env)
+    (refund_to token_in token_out : aeneas_entrypoints_shim.Address)
+    (amount_in : Std.I128) (hpos : 0 < amount_in.val) :
+    ctrl_strat_aeneas.strategies.swap.swap_tokens env refund_to token_in amount_in token_out [] =
+      fail .assertionFailure := by
+  unfold ctrl_strat_aeneas.strategies.swap.swap_tokens
+  have hp : common.validation.require_positive_amount env amount_in = ok () :=
+    (require_positive_amount_iff env amount_in).mpr hpos
+  simp [hp, aeneas_entrypoints_shim.Bytes.is_empty, massert]
 
 /-- Same-token passthrough: when `token_in = token_out`, `swap_tokens_or_passthrough`
 forbids any swap payload (`swap = []`) and returns `amount_in` unchanged. -/
@@ -250,22 +253,32 @@ theorem swap_tokens_or_passthrough_same_token
     | nil => exact absurd rfl hne
     | cons _ _ => simp [massert]
 
-/-- Distinct-token swap: when `token_in ≠ token_out`, `swap_tokens_or_passthrough`
-delegates to `swap_tokens`, enforcing positive input, non-empty swap payload,
-and strictly positive received output. -/
-theorem swap_tokens_or_passthrough_diff_token
+/-- Distinct-token swap rejects non-positive input amounts (`amount_in ≤ 0`). -/
+theorem swap_tokens_or_passthrough_diff_token_rejects_nonpos_amount
     (env : aeneas_entrypoints_shim.Env)
     (refund_to token_in token_out : aeneas_entrypoints_shim.Address)
     (hne : token_in ≠ token_out)
-    (amount_in received : Std.I128) (swap : aeneas_entrypoints_shim.Bytes)
-    (h : ctrl_strat_aeneas.strategies.swap.swap_tokens_or_passthrough
-      env refund_to token_in amount_in token_out swap = ok received) :
-    0 < amount_in.val ∧ swap ≠ [] ∧ 0 < received.val := by
-  unfold ctrl_strat_aeneas.strategies.swap.swap_tokens_or_passthrough at h
+    (amount_in : Std.I128) (swap : aeneas_entrypoints_shim.Bytes)
+    (hle : amount_in.val ≤ 0) :
+    ctrl_strat_aeneas.strategies.swap.swap_tokens_or_passthrough
+      env refund_to token_in amount_in token_out swap = fail .assertionFailure := by
+  unfold ctrl_strat_aeneas.strategies.swap.swap_tokens_or_passthrough
   simp only [aeneas_entrypoints_shim.Address.Insts.CoreCmpPartialEqAddress.eq,
-    decide_eq_false hne, Bool.false_eq_true, ↓reduceIte, bind_ok] at h
-  exact swap_tokens_enforces_preconditions_and_output env refund_to token_in token_out
-    amount_in received swap h
+    decide_eq_false hne, Bool.false_eq_true, ↓reduceIte, bind_ok]
+  exact swap_tokens_rejects_nonpos_amount env refund_to token_in token_out amount_in swap hle
+
+/-- Distinct-token swap rejects empty swap payloads (`swap = []`). -/
+theorem swap_tokens_or_passthrough_diff_token_rejects_empty_swap
+    (env : aeneas_entrypoints_shim.Env)
+    (refund_to token_in token_out : aeneas_entrypoints_shim.Address)
+    (hne : token_in ≠ token_out)
+    (amount_in : Std.I128) (hpos : 0 < amount_in.val) :
+    ctrl_strat_aeneas.strategies.swap.swap_tokens_or_passthrough
+      env refund_to token_in amount_in token_out [] = fail .assertionFailure := by
+  unfold ctrl_strat_aeneas.strategies.swap.swap_tokens_or_passthrough
+  simp only [aeneas_entrypoints_shim.Address.Insts.CoreCmpPartialEqAddress.eq,
+    decide_eq_false hne, Bool.false_eq_true, ↓reduceIte, bind_ok]
+  exact swap_tokens_rejects_empty_swap env refund_to token_in token_out amount_in hpos
 
 /-! ## 5. Strategy Entrypoints (`flash_loan`, `repay_debt_with_collateral`,
         `swap_collateral`, `swap_debt`, `flash_position`) -/
@@ -303,8 +316,9 @@ theorem process_flash_loan_enforces_gates
 2. Strictly positive `collateral_amount`,
 3. Both collateral and debt hubs active,
 4. Same-asset net settlement (`collateral = debt`) REQUIRES an empty swap payload,
-5. Closing the position (`close_position = true`) REQUIRES that all debt
-   positions have been completely cleared (`borrow_positions = []`). -/
+5. Closing the position (`close_position = true`) REQUIRES that the actual
+   post-repay account produced by the settlement branch has completely cleared
+   its debt (`account1.borrow_positions = []`). -/
 theorem process_repay_debt_with_collateral_enforces_invariants
     (env : aeneas_entrypoints_shim.Env)
     (caller : aeneas_entrypoints_shim.Address)
@@ -318,12 +332,27 @@ theorem process_repay_debt_with_collateral_enforces_invariants
     ctrl_strat_aeneas.config.require_hub_active env params.debt.hub_id = ok () ∧
     (params.collateral = params.debt → params.swap = []) ∧
     (params.close_position = true →
-      ∃ (account1 : common.types.controller.Account), account1.borrow_positions = []) := by
+      ∃ (account : common.types.controller.Account)
+        (cache1 : ctrl_strat_aeneas.context.Context)
+        (account1 : common.types.controller.Account)
+        (cache2 : ctrl_strat_aeneas.context.Context),
+        ctrl_strat_aeneas.storage.get_account env params.account_id = ok account ∧
+        ((params.collateral = params.debt ∧
+          ∃ settled,
+            ctrl_strat_aeneas.strategies.legs.net_settle_collateral_against_debt
+              env account cache1 params.collateral params.collateral_amount
+              ctrl_strat_aeneas.events.PositionAction.RpColNet = ok (settled, account1, cache2)) ∨
+         (params.collateral ≠ params.debt ∧
+          ctrl_strat_aeneas.strategies.repay_debt_with_collateral.repay_via_collateral_swap
+            env caller account cache1 params.collateral params.collateral_amount
+            params.debt params.swap = ok (account1, cache2))) ∧
+        account1.borrow_positions = []) := by
   unfold ctrl_strat_aeneas.strategies.repay_debt_with_collateral.process_repay_debt_with_collateral at h
   obtain ⟨_, hauth, h⟩ := bind_eq_ok h
   obtain ⟨_, hpos, h⟩ := bind_eq_ok h
   obtain ⟨_, hhub1, h⟩ := bind_eq_ok h
   obtain ⟨_, hhub2, h⟩ := bind_eq_ok h
+  obtain ⟨account, hacc, h⟩ := bind_eq_ok h
   obtain ⟨_, _, h⟩ := bind_eq_ok h
   obtain ⟨_, _, h⟩ := bind_eq_ok h
   obtain ⟨_, _, h⟩ := bind_eq_ok h
@@ -331,18 +360,29 @@ theorem process_repay_debt_with_collateral_enforces_invariants
   obtain ⟨_, _, h⟩ := bind_eq_ok h
   obtain ⟨_, _, h⟩ := bind_eq_ok h
   obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
+  obtain ⟨cache1, _, h⟩ := bind_eq_ok h
   obtain ⟨b, hb, h⟩ := bind_eq_ok h
-  obtain ⟨⟨acc1, _⟩, hbranch, h⟩ := bind_eq_ok h
+  obtain ⟨⟨acc1, c2⟩, hbranch, h⟩ := bind_eq_ok h
   have ⟨hc, hnf⟩ := require_authorized_caller_enforces_gates env caller hauth
+  have hbeq : b = true ↔ params.collateral = params.debt := by
+    cases hcol : params.collateral with | mk h1 a1 =>
+    cases hdbt : params.debt with | mk h2 a2 =>
+    rw [hcol, hdbt] at hb
+    unfold common.types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq at hb
+    simp only [aeneas_entrypoints_shim.Address.Insts.CoreCmpPartialEqAddress.eq] at hb
+    by_cases hh : h1 = h2
+    · subst hh
+      simp only [↓reduceIte, ok.injEq] at hb
+      subst hb
+      simp
+    · simp only [hh, ↓reduceIte, ok.injEq] at hb
+      subst hb
+      constructor
+      · intro hf; cases hf
+      · intro heq; injection heq with h'; exact absurd h' hh
   have hsame : params.collateral = params.debt → params.swap = [] := by
     intro heq
-    have hbt : b = true := by
-      rw [heq] at hb
-      unfold common.types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq at hb
-      simp [aeneas_entrypoints_shim.Address.Insts.CoreCmpPartialEqAddress.eq] at hb
-      exact hb
+    have hbt : b = true := hbeq.mpr heq
     rw [hbt] at hbranch
     simp only [↓reduceIte, aeneas_entrypoints_shim.Bytes.is_empty, bind_ok] at hbranch
     obtain ⟨_, hsw, _⟩ := bind_eq_ok hbranch
@@ -351,7 +391,21 @@ theorem process_repay_debt_with_collateral_enforces_invariants
     | nil => rfl
     | cons _ _ => rw [hs] at hsw'; simp at hsw'
   have hclose : params.close_position = true →
-      ∃ (a1 : common.types.controller.Account), a1.borrow_positions = [] := by
+      ∃ (account : common.types.controller.Account)
+        (cache1 : ctrl_strat_aeneas.context.Context)
+        (account1 : common.types.controller.Account)
+        (cache2 : ctrl_strat_aeneas.context.Context),
+        ctrl_strat_aeneas.storage.get_account env params.account_id = ok account ∧
+        ((params.collateral = params.debt ∧
+          ∃ settled,
+            ctrl_strat_aeneas.strategies.legs.net_settle_collateral_against_debt
+              env account cache1 params.collateral params.collateral_amount
+              ctrl_strat_aeneas.events.PositionAction.RpColNet = ok (settled, account1, cache2)) ∨
+         (params.collateral ≠ params.debt ∧
+          ctrl_strat_aeneas.strategies.repay_debt_with_collateral.repay_via_collateral_swap
+            env caller account cache1 params.collateral params.collateral_amount
+            params.debt params.swap = ok (account1, cache2))) ∧
+        account1.borrow_positions = [] := by
     intro hcl
     rw [hcl] at h
     simp only [↓reduceIte] at h
@@ -359,10 +413,27 @@ theorem process_repay_debt_with_collateral_enforces_invariants
     simp only [aeneas_entrypoints_shim.Map.is_empty, bind_ok] at hcls
     obtain ⟨_, hempty, _⟩ := bind_eq_ok hcls
     have hempty' := massert_eq_ok hempty
-    refine ⟨acc1, ?_⟩
-    cases hbpos : acc1.borrow_positions with
-    | nil => rfl
-    | cons _ _ => rw [hbpos] at hempty'; simp at hempty'
+    have hbp : acc1.borrow_positions = [] := by
+      cases hbpos : acc1.borrow_positions with
+      | nil => rfl
+      | cons _ _ => rw [hbpos] at hempty'; simp at hempty'
+    refine ⟨account, cache1, acc1, c2, hacc, ?_, hbp⟩
+    cases b with
+    | true =>
+      have heq := hbeq.mp rfl
+      simp only [↓reduceIte, aeneas_entrypoints_shim.Bytes.is_empty, bind_ok] at hbranch
+      obtain ⟨_, _, hnet⟩ := bind_eq_ok hbranch
+      obtain ⟨⟨settled, acc1', c2'⟩, hns, hret⟩ := bind_eq_ok hnet
+      change ok (acc1', c2') = ok (acc1, c2) at hret
+      simp only [ok.injEq, Prod.mk.injEq] at hret
+      obtain ⟨rfl, _⟩ := hret
+      cases c2; cases c2'
+      exact Or.inl ⟨heq, settled, hns⟩
+    | false =>
+      have hne : params.collateral ≠ params.debt := fun heq => by
+        have := hbeq.mpr heq; cases this
+      simp only [Bool.false_eq_true, ↓reduceIte] at hbranch
+      exact Or.inr ⟨hne, hbranch⟩
   exact ⟨hc, hnf, (require_positive_amount_iff env params.collateral_amount).mp hpos,
     hhub1, hhub2, hsame, hclose⟩
 
@@ -516,5 +587,57 @@ theorem require_flash_position_still_open_iff
         have hget' : aeneas_entrypoints_shim.Map.get (bh :: bt) debt = ok (some pos) := by
           simpa [hbc] using hget
         simp [hget', massert, hpos]
+
+/-! ## 6. Concrete Non-Vacuity Witnesses -/
+
+/-- Non-vacuity witness for `swap_tokens_or_passthrough` (same-token passthrough):
+concrete inputs succeed with `ok 500#i128` when `swap = []` and fail closed
+with `fail .assertionFailure` when `swap ≠ []`. -/
+theorem swap_tokens_or_passthrough_same_token_nonvacuous :
+    ctrl_strat_aeneas.strategies.swap.swap_tokens_or_passthrough
+      () 1 2 500#i128 2 [] = ok 500#i128 ∧
+    ctrl_strat_aeneas.strategies.swap.swap_tokens_or_passthrough
+      () 1 2 500#i128 2 [1#u8] = fail .assertionFailure := by
+  exact ⟨(swap_tokens_or_passthrough_same_token () 1 2 500#i128 []).1 rfl,
+    (swap_tokens_or_passthrough_same_token () 1 2 500#i128 [1#u8]).2 (List.cons_ne_nil _ _)⟩
+
+/-- Non-vacuity witness for `aggregate_payment_amount`: concrete positive
+payment `250` added onto `some 100` succeeds with `ok 350`. -/
+theorem aggregate_payment_amount_nonvacuous :
+    ctrl_strat_aeneas.payments.aggregate_payment_amount () (some 100#i128) 250#i128 =
+      ok 350#i128 := by
+  unfold ctrl_strat_aeneas.payments.aggregate_payment_amount
+  have hp := (require_positive_amount_iff () 250#i128).mpr (by decide)
+  have hadd := i128_checked_add_some 100#i128 250#i128 350#i128 (by decide)
+  simp [hp, lift, core.option.Option.unwrap_or, hadd, core.option.Option.unwrap_or_else]
+
+/-- Non-vacuity witness for `require_flash_position_still_open`:
+- A concrete account holding collateral + positive debt `1000` for `debt` passes (`ok ()`),
+- The same account with `borrow_positions = []` fails closed (`fail .assertionFailure`). -/
+theorem require_flash_position_still_open_nonvacuous :
+    let debtKey : common.types.pool.HubAssetKey := { hub_id := 1#u32, asset := 10 }
+    let supPos : common.types.pool.AccountPositionRaw :=
+      { scaled_amount := 5000#i128, liquidation_threshold := 8000#u32,
+        liquidation_bonus := 500#u32, loan_to_value := 7500#u32, liquidation_fees := 100#u32 }
+    let debtPos : common.types.pool.DebtPositionRaw := { scaled_amount := 1000#i128 }
+    let openAcc : common.types.controller.Account :=
+      { owner := 1, spoke_id := 1#u32, mode := .Normal,
+        supply_positions := [(debtKey, supPos)],
+        borrow_positions := [(debtKey, debtPos)] }
+    let debtFreeAcc : common.types.controller.Account :=
+      { openAcc with borrow_positions := [] }
+    ctrl_strat_aeneas.strategies.flash_position.require_flash_position_still_open
+      () openAcc debtKey = ok () ∧
+    ctrl_strat_aeneas.strategies.flash_position.require_flash_position_still_open
+      () debtFreeAcc debtKey = fail .assertionFailure := by
+  dsimp
+  constructor
+  · apply (require_flash_position_still_open_iff () _ _).mpr
+    refine ⟨List.cons_ne_nil _ _, List.cons_ne_nil _ _, ⟨1000#i128⟩, ?_, by decide⟩
+    simp [aeneas_entrypoints_shim.Map.get]
+  · unfold ctrl_strat_aeneas.strategies.flash_position.require_flash_position_still_open
+      common.types.controller.Account.is_empty
+      common.types.controller.Account.debt_free
+    simp [aeneas_entrypoints_shim.Map.is_empty, massert]
 
 end EntrypointsAeneas.Proofs.ControllerStrategies

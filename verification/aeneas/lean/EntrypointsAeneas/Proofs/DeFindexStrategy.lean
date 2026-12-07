@@ -161,4 +161,46 @@ theorem resolve_vault_account_lookup_invoke_error_fails_closed
     controller_interface.ControllerClient.try_account_exists,
     hGet, hErr, hNz, core.option.Option.unwrap_or, lift]
 
+/-! ## Concrete Non-Vacuity Witnesses -/
+
+/-- Unconditional non-vacuity witness for `clear_vault_account` and
+`set_vault_account` on concrete vault address `99` and account id `42`. -/
+theorem vault_account_storage_ops_nonvacuous :
+    defindex_strategy.clear_vault_account () 99 = ok () ∧
+    defindex_strategy.set_vault_account () 99 42#u64 = ok () := by
+  have hT1 : common.constants.shared.TTL_THRESHOLD_USER = ok 518400#u32 := by
+    unfold common.constants.shared.TTL_THRESHOLD_USER
+      common.constants.shared.TTL_THRESHOLD_USER_DAYS common.constants.shared.ONE_DAY_LEDGERS
+    exact EntrypointsAeneas.Proofs.HostBridge.u32_mul_ok _ _ _ (by decide)
+  have hT2 : common.constants.shared.TTL_BUMP_USER = ok 2073600#u32 := by
+    unfold common.constants.shared.TTL_BUMP_USER
+      common.constants.shared.TTL_BUMP_USER_DAYS common.constants.shared.ONE_DAY_LEDGERS
+    exact EntrypointsAeneas.Proofs.HostBridge.u32_mul_ok _ _ _ (by decide)
+  constructor
+  · unfold defindex_strategy.clear_vault_account
+    simp [aeneas_entrypoints_shim.Env.storage, aeneas_entrypoints_shim.Storage.persistent,
+      aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
+      aeneas_entrypoints_shim.Persistent.remove]
+  · unfold defindex_strategy.set_vault_account
+    simp [aeneas_entrypoints_shim.Env.storage, aeneas_entrypoints_shim.Storage.persistent,
+      aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
+      aeneas_entrypoints_shim.Persistent.set, aeneas_entrypoints_shim.Persistent.extend_ttl,
+      hT1, hT2]
+
+/-- Concrete instantiation witness for `Strategy::asset` and
+`resolve_vault_account` on concrete `Config` (hub 1, spoke 2, asset 10,
+controller 20, pool 30) and vault 99 -> account 42. -/
+theorem defindex_strategy_concrete_witness
+    (hcfg : hostInstanceGet defindex_strategy.Config defindex_strategy.DataKey.Config =
+      ok (some { hub_id := 1#u32, spoke_id := 2#u32, asset := 10, controller := 20, pool := 30 }))
+    (hacc : hostPersistentGet Std.U64 (defindex_strategy.DataKey.VaultAccount 99) =
+      ok (some 42#u64))
+    (hex : hostControllerTryAccountExists 20 42#u64 = ok (.Ok (.Ok true)))
+    (hhas : hostPersistentHas (defindex_strategy.DataKey.VaultAccount 99) = ok true) :
+    defindex_strategy.Strategy.Insts.Defindex_strategyDeFindexStrategyTrait.asset () =
+      ok (.Ok 10) ∧
+    defindex_strategy.resolve_vault_account () 20 99 true = ok 42#u64 :=
+  ⟨strategy_asset_initialized () _ hcfg,
+   resolve_vault_account_exists_returns_id () 20 99 true 42#u64 (by decide) hacc hex true hhas⟩
+
 end EntrypointsAeneas.Proofs.DeFindex

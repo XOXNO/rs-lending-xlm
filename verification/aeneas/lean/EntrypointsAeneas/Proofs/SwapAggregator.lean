@@ -587,4 +587,85 @@ theorem release_rejects_underflow (env : aeneas_entrypoints_shim.Env)
     aeneas_entrypoints_shim.Persistent.get, hcur, core.option.Option.unwrap_or, lift,
     massert, hlt]
 
+/-! ## 6. Concrete Non-Vacuity Witnesses -/
+
+/-- Non-vacuity witness for `fee_amount`: `floor(100_000 * 25 / 10_000) = 250`. -/
+theorem fee_amount_nonvacuous :
+    swap_agg_aeneas.fees.fee_amount () 100000#i128 25#u32 = ok 250#i128 := by
+  unfold swap_agg_aeneas.fees.fee_amount swap_agg_aeneas.math.checked_mul
+    common.constants.shared.BPS
+  have hcast : UScalar.hcast .I128 25#u32 = 25#i128 :=
+    IScalar.eq_of_val_eq (by rw [u32_hcast_i128_val]; decide)
+  have hmul := i128_checked_mul_some 100000#i128 25#i128 2500000#i128 (by decide)
+  have hdiv := i128_div_ok 2500000#i128 10000#i128 250#i128 (by decide) (by decide) (by decide)
+  simp [hcast, lift, hmul, core.option.Option.unwrap_or_else, hdiv]
+
+/-- Non-vacuity witness for `Vault::deposit` + `Vault::withdraw`:
+depositing `1000` then withdrawing `400` succeeds with exact remaining balance
+`600` and lifetime `credited = 1000`. -/
+theorem vault_deposit_withdraw_nonvacuous :
+    let v0 : swap_agg_aeneas.vault.Vault := { env := (), balances := [], credited := [] }
+    ∃ v1 v2,
+      swap_agg_aeneas.vault.Vault.deposit v0 7 1000#i128 = ok v1 ∧
+      swap_agg_aeneas.vault.Vault.withdraw v1 7 400#i128 = ok v2 ∧
+      vaultBal v2 7 = 600#i128 ∧
+      vaultCred v2 7 = 1000#i128 := by
+  dsimp
+  let v0 : swap_agg_aeneas.vault.Vault := { env := (), balances := [], credited := [] }
+  have hd : swap_agg_aeneas.vault.Vault.deposit v0 7 1000#i128 =
+      ok { env := (), balances := [(7, 1000#i128)], credited := [(7, 1000#i128)] } := by
+    unfold swap_agg_aeneas.vault.Vault.deposit
+    have hnz : (1000#i128 : Std.I128) ≠ 0#i128 := by decide
+    have hadd := i128_checked_add_some 0#i128 1000#i128 1000#i128 (by decide)
+    simp [v0, hnz, massert, vault_balance_of_eq, vaultBal, lift, hadd,
+      core.option.Option.unwrap_or_else,
+      aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
+      aeneas_entrypoints_shim.Map.set, mapSetAux,
+      vault_credited_of_eq, vaultCred]
+  have hw : swap_agg_aeneas.vault.Vault.withdraw
+      { env := (), balances := [(7, 1000#i128)], credited := [(7, 1000#i128)] } 7 400#i128 =
+      ok { env := (), balances := [(7, 600#i128)], credited := [(7, 1000#i128)] } := by
+    unfold swap_agg_aeneas.vault.Vault.withdraw
+    have hnz : (400#i128 : Std.I128) ≠ 0#i128 := by decide
+    have hsub := i128_sub_ok 1000#i128 400#i128 600#i128 (by decide)
+    simp [hnz, hsub, massert, vault_balance_of_eq, vaultBal,
+      aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
+      aeneas_entrypoints_shim.Map.set, mapSetAux]
+  refine ⟨_, _, hd, hw, ?_, ?_⟩
+  · simp [vaultBal]
+  · simp [vaultCred]
+
+/-- Non-vacuity witness for `accrue_fixed_output_fees`:
+a vault holding `1050` with `payout = 1000`, `static_fee = 10`, `referral_fee = 5`
+succeeds with `protocol_revenue = 45`, `referral_fee = 5`, and remaining vault
+balance `1000` (assuming fee storage accumulation succeeds). -/
+theorem accrue_fixed_output_fees_nonvacuous
+    (hacc : swap_agg_aeneas.storage.accumulate_swap_fees () 7 1#u64 45#i128 5#i128 = ok ()) :
+    let v : swap_agg_aeneas.vault.Vault :=
+      { env := (), balances := [(7, 1050#i128)], credited := [(7, 1050#i128)] }
+    ∃ v',
+      swap_agg_aeneas.fees.accrue_fixed_output_fees () v 7 1#u64 1000#i128 (10#i128, 5#i128) =
+        ok ((45#i128, 5#i128), v') ∧
+      vaultBal v' 7 = 1000#i128 := by
+  dsimp
+  have hadd : swap_agg_aeneas.math.checked_add () 10#i128 5#i128 = ok 15#i128 := by
+    unfold swap_agg_aeneas.math.checked_add
+    have hc := i128_checked_add_some 10#i128 5#i128 15#i128 (by decide)
+    simp [lift, hc, core.option.Option.unwrap_or_else]
+  have hsub1 := i128_sub_ok 1050#i128 1000#i128 50#i128 (by decide)
+  have hsub2 := i128_sub_ok 50#i128 5#i128 45#i128 (by decide)
+  have hw : swap_agg_aeneas.vault.Vault.withdraw
+      { env := (), balances := [(7, 1050#i128)], credited := [(7, 1050#i128)] } 7 50#i128 =
+      ok { env := (), balances := [(7, 1000#i128)], credited := [(7, 1050#i128)] } := by
+    unfold swap_agg_aeneas.vault.Vault.withdraw
+    have hnz : (50#i128 : Std.I128) ≠ 0#i128 := by decide
+    have hsub := i128_sub_ok 1050#i128 50#i128 1000#i128 (by decide)
+    simp [hnz, hsub, massert, vault_balance_of_eq, vaultBal,
+      aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
+      aeneas_entrypoints_shim.Map.set, mapSetAux]
+  refine ⟨{ env := (), balances := [(7, 1000#i128)], credited := [(7, 1050#i128)] }, ?_, ?_⟩
+  · unfold swap_agg_aeneas.fees.accrue_fixed_output_fees
+    simp [hadd, vault_balance_of_eq, vaultBal, hsub1, massert, hsub2, hw, hacc]
+  · simp [vaultBal]
+
 end EntrypointsAeneas.Proofs.SwapAggregator
