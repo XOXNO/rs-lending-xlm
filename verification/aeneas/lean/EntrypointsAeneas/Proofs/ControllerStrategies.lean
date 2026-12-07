@@ -5,8 +5,10 @@ Formal security proofs directly against the Aeneas-extracted production
 
 - Common validation primitives (`require_positive_amount`, `require_nonneg_amount`,
   `require_non_empty_payments`, `require_wasm_receiver`).
-- Reentrancy & caller authorization gates (`require_not_flash_loaning`,
-  `require_authorized_caller`, `with_flash_guard`).
+- Stateless reentrancy & caller authorization gates (`require_not_flash_loaning`,
+  `require_authorized_caller`); stateful cross-callback `with_flash_guard`
+  enforcement over Soroban temporary storage (`SessionKey::FlashLoanOngoing`)
+  is proved in `EntrypointsAeneas.Proofs.HostBridge` (`withFlashGuardHost_*`).
 - Payment accounting (`balance_delta_since`, `aggregate_payment_amount`).
 - Router swap safety (`verify_router_output`, `swap_tokens`,
   `swap_tokens_or_passthrough`).
@@ -84,8 +86,29 @@ theorem require_wasm_receiver_iff (env : aeneas_entrypoints_shim.Env)
   · rintro ⟨hash, ho⟩
     simp [ho, massert]
 
-/-! ## 2. Reentrancy & Caller Authorization Gates -/
+/-! ## 2. Reentrancy & Caller Authorization Gates (Stateless `Env = Unit` Layer)
 
+Note on the stateless `Env = Unit` boundary: in Aeneas's pure functional model,
+`ctrl_strat_aeneas.storage.set_flash_loan_ongoing` cannot thread mutable
+Soroban temporary storage across `with_flash_guard`'s callback boundary, so
+the theorems below verify the extracted guard checks directly against
+`ctrl_strat_aeneas.storage.is_flash_loan_ongoing` (including arbitrary
+`ctrlFlashLoanOngoing = ok true` re-entry rejection).
+
+Stateful cross-callback `with_flash_guard` enforcement over real Soroban
+`.temporary` storage (`SessionKey::FlashLoanOngoing`) — including setting the
+flag before the callback, rejecting nested `requireAuthorizedCallerHost` even
+for valid authenticated callers with full `HostBridge.runAtomic` rollback, and
+clearing the flag on normal exit — is proved in
+`EntrypointsAeneas.Proofs.HostBridge` (`withFlashGuardHost_sets_flag_during_body`,
+`withFlashGuardHost_blocks_nested_requireNotFlashLoaning`,
+`withFlashGuardHost_blocks_nested_authorized_caller_rolls_back`,
+`withFlashGuardHost_clears_flag_on_success`, and
+`withFlashGuardHost_concrete_nonvacuous`). -/
+
+/-- Exact iff characterization of the Aeneas-extracted stateless
+`require_not_flash_loaning` check. For stateful temporary-storage enforcement
+across `with_flash_guard`, see `HostBridge.withFlashGuardHost_*`. -/
 theorem require_not_flash_loaning_iff (env : aeneas_entrypoints_shim.Env) :
     ctrl_strat_aeneas.risk.validation.require_not_flash_loaning env = ok () ↔
       ctrl_strat_aeneas.storage.is_flash_loan_ongoing env = ok false := by
@@ -284,7 +307,9 @@ theorem swap_tokens_or_passthrough_diff_token_rejects_empty_swap
         `swap_collateral`, `swap_debt`, `flash_position`) -/
 
 /-- `process_flash_loan` enforces all entry gates before invoking the pool under
-the flash-loan reentrancy guard:
+the flash-loan reentrancy guard (stateless `is_flash_loan_ongoing` gate checked
+here; stateful cross-callback temporary-storage enforcement and atomic rollback
+are proved in `EntrypointsAeneas.Proofs.HostBridge.withFlashGuardHost_*`):
 1. Caller authorized and no flash loan already in progress,
 2. Strictly positive borrow amount (`0 < amount`),
 3. Hub active,

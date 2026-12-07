@@ -484,14 +484,42 @@ def swap_aggregator_interface.SwapAggregatorClient.execute_strategy
     (swap : aeneas_entrypoints_shim.Bytes) : Result Std.I128 :=
   hostSwapExecuteStrategy c sender amt swap
 
-/-! ### Controller strategy opaque hooks -/
+/-! ### Controller strategy opaque hooks
 
+**Stateless `Env = Unit` modeling boundary for the flash-loan reentrancy guard:**
+In Aeneas's pure functional translation (`aeneas_entrypoints_shim.Env = Unit`),
+`Env` carries no mutable Soroban host storage across sequential statements.
+Consequently, `ctrl_strat_aeneas.storage.set_flash_loan_ongoing` cannot mutate
+`Env` across `set_flash_loan_ongoing(true) → callback → set_flash_loan_ongoing(false)`,
+and `ctrl_strat_aeneas.storage.is_flash_loan_ongoing` reads the opaque stateless
+hook `ctrlFlashLoanOngoing`.
+
+Verification is therefore intentionally split across two complementary layers:
+1. **Stateless extracted guard check (`EntrypointsAeneas.Proofs.ControllerStrategies`)**:
+   proves that the Aeneas-extracted `require_not_flash_loaning` and
+   `require_authorized_caller` check `is_flash_loan_ongoing` and fail closed
+   whenever `ctrlFlashLoanOngoing = ok true` (`require_not_flash_loaning_iff`,
+   `require_not_flash_loaning_blocks_reentry`,
+   `require_authorized_caller_enforces_gates`).
+2. **Stateful Soroban temporary-storage enforcement (`EntrypointsAeneas.Proofs.HostBridge`)**:
+   models `SessionKey::FlashLoanOngoing` in `.temporary` Soroban storage via
+   `flashLoanOngoingCodec` and proves cross-callback flag setting, reentrant
+   rejection even for valid authenticated callers, atomic rollback under
+   `HostBridge.runAtomic`, and flag clearing on normal exit
+   (`withFlashGuardHost_*`). -/
+
+/-- Stateless Aeneas hook for `contracts/controller/src/storage/account.rs::set_flash_loan_ongoing`.
+See the section note above and `EntrypointsAeneas.Proofs.HostBridge.setFlashLoanOngoingHost`
+for the stateful Soroban temporary-storage model. -/
 def ctrl_strat_aeneas.storage.set_flash_loan_ongoing
     (_ : aeneas_entrypoints_shim.Env) (_ : Bool) : Result Unit :=
   ok ()
 
 opaque ctrlFlashLoanOngoing : Result Bool := ok false
 
+/-- Stateless Aeneas hook for `contracts/controller/src/storage/account.rs::is_flash_loan_ongoing`.
+See the section note above and `EntrypointsAeneas.Proofs.HostBridge.isFlashLoanOngoingHost`
+for the stateful Soroban temporary-storage model. -/
 def ctrl_strat_aeneas.storage.is_flash_loan_ongoing
     (_ : aeneas_entrypoints_shim.Env) : Result Bool :=
   ctrlFlashLoanOngoing
