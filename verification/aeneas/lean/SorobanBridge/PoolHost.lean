@@ -30,8 +30,12 @@ import Audit
      pool via inbound `sacTransfer payer poolAddr`, then invokes the `#[only_owner]`
      pool mutator (which refunds any overpayment / excess back to `payer` on `repay` /
      `recapitalize`).
-4. Composes a full `flashLoanHostFlow` directly over Aeneas `ops.flash.terms` and
-   `ops.flash.finalize` (`contracts/pool/src/ops/flash.rs:40-71, 169-192`), proving
+4. Composes a full `flashLoanHostFlow` directly over Aeneas `ops.synced_market`,
+   `validation.require_positive_amount`, `market_cache.cash.Cache.require_reserves`,
+   `ops.flash.terms`, and `ops.flash.finalize` (`contracts/pool/src/ops/flash.rs:40-87, 169-192`),
+   with host-level `requireWasmReceiver` (`AddressExecutable.lookup`, `common/src/validation.rs:75-81`)
+   and synced-market `c.params.flashloan_fee`, proving prepare-guard rollbacks
+   (non-WASM/self receiver, non-positive amount, `is_flashloanable = false`, insufficient reserves),
    reentrancy rollback, direct-push post-callback balance-check rollback, low-allowance
    repayment rollback, exact fee/balance reconciliation, SAC conservation, persistent
    storage isolation, and a concrete end-to-end non-vacuity witness.
@@ -1760,15 +1764,119 @@ theorem sacTransfer_self_preserves_balance {env next : EnvState}
   obtain ⟨st, hTr, rfl⟩ := sacTransfer_ok_elim hT
   exact StellarAsset.transfer_self_preserves_balance hTr hBefore
 
-/-! ## 4. Real `flashLoanHostFlow` over Aeneas `ops.flash.terms` & `ops.flash.finalize` -/
+/-! ## 4. Real `flashLoanHostFlow` over Aeneas `ops.synced_market`, `ops.flash.terms` & `ops.flash.finalize` -/
+
+/-- Host-level `require_wasm_receiver` check (`common/src/validation.rs:75-81`,
+`contracts/pool/src/ops/flash.rs:49`): rejects self-receiver (`receiverId = poolId`) and
+queries `SorobanLean.Host.AddressExecutable.lookup` against `env.ctx.ttlContext` and
+`env.state.contractTtl`, requiring `receiverId` to resolve to a deployed `.wasm` contract. -/
+def requireWasmReceiver (env : EnvState) (poolId receiverId : Auth.ContractId) : Result Unit := do
+  massert (receiverId ≠ poolId)
+  match AddressExecutable.lookup (fun _ => .ok false) env.ctx.ttlContext env.state.contractTtl
+      (.contract receiverId) with
+  | .ok (some (.wasm _)) => ok ()
+  | _ => fail .assertionFailure
+
+private theorem requireWasmReceiver_ok {env : EnvState} {poolId receiverId : Auth.ContractId}
+    (hNe : receiverId ≠ poolId)
+    (hWasm : ∃ h : ContractTtl.Hash,
+      AddressExecutable.lookup (fun _ => .ok false) env.ctx.ttlContext env.state.contractTtl
+        (.contract receiverId) = .ok (some (.wasm h))) :
+    requireWasmReceiver env poolId receiverId = ok () := by
+  obtain ⟨h, hLk⟩ := hWasm
+  simp [requireWasmReceiver, massert, hNe, hLk]
+
+private theorem requireWasmReceiver_fail {env : EnvState} {poolId receiverId : Auth.ContractId}
+    (hBad : receiverId = poolId ∨
+      ¬ ∃ h : ContractTtl.Hash,
+        AddressExecutable.lookup (fun _ => .ok false) env.ctx.ttlContext env.state.contractTtl
+          (.contract receiverId) = .ok (some (.wasm h))) :
+    requireWasmReceiver env poolId receiverId = .fail .assertionFailure := by
+  unfold requireWasmReceiver
+  rcases hBad with rfl | hNotWasm
+  · simp [massert]
+  · by_cases hEq : receiverId = poolId
+    · subst hEq; simp [massert]
+    · simp only [massert, ne_eq, hEq, not_false_eq_true, ↓reduceIte, bind_ok]
+      cases hLk : AddressExecutable.lookup (fun _ => .ok false) env.ctx.ttlContext
+          env.state.contractTtl (.contract receiverId) with
+      | error _ => rfl
+      | ok opt =>
+        cases opt with
+        | none => rfl
+        | some ex =>
+          cases ex with
+          | wasm h => exact absurd ⟨h, hLk⟩ hNotWasm
+          | stellarAsset => rfl
+          | account => rfl
+
+private theorem requireWasmReceiver_cases (env : EnvState) (poolId receiverId : Auth.ContractId) :
+    requireWasmReceiver env poolId receiverId = ok () ∨
+    requireWasmReceiver env poolId receiverId = .fail .assertionFailure := by
+  by_cases h : receiverId ≠ poolId ∧
+      ∃ hHash : ContractTtl.Hash,
+        AddressExecutable.lookup (fun _ => .ok false) env.ctx.ttlContext env.state.contractTtl
+          (.contract receiverId) = .ok (some (.wasm hHash))
+  · exact .inl (requireWasmReceiver_ok h.1 h.2)
+  · refine .inr (requireWasmReceiver_fail ?_)
+    by_cases hEq : receiverId = poolId
+    · exact .inl hEq
+    · exact .inr fun hWasm => h ⟨hEq, hWasm⟩
+
+private theorem requireWasmReceiver_of_ok {env : EnvState} {poolId receiverId : Auth.ContractId}
+    {u : Unit} (hOk : requireWasmReceiver env poolId receiverId = ok u) :
+    receiverId ≠ poolId ∧
+      ∃ hHash : ContractTtl.Hash,
+        AddressExecutable.lookup (fun _ => .ok false) env.ctx.ttlContext env.state.contractTtl
+          (.contract receiverId) = .ok (some (.wasm hHash)) := by
+  unfold requireWasmReceiver at hOk
+  obtain ⟨_, hNeOk, hOk⟩ := PoolAeneas.Proofs.bind_eq_ok hOk
+  have hNe : receiverId ≠ poolId := PoolAeneas.Proofs.massert_ok hNeOk
+  cases hLk : AddressExecutable.lookup (fun _ => .ok false) env.ctx.ttlContext
+      env.state.contractTtl (.contract receiverId) with
+  | error _ => simp [hLk] at hOk
+  | ok opt =>
+    cases opt with
+    | none => simp [hLk] at hOk
+    | some ex =>
+      cases ex with
+      | wasm hHash => exact ⟨hNe, hHash, rfl⟩
+      | stellarAsset => simp [hLk] at hOk
+      | account => simp [hLk] at hOk
+
+private theorem require_positive_amount_ok {a : Std.I128} (hPos : 0 < a.val) :
+    validation.require_positive_amount () a = ok () := by
+  unfold validation.require_positive_amount
+  have hGt : a > 0#i128 := by simp [IScalar.lt_equiv]; omega
+  simp [massert, hGt]
+
+private theorem require_positive_amount_fail {a : Std.I128} (hNonPos : a.val ≤ 0) :
+    validation.require_positive_amount () a = .fail .assertionFailure := by
+  unfold validation.require_positive_amount
+  have hNotGt : ¬ (a > 0#i128) := by simp [IScalar.lt_equiv]; omega
+  simp [massert, hNotGt]
+
+private theorem require_reserves_ok {c : market_cache.Cache} {a : Std.I128}
+    (hGe : a.val ≤ c.cash.val) :
+    market_cache.cash.Cache.require_reserves c a = ok () := by
+  unfold market_cache.cash.Cache.require_reserves
+  have hCmp : c.cash >= a := by simp [IScalar.le_equiv]; omega
+  simp [massert, hCmp]
+
+private theorem require_reserves_fail {c : market_cache.Cache} {a : Std.I128}
+    (hLt : c.cash.val < a.val) :
+    market_cache.cash.Cache.require_reserves c a = .fail .assertionFailure := by
+  unfold market_cache.cash.Cache.require_reserves
+  have hNotGe : ¬ (c.cash >= a) := by simp [IScalar.le_equiv]; omega
+  simp [massert, hNotGe]
 
 /-- Request payload for `flashLoanHostFlow` matching `LiquidityPool::flash_loan`
-(`contracts/pool/src/lib.rs:203-212`, `contracts/pool/src/ops/flash.rs:40-71`). -/
+(`contracts/pool/src/lib.rs:203-212`, `contracts/pool/src/ops/flash.rs:40-71`).
+Market parameters (`is_flashloanable`, `flashloan_fee`) and cash reserves are loaded from
+the synced market via `ops.synced_market () req.hubAsset` rather than caller-supplied. -/
 structure FlashLoanRequest where
   hubAsset : types.pool.HubAssetKey
   amount : Std.I128
-  feeBps : Std.U32
-  cache : market_cache.Cache
   callbackArgs : List RuntimeVal := []
 
 /-- Outcome returned by `flashLoanHostFlow`: Aeneas-computed `FlashTerms`,
@@ -1778,22 +1886,33 @@ structure FlashLoanHostOutcome where
   cache : market_cache.Cache
   snapshot : types.pool.MarketStateSnapshot
 
-/-- Full Soroban host flash-loan flow (`contracts/pool/src/ops/flash.rs:40-71, 169-192`)
-composed directly over Aeneas-extracted `ops.flash.terms` and `ops.flash.finalize`:
+/-- Full Soroban host flash-loan flow (`contracts/pool/src/ops/flash.rs:40-87, 169-192`)
+composed directly over Aeneas-extracted `validation.require_positive_amount`,
+`ops.synced_market`, `market_cache.cash.Cache.require_reserves`, `ops.flash.terms`,
+and `ops.flash.finalize`:
 1. `#[only_owner]` authentication of `poolOwner` (`contracts/pool/src/lib.rs:202`).
-2. Read pool pre-balance `preBal` via `HostBridge.tokenBalance` and compute
-   `terms ← ops.flash.terms () req.amount req.feeBps preBalI128`.
-3. Payout principal `req.amount` (`poolAddr → receiverAddr`) via `HostBridge.sacTransfer`;
+2. `requireWasmReceiver`: reject self-receiver (`receiverId = poolId`) and require
+   `receiverId` to resolve to a deployed `.wasm` contract via `AddressExecutable.lookup`
+   (`contracts/pool/src/ops/flash.rs:49`, `common/src/validation.rs:75-81`).
+3. `prepare` checks (`contracts/pool/src/ops/flash.rs:76-87`):
+   - `validation.require_positive_amount () req.amount` (`0 < req.amount`),
+   - `let c ← ops.synced_market () req.hubAsset` (tied to `env.state.store` via `HostMarketSynced`),
+   - `massert c.params.is_flashloanable`,
+   - `market_cache.cash.Cache.require_reserves c req.amount` (`req.amount ≤ c.cash`).
+4. Read pool pre-balance `preBal` via `HostBridge.tokenBalance` and compute
+   `terms ← ops.flash.terms () req.amount c.params.flashloan_fee preBalI128` using the
+   synced market's `c.params.flashloan_fee`.
+5. Payout principal `req.amount` (`poolAddr → receiverAddr`) via `HostBridge.sacTransfer`;
    verify `poolBal == terms.balance_after_payout` (`flash.rs:60-61`).
-4. Invoke receiver callback `execute_flash_loan` via `HostBridge.invokeContract`
+6. Invoke receiver callback `execute_flash_loan` via `HostBridge.invokeContract`
    under `.prohibited` reentrancy mode (`flash.rs:62-64`).
-5. **Post-callback balance check** (`flash.rs:66`): re-read `poolBal` and require
+7. **Post-callback balance check** (`flash.rs:66`): re-read `poolBal` and require
    `poolBal == terms.balance_after_payout` (rejecting direct push during callback).
-6. **`collect_repayment`** (`flash.rs:175-182`): verify `HostBridge.tokenAllowance`
+8. **`collect_repayment`** (`flash.rs:175-182`): verify `HostBridge.tokenAllowance`
    `≥ terms.total_repayment`, pull `terms.total_repayment` via `HostBridge.tokenTransferFrom`
    (`spender = poolAddr`, `owner = receiverAddr`, `dest = poolAddr`), and verify
    `poolBal == terms.balance_after_repayment`.
-7. Book fee & enforce entry ceiling via Aeneas `ops.flash.finalize () req.cache terms.fee`,
+9. Book fee & enforce entry ceiling via Aeneas `ops.flash.finalize () c terms.fee`,
    commit updated `MarketStateSnapshot` under `.persistent` `PoolKey::State(req.hubAsset)`
    (`marketCodec`), and emit `"flash_loan"` event with `terms.fee`. -/
 def flashLoanHostFlow
@@ -1806,9 +1925,14 @@ def flashLoanHostFlow
   let poolAddr : StellarAsset.Address := .contract poolId
   let receiverAddr : StellarAsset.Address := .contract receiverId
   let e0 ← HostBridge.requireAuth env poolOwner
+  requireWasmReceiver e0 poolId receiverId
+  validation.require_positive_amount () req.amount
+  let c ← ops.synced_market () req.hubAsset
+  massert c.params.is_flashloanable
+  market_cache.cash.Cache.require_reserves c req.amount
   let (preBal, e1) ← HostBridge.tokenBalance e0 poolAddr
   let preBalI128 ← Result.ofOption (IScalar.tryMkOpt .I128 preBal) .integerOverflow
-  let terms ← ops.flash.terms () req.amount req.feeBps preBalI128
+  let terms ← ops.flash.terms () req.amount c.params.flashloan_fee preBalI128
   let e2 ← HostBridge.sacTransfer e1 poolAddr receiverAddr req.amount.val
   let (postPayoutBal, e3) ← HostBridge.tokenBalance e2 poolAddr
   massert (postPayoutBal = terms.balance_after_payout.val)
@@ -1821,7 +1945,7 @@ def flashLoanHostFlow
   let e7 ← HostBridge.tokenTransferFrom e6 poolAddr receiverAddr poolAddr terms.total_repayment.val
   let (postRepayBal, e8) ← HostBridge.tokenBalance e7 poolAddr
   massert (postRepayBal = terms.balance_after_repayment.val)
-  let postCache ← ops.flash.finalize () req.cache terms.fee
+  let postCache ← ops.flash.finalize () c terms.fee
   let snap ← market_cache.report.Cache.snapshot postCache
   let e9 ← HostBridge.storageSet e8 .persistent marketCodec req.hubAsset snap
   let e10 ← HostBridge.emitEvent e9 [.symbol "flash_loan".toUTF8] (.int128 .signed terms.fee.bv)
@@ -1840,6 +1964,90 @@ theorem flashLoanHostFlow_unauthorized_rollback
       (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back
   simp [flashLoanHostFlow, requireAuth_source_wrong_account noSigned nonempty wrong]
+
+/-- **Non-WASM or self-receiver rejection & rollback (`contracts/pool/src/ops/flash.rs:49`,
+`common/src/validation.rs:75-81`):** If `receiverId = poolId` or `AddressExecutable.lookup`
+does not resolve `receiverId` to a `.wasm` executable (e.g., missing contract, `.stellarAsset`,
+or access error), `flashLoanHostFlow` fails before any transfer and `HostBridge.runAtomic`
+restores `env`. -/
+theorem flashLoanHostFlow_non_wasm_or_self_receiver_rolls_back
+    (poolOwner : StellarAsset.Address) (poolId receiverId : Auth.ContractId)
+    (callbackBody : ExceptT HostError (StateM LedgerState.State) RuntimeVal)
+    (env e0 : EnvState) (req : FlashLoanRequest)
+    (hAuth : HostBridge.requireAuth env poolOwner = ok e0)
+    (hBadRecv : receiverId = poolId ∨
+      ¬ ∃ h : ContractTtl.Hash,
+        AddressExecutable.lookup (fun _ => .ok false) e0.ctx.ttlContext e0.state.contractTtl
+          (.contract receiverId) = .ok (some (.wasm h))) :
+    HostBridge.runAtomic
+      (flashLoanHostFlow poolOwner poolId receiverId callbackBody) env req =
+      (.fail .assertionFailure, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back
+  simp [flashLoanHostFlow, hAuth, requireWasmReceiver_fail hBadRecv]
+
+/-- **Non-positive amount rejection & rollback (`contracts/pool/src/ops/flash.rs:77`):**
+If `req.amount ≤ 0`, `validation.require_positive_amount` rejects the request before any
+token movement and `HostBridge.runAtomic` restores `env`. -/
+theorem flashLoanHostFlow_nonpositive_amount_rolls_back
+    (poolOwner : StellarAsset.Address) (poolId receiverId : Auth.ContractId)
+    (callbackBody : ExceptT HostError (StateM LedgerState.State) RuntimeVal)
+    (env e0 : EnvState) (req : FlashLoanRequest)
+    (hAuth : HostBridge.requireAuth env poolOwner = ok e0)
+    (hNonPos : req.amount.val ≤ 0) :
+    HostBridge.runAtomic
+      (flashLoanHostFlow poolOwner poolId receiverId callbackBody) env req =
+      (.fail .assertionFailure, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back
+  rcases requireWasmReceiver_cases e0 poolId receiverId with hOk | hFail
+  · simp [flashLoanHostFlow, hAuth, hOk, require_positive_amount_fail hNonPos]
+  · simp [flashLoanHostFlow, hAuth, hFail]
+
+/-- **Flash-loan disabled market rejection & rollback (`contracts/pool/src/ops/flash.rs:80-84`):**
+If the synced market `c` has `c.params.is_flashloanable = false`, `flashLoanHostFlow` fails
+before any transfer and `HostBridge.runAtomic` restores `env`. -/
+theorem flashLoanHostFlow_not_flashloanable_rolls_back
+    (poolOwner : StellarAsset.Address) (poolId receiverId : Auth.ContractId)
+    (callbackBody : ExceptT HostError (StateM LedgerState.State) RuntimeVal)
+    (env e0 : EnvState) (req : FlashLoanRequest) (c : market_cache.Cache)
+    (hAuth : HostBridge.requireAuth env poolOwner = ok e0)
+    (hHost : HostMarketSynced env req.hubAsset c)
+    (hDisabled : c.params.is_flashloanable = false) :
+    HostBridge.runAtomic
+      (flashLoanHostFlow poolOwner poolId receiverId callbackBody) env req =
+      (.fail .assertionFailure, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back
+  rcases requireWasmReceiver_cases e0 poolId receiverId with hWasm | hWasmFail
+  · by_cases hPos : 0 < req.amount.val
+    · simp [flashLoanHostFlow, hAuth, hWasm, require_positive_amount_ok hPos,
+        hHost.synced, hDisabled, massert]
+    · simp [flashLoanHostFlow, hAuth, hWasm, require_positive_amount_fail (a := req.amount) (by omega)]
+  · simp [flashLoanHostFlow, hAuth, hWasmFail]
+
+/-- **Insufficient market reserves rejection & rollback (`contracts/pool/src/ops/flash.rs:85`):**
+If the synced market `c` has `c.cash < req.amount`, `market_cache.cash.Cache.require_reserves`
+rejects the request before any transfer and `HostBridge.runAtomic` restores `env`. -/
+theorem flashLoanHostFlow_insufficient_reserves_rolls_back
+    (poolOwner : StellarAsset.Address) (poolId receiverId : Auth.ContractId)
+    (callbackBody : ExceptT HostError (StateM LedgerState.State) RuntimeVal)
+    (env e0 : EnvState) (req : FlashLoanRequest) (c : market_cache.Cache)
+    (hAuth : HostBridge.requireAuth env poolOwner = ok e0)
+    (hHost : HostMarketSynced env req.hubAsset c)
+    (hLowCash : c.cash.val < req.amount.val) :
+    HostBridge.runAtomic
+      (flashLoanHostFlow poolOwner poolId receiverId callbackBody) env req =
+      (.fail .assertionFailure, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back
+  rcases requireWasmReceiver_cases e0 poolId receiverId with hWasm | hWasmFail
+  · by_cases hPos : 0 < req.amount.val
+    · cases hEn : c.params.is_flashloanable with
+      | false =>
+        simp [flashLoanHostFlow, hAuth, hWasm, require_positive_amount_ok hPos,
+          hHost.synced, hEn, massert]
+      | true =>
+        simp [flashLoanHostFlow, hAuth, hWasm, require_positive_amount_ok hPos,
+          hHost.synced, hEn, massert, require_reserves_fail hLowCash]
+    · simp [flashLoanHostFlow, hAuth, hWasm, require_positive_amount_fail (a := req.amount) (by omega)]
+  · simp [flashLoanHostFlow, hAuth, hWasmFail]
 
 private theorem tokenBalance_reads_contract_val {env next : EnvState}
     {id : Auth.ContractId} {bal : Int} {opt : Option SacContractBalance.BalanceValue}
@@ -1962,7 +2170,7 @@ theorem flashLoanHostFlow_reentry_rolls_back
     (framePool : Auth.Invocation RuntimeVal) (rest : List (Auth.Invocation RuntimeVal))
     (reenterFn : String) (reenterArgs : List RuntimeVal)
     (mutateCb : LedgerState.State → LedgerState.State)
-    (env e0 e1 e2 e3 : EnvState) (req : FlashLoanRequest)
+    (env e0 e1 e2 e3 : EnvState) (req : FlashLoanRequest) (c : market_cache.Cache)
     (preBal postPayoutBal : Int) (preBalI128 : Std.I128) (terms : ops.flash.FlashTerms)
     (noSigned : env.state.signedAuthorization = none)
     (activePool : env.state.activeFrames = framePool :: rest)
@@ -1973,9 +2181,16 @@ theorem flashLoanHostFlow_reentry_rolls_back
     (preservesFrames : ∀ s, (mutateCb s).activeFrames = s.activeFrames)
     (eventsCb : ∀ s, ∃ childEvs, (mutateCb s).events = ⟨s.events.toList ++ childEvs⟩)
     (hAuth : HostBridge.requireAuth env poolOwner = ok e0)
+    (hRecvWasm : ∃ h : ContractTtl.Hash,
+      AddressExecutable.lookup (fun _ => .ok false) e0.ctx.ttlContext e0.state.contractTtl
+        (.contract receiverId) = .ok (some (.wasm h)))
+    (hAmtPos : 0 < req.amount.val)
+    (hHost : HostMarketSynced env req.hubAsset c)
+    (hFlash : c.params.is_flashloanable = true)
+    (hReserves : req.amount.val ≤ c.cash.val)
     (hPre : HostBridge.tokenBalance e0 (.contract poolId) = ok (preBal, e1))
     (hI128 : IScalar.tryMkOpt .I128 preBal = some preBalI128)
-    (hTerms : ops.flash.terms () req.amount req.feeBps preBalI128 = ok terms)
+    (hTerms : ops.flash.terms () req.amount c.params.flashloan_fee preBalI128 = ok terms)
     (hPay : HostBridge.sacTransfer e1 (.contract poolId) (.contract receiverId) req.amount.val = ok e2)
     (hBal : HostBridge.tokenBalance e2 (.contract poolId) = ok (postPayoutBal, e3))
     (hBalOk : postPayoutBal = terms.balance_after_payout.val) :
@@ -2071,24 +2286,35 @@ theorem flashLoanHostFlow_reentry_rolls_back
     have hErr : res = .error (.hostError 2 6) := hReentry.1
     subst hErr
     rfl
-  simp [flashLoanHostFlow, hAuth, hPre, hI128, Result.ofOption, hTerms, hPay, hBal,
-    massert, hBalOk, hInvokeFail]
+  simp [flashLoanHostFlow, hAuth, requireWasmReceiver_ok distinct hRecvWasm,
+    require_positive_amount_ok hAmtPos, hHost.synced, hFlash, require_reserves_ok hReserves,
+    hPre, hI128, Result.ofOption, hTerms, hPay, hBal, massert, hBalOk, hInvokeFail]
 
 /-- **Direct flash-loan receiver reentry rollback (`flashLoanHostFlow`):**
-When `receiverId` is already active on `env.state.activeFrames` (including `receiverId = poolId`),
-`HostBridge.invokeContract` rejects reentry directly under `.prohibited` mode and
-`HostBridge.runAtomic` rolls back the entire flash loan to `env`. -/
+When a distinct deployed WASM receiver `receiverId ≠ poolId` is already active on
+`env.state.activeFrames`, `HostBridge.invokeContract` rejects reentry directly under
+`.prohibited` mode and `HostBridge.runAtomic` rolls back the entire flash loan to `env`.
+(Self-receiver `receiverId = poolId` is rejected even earlier before payout by
+`flashLoanHostFlow_non_wasm_or_self_receiver_rolls_back`.) -/
 theorem flashLoanHostFlow_direct_reentry_rolls_back
     (poolOwner : StellarAsset.Address) (poolId receiverId : Auth.ContractId)
     (callbackBody : ExceptT HostError (StateM LedgerState.State) RuntimeVal)
-    (env e0 e1 e2 e3 : EnvState) (req : FlashLoanRequest)
+    (env e0 e1 e2 e3 : EnvState) (req : FlashLoanRequest) (c : market_cache.Cache)
     (preBal postPayoutBal : Int) (preBalI128 : Std.I128) (terms : ops.flash.FlashTerms)
     (noSigned : env.state.signedAuthorization = none)
+    (distinct : receiverId ≠ poolId)
     (hRecvActive : (LedgerState.reentryDistance env.state.activeFrames receiverId).isSome)
     (hAuth : HostBridge.requireAuth env poolOwner = ok e0)
+    (hRecvWasm : ∃ h : ContractTtl.Hash,
+      AddressExecutable.lookup (fun _ => .ok false) e0.ctx.ttlContext e0.state.contractTtl
+        (.contract receiverId) = .ok (some (.wasm h)))
+    (hAmtPos : 0 < req.amount.val)
+    (hHost : HostMarketSynced env req.hubAsset c)
+    (hFlash : c.params.is_flashloanable = true)
+    (hReserves : req.amount.val ≤ c.cash.val)
     (hPre : HostBridge.tokenBalance e0 (.contract poolId) = ok (preBal, e1))
     (hI128 : IScalar.tryMkOpt .I128 preBal = some preBalI128)
-    (hTerms : ops.flash.terms () req.amount req.feeBps preBalI128 = ok terms)
+    (hTerms : ops.flash.terms () req.amount c.params.flashloan_fee preBalI128 = ok terms)
     (hPay : HostBridge.sacTransfer e1 (.contract poolId) (.contract receiverId) req.amount.val = ok e2)
     (hBal : HostBridge.tokenBalance e2 (.contract poolId) = ok (postPayoutBal, e3))
     (hBalOk : postPayoutBal = terms.balance_after_payout.val) :
@@ -2168,8 +2394,9 @@ theorem flashLoanHostFlow_direct_reentry_rolls_back
     (tokenBalance_preserves_activeFrames hBal).trans hFr2
   have hInvokeFail := HostBridge.invokeContract_reentry_prohibited_fails e3 receiverId
     "execute_flash_loan" req.callbackArgs callbackBody (by rw [hFr3]; exact hRecvActive)
-  simp [flashLoanHostFlow, hAuth, hPre, hI128, Result.ofOption, hTerms, hPay, hBal,
-    massert, hBalOk, hInvokeFail]
+  simp [flashLoanHostFlow, hAuth, requireWasmReceiver_ok distinct hRecvWasm,
+    require_positive_amount_ok hAmtPos, hHost.synced, hFlash, require_reserves_ok hReserves,
+    hPre, hI128, Result.ofOption, hTerms, hPay, hBal, massert, hBalOk, hInvokeFail]
 
 /-- **Post-callback direct-push rejection & rollback (`contracts/pool/src/ops/flash.rs:66`):**
 If the receiver callback alters the pool's token balance (e.g., via a direct push transfer
@@ -2179,13 +2406,21 @@ rolls back the entire flash loan to `env`. -/
 theorem flashLoanHostFlow_direct_push_rolls_back
     (poolOwner : StellarAsset.Address) (poolId receiverId : Auth.ContractId)
     (callbackBody : ExceptT HostError (StateM LedgerState.State) RuntimeVal)
-    (env e0 e1 e2 e3 e4 e5 : EnvState) (req : FlashLoanRequest)
+    (env e0 e1 e2 e3 e4 e5 : EnvState) (req : FlashLoanRequest) (c : market_cache.Cache)
     (preBal postPayoutBal postCbBal : Int) (preBalI128 : Std.I128)
     (terms : ops.flash.FlashTerms) (cbRet : RuntimeVal)
+    (distinct : receiverId ≠ poolId)
     (hAuth : HostBridge.requireAuth env poolOwner = ok e0)
+    (hRecvWasm : ∃ h : ContractTtl.Hash,
+      AddressExecutable.lookup (fun _ => .ok false) e0.ctx.ttlContext e0.state.contractTtl
+        (.contract receiverId) = .ok (some (.wasm h)))
+    (hAmtPos : 0 < req.amount.val)
+    (hHost : HostMarketSynced env req.hubAsset c)
+    (hFlash : c.params.is_flashloanable = true)
+    (hReserves : req.amount.val ≤ c.cash.val)
     (hPre : HostBridge.tokenBalance e0 (.contract poolId) = ok (preBal, e1))
     (hI128 : IScalar.tryMkOpt .I128 preBal = some preBalI128)
-    (hTerms : ops.flash.terms () req.amount req.feeBps preBalI128 = ok terms)
+    (hTerms : ops.flash.terms () req.amount c.params.flashloan_fee preBalI128 = ok terms)
     (hPay : HostBridge.sacTransfer e1 (.contract poolId) (.contract receiverId) req.amount.val = ok e2)
     (hBal : HostBridge.tokenBalance e2 (.contract poolId) = ok (postPayoutBal, e3))
     (hBalOk : postPayoutBal = terms.balance_after_payout.val)
@@ -2197,8 +2432,9 @@ theorem flashLoanHostFlow_direct_push_rolls_back
       (flashLoanHostFlow poolOwner poolId receiverId callbackBody) env req =
       (.fail .assertionFailure, env) := by
   apply HostBridge.runAtomic_fail_rolls_back
-  simp [flashLoanHostFlow, hAuth, hPre, hI128, Result.ofOption, hTerms, hPay, hBal,
-    massert, hBalOk, hCb, hPostCb, hAltered]
+  simp [flashLoanHostFlow, hAuth, requireWasmReceiver_ok distinct hRecvWasm,
+    require_positive_amount_ok hAmtPos, hHost.synced, hFlash, require_reserves_ok hReserves,
+    hPre, hI128, Result.ofOption, hTerms, hPay, hBal, massert, hBalOk, hCb, hPostCb, hAltered]
 
 /-- **Insufficient allowance rejection & rollback (`contracts/pool/src/ops/flash.rs:176-180`):**
 If the receiver grants an allowance strictly below `terms.total_repayment`, `collect_repayment`
@@ -2207,13 +2443,21 @@ fails with `.assertionFailure` and `HostBridge.runAtomic` rolls back the entire 
 theorem flashLoanHostFlow_low_allowance_rolls_back
     (poolOwner : StellarAsset.Address) (poolId receiverId : Auth.ContractId)
     (callbackBody : ExceptT HostError (StateM LedgerState.State) RuntimeVal)
-    (env e0 e1 e2 e3 e4 e5 e6 : EnvState) (req : FlashLoanRequest)
+    (env e0 e1 e2 e3 e4 e5 e6 : EnvState) (req : FlashLoanRequest) (c : market_cache.Cache)
     (preBal postPayoutBal postCbBal allow : Int) (preBalI128 : Std.I128)
     (terms : ops.flash.FlashTerms) (cbRet : RuntimeVal)
+    (distinct : receiverId ≠ poolId)
     (hAuth : HostBridge.requireAuth env poolOwner = ok e0)
+    (hRecvWasm : ∃ h : ContractTtl.Hash,
+      AddressExecutable.lookup (fun _ => .ok false) e0.ctx.ttlContext e0.state.contractTtl
+        (.contract receiverId) = .ok (some (.wasm h)))
+    (hAmtPos : 0 < req.amount.val)
+    (hHost : HostMarketSynced env req.hubAsset c)
+    (hFlash : c.params.is_flashloanable = true)
+    (hReserves : req.amount.val ≤ c.cash.val)
     (hPre : HostBridge.tokenBalance e0 (.contract poolId) = ok (preBal, e1))
     (hI128 : IScalar.tryMkOpt .I128 preBal = some preBalI128)
-    (hTerms : ops.flash.terms () req.amount req.feeBps preBalI128 = ok terms)
+    (hTerms : ops.flash.terms () req.amount c.params.flashloan_fee preBalI128 = ok terms)
     (hPay : HostBridge.sacTransfer e1 (.contract poolId) (.contract receiverId) req.amount.val = ok e2)
     (hBal : HostBridge.tokenBalance e2 (.contract poolId) = ok (postPayoutBal, e3))
     (hBalOk : postPayoutBal = terms.balance_after_payout.val)
@@ -2228,18 +2472,23 @@ theorem flashLoanHostFlow_low_allowance_rolls_back
       (.fail .assertionFailure, env) := by
   apply HostBridge.runAtomic_fail_rolls_back
   have hNotGe : ¬ (allow ≥ terms.total_repayment.val) := by omega
-  simp [flashLoanHostFlow, hAuth, hPre, hI128, Result.ofOption, hTerms, hPay, hBal,
-    massert, hBalOk, hCb, hPostCb, hPostCbOk, hAllow, hNotGe]
+  simp [flashLoanHostFlow, hAuth, requireWasmReceiver_ok distinct hRecvWasm,
+    require_positive_amount_ok hAmtPos, hHost.synced, hFlash, require_reserves_ok hReserves,
+    hPre, hI128, Result.ofOption, hTerms, hPay, hBal, massert, hBalOk, hCb, hPostCb, hPostCbOk,
+    hAllow, hNotGe]
 
 /-- **Full flash-loan reconciliation, fee booking, SAC conservation, storage commit & isolation
-(`INV-FLASH-01`):** For any successful `flashLoanHostFlow` where `poolId ≠ receiverId` and the
-receiver callback touches only temporary storage (e.g., SAC `approve` for pull repayment):
-1. Exact Aeneas `ops.flash.terms` reconciliation:
+(`INV-FLASH-01`):** For any successful `flashLoanHostFlow` against a host-synced market `c`
+(`HostMarketSynced env req.hubAsset c`) where the receiver callback touches only temporary
+storage (e.g., SAC `approve` for pull repayment):
+0. Verified `prepare` & receiver preconditions: `receiverId ≠ poolId`, `0 < req.amount`,
+   `c.params.is_flashloanable = true`, and `req.amount ≤ c.cash`.
+1. Exact Aeneas `ops.flash.terms` reconciliation using the synced market's `c.params.flashloan_fee`:
    `balance_after_payout + total_repayment = balance_after_repayment`,
    `total_repayment = amount + fee`, `balance_after_payout = preBal - amount`,
-   `balance_after_repayment = preBal + fee`, and `0 < feeBps → 0 < fee`.
-2. Exact Aeneas `ops.flash.book_fee` / `finalize` accounting: `SharesInv out.cache`,
-   `out.cache.cash = req.cache.cash + terms.fee`, equal non-negative share mint to
+   `balance_after_repayment = preBal + fee`, and `0 < c.params.flashloan_fee → 0 < fee`.
+2. Exact Aeneas `ops.flash.book_fee` / `finalize` accounting against `c`: `SharesInv out.cache`,
+   `out.cache.cash = c.cash + terms.fee`, equal non-negative share mint to
    `revenue` and `supplied`, and `out.snapshot = snapOf out.cache`.
 3. Exact SAC two-party ledger state & conservation:
    `poolBal' = preBal + terms.fee`, `recvBal' = recvBal - terms.fee`, and
@@ -2249,28 +2498,30 @@ receiver callback touches only temporary storage (e.g., SAC `approve` for pull r
 6. Appended `"flash_loan"` event carrying `terms.fee` with `inSuccessfulCall = true`. -/
 theorem flashLoanHostFlow_reconciliation_conservation_and_isolation
     (poolOwner : StellarAsset.Address) (poolId receiverId : Auth.ContractId)
-    (hNe : poolId ≠ receiverId)
     (callbackBody : ExceptT HostError (StateM LedgerState.State) RuntimeVal)
     (hCbNonTemp : ∀ s s' ret, callbackBody.run s = (.ok ret, s') →
       ∀ slot, slot.durability ≠ .temporary → s'.store slot = s.store slot)
-    (env next : EnvState) (req : FlashLoanRequest) (out : FlashLoanHostOutcome)
+    (env next : EnvState) (req : FlashLoanRequest) (c : market_cache.Cache)
+    (out : FlashLoanHostOutcome)
+    (hHost : HostMarketSynced env req.hubAsset c)
     (poolOpt recvOpt : Option SacContractBalance.BalanceValue)
     (hPool0 : SacContractBalance.read env.ctx.storage env.state.store poolId = .ok poolOpt)
     (hRecv0 : SacContractBalance.read env.ctx.storage env.state.store receiverId = .ok recvOpt)
-    (hAmtPos : 0 < req.amount.val) (hBps : req.feeBps.val ≤ 10000)
+    (hBps : c.params.flashloan_fee.val ≤ 10000)
     (hPreGe : req.amount.val ≤ sacBalanceVal poolOpt)
     (hPreFit : sacBalanceVal poolOpt + req.amount.val < 2^127)
-    (hInv : PoolAeneas.Proofs.PoolInv req.cache)
-    (hDec : req.cache.params.asset_decimals.val ≤ 18)
-    (hHubEq : req.cache.hub_asset = req.hubAsset)
-    (hAssetFits : req.hubAsset.asset < 2^64)
-    (hFeeRay : req.amount.val * 10^(27 - req.cache.params.asset_decimals.val) < 2^127)
-    (hCashFit : req.cache.cash.val + req.amount.val < 2^127)
+    (hInv : PoolAeneas.Proofs.PoolInv c)
+    (hDec : c.params.asset_decimals.val ≤ 18)
+    (hFeeRay : req.amount.val * 10^(27 - c.params.asset_decimals.val) < 2^127)
+    (hCashFit : c.cash.val + req.amount.val < 2^127)
     (hFlow : flashLoanHostFlow poolOwner poolId receiverId callbackBody env req = ok (out, next)) :
     let preBal := sacBalanceVal poolOpt
-    -- 1. Exact `ops.flash.terms` reconciliation (INV-FLASH-01)
+    -- 0. Verified `prepare` & receiver guards
+    receiverId ≠ poolId ∧ 0 < req.amount.val ∧
+    c.params.is_flashloanable = true ∧ req.amount.val ≤ c.cash.val ∧
+    -- 1. Exact `ops.flash.terms` reconciliation with synced `c.params.flashloan_fee` (INV-FLASH-01)
     0 ≤ out.terms.fee.val ∧ out.terms.fee.val ≤ req.amount.val ∧
-    (0 < req.feeBps.val → 0 < out.terms.fee.val) ∧
+    (0 < c.params.flashloan_fee.val → 0 < out.terms.fee.val) ∧
     out.terms.total_repayment.val = req.amount.val + out.terms.fee.val ∧
     out.terms.balance_after_payout.val = preBal - req.amount.val ∧
     out.terms.balance_after_repayment.val = preBal + out.terms.fee.val ∧
@@ -2278,10 +2529,10 @@ theorem flashLoanHostFlow_reconciliation_conservation_and_isolation
       out.terms.balance_after_repayment.val ∧
     -- 2. Exact `ops.flash.book_fee` / `finalize` accounting
     PoolAeneas.Proofs.SharesInv out.cache ∧
-    out.cache.cash.val = req.cache.cash.val + out.terms.fee.val ∧
+    out.cache.cash.val = c.cash.val + out.terms.fee.val ∧
     (∃ s : Int, 0 ≤ s ∧
-      out.cache.revenue.val = req.cache.revenue.val + s ∧
-      out.cache.supplied.val = req.cache.supplied.val + s) ∧
+      out.cache.revenue.val = c.revenue.val + s ∧
+      out.cache.supplied.val = c.supplied.val + s) ∧
     out.snapshot = PoolAeneas.Proofs.snapOf out.cache ∧
     -- 3. Exact SAC two-party balance updates & conservation
     (∃ poolOpt' recvOpt',
@@ -2304,6 +2555,13 @@ theorem flashLoanHostFlow_reconciliation_conservation_and_isolation
   intro preBal
   unfold flashLoanHostFlow at hFlow
   obtain ⟨e0, hAuth, hFlow⟩ := PoolAeneas.Proofs.bind_eq_ok hFlow
+  obtain ⟨uWasm, hWasm, hFlow⟩ := PoolAeneas.Proofs.bind_eq_ok hFlow
+  obtain ⟨uPos, hPos, hFlow⟩ := PoolAeneas.Proofs.bind_eq_ok hFlow
+  obtain ⟨cLoaded, hSyncLoaded, hFlow⟩ := PoolAeneas.Proofs.bind_eq_ok hFlow
+  rw [hHost.synced, ok.injEq] at hSyncLoaded
+  subst cLoaded
+  obtain ⟨_, hFlashOk, hFlow⟩ := PoolAeneas.Proofs.bind_eq_ok hFlow
+  obtain ⟨uRes, hResOk, hFlow⟩ := PoolAeneas.Proofs.bind_eq_ok hFlow
   obtain ⟨⟨bal0, e1⟩, hBal0, hFlow⟩ := PoolAeneas.Proofs.bind_eq_ok hFlow
   obtain ⟨preBalI128, hOpt, hFlow⟩ := PoolAeneas.Proofs.bind_eq_ok hFlow
   obtain ⟨terms, hTerms, hFlow⟩ := PoolAeneas.Proofs.bind_eq_ok hFlow
@@ -2324,6 +2582,12 @@ theorem flashLoanHostFlow_reconciliation_conservation_and_isolation
   obtain ⟨e10, hEv, hRet⟩ := PoolAeneas.Proofs.bind_eq_ok hFlow
   simp only [ok.injEq, Prod.mk.injEq] at hRet
   obtain ⟨rfl, rfl⟩ := hRet
+  have hRecvNePool : receiverId ≠ poolId := (requireWasmReceiver_of_ok hWasm).1
+  have hNe : poolId ≠ receiverId := hRecvNePool.symm
+  have hAmtPos : 0 < req.amount.val := PoolAeneas.Proofs.positive_of_ok () req.amount uPos hPos
+  have hFlashEn : c.params.is_flashloanable = true := PoolAeneas.Proofs.massert_ok hFlashOk
+  have hResGe : req.amount.val ≤ c.cash.val :=
+    (PoolAeneas.Proofs.require_reserves_iff c req.amount).1 ⟨uRes, hResOk⟩
   have hCtx0 := requireAuth_preserves_ctx hAuth
   have hCtx1 := tokenBalance_preserves_ctx hBal0
   have hCtx2 := sacTransfer_preserves_ctx hPay
@@ -2374,7 +2638,7 @@ theorem flashLoanHostFlow_reconciliation_conservation_and_isolation
       have hEq := (IScalar.tryMkOpt_eq .I128 bal0)
       rw [hTry] at hEq
       rw [hEq.1, hBal0Eq]
-  have hTermsSpec := PoolAeneas.Proofs.terms_spec () req.amount req.feeBps preBalI128
+  have hTermsSpec := PoolAeneas.Proofs.terms_spec () req.amount c.params.flashloan_fee preBalI128
     hAmtPos hBps (by rw [hPreI128Val]; exact hPreGe) (by rw [hPreI128Val]; exact hPreFit)
   obtain ⟨_, _, _, hFee0, hFeeLe, hFeePos, hTotRep, hBalOut, hBalRep, hReconcile⟩ :=
     PoolAeneas.Proofs.spec_ok_eq hTermsSpec hTerms
@@ -2385,10 +2649,10 @@ theorem flashLoanHostFlow_reconciliation_conservation_and_isolation
   obtain ⟨_, _, hFin⟩ := PoolAeneas.Proofs.bind_eq_ok hFin
   obtain ⟨_, _, hFin⟩ := PoolAeneas.Proofs.bind_eq_ok hFin
   simp only [ok.injEq] at hFin; subst hFin
-  have hFeeRay' : terms.fee.val * 10^(27 - req.cache.params.asset_decimals.val) < 2^127 := by
-    have hp : (0 : Int) ≤ 10^(27 - req.cache.params.asset_decimals.val) := by positivity
+  have hFeeRay' : terms.fee.val * 10^(27 - c.params.asset_decimals.val) < 2^127 := by
+    have hp : (0 : Int) ≤ 10^(27 - c.params.asset_decimals.val) := by positivity
     nlinarith
-  have hBookSpec := PoolAeneas.Proofs.book_fee_spec req.cache terms.fee
+  have hBookSpec := PoolAeneas.Proofs.book_fee_spec c terms.fee
     hInv.shares hInv.si_pos hFee0 (by omega) hFeeRay' (by omega)
   obtain ⟨hShares', hCash', s, hs0, hRev', hSup', hCacheEq⟩ :=
     PoolAeneas.Proofs.spec_ok_eq hBookSpec hBook
@@ -2437,8 +2701,8 @@ theorem flashLoanHostFlow_reconciliation_conservation_and_isolation
     rw [hCtx9, sacRead_congr_slot (hSetPresSac receiverId)]; exact hRecvE8
   have hFits : (PoolAeneas.Proofs.snapOf cBooked).hub_asset.asset < 2^64 := by
     simp only [PoolAeneas.Proofs.snapOf]
-    rw [show cBooked.hub_asset = req.cache.hub_asset by rw [hCacheEq], hHubEq]
-    exact hAssetFits
+    rw [show cBooked.hub_asset = c.hub_asset by rw [hCacheEq], hHost.hub_asset_eq]
+    exact hHost.asset_fits
   have hGet := storageGet_after_set_and_emit hSet hEv hFits
   have hIso : ∀ slot, slot.durability ≠ .temporary →
       (∀ addr, slot ≠ env.ctx.storage.slot .persistent (SacContractBalance.key addr)) →
@@ -2477,7 +2741,8 @@ theorem flashLoanHostFlow_reconciliation_conservation_and_isolation
   have hCtxAll : e9.ctx = env.ctx := by
     rw [hCtx9, hCtx8, hCtx7, hCtx6, hCtx5, hCtx4, hCtx3, hCtx2, hCtx1, hCtx0]
   have hPreDef : preBal = sacBalanceVal poolOpt := rfl
-  refine ⟨hFee0, hFeeLe, hFeePos, hTotRep, hBalOut, hBalRep, hReconcile,
+  refine ⟨hRecvNePool, hAmtPos, hFlashEn, hResGe,
+    hFee0, hFeeLe, hFeePos, hTotRep, hBalOut, hBalRep, hReconcile,
     hShares', hCash', ⟨s, hs0, hRev', hSup'⟩, rfl,
     ⟨poolOpt7, recvOpt7, hPoolE10, hRecvE10,
       by rw [hPool7Val, hPool2Val, hTotRep, hPreDef]; ring,
@@ -2512,20 +2777,25 @@ theorem flashCallback_nonRecoverable_panics (env : EnvState) (receiverId : Auth.
   HostBridge.tryInvokeContract_nonRecoverable_panics env receiverId "execute_flash_loan"
     args body err rolledBack hNon hCall
 
-/-- Concrete end-to-end non-vacuity witness for the FULL `flashLoanHostFlow`:
+/-- Concrete end-to-end non-vacuity witness for the FULL tightened `flashLoanHostFlow`:
 constructs a concrete `EnvState` (pool balance `50000`, receiver balance `100`, live
-`.stellarAsset` TTL, concrete `SacMetadata`, authorized `poolOwner` and invoker `poolId`),
-a concrete receiver callback writing the SAC pull allowance `10050` for `poolId` into
-`.temporary` storage, and a concrete `FlashLoanRequest` (`amount = 10000`, `feeBps = 50`,
-concrete `market_cache.Cache`), and proves `flashLoanHostFlow` succeeds end-to-end with
-`fee = 50`, `total_repayment = 10050`, `balance_after_payout = 40000`,
-`balance_after_repayment = 50050`, `out.cache.cash = 50050`, committed `PoolKey::State`
-readable via `storageGet`, updated balances `pool = 50050` / `receiver = 50`, and
-appended `"flash_loan"` event (`inSuccessfulCall = true`). -/
+`.stellarAsset` TTL for the SAC, live `.wasm` executable entry for `recvId` in `contractTtl`,
+pre-populated persistent `PoolKey::State(hubKey)` matching `cache`, concrete `SacMetadata`,
+authorized `poolOwner` and invoker `poolId`), a concrete receiver callback writing the SAC
+pull allowance `10050` for `poolId` into `.temporary` storage, and a minimal
+`FlashLoanRequest` (`hubAsset := hubKey`, `amount := 10000` — with NO caller-supplied
+`feeBps` or `cache`). Given `ops.synced_market () hubKey = ok cache` (where
+`cache.params.is_flashloanable = true`, `cache.params.flashloan_fee = 50#u32`, and
+`cache.cash = 50000#i128`), proves `flashLoanHostFlow` succeeds end-to-end with
+`fee = 50` (from `cache.params.flashloan_fee`), `total_repayment = 10050`,
+`balance_after_payout = 40000`, `balance_after_repayment = 50050`, `out.cache.cash = 50050`,
+committed `PoolKey::State` readable via `storageGet`, updated balances `pool = 50050` /
+`receiver = 50`, and appended `"flash_loan"` event (`inSuccessfulCall = true`). -/
 theorem flashLoanHostFlow_concrete_nonvacuous :
     let sacId : Auth.ContractId := 99#256
     let poolId : Auth.ContractId := 1#256
     let recvId : Auth.ContractId := 2#256
+    let recvWasmHash : ContractTtl.Hash := 3#256
     let ownerAcct : SourceAccountAuth.Account := 7#256
     let hubKey : types.pool.HubAssetKey := { hub_id := 1#u32, asset := 7 }
     let storageCtx : LedgerState.StorageContext :=
@@ -2543,39 +2813,6 @@ theorem flashLoanHostFlow_concrete_nonvacuous :
         time := { sequence := 10, maxLiveUntil := 6311999 },
         source := ownerAcct,
         ttlContext := ttlCtx }
-    let poolInit : SacContractBalance.BalanceValue := ⟨50000, true, false⟩
-    let recvInit : SacContractBalance.BalanceValue := ⟨100, true, false⟩
-    let initStore : LedgerState.Store := fun slot =>
-      if slot = storageCtx.slot .instance SacMetadata.assetKey then
-        some ⟨SacMetadata.encodeAsset .native, none⟩
-      else if slot = storageCtx.slot .instance SacMetadata.metadataKey then
-        some ⟨SacMetadata.encodeText (SacMetadata.text .native), none⟩
-      else if slot = storageCtx.slot .persistent (SacContractBalance.key poolId) then
-        some ⟨SacContractBalance.encode poolInit, some 1000000⟩
-      else if slot = storageCtx.slot .persistent (SacContractBalance.key recvId) then
-        some ⟨SacContractBalance.encode recvInit, some 1000000⟩
-      else if slot = storageCtx.slot .temporary
-          (SacAllowance.key (.contractAddress recvId) (.contractAddress poolId)) then
-        some ⟨SacAllowance.encode ⟨0, 1000⟩, some 1000⟩
-      else none
-    let initTtl : ContractTtl.State := fun slot =>
-      if slot = ttlCtx.slot .persistent (.instance sacId) then
-        some ⟨.instance .stellarAsset, some 1000000⟩
-      else none
-    let grant : Auth.Tree RuntimeVal := .node ⟨sacId, "flash_loan", []⟩ []
-    let baseAuth : SourceAccountAuth.State :=
-      { source := ownerAcct,
-        frames := [⟨poolId, "flash_loan", []⟩],
-        trackers := [{ root := grant }],
-        invokerTrackers := [] }
-    let env : EnvState :=
-      { ctx := ctx,
-        state :=
-          { store := initStore,
-            auth := baseAuth.pushFrame ⟨sacId, "flash_loan", []⟩,
-            contractTtl := initTtl,
-            events := #[],
-            signedAuthorization := none } }
     let params : types.pool.MarketParams :=
       { max_borrow_rate := 1000000000000000000000000000#i128,
         base_borrow_rate := 0#i128,
@@ -2595,13 +2832,53 @@ theorem flashLoanHostFlow_concrete_nonvacuous :
         borrow_index := 1000000000000000000000000000#i128,
         supply_index := 1000000000000000000000000000#i128,
         cash := 50000#i128 }
+    let poolInit : SacContractBalance.BalanceValue := ⟨50000, true, false⟩
+    let recvInit : SacContractBalance.BalanceValue := ⟨100, true, false⟩
+    let initStore : LedgerState.Store := fun slot =>
+      if slot = storageCtx.slot .instance SacMetadata.assetKey then
+        some ⟨SacMetadata.encodeAsset .native, none⟩
+      else if slot = storageCtx.slot .instance SacMetadata.metadataKey then
+        some ⟨SacMetadata.encodeText (SacMetadata.text .native), none⟩
+      else if slot = storageCtx.slot .persistent (SacContractBalance.key poolId) then
+        some ⟨SacContractBalance.encode poolInit, some 1000000⟩
+      else if slot = storageCtx.slot .persistent (SacContractBalance.key recvId) then
+        some ⟨SacContractBalance.encode recvInit, some 1000000⟩
+      else if slot = storageCtx.slot .temporary
+          (SacAllowance.key (.contractAddress recvId) (.contractAddress poolId)) then
+        some ⟨SacAllowance.encode ⟨0, 1000⟩, some 1000⟩
+      else if slot = storageCtx.slot .persistent (marketCodec.encodeKey hubKey) then
+        some ⟨marketCodec.encodeValue (PoolAeneas.Proofs.snapOf cache), some 1000000⟩
+      else none
+    let initTtl : ContractTtl.State := fun slot =>
+      if slot = ttlCtx.slot .persistent (.instance sacId) then
+        some ⟨.instance .stellarAsset, some 1000000⟩
+      else if slot = ttlCtx.slot .persistent (.instance recvId) then
+        some ⟨.instance (.wasm recvWasmHash), some 1000000⟩
+      else none
+    let grant : Auth.Tree RuntimeVal := .node ⟨sacId, "flash_loan", []⟩ []
+    let baseAuth : SourceAccountAuth.State :=
+      { source := ownerAcct,
+        frames := [⟨poolId, "flash_loan", []⟩],
+        trackers := [{ root := grant }],
+        invokerTrackers := [] }
+    let env : EnvState :=
+      { ctx := ctx,
+        state :=
+          { store := initStore,
+            auth := baseAuth.pushFrame ⟨sacId, "flash_loan", []⟩,
+            contractTtl := initTtl,
+            events := #[],
+            signedAuthorization := none } }
     let req : FlashLoanRequest :=
-      { hubAsset := hubKey, amount := 10000#i128, feeBps := 50#u32, cache := cache }
+      { hubAsset := hubKey, amount := 10000#i128 }
     let approveCallback : ExceptT HostError (StateM LedgerState.State) RuntimeVal := fun st =>
       match SacAllowance.write ctx.storage ctx.time st.store
           (.contractAddress recvId) (.contractAddress poolId) 10050 1000 with
       | .ok store' => (.ok .void, { st with store := store' })
       | .error e => (.error e, st)
+    ops.synced_market () hubKey = ok cache →
+    HostBridge.storageGet env .persistent marketCodec hubKey =
+      ok (some (PoolAeneas.Proofs.snapOf cache)) ∧
     ∃ out next,
       flashLoanHostFlow (.account ownerAcct) poolId recvId approveCallback env req = ok (out, next) ∧
       out.terms.fee.val = 50 ∧
@@ -2619,9 +2896,11 @@ theorem flashLoanHostFlow_concrete_nonvacuous :
         [⟨sacId, [.symbol "flash_loan".toUTF8],
           .int128 .signed out.terms.fee.bv, false, true⟩] := by
   dsimp only
+  intro hSync
   let sacId : Auth.ContractId := 99#256
   let poolId : Auth.ContractId := 1#256
   let recvId : Auth.ContractId := 2#256
+  let recvWasmHash : ContractTtl.Hash := 3#256
   let ownerAcct : SourceAccountAuth.Account := 7#256
   let hubKey : types.pool.HubAssetKey := { hub_id := 1#u32, asset := 7 }
   let storageCtx : LedgerState.StorageContext :=
@@ -2639,39 +2918,6 @@ theorem flashLoanHostFlow_concrete_nonvacuous :
       time := { sequence := 10, maxLiveUntil := 6311999 },
       source := ownerAcct,
       ttlContext := ttlCtx }
-  let poolInit : SacContractBalance.BalanceValue := ⟨50000, true, false⟩
-  let recvInit : SacContractBalance.BalanceValue := ⟨100, true, false⟩
-  let initStore : LedgerState.Store := fun slot =>
-    if slot = storageCtx.slot .instance SacMetadata.assetKey then
-      some ⟨SacMetadata.encodeAsset .native, none⟩
-    else if slot = storageCtx.slot .instance SacMetadata.metadataKey then
-      some ⟨SacMetadata.encodeText (SacMetadata.text .native), none⟩
-    else if slot = storageCtx.slot .persistent (SacContractBalance.key poolId) then
-      some ⟨SacContractBalance.encode poolInit, some 1000000⟩
-    else if slot = storageCtx.slot .persistent (SacContractBalance.key recvId) then
-      some ⟨SacContractBalance.encode recvInit, some 1000000⟩
-    else if slot = storageCtx.slot .temporary
-        (SacAllowance.key (.contractAddress recvId) (.contractAddress poolId)) then
-      some ⟨SacAllowance.encode ⟨0, 1000⟩, some 1000⟩
-    else none
-  let initTtl : ContractTtl.State := fun slot =>
-    if slot = ttlCtx.slot .persistent (.instance sacId) then
-      some ⟨.instance .stellarAsset, some 1000000⟩
-    else none
-  let grant : Auth.Tree RuntimeVal := .node ⟨sacId, "flash_loan", []⟩ []
-  let baseAuth : SourceAccountAuth.State :=
-    { source := ownerAcct,
-      frames := [⟨poolId, "flash_loan", []⟩],
-      trackers := [{ root := grant }],
-      invokerTrackers := [] }
-  let env : EnvState :=
-    { ctx := ctx,
-      state :=
-        { store := initStore,
-          auth := baseAuth.pushFrame ⟨sacId, "flash_loan", []⟩,
-          contractTtl := initTtl,
-          events := #[],
-          signedAuthorization := none } }
   let params : types.pool.MarketParams :=
     { max_borrow_rate := 1000000000000000000000000000#i128,
       base_borrow_rate := 0#i128,
@@ -2691,8 +2937,45 @@ theorem flashLoanHostFlow_concrete_nonvacuous :
       borrow_index := 1000000000000000000000000000#i128,
       supply_index := 1000000000000000000000000000#i128,
       cash := 50000#i128 }
+  let poolInit : SacContractBalance.BalanceValue := ⟨50000, true, false⟩
+  let recvInit : SacContractBalance.BalanceValue := ⟨100, true, false⟩
+  let initStore : LedgerState.Store := fun slot =>
+    if slot = storageCtx.slot .instance SacMetadata.assetKey then
+      some ⟨SacMetadata.encodeAsset .native, none⟩
+    else if slot = storageCtx.slot .instance SacMetadata.metadataKey then
+      some ⟨SacMetadata.encodeText (SacMetadata.text .native), none⟩
+    else if slot = storageCtx.slot .persistent (SacContractBalance.key poolId) then
+      some ⟨SacContractBalance.encode poolInit, some 1000000⟩
+    else if slot = storageCtx.slot .persistent (SacContractBalance.key recvId) then
+      some ⟨SacContractBalance.encode recvInit, some 1000000⟩
+    else if slot = storageCtx.slot .temporary
+        (SacAllowance.key (.contractAddress recvId) (.contractAddress poolId)) then
+      some ⟨SacAllowance.encode ⟨0, 1000⟩, some 1000⟩
+    else if slot = storageCtx.slot .persistent (marketCodec.encodeKey hubKey) then
+      some ⟨marketCodec.encodeValue (PoolAeneas.Proofs.snapOf cache), some 1000000⟩
+    else none
+  let initTtl : ContractTtl.State := fun slot =>
+    if slot = ttlCtx.slot .persistent (.instance sacId) then
+      some ⟨.instance .stellarAsset, some 1000000⟩
+    else if slot = ttlCtx.slot .persistent (.instance recvId) then
+      some ⟨.instance (.wasm recvWasmHash), some 1000000⟩
+    else none
+  let grant : Auth.Tree RuntimeVal := .node ⟨sacId, "flash_loan", []⟩ []
+  let baseAuth : SourceAccountAuth.State :=
+    { source := ownerAcct,
+      frames := [⟨poolId, "flash_loan", []⟩],
+      trackers := [{ root := grant }],
+      invokerTrackers := [] }
+  let env : EnvState :=
+    { ctx := ctx,
+      state :=
+        { store := initStore,
+          auth := baseAuth.pushFrame ⟨sacId, "flash_loan", []⟩,
+          contractTtl := initTtl,
+          events := #[],
+          signedAuthorization := none } }
   let req : FlashLoanRequest :=
-    { hubAsset := hubKey, amount := 10000#i128, feeBps := 50#u32, cache := cache }
+    { hubAsset := hubKey, amount := 10000#i128 }
   let approveCallback : ExceptT HostError (StateM LedgerState.State) RuntimeVal := fun st =>
     match SacAllowance.write ctx.storage ctx.time st.store
         (.contractAddress recvId) (.contractAddress poolId) 10050 1000 with
@@ -3016,6 +3299,51 @@ theorem flashLoanHostFlow_concrete_nonvacuous :
     simp [initStore, hAllowNeAsset, hAllowNeMeta, hAllowNePool, hAllowNeRecv]
   have hInitTtl : initTtl (ttlCtx.slot .persistent (.instance sacId)) =
       some ⟨.instance .stellarAsset, some 1000000⟩ := by simp [initTtl]
+  have hTtlRecvNeSac : ttlCtx.slot .persistent (.instance recvId) ≠
+      ttlCtx.slot .persistent (.instance sacId) := by
+    intro h
+    have hk := congrArg SorobanLean.Host.Storage.Slot.key h
+    simp [ttlCtx, SorobanLean.Host.Storage.Context.slot] at hk
+    exact absurd hk (by decide)
+  have hInitTtlRecv : initTtl (ttlCtx.slot .persistent (.instance recvId)) =
+      some ⟨.instance (.wasm recvWasmHash), some 1000000⟩ := by
+    simp only [initTtl, hTtlRecvNeSac, ↓reduceIte]
+  have hRecvWasmOk : requireWasmReceiver e0 poolId recvId = ok () := by
+    refine requireWasmReceiver_ok hPoolNeRecv.symm ⟨recvWasmHash, ?_⟩
+    have hLookup := AddressExecutable.lookup_contract_executable
+      (fun _ => .ok false) ttlCtx initTtl recvId (.wasm recvWasmHash)
+      (by simp [SorobanLean.Host.Storage.enforce, SorobanLean.Host.Storage.Access.permits, ttlCtx])
+      (by simp [SorobanLean.Host.Storage.valueAt, ContractTtl.slot, ttlCtx,
+        SorobanLean.Host.Storage.Context.slot] at hInitTtlRecv ⊢; exact ⟨_, hInitTtlRecv, rfl⟩)
+    exact hLookup
+  have hInitMkt : initStore (storageCtx.slot .persistent (marketCodec.encodeKey hubKey)) =
+      some ⟨marketCodec.encodeValue (PoolAeneas.Proofs.snapOf cache), some 1000000⟩ := by
+    have hNeP : storageCtx.slot .persistent (marketCodec.encodeKey hubKey) ≠
+        storageCtx.slot .persistent (SacContractBalance.key poolId) := fun h =>
+      marketKey_ne_sacBalanceKey hubKey poolId (congrArg SorobanLean.Host.Storage.Slot.key h)
+    have hNeR : storageCtx.slot .persistent (marketCodec.encodeKey hubKey) ≠
+        storageCtx.slot .persistent (SacContractBalance.key recvId) := fun h =>
+      marketKey_ne_sacBalanceKey hubKey recvId (congrArg SorobanLean.Host.Storage.Slot.key h)
+    have hNeA : storageCtx.slot .persistent (marketCodec.encodeKey hubKey) ≠
+        storageCtx.slot .instance SacMetadata.assetKey := by
+      intro h; have hd := congrArg SorobanLean.Host.Storage.Slot.durability h; cases hd
+    have hNeM : storageCtx.slot .persistent (marketCodec.encodeKey hubKey) ≠
+        storageCtx.slot .instance SacMetadata.metadataKey := by
+      intro h; have hd := congrArg SorobanLean.Host.Storage.Slot.durability h; cases hd
+    have hNeAl : storageCtx.slot .persistent (marketCodec.encodeKey hubKey) ≠
+        storageCtx.slot .temporary
+          (SacAllowance.key (.contractAddress recvId) (.contractAddress poolId)) := by
+      intro h; have hd := congrArg SorobanLean.Host.Storage.Slot.durability h; cases hd
+    simp [initStore, hNeA, hNeM, hNeP, hNeR, hNeAl]
+  have hPreGet : HostBridge.storageGet env .persistent marketCodec hubKey =
+      ok (some (PoolAeneas.Proofs.snapOf cache)) := by
+    have hRt := marketCodec_roundtrip (PoolAeneas.Proofs.snapOf cache) (by
+      simp [PoolAeneas.Proofs.snapOf, cache, hubKey])
+    simp [HostBridge.storageGet, Storage.get, Storage.has,
+      SorobanLean.Host.Storage.hasContractData, SorobanLean.Host.Storage.getContractData,
+      SorobanLean.Host.Storage.enforce, SorobanLean.Host.Storage.Access.permits,
+      SorobanLean.Host.Storage.valueAt, env, ctx, storageCtx, hInitMkt, hRt,
+      Bind.bind, Except.bind, Pure.pure, Except.pure, Except.mapError, Except.map]
   -- Step 1: pre-balance read (`50000`)
   obtain ⟨e1, hBal0Ok, hE1Ctx, hE1Store, hE1Auth, hE1Signed, hE1Ttl⟩ :=
     hTokenBalOk e0 poolId poolInit rfl (by decide) hInitTtl hInitPool
@@ -3141,7 +3469,8 @@ theorem flashLoanHostFlow_concrete_nonvacuous :
         some ⟨SacContractBalance.encode ⟨40000, true, false⟩, some 1000000⟩ ∧
       e4.state.store (storageCtx.slot .persistent (SacContractBalance.key recvId)) =
         some ⟨SacContractBalance.encode ⟨10100, true, false⟩, some 1000000⟩ ∧
-      e4.state.store (storageCtx.slot .persistent (marketCodec.encodeKey hubKey)) = none ∧
+      e4.state.store (storageCtx.slot .persistent (marketCodec.encodeKey hubKey)) =
+        some ⟨marketCodec.encodeValue (PoolAeneas.Proofs.snapOf cache), some 1000000⟩ ∧
       SacAllowance.readEntry storageCtx e4.state.store
         (.contractAddress recvId) (.contractAddress poolId) = .ok (some ⟨10050, 1000⟩) ∧
       e4.state.store (storageCtx.slot .temporary
@@ -3194,29 +3523,15 @@ theorem flashLoanHostFlow_concrete_nonvacuous :
       intro slot hNT
       have hNe : slot ≠ allowSlot := fun h => hNT (by rw [h]; rfl)
       simp [stAllow, SorobanLean.Host.Storage.updateSlot, hNe]
-    have hMktE3None : e3.state.store (storageCtx.slot .persistent (marketCodec.encodeKey hubKey)) = none := by
+    have hMktE3 : e3.state.store (storageCtx.slot .persistent (marketCodec.encodeKey hubKey)) =
+        some ⟨marketCodec.encodeValue (PoolAeneas.Proofs.snapOf cache), some 1000000⟩ := by
       have hS2 := HostBridge.sacTransfer_preserves_persistent_other_slots hPayOk
         (storageCtx.slot .persistent (marketCodec.encodeKey hubKey))
         (by simp [SorobanLean.Host.Storage.Context.slot]) (by
           intro addr; rw [hE1Ctx]; exact fun h =>
             marketKey_ne_sacBalanceKey hubKey addr (congrArg SorobanLean.Host.Storage.Slot.key h))
-      have hNeP : storageCtx.slot .persistent (marketCodec.encodeKey hubKey) ≠
-          storageCtx.slot .persistent (SacContractBalance.key poolId) := fun h =>
-        marketKey_ne_sacBalanceKey hubKey poolId (congrArg SorobanLean.Host.Storage.Slot.key h)
-      have hNeR : storageCtx.slot .persistent (marketCodec.encodeKey hubKey) ≠
-          storageCtx.slot .persistent (SacContractBalance.key recvId) := fun h =>
-        marketKey_ne_sacBalanceKey hubKey recvId (congrArg SorobanLean.Host.Storage.Slot.key h)
-      have hNeA : storageCtx.slot .persistent (marketCodec.encodeKey hubKey) ≠
-          storageCtx.slot .instance SacMetadata.assetKey := by
-        intro h; have hd := congrArg SorobanLean.Host.Storage.Slot.durability h; cases hd
-      have hNeM : storageCtx.slot .persistent (marketCodec.encodeKey hubKey) ≠
-          storageCtx.slot .instance SacMetadata.metadataKey := by
-        intro h; have hd := congrArg SorobanLean.Host.Storage.Slot.durability h; cases hd
-      have hNeAl : storageCtx.slot .persistent (marketCodec.encodeKey hubKey) ≠ allowSlot := by
-        intro h; have hd := congrArg SorobanLean.Host.Storage.Slot.durability h; cases hd
-      dsimp only [allowSlot] at hNeAl
       rw [hE3Store, hS2, hE1Store]
-      simp [e0, env, initStore, hNeA, hNeM, hNeP, hNeR, hNeAl]
+      exact hInitMkt
     let pushed := LedgerState.pushAuthFrame ⟨recvId, "execute_flash_loan", []⟩ e3.state
     let e4 : EnvState := { e3 with state := LedgerState.popAuthFrame { pushed with store := stAllow } }
     have hInvokeOk : HostBridge.invokeContract e3 recvId "execute_flash_loan" [] approveCallback =
@@ -3238,10 +3553,10 @@ theorem flashLoanHostFlow_concrete_nonvacuous :
       by rw [show e4.state.store = stAllow from rfl,
           hPresNonTemp _ (by simp [SorobanLean.Host.Storage.Context.slot]), hE3Store]; exact hE2Recv,
       by rw [show e4.state.store = stAllow from rfl,
-          hPresNonTemp _ (by simp [SorobanLean.Host.Storage.Context.slot])]; exact hMktE3None,
+          hPresNonTemp _ (by simp [SorobanLean.Host.Storage.Context.slot])]; exact hMktE3,
       hAllowRead', hAtAllow⟩
   obtain ⟨e4, hCbOk, hE4Ctx, hE4Frames, hE4Signed, hE4Ttl, hE4Asset, hE4Meta,
-    hE4Pool, hE4Recv, hE4MktNone, hE4Allow, hE4AllowSlot⟩ := hCbStep
+    hE4Pool, hE4Recv, hE4Mkt, hE4Allow, hE4AllowSlot⟩ := hCbStep
   -- Step 6: Post-callback balance read (`40000`, unchanged)
   obtain ⟨e5, hBal2Ok, hE5Ctx, hE5Store, hE5Auth, hE5Signed, hE5Ttl⟩ :=
     hTokenBalOk e4 poolId ⟨40000, true, false⟩ hE4Ctx (by decide) hE4Ttl hE4Pool
@@ -3438,10 +3753,11 @@ theorem flashLoanHostFlow_concrete_nonvacuous :
   have hSnapOk : market_cache.report.Cache.snapshot cBooked = ok snap := snapshot_eq cBooked
   let stFinal := SorobanLean.Host.Storage.updateSlot e8.state.store
     (storageCtx.slot .persistent (marketCodec.encodeKey hubKey))
-    (some ⟨marketCodec.encodeValue snap, some 100⟩)
+    (some ⟨marketCodec.encodeValue snap, some 1000000⟩)
   have hPutSnap : Storage.set storageCtx e8.state.store .persistent marketCodec hubKey snap =
       .ok stFinal := by
-    have hAbsent : e8.state.store (storageCtx.slot .persistent (marketCodec.encodeKey hubKey)) = none := by
+    have hMktE8 : e8.state.store (storageCtx.slot .persistent (marketCodec.encodeKey hubKey)) =
+        some ⟨marketCodec.encodeValue (PoolAeneas.Proofs.snapOf cache), some 1000000⟩ := by
       have hS8 := HostBridge.tokenBalance_preserves_other_slots hBal3Ok
         (storageCtx.slot .persistent (marketCodec.encodeKey hubKey)) (by
           intro addr; rw [hE7Ctx]; exact fun h =>
@@ -3457,10 +3773,10 @@ theorem flashLoanHostFlow_concrete_nonvacuous :
         (storageCtx.slot .persistent (marketCodec.encodeKey hubKey)) (by
           intro addr; rw [hE4Ctx]; exact fun h =>
             marketKey_ne_sacBalanceKey hubKey addr (congrArg SorobanLean.Host.Storage.Slot.key h))
-      rw [hS8, hS7, hS6, hS5, hE4MktNone]
+      rw [hS8, hS7, hS6, hS5, hE4Mkt]
     simp [Storage.set, SorobanLean.Host.Storage.putContractData, SorobanLean.Host.Storage.enforce,
-      SorobanLean.Host.Storage.Access.permits, SorobanLean.Host.Storage.Context.ttlForNewEntry,
-      storageCtx, stFinal, hAbsent, Bind.bind, Except.bind, Pure.pure, Except.pure]
+      SorobanLean.Host.Storage.Access.permits,
+      storageCtx, stFinal, hMktE8, Bind.bind, Except.bind, Pure.pure, Except.pure]
   let e9 : EnvState := { e8 with state := { e8.state with store := stFinal } }
   have hSetOk : HostBridge.storageSet e8 .persistent marketCodec hubKey snap = ok e9 := by
     unfold HostBridge.storageSet
@@ -3471,11 +3787,17 @@ theorem flashLoanHostFlow_concrete_nonvacuous :
     HostBridge.emitEvent_appends e9 [.symbol "flash_loan".toUTF8] (.int128 .signed terms.fee.bv)
   -- Assemble the full `flashLoanHostFlow` execution!
   have h10000 : (10000#i128).val = 10000 := by decide
+  have hPosOk : validation.require_positive_amount () 10000#i128 = ok () :=
+    require_positive_amount_ok (by decide)
+  have hResOk : market_cache.cash.Cache.require_reserves cache 10000#i128 = ok () :=
+    require_reserves_ok (by decide)
   have hFlowOk : flashLoanHostFlow (.account ownerAcct) poolId recvId approveCallback env req =
       ok ({ terms, cache := cBooked, snapshot := snap }, e10) := by
     unfold flashLoanHostFlow
     dsimp only [req]
-    rw [hAuthOk, bind_ok, hBal0Ok, bind_ok]
+    rw [hAuthOk, bind_ok, hRecvWasmOk, bind_ok, hPosOk, bind_ok, hSync, bind_ok]
+    change (Std.bind (massert (true = true)) _) = _
+    rw [show massert (true = true) = ok () from rfl, bind_ok, hResOk, bind_ok, hBal0Ok, bind_ok]
     change (Std.bind (Result.ofOption (IScalar.tryMkOpt .I128 50000) .integerOverflow) _) = _
     rw [hTry50000, show Result.ofOption (some 50000#i128) .integerOverflow = ok 50000#i128 from rfl,
       bind_ok, hTermsOk, bind_ok, h10000, hPayOk, bind_ok, hBal1Ok, bind_ok]
@@ -3512,7 +3834,7 @@ theorem flashLoanHostFlow_concrete_nonvacuous :
         storageCtx.slot .persistent (marketCodec.encodeKey hubKey) := fun h =>
       marketKey_ne_sacBalanceKey hubKey recvId (congrArg SorobanLean.Host.Storage.Slot.key h).symm
     rw [hE10Store]; simp [stFinal, SorobanLean.Host.Storage.updateSlot, hNe, hE8Store, hE7Recv]
-  exact ⟨{ terms, cache := cBooked, snapshot := snap }, e10, hFlowOk,
+  exact ⟨hPreGet, { terms, cache := cBooked, snapshot := snap }, e10, hFlowOk,
     hFee50, hTot10050, hOut40000, hRep50050, hBookedCash, hGetOk,
     ⟨some ⟨50050, true, false⟩, some ⟨50, true, false⟩,
       by rw [hE10Ctx]; exact hReadBal e10.state.store poolId ⟨50050, true, false⟩ (by decide) hFinalPool,
