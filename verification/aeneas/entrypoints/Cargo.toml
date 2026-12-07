@@ -1,0 +1,31 @@
+[package]
+name = "entrypoints-aeneas"
+version = "0.0.0"
+publish = false
+edition = "2021"
+description = "Verbatim production Rust extraction of swap-aggregator, controller strategies, pool flash/market ops, and DeFindex strategy for Charon/Aeneas -> Lean"
+
+[workspace]
+members = [
+  ".",
+  "shim-macros",
+  "shim",
+  "common-crate",
+  "swap-agg-interface",
+  "controller-interface",
+  "swap-agg",
+  "pool-ops",
+  "ctrl-strat",
+  "defindex",
+]
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+soroban-sdk = { package = "aeneas-entrypoints-shim", path = "shim" }
+common = { package = "common-aeneas", path = "common-crate" }
+swap-agg-aeneas = { path = "swap-agg" }
+pool-ops-aeneas = { path = "pool-ops" }
+ctrl-strat-aeneas = { path = "ctrl-strat" }
+defindex-aeneas = { path = "defindex" }

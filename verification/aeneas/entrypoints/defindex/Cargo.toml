@@ -1,0 +1,14 @@
+[package]
+name = "defindex-aeneas"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[lib]
+name = "defindex_strategy"
+path = "../../../../contracts/defindex-strategy/src/lib.rs"
+
+[dependencies]
+soroban-sdk = { package = "aeneas-entrypoints-shim", path = "../shim" }
+common = { package = "common-aeneas", path = "../common-crate" }
+controller-interface = { package = "controller-interface-aeneas", path = "../controller-interface" }

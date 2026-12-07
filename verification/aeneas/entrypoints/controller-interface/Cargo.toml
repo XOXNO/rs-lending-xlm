@@ -1,0 +1,13 @@
+[package]
+name = "controller-interface-aeneas"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[lib]
+name = "controller_interface"
+path = "../../../../interfaces/controller/src/lib.rs"
+
+[dependencies]
+soroban-sdk = { package = "aeneas-entrypoints-shim", path = "../shim" }
+common = { package = "common-aeneas", path = "../common-crate" }

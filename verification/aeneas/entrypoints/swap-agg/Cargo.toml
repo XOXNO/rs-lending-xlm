@@ -1,0 +1,13 @@
+[package]
+name = "swap-agg-aeneas"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+soroban-sdk = { package = "aeneas-entrypoints-shim", path = "../shim" }
+common = { package = "common-aeneas", path = "../common-crate" }
+swap-aggregator-interface = { package = "swap-agg-interface-aeneas", path = "../swap-agg-interface" }
