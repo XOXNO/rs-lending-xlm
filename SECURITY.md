@@ -91,7 +91,7 @@ systems, or places user assets or data at risk.
 
 | Auditor | Scope | Commit | Engagement | Report |
 |---|---|---|---|---|
-| Runtime Verification | Core contracts and `common/` | `a2486b25` (`v1.1.0`) | 2026-09-30 to 2026-11-13 | [PDF](audits/2026-11-runtime-verification.pdf) |
+| Runtime Verification | Eight core contracts, `common/`, and Chainlink provider (`0b635d29`) | `a2486b25` (`v1.1.0`), fixes through `b2944843` | 2026-09-30 to 2026-11-20 (delivered 2026-11-27) | [Final PDF](audits/2026-11-runtime-verification.pdf) |
 
-An audit covers only the commit in its scope. Compare it with the release you
-use.
+An audit covers only the commits and changes in its scope. Compare it with the
+release you use.

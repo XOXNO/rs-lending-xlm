@@ -62,10 +62,11 @@ behind a timelock. Mainnet runs [four hubs and ten spokes](skills/xoxno-lending/
 
 ## Audits
 
-Runtime Verification audited the core contracts and `common/` at `a2486b25`
-(`v1.1.0`) in November 2026. See the
-[report](audits/2026-11-runtime-verification.pdf) and
-[SECURITY.md](SECURITY.md#audits).
+Runtime Verification audited the eight core contracts and `common/` at
+`a2486b25` (`v1.1.0`), plus the Chainlink provider at `0b635d29`. The final
+[report](audits/2026-11-runtime-verification.pdf) (delivered 2026-11-27)
+reviews fixes through `b2944843`, which are included in `v2.1.0`. See
+[SECURITY.md](SECURITY.md#audits) for the audit table.
 
 ## Deployments
 

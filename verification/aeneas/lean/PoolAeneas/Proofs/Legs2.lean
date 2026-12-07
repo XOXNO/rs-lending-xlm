@@ -305,6 +305,26 @@ theorem recapitalize_accounting_spec (env : Env) (k : types.pool.HubAssetKey) (a
 
 /-! ## `strategy` -/
 
+private theorem bps_from_into_eq {T : Type _} (f : T → Result Std.I128) (x : T) :
+    math.fp.Bps.from (core.convert.IntoFrom ⟨f⟩) x = (do let i ← f x; ok i) := rfl
+
+private theorem bps_from_u32_ok (u : Std.U32) (k : math.fp.Bps)
+    (h : math.fp.Bps.from (core.convert.IntoFrom I128.Insts.CoreConvertFromU32) u = ok k) :
+    k.val = u.val := by
+  rw [I128.Insts.CoreConvertFromU32.eq_def, bps_from_into_eq] at h
+  obtain ⟨i, hi, hk⟩ := bind_eq_ok h
+  simp only [ok.injEq] at hk
+  subst hk
+  simp only [I128.Insts.CoreConvertFromU32.from, IScalar.tryMk] at hi
+  generalize hx : (u.val : Int) = x at hi ⊢
+  have hm := IScalar.tryMkOpt_eq IScalarTy.I128 x
+  cases ho : IScalar.tryMkOpt IScalarTy.I128 x with
+  | none => rw [ho] at hi; simp [Result.ofOption] at hi
+  | some z =>
+    rw [ho] at hi hm
+    simp only [Result.ofOption, ok.injEq] at hi
+    rw [← hi, hm.1]
+
 /-- **`strategy::compute_fee`.** Whenever it returns `fee` (for `amount ≥ 0`
 and a stored `flashloan_fee ≤ 10000` bps): `0 ≤ fee ≤ amount`
 (`StrategyFeeExceeds`); without `charge_fee` the fee is 0; with it, it is
@@ -326,18 +346,7 @@ theorem compute_fee_ok (env : Env) (c : market_cache.Cache) (amount : Std.I128) 
   | true =>
     simp only [↓reduceIte, market_cache.Cache.impl.params, bind_ok] at h
     obtain ⟨k, hk, h⟩ := bind_eq_ok h
-    have hkv : k.val = c.params.flashloan_fee.val := by
-      simp only [I128.Insts.CoreConvertFromU32.from, IScalar.tryMk] at hk
-      generalize hx : (c.params.flashloan_fee.val : Int) = x at hk ⊢
-      have hm := IScalar.tryMkOpt_eq IScalarTy.I128 x
-      cases ho : IScalar.tryMkOpt IScalarTy.I128 x with
-      | none => rw [ho] at hk; simp [Result.ofOption] at hk
-      | some z =>
-        rw [ho] at hk hm
-        simp only [Result.ofOption, ok.injEq] at hk
-        rw [← hk, hm.1]
-    simp only [math.fp.Bps.from, core.convert.IntoFrom.into, core.convert.FromSame.from,
-      bind_ok] at h
+    have hkv : k.val = c.params.flashloan_fee.val := bps_from_u32_ok c.params.flashloan_fee k hk
     obtain ⟨f, hf, h⟩ := bind_eq_ok h
     obtain ⟨_, ha, h⟩ := bind_eq_ok h
     simp only [ok.injEq] at h; subst h

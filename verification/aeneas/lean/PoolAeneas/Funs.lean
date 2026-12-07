@@ -25,6 +25,14 @@ noncomputable section
 
 namespace pool_aeneas
 
+/-- Trait implementation: [core::convert::num::{impl core::convert::From<u32> for i128}]
+    Source: '/rustc/library/core/src/convert/num.rs', lines 148:8-148:42; this code is generated from a macro invocation at: '/rustc/library/core/src/convert/num.rs', lines 195:0-195:70
+    Name pattern: [core::convert::From<i128, u32>] -/
+@[reducible, rust_trait_impl "core::convert::From<i128, u32>"]
+def I128.Insts.CoreConvertFromU32 : core.convert.From Std.I128 Std.U32 := {
+  «from» := I128.Insts.CoreConvertFromU32.from
+}
+
 /-- Trait implementation: [core::num::niche_types::{impl core::clone::Clone for core::num::niche_types::NonZeroU64Inner}]
     Source: '/rustc/library/core/src/num/niche_types.rs', lines 17:17-17:22; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 115:0-139:1
     Name pattern: [core::clone::Clone<core::num::niche_types::NonZeroU64Inner>] -/
@@ -3130,10 +3138,9 @@ def ops.strategy.compute_fee
   if charge_fee
   then
     let mp ← market_cache.Cache.impl.params cache
-    let i ← I128.Insts.CoreConvertFromU32.from mp.flashloan_fee
     let b ←
-      math.fp.Bps.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
-        i
+      math.fp.Bps.from (core.convert.IntoFrom I128.Insts.CoreConvertFromU32)
+        mp.flashloan_fee
     let fee ← math.fp.Bps.flash_loan_fee_on b env amount
     massert (fee <= amount)
     ok fee
