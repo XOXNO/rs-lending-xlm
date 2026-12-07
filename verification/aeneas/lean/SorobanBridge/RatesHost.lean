@@ -17,8 +17,6 @@ open Aeneas Aeneas.Std Result
 open SorobanLean.Host
 open _root_.aeneas_soroban_shim
 
-private theorem checked_eq (v : Int) : I256.checked v = SorobanLeanAeneas.HostBridge.I256.checked v := rfl
-
 theorem from_i128_eq_bridge (env : Unit) (i : Std.I128) :
     I256.from_i128 env i = SorobanLeanAeneas.HostBridge.I256.from_i128 () i := rfl
 
