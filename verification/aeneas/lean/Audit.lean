@@ -79,4 +79,26 @@ elab "#assert_standard_axioms " lib:ident : command => do
     throwError "{pfx}: declarations depend on non-standard axioms {extra}:\n{MessageData.joinSep bad.toList "\n"}"
   logInfo m!"{pfx}: {decls.size} declarations audited; axioms used: {s.axioms}"
 
+/-- Fails unless every declaration defined in the current module depends only
+on Lean's three standard axioms. Unlike `#assert_standard_axioms Lib`, this
+only inspects local declarations (`env.constants.map₂`), so standalone bridge
+modules do not fail when no sub-module exists or re-scan all imported libraries. -/
+elab "#assert_module_standard_axioms" : command => do
+  let env ← getEnv
+  let mut decls : Array Name := #[]
+  for (n, _) in env.constants.map₂.toList do
+    decls := decls.push n
+  if decls.isEmpty then
+    throwError "#assert_module_standard_axioms: no local declaration found in module {env.header.mainModule}"
+  let (_, s) := (decls.forM (collect env)).run {}
+  let extra := s.axioms.filter (fun a => !allowed.contains a)
+  unless extra.isEmpty do
+    let mut bad : Array MessageData := #[]
+    for n in decls do
+      let (_, t) := (collect env n).run {}
+      let ex := t.axioms.filter (fun a => !allowed.contains a)
+      unless ex.isEmpty do bad := bad.push m!"{n} uses {ex}"
+    throwError "{env.header.mainModule}: declarations depend on non-standard axioms {extra}:\n{MessageData.joinSep bad.toList "\n"}"
+  logInfo m!"{env.header.mainModule}: {decls.size} declarations audited; axioms used: {s.axioms}"
+
 end Audit

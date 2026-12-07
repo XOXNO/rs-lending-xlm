@@ -38,6 +38,7 @@ fi
 declare -A DIR=([rates]=. [pool]=pool [controller]=controller [oracle]=oracle)
 declare -A LLBC=([rates]=rates_aeneas [pool]=pool_aeneas [controller]=controller [oracle]=oracle_aeneas)
 declare -A LIB=([rates]=RatesAeneas [pool]=PoolAeneas [controller]=ControllerAeneas [oracle]=OracleAeneas)
+declare -A BRIDGE=([rates]=SorobanBridge.RatesHost [pool]=SorobanBridge.PoolHost [controller]=SorobanBridge.ControllerHost [oracle]=SorobanBridge.OracleHost)
 
 AREAS=("$@")
 [ ${#AREAS[@]} -eq 0 ] && AREAS=(rates pool controller oracle)
@@ -92,3 +93,28 @@ for lib in FixedPoint $(for area in "${AREAS[@]}"; do echo "${LIB[$area]}"; done
   lake build "$lib" | grep -v 'declarations audited'
   lake env lean "$lib.lean"
 done
+
+for area in "${AREAS[@]}"; do
+  mod=${BRIDGE[$area]}
+  echo "== build $mod"
+  lake build "$mod" | grep -v 'declarations audited'
+  lake env lean "${mod//./\/}.lean"
+done
+
+# Fail if any .lean file under SorobanBridge/ is not in BRIDGE when running all areas.
+if [ $# -eq 0 ] && [ -d SorobanBridge ]; then
+  for f in SorobanBridge/*.lean; do
+    mod="SorobanBridge.$(basename "$f" .lean)"
+    found=0
+    for registered in "${BRIDGE[@]}"; do
+      if [ "$registered" = "$mod" ]; then
+        found=1
+        break
+      fi
+    done
+    if [ "$found" = 0 ]; then
+      echo "unlisted SorobanBridge module: $f (not in BRIDGE)" >&2
+      exit 1
+    fi
+  done
+fi
