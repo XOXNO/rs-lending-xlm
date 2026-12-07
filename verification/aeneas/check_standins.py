@@ -32,6 +32,7 @@ ROOT = HERE.parent.parent
 
 TYPES = [f"common/src/types/{f}.rs" for f in ("controller", "oracle", "pool", "shared")]
 CTRL = "verification/aeneas/controller/src"
+ENTR = "verification/aeneas/entrypoints/ctrl-strat/src"
 PROD_CTRL = "contracts/controller/src"
 
 # (stand-in file, production file(s), item selectors)
@@ -73,6 +74,16 @@ VERBATIM = [
         "const MAX_TWAP_RECORDS", "const MAX_SINGLE_SOURCE_SANITY_BAND_BPS",
         "const MAX_LP_SANITY_BAND_BPS",
     ]),
+    (f"{ENTR}/account.rs", [f"{PROD_CTRL}/account.rs"], ["enum AccountGuard"]),
+    (f"{ENTR}/positions.rs", [f"{PROD_CTRL}/positions/mod.rs", f"{PROD_CTRL}/positions/supply.rs", f"{PROD_CTRL}/positions/debt.rs"], [
+        "struct LegOutcome", "enum LegDirection", "enum PositionSides", "enum FreezePolicy",
+        "fn get_supply_position_or_panic", "fn get_debt_position_or_panic",
+        "enum WithdrawKind", "struct WithdrawalRequest", "struct RepaymentRequest",
+    ]),
+    (f"{ENTR}/risk.rs", [f"{PROD_CTRL}/risk/validation.rs"], [
+        "fn require_authorized_caller", "fn require_not_flash_loaning",
+    ]),
+    (f"{ENTR}/storage.rs", [f"{PROD_CTRL}/storage/account.rs"], ["fn with_flash_guard"]),
 ]
 
 SUBSET = [

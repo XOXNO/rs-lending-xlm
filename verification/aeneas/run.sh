@@ -12,7 +12,7 @@
 #   axiom (`#assert_standard_axioms` at the end of each library root).
 #
 # Needs AENEAS_HOME (the unpacked Aeneas release pinned in README.md), rustup
-# and elan. Usage: ./run.sh [rates|pool|controller|oracle ...]  (default: all)
+# and elan. Usage: ./run.sh [rates|pool|controller|oracle|entrypoints ...]  (default: all)
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT=$(pwd)
@@ -35,20 +35,21 @@ if ! awk '/^\[/ { section = $0 }
 fi
 
 # area -> crate dir, LLBC name, Lean library
-declare -A DIR=([rates]=. [pool]=pool [controller]=controller [oracle]=oracle)
-declare -A LLBC=([rates]=rates_aeneas [pool]=pool_aeneas [controller]=controller [oracle]=oracle_aeneas)
-declare -A LIB=([rates]=RatesAeneas [pool]=PoolAeneas [controller]=ControllerAeneas [oracle]=OracleAeneas)
-declare -A BRIDGE=([rates]=SorobanBridge.RatesHost [pool]=SorobanBridge.PoolHost [controller]=SorobanBridge.ControllerHost [oracle]=SorobanBridge.OracleHost)
+declare -A DIR=([rates]=. [pool]=pool [controller]=controller [oracle]=oracle [entrypoints]=entrypoints)
+declare -A LLBC=([rates]=rates_aeneas [pool]=pool_aeneas [controller]=controller [oracle]=oracle_aeneas [entrypoints]=entrypoints_aeneas)
+declare -A LIB=([rates]=RatesAeneas [pool]=PoolAeneas [controller]=ControllerAeneas [oracle]=OracleAeneas [entrypoints]=EntrypointsAeneas)
+declare -A BRIDGE=([rates]=SorobanBridge.RatesHost [pool]=SorobanBridge.PoolHost [controller]=SorobanBridge.ControllerHost [oracle]=SorobanBridge.OracleHost [entrypoints]=SorobanBridge.ProtocolFlows)
 
 AREAS=("$@")
-[ ${#AREAS[@]} -eq 0 ] && AREAS=(rates pool controller oracle)
+[ ${#AREAS[@]} -eq 0 ] && AREAS=(rates pool controller oracle entrypoints)
 
 extract() {
   local area=$1 dir=${DIR[$1]} llbc=${LLBC[$1]} lib=${LIB[$1]}
   echo "== extract $area"
-  if [ "$area" = controller ]; then
+  if [ "$area" = controller ] || [ "$area" = entrypoints ]; then
     # Translates only the call graph of the proved functions (--start-from list).
-    (cd controller && ./extract.sh)
+    # Note: entrypoints/extract.sh runs its own postextract.sh internally.
+    (cd "$dir" && ./extract.sh)
   else
     # pool/ reads its extraction roots from [package.metadata.charon].
     (cd "$dir" && mkdir -p target/llbc &&
@@ -61,8 +62,8 @@ extract() {
   fi
   # Optional, documented workaround for an Aeneas code-generation bug in this
   # area: <crate>/postextract.sh runs on the generated Lean before the drift
-  # check, so the committed files are its output.
-  if [ -x "$dir/postextract.sh" ]; then
+  # check, so the committed files are its output. (entrypoints runs it in extract.sh)
+  if [ "$area" != entrypoints ] && [ -x "$dir/postextract.sh" ]; then
     (cd "$dir" && ./postextract.sh "$ROOT/lean/$lib")
   fi
 }

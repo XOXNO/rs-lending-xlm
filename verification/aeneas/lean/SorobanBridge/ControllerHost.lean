@@ -12,7 +12,7 @@ import Audit
    against untouched production `ControllerAeneas` code.
 2. Proves SAC token balance conservation (`liquidator_bal' + pool_bal' = liquidator_bal + pool_bal`)
    directly over `SorobanLeanAeneas.HostBridge.sacTransfer` (contract-to-contract with existing or
-   fresh pool balance, self-transfer, and classic account-to-contract) together with third-party
+   fresh pool balance, and general address self-transfer) together with third-party
    balance isolation and `accountCodec` storage disjointness & round-trip decoding.
 3. Composes `SorobanLeanAeneas.HostBridge` (`requireAuth`, `sacTransfer`, `storageSet`,
    `emitEvent`, `runAtomic`) with the Aeneas-extracted controller liquidation pipeline
