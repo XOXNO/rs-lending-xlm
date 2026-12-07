@@ -6,6 +6,8 @@ import OracleAeneas.Proofs.Fp
 import OracleAeneas.Proofs.Lp
 import OracleAeneas.Proofs.LpStable
 import OracleAeneas.Proofs.StableD
+import OracleAeneas.Proofs.Observation
+import OracleAeneas.Proofs.LpManipulation
 import Audit
 
 -- Fails the build on any `sorry`, `native_decide` or added axiom in this
