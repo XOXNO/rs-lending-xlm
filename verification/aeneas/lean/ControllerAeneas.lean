@@ -22,6 +22,8 @@ import ControllerAeneas.Proofs.RepayPlan
 import ControllerAeneas.Proofs.HealthAfterPlan
 -- Plan builder: seizure within the held shares (docs/controller-seizure.md)
 import ControllerAeneas.Proofs.Plan
+-- Validation gates and curve construction
+import ControllerAeneas.Proofs.Validate
 import Audit
 
 -- Fails the build on any `sorry`, `native_decide` or added axiom in this
