@@ -19,11 +19,13 @@ colliding `PoolAeneas` and `ControllerAeneas` extractions together.
    - `controllerSupplyFlow`, `controllerWithdrawFlow` (with HF/LTV post-check
      atomic rollback), `controllerBorrowFlow` (with HF/LTV post-check atomic
      rollback), `controllerRepayFlow` (with overpayment refund), and
-     `controllerLiquidateFlow` (repayment + excess refund + collateral seizure
-     with protocol fee + optional bad-debt socialization gated on BOTH
-     post-liquidation insolvency `remDebtUsdWad > remColUsdWad` AND WAD USD
-     collateral ceiling `remColUsdWad ≤ BAD_DEBT_USD_THRESHOLD = 5 * 10^18`,
-     matching `contracts/controller/src/positions/liquidation/curve.rs:42-44`).
+     `controllerLiquidateFlow` (WAD USD health check, repayment + excess refund,
+     constructively derived collateral seizure & bonus-based protocol fee from
+     oracle prices / bounded `bonusBps` & `liqFeeBps` matching
+     `contracts/controller/src/positions/liquidation/{math,curve}.rs`, plus
+     optional bad-debt socialization gated on BOTH post-liquidation insolvency
+     `remDebtUsdWad > remColUsdWad` AND WAD USD collateral ceiling
+     `remColUsdWad ≤ BAD_DEBT_USD_THRESHOLD = 5 * 10^18`).
    - Cross-contract reentrancy (`Controller → Pool → Controller` and
      `Pool → Receiver → Pool`) blocked under `.prohibited` with complete child
      storage/TTL/classic rollback and `inSuccessfulCall = false` on failed-child
@@ -34,23 +36,30 @@ colliding `PoolAeneas` and `ControllerAeneas` extractions together.
      slippage enforcement `amount_out ≥ min_out` with atomic rollback, and
      exact multi-party token balance conservation.
    - `multiplyFlow`, `repayWithCollateralFlow`, `swapCollateralFlow`,
-     `swapDebtFlow`, pull-based `flashPositionFlow` (with 1-stroop fee floor
+     `swapDebtFlow`, pull-based `poolFlashLoanFlow` (with 1-stroop fee floor
      matching `Bps::flash_loan_fee_on`, post-callback `afterPayout` balance check
      rejecting direct pushes, `StellarAsset.allowance` check, and
-     `StellarAsset.transferFrom` repayment pull matching `contracts/pool/src/ops/flash.rs`),
-     and `defindexStrategyFlow` (`deposit`, `withdraw`, `harvest`, with
-     `VaultAccount(vault)` keyed by the authenticated `StellarAsset.Address`
-     and multi-vault isolation) — each with authorization rollback,
-     slippage / HF / direct-push / low-allowance rollback, multi-party SAC
-     balance conservation, zero-stranded-token invariant, persistent storage
-     isolation, and event integrity (`inSuccessfulCall = true`).
+     `StellarAsset.transferFrom` repayment pull matching
+     `contracts/controller/src/strategies/flash_loan.rs` +
+     `contracts/pool/src/ops/flash.rs`), fee-free leveraged `flashPositionFlow`
+     (matching `contracts/controller/src/strategies/flash_position.rs`: fee-free
+     debt mint & forward, collateral baseline snapshot, `execute_flash_position`
+     callback, measured collateral deposit `≥ minCollateral`,
+     `require_flash_position_still_open`, and `strategy_finalize` post-position
+     WAD USD solvency check), and `defindexStrategyFlow` (`deposit`, `withdraw`,
+     `harvest`, with `VaultAccount(vault)` keyed by the authenticated
+     `StellarAsset.Address` and multi-vault isolation) — each with authorization
+     rollback, slippage / HF / direct-push / low-allowance / insufficient-collateral
+     rollback, multi-party SAC balance conservation, zero-stranded-token invariant,
+     persistent storage isolation, and event integrity (`inSuccessfulCall = true`).
 4. **Concrete Non-Vacuity Witnesses**:
    - Executable witnesses on concrete `EnvState` values proving
      `controllerSupplyFlow`, `multiplyFlow` (with `MockSwapAggregator` over two
-     distinct SAC tokens), `defindexDepositFlow` / `defindexHarvestFlow`, and
-     pull-based `flashPositionFlow` (exercising the 1-stroop fee floor and
-     `approve → allowance → transferFrom`) concretely succeed with conserved
-     balances and valid events.
+     distinct SAC tokens), `defindexDepositFlow` / `defindexHarvestFlow`,
+     pull-based `poolFlashLoanFlow` (exercising the 1-stroop fee floor and
+     `approve → allowance → transferFrom`), and leveraged `flashPositionFlow`
+     (fee-free debt mint + callback collateral delivery + post-position WAD USD
+     health check) concretely succeed with conserved balances and valid events.
 -/
 
 namespace SorobanBridge.ProtocolFlows
@@ -1149,6 +1158,26 @@ def BAD_DEBT_USD_THRESHOLD : Int := 5 * WAD
 `priceWad` into WAD USD valuation (`(amount * priceWad) / 10^decimals`). -/
 def assetUsdWad (amount priceWad : Int) (decimals : Nat) : Int :=
   (amount * priceWad) / ((10 : Int) ^ decimals)
+
+/-- Convert a WAD USD valuation back into raw token units (flooring toward zero for non-negative
+inputs) given oracle price `priceWad > 0` and token decimals `decimals`:
+`(usdWad * 10^decimals) / priceWad`. -/
+def usdWadToAsset (usdWad priceWad : Int) (decimals : Nat) : Int :=
+  (usdWad * ((10 : Int) ^ decimals)) / priceWad
+
+/-- Ceiling integer division `(num + den - 1) / den` (for `num ≥ 0`, `den > 0`), matching
+`Bps::apply_to_ray_ceil` in `contracts/controller/src/positions/liquidation/math.rs:552`. -/
+def ceilDiv (num den : Int) : Int :=
+  (num + den - 1) / den
+
+/-- WAD USD health check: `assetUsdWad col colPriceWad colDec * thresholdBps ≥
+assetUsdWad debt debtPriceWad debtDec * BPS`.
+Used with `ltBps` for liquidation eligibility (`!isHealthyUsdWad`) and with `ltvBps` for
+post-finalization solvency (`isHealthyUsdWad = true`). -/
+def isHealthyUsdWad (col debt : Int) (thresholdBps : Nat)
+    (colPriceWad debtPriceWad : Int) (colDec debtDec : Nat) : Bool :=
+  decide (assetUsdWad debt debtPriceWad debtDec * BPS ≤
+    assetUsdWad col colPriceWad colDec * (thresholdBps : Int))
 
 /-- Bad-debt socialization predicate matching `is_socializable_bad_debt` in
 `contracts/controller/src/positions/liquidation/curve.rs:42-44`:
@@ -2296,7 +2325,7 @@ theorem invokeTransferWriteEmit_writes_value {Key Value DecodeError : Type} {env
   rw [hSlot2 slot hNonKey]
   exact nestedSacTransfer_preserves_non_sac_slots hTr slot hNT hNonSac
 
-/-! ### 3.5 Controller Liquidation Flow (Repay + Excess Refund + Seizure + Bad-Debt Socialization) -/
+/-! ### 3.5 Controller Liquidation Flow (WAD USD Health + Derived Seizure/Fee + Bad-Debt Socialization) -/
 
 structure LiquidateRequest where
   accountId : Nat
@@ -2304,8 +2333,8 @@ structure LiquidateRequest where
   debtTokenId : Auth.ContractId
   colTokenId : Auth.ContractId
   repayOffered : Int
-  seizedGross : Int
-  protocolFee : Int
+  bonusBps : Int
+  liqFeeBps : Int
   colPriceWad : Int
   debtPriceWad : Int
   colDecimals : Nat
@@ -2314,21 +2343,156 @@ structure LiquidateRequest where
   colMarket : PoolMarketState
   account : AccountPositionState
 
+/-- Net debt repaid in `controllerLiquidateFlow`, capped at the account's existing debt. -/
+def LiquidateRequest.netRepay (req : LiquidateRequest) : Int :=
+  min req.repayOffered req.account.debt
+
+/-- WAD USD valuation of `netRepay`. -/
+def LiquidateRequest.netRepayUsdWad (req : LiquidateRequest) : Int :=
+  assetUsdWad req.netRepay req.debtPriceWad req.debtDecimals
+
+/-- WAD USD seizure budget `roundHalfUp(netRepayUsdWad * (BPS + bonusBps) / BPS)` matching
+`calculate_seized_collateral` (`contracts/controller/src/positions/liquidation/math.rs:374-376`). -/
+def LiquidateRequest.seizureBudgetUsdWad (req : LiquidateRequest) : Int :=
+  (req.netRepayUsdWad * (BPS + req.bonusBps) + BPS / 2) / BPS
+
+/-- Uncapped base collateral equivalent to `netRepayUsdWad` (zero bonus), matching `base_ray`
+in `contracts/controller/src/positions/liquidation/math.rs:439-441`. -/
+def LiquidateRequest.baseSeized (req : LiquidateRequest) : Int :=
+  usdWadToAsset req.netRepayUsdWad req.colPriceWad req.colDecimals
+
+/-- Gross collateral seized, constructively derived from oracle prices & `bonusBps` and capped at
+`req.account.collateral` (`contracts/controller/src/positions/liquidation/math.rs:426-430`). -/
+def LiquidateRequest.seizedGross (req : LiquidateRequest) : Int :=
+  min req.account.collateral (usdWadToAsset req.seizureBudgetUsdWad req.colPriceWad req.colDecimals)
+
+/-- Bonus portion of `seizedGross` strictly above `baseSeized`, floored at `0` so a collateral cap
+cutting below principal never fabricates a fee-bearing bonus (`math.rs:442-447`). -/
+def LiquidateRequest.bonusSeized (req : LiquidateRequest) : Int :=
+  max 0 (req.seizedGross - req.baseSeized)
+
+/-- Protocol liquidation fee derived from the bonus portion via `ceilDiv (bonusSeized * liqFeeBps) BPS`,
+capped by `seizedGross` (`split_seized_shares` in `math.rs:537-563`). -/
+def LiquidateRequest.protocolFee (req : LiquidateRequest) : Int :=
+  min req.seizedGross (ceilDiv (req.bonusSeized * req.liqFeeBps) BPS)
+
+/-- Net collateral transferred to the liquidator (`seizedGross - protocolFee`). -/
+def LiquidateRequest.seizedNet (req : LiquidateRequest) : Int :=
+  req.seizedGross - req.protocolFee
+
+theorem LiquidateRequest.seizedGross_le_collateral (req : LiquidateRequest) :
+    req.seizedGross ≤ req.account.collateral :=
+  Int.min_le_left _ _
+
+theorem LiquidateRequest.bonusSeized_nonneg (req : LiquidateRequest) :
+    0 ≤ req.bonusSeized :=
+  Int.le_max_left _ _
+
+theorem LiquidateRequest.protocolFee_bounds (req : LiquidateRequest)
+    (hGross : 0 ≤ req.seizedGross) (hFee : 0 ≤ req.liqFeeBps) :
+    0 ≤ req.protocolFee ∧ req.protocolFee ≤ req.seizedGross := by
+  unfold LiquidateRequest.protocolFee ceilDiv BPS
+  have hProd : 0 ≤ req.bonusSeized * req.liqFeeBps :=
+    Int.mul_nonneg req.bonusSeized_nonneg hFee
+  have hCeil : 0 ≤ (req.bonusSeized * req.liqFeeBps + 10000 - 1) / 10000 :=
+    Int.ediv_nonneg (by omega) (by decide)
+  exact ⟨Int.le_min.mpr ⟨hGross, hCeil⟩, Int.min_le_left _ _⟩
+
+theorem LiquidateRequest.seizedNet_add_protocolFee (req : LiquidateRequest) :
+    req.seizedNet + req.protocolFee = req.seizedGross := by
+  unfold LiquidateRequest.seizedNet; omega
+
+theorem LiquidateRequest.protocolFee_zero_of_zero_bonus (req : LiquidateRequest)
+    (hZero : req.bonusBps = 0) (hGross : 0 ≤ req.seizedGross) :
+    req.bonusSeized = 0 ∧ req.protocolFee = 0 := by
+  have hBudget : req.seizureBudgetUsdWad = req.netRepayUsdWad := by
+    unfold LiquidateRequest.seizureBudgetUsdWad BPS
+    rw [hZero]
+    omega
+  have hLeBase : req.seizedGross ≤ req.baseSeized := by
+    unfold LiquidateRequest.seizedGross LiquidateRequest.baseSeized
+    rw [hBudget]
+    exact Int.min_le_right _ _
+  have hBonus0 : req.bonusSeized = 0 := by
+    unfold LiquidateRequest.bonusSeized
+    omega
+  have hFee0 : req.protocolFee = 0 := by
+    unfold LiquidateRequest.protocolFee ceilDiv BPS
+    rw [hBonus0]
+    simp only [Int.zero_mul, Int.zero_add]
+    have hDiv : ((10000 : Int) - 1) / 10000 = 0 := by decide
+    rw [hDiv]
+    omega
+  exact ⟨hBonus0, hFee0⟩
+
+theorem LiquidateRequest.protocolFee_zero_of_zero_feeBps (req : LiquidateRequest)
+    (hZero : req.liqFeeBps = 0) (hGross : 0 ≤ req.seizedGross) :
+    req.protocolFee = 0 := by
+  unfold LiquidateRequest.protocolFee ceilDiv BPS
+  rw [hZero]
+  simp only [Int.mul_zero, Int.zero_add]
+  have hDiv : ((10000 : Int) - 1) / 10000 = 0 := by decide
+  rw [hDiv]
+  omega
+
+/-- Seizure and protocol fee are constructively determined by prices, decimals, repayment offer,
+account balances, `bonusBps`, and `liqFeeBps` (no attacker-chosen seizure or fee inputs exist). -/
+theorem LiquidateRequest.seizure_and_fee_determined_by_params (r1 r2 : LiquidateRequest)
+    (hRepay : r1.repayOffered = r2.repayOffered)
+    (hBonus : r1.bonusBps = r2.bonusBps)
+    (hFeeBps : r1.liqFeeBps = r2.liqFeeBps)
+    (hColP : r1.colPriceWad = r2.colPriceWad)
+    (hDebtP : r1.debtPriceWad = r2.debtPriceWad)
+    (hColD : r1.colDecimals = r2.colDecimals)
+    (hDebtD : r1.debtDecimals = r2.debtDecimals)
+    (hCol : r1.account.collateral = r2.account.collateral)
+    (hDebt : r1.account.debt = r2.account.debt) :
+    r1.netRepay = r2.netRepay ∧
+    r1.seizedGross = r2.seizedGross ∧
+    r1.bonusSeized = r2.bonusSeized ∧
+    r1.protocolFee = r2.protocolFee ∧
+    r1.seizedNet = r2.seizedNet := by
+  have hNR : r1.netRepay = r2.netRepay := by
+    unfold LiquidateRequest.netRepay; rw [hRepay, hDebt]
+  have hNRU : r1.netRepayUsdWad = r2.netRepayUsdWad := by
+    unfold LiquidateRequest.netRepayUsdWad; rw [hNR, hDebtP, hDebtD]
+  have hBud : r1.seizureBudgetUsdWad = r2.seizureBudgetUsdWad := by
+    unfold LiquidateRequest.seizureBudgetUsdWad; rw [hNRU, hBonus]
+  have hBase : r1.baseSeized = r2.baseSeized := by
+    unfold LiquidateRequest.baseSeized; rw [hNRU, hColP, hColD]
+  have hGross : r1.seizedGross = r2.seizedGross := by
+    unfold LiquidateRequest.seizedGross; rw [hCol, hBud, hColP, hColD]
+  have hBon : r1.bonusSeized = r2.bonusSeized := by
+    unfold LiquidateRequest.bonusSeized; rw [hGross, hBase]
+  have hFee : r1.protocolFee = r2.protocolFee := by
+    unfold LiquidateRequest.protocolFee; rw [hGross, hBon, hFeeBps]
+  have hNet : r1.seizedNet = r2.seizedNet := by
+    unfold LiquidateRequest.seizedNet; rw [hGross, hFee]
+  exact ⟨hNR, hGross, hBon, hFee, hNet⟩
+
 def controllerLiquidateFlow (addrs : ProtocolAddrs) (liquidator : StellarAsset.Address)
     (env : EnvState) (req : LiquidateRequest) :
     Result ((AccountPositionState × Int × Int × Bool) × EnvState) := do
   let e1 ← HostBridge.requireAuth env liquidator
-  -- Must be unhealthy (`!isHealthyHf`), with positive oracle prices, valid repayment and bounded seizure/fee
-  let () ← requireCond (!req.account.isHealthyHf)
+  -- Must be unhealthy under WAD USD valuation (`!isHealthyUsdWad`), with positive oracle prices
+  let () ← requireCond (!isHealthyUsdWad req.account.collateral req.account.debt req.account.ltBps
+    req.colPriceWad req.debtPriceWad req.colDecimals req.debtDecimals)
   let () ← requireCond (decide (0 < req.colPriceWad ∧ 0 < req.debtPriceWad))
-  let () ← requireCond (decide (0 < req.repayOffered ∧ 0 < req.account.debt))
-  let () ← requireCond (decide (0 < req.seizedGross ∧ req.seizedGross ≤ req.account.collateral))
-  let () ← requireCond (decide (0 ≤ req.protocolFee ∧ req.protocolFee ≤ req.seizedGross))
-  let seizedNet := req.seizedGross - req.protocolFee
+  let () ← requireCond (decide (0 < req.repayOffered ∧ 0 < req.account.debt ∧ 0 ≤ req.account.collateral))
+  -- Bounded bonus (`ltBps * (BPS + bonusBps) ≤ BPS * BPS`, matching `max_bonus_for_threshold`)
+  -- and bounded liquidation fee (`0 ≤ liqFeeBps ≤ BPS`)
+  let () ← requireCond (decide (0 ≤ req.bonusBps ∧
+    (req.account.ltBps : Int) * (BPS + req.bonusBps) ≤ BPS * BPS ∧
+    0 ≤ req.liqFeeBps ∧ req.liqFeeBps ≤ BPS))
+  -- Constructively derive seizure and protocol fee from prices, bonusBps, and liqFeeBps
+  let netRepay := req.netRepay
+  let excessRefund := req.repayOffered - netRepay
+  let seizedGross := req.seizedGross
+  let () ← requireCond (decide (0 < seizedGross))
+  let protocolFee := req.protocolFee
+  let seizedNet := req.seizedNet
   let () ← requireCond (decide (seizedNet ≤ req.colMarket.cash))
   -- 1. Debt repayment + excess refund
-  let netRepay := min req.repayOffered req.account.debt
-  let excessRefund := req.repayOffered - netRepay
   let e2 ← sacTransferOn e1 req.debtTokenId liquidator (.contract addrs.poolId) req.repayOffered
   let debtMarket1 : PoolMarketState :=
     { req.debtMarket with
@@ -2343,17 +2507,17 @@ def controllerLiquidateFlow (addrs : ProtocolAddrs) (liquidator : StellarAsset.A
   let colMarket1 : PoolMarketState :=
     { req.colMarket with
       cash := req.colMarket.cash - seizedNet
-      totalSupplied := req.colMarket.totalSupplied - req.seizedGross
-      revenue := req.colMarket.revenue + req.protocolFee }
+      totalSupplied := req.colMarket.totalSupplied - seizedGross
+      revenue := req.colMarket.revenue + protocolFee }
   let e4 ← invokeTransferWriteEmit e3 addrs.poolId "liq_seize"
-    [StellarAsset.intValue req.seizedGross]
+    [StellarAsset.intValue seizedGross]
     req.colTokenId (.contract addrs.poolId) liquidator seizedNet
     poolMarketCodec ⟨req.hubId, req.colTokenId⟩ colMarket1
     "pool_liq_seize" (StellarAsset.intValue seizedNet)
   -- 3. Optional bad-debt socialization (`curve.rs:42-44`): requires BOTH strict insolvency
   -- (`remDebtUsdWad > remColUsdWad`) AND `remColUsdWad ≤ BAD_DEBT_USD_THRESHOLD` (`5 WAD` USD).
   let remDebt := req.account.debt - netRepay
-  let remCol := req.account.collateral - req.seizedGross
+  let remCol := req.account.collateral - seizedGross
   let remColUsdWad := assetUsdWad remCol req.colPriceWad req.colDecimals
   let remDebtUsdWad := assetUsdWad remDebt req.debtPriceWad req.debtDecimals
   let socialized :=
@@ -2385,16 +2549,38 @@ theorem controllerLiquidateFlow_unauthorized_rollback (addrs : ProtocolAddrs)
   apply HostBridge.runAtomic_fail_rolls_back
   simp [controllerLiquidateFlow, requireAuth_source_wrong_account noSigned nonempty wrong]
 
-/-- A healthy account (`isHealthyHf = true`) cannot be liquidated; atomic rollback preserves `env`. -/
+/-- A WAD USD healthy account (`isHealthyUsdWad = true`) cannot be liquidated; atomic rollback
+preserves `env`. -/
 theorem controllerLiquidateFlow_healthy_rejected_rollback (addrs : ProtocolAddrs)
     (liquidator : StellarAsset.Address) (env : EnvState) (req : LiquidateRequest)
-    (hHealthy : req.account.isHealthyHf = true) :
+    (hHealthy : isHealthyUsdWad req.account.collateral req.account.debt req.account.ltBps
+      req.colPriceWad req.debtPriceWad req.colDecimals req.debtDecimals = true) :
     HostBridge.runAtomic (controllerLiquidateFlow addrs liquidator) env req =
       (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back
   unfold controllerLiquidateFlow
   apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env liquidator); intro e1
   simp [hHealthy]
+
+/-- A liquidation bonus exceeding the `max_bonus_for_threshold` ceiling
+(`ltBps * (BPS + bonusBps) > BPS * BPS`) is rejected and rolls back atomically. -/
+theorem controllerLiquidateFlow_excess_bonus_rejected_rollback (addrs : ProtocolAddrs)
+    (liquidator : StellarAsset.Address) (env : EnvState) (req : LiquidateRequest)
+    (hExcess : BPS * BPS < (req.account.ltBps : Int) * (BPS + req.bonusBps)) :
+    HostBridge.runAtomic (controllerLiquidateFlow addrs liquidator) env req =
+      (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back
+  unfold controllerLiquidateFlow
+  apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env liquidator); intro e1
+  apply okOrPanic_bind_fail_panic (okOrPanic_requireCond _); intro _
+  apply okOrPanic_bind_fail_panic (okOrPanic_requireCond _); intro _
+  apply okOrPanic_bind_fail_panic (okOrPanic_requireCond _); intro _
+  have hFalse : decide (0 ≤ req.bonusBps ∧
+      (req.account.ltBps : Int) * (BPS + req.bonusBps) ≤ BPS * BPS ∧
+      0 ≤ req.liqFeeBps ∧ req.liqFeeBps ≤ BPS) = false := by
+    simp only [decide_eq_false_iff_not]
+    omega
+  simp [hFalse]
 
 /-- `controllerLiquidateFlow` NEVER socializes debt when the post-liquidation position is
 solvent (`remDebtUsdWad ≤ remColUsdWad`), even if remaining collateral USD value is at or below
@@ -2406,12 +2592,12 @@ theorem controllerLiquidateFlow_solvent_never_socializes (addrs : ProtocolAddrs)
     (hFlow : controllerLiquidateFlow addrs liquidator env req =
       ok ((aOut, excess, seizedNet, socialized), next))
     (hSolvent :
-      assetUsdWad (req.account.debt - min req.repayOffered req.account.debt)
+      assetUsdWad (req.account.debt - req.netRepay)
         req.debtPriceWad req.debtDecimals ≤
       assetUsdWad (req.account.collateral - req.seizedGross)
         req.colPriceWad req.colDecimals) :
     socialized = false ∧
-      aOut.debt = req.account.debt - min req.repayOffered req.account.debt := by
+      aOut.debt = req.account.debt - req.netRepay := by
   unfold controllerLiquidateFlow at hFlow
   obtain ⟨e1, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
@@ -2429,8 +2615,8 @@ theorem controllerLiquidateFlow_solvent_never_socializes (addrs : ProtocolAddrs)
   simp only [ok.injEq, Prod.mk.injEq] at hRet
   obtain ⟨⟨rfl, rfl, rfl, rfl⟩, rfl⟩ := hRet
   have hNotSoc :
-      decide (req.account.debt - min req.repayOffered req.account.debt > 0 ∧
-        assetUsdWad (req.account.debt - min req.repayOffered req.account.debt)
+      decide (req.account.debt - req.netRepay > 0 ∧
+        assetUsdWad (req.account.debt - req.netRepay)
           req.debtPriceWad req.debtDecimals >
         assetUsdWad (req.account.collateral - req.seizedGross)
           req.colPriceWad req.colDecimals ∧
@@ -2452,19 +2638,28 @@ theorem controllerLiquidateFlow_conservation_and_isolation (addrs : ProtocolAddr
     (hTokDiff : req.debtTokenId ≠ req.colTokenId)
     (hFlow : controllerLiquidateFlow addrs (.contract addrs.userId) env req =
       ok ((aOut, excess, seizedNet, socialized), next)) :
-    req.account.isHealthyHf = false ∧
+    isHealthyUsdWad req.account.collateral req.account.debt req.account.ltBps
+      req.colPriceWad req.debtPriceWad req.colDecimals req.debtDecimals = false ∧
     0 < req.colPriceWad ∧ 0 < req.debtPriceWad ∧
+    0 ≤ req.bonusBps ∧
+    (req.account.ltBps : Int) * (BPS + req.bonusBps) ≤ BPS * BPS ∧
+    0 ≤ req.liqFeeBps ∧ req.liqFeeBps ≤ BPS ∧
+    0 < req.seizedGross ∧ req.seizedGross ≤ req.account.collateral ∧
+    0 ≤ req.protocolFee ∧ req.protocolFee ≤ req.seizedGross ∧
+    (req.bonusBps = 0 → req.protocolFee = 0) ∧
+    (req.liqFeeBps = 0 → req.protocolFee = 0) ∧
+    seizedNet = req.seizedGross - req.protocolFee ∧
     seizedNet + req.protocolFee = req.seizedGross ∧
     0 ≤ excess ∧ 0 ≤ aOut.collateral ∧ 0 ≤ aOut.debt ∧
     (socialized = true →
       aOut.debt = 0 ∧
       isSocializableBadDebt
-        (assetUsdWad (req.account.debt - min req.repayOffered req.account.debt)
+        (assetUsdWad (req.account.debt - req.netRepay)
           req.debtPriceWad req.debtDecimals)
         (assetUsdWad (req.account.collateral - req.seizedGross)
           req.colPriceWad req.colDecimals) = true) ∧
     (socialized = false →
-      aOut.debt = req.account.debt - min req.repayOffered req.account.debt) ∧
+      aOut.debt = req.account.debt - req.netRepay) ∧
     sumBalances req.debtTokenId next.state.store addrs.fiveParties =
       sumBalances req.debtTokenId env.state.store addrs.fiveParties ∧
     sumBalances req.colTokenId next.state.store addrs.fiveParties =
@@ -2478,21 +2673,23 @@ theorem controllerLiquidateFlow_conservation_and_isolation (addrs : ProtocolAddr
       next.state.store slot = env.state.store slot) ∧
     ∃ prior, next.state.events.toList = prior ++
       [⟨addrs.controllerId, [.symbol "ctrl_liquidate".toUTF8],
-        StellarAsset.intValue (min req.repayOffered req.account.debt), false, true⟩] := by
+        StellarAsset.intValue req.netRepay, false, true⟩] := by
   unfold controllerLiquidateFlow at hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨⟨⟩, hUnh, hFlow⟩ := result_bind_ok hFlow
-  have hHF : req.account.isHealthyHf = false := by
+  have hHF : isHealthyUsdWad req.account.collateral req.account.debt req.account.ltBps
+      req.colPriceWad req.debtPriceWad req.colDecimals req.debtDecimals = false := by
     have h := requireCond_eq_ok hUnh
-    cases hh : req.account.isHealthyHf <;> simp_all
+    cases hh : isHealthyUsdWad req.account.collateral req.account.debt req.account.ltBps
+      req.colPriceWad req.debtPriceWad req.colDecimals req.debtDecimals <;> simp_all
   obtain ⟨⟨⟩, hPrc, hFlow⟩ := result_bind_ok hFlow
   have ⟨hColPrcPos, hDebtPrcPos⟩ := of_decide_eq_true (requireCond_eq_ok hPrc)
   obtain ⟨⟨⟩, hB1, hFlow⟩ := result_bind_ok hFlow
-  have ⟨hPosOff, hPosDebt⟩ := of_decide_eq_true (requireCond_eq_ok hB1)
+  have ⟨hPosOff, hPosDebt, hNonnegCol⟩ := of_decide_eq_true (requireCond_eq_ok hB1)
   obtain ⟨⟨⟩, hB2, hFlow⟩ := result_bind_ok hFlow
-  have ⟨hPosSz, hLeCol⟩ := of_decide_eq_true (requireCond_eq_ok hB2)
+  have ⟨hBonusNonneg, hBonusMax, hFeeNonneg, hFeeLeBps⟩ := of_decide_eq_true (requireCond_eq_ok hB2)
   obtain ⟨⟨⟩, hB3, hFlow⟩ := result_bind_ok hFlow
-  have ⟨hNonnegFee, hLeGross⟩ := of_decide_eq_true (requireCond_eq_ok hB3)
+  have hPosSz : 0 < req.seizedGross := of_decide_eq_true (requireCond_eq_ok hB3)
   obtain ⟨⟨⟩, hB4, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e2, h2, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e3, h3, hFlow⟩ := result_bind_ok hFlow
@@ -2502,16 +2699,18 @@ theorem controllerLiquidateFlow_conservation_and_isolation (addrs : ProtocolAddr
   obtain ⟨e7, h7, hRet⟩ := result_bind_ok hFlow
   simp only [ok.injEq, Prod.mk.injEq] at hRet
   obtain ⟨⟨rfl, rfl, rfl, rfl⟩, rfl⟩ := hRet
+  have hLeCol : req.seizedGross ≤ req.account.collateral := req.seizedGross_le_collateral
+  have ⟨hProtNonneg, hProtLeGross⟩ := req.protocolFee_bounds (by omega) hFeeNonneg
   have hNodup5 := addrs.fiveParties_nodup hDist
   have hU5 : addrs.userId ∈ addrs.fiveParties := by simp [ProtocolAddrs.fiveParties]
   have hP5 : addrs.poolId ∈ addrs.fiveParties := by simp [ProtocolAddrs.fiveParties]
   obtain ⟨_, _, _, _, h3Sum, h3Other, h3Slot, _⟩ := invokeTransferWriteEmit_spec hDebtTok.1 h3
   obtain ⟨_, _, _, _, h4Sum, h4Other, h4Slot, _⟩ := invokeTransferWriteEmit_spec hColTok.1 h4
   obtain ⟨e7', h7Eq, _, h7Store, h7Ev⟩ := emitEventOn_spec e6 addrs.controllerId
-    [.symbol "ctrl_liquidate".toUTF8] (StellarAsset.intValue (min req.repayOffered req.account.debt))
+    [.symbol "ctrl_liquidate".toUTF8] (StellarAsset.intValue req.netRepay)
   rw [h7Eq] at h7; simp only [ok.injEq] at h7; subst e7'
-  set socCond := decide (req.account.debt - min req.repayOffered req.account.debt > 0 ∧
-    assetUsdWad (req.account.debt - min req.repayOffered req.account.debt)
+  set socCond := decide (req.account.debt - req.netRepay > 0 ∧
+    assetUsdWad (req.account.debt - req.netRepay)
       req.debtPriceWad req.debtDecimals >
     assetUsdWad (req.account.collateral - req.seizedGross)
       req.colPriceWad req.colDecimals ∧
@@ -2525,12 +2724,12 @@ theorem controllerLiquidateFlow_conservation_and_isolation (addrs : ProtocolAddr
       (socCond = true →
         finalDebt = 0 ∧
         isSocializableBadDebt
-          (assetUsdWad (req.account.debt - min req.repayOffered req.account.debt)
+          (assetUsdWad (req.account.debt - req.netRepay)
             req.debtPriceWad req.debtDecimals)
           (assetUsdWad (req.account.collateral - req.seizedGross)
             req.colPriceWad req.colDecimals) = true) ∧
       (socCond = false →
-        finalDebt = req.account.debt - min req.repayOffered req.account.debt) := by
+        finalDebt = req.account.debt - req.netRepay) := by
     by_cases hSoc : socCond = true
     · simp only [hSoc, ↓reduceIte] at h5
       obtain ⟨e5', hW, hOk⟩ := result_bind_ok h5
@@ -2544,7 +2743,9 @@ theorem controllerLiquidateFlow_conservation_and_isolation (addrs : ProtocolAddr
     · have hSocFalse : socCond = false := Bool.eq_false_iff.mpr hSoc
       simp only [hSocFalse, Bool.false_eq_true, ↓reduceIte, ok.injEq, Prod.mk.injEq] at h5
       obtain ⟨rfl, rfl⟩ := h5
-      exact ⟨fun _ _ _ => rfl, fun _ _ => rfl, by omega,
+      have hRemNonneg : 0 ≤ req.account.debt - req.netRepay := by
+        unfold LiquidateRequest.netRepay; omega
+      exact ⟨fun _ _ _ => rfl, fun _ _ => rfl, hRemNonneg,
         fun hc => absurd hc hSoc, fun _ => rfl⟩
   have hDebtSum :
       sumBalances req.debtTokenId e7.state.store addrs.fiveParties =
@@ -2566,7 +2767,14 @@ theorem controllerLiquidateFlow_conservation_and_isolation (addrs : ProtocolAddr
       sumBalances_congr fun p _ => h3Other req.colTokenId (Ne.symm hTokDiff) hColTok.1 p,
       sacTransferOn_preserves_other_token_sum (Ne.symm hTokDiff) h2,
       sumBalances_congr fun p _ => requireAuth_preserves_sacBal h1 req.colTokenId p]
-  refine ⟨hHF, hColPrcPos, hDebtPrcPos, by omega, by omega, by dsimp only; omega, h5Spec.2.2.1,
+  have hExcessNonneg : 0 ≤ req.repayOffered - req.netRepay := by
+    unfold LiquidateRequest.netRepay; omega
+  refine ⟨hHF, hColPrcPos, hDebtPrcPos, hBonusNonneg, hBonusMax, hFeeNonneg, hFeeLeBps,
+    hPosSz, hLeCol, hProtNonneg, hProtLeGross,
+    fun hZ => (req.protocolFee_zero_of_zero_bonus hZ (by omega)).2,
+    fun hZ => req.protocolFee_zero_of_zero_feeBps hZ (by omega),
+    rfl, req.seizedNet_add_protocolFee,
+    hExcessNonneg, by dsimp only; omega, h5Spec.2.2.1,
     h5Spec.2.2.2.1, h5Spec.2.2.2.2,
     hDebtSum, hColSum, fun slot hNT hND hNC hNP1 hNP2 hNCtrl => ?_,
     ⟨e6.state.events.toList, h7Ev⟩⟩
@@ -3884,7 +4092,7 @@ theorem swapDebtFlow_conservation_no_stranded_and_isolation (addrs : ProtocolAdd
     exact (HostBridge.requireAuth_preserves_non_nonce_slots_and_events h1).2 slot fun key hEq =>
       hNT (hEq ▸ LedgerState.nonceSlot_durability key)
 
-/-! ### 4.6 Flash Loan / Flash Position Flow (`contracts/pool/src/ops/flash.rs` + `controller/src/strategies/flash_{loan,position}.rs`) -/
+/-! ### 4.6a Pull-Based Pool Flash Loan Flow (`contracts/pool/src/ops/flash.rs` + `controller/src/strategies/flash_loan.rs`) -/
 
 /-- Half-up flash loan fee before the 1-stroop minimum floor. -/
 def flashFeeHalfUp (amount : Int) (feeBps : Nat) : Int :=
@@ -3949,7 +4157,7 @@ inductive FlashCallbackAction where
   | directPush (pushedAmount : Int)
   deriving DecidableEq, Repr
 
-structure FlashPositionRequest where
+structure PoolFlashLoanRequest where
   hubId : Nat
   tokenId : Auth.ContractId
   receiverId : Auth.ContractId
@@ -3957,7 +4165,7 @@ structure FlashPositionRequest where
   callback : FlashCallbackAction
   market : PoolMarketState
 
-/-- Inner Pool body of `flashPositionFlow` matching `contracts/pool/src/ops/flash.rs:53-70, 169-192`:
+/-- Inner Pool body of `poolFlashLoanFlow` matching `contracts/pool/src/ops/flash.rs:53-70, 169-192`:
 1. Snapshot `preBal := sacBalOf req.tokenId st.store addrs.poolId`, compute `fee`,
    `totalRepayment := req.amount + fee`, `afterPayout := preBal - req.amount`,
    `afterRepayment := preBal + fee`.
@@ -3969,9 +4177,9 @@ structure FlashPositionRequest where
    pull `totalRepayment` via `StellarAsset.transferFrom(poolId, receiverId, poolId, totalRepayment)`,
    and require `poolBal == afterRepayment`.
 6. `finalize` (`flash.rs:69, 135-139`): book `fee` into `cash` & `revenue`, write `poolMarketCodec`,
-   and emit `"flash_position"`. -/
-def flashPoolBody (addrs : ProtocolAddrs) (baseCtx : LedgerState.Context)
-    (req : FlashPositionRequest) : ExceptT HostError (StateM LedgerState.State) RuntimeVal := fun st =>
+   and emit `"flash_loan"`. -/
+def poolFlashLoanBody (addrs : ProtocolAddrs) (baseCtx : LedgerState.Context)
+    (req : PoolFlashLoanRequest) : ExceptT HostError (StateM LedgerState.State) RuntimeVal := fun st =>
   let preBal := sacBalOf req.tokenId st.store addrs.poolId
   let fee := flashFee req.amount req.market.flashloanFeeBps
   let totalRepayment := req.amount + fee
@@ -4024,11 +4232,11 @@ def flashPoolBody (addrs : ProtocolAddrs) (baseCtx : LedgerState.Context)
                       revenue := req.market.revenue + fee }
                   (do
                     nestedStorageSet baseCtx addrs.poolId poolMarketCodec ⟨req.hubId, req.tokenId⟩ nextMarket
-                    nestedEmitEvent addrs.poolId [.symbol "flash_position".toUTF8] (StellarAsset.intValue fee)
+                    nestedEmitEvent addrs.poolId [.symbol "flash_loan".toUTF8] (StellarAsset.intValue fee)
                     pure (StellarAsset.intValue fee)).run stAfterPull
 
-def flashPositionFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
-    (env : EnvState) (req : FlashPositionRequest) :
+def poolFlashLoanFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
+    (env : EnvState) (req : PoolFlashLoanRequest) :
     Result ((PoolMarketState × Int) × EnvState) := do
   let e1 ← HostBridge.requireAuth env caller
   let () ← requireCond (req.market.isFlashloanable &&
@@ -4037,28 +4245,28 @@ def flashPositionFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
   let fee := flashFee req.amount req.market.flashloanFeeBps
   let res ← HostBridge.invokeContract e1 addrs.poolId "flash_loan"
     [StellarAsset.intValue req.amount]
-    (flashPoolBody addrs e1.ctx req)
+    (poolFlashLoanBody addrs e1.ctx req)
   let nextMarket : PoolMarketState :=
     { req.market with
       cash := req.market.cash + fee
       revenue := req.market.revenue + fee }
   ok ((nextMarket, fee), res.2)
 
-theorem flashPositionFlow_unauthorized_rollback (addrs : ProtocolAddrs)
-    (caller : SourceAccountAuth.Account) (env : EnvState) (req : FlashPositionRequest)
+theorem poolFlashLoanFlow_unauthorized_rollback (addrs : ProtocolAddrs)
+    (caller : SourceAccountAuth.Account) (env : EnvState) (req : PoolFlashLoanRequest)
     (noSigned : env.state.signedAuthorization = none)
     (nonempty : env.state.auth.frames ≠ []) (wrong : caller ≠ env.state.auth.source) :
-    HostBridge.runAtomic (flashPositionFlow addrs (.account caller)) env req =
+    HostBridge.runAtomic (poolFlashLoanFlow addrs (.account caller)) env req =
       (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back
-  simp [flashPositionFlow, requireAuth_source_wrong_account noSigned nonempty wrong]
+  simp [poolFlashLoanFlow, requireAuth_source_wrong_account noSigned nonempty wrong]
 
-theorem flashPositionFlow_not_flashloanable_rollback (addrs : ProtocolAddrs)
-    (caller : StellarAsset.Address) (env : EnvState) (req : FlashPositionRequest)
+theorem poolFlashLoanFlow_not_flashloanable_rollback (addrs : ProtocolAddrs)
+    (caller : StellarAsset.Address) (env : EnvState) (req : PoolFlashLoanRequest)
     (hDisabled : req.market.isFlashloanable = false) :
-    HostBridge.runAtomic (flashPositionFlow addrs caller) env req = (.fail .panic, env) := by
+    HostBridge.runAtomic (poolFlashLoanFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back
-  unfold flashPositionFlow
+  unfold poolFlashLoanFlow
   apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env caller); intro e1
   simp [hDisabled]
 
@@ -4066,14 +4274,14 @@ theorem flashPositionFlow_not_flashloanable_rollback (addrs : ProtocolAddrs)
 directly pushes positive tokens (`pushedAmt > 0`) to `poolId` instead of using the allowance +
 `transfer_from` pull flow, the post-callback `require_balance(afterPayout)` check fails with
 `FLASH_REPAY_ERR` and `HostBridge.runAtomic` rolls back completely. -/
-theorem flashPositionFlow_direct_push_rejected_rollback (addrs : ProtocolAddrs)
-    (caller : StellarAsset.Address) (env : EnvState) (req : FlashPositionRequest)
+theorem poolFlashLoanFlow_direct_push_rejected_rollback (addrs : ProtocolAddrs)
+    (caller : StellarAsset.Address) (env : EnvState) (req : PoolFlashLoanRequest)
     (pushedAmt : Int)
     (hCb : req.callback = .directPush pushedAmt)
     (hPosPush : 0 < pushedAmt) :
-    HostBridge.runAtomic (flashPositionFlow addrs caller) env req = (.fail .panic, env) := by
+    HostBridge.runAtomic (poolFlashLoanFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back
-  unfold flashPositionFlow
+  unfold poolFlashLoanFlow
   apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env caller); intro e1
   by_cases hCond : (req.market.isFlashloanable &&
       decide (0 < req.amount ∧ req.amount ≤ req.market.cash ∧
@@ -4083,21 +4291,21 @@ theorem flashPositionFlow_direct_push_rejected_rollback (addrs : ProtocolAddrs)
       rw [Bool.and_eq_true] at hCond
       exact (of_decide_eq_true hCond.2).2.2.1
     have hInvFail : HostBridge.invokeContract e1 addrs.poolId "flash_loan"
-        [StellarAsset.intValue req.amount] (flashPoolBody addrs e1.ctx req) = .fail .panic := by
+        [StellarAsset.intValue req.amount] (poolFlashLoanBody addrs e1.ctx req) = .fail .panic := by
       unfold HostBridge.invokeContract HostBridge.liftHost LedgerState.call
       dsimp only
       cases hRe : LedgerState.checkReentry .prohibited e1.state.activeFrames addrs.poolId with
       | error => simp [Except.map]
       | ok u =>
         cases u; dsimp only
-        cases hRun : (flashPoolBody addrs e1.ctx req).run
+        cases hRun : (poolFlashLoanBody addrs e1.ctx req).run
             (LedgerState.pushAuthFrame ⟨addrs.poolId, "flash_loan", [StellarAsset.intValue req.amount]⟩ e1.state) with
         | mk res childSt =>
           cases res with
           | error e => simp [Except.map]
           | ok val =>
             exfalso
-            unfold flashPoolBody at hRun
+            unfold poolFlashLoanBody at hRun
             dsimp only [ExceptT.run] at hRun
             cases hPay : nestedSacTransfer e1.ctx req.tokenId (.contract addrs.poolId)
                 (.contract req.receiverId) req.amount
@@ -4175,14 +4383,14 @@ theorem flashPositionFlow_direct_push_rejected_rollback (addrs : ProtocolAddrs)
 /-- Insufficient-allowance rejection (`contracts/pool/src/ops/flash.rs:176-180`): if the receiver
 callback approves an allowance strictly less than `amount + flashFee`, `collect_repayment`
 rejects with `FLASH_REPAY_ERR` and `HostBridge.runAtomic` rolls back completely. -/
-theorem flashPositionFlow_insufficient_allowance_rollback (addrs : ProtocolAddrs)
-    (caller : StellarAsset.Address) (env : EnvState) (req : FlashPositionRequest)
+theorem poolFlashLoanFlow_insufficient_allowance_rollback (addrs : ProtocolAddrs)
+    (caller : StellarAsset.Address) (env : EnvState) (req : PoolFlashLoanRequest)
     (approvedAmt : Int) (liveUntil : UInt32)
     (hCb : req.callback = .approveRepayment approvedAmt liveUntil)
     (hShort : approvedAmt < req.amount + flashFee req.amount req.market.flashloanFeeBps) :
-    HostBridge.runAtomic (flashPositionFlow addrs caller) env req = (.fail .panic, env) := by
+    HostBridge.runAtomic (poolFlashLoanFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back
-  unfold flashPositionFlow
+  unfold poolFlashLoanFlow
   apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env caller); intro e1
   by_cases hCond : (req.market.isFlashloanable &&
       decide (0 < req.amount ∧ req.amount ≤ req.market.cash ∧
@@ -4193,21 +4401,21 @@ theorem flashPositionFlow_insufficient_allowance_rollback (addrs : ProtocolAddrs
     have hFeeNonneg : 0 ≤ flashFee req.amount req.market.flashloanFeeBps :=
       flashFee_nonneg (by omega) req.market.flashloanFeeBps
     have hInvFail : HostBridge.invokeContract e1 addrs.poolId "flash_loan"
-        [StellarAsset.intValue req.amount] (flashPoolBody addrs e1.ctx req) = .fail .panic := by
+        [StellarAsset.intValue req.amount] (poolFlashLoanBody addrs e1.ctx req) = .fail .panic := by
       unfold HostBridge.invokeContract HostBridge.liftHost LedgerState.call
       dsimp only
       cases hRe : LedgerState.checkReentry .prohibited e1.state.activeFrames addrs.poolId with
       | error => simp [Except.map]
       | ok u =>
         cases u; dsimp only
-        cases hRun : (flashPoolBody addrs e1.ctx req).run
+        cases hRun : (poolFlashLoanBody addrs e1.ctx req).run
             (LedgerState.pushAuthFrame ⟨addrs.poolId, "flash_loan", [StellarAsset.intValue req.amount]⟩ e1.state) with
         | mk res childSt =>
           cases res with
           | error => simp [Except.map]
           | ok val =>
             exfalso
-            unfold flashPoolBody at hRun
+            unfold poolFlashLoanBody at hRun
             dsimp only [ExceptT.run] at hRun
             cases hPay : nestedSacTransfer e1.ctx req.tokenId (.contract addrs.poolId)
                 (.contract req.receiverId) req.amount
@@ -4291,19 +4499,19 @@ theorem flashPositionFlow_insufficient_allowance_rollback (addrs : ProtocolAddrs
       Bool.eq_false_iff.mpr hCond
     rw [hCondF, requireCond_false]; simp
 
-/-- Full reconciliation & conservation theorem for pull-based `flashPositionFlow`:
+/-- Full reconciliation & conservation theorem for pull-based `poolFlashLoanFlow`:
 - Exact fee matching `Bps::flash_loan_fee_on` (half-up with 1-stroop floor when `feeBps > 0`),
 - Exact `afterPayout = preBal - amount` and `afterRepayment = preBal + fee` pool reconciliation,
 - Exact pool balance gain `+fee`, market `cash`/`revenue` gain `+fee`, and receiver delta `-fee`,
 - Multi-party SAC balance conservation across any `Nodup` party list containing `poolId` and `receiverId`,
 - Persistent storage isolation (temporary allowance mutations do not affect persistent slots) &
-  `"flash_position"` event (`inSuccessfulCall = true`). -/
-theorem flashPositionFlow_reconciliation_and_conservation (addrs : ProtocolAddrs)
-    (caller : StellarAsset.Address) (env next : EnvState) (req : FlashPositionRequest)
+  `"flash_loan"` event (`inSuccessfulCall = true`). -/
+theorem poolFlashLoanFlow_reconciliation_and_conservation (addrs : ProtocolAddrs)
+    (caller : StellarAsset.Address) (env next : EnvState) (req : PoolFlashLoanRequest)
     (mOut : PoolMarketState) (fee : Int) (parties : List Auth.ContractId)
     (hTok : TokenDisjointFromContracts addrs req.tokenId)
     (hNodup : parties.Nodup) (hPoolIn : addrs.poolId ∈ parties) (hRecvIn : req.receiverId ∈ parties)
-    (hFlow : flashPositionFlow addrs caller env req = ok ((mOut, fee), next)) :
+    (hFlow : poolFlashLoanFlow addrs caller env req = ok ((mOut, fee), next)) :
     req.market.isFlashloanable = true ∧
     0 < req.amount ∧
     fee = flashFee req.amount req.market.flashloanFeeBps ∧
@@ -4325,9 +4533,9 @@ theorem flashPositionFlow_reconciliation_and_conservation (addrs : ProtocolAddrs
       slot ≠ ⟨addrs.poolId, .persistent, poolMarketCodec.encodeKey ⟨req.hubId, req.tokenId⟩⟩ →
       next.state.store slot = env.state.store slot) ∧
     ∃ prior, next.state.events.toList = prior ++
-      [⟨addrs.poolId, [.symbol "flash_position".toUTF8], StellarAsset.intValue fee,
+      [⟨addrs.poolId, [.symbol "flash_loan".toUTF8], StellarAsset.intValue fee,
         false, true⟩] := by
-  unfold flashPositionFlow at hFlow
+  unfold poolFlashLoanFlow at hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨⟨⟩, hC, hFlow⟩ := result_bind_ok hFlow
   have hCond := requireCond_eq_ok hC
@@ -4338,7 +4546,7 @@ theorem flashPositionFlow_reconciliation_and_conservation (addrs : ProtocolAddrs
   simp only [ok.injEq, Prod.mk.injEq] at hRet
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hRet
   obtain ⟨childSt, _, hRun, rfl⟩ := invokeContract_elim hInv
-  unfold flashPoolBody at hRun
+  unfold poolFlashLoanBody at hRun
   dsimp only [ExceptT.run] at hRun
   set st0 := LedgerState.pushAuthFrame ⟨addrs.poolId, "flash_loan", [StellarAsset.intValue req.amount]⟩ e1.state
   set fFee := flashFee req.amount req.market.flashloanFeeBps
@@ -4409,7 +4617,7 @@ theorem flashPositionFlow_reconciliation_and_conservation (addrs : ProtocolAddrs
                           obtain ⟨⟨⟩, s3, hEv, hPure⟩ := exceptState_bind_ok hRun
                           dsimp only [ExceptT.run, nestedEmitEvent, Pure.pure, ExceptT.pure, StateT.pure] at hEv hPure
                           have hS3 : { s2 with events := (Events.publish s2.events addrs.poolId
-                              [.symbol "flash_position".toUTF8] (StellarAsset.intValue fFee)) } = s3 :=
+                              [.symbol "flash_loan".toUTF8] (StellarAsset.intValue fFee)) } = s3 :=
                             (Prod.mk.inj hEv).2
                           have hCh : s3 = childSt := (Prod.mk.inj hPure).2
                           subst hCh; subst hS3
@@ -4518,6 +4726,435 @@ theorem flashPositionFlow_reconciliation_and_conservation (addrs : ProtocolAddrs
                               nestedSacTransfer_preserves_non_sac_slots hPay slot hNT hNonSac]
                             exact (HostBridge.requireAuth_preserves_non_nonce_slots_and_events h1).2 slot fun key hEq =>
                               hNT (hEq ▸ LedgerState.nonceSlot_durability key)
+
+/-! ### 4.6b Leveraged Flash Position Flow (`contracts/controller/src/strategies/flash_position.rs`) -/
+
+/-- Request parameters for `flashPositionFlow` matching `FlashPositionParams` in
+`contracts/controller/src/strategies/flash_position.rs:25-35`: opens or extends a leveraged
+position by minting fee-free debt into `controller`, forwarding to `receiverId`, snapshotting
+the collateral baseline, invoking `receiverId.execute_flash_position` (which transfers
+`colDelivered` of `colTokenId` to `controller`), collecting and depositing the measured
+collateral delta (`≥ minCollateral`), and enforcing `require_flash_position_still_open` +
+`strategy_finalize` WAD USD solvency. -/
+structure FlashPositionRequest where
+  accountId : Nat
+  hubId : Nat
+  debtTokenId : Auth.ContractId
+  colTokenId : Auth.ContractId
+  receiverId : Auth.ContractId
+  amount : Int
+  minCollateral : Int
+  colDelivered : Int
+  colPriceWad : Int
+  debtPriceWad : Int
+  colDecimals : Nat
+  debtDecimals : Nat
+  debtMarket : PoolMarketState
+  colMarket : PoolMarketState
+  account : AccountPositionState
+
+/-- Leveraged `flashPositionFlow` faithfully modeling `process_flash_position` in
+`contracts/controller/src/strategies/flash_position.rs`:
+1. Caller auth (`HostBridge.requireAuth env caller`) + `0 < req.amount`,
+   `req.debtMarket.isFlashloanable = true`, `req.amount ≤ req.debtMarket.cash`,
+   `req.receiverId ≠ addrs.poolId`, `req.receiverId ≠ addrs.controllerId`,
+   `0 < req.minCollateral`, `0 < req.colPriceWad`, `0 < req.debtPriceWad`.
+2. Fee-free debt mint & forward (`mint_and_forward` / `borrow_into_controller(..., charge_fee: false)`):
+   pool transfers `req.amount` of `debtTokenId` to `controller` (updating `debtMarket.cash -= amount`,
+   `debtMarket.totalBorrowed += amount`, `fee = 0`), then `controller` forwards `req.amount` to `receiverId`.
+3. Snapshot collateral baseline on `controller` for `colTokenId`, then invoke
+   `receiverId.execute_flash_position` under `.prohibited` reentry with `fee = 0`
+   (callback transfers `req.colDelivered` of `colTokenId` to `controller`).
+4. Collect collateral deposit (`collect_collateral_deposits` + `process_deposit`): compute
+   `colDeposit = colBalAfter - colBalBefore`, require `colDeposit ≥ req.minCollateral`,
+   transfer `colDeposit` from `controller` to `pool`, update `colMarket.cash += colDeposit`,
+   `colMarket.totalSupplied += colDeposit`, and credit `account.collateral += colDeposit`.
+5. `require_flash_position_still_open` + `strategy_finalize`: enforce BOTH
+   `0 < nextAccount.collateral ∧ 0 < nextAccount.debt` AND post-finalization WAD USD health check
+   `isHealthyUsdWad nextAccount.collateral nextAccount.debt nextAccount.ltvBps ... = true`.
+6. Persist updated `AccountPositionState` on `controller` and emit `"flash_position"` with `fee = 0`. -/
+def flashPositionFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
+    (env : EnvState) (req : FlashPositionRequest) :
+    Result ((AccountPositionState × PoolMarketState × PoolMarketState × Int × Int) × EnvState) := do
+  -- 1. Caller auth & input/market gates
+  let e1 ← HostBridge.requireAuth env caller
+  let () ← requireCond (req.debtMarket.isFlashloanable &&
+    decide (0 < req.amount ∧ req.amount ≤ req.debtMarket.cash ∧
+      req.receiverId ≠ addrs.poolId ∧ req.receiverId ≠ addrs.controllerId ∧
+      0 < req.minCollateral ∧ 0 < req.colPriceWad ∧ 0 < req.debtPriceWad))
+  -- 2. Fee-free debt mint (`borrow_into_controller(..., charge_fee: false)`) & forward (`mint_and_forward`)
+  let debtMarket1 : PoolMarketState :=
+    { req.debtMarket with
+      cash := req.debtMarket.cash - req.amount
+      totalBorrowed := req.debtMarket.totalBorrowed + req.amount }
+  let e2 ← invokeTransferWriteEmit e1 addrs.poolId "pool_borrow"
+    [StellarAsset.intValue req.amount]
+    req.debtTokenId (.contract addrs.poolId) (.contract addrs.controllerId) req.amount
+    poolMarketCodec ⟨req.hubId, req.debtTokenId⟩ debtMarket1
+    "pool_flash_borrow" (StellarAsset.intValue req.amount)
+  let e3 ← sacTransferOn e2 req.debtTokenId (.contract addrs.controllerId)
+    (.contract req.receiverId) req.amount
+  -- 3. Snapshot collateral baseline on `controller`, then invoke `receiverId.execute_flash_position` (`fee = 0`)
+  let colBalBefore := sacBalOf req.colTokenId e3.state.store addrs.controllerId
+  let cbArgs : List RuntimeVal :=
+    [caller.value, .u64 (BitVec.ofNat 64 req.accountId), .contractAddress req.debtTokenId,
+     StellarAsset.intValue req.amount, StellarAsset.intValue 0,
+     StellarAsset.intValue req.amount, .contractAddress addrs.controllerId]
+  let cbBody : ExceptT HostError (StateM LedgerState.State) RuntimeVal := do
+    nestedSacTransfer e3.ctx req.colTokenId (.contract req.receiverId)
+      (.contract addrs.controllerId) req.colDelivered
+    pure .void
+  let resCb ← HostBridge.invokeContract e3 req.receiverId "execute_flash_position" cbArgs cbBody
+  let e4 := resCb.2
+  -- 4. Collect collateral deposit (`collect_collateral_deposits` + `process_deposit`)
+  let colBalAfter := sacBalOf req.colTokenId e4.state.store addrs.controllerId
+  let colDeposit := colBalAfter - colBalBefore
+  let () ← requireCond (decide (req.minCollateral ≤ colDeposit))
+  let e5 ← sacTransferOn e4 req.colTokenId (.contract addrs.controllerId)
+    (.contract addrs.poolId) colDeposit
+  let colMarket1 : PoolMarketState :=
+    { req.colMarket with
+      cash := req.colMarket.cash + colDeposit
+      totalSupplied := req.colMarket.totalSupplied + colDeposit }
+  let e6 ← invokeWriteEmit e5 addrs.poolId "pool_supply"
+    [StellarAsset.intValue colDeposit]
+    poolMarketCodec ⟨req.hubId, req.colTokenId⟩ colMarket1
+    "pool_flash_supply" (StellarAsset.intValue colDeposit)
+  -- 5. `require_flash_position_still_open` + `strategy_finalize` post-position WAD USD health check
+  let nextAccount : AccountPositionState :=
+    { req.account with
+      collateral := req.account.collateral + colDeposit
+      debt := req.account.debt + req.amount }
+  let () ← requireCond (decide (0 < nextAccount.collateral ∧ 0 < nextAccount.debt))
+  let () ← requireCond (isHealthyUsdWad nextAccount.collateral nextAccount.debt nextAccount.ltvBps
+    req.colPriceWad req.debtPriceWad req.colDecimals req.debtDecimals)
+  -- 6. Persist updated account on `controller` and emit `"flash_position"` with `fee = 0`
+  let e7 ← storageSetOn e6 addrs.controllerId controllerAccountCodec req.accountId nextAccount
+  let e8 ← emitEventOn e7 addrs.controllerId [.symbol "flash_position".toUTF8]
+    (StellarAsset.intValue 0)
+  ok ((nextAccount, debtMarket1, colMarket1, colDeposit, (0 : Int)), e8)
+
+theorem flashPositionFlow_unauthorized_rollback (addrs : ProtocolAddrs)
+    (caller : SourceAccountAuth.Account) (env : EnvState) (req : FlashPositionRequest)
+    (noSigned : env.state.signedAuthorization = none)
+    (nonempty : env.state.auth.frames ≠ []) (wrong : caller ≠ env.state.auth.source) :
+    HostBridge.runAtomic (flashPositionFlow addrs (.account caller)) env req =
+      (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back
+  simp [flashPositionFlow, requireAuth_source_wrong_account noSigned nonempty wrong]
+
+theorem flashPositionFlow_not_flashloanable_rollback (addrs : ProtocolAddrs)
+    (caller : StellarAsset.Address) (env : EnvState) (req : FlashPositionRequest)
+    (hDisabled : req.debtMarket.isFlashloanable = false) :
+    HostBridge.runAtomic (flashPositionFlow addrs caller) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back
+  unfold flashPositionFlow
+  apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env caller); intro e1
+  simp [hDisabled]
+
+/-- Insufficient collateral delivery rejection (`collect_collateral_deposits` in
+`flash_position.rs:337-341`): if the receiver callback delivers strictly less than
+`req.minCollateral`, `flashPositionFlow` fails and `HostBridge.runAtomic` rolls back completely. -/
+theorem flashPositionFlow_insufficient_collateral_rolls_back (addrs : ProtocolAddrs)
+    (caller : StellarAsset.Address) (env : EnvState) (req : FlashPositionRequest)
+    (hShort : req.colDelivered < req.minCollateral) :
+    HostBridge.runAtomic (flashPositionFlow addrs caller) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back
+  unfold flashPositionFlow
+  apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env caller); intro e1
+  by_cases hCond : (req.debtMarket.isFlashloanable &&
+      decide (0 < req.amount ∧ req.amount ≤ req.debtMarket.cash ∧
+        req.receiverId ≠ addrs.poolId ∧ req.receiverId ≠ addrs.controllerId ∧
+        0 < req.minCollateral ∧ 0 < req.colPriceWad ∧ 0 < req.debtPriceWad)) = true
+  · rw [hCond, requireCond_true]; simp only [bind_ok]
+    have hRecvNeCtrl : req.receiverId ≠ addrs.controllerId := by
+      rw [Bool.and_eq_true] at hCond
+      exact (of_decide_eq_true hCond.2).2.2.2.1
+    apply okOrPanic_bind_fail_panic (okOrPanic_invokeTransferWriteEmit _ _ _ _ _ _ _ _ _ _ _ _ _); intro e2
+    apply okOrPanic_bind_fail_panic (okOrPanic_sacTransferOn _ _ _ _ _); intro e3
+    rcases okOrPanic_invokeContract e3 req.receiverId "execute_flash_position"
+        [caller.value, .u64 (BitVec.ofNat 64 req.accountId), .contractAddress req.debtTokenId,
+         StellarAsset.intValue req.amount, StellarAsset.intValue 0,
+         StellarAsset.intValue req.amount, .contractAddress addrs.controllerId]
+        (do
+          nestedSacTransfer e3.ctx req.colTokenId (.contract req.receiverId)
+            (.contract addrs.controllerId) req.colDelivered
+          pure RuntimeVal.void) with ⟨resCb, hCb⟩ | hCbFail
+    · rw [hCb]; simp only [bind_ok]
+      obtain ⟨childSt, _, hRun, hStEq⟩ := invokeContract_elim hCb
+      obtain ⟨⟨⟩, stTr, hTr, hPure⟩ := exceptState_bind_ok hRun
+      dsimp only [ExceptT.run, Pure.pure, ExceptT.pure, StateT.pure] at hPure
+      have hChEq : stTr = childSt := (Prod.mk.inj hPure).2
+      subst hChEq
+      have hEff := (nestedSacTransfer_balance_effect hTr).2.2 hRecvNeCtrl
+      have hBalAfter : sacBalOf req.colTokenId resCb.2.state.store addrs.controllerId =
+          sacBalOf req.colTokenId e3.state.store addrs.controllerId + req.colDelivered := by
+        rw [hStEq]
+        change sacBalOf req.colTokenId stTr.store addrs.controllerId = _
+        exact hEff.2.1
+      have hFalse : decide (req.minCollateral ≤
+          sacBalOf req.colTokenId resCb.2.state.store addrs.controllerId -
+            sacBalOf req.colTokenId e3.state.store addrs.controllerId) = false := by
+        rw [hBalAfter]
+        simp only [decide_eq_false_iff_not]
+        omega
+      simp [hFalse]
+    · rw [hCbFail]; simp
+  · have hCondF : (req.debtMarket.isFlashloanable &&
+        decide (0 < req.amount ∧ req.amount ≤ req.debtMarket.cash ∧
+          req.receiverId ≠ addrs.poolId ∧ req.receiverId ≠ addrs.controllerId ∧
+          0 < req.minCollateral ∧ 0 < req.colPriceWad ∧ 0 < req.debtPriceWad)) = false :=
+      Bool.eq_false_iff.mpr hCond
+    rw [hCondF, requireCond_false]; simp
+
+/-- Post-finalization WAD USD health enforcement (`strategy_finalize` in `flash_position.rs:153`):
+if opening/extending the flash position leaves an unhealthy WAD USD LTV position,
+`flashPositionFlow` rejects and `HostBridge.runAtomic` rolls back completely. -/
+theorem flashPositionFlow_unhealthy_post_position_rolls_back (addrs : ProtocolAddrs)
+    (caller : StellarAsset.Address) (env : EnvState) (req : FlashPositionRequest)
+    (hUnhealthy : isHealthyUsdWad
+      (req.account.collateral + req.colDelivered) (req.account.debt + req.amount)
+      req.account.ltvBps req.colPriceWad req.debtPriceWad req.colDecimals req.debtDecimals = false) :
+    HostBridge.runAtomic (flashPositionFlow addrs caller) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back
+  unfold flashPositionFlow
+  apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env caller); intro e1
+  by_cases hCond : (req.debtMarket.isFlashloanable &&
+      decide (0 < req.amount ∧ req.amount ≤ req.debtMarket.cash ∧
+        req.receiverId ≠ addrs.poolId ∧ req.receiverId ≠ addrs.controllerId ∧
+        0 < req.minCollateral ∧ 0 < req.colPriceWad ∧ 0 < req.debtPriceWad)) = true
+  · rw [hCond, requireCond_true]; simp only [bind_ok]
+    have hRecvNeCtrl : req.receiverId ≠ addrs.controllerId := by
+      rw [Bool.and_eq_true] at hCond
+      exact (of_decide_eq_true hCond.2).2.2.2.1
+    apply okOrPanic_bind_fail_panic (okOrPanic_invokeTransferWriteEmit _ _ _ _ _ _ _ _ _ _ _ _ _); intro e2
+    apply okOrPanic_bind_fail_panic (okOrPanic_sacTransferOn _ _ _ _ _); intro e3
+    rcases okOrPanic_invokeContract e3 req.receiverId "execute_flash_position"
+        [caller.value, .u64 (BitVec.ofNat 64 req.accountId), .contractAddress req.debtTokenId,
+         StellarAsset.intValue req.amount, StellarAsset.intValue 0,
+         StellarAsset.intValue req.amount, .contractAddress addrs.controllerId]
+        (do
+          nestedSacTransfer e3.ctx req.colTokenId (.contract req.receiverId)
+            (.contract addrs.controllerId) req.colDelivered
+          pure RuntimeVal.void) with ⟨resCb, hCb⟩ | hCbFail
+    · rw [hCb]; simp only [bind_ok]
+      obtain ⟨childSt, _, hRun, hStEq⟩ := invokeContract_elim hCb
+      obtain ⟨⟨⟩, stTr, hTr, hPure⟩ := exceptState_bind_ok hRun
+      dsimp only [ExceptT.run, Pure.pure, ExceptT.pure, StateT.pure] at hPure
+      have hChEq : stTr = childSt := (Prod.mk.inj hPure).2
+      subst hChEq
+      have hEff := (nestedSacTransfer_balance_effect hTr).2.2 hRecvNeCtrl
+      have hDepositEq : sacBalOf req.colTokenId resCb.2.state.store addrs.controllerId -
+          sacBalOf req.colTokenId e3.state.store addrs.controllerId = req.colDelivered := by
+        rw [hStEq]
+        change sacBalOf req.colTokenId stTr.store addrs.controllerId - _ = _
+        rw [hEff.2.1]
+        change sacBalOf req.colTokenId e3.state.store addrs.controllerId + req.colDelivered -
+          sacBalOf req.colTokenId e3.state.store addrs.controllerId = req.colDelivered
+        omega
+      rw [hDepositEq]
+      apply okOrPanic_bind_fail_panic (okOrPanic_requireCond _); intro _
+      apply okOrPanic_bind_fail_panic (okOrPanic_sacTransferOn _ _ _ _ _); intro e5
+      apply okOrPanic_bind_fail_panic (okOrPanic_invokeWriteEmit _ _ _ _ _ _ _ _ _); intro e6
+      apply okOrPanic_bind_fail_panic (okOrPanic_requireCond _); intro _
+      simp [hUnhealthy]
+    · rw [hCbFail]; simp
+  · have hCondF : (req.debtMarket.isFlashloanable &&
+        decide (0 < req.amount ∧ req.amount ≤ req.debtMarket.cash ∧
+          req.receiverId ≠ addrs.poolId ∧ req.receiverId ≠ addrs.controllerId ∧
+          0 < req.minCollateral ∧ 0 < req.colPriceWad ∧ 0 < req.debtPriceWad)) = false :=
+      Bool.eq_false_iff.mpr hCond
+    rw [hCondF, requireCond_false]; simp
+
+/-- Full accounting, conservation, and storage isolation theorem for leveraged `flashPositionFlow`:
+- Exact fee-free debt mint (`fee = 0`, `debtMktOut.cash = cash - amount`,
+  `debtMktOut.totalBorrowed = totalBorrowed + amount`, `debtMktOut.revenue` unchanged),
+- Exact measured collateral deposit (`colDeposit = req.colDelivered ≥ req.minCollateral > 0`,
+  `colMktOut.cash = cash + colDeposit`, `colMktOut.totalSupplied = totalSupplied + colDeposit`),
+- Position remains open (`0 < aOut.debt ∧ 0 < aOut.collateral`) and WAD USD healthy
+  (`isHealthyUsdWad ... = true`),
+- Zero stranded debt or collateral tokens left on `controllerId`,
+- Multi-party SAC balance conservation across any `Nodup` party list containing `poolId`,
+  `controllerId`, and `receiverId` for BOTH `debtTokenId` and `colTokenId`,
+- Persistent storage isolation and `"flash_position"` event emission with `fee = 0`. -/
+theorem flashPositionFlow_accounting_conservation_and_isolation (addrs : ProtocolAddrs)
+    (caller : StellarAsset.Address) (env next : EnvState) (req : FlashPositionRequest)
+    (aOut : AccountPositionState) (debtMktOut colMktOut : PoolMarketState)
+    (colDeposit fee : Int) (parties : List Auth.ContractId)
+    (hDist : addrs.Distinct)
+    (hDebtTok : TokenDisjointFromContracts addrs req.debtTokenId)
+    (hColTok : TokenDisjointFromContracts addrs req.colTokenId)
+    (hTokDiff : req.debtTokenId ≠ req.colTokenId)
+    (hNodup : parties.Nodup)
+    (hPoolIn : addrs.poolId ∈ parties) (hCtrlIn : addrs.controllerId ∈ parties)
+    (hRecvIn : req.receiverId ∈ parties)
+    (hFlow : flashPositionFlow addrs caller env req =
+      ok ((aOut, debtMktOut, colMktOut, colDeposit, fee), next)) :
+    req.debtMarket.isFlashloanable = true ∧
+    0 < req.amount ∧ req.amount ≤ req.debtMarket.cash ∧
+    fee = 0 ∧
+    debtMktOut.cash = req.debtMarket.cash - req.amount ∧
+    debtMktOut.totalBorrowed = req.debtMarket.totalBorrowed + req.amount ∧
+    debtMktOut.revenue = req.debtMarket.revenue ∧
+    colDeposit = req.colDelivered ∧
+    req.minCollateral ≤ colDeposit ∧ 0 < colDeposit ∧
+    colMktOut.cash = req.colMarket.cash + colDeposit ∧
+    colMktOut.totalSupplied = req.colMarket.totalSupplied + colDeposit ∧
+    colMktOut.revenue = req.colMarket.revenue ∧
+    aOut.debt = req.account.debt + req.amount ∧
+    aOut.collateral = req.account.collateral + colDeposit ∧
+    0 < aOut.debt ∧ 0 < aOut.collateral ∧
+    isHealthyUsdWad aOut.collateral aOut.debt aOut.ltvBps
+      req.colPriceWad req.debtPriceWad req.colDecimals req.debtDecimals = true ∧
+    sacBalOf req.debtTokenId next.state.store addrs.controllerId =
+      sacBalOf req.debtTokenId env.state.store addrs.controllerId ∧
+    sacBalOf req.colTokenId next.state.store addrs.controllerId =
+      sacBalOf req.colTokenId env.state.store addrs.controllerId ∧
+    sumBalances req.debtTokenId next.state.store parties =
+      sumBalances req.debtTokenId env.state.store parties ∧
+    sumBalances req.colTokenId next.state.store parties =
+      sumBalances req.colTokenId env.state.store parties ∧
+    (∀ slot, slot.durability ≠ .temporary →
+      (∀ owner, slot ≠ ⟨req.debtTokenId, .persistent, SacContractBalance.key owner⟩) →
+      (∀ owner, slot ≠ ⟨req.colTokenId, .persistent, SacContractBalance.key owner⟩) →
+      slot ≠ ⟨addrs.poolId, .persistent, poolMarketCodec.encodeKey ⟨req.hubId, req.debtTokenId⟩⟩ →
+      slot ≠ ⟨addrs.poolId, .persistent, poolMarketCodec.encodeKey ⟨req.hubId, req.colTokenId⟩⟩ →
+      slot ≠ ⟨addrs.controllerId, .persistent, controllerAccountCodec.encodeKey req.accountId⟩ →
+      next.state.store slot = env.state.store slot) ∧
+    ∃ prior, next.state.events.toList = prior ++
+      [⟨addrs.controllerId, [.symbol "flash_position".toUTF8],
+        StellarAsset.intValue 0, false, true⟩] := by
+  unfold flashPositionFlow at hFlow
+  obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, hC, hFlow⟩ := result_bind_ok hFlow
+  have hCond := requireCond_eq_ok hC
+  rw [Bool.and_eq_true] at hCond
+  have hEnabled : req.debtMarket.isFlashloanable = true := hCond.1
+  have ⟨hPosAmt, hLeCash, hRecvNePool, hRecvNeCtrl, hPosMinCol, _, _⟩ :=
+    of_decide_eq_true hCond.2
+  obtain ⟨e2, h2, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e3, h3, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨resCb, hCb, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, hMinOk, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e5, h5, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e6, h6, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, hOpenOk, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, hHfOk, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e7, h7, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨e8, h8, hRet⟩ := result_bind_ok hFlow
+  simp only [ok.injEq, Prod.mk.injEq] at hRet
+  obtain ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, rfl⟩ := hRet
+  -- Distinctness of poolId and controllerId
+  have hPoolNeCtrl : addrs.poolId ≠ addrs.controllerId := by
+    unfold ProtocolAddrs.Distinct ProtocolAddrs.allParties at hDist
+    simp only [List.nodup_cons, List.mem_cons, not_or] at hDist
+    exact hDist.2.1.1
+  -- Step 2 (`pool_borrow`) and Step 2b (`forward`) effects
+  obtain ⟨_, _, _, h2Eff, h2Sum, h2Other, h2Slot, _⟩ := invokeTransferWriteEmit_spec hDebtTok.1 h2
+  have h2Ctrl := (h2Eff hPoolNeCtrl).2.1
+  have h3Eff := (sacTransferOn_balance_effect h3).2.2 (Ne.symm hRecvNeCtrl)
+  -- Step 3 (callback `execute_flash_position`) effects
+  obtain ⟨childSt, _, hCbRun, hCbSt⟩ := invokeContract_elim hCb
+  obtain ⟨⟨⟩, stTr, hCbTr, hCbPure⟩ := exceptState_bind_ok hCbRun
+  dsimp only [ExceptT.run, Pure.pure, ExceptT.pure, StateT.pure] at hCbPure
+  have hChEq : stTr = childSt := (Prod.mk.inj hCbPure).2
+  subst hChEq
+  have hCbColEff := (nestedSacTransfer_balance_effect hCbTr).2.2 hRecvNeCtrl
+  have hCbBalCtrl : sacBalOf req.colTokenId resCb.2.state.store addrs.controllerId =
+      sacBalOf req.colTokenId e3.state.store addrs.controllerId + req.colDelivered := by
+    rw [hCbSt]
+    change sacBalOf req.colTokenId stTr.store addrs.controllerId = _
+    exact hCbColEff.2.1
+  have hDepositEq : sacBalOf req.colTokenId resCb.2.state.store addrs.controllerId -
+      sacBalOf req.colTokenId e3.state.store addrs.controllerId = req.colDelivered := by
+    omega
+  have hMinMet : req.minCollateral ≤
+      sacBalOf req.colTokenId resCb.2.state.store addrs.controllerId -
+        sacBalOf req.colTokenId e3.state.store addrs.controllerId :=
+    of_decide_eq_true (requireCond_eq_ok hMinOk)
+  have hCbDebtPres : ∀ p, sacBalOf req.debtTokenId resCb.2.state.store p =
+      sacBalOf req.debtTokenId e3.state.store p := by
+    intro p; rw [hCbSt]
+    exact nestedSacTransfer_preserves_other_token hTokDiff hCbTr p
+  have hCbColSum : sumBalances req.colTokenId resCb.2.state.store parties =
+      sumBalances req.colTokenId e3.state.store parties := by
+    rw [hCbSt]
+    simpa [LedgerState.pushAuthFrame, LedgerState.popAuthFrame] using
+      nestedSacTransfer_conserves_sum hNodup hRecvIn hCtrlIn hCbTr
+  have hCbSlot : ∀ slot, slot.durability ≠ .temporary →
+      (∀ owner, slot ≠ ⟨req.colTokenId, .persistent, SacContractBalance.key owner⟩) →
+      resCb.2.state.store slot = e3.state.store slot := by
+    intro slot hNT hNonCol; rw [hCbSt]
+    exact nestedSacTransfer_preserves_non_sac_slots hCbTr slot hNT hNonCol
+  -- Step 4 (`deposit` to pool + `pool_supply`) effects
+  have h5Eff := (sacTransferOn_balance_effect h5).2.2 (Ne.symm hPoolNeCtrl)
+  obtain ⟨_, h6Slot, h6Tok, _⟩ := invokeWriteEmit_spec h6
+  -- Step 5 (`require_flash_position_still_open` + `strategy_finalize`)
+  have ⟨hColPos, hDebtPos⟩ := of_decide_eq_true (requireCond_eq_ok hOpenOk)
+  have hHealthy := requireCond_eq_ok hHfOk
+  -- Step 6 (`emitEventOn`)
+  obtain ⟨e8', h8Eq, _, h8Store, h8Ev⟩ := emitEventOn_spec e7 addrs.controllerId
+    [.symbol "flash_position".toUTF8] (StellarAsset.intValue 0)
+  rw [h8Eq] at h8; simp only [ok.injEq] at h8; subst e8'
+  -- Zero stranded tokens on `controllerId`
+  have hCtrlDebt : sacBalOf req.debtTokenId e8.state.store addrs.controllerId =
+      sacBalOf req.debtTokenId env.state.store addrs.controllerId := by
+    rw [h8Store,
+      storageSetOn_preserves_sacBal (Ne.symm hDebtTok.2.1) h7 addrs.controllerId,
+      h6Tok req.debtTokenId hDebtTok.1 addrs.controllerId,
+      sacTransferOn_preserves_other_token hTokDiff h5 addrs.controllerId,
+      hCbDebtPres addrs.controllerId,
+      h3Eff.1, h2Ctrl, requireAuth_preserves_sacBal h1 req.debtTokenId addrs.controllerId]
+    omega
+  have hCtrlCol : sacBalOf req.colTokenId e8.state.store addrs.controllerId =
+      sacBalOf req.colTokenId env.state.store addrs.controllerId := by
+    rw [h8Store,
+      storageSetOn_preserves_sacBal (Ne.symm hColTok.2.1) h7 addrs.controllerId,
+      h6Tok req.colTokenId hColTok.1 addrs.controllerId,
+      h5Eff.1, hCbBalCtrl,
+      sacTransferOn_preserves_other_token (Ne.symm hTokDiff) h3 addrs.controllerId,
+      h2Other req.colTokenId (Ne.symm hTokDiff) hColTok.1 addrs.controllerId,
+      requireAuth_preserves_sacBal h1 req.colTokenId addrs.controllerId]
+    have hE3Col : sacBalOf req.colTokenId e3.state.store addrs.controllerId =
+        sacBalOf req.colTokenId env.state.store addrs.controllerId := by
+      rw [sacTransferOn_preserves_other_token (Ne.symm hTokDiff) h3 addrs.controllerId,
+        h2Other req.colTokenId (Ne.symm hTokDiff) hColTok.1 addrs.controllerId,
+        requireAuth_preserves_sacBal h1 req.colTokenId addrs.controllerId]
+    omega
+  -- Multi-party SAC balance conservation for BOTH `debtTokenId` and `colTokenId`
+  have hDebtSum : sumBalances req.debtTokenId e8.state.store parties =
+      sumBalances req.debtTokenId env.state.store parties := by
+    rw [h8Store,
+      sumBalances_congr fun p _ => storageSetOn_preserves_sacBal (Ne.symm hDebtTok.2.1) h7 p,
+      sumBalances_congr fun p _ => h6Tok req.debtTokenId hDebtTok.1 p,
+      sacTransferOn_preserves_other_token_sum hTokDiff h5,
+      sumBalances_congr fun p _ => hCbDebtPres p,
+      sacTransferOn_conserves_sum hNodup hCtrlIn hRecvIn h3,
+      h2Sum parties hNodup hPoolIn hCtrlIn,
+      sumBalances_congr fun p _ => requireAuth_preserves_sacBal h1 req.debtTokenId p]
+  have hColSum : sumBalances req.colTokenId e8.state.store parties =
+      sumBalances req.colTokenId env.state.store parties := by
+    rw [h8Store,
+      sumBalances_congr fun p _ => storageSetOn_preserves_sacBal (Ne.symm hColTok.2.1) h7 p,
+      sumBalances_congr fun p _ => h6Tok req.colTokenId hColTok.1 p,
+      sacTransferOn_conserves_sum hNodup hCtrlIn hPoolIn h5,
+      hCbColSum,
+      sacTransferOn_preserves_other_token_sum (Ne.symm hTokDiff) h3,
+      sumBalances_congr fun p _ => h2Other req.colTokenId (Ne.symm hTokDiff) hColTok.1 p,
+      sumBalances_congr fun p _ => requireAuth_preserves_sacBal h1 req.colTokenId p]
+  refine ⟨hEnabled, hPosAmt, hLeCash, rfl, rfl, rfl, rfl,
+    hDepositEq, hMinMet, by omega, rfl, rfl, rfl, rfl, rfl,
+    hDebtPos, hColPos, hHealthy, hCtrlDebt, hCtrlCol, hDebtSum, hColSum,
+    fun slot hNT hND hNC hNP1 hNP2 hNCtrl => ?_,
+    ⟨e7.state.events.toList, h8Ev⟩⟩
+  rw [h8Store, storageSetOn_preserves_other_slots h7 slot hNCtrl,
+    h6Slot slot hNP2,
+    sacTransferOn_preserves_non_sac_slots h5 slot hNT hNC,
+    hCbSlot slot hNT hNC,
+    sacTransferOn_preserves_non_sac_slots h3 slot hNT hND,
+    h2Slot slot hNT hND hNP1]
+  exact (HostBridge.requireAuth_preserves_non_nonce_slots_and_events h1).2 slot fun key hEq =>
+    hNT (hEq ▸ LedgerState.nonceSlot_durability key)
 
 /-! ### 4.7 DeFindex Strategy Adapter (`contracts/defindex-strategy/src/lib.rs`) -/
 
@@ -6728,7 +7365,7 @@ private theorem sacAllowance_write_same_deadline_ok {tok owner spender : Auth.Co
   simp only [hNotBad, hRead, hNotSkip, hNewFits, hPut, hNoExt, ↓reduceIte,
     Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
 
-/-- Concrete non-vacuity witness 4: full pull-based `flashPositionFlow` concretely succeeds on
+/-- Concrete non-vacuity witness 4: full pull-based `poolFlashLoanFlow` concretely succeeds on
 `EnvState` starting from zero pre-loan allowance (`SacAllowance.read = .ok 0`), exercising:
 - The 1-stroop fee floor (`amount = 100`, `flashloanFeeBps = 9`, `flashFeeHalfUp 100 9 = 0`,
   `flashFee 100 9 = 1`, `totalRepayment = 101`),
@@ -6738,11 +7375,11 @@ private theorem sacAllowance_write_same_deadline_ok {tok owner spender : Auth.Co
 - `collect_repayment` calling `StellarAsset.allowance` (`101 ≥ 101`) and
   `StellarAsset.transferFrom(wPool, wSwap, wPool, 101)` (`49900 → 50001 = afterRepayment`),
 - Exact 6-party SAC conservation, pool balance `50001`, receiver balance `49999`, and
-  `"flash_position"` event emission. -/
-theorem flash_position_pull_nonvacuous :
+  `"flash_loan"` event emission. -/
+theorem pool_flash_loan_pull_nonvacuous :
     let baseEnv := wEnv wCtrl wUser "flash_loan" []
     let env : EnvState := { baseEnv with state := { baseEnv.state with store := wFlashStore } }
-    let req : FlashPositionRequest :=
+    let req : PoolFlashLoanRequest :=
       { hubId := 1, tokenId := wTokB, receiverId := wSwap, amount := 100,
         callback := .approveRepayment 101 1000,
         market := { wMarket with flashloanFeeBps := 9 } }
@@ -6751,7 +7388,7 @@ theorem flash_position_pull_nonvacuous :
     flashFeeHalfUp 100 9 = 0 ∧
     flashFee 100 9 = 1 ∧
     ∃ mOut next,
-      flashPositionFlow wAddrs (.contract wUser) env req = ok ((mOut, 1), next) ∧
+      poolFlashLoanFlow wAddrs (.contract wUser) env req = ok ((mOut, 1), next) ∧
       mOut.cash = 50001 ∧ mOut.revenue = 1 ∧
       sumBalances wTokB next.state.store wAddrs.allParties =
         sumBalances wTokB env.state.store wAddrs.allParties ∧
@@ -7116,7 +7753,7 @@ theorem flash_position_pull_nonvacuous :
     rw [hEff.2.1]
     change sacBalOf wTokB stAfterCb.store wPool + 101 = 50001
     rw [hCbBal]; decide
-  -- Step 5: `finalize` writes updated market (`cash := 50001`, `revenue := 1`) and emits `"flash_position"`
+  -- Step 5: `finalize` writes updated market (`cash := 50001`, `revenue := 1`) and emits `"flash_loan"`
   let nextMkt : PoolMarketState :=
     { { wMarket with flashloanFeeBps := 9 } with
       cash := ({ wMarket with flashloanFeeBps := 9 } : PoolMarketState).cash + 1
@@ -7129,9 +7766,9 @@ theorem flash_position_pull_nonvacuous :
       | none => (wCtx wPool).storage.ttlForNewEntry .persistent⟩)
   let stSet : LedgerState.State := { stAfterPull with store := stSetStore }
   let stFin : LedgerState.State :=
-    { stSet with events := Events.publish stSet.events wPool [.symbol "flash_position".toUTF8] (StellarAsset.intValue 1) }
-  have hBody : (flashPoolBody wAddrs env.ctx req).run st0 = (.ok (StellarAsset.intValue 1), stFin) := by
-    unfold flashPoolBody
+    { stSet with events := Events.publish stSet.events wPool [.symbol "flash_loan".toUTF8] (StellarAsset.intValue 1) }
+  have hBody : (poolFlashLoanBody wAddrs env.ctx req).run st0 = (.ok (StellarAsset.intValue 1), stFin) := by
+    unfold poolFlashLoanBody
     dsimp only [ExceptT.run, wAddrs, req]
     rw [hFeeOne]
     have hP1 : nestedSacTransfer env.ctx wTokB (.contract wPool) (.contract wSwap) 100 st0 = (.ok (), st1) := hPay'
@@ -7163,21 +7800,21 @@ theorem flash_position_pull_nonvacuous :
     simp [LedgerState.State.activeFrames, env, baseEnv, wEnv, wAuthWithGrants]; rfl
   have hPoolCall := ledgerCall_ok hPoolReentry hBody
   let nextEnv : EnvState := { env with state := LedgerState.popAuthFrame stFin }
-  have hFlow : flashPositionFlow wAddrs (.contract wUser) env req = ok ((nextMkt, 1), nextEnv) := by
-    unfold flashPositionFlow HostBridge.invokeContract HostBridge.liftHost
+  have hFlow : poolFlashLoanFlow wAddrs (.contract wUser) env req = ok ((nextMkt, 1), nextEnv) := by
+    unfold poolFlashLoanFlow HostBridge.invokeContract HostBridge.liftHost
     have hCond : (req.market.isFlashloanable &&
         decide (0 < req.amount ∧ req.amount ≤ req.market.cash ∧
           req.receiverId ≠ wAddrs.poolId ∧ req.receiverId ≠ wAddrs.controllerId)) = true := by
       unfold req wAddrs wMarket wSwap wPool wCtrl; decide
     simp only [hAuth, hCond, requireCond_true, bind_ok]
     have hPoolCall' : LedgerState.call .prohibited wAddrs.poolId "flash_loan"
-        [StellarAsset.intValue req.amount] (flashPoolBody wAddrs env.ctx req) env.state =
+        [StellarAsset.intValue req.amount] (poolFlashLoanBody wAddrs env.ctx req) env.state =
         (.ok (StellarAsset.intValue 1), LedgerState.popAuthFrame stFin) := hPoolCall
     rw [hPoolCall']
     simp only [Except.map, bind_ok]
     have hF : flashFee req.amount req.market.flashloanFeeBps = 1 := hFeeOne
     rw [hF]
-  have hSpec := flashPositionFlow_reconciliation_and_conservation wAddrs (.contract wUser) env nextEnv req
+  have hSpec := poolFlashLoanFlow_reconciliation_and_conservation wAddrs (.contract wUser) env nextEnv req
     nextMkt 1 wAddrs.allParties wTokB_disjoint wAddrs_distinct
     (by simp [ProtocolAddrs.allParties, wAddrs]) (by simp [ProtocolAddrs.allParties, wAddrs, req]) hFlow
   have hEnvPool : sacBalOf wTokB env.state.store wPool = 50000 := hPreBal
@@ -7192,6 +7829,252 @@ theorem flash_position_pull_nonvacuous :
     simp only [wAddrs, req] at hP; rw [hP, hEnvPool]; decide
   · have hS := hSpec.2.2.2.2.2.2.2.2.1
     simp only [req] at hS; rw [hS, hEnvSwap]; decide
+
+/-- Concrete non-vacuity witness 5: full leveraged `flashPositionFlow` concretely executes to `ok`
+on `EnvState`, opening a new leveraged position from an empty account (`collateral = 0, debt = 0`):
+- Fee-free debt mint (`amount = 1000` `wTokB`, `fee = 0`) from `wPool → wCtrl → wSwap`,
+- Receiver callback `wSwap.execute_flash_position` delivers `2000` `wTokA` to `wCtrl`,
+- Measured collateral delta `2000 ≥ minCollateral (2000)` deposited `wCtrl → wPool`,
+- Post-position open check (`collateral = 2000 > 0 ∧ debt = 1000 > 0`) and WAD USD solvency check
+  (`1000 * 10000 ≤ 2000 * 7500`) pass,
+- Zero stranded `wTokA`/`wTokB` on `wCtrl` and exact 6-party SAC conservation for BOTH tokens. -/
+theorem flashPositionFlow_concrete_nonvacuous :
+    let env := wEnv wCtrl wUser "flash_position" []
+    let req : FlashPositionRequest :=
+      { accountId := 7, hubId := 1, debtTokenId := wTokB, colTokenId := wTokA,
+        receiverId := wSwap, amount := 1000, minCollateral := 2000, colDelivered := 2000,
+        colPriceWad := WAD, debtPriceWad := WAD, colDecimals := 7, debtDecimals := 7,
+        debtMarket := wMarket, colMarket := wMarket, account := wAccount }
+    ∃ aOut debtMktOut colMktOut next,
+      flashPositionFlow wAddrs (.contract wUser) env req =
+        ok ((aOut, debtMktOut, colMktOut, 2000, 0), next) ∧
+      aOut.collateral = 2000 ∧ aOut.debt = 1000 ∧
+      debtMktOut.cash = 49000 ∧ debtMktOut.totalBorrowed = 1000 ∧ debtMktOut.revenue = 0 ∧
+      colMktOut.cash = 52000 ∧ colMktOut.totalSupplied = 52000 ∧
+      sacBalOf wTokB next.state.store wCtrl = sacBalOf wTokB env.state.store wCtrl ∧
+      sacBalOf wTokA next.state.store wCtrl = sacBalOf wTokA env.state.store wCtrl ∧
+      sumBalances wTokB next.state.store wAddrs.allParties =
+        sumBalances wTokB env.state.store wAddrs.allParties ∧
+      sumBalances wTokA next.state.store wAddrs.allParties =
+        sumBalances wTokA env.state.store wAddrs.allParties := by
+  intro env req
+  have hAuth : HostBridge.requireAuth env (.contract wUser) = ok env :=
+    requireAuth_direct_invoker env wUser rfl rfl
+      (by simp [Auth.Invocation.isContractCall, Auth.creationFrameMarker]) rfl
+  have hCond : (req.debtMarket.isFlashloanable &&
+      decide (0 < req.amount ∧ req.amount ≤ req.debtMarket.cash ∧
+        req.receiverId ≠ wAddrs.poolId ∧ req.receiverId ≠ wAddrs.controllerId ∧
+        0 < req.minCollateral ∧ 0 < req.colPriceWad ∧ 0 < req.debtPriceWad)) = true := by
+    unfold req wAddrs wMarket wSwap wPool wCtrl WAD; decide
+  have hWfA0 : WellFormedToken wTokA env.state wInitBal := wStore_wellFormed wTokA (Or.inl rfl) _
+  have hWfB0 : WellFormedToken wTokB env.state wInitBal := wStore_wellFormed wTokB (Or.inr rfl) _
+  have hEnvFrames : env.state.auth.frames = ⟨wCtrl, "flash_position", []⟩ :: [⟨wUser, "caller", []⟩] := rfl
+  have hEnvTrackers : InvokerAuth.expire env.state.auth.invokerTrackers = env.state.auth.invokerTrackers := rfl
+  -- Step 1: Pool mints fee-free debt (`1000` `wTokB` from `wPool` to `wCtrl`) and writes `debtMarket1`
+  let debtMkt1 : PoolMarketState :=
+    { req.debtMarket with
+      cash := req.debtMarket.cash - req.amount
+      totalBorrowed := req.debtMarket.totalBorrowed + req.amount }
+  obtain ⟨e2, h2, h2Ctx, hWfB2, h2Auth, h2Ttl, h2NoS, h2Other⟩ :=
+    invokeTransferWriteEmit_direct_ok env wPool "pool_borrow" [StellarAsset.intValue 1000]
+      wCtrl 1000 poolMarketCodec ⟨1, wTokB⟩ debtMkt1 "pool_flash_borrow" (StellarAsset.intValue 1000)
+      rfl hWfB0
+      (by rw [hEnvFrames]; rfl) (by rw [hEnvFrames]; rfl) (by decide)
+      (by simp [Auth.Invocation.isContractCall, Auth.creationFrameMarker])
+      hEnvTrackers rfl
+      (by simp [ProtocolAddrs.allParties, wAddrs]) (by simp [ProtocolAddrs.allParties, wAddrs])
+      (by decide) (by decide)
+      (by unfold wInitBal wUser wPool; decide)
+      (by unfold wInitBal SacContractBalance.Fits wUser wPool; decide)
+      (by unfold wInitBal SacContractBalance.Fits wUser wPool wCtrl wSwap; decide)
+      (fun ref => by simp [poolMarketCodec])
+  have hWfA2 : WellFormedToken wTokA e2.state wInitBal :=
+    wellFormed_of_other_contract_store hWfA0 h2NoS h2Ttl hWfB2.noRef
+      (fun slot hSlot => h2Other slot (by rw [hSlot]; decide) (by rw [hSlot]; decide))
+  -- Step 2: Controller forwards `1000` `wTokB` from `wCtrl` to `wSwap` (direct invoker `wCtrl`)
+  obtain ⟨e3, h3, h3Ctx, hWfB3, h3Auth, h3Ttl, h3NoS, h3Other⟩ :=
+    sacTransferOn_direct_ok wCtrl wSwap 1000
+      (by rw [h2Ctx]; rfl) hWfB2
+      (by rw [h2Auth, hEnvFrames]; rfl) (by rw [h2Auth, hEnvFrames])
+      (by simp [Auth.Invocation.isContractCall, Auth.creationFrameMarker]) rfl
+      (by rw [h2Auth]; exact hEnvTrackers)
+      (by simp [ProtocolAddrs.allParties, wAddrs]) (by simp [ProtocolAddrs.allParties, wAddrs])
+      (by decide) (by decide)
+      (by unfold updateBal wInitBal wUser wPool wCtrl wSwap; decide)
+      (by unfold updateBal wInitBal SacContractBalance.Fits wUser wPool wCtrl wSwap; decide)
+      (by unfold updateBal wInitBal SacContractBalance.Fits wUser wPool wCtrl wSwap; decide)
+  have hWfA3 : WellFormedToken wTokA e3.state wInitBal :=
+    wellFormed_of_other_contract_store hWfA2 h3NoS h3Ttl hWfB3.noRef
+      (fun slot hSlot => h3Other slot (by rw [hSlot]; decide))
+  -- Step 3: Receiver callback `wSwap.execute_flash_position` delivers `2000` `wTokA` to `wCtrl`
+  let cbArgs : List RuntimeVal :=
+    [(StellarAsset.Address.contract wUser).value, .u64 (BitVec.ofNat 64 7),
+     .contractAddress wTokB, StellarAsset.intValue 1000, StellarAsset.intValue 0,
+     StellarAsset.intValue 1000, .contractAddress wCtrl]
+  let cbInv : Auth.Invocation RuntimeVal := ⟨wSwap, "execute_flash_position", cbArgs⟩
+  let cbEntered := LedgerState.pushAuthFrame cbInv e3.state
+  have hCbNoS : cbEntered.signedAuthorization = none := by
+    simp [cbEntered, LedgerState.pushAuthFrame, h3NoS]
+  have hWfACbIn : WellFormedToken wTokA cbEntered wInitBal :=
+    ⟨hCbNoS, hWfA3.ttlLive, hWfA3.noRef, hWfA3.noRefTtl, hWfA3.hasAsset, hWfA3.hasMeta, hWfA3.hasBal⟩
+  have hCbFrames : cbEntered.auth.frames =
+      cbInv :: ⟨wCtrl, "flash_position", []⟩ :: [⟨wUser, "caller", []⟩] := by
+    simp [cbEntered, LedgerState.pushAuthFrame, SourceAccountAuth.State.pushFrame, h3Auth, h2Auth, hEnvFrames]
+  have hCbTrackers : InvokerAuth.expire cbEntered.auth.invokerTrackers = cbEntered.auth.invokerTrackers := by
+    simp [cbEntered, LedgerState.pushAuthFrame, SourceAccountAuth.State.pushFrame, h3Auth, h2Auth,
+      env, wEnv, wAuthWithGrants, InvokerAuth.pushTrackers, InvokerAuth.expire]
+  obtain ⟨stCb1, hCbTr, hWfACb1, hCb1Auth, hCb1Ttl, hCb1NoS, hCb1Other⟩ :=
+    nestedSacTransfer_direct_ok wSwap wCtrl 2000 hWfACbIn
+      (by rw [hCbFrames]; rfl) hCbFrames
+      (by simp [cbInv, Auth.Invocation.isContractCall, Auth.creationFrameMarker]) rfl
+      hCbTrackers
+      (by simp [ProtocolAddrs.allParties, wAddrs]) (by simp [ProtocolAddrs.allParties, wAddrs])
+      (by decide) (by decide)
+      (by unfold wInitBal wUser wPool wSwap; decide)
+      (by unfold wInitBal SacContractBalance.Fits wUser wPool wSwap; decide)
+      (by unfold wInitBal SacContractBalance.Fits wUser wPool wCtrl wSwap; decide)
+  have hCtxTokA : withContractCtx e3.ctx wTokA = wCtx wTokA := by
+    rw [h3Ctx, h2Ctx]; unfold withContractCtx wCtx; rfl
+  have hCtxTokA0 : withContractCtx (wCtx wTokA) wTokA = wCtx wTokA := by
+    unfold withContractCtx wCtx; rfl
+  have hCbTr' : (nestedSacTransfer e3.ctx wTokA (.contract wSwap) (.contract wCtrl) 2000).run cbEntered =
+      (.ok (), stCb1) := by
+    unfold nestedSacTransfer at hCbTr ⊢; simpa [hCtxTokA, hCtxTokA0] using hCbTr
+  have hCbReentry : LedgerState.reentryDistance e3.state.activeFrames wSwap = none := by
+    simp [LedgerState.State.activeFrames, h3NoS, h3Auth, h2Auth, hEnvFrames]; rfl
+  have hCbCall := ledgerCall_ok (callee := wSwap) (func := "execute_flash_position") (args := cbArgs)
+    hCbReentry (by
+      show (do
+        nestedSacTransfer e3.ctx wTokA (.contract wSwap) (.contract wCtrl) 2000
+        pure RuntimeVal.void).run cbEntered = (.ok .void, stCb1)
+      simp only [Bind.bind, ExceptT.bind, ExceptT.bindCont, ExceptT.run, ExceptT.mk, StateT.bind,
+        Pure.pure, ExceptT.pure]
+      have h' : nestedSacTransfer e3.ctx wTokA (.contract wSwap) (.contract wCtrl) 2000 cbEntered =
+          (.ok (), stCb1) := hCbTr'
+      rw [h']; rfl)
+  let e4 : EnvState := { e3 with state := LedgerState.popAuthFrame stCb1 }
+  have hCbInv : HostBridge.invokeContract e3 wSwap "execute_flash_position" cbArgs
+      (do
+        nestedSacTransfer e3.ctx wTokA (.contract wSwap) (.contract wCtrl) 2000
+        pure RuntimeVal.void) = ok (.void, e4) := by
+    unfold HostBridge.invokeContract HostBridge.liftHost
+    rw [hCbCall]; rfl
+  have h4Auth : e4.state.auth = env.state.auth := by
+    change stCb1.auth.popFrame = env.state.auth
+    rw [hCb1Auth]
+    change (e3.state.auth.pushFrame cbInv).popFrame = env.state.auth
+    rw [SourceAccountAuth.pop_pushed_frame_expires_pending_grants,
+      afterFailedChild_eq_self e3.state.auth (by rw [h3Auth, h2Auth]; exact hEnvTrackers),
+      h3Auth, h2Auth]
+  have h4NoS : e4.state.signedAuthorization = none := by
+    simp [e4, LedgerState.popAuthFrame, hCb1NoS]
+  have hWfA4 : WellFormedToken wTokA e4.state (updateBal wInitBal wSwap wCtrl 2000) :=
+    ⟨h4NoS, hWfACb1.ttlLive, hWfACb1.noRef, hWfACb1.noRefTtl,
+      hWfACb1.hasAsset, hWfACb1.hasMeta, hWfACb1.hasBal⟩
+  have hDepositEq : sacBalOf wTokA e4.state.store wCtrl - sacBalOf wTokA e3.state.store wCtrl = 2000 := by
+    have hEff := (nestedSacTransfer_balance_effect hCbTr').2.2 (by decide)
+    change sacBalOf wTokA stCb1.store wCtrl - sacBalOf wTokA e3.state.store wCtrl = 2000
+    rw [hEff.2.1]
+    change sacBalOf wTokA e3.state.store wCtrl + 2000 - sacBalOf wTokA e3.state.store wCtrl = 2000
+    omega
+  -- Step 4: Controller deposits `2000` `wTokA` to `wPool` (direct invoker `wCtrl`) and writes `colMarket1`
+  obtain ⟨e5, h5, h5Ctx, hWfA5, h5Auth, h5Ttl, h5NoS, _⟩ :=
+    sacTransferOn_direct_ok wCtrl wPool 2000
+      (by change e3.ctx = wCtx e3.ctx.contractId; rw [h3Ctx, h2Ctx]; rfl) hWfA4
+      (by rw [h4Auth, hEnvFrames]; rfl) (by rw [h4Auth, hEnvFrames])
+      (by simp [Auth.Invocation.isContractCall, Auth.creationFrameMarker]) rfl
+      (by rw [h4Auth]; exact hEnvTrackers)
+      (by simp [ProtocolAddrs.allParties, wAddrs]) (by simp [ProtocolAddrs.allParties, wAddrs])
+      (by decide) (by decide)
+      (by unfold updateBal wInitBal wUser wPool wCtrl wSwap; decide)
+      (by unfold updateBal wInitBal SacContractBalance.Fits wUser wPool wCtrl wSwap; decide)
+      (by unfold updateBal wInitBal SacContractBalance.Fits wUser wPool wCtrl wSwap; decide)
+  let colMkt1 : PoolMarketState :=
+    { req.colMarket with
+      cash := req.colMarket.cash + 2000
+      totalSupplied := req.colMarket.totalSupplied + 2000 }
+  obtain ⟨e6, h6, h6Ctx, h6Auth, _, _, _, _⟩ :=
+    invokeWriteEmit_ok e5 wPool "pool_supply" [StellarAsset.intValue 2000]
+      poolMarketCodec ⟨1, wTokA⟩ colMkt1 "pool_flash_supply" (StellarAsset.intValue 2000)
+      (by rw [h5Ctx]; change e3.ctx = wCtx e3.ctx.contractId; rw [h3Ctx, h2Ctx]; rfl) h5NoS
+      (by rw [h5Auth, h4Auth, hEnvFrames]; rfl)
+      (by rw [h5Auth, h4Auth]; exact hEnvTrackers)
+      (fun ref => by simp [poolMarketCodec])
+  -- Step 5-6: Persist `nextAccount` on `wCtrl` and emit `"flash_position"` with `fee = 0`
+  let nextAccount : AccountPositionState :=
+    { req.account with collateral := req.account.collateral + 2000, debt := req.account.debt + 1000 }
+  obtain ⟨e7, h7, _, _, _, _, _⟩ :=
+    storageSetOn_ok e6 wCtrl controllerAccountCodec 7 nextAccount
+      (by rw [h6Ctx, h5Ctx]; change e3.ctx = wCtx e3.ctx.contractId; rw [h3Ctx, h2Ctx]; rfl)
+  obtain ⟨e8, h8, _, _, _⟩ := emitEventOn_spec e7 wCtrl [.symbol "flash_position".toUTF8] (StellarAsset.intValue 0)
+  have hOpenOk : decide (0 < nextAccount.collateral ∧ 0 < nextAccount.debt) = true := by
+    unfold nextAccount req wAccount; decide
+  have hHealthyOk : isHealthyUsdWad nextAccount.collateral nextAccount.debt nextAccount.ltvBps
+      req.colPriceWad req.debtPriceWad req.colDecimals req.debtDecimals = true := by
+    unfold isHealthyUsdWad assetUsdWad nextAccount req wAccount WAD BPS; decide
+  have hFlow : flashPositionFlow wAddrs (.contract wUser) env req =
+      ok ((nextAccount, debtMkt1, colMkt1, 2000, 0), e8) := by
+    unfold flashPositionFlow
+    simp only [hAuth, hCond, requireCond_true, bind_ok]
+    change (do
+      let e2' ← invokeTransferWriteEmit env wPool "pool_borrow" [StellarAsset.intValue 1000]
+        wTokB (.contract wPool) (.contract wCtrl) 1000 poolMarketCodec ⟨1, wTokB⟩ debtMkt1
+        "pool_flash_borrow" (StellarAsset.intValue 1000)
+      let e3' ← sacTransferOn e2' wTokB (.contract wCtrl) (.contract wSwap) 1000
+      let colBalBefore := sacBalOf wTokA e3'.state.store wCtrl
+      let resCb ← HostBridge.invokeContract e3' wSwap "execute_flash_position" cbArgs
+        (do
+          nestedSacTransfer e3'.ctx wTokA (.contract wSwap) (.contract wCtrl) 2000
+          pure RuntimeVal.void)
+      let e4' := resCb.2
+      let colDeposit := sacBalOf wTokA e4'.state.store wCtrl - colBalBefore
+      let () ← requireCond (decide (2000 ≤ colDeposit))
+      let e5' ← sacTransferOn e4' wTokA (.contract wCtrl) (.contract wPool) colDeposit
+      let colMarket1' : PoolMarketState :=
+        { req.colMarket with
+          cash := req.colMarket.cash + colDeposit
+          totalSupplied := req.colMarket.totalSupplied + colDeposit }
+      let e6' ← invokeWriteEmit e5' wPool "pool_supply" [StellarAsset.intValue colDeposit]
+        poolMarketCodec ⟨1, wTokA⟩ colMarket1' "pool_flash_supply" (StellarAsset.intValue colDeposit)
+      let nextAcc' : AccountPositionState :=
+        { req.account with collateral := req.account.collateral + colDeposit, debt := req.account.debt + 1000 }
+      let () ← requireCond (decide (0 < nextAcc'.collateral ∧ 0 < nextAcc'.debt))
+      let () ← requireCond (isHealthyUsdWad nextAcc'.collateral nextAcc'.debt nextAcc'.ltvBps
+        req.colPriceWad req.debtPriceWad req.colDecimals req.debtDecimals)
+      let e7' ← storageSetOn e6' wCtrl controllerAccountCodec 7 nextAcc'
+      let e8' ← emitEventOn e7' wCtrl [.symbol "flash_position".toUTF8] (StellarAsset.intValue 0)
+      ok ((nextAcc', debtMkt1, colMarket1', colDeposit, (0 : Int)), e8')) =
+        ok ((nextAccount, debtMkt1, colMkt1, 2000, 0), e8)
+    rw [h2]; simp only [bind_ok]
+    rw [h3]; simp only [bind_ok]
+    rw [hCbInv]; simp only [bind_ok]
+    rw [hDepositEq]
+    have hMinOk : decide ((2000 : Int) ≤ 2000) = true := by decide
+    rw [hMinOk, requireCond_true]; simp only [bind_ok]
+    rw [h5]; simp only [bind_ok]
+    rw [h6]; simp only [bind_ok]
+    rw [hOpenOk, requireCond_true]; simp only [bind_ok]
+    rw [hHealthyOk, requireCond_true]; simp only [bind_ok]
+    rw [h7]; simp only [bind_ok]
+    rw [h8]; simp only [bind_ok]
+    rfl
+  have hSpec := flashPositionFlow_accounting_conservation_and_isolation wAddrs (.contract wUser) env e8 req
+    nextAccount debtMkt1 colMkt1 2000 0 wAddrs.allParties
+    wAddrs_distinct wTokB_disjoint wTokA_disjoint (by decide) wAddrs_distinct
+    (by simp [ProtocolAddrs.allParties, wAddrs]) (by simp [ProtocolAddrs.allParties, wAddrs])
+    (by simp [ProtocolAddrs.allParties, wAddrs, req]) hFlow
+  exact ⟨nextAccount, debtMkt1, colMkt1, e8, hFlow,
+    by unfold nextAccount req wAccount; decide,
+    by unfold nextAccount req wAccount; decide,
+    by unfold debtMkt1 req wMarket; decide,
+    by unfold debtMkt1 req wMarket; decide,
+    by unfold debtMkt1 req wMarket; decide,
+    by unfold colMkt1 req wMarket; decide,
+    by unfold colMkt1 req wMarket; decide,
+    hSpec.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+    hSpec.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+    hSpec.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+    hSpec.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
 
 end NonVacuity
 
