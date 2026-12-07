@@ -60,9 +60,7 @@ theorem require_non_empty_payments_iff {T : Type _} (env : aeneas_entrypoints_sh
     common.validation.require_non_empty_payments env payments = ok () ↔ payments ≠ [] := by
   unfold common.validation.require_non_empty_payments
   simp only [aeneas_entrypoints_shim.Vec.is_empty, bind_ok]
-  cases payments with
-  | nil => simp [massert]
-  | cons _ _ => simp [massert]
+  cases payments <;> simp [massert]
 
 /-- `require_wasm_receiver` succeeds iff the host reports the receiver's
 executable as `some (Executable.Wasm h)` — blocking EOA accounts, Stellar asset
@@ -76,13 +74,8 @@ theorem require_wasm_receiver_iff (env : aeneas_entrypoints_shim.Env)
   constructor
   · intro h
     obtain ⟨o, ho, h⟩ := bind_eq_ok h
-    cases o with
-    | none => simp [massert] at h
-    | some e =>
-      cases e with
-      | Wasm hash => exact ⟨hash, ho⟩
-      | StellarAsset => simp [massert] at h
-      | Account => simp [massert] at h
+    rcases o with _ | ⟨hash | _ | _⟩ <;> simp [massert] at h
+    exact ⟨hash, ho⟩
   · rintro ⟨hash, ho⟩
     simp [ho, massert]
 
@@ -100,11 +93,7 @@ Stateful cross-callback `with_flash_guard` enforcement over real Soroban
 flag before the callback, rejecting nested `requireAuthorizedCallerHost` even
 for valid authenticated callers with full `HostBridge.runAtomic` rollback, and
 clearing the flag on normal exit — is proved in
-`EntrypointsAeneas.Proofs.HostBridge` (`withFlashGuardHost_sets_flag_during_body`,
-`withFlashGuardHost_blocks_nested_requireNotFlashLoaning`,
-`withFlashGuardHost_blocks_nested_authorized_caller_rolls_back`,
-`withFlashGuardHost_clears_flag_on_success`, and
-`withFlashGuardHost_concrete_nonvacuous`). -/
+`EntrypointsAeneas.Proofs.HostBridge` (`withFlashGuardHost_*`). -/
 
 /-- Exact iff characterization of the Aeneas-extracted stateless
 `require_not_flash_loaning` check. For stateful temporary-storage enforcement
@@ -117,9 +106,7 @@ theorem require_not_flash_loaning_iff (env : aeneas_entrypoints_shim.Env) :
   · intro h
     obtain ⟨b, hb, hm⟩ := bind_eq_ok h
     have hnb := massert_eq_ok hm
-    cases b with
-    | false => exact hb
-    | true => simp at hnb
+    cases b <;> simp_all
   · intro h
     simp [h, massert]
 
@@ -149,18 +136,9 @@ theorem balance_delta_since_eq_ok (env : aeneas_entrypoints_shim.Env)
     aeneas_entrypoints_shim.token.Client.balance, bind_ok] at h
   obtain ⟨bal, hbal, h⟩ := bind_eq_ok h
   simp only [lift, bind_ok] at h
-  have hs := I128.checked_sub_bv_spec bal before
-  rw [show I128.checked_sub bal before = core.num.checked_sub_IScalar bal before from rfl] at h
-  cases hc : core.num.checked_sub_IScalar bal before with
-  | none =>
-    rw [hc] at h
-    simp [core.option.Option.unwrap_or_else,
-      ctrl_strat_aeneas.payments.balance_delta_since.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at h
-  | some d =>
-    rw [hc] at h hs
-    simp only [core.option.Option.unwrap_or_else, ok.injEq] at h
-    subst h
-    exact ⟨bal, hbal, hs.2.2.1⟩
+  exact ⟨bal, hbal, unwrap_or_else_checked_sub_eq_ok (fun _ => rfl)
+    (fun _ hc => by simp [core.option.Option.unwrap_or_else,
+      ctrl_strat_aeneas.payments.balance_delta_since.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at hc) h⟩
 
 theorem aggregate_payment_amount_spec (env : aeneas_entrypoints_shim.Env)
     (prev : Option Std.I128) (amount total : Std.I128)
@@ -169,24 +147,13 @@ theorem aggregate_payment_amount_spec (env : aeneas_entrypoints_shim.Env)
     total.val = (prev.getD 0#i128).val + amount.val := by
   unfold ctrl_strat_aeneas.payments.aggregate_payment_amount at h
   obtain ⟨_, hpos, h⟩ := bind_eq_ok h
-  have ha := (require_positive_amount_iff env amount).mp hpos
-  simp only [lift, bind_ok] at h
   have hbase : core.option.Option.unwrap_or prev 0#i128 = prev.getD 0#i128 := by
     cases prev <;> rfl
-  rw [hbase] at h
-  have hs := I128.checked_add_bv_spec (prev.getD 0#i128) amount
-  rw [show I128.checked_add (prev.getD 0#i128) amount =
-      core.num.checked_add_IScalar (prev.getD 0#i128) amount from rfl] at h
-  cases hc : core.num.checked_add_IScalar (prev.getD 0#i128) amount with
-  | none =>
-    rw [hc] at h
-    simp [core.option.Option.unwrap_or_else,
-      ctrl_strat_aeneas.payments.aggregate_payment_amount.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at h
-  | some s =>
-    rw [hc] at h hs
-    simp only [core.option.Option.unwrap_or_else, ok.injEq] at h
-    subst h
-    exact ⟨ha, hs.2.2.1⟩
+  simp only [lift, bind_ok, hbase] at h
+  refine ⟨(require_positive_amount_iff env amount).mp hpos,
+    unwrap_or_else_checked_add_eq_ok (fun _ => rfl)
+      (fun _ hc => by simp [core.option.Option.unwrap_or_else,
+        ctrl_strat_aeneas.payments.aggregate_payment_amount.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at hc) h⟩
 
 theorem aggregate_positive_payments_rejects_empty (env : aeneas_entrypoints_shim.Env) :
     ctrl_strat_aeneas.payments.aggregate_positive_payments env [] = fail .assertionFailure := by
@@ -306,6 +273,33 @@ theorem swap_tokens_or_passthrough_diff_token_rejects_empty_swap
 /-! ## 5. Strategy Entrypoints (`flash_loan`, `repay_debt_with_collateral`,
         `swap_collateral`, `swap_debt`, `flash_position`) -/
 
+/-- Helper lemma: `HubAssetKey` `PartialEq.eq` agrees with Lean propositional equality. -/
+theorem hub_asset_key_eq_true_iff (a b : common.types.pool.HubAssetKey) (r : Bool)
+    (h : common.types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq a b = ok r) :
+    r = true ↔ a = b := by
+  cases a with | mk h1 a1 =>
+  cases b with | mk h2 a2 =>
+  unfold common.types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq at h
+  simp only [aeneas_entrypoints_shim.Address.Insts.CoreCmpPartialEqAddress.eq] at h
+  by_cases hh : h1 = h2
+  · subst hh; simp only [↓reduceIte, ok.injEq] at h; subst h; simp
+  · simp only [hh, ↓reduceIte, ok.injEq] at h; subst h; simp [hh]
+
+private theorem hub_asset_key_ne_true_iff (a b : common.types.pool.HubAssetKey)
+    (r : Bool)
+    (h : core.cmp.impls.PartialEqShared.ne
+      common.types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey a b = ok r)
+    (hm : massert r = ok ()) :
+    a ≠ b := by
+  have hbt := massert_eq_ok hm
+  subst hbt
+  simp only [core.cmp.impls.PartialEqShared.ne, core.cmp.PartialEq.ne.default] at h
+  obtain ⟨eqb, heqb, hnot⟩ := bind_eq_ok h
+  simp only [ok.injEq] at hnot
+  intro heq
+  have := (hub_asset_key_eq_true_iff _ _ eqb heqb).mpr heq
+  subst this; simp at hnot
+
 /-- `process_flash_loan` enforces all entry gates before invoking the pool under
 the flash-loan reentrancy guard (stateless `is_flash_loan_ongoing` gate checked
 here; stateful cross-callback temporary-storage enforcement and atomic rollback
@@ -378,60 +372,24 @@ theorem process_repay_debt_with_collateral_enforces_invariants
   obtain ⟨_, hhub1, h⟩ := bind_eq_ok h
   obtain ⟨_, hhub2, h⟩ := bind_eq_ok h
   obtain ⟨account, hacc, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
-  obtain ⟨_, _, h⟩ := bind_eq_ok h
+  iterate 7 obtain ⟨_, _, h⟩ := bind_eq_ok h
   obtain ⟨cache1, _, h⟩ := bind_eq_ok h
   obtain ⟨b, hb, h⟩ := bind_eq_ok h
   obtain ⟨⟨acc1, c2⟩, hbranch, h⟩ := bind_eq_ok h
   have ⟨hc, hnf⟩ := require_authorized_caller_enforces_gates env caller hauth
-  have hbeq : b = true ↔ params.collateral = params.debt := by
-    cases hcol : params.collateral with | mk h1 a1 =>
-    cases hdbt : params.debt with | mk h2 a2 =>
-    rw [hcol, hdbt] at hb
-    unfold common.types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq at hb
-    simp only [aeneas_entrypoints_shim.Address.Insts.CoreCmpPartialEqAddress.eq] at hb
-    by_cases hh : h1 = h2
-    · subst hh
-      simp only [↓reduceIte, ok.injEq] at hb
-      subst hb
-      simp
-    · simp only [hh, ↓reduceIte, ok.injEq] at hb
-      subst hb
-      constructor
-      · intro hf; cases hf
-      · intro heq; injection heq with h'; exact absurd h' hh
-  have hsame : params.collateral = params.debt → params.swap = [] := by
-    intro heq
-    have hbt : b = true := hbeq.mpr heq
-    rw [hbt] at hbranch
+  have hbeq : b = true ↔ params.collateral = params.debt :=
+    hub_asset_key_eq_true_iff _ _ b hb
+  refine ⟨hc, hnf, (require_positive_amount_iff env params.collateral_amount).mp hpos,
+    hhub1, hhub2, ?_, ?_⟩
+  · intro heq
+    rw [hbeq.mpr heq] at hbranch
     simp only [↓reduceIte, aeneas_entrypoints_shim.Bytes.is_empty, bind_ok] at hbranch
     obtain ⟨_, hsw, _⟩ := bind_eq_ok hbranch
     have hsw' := massert_eq_ok hsw
     cases hs : params.swap with
     | nil => rfl
     | cons _ _ => rw [hs] at hsw'; simp at hsw'
-  have hclose : params.close_position = true →
-      ∃ (account : common.types.controller.Account)
-        (cache1 : ctrl_strat_aeneas.context.Context)
-        (account1 : common.types.controller.Account)
-        (cache2 : ctrl_strat_aeneas.context.Context),
-        ctrl_strat_aeneas.storage.get_account env params.account_id = ok account ∧
-        ((params.collateral = params.debt ∧
-          ∃ settled,
-            ctrl_strat_aeneas.strategies.legs.net_settle_collateral_against_debt
-              env account cache1 params.collateral params.collateral_amount
-              ctrl_strat_aeneas.events.PositionAction.RpColNet = ok (settled, account1, cache2)) ∨
-         (params.collateral ≠ params.debt ∧
-          ctrl_strat_aeneas.strategies.repay_debt_with_collateral.repay_via_collateral_swap
-            env caller account cache1 params.collateral params.collateral_amount
-            params.debt params.swap = ok (account1, cache2))) ∧
-        account1.borrow_positions = [] := by
-    intro hcl
+  · intro hcl
     rw [hcl] at h
     simp only [↓reduceIte] at h
     obtain ⟨_, hcls, _⟩ := bind_eq_ok h
@@ -455,29 +413,9 @@ theorem process_repay_debt_with_collateral_enforces_invariants
       cases c2; cases c2'
       exact Or.inl ⟨heq, settled, hns⟩
     | false =>
-      have hne : params.collateral ≠ params.debt := fun heq => by
-        have := hbeq.mpr heq; cases this
+      have hne : params.collateral ≠ params.debt := fun heq => by cases hbeq.mpr heq
       simp only [Bool.false_eq_true, ↓reduceIte] at hbranch
       exact Or.inr ⟨hne, hbranch⟩
-  exact ⟨hc, hnf, (require_positive_amount_iff env params.collateral_amount).mp hpos,
-    hhub1, hhub2, hsame, hclose⟩
-
-/-- Helper lemma: `HubAssetKey` `PartialEq.eq` agrees with Lean propositional equality. -/
-theorem hub_asset_key_eq_true_iff (a b : common.types.pool.HubAssetKey) (r : Bool)
-    (h : common.types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq a b = ok r) :
-    r = true ↔ a = b := by
-  cases a with | mk h1 a1 =>
-  cases b with | mk h2 a2 =>
-  unfold common.types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq at h
-  simp only [aeneas_entrypoints_shim.Address.Insts.CoreCmpPartialEqAddress.eq] at h
-  by_cases hh : h1 = h2
-  · subst hh
-    simp only [↓reduceIte, ok.injEq] at h
-    subst h
-    simp
-  · simp only [hh, ↓reduceIte, ok.injEq] at h
-    subst h
-    simp [hh]
 
 /-- `process_swap_collateral` enforces auth, flash-guard, distinct source/target
 hub-asset keys (`current ≠ new`), active source hub, and `0 < from_amount`. -/
@@ -499,17 +437,8 @@ theorem process_swap_collateral_enforces_invariants
   obtain ⟨_, hhub, h⟩ := bind_eq_ok h
   obtain ⟨_, hpos, _⟩ := bind_eq_ok h
   have ⟨hc, hnf⟩ := require_authorized_caller_enforces_gates env caller hauth
-  have hbt := massert_eq_ok hm
-  subst hbt
-  simp only [core.cmp.impls.PartialEqShared.ne,
-    core.cmp.PartialEq.ne.default] at hne
-  obtain ⟨eqb, heqb, hnot⟩ := bind_eq_ok hne
-  simp only [ok.injEq] at hnot
-  have hdiff : params.current ≠ params.new := by
-    intro heq
-    have := (hub_asset_key_eq_true_iff _ _ eqb heqb).mpr heq
-    subst this; simp at hnot
-  exact ⟨hc, hnf, hdiff, hhub, (require_positive_amount_iff env params.from_amount).mp hpos⟩
+  exact ⟨hc, hnf, hub_asset_key_ne_true_iff _ _ b hne hm, hhub,
+    (require_positive_amount_iff env params.from_amount).mp hpos⟩
 
 /-- `process_swap_debt` enforces auth, flash-guard, distinct existing/new debt
 keys (`existing_debt ≠ new_debt`), active existing-debt hub, and
@@ -531,17 +460,8 @@ theorem process_swap_debt_enforces_invariants
   obtain ⟨_, hhub, h⟩ := bind_eq_ok h
   obtain ⟨_, hpos, _⟩ := bind_eq_ok h
   have ⟨hc, hnf⟩ := require_authorized_caller_enforces_gates env caller hauth
-  have hbt := massert_eq_ok hm
-  subst hbt
-  simp only [core.cmp.impls.PartialEqShared.ne,
-    core.cmp.PartialEq.ne.default] at hne
-  obtain ⟨eqb, heqb, hnot⟩ := bind_eq_ok hne
-  simp only [ok.injEq] at hnot
-  have hdiff : params.existing_debt ≠ params.new_debt := by
-    intro heq
-    have := (hub_asset_key_eq_true_iff _ _ eqb heqb).mpr heq
-    subst this; simp at hnot
-  exact ⟨hc, hnf, hdiff, hhub, (require_positive_amount_iff env params.new_debt_amount).mp hpos⟩
+  exact ⟨hc, hnf, hub_asset_key_ne_true_iff _ _ b hne hm, hhub,
+    (require_positive_amount_iff env params.new_debt_amount).mp hpos⟩
 
 /-- **Flash-Position Open Invariant (`require_flash_position_still_open`)**:
 Exact iff characterization — succeeds iff the account has non-empty collateral
@@ -567,45 +487,29 @@ theorem require_flash_position_still_open_iff
   simp only [aeneas_entrypoints_shim.Map.is_empty, hclone, bind_ok]
   constructor
   · intro h
-    cases hs : account.supply_positions with
-    | nil =>
-      rw [hs] at h
-      cases hb : account.borrow_positions with
-      | nil => rw [hb] at h; simp [massert] at h
-      | cons _ _ =>
-        rw [hb] at h
-        simp only [List.isEmpty_nil, List.isEmpty_cons, ↓reduceIte, massert, bind_ok] at h
-        obtain ⟨_, _, h⟩ := bind_eq_ok h
-        obtain ⟨_, _, h⟩ := bind_eq_ok h
-        obtain ⟨o, _, h⟩ := bind_eq_ok h
-        cases o with
-        | none => simp at h
-        | some pos =>
-          obtain ⟨_, _, h2⟩ := bind_eq_ok h
-          simp at h2
-    | cons _ _ =>
-      rw [hs] at h
-      cases hb : account.borrow_positions with
-      | nil => rw [hb] at h; simp [massert] at h
-      | cons _ _ =>
-        rw [hb] at h
-        simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, massert, bind_ok] at h
-        obtain ⟨_, _, h⟩ := bind_eq_ok h
-        obtain ⟨_, _, h⟩ := bind_eq_ok h
-        obtain ⟨o, ho, h⟩ := bind_eq_ok h
-        cases o with
-        | none => simp at h
-        | some pos =>
-          obtain ⟨_, hpos, _⟩ := bind_eq_ok h
-          have hpos' := massert_eq_ok hpos
-          change 0#i128 < pos.scaled_amount at hpos'
-          rw [IScalar.lt_equiv] at hpos'
-          refine ⟨List.cons_ne_nil _ _, List.cons_ne_nil _ _, pos, ?_, by simpa using hpos'⟩
-          simpa [hb] using ho
+    cases hs : account.supply_positions <;> cases hb : account.borrow_positions <;>
+      simp only [hs, hb, List.isEmpty_nil, List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte,
+        massert, bind_ok] at h
+    · simp at h
+    · obtain ⟨_, _, h⟩ := bind_eq_ok h; obtain ⟨_, _, h⟩ := bind_eq_ok h
+      obtain ⟨o, _, h⟩ := bind_eq_ok h; cases o with
+      | none => simp at h
+      | some _ => obtain ⟨_, _, h2⟩ := bind_eq_ok h; simp at h2
+    · simp at h
+    · obtain ⟨_, _, h⟩ := bind_eq_ok h; obtain ⟨_, _, h⟩ := bind_eq_ok h
+      obtain ⟨o, ho, h⟩ := bind_eq_ok h; cases o with
+      | none => simp at h
+      | some pos =>
+        obtain ⟨_, hpos, _⟩ := bind_eq_ok h
+        have hpos' := massert_eq_ok hpos
+        change 0#i128 < pos.scaled_amount at hpos'
+        rw [IScalar.lt_equiv] at hpos'
+        exact ⟨List.cons_ne_nil _ _, List.cons_ne_nil _ _, pos, by simpa [hb] using ho,
+          by simpa using hpos'⟩
   · rintro ⟨hs, hb, pos, hget, hpos⟩
     cases hsc : account.supply_positions with
     | nil => exact absurd hsc hs
-    | cons sh st =>
+    | cons _ _ =>
       cases hbc : account.borrow_positions with
       | nil => exact absurd hbc hb
       | cons bh bt =>
@@ -622,9 +526,9 @@ theorem swap_tokens_or_passthrough_same_token_nonvacuous :
     ctrl_strat_aeneas.strategies.swap.swap_tokens_or_passthrough
       () 1 2 500#i128 2 [] = ok 500#i128 ∧
     ctrl_strat_aeneas.strategies.swap.swap_tokens_or_passthrough
-      () 1 2 500#i128 2 [1#u8] = fail .assertionFailure := by
-  exact ⟨(swap_tokens_or_passthrough_same_token () 1 2 500#i128 []).1 rfl,
-    (swap_tokens_or_passthrough_same_token () 1 2 500#i128 [1#u8]).2 (List.cons_ne_nil _ _)⟩
+      () 1 2 500#i128 2 [1#u8] = fail .assertionFailure :=
+  ⟨(swap_tokens_or_passthrough_same_token () 1 2 500#i128 []).1 rfl,
+   (swap_tokens_or_passthrough_same_token () 1 2 500#i128 [1#u8]).2 (List.cons_ne_nil _ _)⟩
 
 /-- Non-vacuity witness for `aggregate_payment_amount`: concrete positive
 payment `250` added onto `some 100` succeeds with `ok 350`. -/

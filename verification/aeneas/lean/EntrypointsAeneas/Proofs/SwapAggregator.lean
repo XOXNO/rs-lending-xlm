@@ -3,7 +3,7 @@ Formal security proofs directly against the Aeneas-extracted production
 `contracts/swap-aggregator/src/{constants,math,vault,fees,storage}.rs`:
 
 - Overflow-checked arithmetic (`checked_add`, `checked_mul`, `scale_amount`)
-  and `I256`-backed exact ratio scaling (`IsFloor`, `IsCeil`).
+  and ratio-scaling input validation (`scale_amount`).
 - Residual dust allowance lower bound (`≥ RESIDUAL_DUST_FLOOR = 1000`).
 - Vault balance & lifetime-credited accounting (no negative deposits/withdraws,
   no overdrafts, withdrawals never shrink lifetime `credited`).
@@ -16,10 +16,8 @@ Formal security proofs directly against the Aeneas-extracted production
   reserve/release non-negativity & underflow protection.
 -/
 import EntrypointsAeneas.Proofs.HostBridge
-import FixedPoint.Spec
 
 open Aeneas Aeneas.Std Result
-open FixedPoint.Spec
 open entrypoints_aeneas
 open EntrypointsAeneas.Proofs.HostBridge
 
@@ -32,36 +30,18 @@ theorem checked_add_eq_ok (env : aeneas_entrypoints_shim.Env) (a b r : Std.I128)
     r.val = a.val + b.val := by
   unfold swap_agg_aeneas.math.checked_add at h
   simp only [lift, bind_ok] at h
-  have hs := I128.checked_add_bv_spec a b
-  rw [show I128.checked_add a b = core.num.checked_add_IScalar a b from rfl] at h
-  cases hc : core.num.checked_add_IScalar a b with
-  | none =>
-    rw [hc] at h
-    simp [core.option.Option.unwrap_or_else,
-      swap_agg_aeneas.math.checked_add.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at h
-  | some s =>
-    rw [hc] at h hs
-    simp [core.option.Option.unwrap_or_else] at h
-    subst h
-    exact hs.2.2.1
+  exact unwrap_or_else_checked_add_eq_ok (fun _ => rfl)
+    (fun _ hc => by simp [core.option.Option.unwrap_or_else,
+      swap_agg_aeneas.math.checked_add.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at hc) h
 
 theorem checked_mul_eq_ok (env : aeneas_entrypoints_shim.Env) (a b r : Std.I128)
     (h : swap_agg_aeneas.math.checked_mul env a b = ok r) :
     r.val = a.val * b.val := by
   unfold swap_agg_aeneas.math.checked_mul at h
   simp only [lift, bind_ok] at h
-  have hs := I128.checked_mul_bv_spec a b
-  rw [show I128.checked_mul a b = core.num.checked_mul_IScalar a b from rfl] at h
-  cases hc : core.num.checked_mul_IScalar a b with
-  | none =>
-    rw [hc] at h
-    simp [core.option.Option.unwrap_or_else,
-      swap_agg_aeneas.math.checked_mul.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at h
-  | some s =>
-    rw [hc] at h hs
-    simp [core.option.Option.unwrap_or_else] at h
-    subst h
-    exact hs.2.2.1
+  exact unwrap_or_else_checked_mul_eq_ok (fun _ => rfl)
+    (fun _ hc => by simp [core.option.Option.unwrap_or_else,
+      swap_agg_aeneas.math.checked_mul.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at hc) h
 
 theorem residual_allowance_ge_floor (credited r : Std.I128)
     (h : swap_agg_aeneas.constants.residual_allowance credited = ok r) :
@@ -73,14 +53,11 @@ theorem residual_allowance_ge_floor (credited r : Std.I128)
   obtain ⟨q, hq, hret⟩ := bind_eq_ok h
   simp only [ok.injEq] at hret
   subst hret
-  have hmax : (core.cmp.impls.OrdI128.max q 1000#i128).val = max q.val 1000 := by
-    simp
-  rw [hmax]
+  rw [i128_max_val]
   refine ⟨le_max_right _ _, fun hnn => ?_⟩
-  have hval := i128_div_eq_ok_of_nonneg_pos hnn (by decide) hq
-  rw [hval]; rfl
+  rw [i128_div_eq_ok_of_nonneg_pos hnn (by decide) hq]; rfl
 
-/-! ## 2. `scale_amount`: Input Validation & Rounding -/
+/-! ## 2. `scale_amount`: Input Validation -/
 
 theorem scale_amount_rejects_neg_amount (env : aeneas_entrypoints_shim.Env)
     (amount num den : Std.I128) (rnd : common.math.RatioRounding)
@@ -117,11 +94,9 @@ theorem scale_amount_ok_implies_valid_operands (env : aeneas_entrypoints_shim.En
   obtain ⟨_, h1, h⟩ := bind_eq_ok h
   obtain ⟨_, h2, h⟩ := bind_eq_ok h
   obtain ⟨_, h3, _⟩ := bind_eq_ok h
-  have h1' := massert_eq_ok h1
-  have h2' := massert_eq_ok h2
-  have h3' := massert_eq_ok h3
-  rw [IScalar.lt_equiv] at h1' h2'
-  rw [IScalar.le_equiv] at h3'
+  have h1' := massert_eq_ok h1; rw [IScalar.lt_equiv] at h1'
+  have h2' := massert_eq_ok h2; rw [IScalar.lt_equiv] at h2'
+  have h3' := massert_eq_ok h3; rw [IScalar.le_equiv] at h3'
   simp at h1' h2' h3'
   omega
 
@@ -136,10 +111,7 @@ theorem map_get_set_same {K V : Type _} (m : aeneas_entrypoints_shim.Map K V) (k
   | nil => simp [mapSetAux]
   | cons hd tl ih =>
     rcases hd with ⟨k', v'⟩
-    simp only [mapSetAux]
-    by_cases heq : k' = k
-    · simp [heq]
-    · simp [heq, ih]
+    by_cases heq : k' = k <;> simp [mapSetAux, heq, ih]
 
 open Classical in
 theorem map_get_set_other {K V : Type _} (m : aeneas_entrypoints_shim.Map K V)
@@ -154,12 +126,9 @@ theorem map_get_set_other {K V : Type _} (m : aeneas_entrypoints_shim.Map K V)
     rcases hd with ⟨k', v'⟩
     simp only [mapSetAux]
     by_cases h1 : k' = k
-    · subst h1
-      simp [hne.symm]
+    · subst h1; simp [hne.symm]
     · simp only [h1, ↓reduceIte, List.find?_cons]
-      by_cases h2 : k' = k2
-      · simp [h2]
-      · simp [h2, ih]
+      by_cases h2 : k' = k2 <;> simp [h2, ih]
 
 /-- Pure projection of a `Vault`'s tracked balance for `token`. -/
 noncomputable def vaultBal (v : swap_agg_aeneas.vault.Vault)
@@ -193,6 +162,56 @@ theorem vault_credited_of_eq (v : swap_agg_aeneas.vault.Vault)
     aeneas_entrypoints_shim.Map.get, core.option.Option.unwrap_or]
   cases List.find? (fun e => @decide (e.1 = tok) (Classical.propDecidable _)) v.credited <;> rfl
 
+private theorem vaultBal_set_same (v : swap_agg_aeneas.vault.Vault)
+    (tok : aeneas_entrypoints_shim.Address) (val : Std.I128)
+    (cred : aeneas_entrypoints_shim.Map aeneas_entrypoints_shim.Address Std.I128) :
+    vaultBal { v with balances := mapSetAux tok val v.balances, credited := cred } tok = val := by
+  have hb := vault_balance_of_eq
+    { v with balances := mapSetAux tok val v.balances, credited := cred } tok
+  unfold swap_agg_aeneas.vault.Vault.balance_of at hb
+  simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, bind_ok,
+    map_get_set_same, core.option.Option.unwrap_or, ok.injEq] at hb
+  exact hb.symm
+
+private theorem vaultBal_set_other (v : swap_agg_aeneas.vault.Vault)
+    (tok t : aeneas_entrypoints_shim.Address) (val : Std.I128) (hne : t ≠ tok)
+    (cred : aeneas_entrypoints_shim.Map aeneas_entrypoints_shim.Address Std.I128) :
+    vaultBal { v with balances := mapSetAux tok val v.balances, credited := cred } t =
+      vaultBal v t := by
+  have hb1 := vault_balance_of_eq
+    { v with balances := mapSetAux tok val v.balances, credited := cred } t
+  have hb2 := vault_balance_of_eq v t
+  unfold swap_agg_aeneas.vault.Vault.balance_of at hb1 hb2
+  simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, bind_ok,
+    map_get_set_other _ _ _ _ hne] at hb1 hb2
+  rw [hb1] at hb2
+  simpa only [ok.injEq] using hb2
+
+private theorem vaultCred_set_same (v : swap_agg_aeneas.vault.Vault)
+    (tok : aeneas_entrypoints_shim.Address) (val : Std.I128)
+    (bal : aeneas_entrypoints_shim.Map aeneas_entrypoints_shim.Address Std.I128) :
+    vaultCred { v with balances := bal, credited := mapSetAux tok val v.credited } tok = val := by
+  have hc := vault_credited_of_eq
+    { v with balances := bal, credited := mapSetAux tok val v.credited } tok
+  unfold swap_agg_aeneas.vault.Vault.credited_of at hc
+  simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, bind_ok,
+    map_get_set_same, core.option.Option.unwrap_or, ok.injEq] at hc
+  exact hc.symm
+
+private theorem vaultCred_set_other (v : swap_agg_aeneas.vault.Vault)
+    (tok t : aeneas_entrypoints_shim.Address) (val : Std.I128) (hne : t ≠ tok)
+    (bal : aeneas_entrypoints_shim.Map aeneas_entrypoints_shim.Address Std.I128) :
+    vaultCred { v with balances := bal, credited := mapSetAux tok val v.credited } t =
+      vaultCred v t := by
+  have hc1 := vault_credited_of_eq
+    { v with balances := bal, credited := mapSetAux tok val v.credited } t
+  have hc2 := vault_credited_of_eq v t
+  unfold swap_agg_aeneas.vault.Vault.credited_of at hc1 hc2
+  simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, bind_ok,
+    map_get_set_other _ _ _ _ hne] at hc1 hc2
+  rw [hc1] at hc2
+  simpa only [ok.injEq] using hc2
+
 /-- `Vault::withdraw` rejects negative amounts and overdrafts; on success it
 decreases `balance_of(token)` by exactly `amount`, preserves every other token's
 balance, and NEVER alters `credited_of` for any token. -/
@@ -206,44 +225,25 @@ theorem vault_withdraw_spec (v v' : swap_agg_aeneas.vault.Vault)
     (∀ t, vaultCred v' t = vaultCred v t) := by
   unfold swap_agg_aeneas.vault.Vault.withdraw at h
   obtain ⟨_, hnn, h⟩ := bind_eq_ok h
-  have hnn' := massert_eq_ok hnn
   have hge0 : 0 ≤ amt.val := by
-    rcases (by simpa [Bool.or_eq_true, IScalar.lt_equiv] using hnn' : amt = 0#i128 ∨ 0 ≤ amt.val)
-      with rfl | hge
+    rcases (by simpa [Bool.or_eq_true, IScalar.lt_equiv] using massert_eq_ok hnn :
+        amt = 0#i128 ∨ 0 ≤ amt.val) with rfl | hge
     · simp
     · exact hge
   by_cases hz : amt = 0#i128
-  · subst hz
-    simp only [↓reduceIte, ok.injEq] at h
-    subst h
-    refine ⟨by omega, fun hpos => by simp at hpos, by simp, fun _ _ => rfl, fun _ => rfl⟩
+  · subst hz; simp only [↓reduceIte, ok.injEq] at h; subst h
+    exact ⟨by omega, fun hpos => by simp at hpos, by simp, fun _ _ => rfl, fun _ => rfl⟩
   · simp only [hz, ↓reduceIte, vault_balance_of_eq, bind_ok] at h
     obtain ⟨_, hle, h⟩ := bind_eq_ok h
-    have hle' := massert_eq_ok hle
     have hbal : amt.val ≤ (vaultBal v tok).val := by
-      rw [IScalar.lt_equiv] at hle'; omega
+      have hle' := massert_eq_ok hle; rw [IScalar.lt_equiv] at hle'; omega
     simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, bind_ok] at h
     obtain ⟨diff, hdiff, h⟩ := bind_eq_ok h
     simp only [aeneas_entrypoints_shim.Map.set, bind_ok, ok.injEq] at h
     subst h
-    have hbv : diff.val = (vaultBal v tok).val - amt.val := i128_sub_eq_ok hdiff
-    refine ⟨hge0, fun _ => hbal, ?_, ?_, fun _ => rfl⟩
-    · have hg := map_get_set_same v.balances tok diff
-      have hb' := vault_balance_of_eq { v with balances := mapSetAux tok diff v.balances } tok
-      unfold swap_agg_aeneas.vault.Vault.balance_of at hb'
-      simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, bind_ok, hg,
-        core.option.Option.unwrap_or, ok.injEq] at hb'
-      rw [← hb', hbv]
-    · intro t hne
-      have hg := map_get_set_other v.balances tok t diff hne
-      have hb1 := vault_balance_of_eq { v with balances := mapSetAux tok diff v.balances } t
-      have hb2 := vault_balance_of_eq v t
-      unfold swap_agg_aeneas.vault.Vault.balance_of at hb1 hb2
-      simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, bind_ok] at hb1 hb2
-      rw [hg] at hb1
-      rw [hb1] at hb2
-      simp only [ok.injEq] at hb2
-      exact hb2
+    refine ⟨hge0, fun _ => hbal, ?_, fun t hne => vaultBal_set_other v tok t diff hne v.credited,
+      fun _ => rfl⟩
+    rw [vaultBal_set_same, i128_sub_eq_ok hdiff]
 
 /-- `Vault::deposit` rejects negative amounts; on success it increases BOTH
 `balance_of(token)` and `credited_of(token)` by exact `amount`, preserving
@@ -258,82 +258,37 @@ theorem vault_deposit_spec (v v' : swap_agg_aeneas.vault.Vault)
     (∀ t, t ≠ tok → vaultCred v' t = vaultCred v t) := by
   unfold swap_agg_aeneas.vault.Vault.deposit at h
   obtain ⟨_, hnn, h⟩ := bind_eq_ok h
-  have hnn' := massert_eq_ok hnn
   have hge0 : 0 ≤ amt.val := by
-    rcases (by simpa [Bool.or_eq_true, IScalar.lt_equiv] using hnn' : amt = 0#i128 ∨ 0 ≤ amt.val)
-      with rfl | hge
+    rcases (by simpa [Bool.or_eq_true, IScalar.lt_equiv] using massert_eq_ok hnn :
+        amt = 0#i128 ∨ 0 ≤ amt.val) with rfl | hge
     · simp
     · exact hge
   by_cases hz : amt = 0#i128
-  · subst hz
-    simp only [↓reduceIte, ok.injEq] at h
-    subst h
-    refine ⟨by omega, by simp, by simp, fun _ _ => rfl, fun _ _ => rfl⟩
+  · subst hz; simp only [↓reduceIte, ok.injEq] at h; subst h
+    exact ⟨by omega, by simp, by simp, fun _ _ => rfl, fun _ _ => rfl⟩
   · simp only [hz, ↓reduceIte, vault_balance_of_eq, lift, bind_ok] at h
-    have hs1 := I128.checked_add_bv_spec (vaultBal v tok) amt
-    rw [show I128.checked_add (vaultBal v tok) amt =
-        core.num.checked_add_IScalar (vaultBal v tok) amt from rfl] at h
-    cases hc1 : core.num.checked_add_IScalar (vaultBal v tok) amt with
-    | none =>
-      rw [hc1] at h
-      simp [core.option.Option.unwrap_or_else,
-        swap_agg_aeneas.vault.Vault.deposit.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at h
-    | some newBal =>
-      rw [hc1] at h hs1
-      simp only [core.option.Option.unwrap_or_else, bind_ok,
-        aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
-        aeneas_entrypoints_shim.Map.set, vault_credited_of_eq] at h
-      have hcredEq : vaultCred { v with balances := mapSetAux tok newBal v.balances } tok =
-          vaultCred v tok := rfl
-      rw [hcredEq] at h
-      have hs2 := I128.checked_add_bv_spec (vaultCred v tok) amt
-      rw [show I128.checked_add (vaultCred v tok) amt =
-          core.num.checked_add_IScalar (vaultCred v tok) amt from rfl] at h
-      cases hc2 : core.num.checked_add_IScalar (vaultCred v tok) amt with
-      | none =>
-        rw [hc2] at h
-        simp [swap_agg_aeneas.vault.Vault.deposit.closure_1.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at h
-      | some newCred =>
-        rw [hc2] at h hs2
-        simp only [bind_ok, ok.injEq] at h
-        subst h
-        refine ⟨hge0, ?_, ?_, ?_, ?_⟩
-        · have hg := map_get_set_same v.balances tok newBal
-          have hb := vault_balance_of_eq
-            { v with balances := mapSetAux tok newBal v.balances,
-                     credited := mapSetAux tok newCred v.credited } tok
-          unfold swap_agg_aeneas.vault.Vault.balance_of at hb
-          simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, bind_ok, hg,
-            core.option.Option.unwrap_or, ok.injEq] at hb
-          rw [← hb]; exact hs1.2.2.1
-        · have hg := map_get_set_same v.credited tok newCred
-          have hc := vault_credited_of_eq
-            { v with balances := mapSetAux tok newBal v.balances,
-                     credited := mapSetAux tok newCred v.credited } tok
-          unfold swap_agg_aeneas.vault.Vault.credited_of at hc
-          simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, bind_ok, hg,
-            core.option.Option.unwrap_or, ok.injEq] at hc
-          rw [← hc]; exact hs2.2.2.1
-        · intro t hne
-          have hg := map_get_set_other v.balances tok t newBal hne
-          have hb1 := vault_balance_of_eq
-            { v with balances := mapSetAux tok newBal v.balances,
-                     credited := mapSetAux tok newCred v.credited } t
-          have hb2 := vault_balance_of_eq v t
-          unfold swap_agg_aeneas.vault.Vault.balance_of at hb1 hb2
-          simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, bind_ok] at hb1 hb2
-          rw [hg] at hb1; rw [hb1] at hb2
-          simp only [ok.injEq] at hb2; exact hb2
-        · intro t hne
-          have hg := map_get_set_other v.credited tok t newCred hne
-          have hc1' := vault_credited_of_eq
-            { v with balances := mapSetAux tok newBal v.balances,
-                     credited := mapSetAux tok newCred v.credited } t
-          have hc2' := vault_credited_of_eq v t
-          unfold swap_agg_aeneas.vault.Vault.credited_of at hc1' hc2'
-          simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, bind_ok] at hc1' hc2'
-          rw [hg] at hc1'; rw [hc1'] at hc2'
-          simp only [ok.injEq] at hc2'; exact hc2'
+    obtain ⟨newBal, hnewBal, h⟩ := bind_eq_ok h
+    have hBalVal := unwrap_or_else_checked_add_eq_ok (fun _ => rfl)
+      (fun _ hc => by simp [core.option.Option.unwrap_or_else,
+        swap_agg_aeneas.vault.Vault.deposit.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at hc)
+      hnewBal
+    simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
+      aeneas_entrypoints_shim.Map.set, bind_ok, vault_credited_of_eq] at h
+    have hcredEq : vaultCred { v with balances := mapSetAux tok newBal v.balances } tok =
+        vaultCred v tok := rfl
+    rw [hcredEq] at h
+    obtain ⟨newCred, hnewCred, h⟩ := bind_eq_ok h
+    have hCredVal := unwrap_or_else_checked_add_eq_ok (fun _ => rfl)
+      (fun _ hc => by simp [core.option.Option.unwrap_or_else,
+        swap_agg_aeneas.vault.Vault.deposit.closure_1.Insts.CoreOpsFunctionFnOnceTupleI128.call_once] at hc)
+      hnewCred
+    simp only [ok.injEq] at h
+    subst h
+    exact ⟨hge0,
+      by rw [vaultBal_set_same, hBalVal],
+      by rw [vaultCred_set_same, hCredVal],
+      fun t hne => vaultBal_set_other v tok t newBal hne _,
+      fun t hne => vaultCred_set_other v tok t newCred hne _⟩
 
 /-! ## 4. Fee Cap, Fee Bounds & Exact Conservation (`fees.rs`) -/
 
@@ -374,8 +329,7 @@ theorem checked_protocol_fee_bps_enforces_cap (env : aeneas_entrypoints_shim.Env
       min (2^32 - 1) (referral_bps.val + p.val) := by
     simp only [core.num.U32.saturating_add, UScalar.saturating_add, UScalar.val,
       BitVec.toNat_ofNat, UScalar.max_UScalarTy_U32_eq, U32.max, U32.numBits, UScalarTy.numBits]
-    have : min (2^32 - 1) (referral_bps.val + p.val) < 2^32 := by omega
-    exact Nat.mod_eq_of_lt this
+    exact Nat.mod_eq_of_lt (by omega)
   have h1000 : (1000#u32 : Std.U32).val = 1000 := by decide
   rw [hsat, h1000] at hcap'
   omega
@@ -393,24 +347,20 @@ theorem fee_amount_eq_ok (env : aeneas_entrypoints_shim.Env)
   unfold swap_agg_aeneas.fees.fee_amount common.constants.shared.BPS at h
   simp only [lift, bind_ok] at h
   obtain ⟨prod, hmul, hdiv⟩ := bind_eq_ok h
-  have hcast := u32_hcast_i128_val fee_bps
   have hprod : prod.val = balance.val * fee_bps.val := by
-    rw [checked_mul_eq_ok env balance _ prod hmul, hcast]
-  have hpnn : 0 ≤ prod.val := by
-    rw [hprod]; positivity
+    rw [checked_mul_eq_ok env balance _ prod hmul, u32_hcast_i128_val]
+  have hpnn : 0 ≤ prod.val := by rw [hprod]; positivity
   have hqval : f.val = (balance.val * fee_bps.val) / 10000 := by
-    have hd := i128_div_eq_ok_of_nonneg_pos hpnn (by decide) hdiv
-    rw [hd, hprod]; rfl
+    rw [i128_div_eq_ok_of_nonneg_pos hpnn (by decide) hdiv, hprod]; rfl
   refine ⟨by rw [hqval]; omega, hqval, by rw [hqval]; omega, fun hle => ?_⟩
   rw [hqval]
-  have h1 : balance.val * (fee_bps.val : Int) ≤ balance.val * 1000 := by nlinarith
+  have : balance.val * (fee_bps.val : Int) ≤ balance.val * 1000 := by nlinarith
   omega
 
 /-- `fee_amounts` returns `(0, 0)` when `referral_id = 0` or `amount ≤ 0`. -/
 theorem fee_amounts_zero_when_no_referral (env : aeneas_entrypoints_shim.Env) (amount : Std.I128) :
     swap_agg_aeneas.fees.fee_amounts env amount 0#u64 = ok (0#i128, 0#i128) := by
-  unfold swap_agg_aeneas.fees.fee_amounts
-  simp
+  unfold swap_agg_aeneas.fees.fee_amounts; simp
 
 theorem fee_amounts_zero_when_nonpos (env : aeneas_entrypoints_shim.Env)
     (amount : Std.I128) (referral_id : Std.U64) (hle : amount.val ≤ 0) :
@@ -437,16 +387,15 @@ theorem fee_amounts_bounds (env : aeneas_entrypoints_shim.Env)
   by_cases hr : referral_id = 0#u64
   · simp only [hr, ↓reduceIte, ok.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact ⟨by simp, by simp, fun _ => ⟨by simp, by simp⟩, fun hp => by simp; omega⟩
+    exact ⟨by simp, by simp, fun _ => ⟨by simp, by simp⟩, fun _ => by simp; omega⟩
   · simp only [hr, ↓reduceIte] at h
     by_cases hle : amount ≤ 0#i128
     · simp only [hle, ↓reduceIte, ok.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
-      exact ⟨by simp, by simp, fun _ => ⟨by simp, by simp⟩, fun hp => by simp; omega⟩
-    · have hpos : 0 < amount.val := by
-        rw [IScalar.le_equiv] at hle; simp at hle; omega
+      exact ⟨by simp, by simp, fun _ => ⟨by simp, by simp⟩, fun _ => by simp; omega⟩
+    · have hpos : 0 < amount.val := by rw [IScalar.le_equiv] at hle; simp at hle; omega
       simp only [hle, ↓reduceIte] at h
-      obtain ⟨o, _, h⟩ := bind_eq_ok h
+      obtain ⟨_, _, h⟩ := bind_eq_ok h
       obtain ⟨o1, _, h⟩ := bind_eq_ok h
       cases o1 with
       | none =>
@@ -463,11 +412,10 @@ theorem fee_amounts_bounds (env : aeneas_entrypoints_shim.Env)
         have ⟨hf1_nn, _, hf1_le, _⟩ := fee_amount_eq_ok env amount f1 sbps (by omega) hf1
         have ⟨hf2_nn, _, hf2_le, _⟩ := fee_amount_eq_ok env amount f2 cfg.fee_bps (by omega) hf2
         have htot : (f1.val + f2.val) * 10000 ≤ amount.val * 1000 := by
-          have h1 : amount.val * (sbps.val : Int) + amount.val * (cfg.fee_bps.val : Int) =
-              amount.val * ((sbps.val : Int) + cfg.fee_bps.val) := by ring
-          have h2 : ((sbps.val : Int) + cfg.fee_bps.val) ≤ 1000 := by omega
-          nlinarith
-        refine ⟨hf1_nn, hf2_nn, fun hle' => by omega, fun _ => ⟨by omega, by omega⟩⟩
+          have : amount.val * (sbps.val : Int) + amount.val * (cfg.fee_bps.val : Int) ≤
+              amount.val * 1000 := by nlinarith
+          omega
+        exact ⟨hf1_nn, hf2_nn, fun _ => by omega, fun _ => ⟨by omega, by omega⟩⟩
 
 /-- **Exact Fee Conservation (`net + static_fee + referral_fee = gross`)** for
 `apply_fees_on_token`: when a vault holds `gross = vaultBal vault token ≥ 0` and
@@ -502,15 +450,14 @@ theorem apply_fees_on_token_conserves_balance
   · simp only [hnz, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, ok.injEq, Prod.mk.injEq] at h
     obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
     have ht0 : tot.val = 0 := by rw [hnz]; simp
-    refine ⟨hsf0, hrf0, hle, by omega, fun _ _ => rfl, fun _ => rfl⟩
-  · have hne : (tot != 0#i128) = true := bne_iff_ne.mpr hnz
-    simp only [hne, ↓reduceIte] at h
+    exact ⟨hsf0, hrf0, hle, by omega, fun _ _ => rfl, fun _ => rfl⟩
+  · simp only [bne_iff_ne.mpr hnz, ↓reduceIte] at h
     obtain ⟨v1, hwd, h⟩ := bind_eq_ok h
     obtain ⟨_, _, hret⟩ := bind_eq_ok h
     simp only [ok.injEq, Prod.mk.injEq] at hret
     obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hret
     have ⟨_, _, hbal', hother, hcred⟩ := vault_withdraw_spec vault v1 token tot hwd
-    refine ⟨hsf0, hrf0, hle, by omega, hother, hcred⟩
+    exact ⟨hsf0, hrf0, hle, by omega, hother, hcred⟩
 
 /-- **Fixed-Output Slippage & Surplus Reconciliation (`accrue_fixed_output_fees`)**:
 Whenever `accrue_fixed_output_fees env vault token referral_id payout (sf, rf)`
@@ -550,7 +497,7 @@ theorem accrue_fixed_output_fees_spec
   have hrevVal := i128_sub_eq_ok hrev
   have hprevVal := i128_sub_eq_ok hprev
   have ⟨_, _, hbal', hother, hcred⟩ := vault_withdraw_spec vault v1 token rev hwd
-  refine ⟨rfl, by omega, by omega, by omega, by omega, hother, hcred⟩
+  exact ⟨rfl, by omega, by omega, by omega, by omega, hother, hcred⟩
 
 /-! ## 5. Fee Bucket Key Bijection & Reserve Safety (`storage.rs`) -/
 
@@ -631,9 +578,7 @@ theorem vault_deposit_withdraw_nonvacuous :
     simp [hnz, hsub, massert, vault_balance_of_eq, vaultBal,
       aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
       aeneas_entrypoints_shim.Map.set, mapSetAux]
-  refine ⟨_, _, hd, hw, ?_, ?_⟩
-  · simp [vaultBal]
-  · simp [vaultCred]
+  refine ⟨_, _, hd, hw, by simp [vaultBal], by simp [vaultCred]⟩
 
 /-- Non-vacuity witness for `accrue_fixed_output_fees`:
 a vault holding `1050` with `payout = 1000`, `static_fee = 10`, `referral_fee = 5`
@@ -650,8 +595,8 @@ theorem accrue_fixed_output_fees_nonvacuous
   dsimp
   have hadd : swap_agg_aeneas.math.checked_add () 10#i128 5#i128 = ok 15#i128 := by
     unfold swap_agg_aeneas.math.checked_add
-    have hc := i128_checked_add_some 10#i128 5#i128 15#i128 (by decide)
-    simp [lift, hc, core.option.Option.unwrap_or_else]
+    simp [lift, i128_checked_add_some 10#i128 5#i128 15#i128 (by decide),
+      core.option.Option.unwrap_or_else]
   have hsub1 := i128_sub_ok 1050#i128 1000#i128 50#i128 (by decide)
   have hsub2 := i128_sub_ok 50#i128 5#i128 45#i128 (by decide)
   have hw : swap_agg_aeneas.vault.Vault.withdraw

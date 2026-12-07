@@ -17,32 +17,48 @@ INCLUDE=(
 )
 
 START=(
-  # Unified local entrypoints reaching all 4 contracts
-  crate::roots
+  # Proved swap-aggregator targets (exposed via swap_agg_aeneas::roots)
+  swap_agg_aeneas::roots::residual_allowance
+  swap_agg_aeneas::roots::scale_amount
+  swap_agg_aeneas::roots::set_static_fee
+  swap_agg_aeneas::roots::checked_protocol_fee_bps
+  swap_agg_aeneas::roots::fee_amounts
+  swap_agg_aeneas::roots::claim_referral_fees
+  swap_agg_aeneas::roots::take_fee_bucket
+  swap_agg_aeneas::roots::apply_fees_on_token
+  swap_agg_aeneas::roots::accrue_fixed_output_fees
+  swap_agg_aeneas::storage::reserve
 
-  # Standalone private helpers in swap_agg, multiply, flash_position, defindex
-  swap_agg_aeneas::execute::settle_output
-  swap_agg_aeneas::execute::resolve_amount
-  swap_agg_aeneas::execute::residual::accrue_residual_as_revenue
-  ctrl_strat_aeneas::strategies::multiply::validate_multiply_request
-  ctrl_strat_aeneas::strategies::multiply::collect_initial_multiply_payment
+  # Proved pool flash & market targets (exposed via pool_ops_aeneas::roots)
+  pool_ops_aeneas::roots::flash_apply
+  pool_ops_aeneas::roots::market_create
+  pool_ops_aeneas::roots::market_replace_rate_model
+
+  # Proved controller strategy & payment targets (exposed via ctrl_strat_aeneas::roots)
+  ctrl_strat_aeneas::roots::aggregate_positive_payments
+  ctrl_strat_aeneas::roots::process_flash_loan
+  ctrl_strat_aeneas::roots::process_repay_debt_with_collateral
+  ctrl_strat_aeneas::roots::process_swap_collateral
+  ctrl_strat_aeneas::roots::process_swap_debt
+  ctrl_strat_aeneas::roots::require_flash_position_still_open
+  ctrl_strat_aeneas::payments::balance_delta_since
+
+  # Proved DeFindex strategy targets
+  crate::roots::defindex_asset
   defindex_strategy::config
   defindex_strategy::resolve_vault_account
   defindex_strategy::set_vault_account
   defindex_strategy::clear_vault_account
   defindex_strategy::extend_vault_account_ttl
-  ctrl_strat_aeneas::strategies::flash_position::validate_collaterals
-  ctrl_strat_aeneas::strategies::flash_position::validate_refund_assets
-  ctrl_strat_aeneas::strategies::flash_position::mint_and_forward
-  ctrl_strat_aeneas::strategies::flash_position::collect_collateral_deposits
-  ctrl_strat_aeneas::strategies::flash_position::refund_listed_assets
 )
 
-# Kept opaque: host/storage/cross-contract effects and the 3 reverse-graph loop
-# helpers in `swap-aggregator/src/execute/reverse.rs` (blocked by Aeneas's
-# unsupported nested shared-borrow join inside loops).
+# Kept opaque: host/storage/cross-contract effects, `synced_market` (already
+# verified in `RatesAeneas`/`PoolAeneas`), and the 3 reverse-graph loop helpers
+# in `swap-aggregator/src/execute/reverse.rs` (blocked by Aeneas's unsupported
+# nested shared-borrow join inside loops).
 OPAQUE=(
   common::token::authorize_transfer_as_current
+  pool_ops_aeneas::ops::synced_market
   pool_ops_aeneas::storage
   pool_ops_aeneas::time
   pool_ops_aeneas::events
@@ -85,5 +101,4 @@ mkdir -p target/llbc
 DEST="${AENEAS_LEAN_DEST:-../lean}"
 mkdir -p "$DEST/EntrypointsAeneas"
 "$AENEAS_HOME/aeneas" -backend lean -dest "$DEST" -subdir EntrypointsAeneas -split-files target/llbc/entrypoints_aeneas.llbc
-./postextract.sh "$DEST/EntrypointsAeneas"
 [ -n "${KEEP_TEMPLATES:-}" ] || rm -f "$DEST"/EntrypointsAeneas/*_Template.lean

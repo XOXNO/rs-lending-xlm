@@ -1,9 +1,16 @@
 /-
-Soroban host arithmetic correspondence for `EntrypointsAeneas`:
-connects `aeneas_entrypoints_shim.I256.*` bit-for-bit to
-`SorobanLeanAeneas.HostBridge.I256.*` and `SorobanLean.Host.Math.i256_*`.
+Soroban host arithmetic correspondence and stateful flash-guard reentrancy proofs
+for `EntrypointsAeneas`:
+- Connects `aeneas_entrypoints_shim.I256.*` bit-for-bit to
+  `SorobanLeanAeneas.HostBridge.I256.*` and `SorobanLean.Host.Math.i256_*`.
+- Re-exports shared Aeneas `Result` & scalar lemmas from `SorobanLeanAeneas.ResultLemmas`.
+- Models `SessionKey::FlashLoanOngoing` in `.temporary` Soroban storage via
+  `SorobanLeanAeneas.HostBridge` and proves cross-callback flag setting,
+  reentrant rejection even for authenticated callers, atomic rollback under
+  `HostBridge.runAtomic`, and flag clearing/preservation on exit.
 -/
 import SorobanLeanAeneas.HostBridge
+import SorobanLeanAeneas.ResultLemmas
 import EntrypointsAeneas.Funs
 
 open Aeneas Aeneas.Std Result
@@ -57,33 +64,32 @@ theorem i256_rem_euclid_eq_host (lhs rhs : Math.Word) :
         (SorobanLeanAeneas.HostBridge.I256.divisionError rhs.toInt) :=
   SorobanLeanAeneas.HostBridge.I256.rem_eq_host lhs rhs
 
-/-! ## 2. General Monadic Helper Lemmas for Aeneas `Result` -/
+/-! ## 2. Re-exported Monadic & Scalar Extraction Helpers (`SorobanLeanAeneas.ResultLemmas`) -/
 
-theorem bind_eq_ok {α β : Type} {m : Result α} {k : α → Result β} {y : β}
-    (h : (do let x ← m; k x) = ok y) : ∃ x, m = ok x ∧ k x = ok y := by
-  cases m <;> simp_all
+export SorobanLeanAeneas.ResultLemmas (
+  bind_eq_ok spec_imp_eq_ok massert_eq_ok massert_eq_fail unwrap_or_else_eq_ok
+  i128_bounds u32_bounds u32_mul_ok
+  i128_add_eq_ok i128_sub_eq_ok i128_mul_eq_ok i128_div_eq_ok_of_nonneg_pos i128_max_val
+  u32_hcast_i128_val i128_sub_ok i128_div_ok
+  i128_checked_add_some i128_checked_sub_some i128_checked_mul_some
+  unwrap_or_else_checked_add_eq_ok unwrap_or_else_checked_sub_eq_ok unwrap_or_else_checked_mul_eq_ok
+  i128_from_u32_eq_ok i128_from_u32_ok i128_from_u32_spec
+)
 
-theorem spec_imp_eq_ok {α : Type} {m : Result α} {P : α → Prop}
-    (h : m ⦃ x => P x ⦄) : ∃ x, m = ok x ∧ P x := by
-  cases m <;> simp_all
-
-theorem u32_mul_ok (a b c : Std.U32) (h : a.val * b.val = c.val) :
-    a * b = ok c := by
-  have hlt : a.val * b.val ≤ UScalar.max .U32 := by
-    have := c.hBounds; simp only [UScalar.max, UScalarTy.numBits] at this ⊢; omega
-  obtain ⟨z, hz, hv⟩ := spec_imp_eq_ok (UScalar.mul_bv_spec (x := a) (y := b) hlt)
-  have hzc : z = c := by apply UScalar.eq_of_val_eq; omega
-  rw [hz, hzc]
-
-theorem i128_bounds (x : Std.I128) : -2^127 ≤ x.val ∧ x.val < 2^127 := by
-  have h1 := x.hBounds
-  simp only [IScalarTy.numBits] at h1
-  omega
-
-theorem u32_bounds (x : Std.U32) : 0 ≤ x.val ∧ x.val < 2^32 := by
-  have h1 := x.hBounds
-  simp only [UScalarTy.numBits] at h1
-  omega
+theorem renew_instance_ok (env : aeneas_entrypoints_shim.Env) :
+    common.ttl.renew_instance env = ok () := by
+  unfold common.ttl.renew_instance
+  simp only [aeneas_entrypoints_shim.Env.storage, aeneas_entrypoints_shim.Storage.instance,
+    aeneas_entrypoints_shim.Instance.extend_ttl, bind_ok]
+  have h1 : common.constants.shared.TTL_THRESHOLD_INSTANCE = ok 518400#u32 := by
+    unfold common.constants.shared.TTL_THRESHOLD_INSTANCE
+      common.constants.shared.TTL_THRESHOLD_SAFETY_DAYS common.constants.shared.ONE_DAY_LEDGERS
+    exact u32_mul_ok _ _ _ (by decide)
+  have h2 : common.constants.shared.TTL_BUMP_INSTANCE = ok 3110400#u32 := by
+    unfold common.constants.shared.TTL_BUMP_INSTANCE common.constants.shared.TTL_BUMP_INSTANCE_DAYS
+      common.constants.shared.ONE_DAY_LEDGERS
+    exact u32_mul_ok _ _ _ (by decide)
+  rw [h1, bind_ok, h2, bind_ok]
 
 /-! ## 3. Stateful Host Atomic Rollback Composition -/
 
@@ -99,172 +105,17 @@ theorem host_unauthorized_entrypoint_rolls_back {α β : Type _}
       (fun e a => do
         let e1 ← SorobanLeanAeneas.HostBridge.requireAuth e (.account caller)
         body a e1)
-      env arg = (.fail .panic, env) := by
-  apply SorobanLeanAeneas.HostBridge.runAtomic_fail_rolls_back
-  have hAuth : SorobanLeanAeneas.HostBridge.requireAuth env (.account caller) = .fail .panic := by
-    simp [SorobanLeanAeneas.HostBridge.requireAuth, StellarAsset.Address.toStrKey,
-      LedgerState.authorizeAddress_source_wrong_account env.ctx env.state caller .current
-        noSigned nonempty wrong,
-      SorobanLeanAeneas.HostBridge.liftHost, Except.map]
-  simp [hAuth]
+      env arg = (.fail .panic, env) :=
+  SorobanLeanAeneas.HostBridge.runAtomic_unauthorized_rolls_back
+    caller env arg body noSigned nonempty wrong
 
-/-! ## 4. Reusable Aeneas Monadic & Scalar Extraction Lemmas -/
-
-theorem massert_eq_ok {P : Prop} [Decidable P] (h : massert P = ok ()) : P := by
-  by_contra hnp
-  simp [massert, hnp] at h
-
-theorem massert_eq_fail {P : Prop} [Decidable P] (hnp : ¬ P) :
-    massert P = fail .assertionFailure := by
-  simp [massert, hnp]
-
-theorem i128_add_eq_ok {a b r : Std.I128} (h : (a + b) = ok r) :
-    r.val = a.val + b.val := by
-  have h1 : IScalar.add a b = ok r := h
-  unfold IScalar.add IScalar.tryMk at h1
-  have hspec := IScalar.tryMkOpt_eq .I128 (a.val + b.val)
-  cases hopt : IScalar.tryMkOpt .I128 (a.val + b.val) with
-  | none =>
-    rw [hopt] at h1
-    simp [Result.ofOption] at h1
-  | some z =>
-    rw [hopt] at h1 hspec
-    simp only [Result.ofOption, ok.injEq] at h1
-    subst h1
-    exact hspec.1
-
-theorem i128_sub_eq_ok {a b r : Std.I128} (h : (a - b) = ok r) :
-    r.val = a.val - b.val := by
-  have h1 : IScalar.sub a b = ok r := h
-  unfold IScalar.sub IScalar.tryMk at h1
-  have hspec := IScalar.tryMkOpt_eq .I128 (a.val - b.val)
-  cases hopt : IScalar.tryMkOpt .I128 (a.val - b.val) with
-  | none =>
-    rw [hopt] at h1
-    simp [Result.ofOption] at h1
-  | some z =>
-    rw [hopt] at h1 hspec
-    simp only [Result.ofOption, ok.injEq] at h1
-    subst h1
-    exact hspec.1
-
-theorem i128_mul_eq_ok {a b r : Std.I128} (h : (a * b) = ok r) :
-    r.val = a.val * b.val := by
-  have h1 : IScalar.mul a b = ok r := h
-  unfold IScalar.mul IScalar.tryMk at h1
-  have hspec := IScalar.tryMkOpt_eq .I128 (a.val * b.val)
-  cases hopt : IScalar.tryMkOpt .I128 (a.val * b.val) with
-  | none =>
-    rw [hopt] at h1
-    simp [Result.ofOption] at h1
-  | some z =>
-    rw [hopt] at h1 hspec
-    simp only [Result.ofOption, ok.injEq] at h1
-    subst h1
-    exact hspec.1
-
-theorem i128_div_eq_ok_of_nonneg_pos {a b r : Std.I128}
-    (ha : 0 ≤ a.val) (hb : 0 < b.val) (h : (a / b) = ok r) :
-    r.val = a.val / b.val := by
-  obtain ⟨q, hq, hqv, _⟩ := IScalar.div_bv_spec (x := a) (y := b)
-    (by omega) (by intro _; omega)
-  rw [hq] at h
-  simp only [ok.injEq] at h
-  subst h
-  have ht : q.val = Int.tdiv a.val b.val := by simpa using hqv
-  rw [ht, Int.tdiv_eq_ediv_of_nonneg ha]
-
-theorem i128_max_val (a b : Std.I128) :
-    (core.cmp.impls.OrdI128.max a b).val = max a.val b.val := by
-  simp
-
-theorem u32_hcast_i128_val (x : Std.U32) :
-    (UScalar.hcast .I128 x).val = (x.val : Int) := by
-  have hx := u32_bounds x
-  have hspec := UScalar.hcast_inBounds_spec (src_ty := .U32) (tgt_ty := .I128) x (by
-    simp only [IScalar.max_IScalarTy_I128_eq, I128.max, I128.numBits, IScalarTy.numBits]
-    omega)
-  obtain ⟨y, hy, hyv⟩ := spec_imp_eq_ok hspec
-  simp only [lift, ok.injEq] at hy
-  subst hy
-  exact hyv
-
-theorem i128_sub_ok (a b c : Std.I128) (h : a.val - b.val = c.val) :
-    a - b = ok c := by
-  have hc := c.hBounds
-  obtain ⟨z, hz, hzv⟩ := spec_imp_eq_ok (IScalar.sub_bv_spec (x := a) (y := b)
-    (by simp only [IScalar.min_IScalarTy_I128_eq, I128.min, I128.numBits, IScalarTy.numBits] at hc ⊢; omega)
-    (by simp only [IScalar.max_IScalarTy_I128_eq, I128.max, I128.numBits, IScalarTy.numBits] at hc ⊢; omega))
-  have hzc : z = c := IScalar.eq_of_val_eq (by have := hzv.1; omega)
-  rw [hz, hzc]
-
-theorem i128_div_ok (a b c : Std.I128) (ha : 0 ≤ a.val) (hb : 0 < b.val)
-    (h : a.val / b.val = c.val) : a / b = ok c := by
-  obtain ⟨z, hz, hzv, _⟩ := IScalar.div_bv_spec (x := a) (y := b)
-    (by omega) (by intro _; omega)
-  have ht : z.val = a.val / b.val := by
-    have : z.val = Int.tdiv a.val b.val := by simpa using hzv
-    rw [this, Int.tdiv_eq_ediv_of_nonneg ha]
-  have hzc : z = c := IScalar.eq_of_val_eq (by omega)
-  rw [hz, hzc]
-
-theorem i128_checked_add_some (a b c : Std.I128) (h : a.val + b.val = c.val) :
-    I128.checked_add a b = some c := by
-  have hs := I128.checked_add_bv_spec a b
-  have hc := c.hBounds
-  rw [show I128.checked_add a b = core.num.checked_add_IScalar a b from rfl]
-  cases ho : core.num.checked_add_IScalar a b with
-  | none =>
-    rw [ho] at hs
-    simp only [I128.min, I128.max, I128.numBits, IScalarTy.numBits] at hs hc
-    omega
-  | some z =>
-    rw [ho] at hs
-    congr 1
-    exact IScalar.eq_of_val_eq (by omega)
-
-theorem i128_checked_sub_some (a b c : Std.I128) (h : a.val - b.val = c.val) :
-    I128.checked_sub a b = some c := by
-  have hs := I128.checked_sub_bv_spec a b
-  have hc := c.hBounds
-  rw [show I128.checked_sub a b = core.num.checked_sub_IScalar a b from rfl]
-  cases ho : core.num.checked_sub_IScalar a b with
-  | none =>
-    rw [ho] at hs
-    simp only [I128.min, I128.max, I128.numBits, IScalarTy.numBits] at hs hc
-    omega
-  | some z =>
-    rw [ho] at hs
-    congr 1
-    exact IScalar.eq_of_val_eq (by omega)
-
-theorem i128_checked_mul_some (a b c : Std.I128) (h : a.val * b.val = c.val) :
-    I128.checked_mul a b = some c := by
-  have hs := I128.checked_mul_bv_spec a b
-  have hc := c.hBounds
-  rw [show I128.checked_mul a b = core.num.checked_mul_IScalar a b from rfl]
-  cases ho : core.num.checked_mul_IScalar a b with
-  | none =>
-    rw [ho] at hs
-    simp only [I128.min, I128.max, I128.numBits, IScalarTy.numBits] at hs hc
-    omega
-  | some z =>
-    rw [ho] at hs
-    congr 1
-    exact IScalar.eq_of_val_eq (by omega)
-
-/-! ## 5. Stateful Soroban Host Flash-Guard Reentrancy Model & Proofs
+/-! ## 4. Stateful Soroban Host Flash-Guard Reentrancy Model & Proofs
 
 Models `contracts/controller/src/storage/account.rs` (`SessionKey::FlashLoanOngoing`,
 `is_flash_loan_ongoing`, `set_flash_loan_ongoing`, `with_flash_guard`) and
 `contracts/controller/src/risk/validation.rs` (`require_not_flash_loaning`,
 `require_authorized_caller`) over real Soroban `.temporary` storage via
-`SorobanLeanAeneas.HostBridge`.
-
-This complements the stateless `Env = Unit` extracted guard checks in
-`EntrypointsAeneas.Proofs.ControllerStrategies` by threading actual mutable
-`EnvState` across `set_flash_loan_ongoing(true) → callback → set_flash_loan_ongoing(false)`
-and proving atomic rollback under `SorobanLeanAeneas.HostBridge.runAtomic`. -/
+`SorobanLeanAeneas.HostBridge`. -/
 
 /-- Soroban `RuntimeVal` storage key matching `SessionKey::FlashLoanOngoing`
 in `contracts/controller/src/storage/account.rs`. -/
@@ -351,18 +202,8 @@ theorem setFlashLoanOngoingHost_preserves_ctx {env next : EnvState} {ongoing : B
     (h : setFlashLoanOngoingHost env ongoing = ok next) :
     next.ctx = env.ctx := by
   cases ongoing with
-  | true =>
-    simp only [setFlashLoanOngoingHost, ↓reduceIte,
-      SorobanLeanAeneas.HostBridge.storageSet] at h
-    cases hs : Storage.set env.ctx.storage env.state.store .temporary flashLoanOngoingCodec () true with
-    | error => simp [hs, Result.fail_eq_vis] at h
-    | ok store => simp [hs] at h; subst next; rfl
-  | false =>
-    simp only [setFlashLoanOngoingHost, Bool.false_eq_true, ↓reduceIte,
-      SorobanLeanAeneas.HostBridge.storageRemove] at h
-    cases hr : Storage.remove env.ctx.storage env.state.store .temporary flashLoanOngoingCodec () with
-    | error => simp [hr, Result.fail_eq_vis] at h
-    | ok store => simp [hr] at h; subst next; rfl
+  | true => exact SorobanLeanAeneas.HostBridge.storageSet_preserves_ctx h
+  | false => exact SorobanLeanAeneas.HostBridge.storageRemove_preserves_ctx h
 
 theorem setFlashLoanOngoingHost_preserves_other_slots {env next : EnvState} {ongoing : Bool}
     (h : setFlashLoanOngoingHost env ongoing = ok next)
@@ -370,85 +211,39 @@ theorem setFlashLoanOngoingHost_preserves_other_slots {env next : EnvState} {ong
     (hne : slot ≠ flashLoanOngoingSlot env) :
     next.state.store slot = env.state.store slot := by
   cases ongoing with
-  | true =>
-    simp only [setFlashLoanOngoingHost, ↓reduceIte,
-      SorobanLeanAeneas.HostBridge.storageSet] at h
-    cases hs : Storage.set env.ctx.storage env.state.store .temporary flashLoanOngoingCodec () true with
-    | error => simp [hs, Result.fail_eq_vis] at h
-    | ok store =>
-      simp [hs] at h; subst next
-      exact (SorobanLean.Host.Storage.put_contract_data_effect
-        env.ctx.storage env.state.store store .temporary
-        flashLoanOngoingKey (.bool true) hs).2.2 slot hne
-  | false =>
-    simp only [setFlashLoanOngoingHost, Bool.false_eq_true, ↓reduceIte,
-      SorobanLeanAeneas.HostBridge.storageRemove] at h
-    cases hr : Storage.remove env.ctx.storage env.state.store .temporary flashLoanOngoingCodec () with
-    | error => simp [hr, Result.fail_eq_vis] at h
-    | ok store =>
-      simp [hr] at h; subst next
-      exact (SorobanLean.Host.Storage.del_contract_data_effect
-        env.ctx.storage env.state.store store .temporary
-        flashLoanOngoingKey hr).2 slot hne
+  | true => exact SorobanLeanAeneas.HostBridge.storageSet_preserves_other_slots h slot hne
+  | false => exact SorobanLeanAeneas.HostBridge.storageRemove_preserves_other_slots h slot hne
 
 theorem isFlashLoanOngoingHost_after_set_true {env next : EnvState}
     (h : setFlashLoanOngoingHost env true = ok next) :
     isFlashLoanOngoingHost next = ok true := by
-  have hSet : SorobanLeanAeneas.HostBridge.storageSet env .temporary flashLoanOngoingCodec () true =
-      ok next := by
-    simpa [setFlashLoanOngoingHost] using h
-  have hGet := SorobanLeanAeneas.HostBridge.storageGet_after_set hSet
-    (flashLoanOngoingCodec_roundtrip true)
+  have hGet := SorobanLeanAeneas.HostBridge.storageGet_after_set
+    (by simpa [setFlashLoanOngoingHost] using h) (flashLoanOngoingCodec_roundtrip true)
   simp [isFlashLoanOngoingHost, hGet]
 
 theorem isFlashLoanOngoingHost_after_set_false {env next : EnvState}
     (h : setFlashLoanOngoingHost env false = ok next) :
     isFlashLoanOngoingHost next = ok false := by
-  have hRem : SorobanLeanAeneas.HostBridge.storageRemove env .temporary flashLoanOngoingCodec () =
-      ok next := by
-    simpa [setFlashLoanOngoingHost] using h
-  have hGet := SorobanLeanAeneas.HostBridge.storageGet_after_remove hRem
+  have hGet := SorobanLeanAeneas.HostBridge.storageGet_after_remove
+    (by simpa [setFlashLoanOngoingHost] using h)
   simp [isFlashLoanOngoingHost, hGet]
 
 theorem isFlashLoanOngoingHost_eq_of_same_slot {e1 e2 : EnvState}
     (hCtx : e2.ctx.storage = e1.ctx.storage)
     (hSlot : e2.state.store (flashLoanOngoingSlot e1) = e1.state.store (flashLoanOngoingSlot e1)) :
     isFlashLoanOngoingHost e2 = isFlashLoanOngoingHost e1 := by
-  have hGetEq :
-      Storage.get e2.ctx.storage e2.state.store .temporary flashLoanOngoingCodec () =
-      Storage.get e1.ctx.storage e1.state.store .temporary flashLoanOngoingCodec () := by
-    rw [hCtx]
-    simp only [Storage.get, Storage.has,
-      SorobanLean.Host.Storage.has_contract_data_spec,
-      SorobanLean.Host.Storage.get_contract_data_spec,
-      SorobanLean.Host.Storage.valueAt]
-    have hSlot' :
-        e2.state.store (e1.ctx.storage.slot .temporary (flashLoanOngoingCodec.encodeKey ())) =
-        e1.state.store (e1.ctx.storage.slot .temporary (flashLoanOngoingCodec.encodeKey ())) := hSlot
-    rw [hSlot']
-  simp [isFlashLoanOngoingHost, SorobanLeanAeneas.HostBridge.storageGet, hGetEq]
-
-theorem requireAuth_preserves_ctx {env next : EnvState} {who : StellarAsset.Address}
-    (h : SorobanLeanAeneas.HostBridge.requireAuth env who = ok next) :
-    next.ctx = env.ctx := by
-  unfold SorobanLeanAeneas.HostBridge.requireAuth at h
-  cases hAuth : LedgerState.authorizeAddress env.ctx env.state who.toStrKey .current with
-  | error => simp [hAuth, Except.map, SorobanLeanAeneas.HostBridge.liftHost, Result.fail_eq_vis] at h
-  | ok st =>
-    simp [hAuth, Except.map, SorobanLeanAeneas.HostBridge.liftHost] at h
-    subst next; rfl
+  simp [isFlashLoanOngoingHost,
+    SorobanLeanAeneas.HostBridge.storageGet_congr_slot
+      (durability := .temporary) (codec := flashLoanOngoingCodec) (key := ()) hCtx hSlot]
 
 theorem requireAuth_preserves_isFlashLoanOngoingHost {env next : EnvState}
     {who : StellarAsset.Address}
     (h : SorobanLeanAeneas.HostBridge.requireAuth env who = ok next) :
-    isFlashLoanOngoingHost next = isFlashLoanOngoingHost env := by
-  have hCtx : next.ctx.storage = env.ctx.storage :=
-    congrArg LedgerState.Context.storage (requireAuth_preserves_ctx h)
-  have hSlot : next.state.store (flashLoanOngoingSlot env) =
-      env.state.store (flashLoanOngoingSlot env) :=
-    (SorobanLeanAeneas.HostBridge.requireAuth_preserves_non_nonce_slots_and_events h).2
-      (flashLoanOngoingSlot env) (flashLoanOngoingSlot_ne_nonceSlot env)
-  exact isFlashLoanOngoingHost_eq_of_same_slot hCtx hSlot
+    isFlashLoanOngoingHost next = isFlashLoanOngoingHost env :=
+  isFlashLoanOngoingHost_eq_of_same_slot
+    (congrArg LedgerState.Context.storage (SorobanLeanAeneas.HostBridge.requireAuth_preserves_ctx h))
+    ((SorobanLeanAeneas.HostBridge.requireAuth_preserves_non_nonce_slots_and_events h).2
+      (flashLoanOngoingSlot env) (flashLoanOngoingSlot_ne_nonceSlot env))
 
 theorem requireNotFlashLoaningHost_iff (env : EnvState) :
     requireNotFlashLoaningHost env = ok () ↔ isFlashLoanOngoingHost env = ok false := by
@@ -457,9 +252,7 @@ theorem requireNotFlashLoaningHost_iff (env : EnvState) :
   · intro h
     obtain ⟨b, hb, hm⟩ := bind_eq_ok h
     have hnb := massert_eq_ok hm
-    cases b with
-    | false => exact hb
-    | true => simp at hnb
+    cases b <;> simp_all
   · intro h
     simp [h, massert]
 
@@ -521,13 +314,11 @@ theorem withFlashGuardHost_blocks_nested_requireNotFlashLoaning {α β : Type}
           cont x eAfter) e)
       env () = (.fail .assertionFailure, env) := by
   apply SorobanLeanAeneas.HostBridge.runAtomic_fail_rolls_back
-  have hFlag1 : isFlashLoanOngoingHost e1 = ok true :=
-    isFlashLoanOngoingHost_after_set_true hSet
   have hFlagMid : isFlashLoanOngoingHost eMid = ok true := by
-    rw [isFlashLoanOngoingHost_eq_of_same_slot hCtx hSlot, hFlag1]
-  have hFail : requireNotFlashLoaningHost eMid = fail .assertionFailure :=
-    requireNotFlashLoaningHost_fails_when_ongoing hFlagMid
-  simp [withFlashGuardHost, hPrev, hSet, hStep, hFail]
+    rw [isFlashLoanOngoingHost_eq_of_same_slot hCtx hSlot,
+      isFlashLoanOngoingHost_after_set_true hSet]
+  simp [withFlashGuardHost, hPrev, hSet, hStep,
+    requireNotFlashLoaningHost_fails_when_ongoing hFlagMid]
 
 /-- **Theorem 3 (`withFlashGuardHost_blocks_nested_authorized_caller_rolls_back`)**:
 Even for a **valid, authenticated caller** (`HostBridge.requireAuth eMid caller = ok eAuth`),
@@ -555,13 +346,11 @@ theorem withFlashGuardHost_blocks_nested_authorized_caller_rolls_back {α β : T
           cont x eAuthed) e)
       env () = (.fail .assertionFailure, env) := by
   apply SorobanLeanAeneas.HostBridge.runAtomic_fail_rolls_back
-  have hFlag1 : isFlashLoanOngoingHost e1 = ok true :=
-    isFlashLoanOngoingHost_after_set_true hSet
   have hFlagMid : isFlashLoanOngoingHost eMid = ok true := by
-    rw [isFlashLoanOngoingHost_eq_of_same_slot hCtx hSlot, hFlag1]
-  have hFail : requireAuthorizedCallerHost eMid caller = fail .assertionFailure :=
-    requireAuthorizedCallerHost_fails_of_auth_ok_when_ongoing hFlagMid hAuth
-  simp [withFlashGuardHost, hPrev, hSet, hStep, hFail]
+    rw [isFlashLoanOngoingHost_eq_of_same_slot hCtx hSlot,
+      isFlashLoanOngoingHost_after_set_true hSet]
+  simp [withFlashGuardHost, hPrev, hSet, hStep,
+    requireAuthorizedCallerHost_fails_of_auth_ok_when_ongoing hFlagMid hAuth]
 
 /-- **Theorem 4 (`withFlashGuardHost_clears_flag_on_success`)**:
 On normal completion `withFlashGuardHost body env = ok (val, next)` of an outer
@@ -686,16 +475,20 @@ theorem withFlashGuardHost_concrete_nonvacuous :
         (sampleFlashGuardEnv.ctx.storage.slot .temporary flashLoanOngoingKey)
         (some ⟨.bool true, sampleFlashGuardEnv.ctx.storage.ttlForNewEntry .temporary⟩) } }
   have hSet : setFlashLoanOngoingHost sampleFlashGuardEnv true = ok e1 := by
-    simp [e1, setFlashLoanOngoingHost, SorobanLeanAeneas.HostBridge.storageSet, Storage.set,
-      SorobanLean.Host.Storage.put_contract_data_spec, SorobanLean.Host.Storage.enforce,
-      SorobanLean.Host.Storage.Access.permits, flashLoanOngoingCodec, sampleFlashGuardEnv]
+    simp only [setFlashLoanOngoingHost, ↓reduceIte, SorobanLeanAeneas.HostBridge.storageSet,
+      SorobanLeanAeneas.HostBridge.liftStorageError_ok_iff]
+    simp [e1, Storage.set, SorobanLean.Host.Storage.put_contract_data_spec,
+      SorobanLean.Host.Storage.enforce, SorobanLean.Host.Storage.Access.permits,
+      flashLoanOngoingCodec, sampleFlashGuardEnv, Except.map]
   let eClear : EnvState := { e1 with
     state := { e1.state with
       store := SorobanLean.Host.Storage.updateSlot e1.state.store
         (e1.ctx.storage.slot .temporary flashLoanOngoingKey) none } }
   have hClear : setFlashLoanOngoingHost e1 false = ok eClear := by
-    simp [eClear, e1, setFlashLoanOngoingHost, SorobanLeanAeneas.HostBridge.storageRemove,
-      Storage.remove, SorobanLean.Host.Storage.del_contract_data_spec,
+    simp only [setFlashLoanOngoingHost, Bool.false_eq_true, ↓reduceIte,
+      SorobanLeanAeneas.HostBridge.storageRemove,
+      SorobanLeanAeneas.HostBridge.liftStorageError_ok_iff]
+    simp [eClear, e1, Storage.remove, SorobanLean.Host.Storage.del_contract_data_spec,
       SorobanLean.Host.Storage.enforce, SorobanLean.Host.Storage.Access.permits,
       flashLoanOngoingCodec, sampleFlashGuardEnv, Except.map]
   constructor

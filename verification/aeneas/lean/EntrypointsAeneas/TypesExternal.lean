@@ -15,18 +15,6 @@ set_option linter.internalConstructors false
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 2048
 
-/-- `core::array::IntoIter<T, N>`: elements not yet yielded, in order. -/
-@[reducible, rust_type "core::array::iter::IntoIter"]
-def core.array.iter.IntoIter (T : Type _) (_N : Std.Usize) : Type _ := List T
-
-/-- `core::num::niche_types::NonZeroU64Inner`: the wrapped `u64`. -/
-@[reducible, rust_type "core::num::niche_types::NonZeroU64Inner"]
-def core.num.niche_types.NonZeroU64Inner : Type := Std.U64
-
-/-- `core::num::NonZero<T>`: the wrapped `T` (`NonZero::new` enforces `≠ 0`). -/
-@[reducible, rust_type "core::num::nonzero::NonZero"]
-def core.num.nonzero.NonZero (T : Type _) (_Clause0_NonZeroInner : Type _) : Type _ := T
-
 /-- Host 256-bit signed integer as a mathematical integer; operations trap
 outside `[-2^255, 2^255)` matching `SorobanLean.Host.Math.i256_*`. -/
 @[reducible, rust_type "aeneas_entrypoints_shim::I256"]
