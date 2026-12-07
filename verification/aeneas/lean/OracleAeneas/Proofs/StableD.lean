@@ -20,7 +20,6 @@ iteration solves, multiplied through by `4xy`, is
 import OracleAeneas.Proofs.LpStable
 
 open Aeneas Aeneas.Std Result
-open OracleAeneas.Spec
 open oracle_aeneas
 
 set_option maxRecDepth 20000
@@ -353,25 +352,16 @@ theorem solve_stable_d_loop_spec (n one xs xl sum ann : aeneas_oracle_shim.U256)
             refine ⟨hD1, hD2, hDlow, ?_, d.val, hnewt, h1, h2⟩
             have hK : (0:Int) ≤ 4 * xs.val * xl.val := by positivity
             exact le_trans (stableG_mono hK (by omega) (by omega)) (hDacc h1)
-          by_cases hb : d.val ≤ d1.val
-          · simp only [hb, decide_true, ↓reduceIte]
-            step as ⟨u10, hu10⟩
-            simp only [aeneas_oracle_shim.U256.le_eq, bind_ok]
-            by_cases hcv : u10.val ≤ one.val
-            · simp only [hcv, decide_true, ↓reduceIte, WP.spec_ok]
-              exact hpost (by omega) (by rw [hu10, hone] at hcv; omega)
-            · simp only [hcv, decide_false, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
-              refine ⟨hD1, by omega, ?_⟩
-              rw [hend]; omega
-          · simp only [hb, decide_false, Bool.false_eq_true, ↓reduceIte]
-            step as ⟨u10, hu10⟩
-            simp only [aeneas_oracle_shim.U256.le_eq, bind_ok]
-            by_cases hcv : u10.val ≤ one.val
-            · simp only [hcv, decide_true, ↓reduceIte, WP.spec_ok]
-              exact hpost (by rw [hu10, hone] at hcv; omega) (by omega)
-            · simp only [hcv, decide_false, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
-              refine ⟨hD1, by omega, ?_⟩
-              rw [hend]; omega
+          by_cases hb : d.val ≤ d1.val <;>
+            simp only [hb, decide_true, decide_false, Bool.false_eq_true, ↓reduceIte] <;>
+            step as ⟨u10, hu10⟩ <;>
+            simp only [aeneas_oracle_shim.U256.le_eq, bind_ok] <;>
+            by_cases hcv : u10.val ≤ one.val <;>
+            simp only [hcv, decide_true, decide_false, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+          · rw [hu10, hone] at hcv; exact hpost (by omega) (by omega)
+          · exact ⟨hD1, by omega, by rw [hend]; omega⟩
+          · rw [hu10, hone] at hcv; exact hpost (by omega) (by omega)
+          · exact ⟨hD1, by omega, by rw [hend]; omega⟩
         · rw [ho2' (by omega)]
           simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
             core.convert.FromSame.from, StableDPost]
@@ -404,20 +394,16 @@ theorem solve_stable_d_spec (env : aeneas_oracle_shim.Env) (xa xb : Std.I128) (a
     oracle.lp_stable.solve_stable_d env xa xb amp ⦃ r =>
       StableDPost (min xa.val xb.val).toNat (max xa.val xb.val).toNat (2 * amp.val) r ⦄ := by
   have h0 : (0#i128 : Std.I128).val = 0 := by simp
-  have ha' : ¬ (xa ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have hb' : ¬ (xb ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have hca := hcast_u128_val xa (by omega)
-  have hcb := hcast_u128_val xb (by omega)
+  have hca := hcast_u128_val xa (by omega); have hcb := hcast_u128_val xb (by omega)
   obtain ⟨M, hM, hMv⟩ := max_normalized_reserve_eq
-  have h4 : ¬ (IScalar.hcast .U128 xa > M) := by
-    simp only [gt_iff_lt, UScalar.lt_equiv]; omega
-  have h5 : ¬ (IScalar.hcast .U128 xb > M) := by
-    simp only [gt_iff_lt, UScalar.lt_equiv]; omega
   unfold oracle.lp_stable.solve_stable_d
-  simp only [ha', hb', ↓reduceIte, core.ops.range.RangeInclusive.new, bind_ok, amp_contains, hamp,
-    lift, hM, h4, h5]
+  simp only [show ¬ (xa ≤ 0#i128) by rw [IScalar.le_equiv, h0]; omega,
+    show ¬ (xb ≤ 0#i128) by rw [IScalar.le_equiv, h0]; omega, ↓reduceIte,
+    core.ops.range.RangeInclusive.new, bind_ok, amp_contains, hamp, lift, hM,
+    show ¬ (IScalar.hcast .U128 xa > M) by simp only [gt_iff_lt, UScalar.lt_equiv]; omega,
+    show ¬ (IScalar.hcast .U128 xb > M) by simp only [gt_iff_lt, UScalar.lt_equiv]; omega,
+    and_self, decide_true]
   have hN : (oracle.lp_stable.N_COINS).val = 2 := by unfold oracle.lp_stable.N_COINS; rfl
-  simp only [and_self, decide_true, ↓reduceIte]
   step as ⟨n, hn⟩
   step as ⟨one, hone⟩
   have hmin := core.cmp.impls.OrdI128.min_val xa xb
@@ -517,14 +503,10 @@ theorem fair_stable_lp_price_wad_value (env : aeneas_oracle_shim.Env)
   have hpa := a.price_wad.hBounds
   have hpb := b.price_wad.hBounds
   simp only [IScalarTy.numBits] at hSb hpa hpb
-  unfold oracle.lp_stable.fair_stable_lp_price_wad
+  obtain ⟨g1, g2, g3, g4, g5⟩ := lp_pos_guards hpos
   have h0 : (0#i128 : Std.I128).val = 0 := by simp
-  have g1 : ¬ (a.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g2 : ¬ (b.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g3 : ¬ (a.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g4 : ¬ (b.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g5 : ¬ (s.total_shares ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g6 : ¬ (S ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
+  have g6 : ¬ (S ≤ 0#i128) := by simp only [IScalar.le_equiv, h0]; omega
+  unfold oracle.lp_stable.fair_stable_lp_price_wad
   simp only [g1, g2, g3, g4, g5, ↓reduceIte, ha, hb, hD, hS, bind_ok,
     core.result.Result.Insts.CoreOpsTry.branch, lift, g6]
   have hmin := core.cmp.impls.OrdI128.min_val a.price_wad b.price_wad
@@ -536,24 +518,11 @@ theorem fair_stable_lp_price_wad_value (env : aeneas_oracle_shim.Env)
     have := Nat.mul_le_mul hDle h1.le
     have h2 : 4 * 10 ^ 34 * 2 ^ 127 ≤ 2 ^ 256 - 1 := by norm_num
     omega) as ⟨m, hm⟩
-  step as ⟨sd, hsd⟩
-  step as ⟨f, hf⟩
-  step with try_u256_to_i128_spec f as ⟨o, ho⟩
+  have hdiv := u256_div_to_i128_spec env m S hSpos
   have hmpI : (mp.val : Int) = min a.price_wad.val b.price_wad.val := by omega
-  have hsdI : (sd.val : Int) = S.val := by omega
-  have hfl := floorPos_of_ediv ((D.val : Int) * min a.price_wad.val b.price_wad.val) S.val hSpos
-  have hcastq : (f.val : Int) = (D.val : Int) * min a.price_wad.val b.price_wad.val / S.val := by
-    rw [hf, hm, ← hmpI, ← hsdI]; push_cast; rfl
-  cases o with
-  | none =>
-    simp only [core.option.Option.ok_or, WP.spec_ok]
-    refine ⟨trivial, fun q hq => ?_⟩
-    have := IsFloorPos.unique hSpos hq hfl
-    rw [this, ← hcastq]; exact_mod_cast ho
-  | some q =>
-    simp only [core.option.Option.ok_or, WP.spec_ok]
-    obtain ⟨hq, _⟩ := ho
-    rw [hq, hcastq]; exact hfl
+  have hcastm : (m.val : Int) = (D.val : Int) * min a.price_wad.val b.price_wad.val := by
+    rw [hm]; push_cast; rw [hmpI]
+  rw [hcastm] at hdiv; exact hdiv
 
 /-- **The stable pricer never traps, for any input.** For every pair of legs,
 share supply and amplification, `fair_stable_lp_price_wad` returns (no host
@@ -573,41 +542,24 @@ theorem fair_stable_lp_price_wad_fails_closed (env : aeneas_oracle_shim.Env)
   · rw [fair_stable_lp_price_wad_rejects_degenerate env a b s amp hdeg]; simp
   have hpos : 0 < a.reserve.val ∧ 0 < b.reserve.val ∧ 0 < a.price_wad.val ∧
       0 < b.price_wad.val ∧ 0 < s.total_shares.val := by omega
-  have h0 : (0#i128 : Std.I128).val = 0 := by simp
-  have g1 : ¬ (a.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g2 : ¬ (b.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g3 : ¬ (a.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g4 : ¬ (b.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g5 : ¬ (s.total_shares ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
+  obtain ⟨g1, g2, g3, g4, g5⟩ := lp_pos_guards hpos
   rcases try_amount_to_wad_cases a.reserve a.decimals with ⟨xa, ha⟩ | ha
-  · rcases try_amount_to_wad_cases b.reserve b.decimals with ⟨xb, hb⟩ | hb
-    · obtain ⟨r, hr, hP⟩ := spec_ok_eq (solve_stable_d_fails_closed env xa xb amp)
-      cases r with
-      | Ok D =>
+  on_goal 1 =>
+    rcases try_amount_to_wad_cases b.reserve b.decimals with ⟨xb, hb⟩ | hb
+    on_goal 1 =>
+      obtain ⟨r, hr, hP⟩ := spec_ok_eq (solve_stable_d_fails_closed env xa xb amp)
+      rcases r with D | e
+      on_goal 1 =>
         rcases try_amount_to_wad_cases s.total_shares s.decimals with ⟨S, hS⟩ | hS
-        · apply WP.spec_mono (fair_stable_lp_price_wad_value env a b s amp hpos xa xb S D ha hb hr hS)
-          intro r hr'
-          cases r with
-          | Ok _ => trivial
-          | Err e => exact hr'.1
-        · unfold oracle.lp_stable.fair_stable_lp_price_wad
-          simp [g1, g2, g3, g4, g5, ha, hb, hr, hS, core.result.Result.Insts.CoreOpsTry.branch,
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-            core.convert.FromSame.from, lift]
-      | Err e =>
-        simp only at hP
-        unfold oracle.lp_stable.fair_stable_lp_price_wad
-        simp [g1, g2, g3, g4, g5, ha, hb, hr, hP, core.result.Result.Insts.CoreOpsTry.branch,
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-          core.convert.FromSame.from]
-    · unfold oracle.lp_stable.fair_stable_lp_price_wad
-      simp [g1, g2, g3, g4, g5, ha, hb, core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        core.convert.FromSame.from]
-  · unfold oracle.lp_stable.fair_stable_lp_price_wad
-    simp [g1, g2, g3, g4, g5, ha, core.result.Result.Insts.CoreOpsTry.branch,
+        on_goal 1 =>
+          apply WP.spec_mono (fair_stable_lp_price_wad_value env a b s amp hpos xa xb S D ha hb hr hS)
+          rintro (_ | e) hr' <;> [trivial; exact hr'.1]
+  all_goals
+    try simp only at hP
+    unfold oracle.lp_stable.fair_stable_lp_price_wad
+    simp [*, core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      core.convert.FromSame.from]
+      core.convert.FromSame.from, lift]
 
 /-- **`stableG` strictly increases in `D`** (for `K > 0`, `a ≥ 2`).
 Strengthens `stableG_mono` (`≤`): the integer bracket of `StableDPost` then
@@ -629,14 +581,10 @@ theorem post_brackets (x y a : Nat) (D : aeneas_oracle_shim.U256) (hx : 1 ≤ x)
     (∀ z : Int, 0 < stableG (4 * x * y) a (x + y) z → (D.val : Int) - 5 < z) := by
   obtain ⟨_, _, hp, hn, _⟩ := h
   have hK : (0 : Int) < 4 * (x : Int) * y := by positivity
-  refine ⟨fun z hz => ?_, fun z hz => ?_⟩
-  · by_contra hc; push Not at hc
-    have := stableG_mono (K := 4 * (x:Int) * y) (a := (a:Int)) (S := ((x + y : Nat) : Int)) hK.le
-      (by omega) hc
-    push_cast at *; linarith
-  · by_contra hc; push Not at hc
-    have := stableG_mono (K := 4 * (x:Int) * y) (a := (a:Int)) (S := ((x + y : Nat) : Int)) hK.le
-      (by omega) hc
-    push_cast at *; linarith
+  refine ⟨fun z hz => ?_, fun z hz => ?_⟩ <;>
+    · by_contra hc; push Not at hc
+      have := stableG_mono (K := 4 * (x:Int) * y) (a := (a:Int)) (S := ((x + y : Nat) : Int))
+        hK.le (by omega) hc
+      push_cast at *; linarith
 
 end OracleAeneas.Proofs

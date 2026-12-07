@@ -99,13 +99,8 @@ theorem isqrt_loop_spec (n two : aeneas_oracle_shim.U256) (htwo : two.val = 2)
 
 /-- `Nat.sqrt` of a `u128` is below `2^64`. -/
 theorem sqrt_u128_lt (a : Std.U128) : Nat.sqrt a.val < 2^64 := by
-  have ha := a.hBounds
-  have h := Nat.sqrt_le a.val
-  by_contra hc
-  have : 2^64 * 2^64 ≤ Nat.sqrt a.val * Nat.sqrt a.val := Nat.mul_le_mul (by omega) (by omega)
-  have h2 : (2:Nat)^64 * 2^64 = 2^128 := by norm_num
-  simp only [UScalarTy.numBits] at ha
-  omega
+  have ha := a.hBounds; simp only [UScalarTy.numBits] at ha
+  exact Nat.sqrt_lt'.mpr (by omega)
 
 /-- **`isqrt_of_product` is the exact integer square root.** For every pair of
 `u128` values `a`, `b`, `isqrt_of_product(a, b)` returns (does not abort, and

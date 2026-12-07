@@ -7,7 +7,8 @@ import OracleAeneas.Proofs.HalfUp
 import OracleAeneas.Proofs.Fp
 
 open Aeneas Aeneas.Std Result
-open OracleAeneas.Spec
+open FixedPoint.Spec FixedPoint.HalfUpSpec
+open SorobanLeanAeneas.ResultLemmas
 open oracle_aeneas
 
 set_option maxRecDepth 20000
@@ -15,6 +16,20 @@ set_option maxRecDepth 20000
 namespace OracleAeneas.Proofs
 
 abbrev OErr := errors.OracleError
+
+/-- `q` is `⌊n / d⌋` for `d > 0`: `q*d ≤ n < q*d + d`. -/
+def IsFloorPos (n d q : Int) : Prop := q * d ≤ n ∧ n < q * d + d
+
+private theorem isFloorPos_iff {n d q : Int} (hd : 0 < d) :
+    IsFloorPos n d q ↔ IsFloor n d q := by simp [IsFloorPos, IsFloor, hd]
+
+theorem IsFloorPos.unique {n d q₁ q₂ : Int} (hd : 0 < d)
+    (h₁ : IsFloorPos n d q₁) (h₂ : IsFloorPos n d q₂) : q₁ = q₂ :=
+  IsFloor.unique (by omega) ((isFloorPos_iff hd).1 h₁) ((isFloorPos_iff hd).1 h₂)
+
+theorem floorPos_of_ediv {n d : Int} (hd : 0 < d) (hn : 0 ≤ n) : IsFloorPos n d (n / d) := by
+  rw [isFloorPos_iff hd, ← Int.tdiv_eq_ediv_of_nonneg hn]
+  exact tdiv_isFloor_of_nonneg n d hd hn
 
 /-! ## `try_u256_to_i128` -/
 
@@ -38,25 +53,35 @@ theorem try_u256_to_i128_spec (v : aeneas_oracle_shim.U256) :
     omega
   | some w =>
     obtain ⟨hw, _⟩ := htm
-    simp only [core.option.Option.Insts.CoreOpsTry_traitTry.branch, bind_ok, lift,
-      core.bool.Bool.then_some, WP.spec_ok]
     have hmax : (IScalar.hcast .U128 core.num.I128.MAX).val = 2^127 - 1 := by
       simp [core.num.I128.MAX, IScalar.hcast_val_eq, I128.rMax]
+    simp only [core.option.Option.Insts.CoreOpsTry_traitTry.branch, bind_ok, lift,
+      core.bool.Bool.then_some, WP.spec_ok, UScalar.le_equiv, hmax]
     by_cases hle : w.val ≤ 2^127 - 1
-    · have hd : w ≤ IScalar.hcast UScalarTy.U128 core.num.I128.MAX := by
-        rw [UScalar.le_equiv, hmax]; exact hle
-      have hc := UScalar.hcast_inBounds_spec .I128 w
-        (by simp [I128.max, I128.numBits]; omega)
+    · have hc := UScalar.hcast_inBounds_spec .I128 w (by simp [I128.max, I128.numBits]; omega)
       simp only [lift, WP.spec_ok] at hc
-      simp only [hd, decide_true, ↓reduceIte]
-      refine ⟨?_, by omega⟩
-      rw [hc, hw]
-    · have hd : ¬ (w ≤ IScalar.hcast UScalarTy.U128 core.num.I128.MAX) := by
-        rw [UScalar.le_equiv, hmax]; exact hle
-      simp only [hd, decide_false, Bool.false_eq_true, ↓reduceIte]
-      omega
+      simp only [hle, decide_true, ↓reduceIte]; exact ⟨by rw [hc, hw], by omega⟩
+    · simp only [hle, decide_false, Bool.false_eq_true, ↓reduceIte]; omega
 
 /-! ## `try_amount_to_wad` -/
+
+private theorem wad_ok_or_spec {o : Option math.fp.Wad} {Pre : Std.I128 → Prop} {Q : Prop}
+    (ho : match o with | some w => Pre w | none => Q) :
+    (do
+      let o1 ← core.option.Option.map P.Insts.CoreOpsFunctionFnOnceTupleWadI128 o math.fp.Wad.raw
+      core.option.Option.ok_or o1 errors.OracleError.InvalidPrice) ⦃ r =>
+      match r with
+      | .Ok v => Pre v
+      | .Err e => e = .InvalidPrice ∧ Q ⦄ := by
+  cases o with
+  | none =>
+    simp only [core.option.Option.map_none, bind_ok, core.option.Option.ok_or, WP.spec_ok]
+    exact ⟨trivial, ho⟩
+  | some w =>
+    simp only [core.option.Option.map_some, P.Insts.CoreOpsFunctionFnOnceTupleWadI128,
+      P.Insts.CoreOpsFunctionFnOnceTupleWadI128.call_once, math.fp.Wad.raw, bind_tc_ok,
+      bind_ok, core.option.Option.ok_or, WP.spec_ok]
+    exact ho
 
 /-- **`try_amount_to_wad` scales exactly or fails closed.** For every `i128`
 amount and `u32` decimal count it returns (never aborts) either
@@ -73,15 +98,7 @@ theorem try_amount_to_wad_spec (amount : Std.I128) (dec : Std.U32) :
           (amount.val < 0 ∨ 18 < dec.val ∨ 2^127 ≤ amount.val * 10^(18 - dec.val)) ⦄ := by
   unfold oracle.observation.try_amount_to_wad
   step with Wad_try_from_token_upscale_spec amount dec as ⟨o, ho⟩
-  cases o with
-  | none =>
-    simp only [core.option.Option.map_none, bind_ok, core.option.Option.ok_or, WP.spec_ok]
-    exact ⟨trivial, ho⟩
-  | some w =>
-    simp only [core.option.Option.map_some, P.Insts.CoreOpsFunctionFnOnceTupleWadI128,
-      P.Insts.CoreOpsFunctionFnOnceTupleWadI128.call_once, math.fp.Wad.raw, bind_tc_ok,
-      bind_ok, core.option.Option.ok_or, WP.spec_ok]
-    exact ho
+  exact wad_ok_or_spec ho
 
 /-! ## `reserve_value_wad` -/
 
@@ -105,37 +122,21 @@ theorem reserve_value_wad_spec (env : aeneas_oracle_shim.Env) (leg : oracle.lp.L
             ∀ q : Int, IsHalfUp (leg.reserve.val * leg.price_wad.val) (10^leg.decimals.val) q →
               2^127 ≤ q) ⦄ := by
   unfold oracle.lp.reserve_value_wad
-  simp only [math.fp.Wad.from, core.convert.IntoFrom.into, core.convert.FromSame.from,
-    bind_ok]
+  simp only [math.fp.Wad.from, core.convert.IntoFrom.into, core.convert.FromSame.from, bind_ok]
   step with Wad_try_value_of_token_spec leg.price_wad env leg.reserve leg.decimals as ⟨o, ho⟩
-  cases o with
-  | none =>
-    simp only [core.option.Option.map_none, bind_ok, core.option.Option.ok_or, WP.spec_ok]
-    exact ⟨trivial, ho⟩
-  | some w =>
-    simp only [core.option.Option.map_some, P.Insts.CoreOpsFunctionFnOnceTupleWadI128,
-      P.Insts.CoreOpsFunctionFnOnceTupleWadI128.call_once, math.fp.Wad.raw, bind_tc_ok,
-      bind_ok, core.option.Option.ok_or, WP.spec_ok]
-    exact ho
+  exact wad_ok_or_spec ho
 
 /-! ## Equational forms -/
 
 /-- A total-correctness spec pins the computation to `ok v` for some `v`. -/
-theorem spec_ok_eq {α : Type} {m : Result α} {P : α → Prop} (h : m ⦃ P ⦄) :
-    ∃ v, m = ok v ∧ P v := by
-  cases m with
-  | ret r => exact ⟨r, rfl, (WP.spec_ok r).mp h⟩
-  | vis i k => exact absurd h (by simp [WP.spec_vis])
-  | div => exact absurd h (by simp [WP.spec_div])
+abbrev spec_ok_eq := @SorobanLeanAeneas.ResultLemmas.spec_imp_eq_ok
 
 /-- `isqrt_of_product` as an equation: it returns `Nat.sqrt (a*b)`. -/
 theorem isqrt_of_product_eq (env : aeneas_oracle_shim.Env) (a b : Std.U128) :
     oracle.lp.isqrt_of_product env a b =
       ok (Nat.sqrt (a.val * b.val) : aeneas_oracle_shim.U256) := by
   obtain ⟨r, hr, h1, h2⟩ := spec_ok_eq (isqrt_of_product_spec env a b)
-  rw [hr]
-  have : r.val = Nat.sqrt (a.val * b.val) := Nat.eq_sqrt.mpr ⟨h1, h2⟩
-  exact congrArg ok this
+  rw [hr]; exact congrArg ok (Nat.eq_sqrt.mpr ⟨h1, h2⟩)
 
 /-- `isqrt_of_product` does not depend on the order of its arguments. -/
 theorem isqrt_of_product_comm (env : aeneas_oracle_shim.Env) (a b : Std.U128) :
@@ -163,10 +164,17 @@ theorem fair_lp_price_wad_rejects_degenerate (env : aeneas_oracle_shim.Env)
       s.total_shares.val ≤ 0) :
     oracle.lp.fair_lp_price_wad env a b s = ok (.Err .InvalidPrice) := by
   unfold oracle.lp.fair_lp_price_wad
-  simp only [IScalar.le_equiv]
-  have h0 : (0#i128 : Std.I128).val = 0 := by simp
-  rw [h0]
+  simp only [IScalar.le_equiv, show (0#i128 : Std.I128).val = 0 by simp]
   rcases h with h | h | h | h | h <;> simp [h]
+
+/-- Positive reserves, prices, and total shares pass the initial `≤ 0` guards. -/
+theorem lp_pos_guards {a b : oracle.lp.LpLeg} {s : oracle.lp.LpSupply}
+    (hpos : 0 < a.reserve.val ∧ 0 < b.reserve.val ∧ 0 < a.price_wad.val ∧ 0 < b.price_wad.val ∧
+      0 < s.total_shares.val) :
+    ¬ (a.reserve ≤ 0#i128) ∧ ¬ (b.reserve ≤ 0#i128) ∧ ¬ (a.price_wad ≤ 0#i128) ∧
+    ¬ (b.price_wad ≤ 0#i128) ∧ ¬ (s.total_shares ≤ 0#i128) := by
+  have h0 : (0#i128 : Std.I128).val = 0 := by simp
+  simp only [IScalar.le_equiv, h0]; exact ⟨by omega, by omega, by omega, by omega, by omega⟩
 
 /-- **Symmetric under swapping the legs.** For every pair of legs and every
 share supply, `fair_lp_price_wad(a, b, s)` and `fair_lp_price_wad(b, a, s)`
@@ -180,13 +188,8 @@ theorem fair_lp_price_wad_symmetric (env : aeneas_oracle_shim.Env)
       b.price_wad.val ≤ 0 ∨ s.total_shares.val ≤ 0
   · rw [fair_lp_price_wad_rejects_degenerate env a b s hdeg,
       fair_lp_price_wad_rejects_degenerate env b a s (by omega)]
-  · unfold oracle.lp.fair_lp_price_wad
-    have h0 : (0#i128 : Std.I128).val = 0 := by simp
-    have g1 : ¬ (a.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-    have g2 : ¬ (b.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-    have g3 : ¬ (a.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-    have g4 : ¬ (b.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-    have g5 : ¬ (s.total_shares ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
+  · obtain ⟨g1, g2, g3, g4, g5⟩ := lp_pos_guards (a := a) (b := b) (s := s) (by omega)
+    unfold oracle.lp.fair_lp_price_wad
     simp only [g1, g2, g3, g4, g5, ↓reduceIte]
     rcases reserve_value_wad_cases env a with ⟨va, ha⟩ | ha <;>
     rcases reserve_value_wad_cases env b with ⟨vb, hb⟩ | hb <;>
@@ -198,13 +201,7 @@ theorem reserve_value_wad_nonneg (env : aeneas_oracle_shim.Env) (leg : oracle.lp
     (v : Std.I128) (h : oracle.lp.reserve_value_wad env leg = ok (.Ok v)) : 0 ≤ v.val := by
   have hs := reserve_value_wad_spec env leg
   rw [h, WP.spec_ok] at hs
-  obtain ⟨hr, hp, _, hh⟩ := hs
-  have hn : 0 ≤ leg.reserve.val * leg.price_wad.val := Int.mul_nonneg hr hp
-  have hd : 0 < (10 : Int) ^ leg.decimals.val := by positivity
-  unfold IsHalfUp at hh
-  by_contra hneg
-  have : v.val * 10 ^ leg.decimals.val ≤ -(10 ^ leg.decimals.val) := by nlinarith
-  nlinarith
+  exact IsHalfUp.nonneg (by positivity) (Int.mul_nonneg hs.1 hs.2.1) hs.2.2.2
 
 /-- A non-negative `i128` cast to `u128` keeps its value. -/
 theorem hcast_u128_val (v : Std.I128) (h : 0 ≤ v.val) :
@@ -214,6 +211,49 @@ theorem hcast_u128_val (v : Std.I128) (h : 0 ≤ v.val) :
     ⟨h, by simp [IScalarTy.numBits, U128.max, U128.numBits] at hb ⊢; omega⟩
   simp only [lift, WP.spec_ok] at hc
   exact hc
+
+private theorem sqrt_i128_prod_lt (va vb : Std.I128) (hva : 0 ≤ va.val) (hvb : 0 ≤ vb.val) :
+    Nat.sqrt ((IScalar.hcast .U128 va).val * (IScalar.hcast .U128 vb).val) < 2^127 := by
+  have hvab := i128_bounds va; have hvbb := i128_bounds vb
+  have hca := hcast_u128_val va hva; have hcb := hcast_u128_val vb hvb
+  set r := Nat.sqrt ((IScalar.hcast .U128 va).val * (IScalar.hcast .U128 vb).val) with hr
+  have hr1 : r * r ≤ (IScalar.hcast .U128 va).val * (IScalar.hcast .U128 vb).val := by
+    rw [hr]; exact Nat.sqrt_le _
+  have hprod : (IScalar.hcast .U128 va).val * (IScalar.hcast .U128 vb).val < 2^254 := by
+    calc _ < 2^127 * 2^127 := Nat.mul_lt_mul'' (by omega) (by omega)
+      _ = 2^254 := by norm_num
+  by_contra hc
+  have : 2^127 * 2^127 ≤ r * r := Nat.mul_le_mul (by omega) (by omega)
+  have h2 : (2:Nat)^127 * 2^127 = 2^254 := by norm_num
+  omega
+
+/-- Helper: final `from_u128`/`div`/`try_u256_to_i128`/`ok_or` tail shared by LP pricers. -/
+theorem u256_div_to_i128_spec (env : aeneas_oracle_shim.Env)
+    (m : aeneas_oracle_shim.U256) (S : Std.I128) (hSpos : 0 < S.val) :
+    (do
+      let sd ← aeneas_oracle_shim.U256.from_u128 env (IScalar.hcast .U128 S)
+      let f ← aeneas_oracle_shim.U256.div m sd
+      let o ← oracle.observation.try_u256_to_i128 f
+      core.option.Option.ok_or o errors.OracleError.InvalidPrice) ⦃ r =>
+      match r with
+      | .Ok p => IsFloorPos (m.val : Int) S.val p.val
+      | .Err e => e = .InvalidPrice ∧
+          ∀ q : Int, IsFloorPos (m.val : Int) S.val q → 2^127 ≤ q ⦄ := by
+  have hcS := hcast_u128_val S (by omega)
+  step as ⟨sd, hsd⟩
+  step as ⟨f, hf⟩
+  step with try_u256_to_i128_spec f as ⟨o, ho⟩
+  have hsdI : (sd.val : Int) = S.val := by omega
+  have hfl := floorPos_of_ediv (n := (m.val : Int)) hSpos (Int.natCast_nonneg _)
+  have hcastq : (f.val : Int) = (m.val : Int) / S.val := by rw [hf, ← hsdI]; push_cast; rfl
+  cases o with
+  | none =>
+    simp only [core.option.Option.ok_or, WP.spec_ok]
+    refine ⟨trivial, fun q hq => ?_⟩
+    rw [IsFloorPos.unique hSpos hq hfl, ← hcastq]; exact_mod_cast ho
+  | some q =>
+    simp only [core.option.Option.ok_or, WP.spec_ok]
+    obtain ⟨hq, _⟩ := ho; rw [hq, hcastq]; exact hfl
 
 /-- **The constant-product LP price formula.** When every reserve, price and
 the share supply are positive, both legs value to `Ok(va)`, `Ok(vb)` under
@@ -240,71 +280,28 @@ theorem fair_lp_price_wad_value (env : aeneas_oracle_shim.Env)
             S.val q → 2^127 ≤ q ⦄ := by
   have hva := reserve_value_wad_nonneg env a va ha
   have hvb := reserve_value_wad_nonneg env b vb hb
-  have hvab := va.hBounds
-  have hvbb := vb.hBounds
-  have hSb := S.hBounds
-  simp only [IScalarTy.numBits] at hvab hvbb hSb
+  obtain ⟨g1, g2, g3, g4, g5⟩ := lp_pos_guards hpos
+  have g6 : ¬ (S ≤ 0#i128) := by
+    simp only [IScalar.le_equiv, show (0#i128 : Std.I128).val = 0 by simp]; omega
   unfold oracle.lp.fair_lp_price_wad
-  have h0 : (0#i128 : Std.I128).val = 0 := by simp
-  have g1 : ¬ (a.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g2 : ¬ (b.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g3 : ¬ (a.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g4 : ¬ (b.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g5 : ¬ (s.total_shares ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g6 : ¬ (S ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
   simp only [g1, g2, g3, g4, g5, ↓reduceIte, ha, hb, hS, bind_ok,
     core.result.Result.Insts.CoreOpsTry.branch, lift, isqrt_of_product_eq, g6]
-  have hca := hcast_u128_val va hva
-  have hcb := hcast_u128_val vb hvb
-  have hcS := hcast_u128_val S (by omega)
-  -- the root
+  have hca := hcast_u128_val va hva; have hcb := hcast_u128_val vb hvb
   set r := Nat.sqrt ((IScalar.hcast .U128 va).val * (IScalar.hcast .U128 vb).val) with hr
-  have hrv : r = Nat.sqrt (va.val.toNat * vb.val.toNat) := by
-    rw [hr]; congr 2 <;> omega
-  have hr1 := Nat.sqrt_le ((IScalar.hcast .U128 va).val * (IScalar.hcast .U128 vb).val)
-  rw [← hr] at hr1
-  have hprod : (IScalar.hcast .U128 va).val * (IScalar.hcast .U128 vb).val < 2^254 := by
-    have h1 : (IScalar.hcast .U128 va).val < 2^127 := by omega
-    have h2 : (IScalar.hcast .U128 vb).val < 2^127 := by omega
-    calc _ < 2^127 * 2^127 := Nat.mul_lt_mul'' h1 h2
-      _ = 2^254 := by norm_num
-  have hrlt : r < 2^127 := by
-    by_contra hc
-    have : 2^127 * 2^127 ≤ r * r := Nat.mul_le_mul (by omega) (by omega)
-    have h2 : (2:Nat)^127 * 2^127 = 2^254 := by norm_num
-    omega
+  have hrv : r = Nat.sqrt (va.val.toNat * vb.val.toNat) := by rw [hr]; congr 2 <;> omega
+  have hrlt := sqrt_i128_prod_lt va vb hva hvb; rw [← hr] at hrlt
   step as ⟨two, htwo⟩
   step as ⟨tv, htv⟩
-  · show r * aeneas_oracle_shim.U256.val two ≤ 2^256 - 1
-    rw [htwo]; omega
+  · show r * aeneas_oracle_shim.U256.val two ≤ 2^256 - 1; rw [htwo]; omega
   have hrr : aeneas_oracle_shim.U256.val r = r := rfl
-  rw [hrr, htwo] at htv
   have hW : (IScalar.hcast .U128 constants.production.shared.WAD).val = 10^18 := by
     unfold constants.production.shared.WAD; simp [IScalar.hcast_val_eq]
   step as ⟨w, hw⟩
-  rw [hW] at hw
   step as ⟨m, hm⟩
-  step as ⟨sd, hsd⟩
-  step as ⟨f, hf⟩
-  step with try_u256_to_i128_spec f as ⟨o, ho⟩
-  rw [hf, hm, htv, hw, hsd] at ho
-  have hSn : ((IScalar.hcast .U128 S).val : Int) = S.val := hcS
-  -- the exact floor
-  have hfl := floorPos_of_ediv (2 * (r : Int) * 10^18) S.val hSpos
-  have hcastq : (((r * 2 * 10^18 / (IScalar.hcast .U128 S).val : Nat)) : Int) =
-      2 * (r : Int) * 10^18 / S.val := by
-    rw [← hSn]; push_cast; ring_nf
-  rw [← hrv]
-  cases o with
-  | none =>
-    simp only [core.option.Option.ok_or, WP.spec_ok]
-    refine ⟨trivial, fun q hq => ?_⟩
-    have := IsFloorPos.unique hSpos hq hfl
-    rw [this, ← hcastq]; exact_mod_cast ho
-  | some q =>
-    simp only [core.option.Option.ok_or, WP.spec_ok]
-    obtain ⟨hq, _⟩ := ho
-    rw [hq, hcastq]; exact hfl
+  have hdiv := u256_div_to_i128_spec env m S hSpos
+  have hcastn : ((m.val : Int)) = 2 * (Nat.sqrt (va.val.toNat * vb.val.toNat) : Int) * 10^18 := by
+    rw [hm, htv, hrr, htwo, hw, hW, ← hrv]; push_cast; ring
+  rw [hcastn] at hdiv; exact hdiv
 
 /-- **A balanced pool prices at its reserve value.** When both legs value to
 the same `Ok(v)` under `reserve_value_wad` (and the conditions of
@@ -329,10 +326,8 @@ theorem fair_lp_price_wad_balanced (env : aeneas_oracle_shim.Env)
   have hv := reserve_value_wad_nonneg env a v ha
   have hsq : ((Nat.sqrt (v.val.toNat * v.val.toNat) : Nat) : Int) = v.val := by
     rw [Nat.sqrt_eq]; omega
-  apply WP.spec_mono (fair_lp_price_wad_value env a b s hpos v v S ha hb hS hSpos)
-  intro r hr
-  rw [hsq] at hr
-  exact hr
+  exact WP.spec_mono (fair_lp_price_wad_value env a b s hpos v v S ha hb hS hSpos)
+    (fun r hr => by rwa [hsq] at hr)
 
 /-- `try_amount_to_wad` always returns `Ok` or `Err(InvalidPrice)`. -/
 theorem try_amount_to_wad_cases (amount : Std.I128)
@@ -352,6 +347,32 @@ theorem try_amount_to_wad_pos (amount : Std.I128) (dec : Std.U32)
   rw [h, WP.spec_ok] at hs
   rw [hs.2.2]; positivity
 
+private theorem fair_lp_err_a {env : aeneas_oracle_shim.Env} {a b : oracle.lp.LpLeg}
+    {s : oracle.lp.LpSupply}
+    (hpos : 0 < a.reserve.val ∧ 0 < b.reserve.val ∧ 0 < a.price_wad.val ∧ 0 < b.price_wad.val ∧
+      0 < s.total_shares.val)
+    (ha : oracle.lp.reserve_value_wad env a = ok (.Err .InvalidPrice)) :
+    oracle.lp.fair_lp_price_wad env a b s = ok (.Err .InvalidPrice) := by
+  obtain ⟨g1, g2, g3, g4, g5⟩ := lp_pos_guards hpos
+  unfold oracle.lp.fair_lp_price_wad
+  simp [g1, g2, g3, g4, g5, ha, core.result.Result.Insts.CoreOpsTry.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+    core.convert.FromSame.from]
+
+private theorem fair_lp_err_b {env : aeneas_oracle_shim.Env} {a b : oracle.lp.LpLeg}
+    {s : oracle.lp.LpSupply}
+    (hpos : 0 < a.reserve.val ∧ 0 < b.reserve.val ∧ 0 < a.price_wad.val ∧ 0 < b.price_wad.val ∧
+      0 < s.total_shares.val)
+    {va : Std.I128}
+    (ha : oracle.lp.reserve_value_wad env a = ok (.Ok va))
+    (hb : oracle.lp.reserve_value_wad env b = ok (.Err .InvalidPrice)) :
+    oracle.lp.fair_lp_price_wad env a b s = ok (.Err .InvalidPrice) := by
+  obtain ⟨g1, g2, g3, g4, g5⟩ := lp_pos_guards hpos
+  unfold oracle.lp.fair_lp_price_wad
+  simp [g1, g2, g3, g4, g5, ha, hb, core.result.Result.Insts.CoreOpsTry.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+    core.convert.FromSame.from]
+
 /-- When the legs value fine but the share supply does not scale
 (`try_amount_to_wad` returns `Err`), `fair_lp_price_wad` returns
 `Err(InvalidPrice)` without aborting: the root and `2·root` computed before
@@ -366,39 +387,18 @@ theorem fair_lp_price_wad_share_err (env : aeneas_oracle_shim.Env)
     (hS : oracle.observation.try_amount_to_wad s.total_shares s.decimals =
       ok (.Err .InvalidPrice)) :
     oracle.lp.fair_lp_price_wad env a b s ⦃ r => r = .Err .InvalidPrice ⦄ := by
-  have h0 : (0#i128 : Std.I128).val = 0 := by simp
-  have g1 : ¬ (a.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g2 : ¬ (b.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g3 : ¬ (a.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g4 : ¬ (b.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g5 : ¬ (s.total_shares ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
+  obtain ⟨g1, g2, g3, g4, g5⟩ := lp_pos_guards hpos
   have hva := reserve_value_wad_nonneg env a va ha
   have hvb := reserve_value_wad_nonneg env b vb hb
-  have hvab := va.hBounds
-  have hvbb := vb.hBounds
-  simp only [IScalarTy.numBits] at hvab hvbb
   unfold oracle.lp.fair_lp_price_wad
   simp only [g1, g2, g3, g4, g5, ↓reduceIte, ha, hb, hS, bind_ok,
     core.result.Result.Insts.CoreOpsTry.branch, lift, isqrt_of_product_eq]
-  have hca := hcast_u128_val va hva
-  have hcb := hcast_u128_val vb hvb
-  set r := Nat.sqrt ((IScalar.hcast .U128 va).val * (IScalar.hcast .U128 vb).val) with hr
-  have hr1 := Nat.sqrt_le ((IScalar.hcast .U128 va).val * (IScalar.hcast .U128 vb).val)
-  rw [← hr] at hr1
-  have hprod : (IScalar.hcast .U128 va).val * (IScalar.hcast .U128 vb).val < 2^254 := by
-    have h1 : (IScalar.hcast .U128 va).val < 2^127 := by omega
-    have h2 : (IScalar.hcast .U128 vb).val < 2^127 := by omega
-    calc _ < 2^127 * 2^127 := Nat.mul_lt_mul'' h1 h2
-      _ = 2^254 := by norm_num
-  have hrlt : r < 2^127 := by
-    by_contra hc
-    have : 2^127 * 2^127 ≤ r * r := Nat.mul_le_mul (by omega) (by omega)
-    have h2 : (2:Nat)^127 * 2^127 = 2^254 := by norm_num
-    omega
+  have hrlt := sqrt_i128_prod_lt va vb hva hvb
   step as ⟨two, htwo⟩
   step as ⟨tv, htv⟩
-  · show r * aeneas_oracle_shim.U256.val two ≤ 2^256 - 1
-    rw [htwo]; omega
+  · have : (two : Nat) = 2 := htwo
+    show Nat.sqrt ((IScalar.hcast .U128 va).val * (IScalar.hcast .U128 vb).val) * (two : Nat) ≤ 2^256 - 1
+    rw [this]; omega
   simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
     core.convert.FromSame.from]
 
@@ -415,27 +415,14 @@ theorem fair_lp_price_wad_rejects_share_decimals (env : aeneas_oracle_shim.Env)
   · rw [fair_lp_price_wad_rejects_degenerate env a b s hdeg]; simp
   have hpos : 0 < a.reserve.val ∧ 0 < b.reserve.val ∧ 0 < a.price_wad.val ∧
       0 < b.price_wad.val ∧ 0 < s.total_shares.val := by omega
-  have h0 : (0#i128 : Std.I128).val = 0 := by simp
-  have g1 : ¬ (a.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g2 : ¬ (b.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g3 : ¬ (a.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g4 : ¬ (b.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g5 : ¬ (s.total_shares ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
   rcases reserve_value_wad_cases env a with ⟨va, ha⟩ | ha
   · rcases reserve_value_wad_cases env b with ⟨vb, hb⟩ | hb
     · rcases try_amount_to_wad_cases s.total_shares s.decimals with ⟨S, hS⟩ | hS
       · have hs := try_amount_to_wad_spec s.total_shares s.decimals
-        rw [hS, WP.spec_ok] at hs
-        omega
+        rw [hS, WP.spec_ok] at hs; omega
       · exact fair_lp_price_wad_share_err env a b s hpos va vb ha hb hS
-    · unfold oracle.lp.fair_lp_price_wad
-      simp [g1, g2, g3, g4, g5, ha, hb, core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        core.convert.FromSame.from]
-  · unfold oracle.lp.fair_lp_price_wad
-    simp [g1, g2, g3, g4, g5, ha, core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      core.convert.FromSame.from]
+    · rw [fair_lp_err_b hpos ha hb]; simp
+  · rw [fair_lp_err_a hpos ha]; simp
 
 /-- **`fair_lp_price_wad` fails closed and never aborts.** For every input
 (any reserves, prices, decimals and share supply) it returns, without a host
@@ -452,32 +439,16 @@ theorem fair_lp_price_wad_fails_closed (env : aeneas_oracle_shim.Env)
   · rw [fair_lp_price_wad_rejects_degenerate env a b s hdeg]; simp
   have hpos : 0 < a.reserve.val ∧ 0 < b.reserve.val ∧ 0 < a.price_wad.val ∧
       0 < b.price_wad.val ∧ 0 < s.total_shares.val := by omega
-  have h0 : (0#i128 : Std.I128).val = 0 := by simp
-  have g1 : ¬ (a.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g2 : ¬ (b.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g3 : ¬ (a.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g4 : ¬ (b.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g5 : ¬ (s.total_shares ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
   rcases reserve_value_wad_cases env a with ⟨va, ha⟩ | ha
   · rcases reserve_value_wad_cases env b with ⟨vb, hb⟩ | hb
     · rcases try_amount_to_wad_cases s.total_shares s.decimals with ⟨S, hS⟩ | hS
-      · by_cases hSpos : 0 < S.val
-        · apply WP.spec_mono (fair_lp_price_wad_value env a b s hpos va vb S ha hb hS hSpos)
-          intro r hr
-          cases r with
-          | Ok _ => trivial
-          | Err e => exact hr.1
-        · exact absurd (try_amount_to_wad_pos s.total_shares s.decimals S hpos.2.2.2.2 hS) hSpos
+      · have hSpos := try_amount_to_wad_pos s.total_shares s.decimals S hpos.2.2.2.2 hS
+        apply WP.spec_mono (fair_lp_price_wad_value env a b s hpos va vb S ha hb hS hSpos)
+        rintro (_ | e) hr <;> [trivial; exact hr.1]
       · apply WP.spec_mono (fair_lp_price_wad_share_err env a b s hpos va vb ha hb hS)
         intro r hr; rw [hr]
-    · unfold oracle.lp.fair_lp_price_wad
-      simp [g1, g2, g3, g4, g5, ha, hb, core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        core.convert.FromSame.from]
-  · unfold oracle.lp.fair_lp_price_wad
-    simp [g1, g2, g3, g4, g5, ha, core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      core.convert.FromSame.from]
+    · rw [fair_lp_err_b hpos ha hb]; simp
+  · rw [fair_lp_err_a hpos ha]; simp
 
 /-- **Every `Ok p` from `fair_lp_price_wad` satisfies the documented
 formula.** The helper calls returned `Ok va`, `Ok vb` and `Ok S`, and
@@ -495,12 +466,6 @@ theorem fair_lp_ok_formula (env : aeneas_oracle_shim.Env)
   · rw [fair_lp_price_wad_rejects_degenerate env a b s hdeg] at h; simp at h
   have hpos : 0 < a.reserve.val ∧ 0 < b.reserve.val ∧ 0 < a.price_wad.val ∧
       0 < b.price_wad.val ∧ 0 < s.total_shares.val := by omega
-  have h0 : (0#i128 : Std.I128).val = 0 := by simp
-  have g1 : ¬ (a.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g2 : ¬ (b.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g3 : ¬ (a.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g4 : ¬ (b.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g5 : ¬ (s.total_shares ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
   rcases reserve_value_wad_cases env a with ⟨va, ha⟩ | ha
   · rcases reserve_value_wad_cases env b with ⟨vb, hb⟩ | hb
     · rcases try_amount_to_wad_cases s.total_shares s.decimals with ⟨S, hS⟩ | hS
@@ -510,11 +475,5 @@ theorem fair_lp_ok_formula (env : aeneas_oracle_shim.Env)
         exact ⟨va, vb, S, ha, hb, hS, hv⟩
       · have he := fair_lp_price_wad_share_err env a b s hpos va vb ha hb hS
         rw [h, WP.spec_ok] at he; simp at he
-    · unfold oracle.lp.fair_lp_price_wad at h
-      simp [g1, g2, g3, g4, g5, ha, hb, core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        core.convert.FromSame.from] at h
-  · unfold oracle.lp.fair_lp_price_wad at h
-    simp [g1, g2, g3, g4, g5, ha, core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      core.convert.FromSame.from] at h
+    · rw [fair_lp_err_b hpos ha hb] at h; simp at h
+  · rw [fair_lp_err_a hpos ha] at h; simp at h

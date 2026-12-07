@@ -37,49 +37,34 @@ theorem MAX_eq : MAX = 2^256 - 1 := rfl
 /-- `U256::mul` is the exact product when it fits 256 bits. -/
 @[step] theorem mul_spec (a b : aeneas_oracle_shim.U256) (h : a.val * b.val ≤ 2^256 - 1) :
     mul a b ⦃ c => c.val = a.val * b.val ⦄ := by
-  unfold mul checked
-  split
-  · simp [val]
-  · rename_i hc; exact absurd (by rw [MAX_eq]; exact h) hc
+  unfold val at h ⊢; unfold mul checked
+  rw [ite_eq_left (by rw [MAX_eq]; exact h)]; simp
 
 /-- `U256::add` is the exact sum when it fits 256 bits. -/
 @[step] theorem add_spec (a b : aeneas_oracle_shim.U256) (h : a.val + b.val ≤ 2^256 - 1) :
     add a b ⦃ c => c.val = a.val + b.val ⦄ := by
-  unfold add checked
-  split
-  · simp [val]
-  · rename_i hc; exact absurd (by rw [MAX_eq]; exact h) hc
+  unfold val at h ⊢; unfold add checked
+  rw [ite_eq_left (by rw [MAX_eq]; exact h)]; simp
 
 /-- `U256::sub` is the exact difference when it does not underflow. -/
 @[step] theorem sub_spec (a b : aeneas_oracle_shim.U256) (h : b.val ≤ a.val) :
     sub a b ⦃ c => c.val = a.val - b.val ⦄ := by
-  unfold sub
-  split
-  · simp [val]
-  · rename_i hc; exact absurd h hc
+  unfold val at h ⊢; simp [sub, h]
 
 /-- `U256::div` is floor division by a nonzero divisor. -/
 @[step] theorem div_spec (a b : aeneas_oracle_shim.U256) (h : b.val ≠ 0) :
     div a b ⦃ c => c.val = a.val / b.val ⦄ := by
-  unfold div
-  split
-  · rename_i hc; exact absurd hc h
-  · simp [val]
+  unfold val at h ⊢; simp [div, h]
 
 /-- `U256::checked_mul`: `Some` exact product when it fits 256 bits, else `None`. -/
 @[step] theorem checked_mul_spec (a b : aeneas_oracle_shim.U256) :
     checked_mul a b ⦃ o => (a.val * b.val ≤ 2^256 - 1 → ∃ c, o = some c ∧ c.val = a.val * b.val) ∧
       (2^256 - 1 < a.val * b.val → o = none) ⦄ := by
-  unfold checked_mul
-  have hM : (MAX : Nat) = 2^256 - 1 := MAX_eq
-  by_cases h : a.val * b.val ≤ 2^256 - 1
-  · have h' : (a : Nat) * b ≤ MAX := by rw [hM]; exact h
-    rw [ite_eq_left_of_eq_true _ _ (eq_true h')]
-    simp only [WP.spec_ok]
-    exact ⟨fun _ => ⟨_, rfl, rfl⟩, fun h2 => absurd h (by omega)⟩
-  · have h' : ¬ ((a : Nat) * b ≤ MAX) := by rw [hM]; exact h
-    rw [ite_eq_right_of_eq_false _ _ (eq_false h')]
-    simp only [WP.spec_ok]
+  unfold checked_mul val
+  by_cases h : (a : Nat) * b ≤ 2^256 - 1
+  · rw [ite_eq_left (by rw [MAX_eq]; exact h)]; simp only [WP.spec_ok]
+    exact ⟨fun _ => ⟨_, rfl, rfl⟩, fun h2 => absurd h (Nat.not_le_of_gt h2)⟩
+  · rw [ite_eq_right (by rw [MAX_eq]; exact h)]; simp only [WP.spec_ok]
     exact ⟨fun h2 => absurd h2 h, fun _ => trivial⟩
 
 /-- `U256::to_u128`: `Some` exactly when the value fits `u128`. -/
@@ -119,30 +104,24 @@ end aeneas_oracle_shim.U256
 /-- `u128::isqrt` is `Nat.sqrt`. -/
 @[step] theorem core.num.U128.isqrt_spec (a : Std.U128) :
     core.num.U128.isqrt a ⦃ s => s.val = Nat.sqrt a.val ⦄ := by
-  unfold core.num.U128.isqrt
+  unfold core.num.U128.isqrt UScalar.tryMk
   have h := UScalar.tryMkOpt_eq .U128 (Nat.sqrt a.val)
-  simp only [UScalar.tryMk]
   cases ho : UScalar.tryMkOpt .U128 (Nat.sqrt a.val) with
   | none =>
-    exfalso; rw [ho] at h; apply h
-    have := a.hBounds
-    have := Nat.sqrt_le_self a.val
-    simp only [UScalar.inBounds]; omega
-  | some s =>
-    rw [ho] at h; simp [Result.ofOption, h.1]
+    rw [ho] at h
+    have := a.hBounds; have := Nat.sqrt_le_self a.val
+    simp only [UScalar.inBounds] at h; omega
+  | some s => rw [ho] at h; simp [Result.ofOption, h.1]
 
 /-- `saturating_add` on `u128` is the exact sum when it fits. -/
 theorem core.num.U128.saturating_add_val (x y : Std.U128) (h : x.val + y.val ≤ U128.max) :
     (core.num.U128.saturating_add x y).val = x.val + y.val := by
-  have hmax : U128.max = 2^128 - 1 := by simp [U128.max, U128.numBits]
+  have hmax : UScalar.max UScalarTy.U128 = U128.max := by
+    simp [U128.max, UScalarTy.numBits, U128.numBits]
   simp only [core.num.U128.saturating_add, UScalar.saturating_add]
   show (BitVec.ofNat _ (Min.min (UScalar.max UScalarTy.U128) (x.val + y.val))).toNat = _
-  rw [BitVec.toNat_ofNat]
-  have hm : Min.min (UScalar.max UScalarTy.U128) (x.val + y.val) = x.val + y.val := by
-    have : UScalar.max UScalarTy.U128 = U128.max := by simp [U128.max, UScalarTy.numBits, U128.numBits]
-    rw [this]; exact Nat.min_eq_right h
-  rw [hm]
-  apply Nat.mod_eq_of_lt
+  rw [BitVec.toNat_ofNat, hmax, Nat.min_eq_right h, Nat.mod_eq_of_lt]
+  have : U128.max = 2^128 - 1 := by simp [U128.max, U128.numBits]
   simp only [UScalarTy.numBits]; omega
 
 namespace aeneas_oracle_shim.I256

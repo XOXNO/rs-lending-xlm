@@ -7,7 +7,6 @@ error, or the same abort).
 import OracleAeneas.Proofs.Lp
 
 open Aeneas Aeneas.Std Result
-open OracleAeneas.Spec
 open oracle_aeneas
 
 set_option maxRecDepth 20000
@@ -41,21 +40,15 @@ theorem amp_contains (amp : Std.U128) :
 /-- `MAX_NORMALIZED_RESERVE_WAD` (`10u128.pow(34)`) evaluates to `10^34`. -/
 theorem max_normalized_reserve_eq :
     ∃ M : Std.U128, oracle.lp_stable.MAX_NORMALIZED_RESERVE_WAD = ok M ∧ M.val = 10^34 := by
-  unfold oracle.lp_stable.MAX_NORMALIZED_RESERVE_WAD core.num.U128.pow
+  unfold oracle.lp_stable.MAX_NORMALIZED_RESERVE_WAD core.num.U128.pow UScalar.tryMk
   have h10 : (10#u128 : Std.U128).val = 10 := by simp
   have h34 : (34#u32 : Std.U32).val = 34 := by simp
   rw [h10, h34]
-  generalize hx : (10 : Nat) ^ 34 = x
-  have hxb : x < 2^128 := by rw [← hx]; norm_num
-  have hp := UScalar.tryMkOpt_eq .U128 x
-  simp only [UScalar.tryMk]
-  cases ho : UScalar.tryMkOpt .U128 x with
-  | none =>
-    exfalso; rw [ho] at hp; apply hp
-    simp only [UScalar.inBounds, UScalarTy.numBits]; exact hxb
-  | some M =>
-    rw [ho] at hp
-    exact ⟨M, by simp [Result.ofOption], hp.1⟩
+  have hxb : (10 : Nat) ^ 34 < 2^128 := by norm_num
+  have hp := UScalar.tryMkOpt_eq .U128 ((10 : Nat) ^ 34)
+  cases ho : UScalar.tryMkOpt .U128 ((10 : Nat) ^ 34) with
+  | none => rw [ho] at hp; simp only [UScalar.inBounds, UScalarTy.numBits] at hp; exact absurd hxb hp
+  | some M => rw [ho] at hp; exact ⟨M, by simp [Result.ofOption], hp.1⟩
 
 /-- **`solve_stable_d` does not depend on the order of the reserves.** For
 every pair of reserves and every amplification, `solve_stable_d(xa, xb, amp)`
@@ -110,21 +103,17 @@ theorem solve_stable_d_rejects_reserve (env : aeneas_oracle_shim.Env) (xa xb : S
   by_cases hamp : amp.val < 1 ∨ 1000000 < amp.val
   · exact solve_stable_d_rejects_amp env xa xb amp hamp
   rw [IScalar.le_equiv, h0] at ha hb
-  have hca := hcast_u128_val xa (by omega)
-  have hcb := hcast_u128_val xb (by omega)
-  unfold oracle.lp_stable.solve_stable_d
-  have ha' : ¬ (xa ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have hb' : ¬ (xb ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have h3 : 1 ≤ amp.val ∧ amp.val ≤ 1000000 := by omega
+  have hca := hcast_u128_val xa (by omega); have hcb := hcast_u128_val xb (by omega)
   obtain ⟨M, hM, hMv⟩ := max_normalized_reserve_eq
-  simp only [ha', hb', ↓reduceIte, core.ops.range.RangeInclusive.new, bind_ok, amp_contains, h3,
-    lift, hM]
+  unfold oracle.lp_stable.solve_stable_d
+  simp only [show ¬ (xa ≤ 0#i128) by rw [IScalar.le_equiv, h0]; omega,
+    show ¬ (xb ≤ 0#i128) by rw [IScalar.le_equiv, h0]; omega, ↓reduceIte,
+    core.ops.range.RangeInclusive.new, bind_ok, amp_contains,
+    show 1 ≤ amp.val ∧ amp.val ≤ 1000000 by omega, lift, hM]
   by_cases h4 : IScalar.hcast .U128 xa > M
   · simp [h4]
-  · have h5 : IScalar.hcast .U128 xb > M := by
-      simp only [gt_iff_lt, UScalar.lt_equiv] at h4 ⊢
-      omega
-    simp [h4, h5]
+  · simp [h4, show IScalar.hcast .U128 xb > M by
+      simp only [gt_iff_lt, UScalar.lt_equiv] at h4 ⊢; omega]
 
 /-- **Degenerate inputs are rejected by the stable pricer.** If either
 reserve, either price or the share supply is zero or negative,
@@ -155,13 +144,8 @@ theorem fair_stable_lp_price_wad_rejects_amp (env : aeneas_oracle_shim.Env)
   by_cases hdeg : a.reserve.val ≤ 0 ∨ b.reserve.val ≤ 0 ∨ a.price_wad.val ≤ 0 ∨
       b.price_wad.val ≤ 0 ∨ s.total_shares.val ≤ 0
   · exact fair_stable_lp_price_wad_rejects_degenerate env a b s amp hdeg
+  obtain ⟨g1, g2, g3, g4, g5⟩ := lp_pos_guards (a := a) (b := b) (s := s) (by omega)
   unfold oracle.lp_stable.fair_stable_lp_price_wad
-  have h0 : (0#i128 : Std.I128).val = 0 := by simp
-  have g1 : ¬ (a.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g2 : ¬ (b.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g3 : ¬ (a.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g4 : ¬ (b.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g5 : ¬ (s.total_shares ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
   simp only [g1, g2, g3, g4, g5, ↓reduceIte]
   rcases try_amount_to_wad_cases a.reserve a.decimals with ⟨xa, ha⟩ | ha <;>
   rcases try_amount_to_wad_cases b.reserve b.decimals with ⟨xb, hb⟩ | hb <;>
@@ -183,13 +167,8 @@ theorem fair_stable_lp_price_wad_symmetric (env : aeneas_oracle_shim.Env)
       b.price_wad.val ≤ 0 ∨ s.total_shares.val ≤ 0
   · rw [fair_stable_lp_price_wad_rejects_degenerate env a b s amp hdeg,
       fair_stable_lp_price_wad_rejects_degenerate env b a s amp (by omega)]
+  obtain ⟨g1, g2, g3, g4, g5⟩ := lp_pos_guards (a := a) (b := b) (s := s) (by omega)
   unfold oracle.lp_stable.fair_stable_lp_price_wad
-  have h0 : (0#i128 : Std.I128).val = 0 := by simp
-  have g1 : ¬ (a.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g2 : ¬ (b.reserve ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g3 : ¬ (a.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g4 : ¬ (b.price_wad ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
-  have g5 : ¬ (s.total_shares ≤ 0#i128) := by rw [IScalar.le_equiv, h0]; omega
   simp only [g1, g2, g3, g4, g5, ↓reduceIte]
   rcases try_amount_to_wad_cases a.reserve a.decimals with ⟨xa, ha⟩ | ha <;>
   rcases try_amount_to_wad_cases b.reserve b.decimals with ⟨xb, hb⟩ | hb <;>
