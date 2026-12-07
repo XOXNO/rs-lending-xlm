@@ -97,4 +97,80 @@ theorem truncFloor_isFloor (n d : Int) (hd : d ≠ 0) (inexact : Bool)
       rw [ite_eq_right (by simp [hi])]
       constructor <;> nlinarith
 
+/-- `inexact` flag from the Euclidean remainder: true exactly when `d ∤ n`. -/
+theorem emod_flag (n d : Int) : decide (Int.emod n d ≠ 0) = true ↔ ¬ d ∣ n := by
+  rw [decide_eq_true_iff, Int.dvd_iff_emod_eq_zero]
+  exact Iff.rfl
+
+/-- Every `n` has a floor by a nonzero `d` (the truncation candidate). -/
+theorem IsFloor.exists (n d : Int) (hd : d ≠ 0) : ∃ q, IsFloor n d q :=
+  ⟨_, truncFloor_isFloor n d hd (decide (¬ d ∣ n)) (by simp)⟩
+
+/-- The sign of a floor: `⌊n/d⌋ < 0` exactly when the exact quotient is
+negative, that is `n ≠ 0` and `n`, `d` have opposite signs. -/
+theorem IsFloor.neg_iff {n d f : Int} (hd : d ≠ 0) (hf : IsFloor n d f) :
+    f < 0 ↔ (n ≠ 0 ∧ ((n < 0) ≠ (d < 0))) := by
+  unfold IsFloor at hf
+  rcases lt_or_gt_of_ne hd with hneg | hpos
+  · rw [ite_eq_right (by omega)] at hf
+    constructor
+    · intro hf0
+      have : 0 ≤ f * d + d := by nlinarith
+      refine ⟨by omega, ?_⟩
+      simp only [ne_eq, eq_iff_iff, hneg, iff_true]; omega
+    · rintro ⟨hn0, hs⟩
+      have hn : 0 < n := by simp [hneg] at hs; omega
+      by_contra hf0
+      have : f * d ≤ 0 := by nlinarith
+      omega
+  · rw [ite_eq_left hpos] at hf
+    constructor
+    · intro hf0
+      have : f * d + d ≤ 0 := by nlinarith
+      refine ⟨by omega, ?_⟩
+      simp only [ne_eq, eq_iff_iff, show ¬ d < 0 by omega, iff_false]; omega
+    · rintro ⟨hn0, hs⟩
+      have hn : n < 0 := by simp [show ¬ d < 0 by omega] at hs; omega
+      by_contra hf0
+      have : 0 ≤ f * d := by nlinarith
+      omega
+
+/-- Flooring twice is flooring once by the product of the divisors:
+`⌊⌊n/a⌋/b⌋ = ⌊n/(a*b)⌋` for `a, b > 0`. -/
+theorem IsFloor.nest {n a b m r : Int} (ha : 0 < a) (hb : 0 < b)
+    (h1 : IsFloor n a m) (h2 : IsFloor m b r) : IsFloor n (a * b) r := by
+  unfold IsFloor at *
+  rw [ite_eq_left ha] at h1; rw [ite_eq_left hb] at h2; rw [ite_eq_left (mul_pos ha hb)]
+  obtain ⟨h1a, h1b⟩ := h1; obtain ⟨h2a, h2b⟩ := h2
+  constructor
+  · have : r * b * a ≤ m * a := mul_le_mul_of_nonneg_right h2a (by omega)
+    nlinarith
+  · have : (m + 1) * a ≤ (r * b + b) * a := mul_le_mul_of_nonneg_right (by omega) (by omega)
+    nlinarith
+
+/-- Dividing by one is exact (floor). -/
+theorem isFloor_one (a : Int) : IsFloor a 1 a := by unfold IsFloor; simp
+
+/-- Truncating division of a non-negative value by a positive divisor is the floor. -/
+theorem tdiv_isFloor_of_nonneg (a p : Int) (hp : 0 < p) (ha : 0 ≤ a) :
+    IsFloor a p (Int.tdiv a p) := by
+  have := truncFloor_isFloor a p (by omega) (decide (¬ p ∣ a)) (by simp)
+  unfold truncFloor at this
+  rwa [ite_eq_right (by simp; omega)] at this
+
+/-- When `0 ≤ a < p`, the floor of `a / p` is 0. -/
+theorem isFloor_zero_of_small (a p : Int) (hp : 0 < p) (ha : 0 ≤ a) (hap : a < p) :
+    IsFloor a p 0 := by
+  unfold IsFloor; rw [ite_eq_left hp]; omega
+
+/-- `10^k` fits `i128` exactly when `k ≤ 38`. -/
+theorem pow10_lt_i128 (k : Nat) (hk : k ≤ 38) : (10 : Int) ^ k < 2 ^ 127 := by
+  calc (10 : Int) ^ k ≤ 10 ^ 38 := pow_le_pow_right₀ (by norm_num) hk
+    _ < 2 ^ 127 := by norm_num
+
+/-- `10^k` exceeds the `i128` range for `k ≥ 39`. -/
+theorem pow10_ge_i128 (k : Nat) (hk : 39 ≤ k) : (2 : Int) ^ 127 < 10 ^ k := by
+  calc (2 : Int) ^ 127 < 10 ^ 39 := by norm_num
+    _ ≤ 10 ^ k := pow_le_pow_right₀ (by norm_num) hk
+
 end FixedPoint.Spec

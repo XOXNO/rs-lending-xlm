@@ -17,6 +17,7 @@ for non-abort, `update_supply_index`).
 -/
 import RatesAeneas.Proofs.FloorCeilResolve
 import RatesAeneas.Proofs.HalfUpWrappers
+import RatesAeneas.Proofs.RayRatio
 
 open Aeneas Aeneas.Std Result
 open FixedPoint.Spec FixedPoint.HalfUpSpec
@@ -107,21 +108,6 @@ theorem bps_from_fraction_ceil_spec (env : Env) (num den : Std.I128) (hd : den.v
     (by rw [bps_val]; exact hfit) as ⟨q, hq⟩
   rw [bps_val] at hq; exact hq
 
-/-- A ceiling share `⌈x*y/d⌉` with `0 ≤ x`, `0 ≤ y ≤ d` lies in `[0, x]`. -/
-theorem isCeil_ratio_bounds {x y d q : Int} (hd : 0 < d) (hx : 0 ≤ x) (hy : 0 ≤ y)
-    (hyd : y ≤ d) (h : IsCeil (x * y) d q) : 0 ≤ q ∧ q ≤ x := by
-  unfold IsCeil at h; rw [ite_eq_left hd] at h
-  obtain ⟨h1, h2⟩ := h
-  have hxy : 0 ≤ x * y := Int.mul_nonneg hx hy
-  have hxyd : x * y ≤ x * d := Int.mul_le_mul_of_nonneg_left hyd hx
-  constructor
-  · by_contra hc
-    have : q * d < 0 := Int.mul_neg_of_neg_of_pos (by omega) hd
-    omega
-  · by_contra hc
-    have : (x + 1) * d ≤ q * d := Int.mul_le_mul_of_nonneg_right (by omega) (by omega)
-    nlinarith
-
 /-- **`Bps::apply_to_ceil` is the exact ceiling share, at most the amount.**
 For an amount `≥ 0` and `0 ≤ bps ≤ BPS` it never aborts and returns
 `⌈amount*bps/BPS⌉`, which lies in `[0, amount]`. -/
@@ -132,7 +118,7 @@ theorem bps_apply_to_ceil_spec (env : Env) (bps amount : Std.I128)
   unfold math.fp.Bps.apply_to_ceil
   have hab := amount.hBounds
   simp only [IScalarTy.numBits] at hab; norm_num at hab
-  obtain ⟨c, hc⟩ := exists_isCeil (amount.val * bps.val) 10000 (by norm_num)
+  obtain ⟨c, hc⟩ := IsCeil.exists (amount.val * bps.val) 10000 (by norm_num)
   have hcb := isCeil_ratio_bounds (by norm_num) hamt hbps.1 hbps.2 hc
   have h := mul_div_ceil_spec env amount bps constants.production.shared.BPS
     (by rw [bps_val]; norm_num) (by rw [bps_val]; exact ⟨c, hc, by omega, by omega⟩)
@@ -261,49 +247,64 @@ theorem wad_try_value_of_token_spec (env : Env) (price amount : Std.I128) (dec :
       simp only [IScalarTy.numBits] at this
       omega
 
-/-! ## Half-up ratio wrapper (#225) -/
+/-! ## Checked half-up wrappers (`Ray::try_div`, `Ray::try_mul`) -/
 
-/-- `Ray::mul_ray_ratio` is literally one `mul_div_half_up(self, numerator, denominator)`. -/
-theorem ray_mul_ray_ratio_eq (env : Env) (x n d : Std.I128) :
-    math.fp.Ray.mul_ray_ratio x env n d = math.fp_core.mul_div_half_up env x n d := by
-  unfold math.fp.Ray.mul_ray_ratio
-  exact Std.bind_pure _
+/-- **`Ray::try_div` is the checked half-up quotient.** It never aborts. For
+`a < 0` or `b ≤ 0` it returns `None`; for `a ≥ 0` and `b > 0` it returns
+`Some q` with `q = half_up(a*RAY/b)` when that fits `i128`, and `None` exactly
+when it does not (`HalfUpResult`). Wrapper added by #224 (typed fixed-point
+boundary) over `fp_core::try_mul_div_half_up`; `utilization` calls it. -/
+theorem ray_try_div_spec (env : Env) (a b : Std.I128) :
+    math.fp.Ray.try_div a env b ⦃ o =>
+      ((a.val < 0 ∨ b.val ≤ 0) → o = none) ∧
+      ((0 ≤ a.val ∧ 0 < b.val) → HalfUpResult (a.val * 10^27) b.val o) ⦄ := by
+  unfold math.fp.Ray.try_div
+  step with try_mul_div_half_up_spec env a constants.production.shared.RAY b as ⟨o, h1, h2⟩
+  rw [ray_val_hu] at h1 h2
+  have hR : (0 : Int) ≤ 10^27 := by norm_num
+  have hR' : ¬ ((10 : Int)^27 < 0) := by norm_num
+  cases o with
+  | none =>
+    rw [Aeneas.Std.core.option.Option.map_none, WP.spec_ok]
+    exact ⟨fun _ => rfl, fun ha hb => h2 ha hR hb⟩
+  | some v =>
+    rw [Aeneas.Std.core.option.Option.map_some]
+    simp only [P.Insts.CoreOpsFunctionFnOnceTupleI128Ray.call_once, math.fp.Ray.constructor]
+    apply WP.spec_bind ((WP.spec_ok _).mpr (rfl : v = v))
+    rintro _ rfl
+    rw [WP.spec_ok]
+    refine ⟨fun h => ?_, fun ha hb => h2 ha hR hb⟩
+    have := h1 (by rcases h with h | h <;> simp [h])
+    simp at this
 
-/-- **`Ray::mul_ray_ratio` is one half-up rounding** (added by #225).
-For `x, n ≥ 0` and `d > 0` whose half-up quotient `q` of `x*n/d` fits `i128`,
-`x.mul_ray_ratio(n, d)` returns (does not abort) exactly `q`: the ratio `n/d`
-is applied unquantized, with no intermediate rounding. -/
-theorem ray_mul_ray_ratio_spec (env : Env) (x n d : Std.I128)
-    (hx : 0 ≤ x.val) (hn : 0 ≤ n.val) (hd : 0 < d.val)
-    (hfit : ∃ q : Int, IsHalfUp (x.val * n.val) d.val q ∧ q < 2^127) :
-    math.fp.Ray.mul_ray_ratio x env n d ⦃ r => IsHalfUp (x.val * n.val) d.val r.val ⦄ := by
-  rw [ray_mul_ray_ratio_eq]
-  exact mul_div_half_up_spec env x n d hx hn hd hfit
-
-/-- **When `Ray::mul_ray_ratio` aborts.** It returns (does not abort) exactly
-when `x ≥ 0`, `n ≥ 0`, `d > 0` and the half-up quotient of `x*n/d` fits
-`i128`; a negative operand, a zero or negative denominator, or an overflowing
-result aborts (`mul_div_half_up_returns_iff`). -/
-theorem ray_mul_ray_ratio_returns_iff (env : Env) (x n d : Std.I128) :
-    (math.fp.Ray.mul_ray_ratio x env n d ⦃ _ => True ⦄) ↔
-      (0 ≤ x.val ∧ 0 ≤ n.val ∧ 0 < d.val ∧
-        ∃ q : Int, IsHalfUp (x.val * n.val) d.val q ∧ q < 2^127) := by
-  rw [ray_mul_ray_ratio_eq]
-  exact mul_div_half_up_returns_iff env x n d
-
-/-- **`Ray::mul_ray_ratio` by a ratio at most one never aborts.** For
-`x ≥ 0` and `0 ≤ n ≤ d`, `d > 0`, it returns `q = half_up(x*n/d)` with
-`0 ≤ q ≤ x` (so the result always fits). -/
-theorem ray_mul_ray_ratio_frac_spec (env : Env) (x n d : Std.I128)
-    (hx : 0 ≤ x.val) (hn : 0 ≤ n.val) (hnd : n.val ≤ d.val) (hd : 0 < d.val) :
-    math.fp.Ray.mul_ray_ratio x env n d ⦃ r =>
-      IsHalfUp (x.val * n.val) d.val r.val ∧ 0 ≤ r.val ∧ r.val ≤ x.val ⦄ := by
-  have hxb := x.hBounds
-  simp only [IScalarTy.numBits] at hxb; norm_num at hxb
-  apply WP.spec_mono (ray_mul_ray_ratio_spec env x n d hx hn hd
-    (halfUp_ratio_fits x.val n.val d.val hd hx (by omega) hn hnd))
-  intro r hr
-  exact ⟨hr, IsHalfUp.le_of_ratio_le_one hd hx hn hnd hr⟩
+/-- **`Ray::try_mul` is the checked half-up product.** It never aborts. For a
+negative operand it returns `None`; for `a ≥ 0` and `b ≥ 0` it returns
+`Some q` with `q = half_up(a*b/RAY)` when that fits `i128`, and `None` exactly
+when it does not (`HalfUpResult`). A wrapper over
+`fp_core::try_mul_div_half_up`; `accrue_step` values the market totals with it
+(`market_value`), so an unrepresentable total holds accrual instead of
+aborting it. -/
+theorem ray_try_mul_spec (env : Env) (a b : Std.I128) :
+    math.fp.Ray.try_mul a env b ⦃ o =>
+      ((a.val < 0 ∨ b.val < 0) → o = none) ∧
+      ((0 ≤ a.val ∧ 0 ≤ b.val) → HalfUpResult (a.val * b.val) (10^27) o) ⦄ := by
+  unfold math.fp.Ray.try_mul
+  step with try_mul_div_half_up_spec env a b constants.production.shared.RAY as ⟨o, h1, h2⟩
+  rw [ray_val_hu] at h1 h2
+  have hR : (0 : Int) < 10^27 := by norm_num
+  cases o with
+  | none =>
+    rw [Aeneas.Std.core.option.Option.map_none, WP.spec_ok]
+    exact ⟨fun _ => rfl, fun ha hb => h2 ha hb hR⟩
+  | some v =>
+    rw [Aeneas.Std.core.option.Option.map_some]
+    simp only [P.Insts.CoreOpsFunctionFnOnceTupleI128Ray.call_once, math.fp.Ray.constructor]
+    apply WP.spec_bind ((WP.spec_ok _).mpr (rfl : v = v))
+    rintro _ rfl
+    rw [WP.spec_ok]
+    refine ⟨fun h => ?_, fun ha hb => h2 ha hb hR⟩
+    have := h1 (by rcases h with h | h <;> simp [h])
+    simp at this
 
 /-! ## Checked integer wrappers -/
 

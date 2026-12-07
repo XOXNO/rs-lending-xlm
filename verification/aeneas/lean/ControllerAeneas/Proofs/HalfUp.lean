@@ -2,6 +2,7 @@
 -- shim names changed). Do not edit: change the original and re-run the script.
 import ControllerAeneas.Proofs.MulDiv
 import FixedPoint.HalfUpSpec
+import SorobanLeanAeneas.ResultLemmas
 
 /-
 Half-up multiply-divide: `fp_core::try_mul_div_half_up` and
@@ -23,17 +24,9 @@ set_option maxRecDepth 20000
 
 namespace ControllerAeneas.Proofs
 
-unseal Result in
 /-- A total-correctness triple pins the result: a program that satisfies
-`m ⦃ P ⦄` is `ok v` for some `v` with `P v`. (The only effect of `Result` is
-failure, whose weakest precondition is `False`.) Used to state abort
-theorems as `¬ (m ⦃ _ => True ⦄)`. -/
-theorem spec_imp_eq_ok {α : Type} {m : Result α} {P : α → Prop} (h : m ⦃ v => P v ⦄) :
-    ∃ v, m = ok v ∧ P v := by
-  unfold WP.spec at h
-  exact Aeneas.Data.Coinductive.DWP.induction (θ := WP.effectWP)
-    (P := fun m _ => ∃ v, (show Result α from m) = ok v ∧ P v)
-    (fun v _ hv => ⟨v, rfl, hv⟩) (fun e k s hw => by cases e; exact hw.elim) h
+`m ⦃ P ⦄` is `ok v` for some `v` with `P v`. -/
+abbrev spec_imp_eq_ok := @SorobanLeanAeneas.ResultLemmas.spec_imp_eq_ok
 
 /-- What `try_mul_div_half_up` returns on valid operands: `Some v` with
 `v = half_up(n/d)`, or `None` exactly when that value does not fit `i128`. -/

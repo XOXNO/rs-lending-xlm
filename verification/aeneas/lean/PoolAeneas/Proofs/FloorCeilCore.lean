@@ -221,34 +221,13 @@ theorem mul_div_ceil_spec (env : Env) (x y d : Std.I128) (hd : d.val ≠ 0)
 
 /-! ## `mul_div_floor_saturating` -/
 
-/-- The sign of a floor: `⌊n/d⌋ < 0` exactly when the exact quotient is
-negative, that is `n ≠ 0` and `n`, `d` have opposite signs. -/
-theorem IsFloor.neg_iff {n d f : Int} (hd : d ≠ 0) (hf : IsFloor n d f) :
-    f < 0 ↔ (n ≠ 0 ∧ ((n < 0) ≠ (d < 0))) := by
-  unfold IsFloor at hf
-  rcases lt_or_gt_of_ne hd with hneg | hpos
-  · rw [ite_eq_right (by omega)] at hf
-    constructor
-    · intro hf0
-      have : 0 ≤ f * d + d := by nlinarith
-      refine ⟨by omega, ?_⟩
-      simp only [ne_eq, eq_iff_iff, hneg, iff_true]; omega
-    · rintro ⟨hn0, hs⟩
-      have hn : 0 < n := by simp [hneg] at hs; omega
-      by_contra hf0
-      have : f * d ≤ 0 := by nlinarith
-      omega
-  · rw [ite_eq_left hpos] at hf
-    constructor
-    · intro hf0
-      have : f * d + d ≤ 0 := by nlinarith
-      refine ⟨by omega, ?_⟩
-      simp only [ne_eq, eq_iff_iff, show ¬ d < 0 by omega, iff_false]; omega
-    · rintro ⟨hn0, hs⟩
-      have hn : n < 0 := by simp [show ¬ d < 0 by omega] at hs; omega
-      by_contra hf0
-      have : 0 ≤ f * d := by nlinarith
-      omega
+/-- `i128::MIN = -2^127`. -/
+theorem i128_min_val : (core.num.I128.MIN).val = -2^127 := by
+  simp [core.num.I128.MIN, I128.rMin]
+
+/-- `i128::MAX = 2^127 - 1`. -/
+theorem i128_max_val : (core.num.I128.MAX).val = 2^127 - 1 := by
+  simp [core.num.I128.MAX, I128.rMax]
 
 /-- `quotient_is_negative` is exact: it returns true precisely when the
 exact rational `x*y/d` is strictly negative. -/
@@ -279,14 +258,6 @@ theorem quotient_is_negative_spec (x y d : Std.I128) :
   rw [hp]
   by_cases hxn : x.val < 0 <;> by_cases hyn : y.val < 0 <;> by_cases hdn : d.val < 0 <;>
     simp [hxn, hyn, hdn, hxy]
-
-/-- `i128::MIN = -2^127`. -/
-theorem i128_min_val : (core.num.I128.MIN).val = -2^127 := by
-  simp [core.num.I128.MIN, I128.rMin]
-
-/-- `i128::MAX = 2^127 - 1`. -/
-theorem i128_max_val : (core.num.I128.MAX).val = 2^127 - 1 := by
-  simp [core.num.I128.MAX, I128.rMax]
 
 /-- **`mul_div_floor_saturating` is the floor clamped to `i128`.** For every
 `i128` `x`, `y` and nonzero `d` it returns (never aborts), and its result is

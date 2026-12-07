@@ -32,40 +32,6 @@ set_option maxRecDepth 20000
 
 namespace RatesAeneas.Proofs
 
-/-- Arithmetic core of the partial branch: a request strictly below the
-double half-up value `H = hu(hu(N, RAY), D)` is worth at most `N`:
-`amount*D*RAY ≤ N`. Needs only `D ≥ 1`. -/
-theorem withdrawal_partial_le {N r H amount D : Int} (hD : 1 ≤ D)
-    (hr : IsHalfUp N (10^27) r) (hH : IsHalfUp r D H) (hlt : amount < H) :
-    amount * D * 10^27 ≤ N := by
-  have h1 := hr.mul_le
-  have h2 := hH.mul_le
-  have h3 : (amount + 1) * D ≤ H * D := mul_le_mul_of_nonneg_right (by omega) (by omega)
-  -- 2*amount*D + D ≤ 2*r
-  have h4 : 2 * (amount * D) + D ≤ 2 * r := by nlinarith
-  have h5 : (2 * (amount * D) + D) * 10^27 ≤ 2 * r * 10^27 :=
-    mul_le_mul_of_nonneg_right h4 (by norm_num)
-  nlinarith
-
-/-- Arithmetic core of the full branch: the floor value is at most the double
-half-up value, `F ≤ H`, for `N ≥ 0`, `D ≥ 1`. -/
-theorem withdrawal_floor_le_halfup {N r H F D : Int} (hD : 1 ≤ D)
-    (hr : IsHalfUp N (10^27) r) (hH : IsHalfUp r D H)
-    (hF : IsFloor N (10^27 * D) F) : F ≤ H := by
-  have hP : (0:Int) < 10^27 * D := by positivity
-  unfold IsFloor at hF; rw [ite_eq_left hP] at hF
-  have h1 := hr.lt_mul
-  have h2 := hH.lt_mul
-  -- F*D ≤ r
-  have hFD : F * D ≤ r := by
-    by_contra h
-    have : (r + 1) * 10^27 ≤ F * D * 10^27 :=
-      mul_le_mul_of_nonneg_right (by omega) (by norm_num)
-    nlinarith
-  by_contra h
-  have : (H + 1) * D ≤ F * D := mul_le_mul_of_nonneg_right (by omega) (by omega)
-  nlinarith
-
 /-- **`resolve_withdrawal` never aborts, never burns more shares than held,
 never pays more than the floor-valued claim, and partial burns favour the
 protocol (ADR-0003).** With `N = pos*index`, `r = hu(N, RAY)`,
@@ -204,43 +170,5 @@ theorem resolve_withdrawal_spec (env : Env) (amount pos index : Std.I128) (dec :
     subst hHe; subst hFe
     exact ⟨by omega, by omega, hamt, hamtF, le_refl _, fun h => absurd h (by omega),
       fun _ => ⟨hs, hsc'.1, hAN⟩⟩
-
-/-- **When `resolve_withdrawal` aborts.** If `hu(pos*index, RAY)` does not
-fit `i128`, the call aborts (`MathOverflow` / the `debug_assert` in
-`mul_div_half_up`), whatever the amount, decimals or sign of the inputs: the
-first call (`Ray::mul` in `unscale_supply`) cannot return. (For a negative
-operand `mul_div_half_up` aborts too; that case is outside production,
-INV-ACCT-01 and INV-IDX-02.) No hypothesis. Together with
-`resolve_withdrawal_spec` this is the exact abort condition on the production
-domain (`resolve_withdrawal_returns_iff`). -/
-theorem resolve_withdrawal_aborts (env : Env) (amount pos index : Std.I128) (dec : Std.U32)
-    (hover : ¬ ∃ q : Int, IsHalfUp (pos.val * index.val) (10^27) q ∧ q < 2^127) :
-    ¬ (rates.scaling.resolve_withdrawal env amount pos index dec ⦃ _ => True ⦄) := by
-  intro h
-  unfold rates.scaling.resolve_withdrawal rates.scaling.unscale_supply
-    rates.scaling.scaled_to_original math.fp.Ray.mul at h
-  have hret : math.fp_core.mul_div_half_up env pos index constants.production.shared.RAY
-      ⦃ _ => True ⦄ := WP.spec_mono (spec_bind_inv (spec_bind_inv (spec_bind_inv h))) (fun _ _ => trivial)
-  obtain ⟨_, _, _, hfit⟩ := (mul_div_half_up_returns_iff env pos index _).1 hret
-  rw [ray_val_hu] at hfit
-  exact hover hfit
-
-/-- **Exact abort condition.** On the production domain (`decimals < 27`
-since listed assets have ≤ 18 decimals; `0 < index`, supply index ≥
-`SUPPLY_INDEX_FLOOR_RAW`; `0 ≤ pos`, INV-ACCT-01; `0 ≤ amount`, the entry
-rejects non-positive amounts) `resolve_withdrawal` returns exactly when
-`hu(pos*index, RAY)` fits `i128`, i.e. when the position's RAY-valued supply
-`Ray::mul(pos, index)` is representable. -/
-theorem resolve_withdrawal_returns_iff (env : Env) (amount pos index : Std.I128) (dec : Std.U32)
-    (hdec : dec.val < 27) (hidx : 0 < index.val) (hpos : 0 ≤ pos.val) (hamt : 0 ≤ amount.val) :
-    (rates.scaling.resolve_withdrawal env amount pos index dec ⦃ _ => True ⦄) ↔
-      ∃ q : Int, IsHalfUp (pos.val * index.val) (10^27) q ∧ q < 2^127 := by
-  constructor
-  · intro h
-    by_contra hover
-    exact resolve_withdrawal_aborts env amount pos index dec hover h
-  · intro hfit
-    exact WP.spec_mono (resolve_withdrawal_spec env amount pos index dec hdec hidx hpos hamt hfit)
-      (fun _ _ => trivial)
 
 end RatesAeneas.Proofs

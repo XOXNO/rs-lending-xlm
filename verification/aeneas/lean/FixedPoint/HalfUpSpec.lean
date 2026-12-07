@@ -125,4 +125,97 @@ theorem IsHalfUp.mul_le {n d q : Int} (h : IsHalfUp n d q) : 2 * (q * d) ≤ 2 *
 theorem IsHalfUp.lt_mul {n d q : Int} (h : IsHalfUp n d q) : 2 * n < 2 * (q * d) + d := by
   unfold IsHalfUp at h; linarith [h.2]
 
+/-- Arithmetic core: from the truncating quotient `t` and remainder `r` of
+`a / b` and `half = ⌈b/2⌉`, the production branch is the ties-away rounding. -/
+theorem halfAway_of_trunc (a b t r h : Int) (hb : 0 < b) (hsum : b * t + r = a)
+    (hr : -b < r ∧ r < b) (hsign1 : 0 ≤ a → 0 ≤ r) (hsign2 : a < 0 → r ≤ 0)
+    (hh : h = b / 2 + b % 2) :
+    IsHalfAway a b (if r ≥ h then t + 1 else if r ≤ -h then t - 1 else t) := by
+  have hb2 : b = 2 * (b / 2) + b % 2 := by omega
+  have hm : 0 ≤ b % 2 ∧ b % 2 ≤ 1 := by omega
+  unfold IsHalfAway IsHalfUp
+  by_cases ha : 0 ≤ a
+  · have hr0 := hsign1 ha
+    rw [ite_eq_left ha]
+    by_cases h1 : r ≥ h
+    · rw [ite_eq_left h1]; constructor <;> nlinarith
+    · rw [ite_eq_right h1]
+      have h2 : ¬ r ≤ -h := by omega
+      rw [ite_eq_right h2]; constructor <;> nlinarith
+  · have hr0 := hsign2 (by omega)
+    rw [ite_eq_right ha]
+    have h1 : ¬ r ≥ h := by omega
+    rw [ite_eq_right h1]
+    by_cases h2 : r ≤ -h
+    · rw [ite_eq_left h2]; constructor <;> nlinarith
+    · rw [ite_eq_right h2]; constructor <;> nlinarith
+
+/-- A numerator below half the divisor in absolute value rounds to zero. -/
+theorem isHalfAway_zero (a D : Int) (hD : 0 < D) (h : 2 * |a| < D) : IsHalfAway a D 0 := by
+  unfold IsHalfAway IsHalfUp
+  split_ifs with ha
+  · rw [abs_of_nonneg ha] at h; constructor <;> linarith
+  · rw [abs_of_neg (by omega)] at h; constructor <;> linarith
+
+/-- Half-up of `x*y/d` with `0 ≤ y ≤ d` exists, is in `[0, x]`, and so fits `i128`. -/
+theorem halfUp_ratio_fits (x y d : Int) (hd : 0 < d) (hx : 0 ≤ x) (hxb : x < 2^127)
+    (hy : 0 ≤ y) (hyd : y ≤ d) : ∃ q, IsHalfUp (x * y) d q ∧ q < 2^127 := by
+  obtain ⟨q, hq⟩ := IsHalfUp.exists (x * y) d hd
+  exact ⟨q, hq, by have := (IsHalfUp.le_of_ratio_le_one hd hx hy hyd hq).2; omega⟩
+
+/-- Arithmetic core of the partial withdrawal branch: a request strictly below
+the double half-up value `H = hu(hu(N, RAY), D)` is worth at most `N`:
+`amount*D*RAY ≤ N`. Needs only `D ≥ 1`. -/
+theorem withdrawal_partial_le {N r H amount D : Int} (hD : 1 ≤ D)
+    (hr : IsHalfUp N (10^27) r) (hH : IsHalfUp r D H) (hlt : amount < H) :
+    amount * D * 10^27 ≤ N := by
+  have h1 := hr.mul_le
+  have h2 := hH.mul_le
+  have h3 : (amount + 1) * D ≤ H * D := mul_le_mul_of_nonneg_right (by omega) (by omega)
+  have h4 : 2 * (amount * D) + D ≤ 2 * r := by nlinarith
+  have h5 : (2 * (amount * D) + D) * 10^27 ≤ 2 * r * 10^27 :=
+    mul_le_mul_of_nonneg_right h4 (by norm_num)
+  nlinarith
+
+/-- Arithmetic core of the full withdrawal branch: the floor value is at most
+the double half-up value, `F ≤ H`, for `N ≥ 0`, `D ≥ 1`. -/
+theorem withdrawal_floor_le_halfup {N r H F D : Int} (hD : 1 ≤ D)
+    (hr : IsHalfUp N (10^27) r) (hH : IsHalfUp r D H)
+    (hF : IsFloor N (10^27 * D) F) : F ≤ H := by
+  have hP : (0:Int) < 10^27 * D := by positivity
+  unfold IsFloor at hF; rw [ite_eq_left hP] at hF
+  have h1 := hr.lt_mul
+  have h2 := hH.lt_mul
+  have hFD : F * D ≤ r := by
+    by_contra h
+    have : (r + 1) * 10^27 ≤ F * D * 10^27 :=
+      mul_le_mul_of_nonneg_right (by omega) (by norm_num)
+    nlinarith
+  by_contra h
+  have : (H + 1) * D ≤ F * D := mul_le_mul_of_nonneg_right (by omega) (by omega)
+  nlinarith
+
+/-- The contribution of one curve segment: `half_up(slope * e / range)`,
+one rounding, stated without division. -/
+def SegContrib (e s g c : Int) : Prop :=
+  IsHalfUp (s * e) g c
+
+/-- A segment contribution is monotone in the excess utilization. -/
+theorem SegContrib.mono {e₁ e₂ s g c₁ c₂ : Int} (hs : 0 ≤ s) (hg : 0 < g) (he : e₁ ≤ e₂)
+    (h₁ : SegContrib e₁ s g c₁) (h₂ : SegContrib e₂ s g c₂) : c₁ ≤ c₂ :=
+  IsHalfUp.mono hg (Int.mul_le_mul_of_nonneg_left he hs) h₁ h₂
+
+/-- A segment contribution lies in `[0, slope]` for `0 ≤ e ≤ range`. -/
+theorem SegContrib.bound {e s g c : Int} (he : 0 ≤ e) (heg : e ≤ g) (hg : 0 < g) (hs : 0 ≤ s)
+    (h : SegContrib e s g c) : 0 ≤ c ∧ c ≤ s :=
+  IsHalfUp.le_of_ratio_le_one hg hs he heg h
+
+/-- At zero excess the contribution is 0. -/
+theorem SegContrib.zero {s g c : Int} (hg : 0 < g) (h : SegContrib 0 s g c) : c = 0 :=
+  IsHalfUp.unique hg h (by unfold IsHalfUp; simp; omega)
+
+/-- At the full segment width the contribution is exactly the slope. -/
+theorem SegContrib.full {s g c : Int} (hg : 0 < g) (h : SegContrib g s g c) : c = s :=
+  IsHalfUp.unique hg h (IsHalfUp.mul_self s g hg)
+
 end FixedPoint.HalfUpSpec

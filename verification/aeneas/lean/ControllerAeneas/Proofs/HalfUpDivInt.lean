@@ -17,31 +17,6 @@ set_option maxRecDepth 20000
 
 namespace ControllerAeneas.Proofs
 
-/-- Arithmetic core: from the truncating quotient `t` and remainder `r` of
-`a / b` and `half = ⌈b/2⌉`, the production branch is the ties-away rounding. -/
-theorem halfAway_of_trunc (a b t r h : Int) (hb : 0 < b) (hsum : b * t + r = a)
-    (hr : -b < r ∧ r < b) (hsign1 : 0 ≤ a → 0 ≤ r) (hsign2 : a < 0 → r ≤ 0)
-    (hh : h = b / 2 + b % 2) :
-    IsHalfAway a b (if r ≥ h then t + 1 else if r ≤ -h then t - 1 else t) := by
-  have hb2 : b = 2 * (b / 2) + b % 2 := by omega
-  have hm : 0 ≤ b % 2 ∧ b % 2 ≤ 1 := by omega
-  unfold IsHalfAway IsHalfUp
-  by_cases ha : 0 ≤ a
-  · have hr0 := hsign1 ha
-    rw [ite_eq_left ha]
-    by_cases h1 : r ≥ h
-    · rw [ite_eq_left h1]; constructor <;> nlinarith
-    · rw [ite_eq_right h1]
-      have h2 : ¬ r ≤ -h := by omega
-      rw [ite_eq_right h2]; constructor <;> nlinarith
-  · have hr0 := hsign2 (by omega)
-    rw [ite_eq_right ha]
-    have h1 : ¬ r ≥ h := by omega
-    rw [ite_eq_right h1]
-    by_cases h2 : r ≤ -h
-    · rw [ite_eq_left h2]; constructor <;> nlinarith
-    · rw [ite_eq_right h2]; constructor <;> nlinarith
-
 /-- **`div_by_int_half_up` rounds to nearest, ties away from zero, and never
 aborts for a positive divisor.** For every `i128` `a` and every `b > 0` it
 returns `q` with `IsHalfAway a b q`. No bound on `a`: the `±1` adjustment

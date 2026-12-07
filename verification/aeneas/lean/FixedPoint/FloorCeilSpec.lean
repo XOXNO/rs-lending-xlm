@@ -110,4 +110,56 @@ theorem truncCeil_isCeil (n d : Int) (hd : d ≠ 0) (inexact : Bool)
       rw [ite_eq_right (by simp [hi])]
       constructor <;> nlinarith
 
+/-- Every `n` has a ceiling by a nonzero `d`. -/
+theorem IsCeil.exists (n d : Int) (hd : d ≠ 0) : ∃ q, IsCeil n d q :=
+  ⟨_, truncCeil_isCeil n d hd (decide (¬ d ∣ n)) (by simp)⟩
+
+/-- Ceiling twice is ceiling once by the product of the divisors:
+`⌈⌈n/a⌉/b⌉ = ⌈n/(a*b)⌉` for `a, b > 0`. -/
+theorem IsCeil.nest {n a b m r : Int} (ha : 0 < a) (hb : 0 < b)
+    (h1 : IsCeil n a m) (h2 : IsCeil m b r) : IsCeil n (a * b) r := by
+  unfold IsCeil at *
+  rw [ite_eq_left ha] at h1; rw [ite_eq_left hb] at h2; rw [ite_eq_left (mul_pos ha hb)]
+  obtain ⟨h1a, h1b⟩ := h1; obtain ⟨h2a, h2b⟩ := h2
+  constructor
+  · have : m * a ≤ r * b * a := mul_le_mul_of_nonneg_right h2a (by omega)
+    nlinarith
+  · have : r * b * a ≤ (m + b - 1) * a := mul_le_mul_of_nonneg_right (by omega) (by omega)
+    nlinarith
+
+/-- Dividing by one is exact (ceiling). -/
+theorem isCeil_one (a : Int) : IsCeil a 1 a := by unfold IsCeil; simp
+
+/-- Truncating division of a negative value by a positive divisor is the ceiling. -/
+theorem tdiv_isCeil_of_neg (a p : Int) (hp : 0 < p) (ha : a < 0) :
+    IsCeil a p (Int.tdiv a p) := by
+  have := truncCeil_isCeil a p (by omega) (decide (¬ p ∣ a)) (by simp)
+  unfold truncCeil at this
+  rwa [ite_eq_right (by simp; omega)] at this
+
+/-- When `-p < a < 0`, the ceiling of `a / p` is 0. -/
+theorem isCeil_zero_of_small_neg (a p : Int) (hp : 0 < p) (ha : a < 0) (hap : -p < a) :
+    IsCeil a p 0 := by
+  unfold IsCeil; rw [ite_eq_left hp]; omega
+
+/-- When `0 < a < p`, the ceiling of `a / p` is 1. -/
+theorem isCeil_one_of_small_pos (a p : Int) (hp : 0 < p) (ha : 0 < a) (hap : a < p) :
+    IsCeil a p 1 := by
+  unfold IsCeil; rw [ite_eq_left hp]; omega
+
+/-- A ceiling share `⌈x*y/d⌉` with `0 ≤ x`, `0 ≤ y ≤ d` lies in `[0, x]`. -/
+theorem isCeil_ratio_bounds {x y d q : Int} (hd : 0 < d) (hx : 0 ≤ x) (hy : 0 ≤ y)
+    (hyd : y ≤ d) (h : IsCeil (x * y) d q) : 0 ≤ q ∧ q ≤ x := by
+  unfold IsCeil at h; rw [ite_eq_left hd] at h
+  obtain ⟨h1, h2⟩ := h
+  have hxy : 0 ≤ x * y := Int.mul_nonneg hx hy
+  have hxyd : x * y ≤ x * d := Int.mul_le_mul_of_nonneg_left hyd hx
+  constructor
+  · by_contra hc
+    have : q * d < 0 := Int.mul_neg_of_neg_of_pos (by omega) hd
+    omega
+  · by_contra hc
+    have : (x + 1) * d ≤ q * d := Int.mul_le_mul_of_nonneg_right (by omega) (by omega)
+    nlinarith
+
 end FixedPoint.Spec

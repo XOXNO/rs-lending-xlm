@@ -6,7 +6,7 @@ import ControllerAeneas.Proofs.Seizure
 import ControllerAeneas.Proofs.Sum
 import ControllerAeneas.Proofs.Wrappers
 import ControllerAeneas.Proofs.Model
-import ControllerAeneas.Proofs.Saturating
+import ControllerAeneas.Proofs.FloorCeilCore
 import ControllerAeneas.Proofs.Scaling
 import ControllerAeneas.Proofs.Totals
 import ControllerAeneas.Proofs.Repayment

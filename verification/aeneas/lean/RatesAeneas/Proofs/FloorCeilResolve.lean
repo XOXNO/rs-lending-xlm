@@ -118,15 +118,10 @@ theorem resolve_repay_spec (env : Env) (amount pos index : Std.I128) (dec : Std.
 /-- `Ord::min` on `Ray` (the derived `Ord`) is the minimum of the raw values. -/
 theorem ray_min_spec (x y : Std.I128) :
     core.cmp.Ord.min.trait_default math.fp.Ray.Insts.CoreCmpOrd x y ⦃ r =>
-      IScalar.val (ty := .I128) r = min x.val y.val ⦄ := by
-  simp only [core.cmp.Ord.min.trait_default, core.cmp.Ord.min.default, core.cmp.Ord.min_body,
-    math.fp.Ray.Insts.CoreCmpOrd, math.fp.Ray.Insts.CoreCmpPartialOrdRay,
-    core.cmp.PartialOrd.lt.trait_default, core.cmp.PartialOrd.lt.default,
-    core.cmp.PartialOrd.lt_body, math.fp.Ray.Insts.CoreCmpPartialOrdRay.partial_cmp,
-    math.fp.Ray.Insts.CoreCmpOrd.cmp, bind_ok]
-  by_cases h : y.val < x.val
-  · simp [h, compare_lt_iff_lt]; omega
-  · simp [h, compare_lt_iff_lt]; omega
+      IScalar.val (ty := .I128) r = min x.val y.val ⦄ :=
+  ordI128Newtype_min_spec (ordI128Newtype_lt_eq (po := math.fp.Ray.Insts.CoreCmpPartialOrdRay)
+    (fun _ _ => by simp [math.fp.Ray.Insts.CoreCmpPartialOrdRay.partial_cmp,
+      math.fp.Ray.Insts.CoreCmpOrd.cmp])) x y
 
 /-- `Ray::ZERO` is 0. -/
 theorem ray_zero_val : IScalar.val (ty := .I128) math.fp.Ray.ZERO = 0 := by
@@ -331,56 +326,5 @@ theorem resolve_net_settle_spec (env : Env) (amount ss ds si bi : Std.I128) (dec
         fun h => absurd h (by omega), fun _ h => absurd h (by omega), fun _ h => h5 h,
         fun _ _ => ?_, fun _ h => h6 h⟩
       rw [hmv]; exact hcc.1
-
-/-! ## `protocol_fee_shares` -/
-
-/-- `i128::saturating_sub` is the exact difference when it fits. -/
-theorem i128_saturating_sub_val (x y : Std.I128)
-    (h : -2^127 ≤ x.val - y.val ∧ x.val - y.val < 2^127) :
-    (core.num.I128.saturating_sub x y).val = x.val - y.val := by
-  have hm : max (IScalar.min .I128) (min (IScalar.max .I128) (x.val - y.val)) = x.val - y.val := by
-    simp only [IScalar.min, IScalar.max, IScalarTy.numBits]; omega
-  simp only [core.num.I128.saturating_sub, IScalar.saturating_sub, hm]
-  simp only [IScalar.val, BitVec.toInt_ofInt, IScalarTy.numBits]
-  apply Int.bmod_eq_of_le <;> norm_num <;> omega
-
-/-- **`protocol_fee_shares` is non-negative and cannot overflow the supply.**
-For a non-negative protocol fee, a positive supply index and a non-negative
-total supply, the minted revenue shares `r` satisfy `0 ≤ r` and
-`supplied + r ≤ i128::MAX` (so the caller's `supplied + r` cannot overflow);
-precisely, `r = min(⌊fee*RAY/index⌋, i128::MAX - supplied)` (floor at the new
-index, capped at the remaining share headroom, INV-IDX-05). Never aborts.
-
-Hypotheses: `0 ≤ fee` (the reserve-factor share of accrued interest,
-`Bps::apply_to_ray` of a non-negative amount); `0 < index` (supply index ≥
-`SUPPLY_INDEX_FLOOR_RAW`, INV-IDX-02); `0 ≤ supplied` (INV-ACCT-01). -/
-theorem protocol_fee_shares_spec (env : Env) (fee index supplied : Std.I128)
-    (hfee : 0 ≤ fee.val) (hidx : 0 < index.val) (hsup : 0 ≤ supplied.val) :
-    rates.index.protocol_fee_shares env fee index supplied ⦃ r =>
-      0 ≤ r.val ∧ supplied.val + r.val ≤ 2^127 - 1 ∧
-      ∀ q : Int, IsFloor (fee.val * 10^27) index.val q →
-        r.val = min q (2^127 - 1 - supplied.val) ⦄ := by
-  have hsb := supplied.hBounds
-  simp only [IScalarTy.numBits] at hsb
-  unfold rates.index.protocol_fee_shares math.fp.Ray.raw math.fp.Ray.from
-  simp only [bind_ok]
-  step with ray_div_floor_saturating_spec env fee index (by omega) as ⟨raw, hraw⟩
-  simp only [lift, bind_ok]
-  obtain ⟨q, hq⟩ := exists_isFloor (fee.val * 10^27) index.val (by omega)
-  have hq0 : 0 ≤ q := by
-    have hqc := hq
-    unfold IsFloor at hqc; rw [ite_eq_left hidx] at hqc
-    by_contra h
-    have : (q + 1) * index.val ≤ 0 := by nlinarith
-    nlinarith
-  have hrv : raw.val = min q (2^127 - 1) := by
-    rw [hraw q hq]; omega
-  have hhd : (core.num.I128.saturating_sub core.num.I128.MAX supplied).val
-      = 2^127 - 1 - supplied.val := by
-    rw [i128_saturating_sub_val _ _ (by rw [i128_max_val]; omega), i128_max_val]
-  simp only [WP.spec_ok, core.cmp.impls.OrdI128.min_val, hrv, hhd]
-  refine ⟨by omega, by omega, fun q' hq' => ?_⟩
-  have := IsFloor.unique (by omega) hq' hq
-  subst this; omega
 
 end RatesAeneas.Proofs

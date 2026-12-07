@@ -17,33 +17,28 @@ namespace RatesAeneas.Proofs
 /-- The integer value of a `Ray`/`Bps` (both are `i128`). -/
 local notation "rv " r:max => IScalar.val (ty := IScalarTy.I128) r
 
+private theorem ray_partial_cmp_eq (a b : math.fp.Ray) :
+    math.fp.Ray.Insts.CoreCmpPartialOrdRay.partial_cmp a b =
+      ok (some (core.cmp.impls.OrdI128.cmp a b)) := by
+  simp [math.fp.Ray.Insts.CoreCmpPartialOrdRay.partial_cmp, math.fp.Ray.Insts.CoreCmpOrd.cmp]
+
 /-- `<` on `Ray` through the derived `PartialOrd`: integer comparison. -/
 theorem ray_lt_eq (a b : math.fp.Ray) :
     core.cmp.PartialOrd.lt.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay a b
-      = ok (decide (rv a < rv b)) := by
-  simp [core.cmp.PartialOrd.lt.trait_default, core.cmp.PartialOrd.lt.default,
-    core.cmp.PartialOrd.lt_body, math.fp.Ray.Insts.CoreCmpPartialOrdRay,
-    math.fp.Ray.Insts.CoreCmpPartialOrdRay.partial_cmp, math.fp.Ray.Insts.CoreCmpOrd.cmp,
-    compare_lt_iff_lt]
+      = ok (decide (rv a < rv b)) :=
+  ordI128Newtype_lt_eq ray_partial_cmp_eq a b
 
 /-- `>` on `Ray` through the derived `PartialOrd`: integer comparison. -/
 theorem ray_gt_eq (a b : math.fp.Ray) :
     core.cmp.PartialOrd.gt.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay a b
-      = ok (decide (rv b < rv a)) := by
-  simp [core.cmp.PartialOrd.gt.trait_default, core.cmp.PartialOrd.gt.default,
-    core.cmp.PartialOrd.gt_body, math.fp.Ray.Insts.CoreCmpPartialOrdRay,
-    math.fp.Ray.Insts.CoreCmpPartialOrdRay.partial_cmp, math.fp.Ray.Insts.CoreCmpOrd.cmp,
-    compare_gt_iff_gt]
+      = ok (decide (rv b < rv a)) :=
+  ordI128Newtype_gt_eq ray_partial_cmp_eq a b
 
 /-- `>=` on `Ray` through the derived `PartialOrd`: integer comparison. -/
 theorem ray_ge_eq (a b : math.fp.Ray) :
     core.cmp.PartialOrd.ge.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay a b
-      = ok (decide (rv b ≤ rv a)) := by
-  simp [core.cmp.PartialOrd.ge.trait_default, core.cmp.PartialOrd.ge.default,
-    core.cmp.PartialOrd.ge_body, math.fp.Ray.Insts.CoreCmpPartialOrdRay,
-    math.fp.Ray.Insts.CoreCmpPartialOrdRay.partial_cmp, math.fp.Ray.Insts.CoreCmpOrd.cmp,
-    compare_gt_iff_gt]
-  by_cases h1 : rv b < rv a <;> by_cases h2 : rv a = rv b <;> simp [h1, h2] <;> omega
+      = ok (decide (rv b ≤ rv a)) :=
+  ordI128Newtype_ge_eq ray_partial_cmp_eq a b
 
 /-- `==` on `Ray` through the derived `PartialEq`: integer equality. -/
 theorem ray_eq_eq (a b : math.fp.Ray) :

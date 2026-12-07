@@ -78,9 +78,6 @@ theorem from_asset_spec (env : Env) (amount : Std.I128) (dec : Std.U32) (hdec : 
         simp only [core.option.Option.unwrap_or_else, bind_ok, WP.spec_ok]
         rw [hr, hfv]
 
-theorem ray_val : IScalar.val (ty := .I128) constants.production.shared.RAY = 10^27 := by
-  unfold constants.production.shared.RAY; simp
-
 /-- **`calculate_scaled_supply` is the exact floor.** For every amount, asset
 decimal count below 27 and positive index, the shares minted for a supply are
 exactly `⌊A * RAY / index⌋` with `A = amount * 10^(27 - decimals)`, whenever

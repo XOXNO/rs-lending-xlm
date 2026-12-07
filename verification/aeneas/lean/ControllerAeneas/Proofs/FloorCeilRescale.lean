@@ -26,16 +26,6 @@ namespace ControllerAeneas.Proofs
 
 /-! ## The generic `rescale` driver -/
 
-/-- `10^k` fits `i128` exactly when `k ≤ 38`. -/
-theorem pow10_lt_i128 (k : Nat) (hk : k ≤ 38) : (10 : Int) ^ k < 2 ^ 127 := by
-  calc (10 : Int) ^ k ≤ 10 ^ 38 := pow_le_pow_right₀ (by norm_num) hk
-    _ < 2 ^ 127 := by norm_num
-
-/-- `10^k` exceeds the `i128` range for `k ≥ 39`. -/
-theorem pow10_ge_i128 (k : Nat) (hk : 39 ≤ k) : (2 : Int) ^ 127 < 10 ^ k := by
-  calc (2 : Int) ^ 127 < 10 ^ 39 := by norm_num
-    _ ≤ 10 ^ k := pow_le_pow_right₀ (by norm_num) hk
-
 /-- Equal decimal counts: `rescale` returns its input. -/
 theorem rescale_eq {T0 : Type} (inst : core.ops.function.Fn T0 (Std.I128 × Option Std.I128) Std.I128)
     (env : Env) (a : Std.I128) (fr dst : Std.U32) (rd : T0) (h : fr = dst) :
@@ -167,37 +157,6 @@ theorem rescale_up_overflow {T0 : Type}
         rw [hfv] at h1 h2
         simp only [IScalar.min, IScalar.max, IScalarTy.numBits] at h1 h2
         exact hover' ⟨by omega, by omega⟩
-
-/-! ## Truncating division by a positive divisor -/
-
-/-- Truncating division of a non-negative value by a positive divisor is the floor. -/
-theorem tdiv_isFloor_of_nonneg (a p : Int) (hp : 0 < p) (ha : 0 ≤ a) :
-    IsFloor a p (Int.tdiv a p) := by
-  have := truncFloor_isFloor a p (by omega) (decide (¬ p ∣ a)) (by simp)
-  unfold truncFloor at this
-  rwa [ite_eq_right (by simp; omega)] at this
-
-/-- Truncating division of a negative value by a positive divisor is the ceiling. -/
-theorem tdiv_isCeil_of_neg (a p : Int) (hp : 0 < p) (ha : a < 0) :
-    IsCeil a p (Int.tdiv a p) := by
-  have := truncCeil_isCeil a p (by omega) (decide (¬ p ∣ a)) (by simp)
-  unfold truncCeil at this
-  rwa [ite_eq_right (by simp; omega)] at this
-
-/-- When `|a| < p`, the floor of `a / p` (for `a ≥ 0`) is 0. -/
-theorem isFloor_zero_of_small (a p : Int) (hp : 0 < p) (ha : 0 ≤ a) (hap : a < p) :
-    IsFloor a p 0 := by
-  unfold IsFloor; rw [ite_eq_left hp]; omega
-
-/-- When `|a| < p` and `a < 0`, the ceiling of `a / p` is 0. -/
-theorem isCeil_zero_of_small_neg (a p : Int) (hp : 0 < p) (ha : a < 0) (hap : -p < a) :
-    IsCeil a p 0 := by
-  unfold IsCeil; rw [ite_eq_left hp]; omega
-
-/-- When `0 < a < p`, the ceiling of `a / p` is 1. -/
-theorem isCeil_one_of_small_pos (a p : Int) (hp : 0 < p) (ha : 0 < a) (hap : a < p) :
-    IsCeil a p 1 := by
-  unfold IsCeil; rw [ite_eq_left hp]; omega
 
 /-! ## `rescale_floor` -/
 

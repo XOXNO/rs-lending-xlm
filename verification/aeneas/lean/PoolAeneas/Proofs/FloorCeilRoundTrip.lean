@@ -22,13 +22,11 @@ set_option maxRecDepth 20000
 
 namespace PoolAeneas.Proofs
 
-/-- Every `n` has a floor by a nonzero `d` (the truncation candidate). -/
-theorem exists_isFloor (n d : Int) (hd : d ≠ 0) : ∃ q, IsFloor n d q :=
-  ⟨_, truncFloor_isFloor n d hd (decide (¬ d ∣ n)) (by simp)⟩
+/-- Every `n` has a floor by a nonzero `d`. -/
+abbrev exists_isFloor := @IsFloor.exists
 
 /-- Every `n` has a ceiling by a nonzero `d`. -/
-theorem exists_isCeil (n d : Int) (hd : d ≠ 0) : ∃ q, IsCeil n d q :=
-  ⟨_, truncCeil_isCeil n d hd (decide (¬ d ∣ n)) (by simp)⟩
+abbrev exists_isCeil := @IsCeil.exists
 
 /-- **Deposit then claim never pays out more (ADR-0003).** Supplying
 `amount ≥ 0` asset units at a positive supply index mints

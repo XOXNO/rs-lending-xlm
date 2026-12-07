@@ -4,7 +4,8 @@
 Each extraction crate generates its own copy of the `common` math, under its
 own namespace, so a proof about that math has to exist once per library
 (WRITING-PROOFS.md, last section). The files listed here are the RatesAeneas
-proof with only the names of the library, the crate and the shim changed.
+proof with only the names of the library, the crate, the shim, and (for Pool
+`RatesProofs` modules) the sub-namespace changed.
 They are written by this script, never by hand: edit the RatesAeneas
 original and re-run.
 
@@ -16,32 +17,90 @@ import sys
 
 LEAN = pathlib.Path(__file__).resolve().parent / "lean"
 
-# library -> (crate namespace, shim namespace, further renames, files)
-COPIES = {
+# (lib, target_name) -> (source_name, crate, shim, extra_renames, subnamespace)
+# Each entry maps `RatesAeneas/Proofs/<source_name>.lean` -> `<lib>/Proofs/<target_name>.lean`.
+POOL_COMMON_RENAMES = [
+    ("constants.production.", "constants."),
+]
+POOL_RATES_IMPORTS = [
+    ("RatesAeneas.Proofs.HalfUpWrappers", "PoolAeneas.Proofs.RatesHalfUpWrappers"),
+    ("RatesAeneas.Proofs.CurveBase", "PoolAeneas.Proofs.RatesCurveBase"),
+    ("RatesAeneas.Proofs.RayRatio", "PoolAeneas.Proofs.RatesTypedWrappers"),
+    ("RatesAeneas.Proofs.CurveRates", "PoolAeneas.Proofs.RatesCurveRates"),
+    ("RatesAeneas.Proofs.Curve", "PoolAeneas.Proofs.RatesCurve"),
+    ("RatesAeneas.Proofs.Index", "PoolAeneas.Proofs.RatesIndex"),
+]
+
+# library -> (crate namespace, shim namespace, base renames, [(target_name, source_name, mode)])
+# mode is:
+#   "proofs"     -> `<lib>.Proofs`
+#   "withdrawal" -> `PoolAeneas.Proofs` + Rates* imports + `open PoolAeneas.RatesProofs (ray_mul_spec ray_to_asset_spec)`
+#   "rates"      -> `PoolAeneas.RatesProofs` + Rates* imports + `open PoolAeneas.Proofs` + `types.pool.MarketParams`
+SPECS = {
     "PoolAeneas": (
         "pool_aeneas",
         "aeneas_pool_shim",
-        # The pool crate mounts `common/src/constants` at `crate::constants`.
-        [("constants.production.", "constants.")],
-        ["MulDiv", "Host", "Scaling", "FloorCeilCore", "FloorCeilRescale", "FloorCeilRoundTrip",
-         "HalfUp", "HalfUpDivInt"],
+        POOL_COMMON_RENAMES,
+        [
+            ("Host", "Host", "proofs"),
+            ("MulDiv", "MulDiv", "proofs"),
+            ("Scaling", "Scaling", "proofs"),
+            ("FloorCeilCore", "FloorCeilCore", "proofs"),
+            ("FloorCeilRescale", "FloorCeilRescale", "proofs"),
+            ("RayFloorCeil", "RayFloorCeil", "proofs"),
+            ("FloorCeilScaling", "FloorCeilScaling", "proofs"),
+            ("FloorCeilRoundTrip", "FloorCeilRoundTrip", "proofs"),
+            ("FloorCeilResolve", "FloorCeilResolve", "proofs"),
+            ("HalfUp", "HalfUp", "proofs"),
+            ("HalfUpDivInt", "HalfUpDivInt", "proofs"),
+            ("Withdrawal", "Withdrawal", "withdrawal"),
+            ("RatesHalfUpWrappers", "HalfUpWrappers", "rates"),
+            ("RatesCurveBase", "CurveBase", "rates"),
+            ("RatesTypedWrappers", "RayRatio", "rates"),
+            ("RatesCurve", "Curve", "rates"),
+            ("RatesCurveRates", "CurveRates", "rates"),
+            ("RatesIndex", "Index", "rates"),
+        ],
     ),
     "ControllerAeneas": (
         "controller_aeneas",
         "aeneas_soroban_shim",
         [],
-        ["MulDiv", "Host", "FloorCeilRescale", "HalfUp", "HalfUpDivInt"],
+        [
+            ("Host", "Host", "proofs"),
+            ("MulDiv", "MulDiv", "proofs"),
+            ("FloorCeilCore", "FloorCeilCore", "proofs"),
+            ("FloorCeilRescale", "FloorCeilRescale", "proofs"),
+            ("Scaling", "RayFloorCeil", "proofs"),
+            ("HalfUp", "HalfUp", "proofs"),
+            ("HalfUpDivInt", "HalfUpDivInt", "proofs"),
+        ],
     ),
 }
 
 
-def expected(lib: str, name: str) -> str:
-    crate, shim, renames, _ = COPIES[lib]
-    text = (LEAN / "RatesAeneas/Proofs" / f"{name}.lean").read_text()
+def expected(lib: str, target_name: str, source_name: str, mode: str) -> str:
+    crate, shim, renames, _ = SPECS[lib]
+    text = (LEAN / "RatesAeneas/Proofs" / f"{source_name}.lean").read_text()
+    if mode in ("withdrawal", "rates"):
+        for old, new in POOL_RATES_IMPORTS:
+            text = text.replace(old, new)
+    if mode == "rates":
+        text = text.replace("namespace RatesAeneas.Proofs", f"namespace {lib}.RatesProofs")
+        text = text.replace("end RatesAeneas.Proofs", f"end {lib}.RatesProofs")
+        text = text.replace("types.MarketParams", "types.pool.MarketParams")
     for old, new in [("RatesAeneas", lib), ("rates_aeneas", crate), ("aeneas_soroban_shim", shim)] + renames:
         text = text.replace(old, new)
+    if mode == "rates":
+        text = text.replace(f"open {crate}\n", f"open {crate}\nopen {lib}.Proofs\n", 1)
+    elif mode == "withdrawal":
+        text = text.replace(
+            f"open {crate}\n",
+            f"open {crate}\nopen {lib}.RatesProofs (ray_mul_spec ray_to_asset_spec)\n",
+            1,
+        )
     header = (
-        f"-- GENERATED by ../sync_copies.py from RatesAeneas/Proofs/{name}.lean (library, crate and\n"
+        f"-- GENERATED by ../sync_copies.py from RatesAeneas/Proofs/{source_name}.lean (library, crate and\n"
         "-- shim names changed). Do not edit: change the original and re-run the script.\n"
     )
     return header + text
@@ -50,15 +109,16 @@ def expected(lib: str, name: str) -> str:
 def main() -> int:
     check = "--check" in sys.argv
     stale = []
-    for lib, (_, _, _, files) in COPIES.items():
-        for name in files:
-            path = LEAN / lib / "Proofs" / f"{name}.lean"
-            want = expected(lib, name)
-            if path.read_text() != want:
+    for lib, (_, _, _, files) in SPECS.items():
+        for target_name, source_name, mode in files:
+            path = LEAN / lib / "Proofs" / f"{target_name}.lean"
+            want = expected(lib, target_name, source_name, mode)
+            cur = path.read_text() if path.exists() else None
+            if cur != want:
                 stale.append(str(path.relative_to(LEAN.parent)))
                 if not check:
                     path.write_text(want)
-    total = sum(len(v[3]) for v in COPIES.values())
+    total = sum(len(v[3]) for v in SPECS.values())
     if check and stale:
         for p in stale:
             print(f"sync_copies: {p} differs from its RatesAeneas original", file=sys.stderr)

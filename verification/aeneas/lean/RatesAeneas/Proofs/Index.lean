@@ -154,28 +154,14 @@ statement as `ray_min_spec` in `FloorCeilResolve.lean`, which this file does not
 import.) -/
 theorem ray_ord_min_spec (x y : math.fp.Ray) :
     core.cmp.Ord.min.trait_default math.fp.Ray.Insts.CoreCmpOrd x y ⦃ r =>
-      rv r = min (rv x) (rv y) ⦄ := by
-  simp only [core.cmp.Ord.min.trait_default, core.cmp.Ord.min.default, core.cmp.Ord.min_body,
-    math.fp.Ray.Insts.CoreCmpOrd, math.fp.Ray.Insts.CoreCmpPartialOrdRay,
-    core.cmp.PartialOrd.lt.trait_default, core.cmp.PartialOrd.lt.default,
-    core.cmp.PartialOrd.lt_body, math.fp.Ray.Insts.CoreCmpPartialOrdRay.partial_cmp,
-    math.fp.Ray.Insts.CoreCmpOrd.cmp, bind_ok]
-  by_cases h : rv y < rv x
-  · simp [h, compare_lt_iff_lt]; omega
-  · simp [h, compare_lt_iff_lt]; omega
+      rv r = min (rv x) (rv y) ⦄ :=
+  ordI128Newtype_min_spec ray_lt_eq x y
 
 /-- The derived `Ord::max` on `Ray` is the maximum of the raw values. -/
 theorem ray_ord_max_spec (x y : math.fp.Ray) :
     core.cmp.Ord.max.trait_default math.fp.Ray.Insts.CoreCmpOrd x y ⦃ r =>
-      rv r = max (rv x) (rv y) ⦄ := by
-  simp only [core.cmp.Ord.max.trait_default, core.cmp.Ord.max.default, core.cmp.Ord.max_body,
-    math.fp.Ray.Insts.CoreCmpOrd, math.fp.Ray.Insts.CoreCmpPartialOrdRay,
-    core.cmp.PartialOrd.lt.trait_default, core.cmp.PartialOrd.lt.default,
-    core.cmp.PartialOrd.lt_body, math.fp.Ray.Insts.CoreCmpPartialOrdRay.partial_cmp,
-    math.fp.Ray.Insts.CoreCmpOrd.cmp, bind_ok]
-  by_cases h : rv y < rv x
-  · simp [h, compare_lt_iff_lt]; omega
-  · simp [h, compare_lt_iff_lt]; omega
+      rv r = max (rv x) (rv y) ⦄ :=
+  ordI128Newtype_max_spec ray_lt_eq x y
 
 /-- **`update_supply_index` never decreases below the capped old index and
 never exceeds the cap (INV-IDX-02).** For `supplied ≥ 0`, `old ≥ 0`,

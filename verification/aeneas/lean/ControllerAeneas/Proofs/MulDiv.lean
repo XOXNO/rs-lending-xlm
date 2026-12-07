@@ -26,10 +26,49 @@ abbrev Env := aeneas_soroban_shim.Env
 
 /-! ## The `I256` path -/
 
-/-- `inexact` flag from the Euclidean remainder: true exactly when `d ∤ n`. -/
-theorem emod_flag (n d : Int) : decide (Int.emod n d ≠ 0) = true ↔ ¬ d ∣ n := by
-  rw [decide_eq_true_iff, Int.dvd_iff_emod_eq_zero]
-  exact Iff.rfl
+/-- `RAY` is `10^27` (`constants::RAY`). -/
+theorem ray_val : IScalar.val (ty := .I128) constants.production.shared.RAY = 10^27 := by
+  unfold constants.production.shared.RAY; simp
+
+/-! ## Generic `Ord`/`PartialOrd` helpers for `Std.I128` newtypes -/
+
+theorem ordI128Newtype_lt_eq {po : core.cmp.PartialOrd Std.I128 Std.I128}
+    (hcmp : ∀ a b : Std.I128, po.partial_cmp a b = ok (some (core.cmp.impls.OrdI128.cmp a b)))
+    (a b : Std.I128) :
+    core.cmp.PartialOrd.lt.trait_default po a b = ok (decide (a.val < b.val)) := by
+  simp [core.cmp.PartialOrd.lt.trait_default, core.cmp.PartialOrd.lt.default,
+    core.cmp.PartialOrd.lt_body, hcmp, core.cmp.impls.OrdI128.cmp, compare_lt_iff_lt]
+
+theorem ordI128Newtype_gt_eq {po : core.cmp.PartialOrd Std.I128 Std.I128}
+    (hcmp : ∀ a b : Std.I128, po.partial_cmp a b = ok (some (core.cmp.impls.OrdI128.cmp a b)))
+    (a b : Std.I128) :
+    core.cmp.PartialOrd.gt.trait_default po a b = ok (decide (b.val < a.val)) := by
+  simp [core.cmp.PartialOrd.gt.trait_default, core.cmp.PartialOrd.gt.default,
+    core.cmp.PartialOrd.gt_body, hcmp, core.cmp.impls.OrdI128.cmp, compare_gt_iff_gt]
+
+theorem ordI128Newtype_ge_eq {po : core.cmp.PartialOrd Std.I128 Std.I128}
+    (hcmp : ∀ a b : Std.I128, po.partial_cmp a b = ok (some (core.cmp.impls.OrdI128.cmp a b)))
+    (a b : Std.I128) :
+    core.cmp.PartialOrd.ge.trait_default po a b = ok (decide (b.val ≤ a.val)) := by
+  simp [core.cmp.PartialOrd.ge.trait_default, core.cmp.PartialOrd.ge.default,
+    core.cmp.PartialOrd.ge_body, hcmp, core.cmp.impls.OrdI128.cmp, compare_gt_iff_gt]
+  by_cases h : b.val ≤ a.val <;> simp [h] <;> omega
+
+theorem ordI128Newtype_min_spec {ord : core.cmp.Ord Std.I128}
+    (hlt : ∀ a b : Std.I128, ord.partialOrdInst.lt a b = ok (decide (a.val < b.val)))
+    (x y : Std.I128) :
+    core.cmp.Ord.min.trait_default ord x y ⦃ r => r.val = min x.val y.val ⦄ := by
+  simp only [core.cmp.Ord.min.trait_default, core.cmp.Ord.min.default, core.cmp.Ord.min_body,
+    hlt, bind_ok]
+  by_cases h : y.val < x.val <;> simp [h] <;> omega
+
+theorem ordI128Newtype_max_spec {ord : core.cmp.Ord Std.I128}
+    (hlt : ∀ a b : Std.I128, ord.partialOrdInst.lt a b = ok (decide (a.val < b.val)))
+    (x y : Std.I128) :
+    core.cmp.Ord.max.trait_default ord x y ⦃ r => r.val = max x.val y.val ⦄ := by
+  simp only [core.cmp.Ord.max.trait_default, core.cmp.Ord.max.default, core.cmp.Ord.max_body,
+    hlt, bind_ok]
+  by_cases h : y.val < x.val <;> simp [h] <;> omega
 
 /-- `<` on host `I256` values, through the generated `PartialOrd` instance. -/
 theorem i256_lt_eq (a b : aeneas_soroban_shim.I256) :

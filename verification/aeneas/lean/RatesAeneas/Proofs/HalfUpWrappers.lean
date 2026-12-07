@@ -28,13 +28,6 @@ theorem ray_val_hu : IScalar.val (ty := .I128) constants.production.shared.RAY =
 theorem bps_val : IScalar.val (ty := .I128) constants.production.shared.BPS = 10000 := by
   unfold constants.production.shared.BPS; simp
 
-/-- A numerator below half the divisor in absolute value rounds to zero. -/
-theorem isHalfAway_zero (a D : Int) (hD : 0 < D) (h : 2 * |a| < D) : IsHalfAway a D 0 := by
-  unfold IsHalfAway IsHalfUp
-  split_ifs with ha
-  · rw [abs_of_nonneg ha] at h; constructor <;> linarith
-  · rw [abs_of_neg (by omega)] at h; constructor <;> linarith
-
 /-- **`rescale_half_up` downscaling rounds to nearest, ties away from zero.**
 For every `i128` `a` and decimal counts `to < from`, the result is
 `a / 10^(from - to)` rounded to nearest with halves away from zero, and the
@@ -152,69 +145,6 @@ theorem ray_div_spec (env : Env) (a b : math.fp.Ray)
   rw [ray_val_hu] at h
   step with h as ⟨q, hq⟩
   exact hq
-
-/-- **`Ray::try_div` is the checked half-up quotient.** It never aborts. For
-`a < 0` or `b ≤ 0` it returns `None`; for `a ≥ 0` and `b > 0` it returns
-`Some q` with `q = half_up(a*RAY/b)` when that fits `i128`, and `None` exactly
-when it does not (`HalfUpResult`). Wrapper added by #224 (typed fixed-point
-boundary) over `fp_core::try_mul_div_half_up`; `utilization` calls it. -/
-theorem ray_try_div_spec (env : Env) (a b : Std.I128) :
-    math.fp.Ray.try_div a env b ⦃ o =>
-      ((a.val < 0 ∨ b.val ≤ 0) → o = none) ∧
-      ((0 ≤ a.val ∧ 0 < b.val) → HalfUpResult (a.val * 10^27) b.val o) ⦄ := by
-  unfold math.fp.Ray.try_div
-  step with try_mul_div_half_up_spec env a constants.production.shared.RAY b as ⟨o, h1, h2⟩
-  rw [ray_val_hu] at h1 h2
-  have hR : (0 : Int) ≤ 10^27 := by norm_num
-  have hR' : ¬ ((10 : Int)^27 < 0) := by norm_num
-  cases o with
-  | none =>
-    rw [Aeneas.Std.core.option.Option.map_none, WP.spec_ok]
-    exact ⟨fun _ => rfl, fun ha hb => h2 ha hR hb⟩
-  | some v =>
-    rw [Aeneas.Std.core.option.Option.map_some]
-    simp only [P.Insts.CoreOpsFunctionFnOnceTupleI128Ray.call_once, math.fp.Ray.constructor]
-    apply WP.spec_bind ((WP.spec_ok _).mpr (rfl : v = v))
-    rintro _ rfl
-    rw [WP.spec_ok]
-    refine ⟨fun h => ?_, fun ha hb => h2 ha hR hb⟩
-    have := h1 (by rcases h with h | h <;> simp [h])
-    simp at this
-
-/-- **`Ray::try_mul` is the checked half-up product.** It never aborts. For a
-negative operand it returns `None`; for `a ≥ 0` and `b ≥ 0` it returns
-`Some q` with `q = half_up(a*b/RAY)` when that fits `i128`, and `None` exactly
-when it does not (`HalfUpResult`). A wrapper over
-`fp_core::try_mul_div_half_up`; `accrue_step` values the market totals with it
-(`market_value`), so an unrepresentable total holds accrual instead of
-aborting it. -/
-theorem ray_try_mul_spec (env : Env) (a b : Std.I128) :
-    math.fp.Ray.try_mul a env b ⦃ o =>
-      ((a.val < 0 ∨ b.val < 0) → o = none) ∧
-      ((0 ≤ a.val ∧ 0 ≤ b.val) → HalfUpResult (a.val * b.val) (10^27) o) ⦄ := by
-  unfold math.fp.Ray.try_mul
-  step with try_mul_div_half_up_spec env a b constants.production.shared.RAY as ⟨o, h1, h2⟩
-  rw [ray_val_hu] at h1 h2
-  have hR : (0 : Int) < 10^27 := by norm_num
-  cases o with
-  | none =>
-    rw [Aeneas.Std.core.option.Option.map_none, WP.spec_ok]
-    exact ⟨fun _ => rfl, fun ha hb => h2 ha hb hR⟩
-  | some v =>
-    rw [Aeneas.Std.core.option.Option.map_some]
-    simp only [P.Insts.CoreOpsFunctionFnOnceTupleI128Ray.call_once, math.fp.Ray.constructor]
-    apply WP.spec_bind ((WP.spec_ok _).mpr (rfl : v = v))
-    rintro _ rfl
-    rw [WP.spec_ok]
-    refine ⟨fun h => ?_, fun ha hb => h2 ha hb hR⟩
-    have := h1 (by rcases h with h | h <;> simp [h])
-    simp at this
-
-/-- Half-up of `x*y/d` with `0 ≤ y ≤ d` exists, is in `[0, x]`, and so fits. -/
-theorem halfUp_ratio_fits (x y d : Int) (hd : 0 < d) (hx : 0 ≤ x) (hxb : x < 2^127)
-    (hy : 0 ≤ y) (hyd : y ≤ d) : ∃ q, IsHalfUp (x * y) d q ∧ q < 2^127 := by
-  obtain ⟨q, hq⟩ := IsHalfUp.exists (x * y) d hd
-  exact ⟨q, hq, by have := (IsHalfUp.le_of_ratio_le_one hd hx hy hyd hq).2; omega⟩
 
 /-- **`Bps::apply_to` is the half-up share, at most the amount.** For an amount
 `≥ 0` and `0 ≤ bps ≤ BPS` (production: reserve factor `< BPS` and flash-loan
