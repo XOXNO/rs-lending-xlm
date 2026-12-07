@@ -1,12 +1,7 @@
-use common::errors::{CollateralError, FlashLoanError, GenericError, StrategyError};
-use common::types::{Account, AccountPositionType, HubAssetKey, PositionMode};
-use common::validation::{
-    require_non_empty_payments, require_nonneg_amount, require_positive_amount,
-    require_wasm_receiver,
-};
-use soroban_sdk::{
-    assert_with_error, panic_with_error, token, vec, Address, Bytes, Env, IntoVal, Map, Symbol, Vec,
-};
+use common::errors::GenericError;
+use common::types::{Account, HubAssetKey, PositionMode};
+use common::validation::{require_positive_amount, require_wasm_receiver};
+use soroban_sdk::{panic_with_error, token, vec, Address, Bytes, Env, IntoVal, Map, Symbol, Vec};
 
 use crate::account;
 use crate::config;
@@ -17,10 +12,16 @@ use crate::payments::{
     transfer_amount_measured,
 };
 use crate::positions::supply::process_deposit;
-use crate::positions::{require_can_supply, validate_position_entry_gates};
 use crate::risk::validation::require_authorized_caller;
 use crate::storage;
 use crate::strategies::{borrow_into_controller, prefetch_strategy_prices, strategy_finalize};
+
+use super::flash_admission::{require_flash_position_mode, require_flash_position_receiver};
+use super::flash_inputs::{validate_collaterals, validate_refund_assets};
+use super::flash_receipts::{
+    collect_collateral_deposits, require_forwarded_receipt, require_mint_receipt,
+};
+pub(crate) use super::flash_still_open::require_flash_position_still_open;
 
 pub(crate) struct FlashPositionParams<'a> {
     pub account_id: u64,
@@ -58,39 +59,12 @@ pub(crate) fn process_flash_position(
 
     require_positive_amount(env, amount);
     config::require_hub_active(env, debt.hub_id);
-    assert_with_error!(
-        env,
-        matches!(
-            mode,
-            PositionMode::Multiply | PositionMode::Long | PositionMode::Short
-        ),
-        CollateralError::InvalidPositionMode
-    );
+    require_flash_position_mode(env, mode);
     require_wasm_receiver(env, receiver);
 
-    let controller = env.current_contract_address();
-    assert_with_error!(
-        env,
-        *receiver != controller,
-        FlashLoanError::InvalidFlashloanReceiver
-    );
+    let (controller, mut cache) = require_flash_position_receiver(env, receiver, debt);
 
-    let mut cache = Context::new(env);
-    let pool_addr = cache.cached_pool_address();
-    assert_with_error!(
-        env,
-        *receiver != pool_addr,
-        FlashLoanError::InvalidFlashloanReceiver
-    );
-    // Caller-selected receivers require flash loans to be enabled. Multiply uses the configured
-    // router and does not require this flag.
-    assert_with_error!(
-        env,
-        cache.cached_pool_sync_data(debt).params.is_flashloanable,
-        FlashLoanError::FlashloanNotEnabled
-    );
-
-    let (account_id, mut account) = account::load_or_create_account(
+    let (account_id, account) = account::load_or_create_account(
         env,
         caller,
         account_id,
@@ -117,17 +91,20 @@ pub(crate) fn process_flash_position(
     prefetch_strategy_prices(&mut cache, &account, &extra_assets);
 
     // Guard both forwarding and the callback, because token hooks can reenter first.
-    let (amount_received, collateral_before, refund_before) =
-        storage::with_flash_guard(env, || {
+    let callback_controller = &controller;
+    let (amount_received, collateral_before, refund_before, mut account, mut cache) =
+        storage::with_flash_guard(env, move || {
+            let mut account = account;
+            let mut cache = cache;
             let amount_received =
                 mint_and_forward(env, &mut account, debt, amount, receiver, &mut cache);
             // Baselines exclude funding and forwarding. Count callback receipts only.
             let collateral_before = snapshot_balances(
                 env,
-                &controller,
+                callback_controller,
                 collaterals.iter().map(|(hub_asset, _)| hub_asset.asset),
             );
-            let refund_before = snapshot_balances(env, &controller, refund_assets.iter());
+            let refund_before = snapshot_balances(env, callback_controller, refund_assets.iter());
             invoke_receiver(
                 env,
                 receiver,
@@ -136,10 +113,16 @@ pub(crate) fn process_flash_position(
                 &debt.asset,
                 amount,
                 amount_received,
-                &controller,
+                callback_controller,
                 data,
             );
-            (amount_received, collateral_before, refund_before)
+            (
+                amount_received,
+                collateral_before,
+                refund_before,
+                account,
+                cache,
+            )
         });
 
     let deposits = collect_collateral_deposits(env, &controller, collaterals, &collateral_before);
@@ -168,93 +151,6 @@ pub(crate) fn process_flash_position(
     account_id
 }
 
-/// Validates collateral limits, supply eligibility, and non-negative minimums, with at least one
-/// positive minimum. Uniqueness is by token, because different hubs share the same controller token
-/// balance.
-fn validate_collaterals(
-    env: &Env,
-    cache: &mut Context,
-    account: &Account,
-    collaterals: &Vec<(HubAssetKey, i128)>,
-) {
-    require_non_empty_payments(env, collaterals);
-
-    let limits = storage::get_position_limits(env);
-    assert_with_error!(
-        env,
-        collaterals.len() <= limits.max_supply_positions,
-        GenericError::InvalidPayments
-    );
-
-    let mut seen_assets: Map<Address, bool> = Map::new(env);
-    let mut has_positive_min = false;
-
-    for (hub_asset, min_amount) in collaterals.iter() {
-        require_nonneg_amount(env, min_amount);
-        assert_with_error!(
-            env,
-            !seen_assets.contains_key(hub_asset.asset.clone()),
-            GenericError::InvalidPayments
-        );
-        if min_amount > 0 {
-            has_positive_min = true;
-        }
-        require_can_supply(env, cache, account.spoke_id, &hub_asset);
-        seen_assets.set(hub_asset.asset.clone(), true);
-    }
-
-    assert_with_error!(env, has_positive_min, StrategyError::CollateralRequired);
-
-    validate_position_entry_gates(
-        env,
-        account,
-        collaterals,
-        cache,
-        AccountPositionType::Deposit,
-    );
-}
-
-fn validate_refund_assets(
-    env: &Env,
-    cache: &mut Context,
-    spoke_id: u32,
-    hub_id: u32,
-    collaterals: &Vec<(HubAssetKey, i128)>,
-    refund_assets: &Vec<Address>,
-) {
-    let limits = storage::get_position_limits(env);
-    assert_with_error!(
-        env,
-        refund_assets.len() <= limits.max_supply_positions,
-        GenericError::InvalidPayments
-    );
-
-    let mut seen: Map<Address, bool> = Map::new(env);
-    for asset in refund_assets.iter() {
-        assert_with_error!(
-            env,
-            !seen.contains_key(asset.clone()),
-            GenericError::InvalidPayments
-        );
-        seen.set(asset.clone(), true);
-        // Refund transfers run after the guard. Restrict tokens to listed assets.
-        cache.require_listed_active_config(
-            spoke_id,
-            &HubAssetKey {
-                hub_id,
-                asset: asset.clone(),
-            },
-        );
-        for (collateral, _) in collaterals.iter() {
-            assert_with_error!(
-                env,
-                asset != collateral.asset,
-                GenericError::InvalidPayments
-            );
-        }
-    }
-}
-
 /// Mints fee-free debt, verifies the controller receipt against the pool result,
 /// then forwards it and returns the receiver's measured receipt.
 fn mint_and_forward(
@@ -279,8 +175,7 @@ fn mint_and_forward(
     );
 
     let measured = balance_delta_since(env, &debt.asset, &controller, before);
-    assert_with_error!(env, measured == reported, GenericError::InternalError);
-    assert_with_error!(env, measured > 0, GenericError::AmountMustBePositive);
+    require_mint_receipt(env, reported, measured);
 
     let forwarded = transfer_amount_measured(
         env,
@@ -290,7 +185,7 @@ fn mint_and_forward(
         measured,
         GenericError::AmountMustBePositive,
     );
-    assert_with_error!(env, forwarded > 0, GenericError::AmountMustBePositive);
+    require_forwarded_receipt(env, forwarded);
     forwarded
 }
 
@@ -319,53 +214,6 @@ fn invoke_receiver(
             data.clone(),
         )
             .into_val(env),
-    );
-}
-
-fn collect_collateral_deposits(
-    env: &Env,
-    controller: &Address,
-    collaterals: &Vec<(HubAssetKey, i128)>,
-    before: &Map<Address, i128>,
-) -> Vec<(HubAssetKey, i128)> {
-    let mut deposits: Vec<(HubAssetKey, i128)> = Vec::new(env);
-    for (hub_asset, min_amount) in collaterals.iter() {
-        let baseline = before
-            .get(hub_asset.asset.clone())
-            .unwrap_or_else(|| panic_with_error!(env, GenericError::InternalError));
-        let delta = balance_delta_since(env, &hub_asset.asset, controller, baseline);
-        assert_with_error!(
-            env,
-            delta >= min_amount,
-            StrategyError::CollateralMinimumNotMet
-        );
-        if delta > 0 {
-            deposits.push_back((hub_asset, delta));
-        }
-    }
-    assert_with_error!(
-        env,
-        !deposits.is_empty(),
-        StrategyError::CollateralMinimumNotMet
-    );
-    deposits
-}
-
-/// Requires positive scaled debt in the borrowed market and remaining supply
-/// so the flash-position flow cannot finish as an empty round trip.
-pub(crate) fn require_flash_position_still_open(env: &Env, account: &Account, debt: &HubAssetKey) {
-    assert_with_error!(
-        env,
-        !account.is_empty() && !account.debt_free(),
-        StrategyError::FlashPositionClosed
-    );
-    let Some(pos) = account.borrow_positions.get(debt.clone()) else {
-        panic_with_error!(env, StrategyError::FlashPositionClosed);
-    };
-    assert_with_error!(
-        env,
-        pos.scaled_amount > 0 && !account.supply_positions.is_empty(),
-        StrategyError::FlashPositionClosed
     );
 }
 

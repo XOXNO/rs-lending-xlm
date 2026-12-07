@@ -8,6 +8,8 @@ use soroban_sdk::{
 
 use crate::errors::GenericError;
 
+mod receipt;
+
 /// Transfers `amount` from `from` to `to` and returns the balance change at
 /// `to` (`post - pre`, token amount). The result can differ from `amount`.
 ///
@@ -26,7 +28,7 @@ pub fn transfer_amount_measured(
     let pre = tok.balance(to);
     tok.transfer(from, to, &amount);
     let post = tok.balance(to);
-    post.checked_sub(pre)
+    receipt::checked_receipt(pre, post)
         .unwrap_or_else(|| panic_with_error!(env, GenericError::AmountMustBePositive))
 }
 

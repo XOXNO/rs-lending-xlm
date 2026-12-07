@@ -31,6 +31,10 @@ fn cleanup_absorbs_same_market_supply_as_revenue_and_socializes_the_full_debt() 
 
     let after = t.pool_client("USDC").get_sync_data(&usdc).state;
     assert_eq!(
+        after.cash, before.cash,
+        "cleanup must leave pool cash intact"
+    );
+    assert_eq!(
         after.revenue - before.revenue,
         alice_supply_shares,
         "the whole supply became revenue shares"

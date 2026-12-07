@@ -4,7 +4,8 @@ use crate::test_support::{hub, init_ledger};
 use crate::{LiquidityPool, LiquidityPoolClient};
 use common::constants::RAY;
 use common::types::{MarketParamsRaw, PoolAction, PoolSupplyEntry, ScaledPositionRaw};
-use soroban_sdk::testutils::Address as _;
+use soroban_sdk::testutils::{Address as _, Events as _};
+use soroban_sdk::xdr::{ContractEventBody, Int128Parts, ScVal};
 use soroban_sdk::{token, vec, Address, Env};
 
 struct TestSetup {
@@ -79,9 +80,26 @@ fn test_bulk_supply_returns_input_ordered_mutations() {
     t.client().create_market(&1u32, &params);
     let mut action2 = make_action(0, 50_000_000, &t.asset);
     action2.hub_asset.hub_id = 1;
+    let second_key = action2.hub_asset.clone();
     let entry2 = PoolSupplyEntry { action: action2 };
     let results = client.supply(&vec![&t.env, entry1, entry2]);
     assert_eq!(results.len(), 2);
     assert_eq!(results.get(0).unwrap().actual_amount, 100_000_000);
     assert_eq!(results.get(1).unwrap().actual_amount, 50_000_000);
+    let events = t.env.events().all();
+    assert_eq!(events.events().len(), 1);
+    let ContractEventBody::V0(body) = &events.events()[0].body;
+    let ScVal::Vec(Some(updates)) = &body.data else {
+        panic!("expected market snapshot batch");
+    };
+    assert_eq!(updates.len(), 2);
+    for (update, hub_id, receipt) in [(&updates[0], 0, 100_000_000), (&updates[1], 1, 50_000_000)] {
+        let ScVal::Vec(Some(fields)) = update else {
+            panic!("expected market snapshot");
+        };
+        assert_eq!(fields[0], ScVal::U32(hub_id));
+        assert_eq!(fields[5], ScVal::I128(Int128Parts { hi: 0, lo: receipt }));
+    }
+    assert_eq!(client.get_sync_data(&hub(&t.asset)).state.cash, 100_000_000);
+    assert_eq!(client.get_sync_data(&second_key).state.cash, 50_000_000);
 }

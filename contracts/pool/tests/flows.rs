@@ -64,6 +64,45 @@ fn empty_market_state_batch_emits_no_event() {
     assert_eq!(env.events().all().events().len(), 0);
 }
 
+#[test]
+#[allow(deprecated)]
+fn test_ceiling_event_host_append_charges_preencoded_values() {
+    use soroban_sdk::{testutils::EnvTestConfig, xdr::ContractCostType, Symbol};
+
+    let mut t = TestSetup::new();
+    t.env.set_config(EnvTestConfig {
+        capture_snapshot_at_drop: false,
+    });
+    t.env.as_contract(&t.pool, || {
+        let topics: Vec<Val> = vec![
+            &t.env,
+            Symbol::new(&t.env, "market").into_val(&t.env),
+            Symbol::new(&t.env, "value_ceiling").into_val(&t.env),
+        ];
+        let data: Val = hub(&t.asset).into_val(&t.env);
+        let budget = t.env.host().budget_cloned();
+        let alloc = ContractCostType::MemAlloc;
+        let copy = ContractCostType::MemCpy;
+        let before_alloc = budget.get_tracker(alloc).unwrap();
+        let before_copy = budget.get_tracker(copy).unwrap();
+
+        t.env.events().publish(topics, data);
+
+        let after_alloc = budget.get_tracker(alloc).unwrap();
+        let after_copy = budget.get_tracker(copy).unwrap();
+        assert_eq!(after_alloc.iterations - before_alloc.iterations, 3);
+        assert_eq!(after_copy.iterations - before_copy.iterations, 5);
+        assert_eq!(
+            after_alloc.inputs.unwrap() - before_alloc.inputs.unwrap(),
+            32 + 64 + 49
+        );
+        assert_eq!(
+            after_copy.inputs.unwrap() - before_copy.inputs.unwrap(),
+            32 + 24 + 32 + 24 + 49
+        );
+    });
+}
+
 fn strategy_fee_hub_id(events: &ContractEvents) -> Option<u32> {
     events.events().iter().find_map(|event| {
         let ContractEventBody::V0(body) = &event.body;
@@ -92,6 +131,24 @@ fn strategy_fee_hub_id(events: &ContractEvents) -> Option<u32> {
 
 #[contract]
 pub struct PoolFlashLoanReceiver;
+
+#[contract]
+pub struct FailingFlashLoanReceiver;
+
+#[contractimpl]
+impl FailingFlashLoanReceiver {
+    pub fn execute_flash_loan(
+        env: Env,
+        _initiator: Address,
+        _asset: Address,
+        _amount: i128,
+        _fee: i128,
+        _pool: Address,
+        _data: Bytes,
+    ) {
+        panic_with_error!(&env, GenericError::InvalidPayments);
+    }
+}
 
 #[contract]
 pub struct PoolNoRepayReceiver;
@@ -526,11 +583,31 @@ fn test_pool_mutation_renews_instance_and_market_ttls() {
     t.env
         .ledger()
         .with_mut(|ledger| ledger.sequence_number += ledgers_to_age);
-    t.env.as_contract(&t.pool, || {
-        assert!(t.env.storage().instance().get_ttl() < TTL_THRESHOLD_INSTANCE);
-        assert!(t.env.storage().persistent().get_ttl(&params_key) < TTL_THRESHOLD_SHARED);
-        assert!(t.env.storage().persistent().get_ttl(&state_key) < TTL_THRESHOLD_SHARED);
-    });
+    let remaining_ttls = || {
+        t.env.as_contract(&t.pool, || {
+            (
+                t.env.storage().instance().get_ttl(),
+                t.env.storage().persistent().get_ttl(&params_key),
+                t.env.storage().persistent().get_ttl(&state_key),
+            )
+        })
+    };
+    let before_ttls = remaining_ttls();
+    assert!(before_ttls.0 < TTL_THRESHOLD_INSTANCE);
+    assert!(before_ttls.1 < TTL_THRESHOLD_SHARED);
+    assert!(before_ttls.2 < TTL_THRESHOLD_SHARED);
+    let before = t.state_snapshot();
+    let rejected = t.client().try_supply(&twice(t.sup(0, 10_000_000_000)));
+    assert_contract_error(
+        flatten_contract_result(rejected),
+        GenericError::InvalidPayments as u32,
+    );
+    assert_eq!(
+        count_topic(&t.env.events().all(), "market", "batch_state_update"),
+        0
+    );
+    assert_eq!(remaining_ttls(), before_ttls);
+    assert_pool_state_eq(&t.state_snapshot(), &before);
 
     t.client().supply(&t.sup(0, 10_000_000_000));
 
@@ -559,6 +636,9 @@ fn test_borrow() {
     let borrower = Address::generate(&t.env);
     let borrow_amount = 100_0000000i128;
 
+    let token = token::Client::new(&t.env, &t.asset);
+    let pool_before = token.balance(&t.pool);
+    let receiver_before = token.balance(&borrower);
     let reserves_before = client.get_reserves(&hub(&t.asset));
     let updated = client
         .borrow(&borrower, &t.bor(0, borrow_amount))
@@ -570,10 +650,27 @@ fn test_borrow() {
     );
 
     let reserves_after = client.get_reserves(&hub(&t.asset));
-    assert!(
-        reserves_after < reserves_before,
-        "reserves should decrease after borrow"
-    );
+    assert_eq!(updated.actual_amount, borrow_amount);
+    assert_eq!(reserves_after, reserves_before - borrow_amount);
+    assert_eq!(token.balance(&t.pool), pool_before - borrow_amount);
+    assert_eq!(token.balance(&borrower), receiver_before + borrow_amount);
+}
+
+#[test]
+fn test_borrow_token_rejection_restores_market_state() {
+    let t = TestSetup::new();
+    let client = t.client();
+    client.supply(&t.sup(0, 50_000_000_000));
+    let token = token::Client::new(&t.env, &t.asset);
+    token.burn(&t.pool, &token.balance(&t.pool));
+
+    let receiver = Address::generate(&t.env);
+    let before = t.state_snapshot();
+    let result = flatten_contract_result(client.try_borrow(&receiver, &t.bor(0, 100_0000000)));
+    assert_contract_error(result, 10); // Stellar Asset Contract BalanceError.
+    assert_eq!(count_first_topic(&t.env.events().all(), "market"), 0);
+    assert_pool_state_eq(&t.state_snapshot(), &before);
+    assert_eq!(token.balance(&receiver), 0);
 }
 
 #[test]
@@ -1301,6 +1398,46 @@ fn test_flash_loan_callback_failure_rolls_back_pool_state() {
     assert_eq!(tok.balance(&t.pool), balance_before);
     assert_eq!(client.get_revenue(&hub(&t.asset)), revenue_before);
     assert_pool_state_eq(&t.state_snapshot(), &state_before);
+}
+
+/// Both an explicit receiver abort and a Stellar Asset Contract pull abort
+/// propagate their own error and roll back the completed payout.
+#[test]
+fn test_flash_loan_propagates_callback_and_token_errors() {
+    let t = TestSetup::new();
+    let client = t.client();
+    enable_flashloan(&t);
+    client.supply(&t.sup(0, 10_000_000_000i128));
+
+    let receiver_abort = t.env.register(FailingFlashLoanReceiver, ());
+    // This receiver approves the full amount, but receives only the principal.
+    // The Stellar Asset Contract cannot pull principal plus fee.
+    let token_abort = t.env.register(PoolFlashLoanReceiver, ());
+    let tok = token::Client::new(&t.env, &t.asset);
+    let pool_before = tok.balance(&t.pool);
+    let state_before = t.state_snapshot();
+    let ledger_before = t.env.to_ledger_snapshot().ledger_entries;
+
+    for (receiver, expected_error) in [
+        (receiver_abort, GenericError::InvalidPayments as u32),
+        (token_abort, 10), // Stellar Asset Contract BalanceError.
+    ] {
+        let result = flatten_contract_result(client.try_flash_loan(
+            &hub(&t.asset),
+            &t.admin,
+            &receiver,
+            &100_0000000i128,
+            &Bytes::new(&t.env),
+        ));
+
+        assert_contract_error(result, expected_error);
+        assert!(t.env.events().all().events().is_empty());
+        assert_eq!(t.env.to_ledger_snapshot().ledger_entries, ledger_before);
+        assert_eq!(tok.balance(&t.pool), pool_before);
+        assert_eq!(tok.balance(&receiver), 0);
+        assert_eq!(tok.allowance(&receiver, &t.pool), 0);
+        assert_pool_state_eq(&t.state_snapshot(), &state_before);
+    }
 }
 
 #[test]
@@ -2608,8 +2745,13 @@ fn test_update_params_rejects_mid_utilization_zero() {
 
 #[test]
 fn test_update_params_rejects_reserve_factor_at_bps() {
+    use soroban_sdk::xdr::ToXdr;
+
     let t = TestSetup::new();
     let client = t.client();
+    let key = hub(&t.asset);
+    let before = client.get_sync_data(&key);
+    t.advance_time(86_400);
 
     let model = InterestRateModel {
         max_borrow_rate: 2 * RAY,
@@ -2624,8 +2766,13 @@ fn test_update_params_rejects_reserve_factor_at_bps() {
         is_flashloanable: false,
         flashloan_fee: 0,
     };
-    let result = flatten_contract_result(client.try_update_params(&hub(&t.asset), &model));
+    let result = flatten_contract_result(client.try_update_params(&key, &model));
     assert_contract_error(result, CollateralError::InvalidReserveFactor as u32);
+    let events = t.env.events().all();
+    assert_eq!(count_first_topic(&events, "market"), 0);
+    let after = client.get_sync_data(&key);
+    assert_pool_state_eq(&after.state, &before.state);
+    assert_eq!(after.params.to_xdr(&t.env), before.params.to_xdr(&t.env));
 }
 
 #[test]
@@ -2663,6 +2810,121 @@ fn test_supply_rejects_unknown_market() {
     let result =
         flatten_contract_result(client.try_supply(&t.sup_for(&unknown_asset, 0, 1_0000000i128)));
     assert_contract_error(result, GenericError::PoolNotInitialized as u32);
+
+    // Params still exists, so the second SDK read is the one that fails.
+    t.env.as_contract(&t.pool, || {
+        t.env
+            .storage()
+            .persistent()
+            .remove(&PoolKey::State(hub(&t.asset)));
+    });
+    let result = flatten_contract_result(client.try_supply(&t.sup(0, 1_0000000i128)));
+    assert_contract_error(result, GenericError::PoolNotInitialized as u32);
+}
+
+#[test]
+fn test_supply_timestamp_overflow_rolls_back() {
+    let t = TestSetup::new();
+    let before = t.state_snapshot();
+    t.env
+        .ledger()
+        .with_mut(|ledger| ledger.timestamp = u64::MAX / 1_000 + 1);
+    let rejected = t.client().try_supply(&t.sup(0, 1_0000000));
+    assert_contract_error(
+        flatten_contract_result(rejected),
+        GenericError::MathOverflow as u32,
+    );
+    assert_pool_state_eq(&t.state_snapshot(), &before);
+}
+
+#[test]
+fn test_supply_scaling_failures_roll_back_after_earlier_market() {
+    let mut t = TestSetup::new();
+    t.env.set_config(soroban_sdk::testutils::EnvTestConfig {
+        capture_snapshot_at_drop: false,
+    });
+    let first_asset = t
+        .env
+        .register_stellar_asset_contract_v2(t.admin.clone())
+        .address();
+    t.client()
+        .create_market(&0u32, &market_params(&first_asset));
+    token::StellarAssetClient::new(&t.env, &first_asset).mint(&t.pool, &1);
+    let index_floor = common::constants::SUPPLY_INDEX_FLOOR_RAW;
+    let ray_per_base_unit = RAY / 10_000_000;
+    let largest_rescalable_amount = i128::MAX / ray_per_base_unit;
+    let rescaled = largest_rescalable_amount
+        .checked_mul(ray_per_base_unit)
+        .unwrap();
+    assert!(rescaled.checked_mul(RAY / index_floor).is_none());
+    for (index, amount, expected) in [
+        (0, i128::MAX, GenericError::MathOverflow),
+        (0, 1, GenericError::DivisionByZero),
+        (
+            index_floor,
+            largest_rescalable_amount,
+            GenericError::MathOverflow,
+        ),
+    ] {
+        t.env.as_contract(&t.pool, || {
+            let storage = t.env.storage().persistent();
+            let key = PoolKey::State(hub(&t.asset));
+            let mut state: PoolStateRaw = storage.get(&key).unwrap();
+            state.supply_index = index;
+            state.last_timestamp = t.env.ledger().timestamp() * 1_000;
+            storage.set(&key, &state);
+        });
+        let before = t.env.to_ledger_snapshot().ledger_entries;
+        let events_before = count_topic(&t.env.events().all(), "market", "batch_state_update");
+        let entries = vec![
+            &t.env,
+            t.sup_entry(&first_asset, 0, 1),
+            t.sup_entry(&t.asset, 0, amount),
+        ];
+        let rejected = t.client().try_supply(&entries);
+        assert_contract_error(flatten_contract_result(rejected), expected as u32);
+        assert_eq!(t.env.to_ledger_snapshot().ledger_entries, before);
+        assert_eq!(
+            count_topic(&t.env.events().all(), "market", "batch_state_update"),
+            events_before
+        );
+    }
+}
+
+#[test]
+fn test_supply_position_add_overflow_rolls_back() {
+    let t = TestSetup::new();
+    let before = t.state_snapshot();
+    let rejected = t.client().try_supply(&t.sup(i128::MAX, 1_0000000));
+    assert_contract_error(
+        flatten_contract_result(rejected),
+        GenericError::MathOverflow as u32,
+    );
+    assert_pool_state_eq(&t.state_snapshot(), &before);
+}
+
+#[test]
+fn test_supply_market_add_overflows_roll_back() {
+    for overflow_shares in [false, true] {
+        let t = TestSetup::new();
+        t.env.as_contract(&t.pool, || {
+            let storage = t.env.storage().persistent();
+            let key = PoolKey::State(hub(&t.asset));
+            let mut state: PoolStateRaw = storage.get(&key).unwrap();
+            state.cash = i128::MAX;
+            if overflow_shares {
+                state.supplied = i128::MAX;
+            }
+            storage.set(&key, &state);
+        });
+        let before = t.state_snapshot();
+        let rejected = t.client().try_supply(&t.sup(0, 1));
+        assert_contract_error(
+            flatten_contract_result(rejected),
+            GenericError::MathOverflow as u32,
+        );
+        assert_pool_state_eq(&t.state_snapshot(), &before);
+    }
 }
 
 #[test]
@@ -2696,16 +2958,34 @@ fn test_create_market_initializes_state() {
 
 #[test]
 fn test_two_market_isolation() {
+    use soroban_sdk::xdr::ToXdr;
+
     let t = TestSetup::new();
     let client = t.client();
+    let market_a = hub(&t.asset);
+
+    let supply_amount = 10_000_000_000i128;
+    let position = client
+        .supply(&t.sup(0, supply_amount))
+        .get(0)
+        .unwrap()
+        .position;
+    let before_creation = client.get_sync_data(&market_a);
 
     let asset_b = Address::generate(&t.env);
     client.create_market(&0u32, &market_params(&asset_b));
     let b_initial = t.state_of(&asset_b);
 
-    let a_before = t.state_snapshot();
-    let supply_amount = 10_000_000_000i128;
-    client.supply(&t.sup(0, supply_amount));
+    let after_creation = client.get_sync_data(&market_a);
+    assert_pool_state_eq(&after_creation.state, &before_creation.state);
+    assert_eq!(after_creation.state.cash, before_creation.state.cash);
+    assert_eq!(
+        after_creation.params.to_xdr(&t.env),
+        before_creation.params.to_xdr(&t.env)
+    );
+
+    let a_before = after_creation.state;
+    client.supply(&t.sup(position.scaled_amount, supply_amount));
 
     let a_after_supply = t.state_snapshot();
     assert!(
@@ -2764,6 +3044,61 @@ fn test_create_market_rejects_non_owner() {
         client.get_sync_data(&hub(&asset_b)).params.asset_id,
         asset_b
     );
+}
+
+#[test]
+fn test_supply_owner_errors_precede_market_work() {
+    use soroban_sdk::{testutils::EnvTestConfig, xdr, TryIntoVal};
+    use stellar_access::ownable::{OwnableError, OwnableStorageKey};
+
+    let mut t = TestSetup::new();
+    t.env.set_config(EnvTestConfig {
+        capture_snapshot_at_drop: false,
+    });
+    let owner = xdr::ScAddress::Account(xdr::AccountId(xdr::PublicKey::PublicKeyTypeEd25519(
+        xdr::Uint256([73; 32]),
+    )));
+    let owner: Address = owner.try_into_val(&t.env).unwrap();
+    let owner: Val = owner.into_val(&t.env);
+    let entries: Val = t.sup(0, -1).into_val(&t.env);
+    let argument = ScVal::try_from_val(&t.env, &entries).unwrap();
+    let invocation = xdr::HostFunction::InvokeContract(xdr::InvokeContractArgs {
+        contract_address: xdr::ScAddress::from(&t.pool),
+        function_name: "supply".try_into().unwrap(),
+        args: std::vec![argument].try_into().unwrap(),
+    });
+    for (stored_owner, expected) in [
+        (
+            Some(owner),
+            Error::from_type_and_code(xdr::ScErrorType::Auth, xdr::ScErrorCode::InvalidAction),
+        ),
+        (
+            Some(true.into_val(&t.env)),
+            Error::from_type_and_code(xdr::ScErrorType::WasmVm, xdr::ScErrorCode::InvalidAction),
+        ),
+        (
+            None,
+            Error::from_contract_error(OwnableError::OwnerNotSet as u32),
+        ),
+    ] {
+        t.env.as_contract(&t.pool, || {
+            let instance = t.env.storage().instance();
+            match stored_owner {
+                Some(ref value) => instance.set(&OwnableStorageKey::Owner, value),
+                None => instance.remove(&OwnableStorageKey::Owner),
+            }
+        });
+        let before = t.env.to_ledger_snapshot().ledger_entries;
+        let events_before = count_topic(&t.env.events().all(), "market", "batch_state_update");
+        t.env.set_auths(&[]);
+        let failure = t.env.host().invoke_function(invocation.clone()).unwrap_err();
+        assert_eq!(failure.error, expected);
+        assert_eq!(t.env.to_ledger_snapshot().ledger_entries, before);
+        assert_eq!(
+            count_topic(&t.env.events().all(), "market", "batch_state_update"),
+            events_before
+        );
+    }
 }
 
 #[test]
@@ -2991,8 +3326,14 @@ fn test_batches_reject_a_repeated_market() {
         .get_unchecked(0);
     let code = GenericError::InvalidPayments as u32;
 
+    let before_supply = t.state_snapshot();
     let supply = client.try_supply(&twice(t.sup(0, 1_0000000i128)));
     assert_contract_error(flatten_contract_result(supply), code);
+    assert_eq!(
+        count_topic(&t.env.events().all(), "market", "batch_state_update"),
+        0
+    );
+    assert_pool_state_eq(&t.state_snapshot(), &before_supply);
     let borrow = client.try_borrow(&who, &twice(t.bor(0, 1_0000000i128)));
     assert_contract_error(flatten_contract_result(borrow), code);
     let held = held.position.scaled_amount;
@@ -3001,6 +3342,149 @@ fn test_batches_reject_a_repeated_market() {
     let owed = owed.position.scaled_amount;
     let repay = client.try_repay(&who, &twice(t.ract(owed, 1_000000i128)));
     assert_contract_error(flatten_contract_result(repay), code);
+}
+
+#[test]
+fn test_supply_repeated_market_hits_ceiling_using_the_first_write() {
+    let t = unseeded_market(|_| {});
+    let cap = max_cap_for_decimals(7);
+    fund_pool(&t, cap + 1);
+    let before = t.state_snapshot();
+    let entries = vec![&t.env, t.sup_entry(&t.asset, 0, cap), t.sup_entry(&t.asset, 0, 1)];
+    let result = t.client().try_supply(&entries);
+    assert_contract_error(
+        flatten_contract_result(result),
+        CollateralError::MarketCeilingReached as u32,
+    );
+    assert_pool_state_eq(&t.state_snapshot(), &before);
+    assert_eq!(
+        count_topic(&t.env.events().all(), "market", "batch_state_update"),
+        0
+    );
+}
+
+#[test]
+fn test_update_indexes_restores_earlier_market_on_late_rejection() {
+    let t = TestSetup::new();
+    let client = t.client();
+    let key = hub(&t.asset);
+    let missing_market = hub(&Address::generate(&t.env));
+    let before = t.state_snapshot();
+    t.advance_time(60);
+
+    let result = client.try_update_indexes(&vec![&t.env, key.clone(), missing_market]);
+    assert_contract_error(
+        flatten_contract_result(result),
+        GenericError::PoolNotInitialized as u32,
+    );
+    assert_eq!(
+        count_topic(&t.env.events().all(), "market", "batch_state_update"),
+        0
+    );
+    assert_pool_state_eq(&t.state_snapshot(), &before);
+
+    client.update_indexes(&vec![&t.env, key.clone(), key]);
+    assert_eq!(
+        count_topic(&t.env.events().all(), "market", "batch_state_update"),
+        2
+    );
+    assert_eq!(
+        t.state_snapshot().last_timestamp,
+        t.env.ledger().timestamp() * MS_PER_SECOND
+    );
+}
+
+#[test]
+fn test_update_indexes_emits_ceiling_before_first_snapshot() {
+    let t = TestSetup::new();
+    t.edit_state(|state| {
+        state.supplied = MAX_MARKET_ENTRY_RAY;
+        state.borrowed = MAX_MARKET_ENTRY_RAY / 10 * 9;
+        state.last_timestamp = 0;
+    });
+    t.advance_time(20 * MILLISECONDS_PER_YEAR / MS_PER_SECOND);
+    let key = hub(&t.asset);
+    t.client().update_indexes(&vec![&t.env, key.clone(), key]);
+
+    let events = t.env.events().all();
+    assert_eq!(count_topic(&events, "market", "value_ceiling"), 1);
+    assert_eq!(count_topic(&events, "market", "batch_state_update"), 2);
+    let ContractEventBody::V0(first) = &events.events().first().unwrap().body;
+    assert!(matches!(
+        first.topics.get(1),
+        Some(ScVal::Symbol(symbol)) if symbol.0.to_utf8_string().as_deref() == Ok("value_ceiling")
+    ));
+}
+
+#[test]
+fn test_supply_rolls_back_accrual_ceiling_event() {
+    let mut t = TestSetup::new();
+    t.env.set_config(soroban_sdk::testutils::EnvTestConfig {
+        capture_snapshot_at_drop: false,
+    });
+    t.edit_state(|state| {
+        state.supplied = MAX_MARKET_ENTRY_RAY;
+        state.borrowed = MAX_MARKET_ENTRY_RAY / 10 * 9;
+        state.cash = MAX_MARKET_ENTRY_RAY;
+        state.last_timestamp = 0;
+    });
+    t.advance_time(20 * MILLISECONDS_PER_YEAR / MS_PER_SECOND);
+    let before = t.env.to_ledger_snapshot().ledger_entries;
+    let rejected = t.client().try_supply(&t.sup(0, 1));
+    assert_contract_error(
+        flatten_contract_result(rejected),
+        CollateralError::MarketCeilingReached as u32,
+    );
+    assert_eq!(t.env.to_ledger_snapshot().ledger_entries, before);
+    assert_eq!(
+        count_topic(&t.env.events().all(), "market", "value_ceiling"),
+        0
+    );
+    assert_eq!(
+        count_topic(&t.env.events().all(), "market", "batch_state_update"),
+        0
+    );
+
+    let observed = t.env.host().get_events().unwrap();
+    let key: Val = hub(&t.asset).into_val(&t.env);
+    let key = ScVal::try_from_val(&t.env, &key).unwrap();
+    let mut ceiling = observed.0.iter().filter(|event| {
+        let ContractEventBody::V0(body) = &event.event.body;
+        matches!(
+            (body.topics.first(), body.topics.get(1)),
+            (Some(ScVal::Symbol(market)), Some(ScVal::Symbol(name)))
+                if market.0.to_utf8_string().as_deref() == Ok("market")
+                    && name.0.to_utf8_string().as_deref() == Ok("value_ceiling")
+        )
+    });
+    let attempted = ceiling
+        .next()
+        .expect("accrual staged a market ceiling event");
+    let ContractEventBody::V0(body) = &attempted.event.body;
+    assert_eq!(body.data, key);
+    assert!(attempted.failed_call);
+    assert!(ceiling.next().is_none());
+}
+
+#[test]
+fn test_supply_first_leg_failure_precedes_later_sdk_decode() {
+    let t = TestSetup::new();
+    let invalid_amount: Val = t.sup_entry(&t.asset, 0, -1).into_val(&t.env);
+    let malformed_entry: Val = 9u32.into_val(&t.env);
+    let entries: Vec<Val> = vec![&t.env, invalid_amount, malformed_entry];
+    let before = t.state_snapshot();
+    let returned = t
+        .env
+        .try_invoke_contract::<Vec<PoolPositionMutation>, Error>(
+            &t.pool,
+            &soroban_sdk::symbol_short!("supply"),
+            vec![&t.env, entries.into_val(&t.env)],
+        );
+    assert_contract_error(
+        flatten_contract_result(returned),
+        GenericError::AmountMustBePositive as u32,
+    );
+    assert_pool_state_eq(&t.state_snapshot(), &before);
 }
 
 fn set_max_utilization(t: &TestSetup, max_utilization: i128) {

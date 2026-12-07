@@ -92,18 +92,13 @@ pub fn to_reflector_asset(env: &Env, asset: &OracleAssetRef) -> ReflectorAsset {
 /// Computes the arithmetic mean price over `history`, rounded down. Returns `None` if any
 /// price is not positive, the running sum overflows i128, or `history` is empty.
 pub fn try_twap_mean_price(history: &Vec<ReflectorPriceData>) -> Option<i128> {
+    use crate::oracle::twap::{finish_twap_mean, try_add_twap_price};
+
     let mut sum: i128 = 0;
     for pd in history.iter() {
-        if pd.price <= 0 {
-            return None;
-        }
-        sum = sum.checked_add(pd.price)?;
+        sum = try_add_twap_price(sum, pd.price)?;
     }
-    let len = history.len();
-    if len == 0 {
-        return None;
-    }
-    Some(sum / (len as i128))
+    finish_twap_mean(sum, history.len())
 }
 
 #[cfg(test)]

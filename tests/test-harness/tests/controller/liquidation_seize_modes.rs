@@ -12,12 +12,12 @@ use common::types::{
 };
 use controller::types::SpokeAssetArgs;
 use soroban_sdk::testutils::{ContractEvents, Events};
-use soroban_sdk::xdr::{ContractEventBody, ScVal};
-use soroban_sdk::{vec, Env, U256};
+use soroban_sdk::xdr::{ContractEventBody, ScErrorCode, ScErrorType, ScVal};
+use soroban_sdk::{symbol_short, vec, Env, IntoVal, Val, U256};
 use test_harness::{
-    amount_raw, assert_contract_error, asset_payment_vec, errors, eth_preset, hub_asset, new_env,
-    usd, usd_cents, usdc_preset, LendingTest, MarketPreset, ALICE, BOB, CAROL, DAVE, HARNESS_HUB,
-    HARNESS_SPOKE, LIQUIDATOR, STABLECOIN_SPOKE,
+    amount_raw, assert_contract_error, asset_payment_vec, errors, eth_preset, hub_asset,
+    map_try_ok_value, new_env, usd, usd_cents, usdc_preset, LendingTest, MarketPreset, ALICE, BOB,
+    CAROL, DAVE, HARNESS_HUB, HARNESS_SPOKE, LIQUIDATOR, STABLECOIN_SPOKE,
 };
 
 // --- inspection helpers --------------------------------------------------
@@ -499,6 +499,73 @@ fn a_receiver_at_the_supply_position_limit_reverts() {
     assert!(scaled_supply(&t, fresh, "WBTC") > 0);
 }
 
+#[test]
+fn credit_repayment_usage_failure_precedes_receiver_limits_and_rolls_back_mint() {
+    let mut t = liquid_usdc();
+    t.supply(LIQUIDATOR, "ETH", 5.0);
+    let receiver = t.resolve_account_id(LIQUIDATOR);
+    t.set_position_limits(1, 4);
+    let existing = SeizeMode::Credit(receiver);
+    assert_contract_error(
+        t.try_liquidate_with_mode(LIQUIDATOR, ALICE, "ETH", 1.0, existing),
+        errors::POSITION_LIMIT_EXCEEDED,
+    );
+
+    // Break the tracked-usage invariant under test-only storage access.
+    let key = ControllerKey::SpokeUsage(HARNESS_SPOKE, hub_asset(t.resolve_asset("ETH")));
+    t.env.as_contract(&t.controller, || {
+        let storage = t.env.storage().persistent();
+        let mut usage: SpokeUsageRaw = storage.get(&key).expect("existing borrow usage");
+        assert!(usage.borrowed_scaled_ray > 0);
+        usage.borrowed_scaled_ray = 0;
+        storage.set(&key, &usage);
+    });
+
+    let pool_before = pool_state(&t, "ETH");
+    let borrower = t.resolve_account_id(ALICE);
+    let supply_before = scaled_supply(&t, borrower, "USDC");
+    for mode in [existing, SeizeMode::Credit(0)] {
+        assert_contract_error(
+            t.try_liquidate_with_mode(LIQUIDATOR, ALICE, "ETH", 1.0, mode),
+            errors::INTERNAL_ERROR,
+        );
+    }
+    let pool_after = pool_state(&t, "ETH");
+    assert_eq!(pool_after.cash, pool_before.cash);
+    assert_eq!(pool_after.borrowed, pool_before.borrowed);
+    assert_eq!(scaled_supply(&t, borrower, "USDC"), supply_before);
+    assert_eq!(t.create_account(CAROL), receiver + 1);
+}
+
+#[test]
+fn credit_fee_usage_underflow_rolls_back_repayment_and_fresh_receiver() {
+    let mut t = liquid_usdc();
+    let last_nft = t.create_account(BOB);
+    let key = ControllerKey::SpokeUsage(HARNESS_SPOKE, hub_asset(t.resolve_asset("USDC")));
+    t.env.as_contract(&t.controller, || {
+        let storage = t.env.storage().persistent();
+        let mut usage: SpokeUsageRaw = storage.get(&key).expect("existing supply usage");
+        // Deliberately violate the usage invariant under test-only access.
+        assert!(usage.supplied_scaled_ray > 0);
+        usage.supplied_scaled_ray = 0;
+        storage.set(&key, &usage);
+    });
+
+    let borrower = t.resolve_account_id(ALICE);
+    let collateral_before = scaled_supply(&t, borrower, "USDC");
+    let debt_before = pool_state(&t, "ETH");
+    let fee_before = pool_state(&t, "USDC").revenue;
+    assert_contract_error(
+        t.try_liquidate_with_mode(LIQUIDATOR, ALICE, "ETH", 1.0, SeizeMode::Credit(0)),
+        errors::INTERNAL_ERROR,
+    );
+    assert_eq!(pool_state(&t, "ETH").cash, debt_before.cash);
+    assert_eq!(pool_state(&t, "ETH").borrowed, debt_before.borrowed);
+    assert_eq!(pool_state(&t, "USDC").revenue, fee_before);
+    assert_eq!(scaled_supply(&t, borrower, "USDC"), collateral_before);
+    assert_eq!(t.create_account(CAROL), last_nft + 1);
+}
+
 // --- events --------------------------------------------------------------
 
 #[test]
@@ -526,7 +593,8 @@ fn credit_mode_emits_two_position_batches_liquidated_account_first() {
 #[test]
 fn transfer_mode_still_emits_a_single_position_batch() {
     let mut t = liquid_usdc();
-    t.liquidate(LIQUIDATOR, ALICE, "ETH", 1.0);
+    let returned = t.liquidate_with_mode(LIQUIDATOR, ALICE, "ETH", 1.0, SeizeMode::Transfer);
+    assert_eq!(returned, 0);
     assert_eq!(
         count_topic(&t.env.events().all(), "position", "batch_update"),
         1
@@ -610,6 +678,8 @@ fn bad_debt_promotion_still_fires_after_a_credit_mode_liquidation() {
 
     t.set_price("USDC", usd_cents(10));
     t.assert_liquidatable(ALICE);
+    let borrower = t.resolve_account_id(ALICE);
+    t.enable_delegate(ALICE, CAROL, borrower);
 
     let receiver = t.liquidate_with_mode(LIQUIDATOR, ALICE, "ETH", 0.001, SeizeMode::Credit(0));
     // Read the ledger's events before any view call. A later invocation replaces the buffer.
@@ -620,6 +690,15 @@ fn bad_debt_promotion_still_fires_after_a_credit_mode_liquidation() {
         1,
         "bad-debt cleanup must still publish"
     );
+    let mut last_events = events.events().iter().rev();
+    let ContractEventBody::V0(burn) = &last_events.next().expect("NFT burn event").body;
+    assert!(
+        matches!(burn.topics.first(), Some(ScVal::Symbol(topic)) if topic.0.to_string() == "burn")
+    );
+    let ContractEventBody::V0(cleanup) = &last_events.next().expect("bad-debt cleanup event").body;
+    assert!(matches!((cleanup.topics.first(), cleanup.topics.get(1)),
+            (Some(ScVal::Symbol(first)), Some(ScVal::Symbol(second)))
+                if first.0.to_string() == "debt" && second.0.to_string() == "bad_debt"));
     assert!(
         scaled_supply(&t, receiver, "USDC") > 0,
         "the liquidator still takes the collateral that was there"
@@ -628,6 +707,20 @@ fn bad_debt_promotion_still_fires_after_a_credit_mode_liquidation() {
         t.find_account_id(ALICE).is_none(),
         "the insolvent account must have been socialized and removed"
     );
+    assert!(!t.ctrl_client().account_exists(&borrower));
+    let (supply, debt) = t.ctrl_client().get_account_positions(&borrower);
+    assert!(supply.is_empty() && debt.is_empty());
+    t.env.as_contract(&t.controller, || {
+        let storage = t.env.storage().persistent();
+        for key in [
+            ControllerKey::AccountMeta(borrower),
+            ControllerKey::SupplyPositions(borrower),
+            ControllerKey::BorrowPositions(borrower),
+            ControllerKey::Delegates(borrower),
+        ] {
+            assert!(!storage.has(&key), "cleanup left a borrower row");
+        }
+    });
 }
 
 // --- pause split ---------------------------------------------------------
@@ -660,13 +753,67 @@ fn no_seize_blocks_the_seizure_leg_in_both_modes() {
     let mut t = liquid_usdc();
     t.set_spoke_asset_flags("USDC", false, false, true);
 
+    let liquidator = t.get_or_create_user(LIQUIDATOR);
+    let borrower = t.resolve_account_id(ALICE);
+    let eth = t.resolve_market("ETH");
+    let amount = amount_raw(1.0, eth.decimals);
+    eth.token_admin.mint(&liquidator, &amount);
+    let debt_cash = pool_state(&t, "ETH").cash;
+    let debt_before = t.borrow_balance_raw(ALICE, "ETH");
+    let collateral_before = scaled_supply(&t, borrower, "USDC");
     assert_contract_error(
-        t.try_liquidate(LIQUIDATOR, ALICE, "ETH", 1.0),
+        map_try_ok_value(t.ctrl_client().try_liquidate(
+            &liquidator,
+            &borrower,
+            &asset_payment_vec(&t.env, t.resolve_asset("ETH"), amount),
+            &SeizeMode::Transfer,
+        )),
         errors::SPOKE_ASSET_SEIZURE_HALTED,
     );
+    assert_eq!(t.token_balance_raw(LIQUIDATOR, "ETH"), amount);
+    assert_eq!(pool_state(&t, "ETH").cash, debt_cash);
+    assert_eq!(t.borrow_balance_raw(ALICE, "ETH"), debt_before);
+    assert_eq!(scaled_supply(&t, borrower, "USDC"), collateral_before);
     assert_contract_error(
         t.try_liquidate_with_mode(LIQUIDATOR, ALICE, "ETH", 1.0, SeizeMode::Credit(0))
             .map(|_| ()),
+        errors::SPOKE_ASSET_SEIZURE_HALTED,
+    );
+}
+
+#[test]
+fn transfer_repayment_usage_failure_precedes_seizure_and_rolls_back_pool() {
+    let mut t = cash_starved_usdc();
+    assert_contract_error(
+        t.try_liquidate(LIQUIDATOR, ALICE, "ETH", 1.0),
+        errors::INSUFFICIENT_LIQUIDITY,
+    );
+    // Break the tracked-usage invariant under test-only storage access to
+    // exercise the repayment assertion before the independent seizure gate.
+    let key = ControllerKey::SpokeUsage(HARNESS_SPOKE, hub_asset(t.resolve_asset("ETH")));
+    t.env.as_contract(&t.controller, || {
+        let storage = t.env.storage().persistent();
+        let mut row: SpokeUsageRaw = storage.get(&key).expect("existing borrow usage");
+        assert!(row.borrowed_scaled_ray > 0);
+        row.borrowed_scaled_ray = 0;
+        storage.set(&key, &row);
+    });
+
+    let borrower = t.resolve_account_id(ALICE);
+    let debt_cash = pool_state(&t, "ETH").cash;
+    let borrowed = pool_state(&t, "ETH").borrowed;
+    let collateral = scaled_supply(&t, borrower, "USDC");
+    assert_contract_error(
+        t.try_liquidate(LIQUIDATOR, ALICE, "ETH", 1.0),
+        errors::INTERNAL_ERROR,
+    );
+    assert_eq!(pool_state(&t, "ETH").cash, debt_cash);
+    assert_eq!(pool_state(&t, "ETH").borrowed, borrowed);
+    assert_eq!(scaled_supply(&t, borrower, "USDC"), collateral);
+
+    t.set_spoke_asset_flags("USDC", false, false, true);
+    assert_contract_error(
+        t.try_liquidate(LIQUIDATOR, ALICE, "ETH", 1.0),
         errors::SPOKE_ASSET_SEIZURE_HALTED,
     );
 }
@@ -686,6 +833,91 @@ fn a_paused_debt_asset_is_opt_in_and_only_blocks_when_named() {
         t.try_liquidate(LIQUIDATOR, ALICE, "ETH", 1.0),
         errors::SPOKE_ASSET_PAUSED,
     );
+}
+
+#[test]
+fn transfer_reads_each_payment_listing_before_decoding_the_next_row() {
+    let mut t = liquid_usdc();
+    let liquidator = t.get_or_create_user(LIQUIDATOR);
+    let borrower = t.resolve_account_id(ALICE);
+    let debt_key = hub_asset(t.resolve_asset("ETH"));
+    let amount = amount_raw(1.0, t.resolve_market("ETH").decimals);
+    let payments: soroban_sdk::Vec<Val> = vec![
+        &t.env,
+        (debt_key, amount).into_val(&t.env),
+        false.into_val(&t.env),
+    ];
+    let args: soroban_sdk::Vec<Val> = vec![
+        &t.env,
+        liquidator.into_val(&t.env),
+        borrower.into_val(&t.env),
+        payments.into_val(&t.env),
+        SeizeMode::Transfer.into_val(&t.env),
+    ];
+
+    t.set_spoke_asset_flags("ETH", true, false, false);
+    let mut invalid_mode = args.clone();
+    invalid_mode.set(3, false.into_val(&t.env));
+    let result = t.env.try_invoke_contract::<u64, soroban_sdk::Error>(
+        &t.controller,
+        &symbol_short!("liquidate"),
+        invalid_mode,
+    );
+    let invalid_action =
+        soroban_sdk::Error::from_type_and_code(ScErrorType::Context, ScErrorCode::InvalidAction);
+    assert_eq!(map_try_ok_value(result), Err(invalid_action));
+
+    let result = t.env.try_invoke_contract::<u64, soroban_sdk::Error>(
+        &t.controller,
+        &symbol_short!("liquidate"),
+        args.clone(),
+    );
+    assert_contract_error(map_try_ok_value(result), errors::SPOKE_ASSET_PAUSED);
+
+    t.relax_spoke_asset_flags("ETH", false, false, false);
+    let result = t.env.try_invoke_contract::<u64, soroban_sdk::Error>(
+        &t.controller,
+        &symbol_short!("liquidate"),
+        args,
+    );
+    let error = map_try_ok_value(result).expect_err("the malformed payment row must fail");
+    assert_eq!(error, invalid_action);
+}
+
+#[test]
+fn credit_resolves_receiver_before_decoding_payments_and_rolls_back_mint() {
+    let mut t = liquid_usdc();
+    let liquidator = t.get_or_create_user(LIQUIDATOR);
+    let borrower = t.resolve_account_id(ALICE);
+    let last_nft = t.create_account(BOB);
+    let malformed: soroban_sdk::Vec<Val> = vec![&t.env, false.into_val(&t.env)];
+    let invoke = |mode: SeizeMode| {
+        map_try_ok_value(t.env.try_invoke_contract::<u64, soroban_sdk::Error>(
+            &t.controller,
+            &symbol_short!("liquidate"),
+            vec![
+                &t.env,
+                liquidator.into_val(&t.env),
+                borrower.into_val(&t.env),
+                malformed.into_val(&t.env),
+                mode.into_val(&t.env),
+            ],
+        ))
+    };
+
+    assert_contract_error(
+        invoke(SeizeMode::Credit(borrower)),
+        errors::SELF_LIQUIDATION_NOT_ALLOWED,
+    );
+    assert_contract_error(invoke(SeizeMode::Credit(last_nft)), errors::NOT_AUTHORIZED);
+    assert_eq!(
+        invoke(SeizeMode::Credit(0)),
+        Err(soroban_sdk::Error::from_type_and_code(
+            ScErrorType::Context,
+            ScErrorCode::InvalidAction,
+        )),
+    );
+    assert_eq!(t.create_account(CAROL), last_nft + 1);
 }
 
 #[test]

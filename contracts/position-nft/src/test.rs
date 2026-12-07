@@ -115,6 +115,31 @@ fn burn_does_not_need_owner_auth() {
 }
 
 #[test]
+fn burn_moves_owner_and_global_tails_and_can_burn_the_moved_tokens() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (_controller, client) = setup(&env);
+    let alice = Address::generate(&env);
+    let bob = Address::generate(&env);
+    let first = client.mint(&alice);
+    let owner_tail = client.mint(&alice);
+    let global_tail = client.mint(&bob);
+
+    client.burn(&first);
+    assert_eq!(client.balance(&alice), 1);
+    assert_eq!(client.total_supply(), 2);
+    assert_eq!(client.get_owner_token_id(&alice, &0), owner_tail);
+    assert_eq!(client.get_token_id(&0), global_tail);
+    assert_eq!(client.get_token_id(&1), owner_tail);
+
+    client.burn(&owner_tail);
+    client.burn(&global_tail);
+    assert_eq!(client.balance(&alice), 0);
+    assert_eq!(client.balance(&bob), 0);
+    assert_eq!(client.total_supply(), 0);
+}
+
+#[test]
 fn burned_token_cannot_be_transferred() {
     let env = Env::default();
     env.mock_all_auths();

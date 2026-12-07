@@ -1,4 +1,5 @@
 use super::*;
+use crate::constants::{MAX_LIQUIDATION_TARGET_HF_WAD, WAD};
 use crate::math::reference::mul_div_half_up;
 use soroban_sdk::testutils::Address as _;
 use soroban_sdk::{contract, contractimpl, Address, Env};

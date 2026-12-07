@@ -1,9 +1,9 @@
 use super::*;
 use crate::constants::{THRESHOLD_UPDATE_MIN_HF_RAW, WAD};
 use common::constants::RAY;
-use common::math::fp::Ray;
+use common::math::fp::{Bps, Ray};
 use common::types::{
-    AccountPositionRaw, DebtPositionRaw, MarketIndexRaw, PositionMode, PriceFeedRaw,
+    AccountPositionRaw, DebtPositionRaw, HubAssetKey, MarketIndexRaw, PositionMode, PriceFeedRaw,
     SpokeAssetConfig,
 };
 use soroban_sdk::testutils::Address as _;
@@ -733,5 +733,104 @@ fn refresh_returns_false_when_gate_holds_and_ltv_already_matches() {
         assert_eq!(position.liquidation_threshold.raw(), STAMPED_LT);
         assert_eq!(position.liquidation_bonus.raw(), STAMPED_BONUS);
         assert_eq!(position.liquidation_fees.raw(), STAMPED_FEES);
+    });
+}
+
+#[test]
+fn full_threshold_refresh_accepts_unchanged_health_below_one_point_zero_five() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let controller = env.register(crate::Controller, (Address::generate(&env),));
+    let nft = env.register(
+        position_nft::PositionNft,
+        (
+            controller.clone(),
+            soroban_sdk::String::from_str(&env, "uri"),
+            soroban_sdk::String::from_str(&env, "Position"),
+            soroban_sdk::String::from_str(&env, "POS"),
+        ),
+    );
+    let owner = Address::generate(&env);
+    let account_id = u64::from(position_nft::PositionNftClient::new(&env, &nft).mint(&owner));
+    let key = HubAssetKey {
+        hub_id: 1,
+        asset: Address::generate(&env),
+    };
+    env.as_contract(&controller, || {
+        storage::set_position_nft(&env, &nft);
+        storage::set_account_meta(
+            &env,
+            account_id,
+            &common::types::AccountMeta {
+                spoke_id: 1,
+                mode: PositionMode::Normal,
+            },
+        );
+        storage::set_spoke_asset(
+            &env,
+            1,
+            &key,
+            &SpokeAssetConfig {
+                is_collateralizable: true,
+                is_borrowable: true,
+                paused: false,
+                frozen: false,
+                no_seize: false,
+                loan_to_value: 7_000,
+                liquidation_threshold: 8_000,
+                liquidation_bonus: 500,
+                liquidation_fees: 100,
+                supply_cap: 0,
+                borrow_cap: 0,
+            },
+        );
+        let scaled = Ray::from_asset(&env, 100_0000000, 7).raw();
+        let mut supplies = Map::new(&env);
+        supplies.set(
+            key.clone(),
+            AccountPositionRaw {
+                scaled_amount: scaled,
+                liquidation_threshold: 8_000,
+                liquidation_bonus: 500,
+                loan_to_value: 7_500,
+                liquidation_fees: 100,
+            },
+        );
+        let mut debts = Map::new(&env);
+        debts.set(
+            key.clone(),
+            DebtPositionRaw {
+                scaled_amount: scaled,
+            },
+        );
+        storage::set_supply_positions(&env, account_id, &supplies);
+        storage::set_debt_positions(&env, account_id, &debts);
+        let mut cache = Context::new_view(&env);
+        let mut prices = Map::new(&env);
+        prices.set(
+            key.asset.clone(),
+            PriceFeedRaw {
+                price_wad: WAD,
+                asset_decimals: 7,
+                timestamp: 0,
+            },
+        );
+        cache.set_prices(prices);
+        cache.put_market_index(
+            &key,
+            &MarketIndexRaw {
+                borrow_index: RAY,
+                supply_index: RAY,
+            },
+        );
+        let before = health_factor(&env, &mut cache, &supplies, &debts).raw();
+        assert_eq!(before, 800_000_000_000_000_000);
+        sync_account_thresholds(&env, account_id, RiskRefreshScope::FullTuple, &mut cache);
+        let updated = storage::get_supply_positions(&env, account_id);
+        assert_eq!(updated.get_unchecked(key).loan_to_value, 7_000);
+        assert_eq!(
+            health_factor(&env, &mut cache, &updated, &debts).raw(),
+            before
+        );
     });
 }

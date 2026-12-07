@@ -59,7 +59,35 @@ pub(crate) fn run_batch<E, R>(
     env: &Env,
     entries: Vec<E>,
     unique_markets: bool,
-    mut leg: impl FnMut(&Env, &E) -> (R, MarketStateSnapshot),
+    leg: impl FnMut(&Env, &E) -> (R, MarketStateSnapshot),
+) -> Vec<R>
+where
+    E: IntoVal<Env, Val> + TryFromVal<Env, Val> + Clone,
+    R: IntoVal<Env, Val> + TryFromVal<Env, Val> + Clone,
+{
+    run_batch_with(env, entries, unique_markets, ClosureLeg(leg))
+}
+
+pub(super) trait BatchLeg<E, R> {
+    fn apply(&mut self, env: &Env, entry: &E) -> (R, MarketStateSnapshot);
+}
+
+struct ClosureLeg<F>(F);
+
+impl<E, R, F> BatchLeg<E, R> for ClosureLeg<F>
+where
+    F: FnMut(&Env, &E) -> (R, MarketStateSnapshot),
+{
+    fn apply(&mut self, env: &Env, entry: &E) -> (R, MarketStateSnapshot) {
+        (self.0)(env, entry)
+    }
+}
+
+fn run_batch_with<E, R>(
+    env: &Env,
+    entries: Vec<E>,
+    unique_markets: bool,
+    mut leg: impl BatchLeg<E, R>,
 ) -> Vec<R>
 where
     E: IntoVal<Env, Val> + TryFromVal<Env, Val> + Clone,
@@ -71,7 +99,7 @@ where
     let mut snapshots = Vec::new(env);
     let mut markets = Vec::new(env);
     for entry in entries.iter() {
-        let (result, snapshot) = leg(env, &entry);
+        let (result, snapshot) = leg.apply(env, &entry);
         if unique_markets {
             let repeated = markets.contains(&snapshot.hub_asset);
             assert_with_error!(env, !repeated, GenericError::InvalidPayments);

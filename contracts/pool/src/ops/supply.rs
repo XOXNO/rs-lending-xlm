@@ -6,11 +6,28 @@
 //! (INV-ACCT-11).
 
 use common::errors::GenericError;
+use common::math::fp::Ray;
 use common::types::{MarketStateSnapshot, PoolPositionMutation, PoolSupplyEntry};
 
-use soroban_sdk::{assert_with_error, Env};
+use soroban_sdk::{assert_with_error, Env, Vec};
 
-use crate::{guards, ops};
+use crate::{cache::Cache, guards, ops};
+
+pub(crate) fn apply_batch(env: &Env, entries: Vec<PoolSupplyEntry>) -> Vec<PoolPositionMutation> {
+    ops::run_batch_with(env, entries, true, SupplyLeg)
+}
+
+struct SupplyLeg;
+
+impl ops::BatchLeg<PoolSupplyEntry, PoolPositionMutation> for SupplyLeg {
+    fn apply(
+        &mut self,
+        env: &Env,
+        entry: &PoolSupplyEntry,
+    ) -> (PoolPositionMutation, MarketStateSnapshot) {
+        apply(env, entry)
+    }
+}
 
 /// Accrues interest, mints scaled supply shares, credits cash, and commits the
 /// market state. A zero amount mints no shares. A positive amount that rounds
@@ -22,6 +39,16 @@ pub(crate) fn apply(
     env: &Env,
     entry: &PoolSupplyEntry,
 ) -> (PoolPositionMutation, MarketStateSnapshot) {
+    let (cache, position) = prepare(env, entry);
+    let snapshot = cache.commit();
+    (
+        cache.position_mutation(position, entry.action.amount),
+        snapshot,
+    )
+}
+
+/// Runs the leg's accounting and returns the state about to be committed.
+fn prepare(env: &Env, entry: &PoolSupplyEntry) -> (Cache, Ray) {
     let (mut cache, mut position) = ops::load_leg(env, &entry.action);
     let amount = entry.action.amount;
 
@@ -40,6 +67,5 @@ pub(crate) fn apply(
 
     cache.credit_cash(amount);
 
-    let snapshot = cache.commit();
-    (cache.position_mutation(position, amount), snapshot)
+    (cache, position)
 }

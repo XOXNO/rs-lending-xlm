@@ -1,21 +1,23 @@
+pub(crate) use super::supply_deposit::process_deposit;
 use common::errors::GenericError;
 use common::math::fp::Ray;
 use common::types::{
-    Account, AccountPosition, AccountPositionType, AssetConfig, HubAssetKey, HubPayment,
-    PoolAction, PoolPositionMutation, PoolSupplyEntry, PoolWithdrawEntry, PositionMode,
+    Account, AccountPosition, AssetConfig, HubAssetKey, HubPayment,
+    PoolPositionMutation, PoolWithdrawEntry,
 };
 use soroban_sdk::{assert_with_error, vec, Address, Env, Vec};
 
-use crate::account::{self, require_owner_or_delegate, update_or_remove_supply_position};
+use crate::account::require_owner_or_delegate;
 use crate::context::Context;
 use crate::events;
-use crate::external::pool::{pool_supply_call, pool_withdraw_call};
+use crate::external::pool::pool_withdraw_call;
 use crate::payments;
 use crate::positions::require_external_recipient;
+use crate::positions::withdraw_settlement::{finish_withdraw_merge, prepare_withdraw_merge};
 use crate::positions::{
-    apply_leg_usage, enforce_post_pool_solvency, enforce_spoke_asset_flags, finalize_position_flow,
-    for_each_leg, get_supply_position_or_panic, make_pool_action, validate_position_entry_gates,
-    AggregatedPayments, FreezePolicy, LegDirection, LegOutcome, PositionSides,
+    enforce_post_pool_solvency, enforce_spoke_asset_flags, finalize_position_flow,
+    for_each_leg, get_supply_position_or_panic, make_pool_action,
+    AggregatedPayments, FreezePolicy, LegOutcome, PositionSides,
 };
 use crate::risk::{refresh_supply_risk_params, validation, RiskRefreshScope};
 use crate::spoke_usage::UsageSide;
@@ -32,117 +34,6 @@ pub(crate) struct WithdrawalRequest<'a> {
     pub hub_asset: &'a HubAssetKey,
     pub amount: i128,
     pub position: &'a AccountPosition,
-}
-
-/// Supplies collateral, creating an account when `account_id` is zero.
-/// Third parties may only add to existing supply positions. Returns the account id.
-pub(crate) fn process_supply(
-    env: &Env,
-    caller: &Address,
-    account_id: u64,
-    spoke_id: u32,
-    assets: &Vec<HubPayment>,
-) -> u64 {
-    validation::require_authorized_caller(env, caller);
-    let aggregated = payments::aggregate_positive_payments(env, assets);
-    let mut cache = Context::new(env);
-
-    let (acct_id, mut account) = account::load_or_create_account(
-        env,
-        caller,
-        account_id,
-        spoke_id,
-        PositionMode::Normal,
-        account::AccountGuard::Supply,
-        &mut cache,
-    );
-
-    require_third_party_existing_supply(env, account_id, acct_id, caller, &account, &aggregated);
-
-    process_deposit(env, caller, &mut account, &aggregated, &mut cache);
-
-    finalize_position_flow(
-        env,
-        acct_id,
-        &account,
-        &mut cache,
-        PositionSides::Supply,
-        false,
-    );
-    acct_id
-}
-
-/// Restricts third parties to existing supply positions. New accounts are
-/// exempt because the caller becomes their owner.
-fn require_third_party_existing_supply(
-    env: &Env,
-    account_id: u64,
-    resolved_account_id: u64,
-    caller: &Address,
-    account: &Account,
-    aggregated: &AggregatedPayments,
-) {
-    if account_id != 0
-        && !account::is_owner_or_delegate(env, resolved_account_id, caller, &account.owner)
-    {
-        for (hub_asset, _) in aggregated.iter() {
-            assert_with_error!(
-                env,
-                account.supply_positions.contains_key(hub_asset.clone()),
-                GenericError::NotAuthorized
-            );
-        }
-    }
-}
-
-/// Checks supply entry gates and credits measured pool receipts.
-pub(crate) fn process_deposit(
-    env: &Env,
-    caller: &Address,
-    account: &mut Account,
-    aggregated: &AggregatedPayments,
-    cache: &mut Context,
-) {
-    validate_position_entry_gates(
-        env,
-        account,
-        aggregated,
-        cache,
-        AccountPositionType::Deposit,
-    );
-    // A new leg on an indebted account needs a live price. Otherwise a borrower could plant a dust
-    // leg on a feed that is already down, to shield the account from liquidation.
-    if !account.debt_free() {
-        let mut new_legs: Vec<Address> = Vec::new(env);
-        for (hub_asset, _) in aggregated.iter() {
-            if !account.supply_positions.contains_key(hub_asset.clone()) {
-                new_legs.push_back(hub_asset.asset);
-            }
-        }
-        cache.fetch_prices(&new_legs);
-    }
-    let pool_addr = cache.cached_pool_address();
-    let mut entries: Vec<PoolSupplyEntry> = Vec::new(env);
-    for (hub_asset, amount_in) in aggregated.iter() {
-        let asset_config: AssetConfig = cache.require_spoke_asset(account.spoke_id, &hub_asset);
-        let received = payments::transfer_amount_measured(
-            env,
-            &hub_asset.asset,
-            caller,
-            &pool_addr,
-            amount_in,
-            GenericError::AmountMustBePositive,
-        );
-        let position = account.get_or_create_supply_position(&hub_asset, &asset_config);
-        entries.push_back(PoolSupplyEntry {
-            action: make_pool_action(&position, received, hub_asset.clone()),
-        });
-    }
-
-    let results = pool_supply_call(env, &pool_addr, &entries);
-    for_each_leg(env, &entries, &results, |entry, result| {
-        merge_supply_leg(env, account, &entry.action, &result, cache);
-    });
 }
 
 /// Withdraws for an authorized owner or delegate and checks post-pool solvency. An amount at
@@ -212,9 +103,14 @@ fn settle_withdraw(
         cache,
     );
     let mut paid: Vec<HubPayment> = Vec::new(env);
-    for_each_leg(env, &entries, &results, |entry, result| {
+    assert_with_error!(
+        env,
+        results.len() == entries.len(),
+        GenericError::InternalError
+    );
+    for (entry, result) in entries.iter().zip(results.iter()) {
         paid.push_back((entry.action.hub_asset, result.actual_amount));
-    });
+    }
     paid
 }
 
@@ -274,58 +170,6 @@ pub(crate) fn apply_withdraw_batch(
     results
 }
 
-/// Merges a supply result. Refreshes risk parameters and updates usage, market index, and event
-/// state.
-pub(crate) fn merge_supply_leg(
-    env: &Env,
-    account: &mut Account,
-    action: &PoolAction,
-    result: &PoolPositionMutation,
-    cache: &mut Context,
-) {
-    let hub_asset = &action.hub_asset;
-    let asset_config: AssetConfig = cache.require_spoke_asset(account.spoke_id, hub_asset);
-
-    let mut position = account.get_or_create_supply_position(hub_asset, &asset_config);
-    let old_scaled = position.scaled_amount;
-    let outcome = LegOutcome::from(result);
-    position.scaled_amount = outcome.new_scaled;
-    cache.put_market_index(hub_asset, &outcome.market_index);
-
-    refresh_supply_risk_params(
-        env,
-        cache,
-        account,
-        hub_asset,
-        &mut position,
-        &asset_config,
-        RiskRefreshScope::FullTuple,
-    );
-
-    apply_leg_usage(
-        env,
-        cache,
-        account.spoke_id,
-        UsageSide::Supply,
-        hub_asset,
-        LegDirection::Entry {
-            asset_decimals: result.asset_decimals,
-        },
-        old_scaled,
-        &outcome,
-    );
-
-    cache.record_supply_position_update(
-        events::PositionAction::Supply,
-        hub_asset,
-        outcome.market_index.supply_index,
-        action.amount,
-        &position,
-    );
-
-    update_or_remove_supply_position(account, hub_asset, &position);
-}
-
 /// Merges a withdrawal result, usage, market index, and event state.
 /// Risk parameters refresh only for listed, nonempty positions outside liquidation.
 pub(crate) fn merge_withdraw_leg(
@@ -340,21 +184,8 @@ pub(crate) fn merge_withdraw_leg(
     // Decide refresh eligibility before mutating the position.
     let may_restamp =
         leg_may_restamp_risk_params(kind, cache, account, hub_asset, outcome.new_scaled);
-    let mut position = get_supply_position_or_panic(env, account, hub_asset);
-    let old_scaled = position.scaled_amount;
-
-    position.scaled_amount = outcome.new_scaled;
-    cache.put_market_index(hub_asset, &outcome.market_index);
-    apply_leg_usage(
-        env,
-        cache,
-        account.spoke_id,
-        UsageSide::Supply,
-        hub_asset,
-        LegDirection::Exit,
-        old_scaled,
-        outcome,
-    );
+    let (mut position, debit) = prepare_withdraw_merge(env, account, hub_asset, outcome, cache);
+    cache.apply_spoke_exit(account.spoke_id, UsageSide::Supply, hub_asset, debit);
 
     if may_restamp && position.scaled_amount != Ray::ZERO {
         let config: AssetConfig = cache.require_spoke_asset(account.spoke_id, hub_asset);
@@ -369,14 +200,7 @@ pub(crate) fn merge_withdraw_leg(
         );
     }
 
-    update_or_remove_supply_position(account, hub_asset, &position);
-    cache.record_supply_position_update(
-        action,
-        hub_asset,
-        outcome.market_index.supply_index,
-        outcome.amount,
-        &position,
-    );
+    finish_withdraw_merge(account, action, hub_asset, outcome, &position, cache);
 }
 
 fn leg_may_restamp_risk_params(

@@ -2,6 +2,11 @@
 //! for supply, debt, liquidation, and strategy flows.
 
 pub(crate) mod debt;
+mod debt_settlement;
+mod finalize;
+mod supply_entry;
+mod supply_deposit;
+mod withdraw_settlement;
 
 use common::errors::{CollateralError, FlashLoanError, GenericError, SpokeError};
 use common::math::fp::Ray;
@@ -13,19 +18,20 @@ use soroban_sdk::{
     assert_with_error, panic_with_error, Address, Env, IntoVal, TryFromVal, Val, Vec,
 };
 
-use crate::account;
 use crate::context::Context;
 use crate::risk::{self, validation};
 use crate::spoke_usage::UsageSide;
-use crate::storage;
 
 pub(crate) mod liquidation;
 pub(crate) use debt::{
-    apply_repay_batch, borrow_into_controller, merge_debt_leg, process_borrow, process_repay,
-    repay_prefunded_position, RepaymentRequest,
+    borrow_into_controller, process_borrow, process_repay, repay_prefunded_position,
+    RepaymentRequest,
 };
+pub(crate) use debt_settlement::{apply_repay_batch, merge_debt_leg};
+pub(crate) use finalize::{finalize_position_flow, PositionSides};
+pub(crate) use supply_entry::supply as supply_entrypoint;
 pub(crate) use supply::{
-    apply_withdraw_batch, execute_withdrawal, merge_withdraw_leg, process_supply, process_withdraw,
+    apply_withdraw_batch, execute_withdrawal, merge_withdraw_leg, process_withdraw,
     WithdrawKind, WithdrawalRequest,
 };
 pub(crate) mod supply;
@@ -138,49 +144,6 @@ pub(crate) enum FreezePolicy {
     AllowOnExit,
     /// Liquidation seizure rejects only `no_seize` and tolerates `paused` and `frozen`.
     SeizureLeg,
-}
-
-/// Which position maps a flow writes back to storage.
-#[derive(Copy, Clone, PartialEq)]
-pub(crate) enum PositionSides {
-    Supply,
-    Debt,
-    Both,
-}
-
-/// Persists the selected position maps, renews account TTL, and optionally
-/// removes an empty account.
-pub(crate) fn persist_account_positions(
-    env: &Env,
-    account_id: u64,
-    account: &Account,
-    sides: PositionSides,
-    remove_if_empty: bool,
-) {
-    if sides != PositionSides::Debt {
-        storage::set_supply_positions(env, account_id, &account.supply_positions);
-    }
-    if sides != PositionSides::Supply {
-        storage::set_debt_positions(env, account_id, &account.borrow_positions);
-    }
-    storage::renew_user_account(env, account_id);
-    if remove_if_empty {
-        account::cleanup_account_if_empty(env, account, account_id);
-    }
-}
-
-/// Persists spoke usage and positions, then emits the position-update batch.
-pub(crate) fn finalize_position_flow(
-    env: &Env,
-    account_id: u64,
-    account: &Account,
-    cache: &mut Context,
-    sides: PositionSides,
-    remove_if_empty: bool,
-) {
-    cache.persist_spoke_usage();
-    persist_account_positions(env, account_id, account, sides, remove_if_empty);
-    cache.emit_position_batch(account_id, account);
 }
 
 /// Requires an active hub, an active spoke listing, and neither pause nor

@@ -130,7 +130,7 @@ impl LiquidityPoolInterface for LiquidityPool {
     /// total above the entry ceiling. Owner-only.
     #[only_owner]
     fn supply(env: Env, entries: Vec<PoolSupplyEntry>) -> Vec<PoolPositionMutation> {
-        ops::run_batch(&env, entries, true, ops::supply::apply)
+        ops::supply::apply_batch(&env, entries)
     }
 
     /// Batch-borrows assets and transfers them to `receiver`. For each entry,

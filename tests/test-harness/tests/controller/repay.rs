@@ -253,6 +253,118 @@ fn test_repay_multiple_assets() {
         wbtc_after
     );
 }
+
+#[test]
+fn test_repay_late_refund_failure_restores_both_markets() {
+    use soroban_sdk::{
+        testutils::EventsSnapshot,
+        xdr::{
+            self, ContractEventBody, ContractEventType, ScAddress, ScErrorCode, ScErrorType, ScVal,
+        },
+        Env,
+    };
+    use std::collections::BTreeMap;
+    use test_harness::{freezable_token::FreezableTokenClient, usdc_preset, wbtc_preset};
+
+    fn ledger(env: &Env) -> BTreeMap<xdr::LedgerKey, (xdr::LedgerEntry, Option<u32>)> {
+        env.to_ledger_snapshot()
+            .ledger_entries
+            .into_iter()
+            .map(|(key, (value, expiry))| (*key, (*value, expiry)))
+            .collect()
+    }
+
+    fn event_cursor(env: &Env) -> usize {
+        env.host().get_events().unwrap().0.len()
+    }
+
+    fn committed_events(env: &Env, cursor: usize) -> EventsSnapshot {
+        EventsSnapshot(
+            env.host()
+                .get_events()
+                .unwrap()
+                .0
+                .into_iter()
+                .skip(cursor)
+                .filter(|event| {
+                    !event.failed_call && event.event.type_ != ContractEventType::Diagnostic
+                })
+                .map(Into::into)
+                .collect(),
+        )
+    }
+
+    let mut t = LendingTest::new()
+        .with_market(usdc_preset())
+        .with_market(eth_preset())
+        .with_freezable_market(wbtc_preset())
+        .build();
+    t.supply(ALICE, "USDC", 100_000.0);
+    t.borrow(ALICE, "ETH", 1.0);
+    t.borrow(ALICE, "WBTC", 0.01);
+
+    let payer = t.get_or_create_user(BOB);
+    let account_id = t.resolve_account_id(ALICE);
+    let pool = t.ctrl_client().get_pool_address();
+    let eth = t.resolve_market("ETH");
+    let wbtc = t.resolve_asset("WBTC");
+    let blocked = FreezableTokenClient::new(&t.env, &wbtc);
+    let eth_offer = 2 * t.borrow_balance_raw(ALICE, "ETH");
+    let wbtc_offer = 2 * t.borrow_balance_raw(ALICE, "WBTC");
+    eth.token_admin.mint(&payer, &eth_offer);
+    blocked.mint(&payer, &wbtc_offer);
+    blocked.set_blocked(&Some(payer.clone()));
+
+    let before = ledger(&t.env);
+    let cursor = event_cursor(&t.env);
+    let payments = soroban_sdk::vec![
+        &t.env,
+        (hub_asset(eth.asset.clone()), eth_offer),
+        (hub_asset(wbtc), wbtc_offer)
+    ];
+    let result = t.ctrl_client().try_repay(&payer, &account_id, &payments);
+    assert_eq!(
+        result,
+        Err(Ok(soroban_sdk::Error::from_type_and_code(
+            ScErrorType::Context,
+            ScErrorCode::InvalidAction,
+        ))),
+        "the second refund must reject: {result:?}"
+    );
+
+    let ScAddress::Contract(eth_id) = ScAddress::from(&eth.asset) else {
+        unreachable!("ETH is a token contract");
+    };
+    let from = ScVal::Address(ScAddress::from(&pool));
+    let to = ScVal::Address(ScAddress::from(&payer));
+    assert!(
+        t.env.host().get_events().unwrap().0[cursor..]
+            .iter()
+            .any(|entry| {
+                let ContractEventBody::V0(body) = &entry.event.body;
+                let topics = body.topics.as_slice();
+                entry.failed_call
+                    && entry.event.type_ == ContractEventType::Contract
+                    && entry.event.contract_id.as_ref() == Some(&eth_id)
+                    && matches!(topics.first(), Some(ScVal::Symbol(symbol)) if symbol.to_string() == "transfer")
+                    && topics.get(1) == Some(&from)
+                    && topics.get(2) == Some(&to)
+            }),
+        "the first Pool refund must have run before the second refund failed"
+    );
+    assert_eq!(
+        ledger(&t.env),
+        before,
+        "ledger entries and TTLs must roll back"
+    );
+    assert!(committed_events(&t.env, cursor).0.is_empty());
+
+    blocked.set_blocked(&None);
+    t.ctrl_client().repay(&payer, &account_id, &payments);
+    assert_eq!(t.borrow_balance_raw(ALICE, "ETH"), 0);
+    assert_eq!(t.borrow_balance_raw(ALICE, "WBTC"), 0);
+}
+
 #[test]
 fn test_repay_rejects_zero_amount() {
     let mut t = LendingTest::new().standard_two_asset().build();

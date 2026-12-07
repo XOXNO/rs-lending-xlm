@@ -7,8 +7,12 @@
 #[path = "../../tests/strategies/mod.rs"]
 mod tests;
 
+mod flash_admission;
+mod flash_inputs;
 pub(crate) mod flash_loan;
 pub(crate) mod flash_position;
+mod flash_receipts;
+mod flash_still_open;
 pub(crate) mod legs;
 pub(crate) mod migrate_blend;
 pub(crate) mod multiply;

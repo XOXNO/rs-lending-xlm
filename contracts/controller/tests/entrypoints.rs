@@ -583,9 +583,86 @@ fn pause_and_unpause_toggle_pausable_flag() {
 fn migrate_bumps_app_version() {
     let (env, id) = setup();
     let c = client(&env, &id);
+    let spoke = c.add_spoke();
+    let read_spoke = || {
+        env.as_contract(&id, || {
+            use common::types::ControllerKey;
+            use soroban_sdk::{xdr::ScVal, TryFromVal, Val};
+            let raw = env
+                .storage()
+                .persistent()
+                .get::<_, Val>(&ControllerKey::Spoke(spoke))
+                .unwrap();
+            ScVal::try_from_val(&env, &raw).unwrap()
+        })
+    };
+    let before = read_spoke();
     assert_eq!(c.get_app_version(), 1);
     c.migrate(&2u32);
     assert_eq!(c.get_app_version(), 2);
+    assert_eq!(read_spoke(), before);
+    for rejected_version in [1, 2] {
+        assert_eq!(
+            c.try_migrate(&rejected_version),
+            Err(Ok(Error::from_contract_error(
+                GenericError::InternalError as u32
+            )))
+        );
+        assert_eq!(c.get_app_version(), 2);
+        assert_eq!(read_spoke(), before);
+    }
+}
+
+#[test]
+fn rejected_upgrade_rolls_back_pause() {
+    let (env, id) = setup();
+    let c = client(&env, &id);
+    let missing_code = BytesN::from_array(&env, &[0; 32]);
+    assert!(c.try_upgrade(&missing_code).is_err());
+    use soroban_sdk::testutils::Events as _;
+    assert!(env.events().all().events().is_empty());
+    env.as_contract(&id, || {
+        assert!(!stellar_contract_utils::pausable::paused(&env));
+    });
+}
+
+#[test]
+fn raw_spoke_admin_dispatch_checks_argument_types_and_returns_written_id() {
+    use soroban_sdk::{vec, IntoVal, Symbol, Val};
+
+    let (env, id) = setup();
+    let c = client(&env, &id);
+    let add = Symbol::new(&env, "add_spoke");
+    let update = Symbol::new(&env, "set_spoke_liquidation_curve");
+    let added = env.invoke_contract::<u32>(&id, &add, vec![&env]);
+    assert_eq!(added, 1);
+    let before = c.get_spoke(&added);
+    let mut args: Vec<Val> = vec![
+        &env,
+        added.into_val(&env),
+        1_020_000_000_000_000_000i128.into_val(&env),
+        500_000_000_000_000_000i128.into_val(&env),
+        false.into_val(&env),
+    ];
+    assert!(env
+        .try_invoke_contract::<(), Error>(&id, &update, args.clone())
+        .is_err());
+    use soroban_sdk::testutils::Events as _;
+    assert!(env.events().all().events().is_empty());
+    let unchanged = c.get_spoke(&added);
+    assert_eq!(
+        unchanged.liquidation_target_hf_wad,
+        before.liquidation_target_hf_wad
+    );
+    assert_eq!(unchanged.hf_for_max_bonus_wad, before.hf_for_max_bonus_wad);
+    assert_eq!(
+        unchanged.liquidation_bonus_factor_bps,
+        before.liquidation_bonus_factor_bps
+    );
+
+    args.set(3, 8_000u32.into_val(&env));
+    env.invoke_contract::<()>(&id, &update, args);
+    assert_eq!(c.get_spoke(&added).liquidation_bonus_factor_bps, 8_000);
 }
 
 #[test]

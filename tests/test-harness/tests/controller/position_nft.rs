@@ -20,6 +20,30 @@ fn supply_mints_nft_with_token_id_equal_account_id() {
 }
 
 #[test]
+fn supply_returns_the_last_mintable_nft_id_for_creation_and_top_up() {
+    let mut t = LendingTest::new().with_market(usdc_preset()).build();
+    let last = u32::MAX - 1;
+    t.env.as_contract(&t.position_nft, || {
+        // Fast-forward the OpenZeppelin sequential counter under test-only access.
+        let counter = soroban_sdk::vec![&t.env, soroban_sdk::Symbol::new(&t.env, "TokenIdCounter")];
+        t.env.storage().instance().set(&counter, &last);
+    });
+    t.supply(ALICE, "USDC", 1_000.0);
+    let id = t.account_id(ALICE);
+    assert_eq!(id, u64::from(last));
+    let alice = t.get_or_create_user(ALICE);
+    assert_eq!(t.nft_owner_of(id), alice);
+    t.resolve_market("USDC")
+        .token_admin
+        .mint(&alice, &10_000_000);
+    let assets = asset_payment_vec(&t.env, t.resolve_asset("USDC"), 10_000_000);
+    assert_eq!(
+        t.ctrl_client().supply(&alice, &id, &HARNESS_SPOKE, &assets),
+        id
+    );
+}
+
+#[test]
 fn emptying_account_burns_nft_and_resupply_mints_fresh_id() {
     let mut t = LendingTest::new().with_market(usdc_preset()).build();
     t.supply(ALICE, "USDC", 1_000.0);

@@ -1,16 +1,17 @@
 use common::errors::{GenericError, SpokeError};
-use common::math::fp::Ray;
-use common::types::{
-    Account, AccountMeta, AccountPosition, DebtPosition, HubAssetKey, PositionMode,
-};
-use soroban_sdk::{
-    assert_with_error, panic_with_error, Address, Env, IntoVal, Map, TryFromVal, Val,
-};
+use common::types::{Account, AccountMeta, PositionMode};
+use soroban_sdk::{assert_with_error, panic_with_error, Address, Env, Map};
 
 use crate::context::Context;
 use crate::events::AccountDelegateEvent;
 use crate::external::position_nft::{nft_burn_call, nft_mint_call, nft_renew_call};
 use crate::storage;
+
+mod mode_guard;
+mod supply_position;
+pub(crate) use supply_position::{
+    update_or_remove_debt_position, update_or_remove_supply_position,
+};
 
 /// How strictly account creation treats a deprecated spoke.
 #[derive(Clone, Copy)]
@@ -105,7 +106,7 @@ pub(crate) fn load_or_create_account(
         AccountGuard::Multiply => {
             require_owner_or_delegate(env, account_id, caller, &account.owner);
             require_spoke_match(env, &account, spoke_id);
-            assert_with_error!(env, account.mode == mode, GenericError::AccountModeMismatch);
+            require_mode_match(env, &account, mode);
         }
     }
     (account_id, account)
@@ -147,6 +148,11 @@ pub(crate) fn require_account_owner(env: &Env, account_id: u64, caller: &Address
     meta
 }
 
+/// Requires the stored account mode to match the selected strategy.
+fn require_mode_match(env: &Env, account: &Account, mode: PositionMode) {
+    mode_guard::require_matching_position_mode(env, account.mode, mode);
+}
+
 /// Requires the account to belong to `spoke_id`.
 fn require_spoke_match(env: &Env, account: &Account, spoke_id: u32) {
     if spoke_id != account.spoke_id {
@@ -167,49 +173,6 @@ pub(crate) fn cleanup_account_if_empty(env: &Env, account: &Account, account_id:
     if account.is_empty() {
         remove_account_and_burn_nft(env, account_id);
     }
-}
-
-fn upsert_or_remove_position<V>(
-    map: &mut Map<HubAssetKey, V>,
-    hub_asset: &HubAssetKey,
-    value: Option<V>,
-) where
-    V: IntoVal<Env, Val> + TryFromVal<Env, Val>,
-{
-    match value {
-        None => {
-            map.remove(hub_asset.clone());
-        }
-        Some(value) => {
-            map.set(hub_asset.clone(), value);
-        }
-    }
-}
-
-/// Updates the in-memory supply position, removing it when scaled supply is zero.
-pub(crate) fn update_or_remove_supply_position(
-    account: &mut Account,
-    hub_asset: &HubAssetKey,
-    position: &AccountPosition,
-) {
-    upsert_or_remove_position(
-        &mut account.supply_positions,
-        hub_asset,
-        (position.scaled_amount != Ray::ZERO).then(|| position.into()),
-    );
-}
-
-/// Updates the in-memory debt position, removing it when scaled debt is zero.
-pub(crate) fn update_or_remove_debt_position(
-    account: &mut Account,
-    hub_asset: &HubAssetKey,
-    position: &DebtPosition,
-) {
-    upsert_or_remove_position(
-        &mut account.borrow_positions,
-        hub_asset,
-        (position.scaled_amount != Ray::ZERO).then(|| position.into()),
-    );
 }
 
 /// Requires the NFT owner to authorize renewal of the instance and account entries.

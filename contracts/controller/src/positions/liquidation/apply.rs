@@ -63,12 +63,7 @@ pub(crate) fn apply_liquidation_repayments(
             GenericError::AmountMustBePositive,
         );
 
-        // Planned amounts are positive, so the division is safe.
-        let leg_usd = if received >= entry.amount {
-            Wad::from(entry.usd_wad)
-        } else {
-            Wad::from(entry.usd_wad).mul_ratio_floor(env, received, entry.amount)
-        };
+        let leg_usd = credit_repayment_receipt(env, &entry, received);
         received_usd = received_usd.checked_add(env, leg_usd);
 
         let position: DebtPosition =
@@ -84,6 +79,16 @@ pub(crate) fn apply_liquidation_repayments(
         cache,
     );
     received_usd
+}
+
+/// Values measured receipts using the planned amount as the denominator.
+fn credit_repayment_receipt(env: &Env, entry: &RepayEntry, received: i128) -> Wad {
+    // Planned amounts are positive, so the division is safe.
+    if received >= entry.amount {
+        Wad::from(entry.usd_wad)
+    } else {
+        Wad::from(entry.usd_wad).mul_ratio_floor(env, received, entry.amount)
+    }
 }
 
 fn offered_amount(env: &Env, offers: &Vec<HubPayment>, hub_asset: &HubAssetKey) -> i128 {
@@ -243,23 +248,36 @@ pub(crate) fn record_share_credit_updates(
     cache: &mut Context,
 ) {
     for entry in seized.iter() {
-        let liquidator_scaled = credited_shares(env, &entry);
-        if liquidator_scaled == Ray::ZERO {
+        let Some((position, amount)) = share_credit_update(env, receiver, &entry) else {
             continue;
-        }
-        let position = get_supply_position_or_panic(env, receiver, &entry.hub_asset);
-        let supply_index = Ray::from(entry.market_index.supply_index);
+        };
         cache.record_supply_position_update(
             // Receiver credit is net of fees. The seizure from the liquidated account is gross.
             events::PositionAction::LiqCredit,
             &entry.hub_asset,
             entry.market_index.supply_index,
-            liquidator_scaled
-                .mul(env, supply_index)
-                .to_asset_floor(env, entry.feed.asset_decimals),
+            amount,
             &position,
         );
     }
+}
+
+/// Computes the receiver delta from the net shares and the final supply position.
+fn share_credit_update(
+    env: &Env,
+    receiver: &Account,
+    entry: &SeizeEntry,
+) -> Option<(AccountPosition, i128)> {
+    let net = credited_shares(env, entry);
+    if net == Ray::ZERO {
+        return None;
+    }
+    let position = get_supply_position_or_panic(env, receiver, &entry.hub_asset);
+    let index = Ray::from(entry.market_index.supply_index);
+    let amount = net
+        .mul(env, index)
+        .to_asset_floor(env, entry.feed.asset_decimals);
+    Some((position, amount))
 }
 
 /// Enforces receiver position limits to preserve the liquidation resource bound. A `fresh`

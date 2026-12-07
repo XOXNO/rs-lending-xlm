@@ -4,6 +4,7 @@ use soroban_sdk::testutils::Address as _;
 use soroban_sdk::{token, Address, Bytes};
 use test_harness::{
     assert_contract_error, days, errors, hub_asset, usdc_preset, LendingTest, ALICE, BOB,
+    HARNESS_HUB,
 };
 
 fn pool_reserves(t: &LendingTest, asset_name: &str) -> i128 {
@@ -35,6 +36,13 @@ fn test_flash_loan_success_under_non_root_auth() {
     assert!(
         flash_guard_cleared(&t),
         "flash-loan guard must clear after a successful flash loan"
+    );
+    let amount = 1_000_000_000;
+    let cash_before = t.pool_state_on_hub(HARNESS_HUB, "USDC").cash;
+    t.supply_raw(BOB, "USDC", amount);
+    assert_eq!(
+        t.pool_state_on_hub(HARNESS_HUB, "USDC").cash,
+        cash_before + amount
     );
 }
 #[test]

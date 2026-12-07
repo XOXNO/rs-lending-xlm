@@ -4,25 +4,13 @@ use common::constants::{MIN_BORROWABLE_ASSET_DECIMALS, MIN_WHOLE_UNIT_COLLATERAL
 use common::errors::*;
 use common::math::fp::Wad;
 use common::types::{Account, AccountPositionType, AggregatedPayments, HubAssetKey};
-use soroban_sdk::{assert_with_error, panic_with_error, Address, Env, Map, Vec};
+use soroban_sdk::{assert_with_error, panic_with_error, Env, Map, Vec};
 
 use crate::storage::iter_typed_positions;
 use crate::{context::Context, storage};
 
-/// Authenticates `caller` and rejects execution during a flash loan.
-pub(crate) fn require_authorized_caller(env: &Env, caller: &Address) {
-    caller.require_auth();
-    require_not_flash_loaning(env);
-}
-
-/// Rejects execution while the temporary flash-loan flag is set.
-pub(crate) fn require_not_flash_loaning(env: &Env) {
-    assert_with_error!(
-        env,
-        !storage::is_flash_loan_ongoing(env),
-        FlashLoanError::FlashLoanOngoing
-    );
-}
+mod entry_auth;
+pub(crate) use entry_auth::{require_authorized_caller, require_not_flash_loaning};
 
 /// Requires debt coverage by LTV-weighted collateral, health factor >= 1, and
 /// the configured collateral floor. Debt-free accounts skip all three checks.

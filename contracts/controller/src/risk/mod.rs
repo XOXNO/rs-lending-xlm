@@ -1,8 +1,11 @@
 pub(crate) mod params;
+pub(crate) mod position_params;
 pub(crate) mod totals;
 pub(crate) mod validation;
 
-pub(crate) use params::{refresh_supply_risk_params, restamp_listed_supply_ltv, RiskRefreshScope};
+mod supply_refresh;
+pub(crate) use params::restamp_listed_supply_ltv;
+pub(crate) use supply_refresh::{refresh_supply_risk_params, RiskRefreshScope};
 pub(crate) use totals::{
     account_price_assets, calculate_account_risk_totals, calculate_ltv_collateral_wad,
     position_value, sum_debt_usd, AccountRiskTotals,

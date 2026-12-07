@@ -59,7 +59,7 @@ pub(crate) fn process_multiply(env: &Env, caller: &Address, params: MultiplyPara
     );
     require_can_supply(env, &mut cache, account.spoke_id, collateral);
     let mut extra_assets = vec![env, collateral.asset.clone(), debt.asset.clone()];
-    if let Some((payment, _)) = initial_payment.as_ref() {
+    if let Some((payment, _)) = &initial_payment {
         extra_assets.push_back(payment.asset.clone());
     }
     prefetch_strategy_prices(&mut cache, &account, &extra_assets);
