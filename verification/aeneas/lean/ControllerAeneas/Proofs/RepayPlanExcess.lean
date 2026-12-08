@@ -36,6 +36,60 @@ theorem ceil_uncovered_arith {S p usd rem kw w0 f amount : Int} {f1 : Int} (hp :
   · right; rw [min_eq_left hle, ← hkw, hf1]
     linarith [hw.2, mul_le_mul_of_nonneg_right (show w0 + 1 ≤ (f + 1) * S by linarith [hf.2]) hp.le]
   · exact Or.inl (min_eq_right hle)
+theorem keep_amount_spec (env : Env) (usd rem price : math.fp.Wad) (dec : Std.U32) (amount : Std.I128)
+    (hrem : 0 ≤ rem.val) (hlt : rem.val < usd.val) (hp : 0 < price.val) (hdec : dec.val ≤ 18)
+    (hfit : usd.val * 10^18 ≤ (2^127 - 1) * price.val) (ham : 0 < amount.val) :
+    (do let w ← math.fp.Wad.checked_sub usd env rem
+        let w1 ← math.fp.Wad.div_floor w env price
+        let i ← math.fp.Wad.to_token_floor w1 env dec
+        ok (core.cmp.impls.OrdI128.min i amount)) ⦃ a =>
+      0 ≤ a.val ∧ a.val ≤ amount.val ∧
+      a.val * 10^(18 - dec.val) * price.val ≤ (usd.val - rem.val) * 10^18 ⦄ := by
+  unfold math.fp.Wad.checked_sub
+  step with checked_sub_nonneg_spec env usd rem hrem hlt.le as ⟨w, hw⟩
+  have hw0 : 0 ≤ w.val := by linarith
+  step with rp_div_floor_spec env w price hw0 hp (by rw [hw]; nlinarith) as ⟨w1, hw1⟩
+  have hw10 : 0 ≤ w1.val := IsFloor.nonneg_of hp hw1 (by positivity)
+  step with rp_to_token_floor_spec env w1 dec hdec hw10 as ⟨i, hi⟩
+  simp only [WP.spec_ok, core.cmp.impls.OrdI128.min_val]
+  exact keep_amount_arith (by positivity) hp hw hw1 hi hw10 ham
+theorem ceil_amount_spec (env : Env) (usd rem price : math.fp.Wad) (dec : Std.U32) (amount : Std.I128)
+    (hrem : 0 < rem.val) (hlt : rem.val < usd.val) (hp : 0 < price.val) (hdec : dec.val ≤ 18)
+    (hfit : usd.val * 10^18 ≤ (2^127 - 1) * price.val) (ham : 0 < amount.val) :
+    (do let kept_usd ← math.fp.Wad.checked_sub usd env rem
+        let w ← math.fp.Wad.div_floor kept_usd env price
+        let floor ← math.fp.Wad.to_token_floor w env dec
+        let w1 ← math.fp.Wad.from_token env floor dec
+        let w2 ← math.fp.Wad.mul_floor w1 env price
+        let covered ← core.cmp.PartialOrd.ge.trait_default math.fp.Wad.Insts.CoreCmpPartialOrdWad w2 kept_usd
+        let floor1 ← if covered then ok floor else floor + 1#i128
+        ok (core.cmp.impls.OrdI128.min floor1 amount)) ⦃ a =>
+      0 < a.val ∧ a.val ≤ amount.val ∧
+      (a.val = amount.val ∨ (usd.val - rem.val) * 10^18 ≤ a.val * 10^(18 - dec.val) * price.val) ⦄ := by
+  unfold math.fp.Wad.checked_sub
+  step with checked_sub_nonneg_spec env usd rem hrem.le hlt.le as ⟨k, hk⟩
+  have hk0 : 0 < k.val := by linarith
+  have hkW : k.val * 10^18 < (2^127 - 1) * price.val := by
+    linarith [mul_lt_mul_of_pos_right (show k.val < usd.val by linarith) (by norm_num : (0:Int) < 10^18)]
+  step with rp_div_floor_spec env k price hk0.le hp (by nlinarith) as ⟨w, hw⟩
+  have hw' := (isFloor_pos hp).mp hw; have hw0 : 0 ≤ w.val := IsFloor.nonneg_of hp hw (by positivity)
+  have hwhi : w.val < 2^127 - 1 := by
+    by_contra h; linarith [hw'.1, mul_le_mul_of_nonneg_right (not_lt.mp h) hp.le]
+  step with rp_to_token_floor_spec env w dec hdec hw0 as ⟨f, hf⟩
+  have hS : (0 : Int) < 10^(18 - dec.val) := by positivity
+  have hf' := (isFloor_pos hS).mp hf; have hf0 : 0 ≤ f.val := IsFloor.nonneg_of hS hf hw0
+  step with from_token_spec env f dec hdec ⟨by nlinarith, by nlinarith⟩ as ⟨w1, hw1⟩
+  have hw1p : w1.val * price.val < 2^127 * 10^18 := by
+    have := mul_lt_mul_of_pos_right (i128_bounds k).2 (by norm_num : (0:Int) < 10^18)
+    linarith [hw'.1, show w1.val * price.val ≤ w.val * price.val by rw [hw1]; exact mul_le_mul_of_nonneg_right hf'.1 hp.le]
+  step with rp_mul_floor_spec env w1 price (by rw [hw1]; positivity) hp.le hw1p as ⟨w2, hw2⟩
+  simp only [wad_ge, bind_ok]
+  by_cases hcov : k.val ≤ w2.val
+  · simp only [hcov, decide_true, ↓reduceIte, bind_ok, WP.spec_ok, core.cmp.impls.OrdI128.min_val]
+    exact ceil_covered_arith hk hk0 hf0 hw1 ((isFloor_pos (by norm_num)).mp hw2) hcov ham
+  · simp only [hcov, decide_false, ↓reduceIte, Bool.false_eq_true]
+    step as ⟨f1, hf1⟩; simp only [core.cmp.impls.OrdI128.min_val]
+    exact ceil_uncovered_arith hp hk hw' hf' hf0 hf1 ham
 theorem rp_huD_ge_of {n d f : Int} (hd : 0 < d) (h : f * d ≤ n) : f ≤ huD n d := by
   obtain ⟨q, hq⟩ := IsHalfUp.exists n d hd; rw [← isHalfUp_eq hd hq]; exact IsHalfUp.ge_of hd hq h
 theorem rp_huD_le_of {n d c : Int} (hd : 0 < d) (h : n ≤ c * d) : huD n d ≤ c := by

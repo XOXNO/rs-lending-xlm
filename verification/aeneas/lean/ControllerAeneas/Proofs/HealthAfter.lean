@@ -213,6 +213,8 @@ private theorem health_after_common_bounds (env : Env) (ctx : context.Context)
   exact ⟨hC1, hW1, hD1, hW2, hD2, sz_huD_nonneg _ _ (by norm_num) (mul_nonneg hr0 hopb0),
     hopb0, hWc0, by rwa [← hW1, ← hC1], h1, h2, h3, h4, h5, h6, h9⟩
 
+noncomputable abbrev ErrC := haErrC
+
 theorem health_after_hf_preserving (env : Env) (ctx : context.Context)
     (sup sup' : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw)
     (debt debt' : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw)

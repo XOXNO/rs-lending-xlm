@@ -72,6 +72,7 @@ theorem seized_total_le_budget (gs : List SzLeg) (C B : Int)
     nlinarith [mul_lt_mul_of_pos_right (by omega : 2 * 10^18 + ↑gs.length < 2 * lsum SzLeg.Sh gs) hC]
   nlinarith
 
+/-- Entry bounds for `calculate_seized_collateral` (under `_spec` hypotheses). -/
 theorem calculate_seized_collateral_entries (env : Env) (acc : types.Account) (tc : math.fp.Wad)
     (rep : positions.liquidation.math.NormalizedRepaymentPlan) (ctx : context.Context)
     (htc : 0 < tc.val) (hr0 : 0 ≤ rep.repay_usd.val) (hb0 : 0 ≤ rep.bonus.val)
