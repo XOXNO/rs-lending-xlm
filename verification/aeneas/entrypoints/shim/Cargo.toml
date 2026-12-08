@@ -1,0 +1,11 @@
+[package]
+name = "aeneas-entrypoints-shim"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+aeneas-entrypoints-shim-macros = { path = "../shim-macros" }

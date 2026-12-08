@@ -1,0 +1,15 @@
+[package]
+name = "common-aeneas"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[lib]
+name = "common"
+path = "../../../../common/src/lib.rs"
+
+[dependencies]
+soroban-sdk = { package = "aeneas-entrypoints-shim", path = "../shim" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("certora", "math-test", "math-proof"))'] }

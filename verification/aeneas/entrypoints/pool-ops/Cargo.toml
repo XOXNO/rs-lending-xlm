@@ -1,0 +1,15 @@
+[package]
+name = "pool-ops-aeneas"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+soroban-sdk = { package = "aeneas-entrypoints-shim", path = "../shim" }
+common = { package = "common-aeneas", path = "../common-crate" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("certora", "math-test"))'] }

@@ -8,6 +8,7 @@ import PoolAeneas.Proofs.Scaling
 import FixedPoint.FloorCeilSpec
 import PoolAeneas.Proofs.FloorCeilCore
 import PoolAeneas.Proofs.FloorCeilRescale
+import PoolAeneas.Proofs.RayFloorCeil
 import PoolAeneas.Proofs.FloorCeilScaling
 import FixedPoint.HalfUpSpec
 import PoolAeneas.Proofs.HalfUp
@@ -16,6 +17,7 @@ import PoolAeneas.Proofs.FloorCeilRoundTrip
 import PoolAeneas.Proofs.FloorCeilResolve
 import PoolAeneas.Proofs.Withdrawal
 import PoolAeneas.Proofs.RatesHalfUpWrappers
+import PoolAeneas.Proofs.RatesTypedWrappers
 import PoolAeneas.Proofs.RatesCurveBase
 import PoolAeneas.Proofs.RatesCurve
 import PoolAeneas.Proofs.RatesCurveRates
@@ -38,6 +40,7 @@ import PoolAeneas.Proofs.Summaries
 import PoolAeneas.Proofs.NoFit
 -- The market value ceiling as a stored-state invariant of every leg.
 import PoolAeneas.Proofs.ValueCeiling
+import PoolAeneas.Proofs.NegativeInputs
 import Audit
 
 -- Fails the build on any `sorry`, `native_decide` or added axiom in this

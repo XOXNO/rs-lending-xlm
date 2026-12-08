@@ -1,0 +1,9 @@
+[package]
+name = "aeneas-entrypoints-shim-macros"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[lib]
+proc-macro = true
+path = "src/lib.rs"

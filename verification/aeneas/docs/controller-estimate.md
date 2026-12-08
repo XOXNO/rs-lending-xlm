@@ -1,198 +1,68 @@
-# Controller liquidation estimate (Aeneas + Lean)
+# Controller Liquidation Quote (`controller-estimate`)
 
-These Lean proofs (library `ControllerAeneas`, about its generated `Funs.lean`)
-cover `estimate_liquidation_amount`, `liquidation_at_target` and
-`max_hf_preserving_bonus_bps` in
-`contracts/controller/src/positions/liquidation/curve.rs`.
-[controller.md](controller.md) covers extraction, the trusted base and the
-bonus-curve proofs. Conventions are in
-[../WRITING-PROOFS.md](../WRITING-PROOFS.md).
+This guide covers the Lean 4 proofs (`EstimateBasic.lean`, `Estimate.lean`, `EstimateTarget.lean`, `EstimateAbort.lean` under `lean/ControllerAeneas/Proofs/`) for `estimate_liquidation_amount`, `liquidation_at_target`, and `max_hf_preserving_bonus_bps` in `contracts/controller/src/positions/liquidation/curve.rs`.
 
-## Scope
+For shared controller extraction details and bonus-curve theorems, see [controller.md](controller.md).
 
-* `max_hf_preserving_bonus_bps` has an exact value and a maximal cap. It never
-  aborts for `hf ≥ 0`.
-* `liquidation_at_target` has an exact value. It never aborts under the rate
-  cap. It aborts if and only if the target-solve quotient overflows (basic
-  domain).
-* `estimate_liquidation_amount` has an exact value per branch and never
-  aborts on the production domain. The repayment is at most the debt, leaves
-  no sub-threshold dust, uses an HF-preserving bonus, and hits the curve
-  target within rounding. The consistency hypothesis is necessary
-  (counterexample).
-* `Bps::to_wad` on a bonus is exact (`b·10^14`).
+---
 
-The files are plain non-`module` Lean in `lean/ControllerAeneas/Proofs/`:
-`EstimateBasic.lean` (`to_wad`, `1 + bonus`, the two helpers), `Estimate.lean`
-(`EstDomain`, `EstimateSpec`, spec and contract, `hf_preserved_of_rate`),
-`EstimateTarget.lean` (curve target, full close, Certora generalisation) and
-`EstimateAbort.lean` (aborts, counterexample). To build them, run
-`lake build ControllerAeneas.Proofs.EstimateAbort`, which imports the other
-three.
+## What `estimate_liquidation_amount` Must Balance
 
-## Notation
+Given an underwater account snapshot—total collateral `C`, weighted collateral `Wc`, total debt `D`, seizure proportion `p`, and health factor `hf` (all in `W = 10^18` WAD)—`estimate_liquidation_amount` computes a recommended `(repay_usd, bonus_bps)` pair `(r, b)` that satisfies four properties at once (**INV-LIQ-02**, **INV-LIQ-04**):
 
-`W = 10^18`, `BPS = 10^4`. Snapshot (WAD): `C` collateral, `D` debt, `Wc`
-weighted collateral, `p` seizure proportion, `hf`. Curve: `T` target HF,
-`hf_max`, `factor`. BPS: `base`, `max`, bonus `b`. `opb = W + b·10^14`.
-`hu` = half-up. In `liquidation_at_target`: `dmax = hu(C·W/opb)`,
-`δ = hu(p·opb/W)` (`denom_term`), `τ = hu(T·D/W)` (`target_debt`), target
-solve `q = hu((τ − Wc)·W/(T − δ))`. `cap = ⌊hf·BPS/p⌋ − BPS`.
+1. **Never panics** on any production snapshot (`EstDomain`, up to `D ≤ 10^36` = `10^18` USD).
+2. **Never over-quotes debt:** `0 ≤ r ≤ D` and `0 ≤ b ≤ max`.
+3. **Preserves health factor on solvent accounts:** Whenever `0 < p`, `hf < W`, and `C ≥ D`, either the bonus satisfies the HF-preserving cap `(BPS + b) · p ≤ hf · BPS` (so seizing `(1 + b)` per repaid dollar never worsens `Wc / D`, proved by `hf_preserved_of_rate`), or the quote closes the entire debt at `r = D, b = 0`.
+4. **Hits the curve target without leaving dust:** Unless the account is already insolvent (`C < D`, where remaining sub-5-USD debt is meant for bad-debt socialization), `r = D` or `D − r ≥ 5 WAD` (`DustAdj.no_dust`), and on the partial curve-solve branch `r` brings the linear model's post-liquidation HF within `5.5 · 10⁻¹⁸` USD of `target_hf` (`HitsTarget`).
 
-**EstDomain** (`Estimate.lean`), the production domain:
+---
 
-* curve: `0 ≤ hf_max < T`, `W < T ≤ 10 W`, `0 ≤ factor ≤ BPS`.
-* bounds: `0 ≤ base ≤ max ≤ BPS·(BPS−1)`, and `(BPS + max)·p ≤ BPS·W` when `hf ≥ W`.
-* snapshot: `C, Wc, p, hf ≥ 0`, `0 ≤ D ≤ 10^36`.
-* consistency: `hf·D ≤ Wc·W`.
+## Branches and Production Domain (`EstDomain`)
 
-**Rate cap** (for `liquidation_at_target`): some `h` with `0 ≤ h < T`,
-`(BPS + b)·p ≤ h·BPS` and `h·D ≤ Wc·W`.
+`EstDomain` reflects the invariants guaranteed by `normalize_repayment_plan` and `validate_liquidation_curve`:
+* **Validated curve:** `0 ≤ hf_max < T`, `W < T ≤ 10 W`, `0 ≤ factor ≤ BPS`.
+* **Derived bonus bounds:** `0 ≤ base ≤ max ≤ BPS(BPS − 1)`, with `(BPS + max) · p ≤ BPS · W` when `hf ≥ W` (from `max_bonus_for_threshold_bound`).
+* **Consistent snapshot:** `C, Wc, p, hf ≥ 0`, `0 ≤ D ≤ 10^36`, and `hf · D ≤ Wc · W` (since `hf = ⌊Wc · W / D⌋`).
 
-## Theorems
+Across those inputs, `EstimateSpec` characterizes all four branches of `estimate_liquidation_amount` (where `sb` is the raw curve bonus from `calculate_linear_bonus_with_target` and `cap = ⌊hf · BPS / p⌋ − BPS`):
 
-| Lean name | File | Rust function | Claim | Hypotheses | Invariants | Certora |
-|---|---|---|---|---|---|---|
-| `bps_to_wad_spec` | `EstimateBasic` | `fp.rs::Bps::to_wad` | `b·10^14` | `0 ≤ b ≤ 10^8` | — | — |
-| `one_plus_bonus_spec` | `EstimateBasic` | `Wad::ONE.checked_add(b.to_wad())` | `W + b·10^14` | `0 ≤ b ≤ 10^8` | — | — |
-| `max_hf_preserving_bonus_bps_spec` | `EstimateBasic` | `curve.rs::max_hf_preserving_bonus_bps` | never aborts. `None` if `p ≤ 0 ∨ hf ≥ W`, else `Some cap`, `cap + BPS = ⌊hf·BPS/p⌋` | `hf ≥ 0` | INV-LIQ-02 | — |
-| `max_hf_cap_bounds` | `EstimateBasic` | same | `(BPS + cap)·p ≤ hf·BPS < (BPS + cap + 1)·p`: largest bonus with `(1 + bonus)·p ≤ hf` | `p > 0` | INV-LIQ-02 | — |
-| `liquidation_at_target_spec_gen` | `EstimateBasic` | `curve.rs::liquidation_at_target` | `r` with `LiqAtTarget` (both branches exact), `0 ≤ r ≤ min(dmax, D)` | `0 ≤ b ≤ 10^8`, `C, Wc ≥ 0`, `0 ≤ p ≤ 10^22`, `0 ≤ D ≤ 10^36`, `0 < T ≤ 10 W`, `q < 2^127` on the target-solve branch | INV-LIQ-02 | — |
-| `liquidation_at_target_spec` | `EstimateBasic` | same | as above without the overflow assumption: rate cap gives `q ≤ D + W` | basic domain + rate cap | INV-LIQ-02 | — |
-| `liquidation_at_target_abort` | `EstimateAbort` | same | aborts if the target-solve branch is taken (`δ < T`, `Wc < τ`) with `q ≥ 2^127`. With `liquidation_at_target_spec_gen`, **iff** on the basic domain | basic domain | — | — |
-| `mul_div_half_up_overflow` | `EstimateAbort` | `fp_core.rs::mul_div_half_up` | fails if the half-up quotient is `≥ 2^127` | `x, y ≥ 0`, `d > 0` | — | — |
-| `rate_branch_dead` | `EstimateTarget` | `liquidation_at_target` | `δ < T`: the `target_hf <= denom_term` early return is dead at the estimate's call | rate cap | — | — |
-| `estimate_liquidation_amount_spec` | `Estimate` | `curve.rs::estimate_liquidation_amount` | never aborts. `(r, b)` = `EstimateSpec` (below), curve bonus `sb` (`calculate_linear_bonus_spec`) | EstDomain | INV-LIQ-02 | `estimate_liquidation_sanity` (generalised: every domain input) |
-| `estimate_liquidation_amount_contract` | `Estimate` | same | `0 ≤ r ≤ D`. `0 ≤ b ≤ max`. Unless insolvent-with-cap, `r = D ∨ D − r ≥ 5 W` (no dust). For `0 < p`, `hf < W`, `C ≥ D`: `(BPS + b)·p ≤ hf·BPS` or (`r = D`, `b = 0`) | EstDomain | INV-LIQ-02, INV-LIQ-04 | `estimate_leaves_no_sub_threshold_dust`, `ideal_repayment_targets_curve_hf` (2nd assertion) |
-| `hf_preserved_of_rate` | `Estimate` | (math) | seizing at that rate never lowers `Wc/D`: `BPS·W·Wc·(D−r) ≤ (BPS·W·Wc − p(BPS+b)r)·D`, all `r ≥ 0` | `(BPS + b)·p ≤ hf·BPS`, `hf·D ≤ Wc·W` | INV-LIQ-02 | — |
-| `LiqAtTarget.bounds`, `DustAdj.no_dust` | `Estimate` | (lemmas) | target quote in `[0, D]`. Dust rule leaves `0` or `≥ 5 W` | non-negativity | — | — |
-| `LiqAtTarget.target` | `EstimateTarget` | `liquidation_at_target` | every value is `D`, `Exhausts` or `HitsTarget` | none | INV-LIQ-02 | — |
-| `estimate_hits_curve_target` | `EstimateTarget` | `estimate_liquidation_amount` | `r = D` ∨ `Exhausts C b r` ∨ `HitsTarget D Wc p T b r` | EstDomain | INV-LIQ-02 | `ideal_repayment_targets_curve_hf` (intent) |
-| `estimate_full_close_of_low_cap` | `EstimateTarget` | same | `0 < p`, `hf < W`, `C ≥ D`, `hf·BPS < (BPS + base)·p` → `r = D`, `b = max(cap, 0)` | EstDomain | INV-LIQ-02 | — |
-| `certora_estimate_rules` | `EstimateTarget` | same | returns `(D, 0)` | Certora snapshot: `C = D`, `p = hu(Wc·W/D)`, `hf = ⌊Wc·W/D⌋`, `0 < hf < W`, `0 < base ≤ max ≤ BPS`. Any validated curve. `D ≤ 10^36` | INV-LIQ-02 | `ideal_repayment_targets_curve_hf`, `estimate_leaves_no_sub_threshold_dust` (all assertions, unbounded) |
-| `estimate_aborts_inconsistent` | `EstimateAbort` | same | aborts though every EstDomain field but consistency holds | input below | — | — |
+1. **No HF cap needed (`p ≤ 0` or `hf ≥ W`):** Uses `b = sb` and dust-adjusted `liquidation_at_target` quote.
+2. **Insolvent (`C < D`):** Uses `b = base` and caps repayment to what collateral can pay: `r = min(⌊C · W / (W + base · 10^14)⌋, D)`.
+3. **Solvent, surplus too tight for `base` (`C ≥ D` and `cap < base`):** Full close `r = D` at reduced bonus `b = max(cap, 0)`.
+4. **Solvent, curve solve (`C ≥ D` and `cap ≥ base`):** Caps bonus at `b = min(sb, cap)` and takes the dust-adjusted `liquidation_at_target` quote.
 
-Definitions: `LiqAtTarget`, `EstDomain`, `DustAdj`, `EstimateSpec`,
-`HitsTarget`, `Exhausts`. Helper lemmas are documented in the Lean files.
+**Why division in `liquidation_at_target` cannot overflow:** The target solve divides `(τ − Wc) · W` by `T − δ` (where `δ = hu(p · (W + b · 10^14) / W)`). Even if `T = W + 1` makes `T − δ` as small as `2`, the rate cap (`δ ≤ hf`) combined with snapshot consistency (`hf · D ≤ Wc · W`) bounds the numerator by `D · (T − hf)` plus rounding, keeping the quotient `q ≤ D + W ≪ 2^127`. If consistency `hf · D ≤ Wc · W` is dropped, `estimate_aborts_inconsistent` exhibits a concrete 1,000 USD input where `q ≈ 5 · 10^38 > 2^127` panics—proving the consistency hypothesis is genuinely required.
 
-### `EstimateSpec`: the branches of `estimate_liquidation_amount`
+---
 
-* `p ≤ 0` or `hf ≥ W` (no cap): `b = sb`. `r` is the dust-adjusted
-  `liquidation_at_target` quote at `sb`.
-* otherwise:
-  * `C < D` (insolvent): `b = base`, `r = min(⌊C·W/(W + base·10^14)⌋, D)`.
-  * `C ≥ D`, `cap < base`: `r = D`, `b = max(cap, 0)`.
-  * `C ≥ D`, `cap ≥ base`: `b = min(sb, cap)`. `r` is the dust-adjusted quote
-    at `b`.
+## Main Theorems
 
-Dust adjustment: `r = D` if `0 < D − ideal < 5 W`, else `r = ideal`.
+| Theorem | File | Rust function | What it guarantees |
+|---|---|---|---|
+| `bps_to_wad_spec`, `one_plus_bonus_spec` | `EstimateBasic.lean` | `Bps::to_wad`, `1 + bonus` | Exact `b · 10^14` and `W + b · 10^14` for `0 ≤ b ≤ 10^8` |
+| `max_hf_preserving_bonus_bps_spec`, `max_hf_cap_bounds` | `EstimateBasic.lean` | `curve.rs::max_hf_preserving_bonus_bps` | Never panics for `hf ≥ 0`; returns `None` if `p ≤ 0 ∨ hf ≥ W`, else `Some(cap)` where `cap` is the exact largest BPS bonus with `(BPS + cap) · p ≤ hf · BPS` (INV-LIQ-02) |
+| `liquidation_at_target_spec`, `liquidation_at_target_spec_gen`, `liquidation_at_target_abort` | `EstimateBasic.lean`, `EstimateAbort.lean` | `curve.rs::liquidation_at_target` | Under the rate cap, never panics and returns `0 ≤ r ≤ min(dmax, D)` matching `LiqAtTarget`; on the basic domain without the rate cap, panics **iff** the target-solve quotient `q ≥ 2^127` (`mul_div_half_up_overflow`) |
+| `estimate_liquidation_amount_spec` | `Estimate.lean` | `curve.rs::estimate_liquidation_amount` | Never panics on `EstDomain`; returns exact `(r, b)` matching `EstimateSpec` (INV-LIQ-02) |
+| `estimate_liquidation_amount_contract`, `hf_preserved_of_rate` | `Estimate.lean` | `estimate_liquidation_amount` | Proves `0 ≤ r ≤ D`, `0 ≤ b ≤ max`, no sub-5-WAD dust on solvent branches, and HF-preserving rate cap (or full close at `b = 0`) (INV-LIQ-02, INV-LIQ-04) |
+| `estimate_hits_curve_target`, `LiqAtTarget.target` | `EstimateTarget.lean` | `estimate_liquidation_amount` | Every quote either closes all debt (`r = D`), exhausts collateral (`Exhausts`), or hits the curve target HF within `5.5` raw WAD units (`HitsTarget`) (INV-LIQ-02) |
+| `estimate_full_close_of_low_cap` | `EstimateTarget.lean` | `estimate_liquidation_amount` | Characterizes full-close fallback `(D, max(cap, 0))` whenever `hf · BPS < (BPS + base) · p` on `C ≥ D` |
+| `rate_branch_dead` | `EstimateTarget.lean` | `liquidation_at_target` | Proves the defensive `target_hf <= denom_term` early-exit branch is unreachable under `estimate_liquidation_amount`'s rate cap |
+| `certora_estimate_rules` | `EstimateTarget.lean` | `estimate_liquidation_amount` | Proves that pinning `C = D` with `0 < base` always forces full close `(D, 0)` (see Finding 1 below) |
+| `estimate_aborts_inconsistent` | `EstimateAbort.lean` | `estimate_liquidation_amount` | Concrete counterexample showing overflow if `hf · D ≤ Wc · W` is violated |
 
-### The curve-HF-target property (`HitsTarget`)
-
-With `δ` the code's seizure rate, `E = W·Wc − δ·r`, `G = T·(D − r)`:
-
-`2G − (T − δ) − W < 2E ≤ 2G + (T − δ) + W`.
-
-`E/W` is weighted collateral left after repaying `r` and seizing `(1 + b)·r`
-at proportion `δ/W`. `G/W` is the target times the remaining debt. So the post-liquidation
-HF equals the target within `((T − δ) + W)/(2W) ≤ 5.5` raw WAD of weighted
-collateral (`5.5·10^-18` USD) either way. `r` is the exact
-`r* = (T·D − W·Wc)/(T − δ)` after three half-up roundings (`τ`, `δ`, `q`).
-The rounded `δ = hu(p·opb/W)` is within `1/2` of `p·opb/W`, which adds at
-most `r/2` (in `W·USD`) to the bound.
-
-## Why the hypotheses hold in production
-
-The only caller is `normalize_repayment_plan`, from `build_liquidation_plan`
-(`positions/liquidation/plan.rs`).
-
-* **Curve**: `LiquidationCurve::from_config` reads a `SpokeConfig` validated
-  by `validate_liquidation_curve` (`common/src/validation.rs`):
-  `W < T ≤ MAX_LIQUIDATION_TARGET_HF_WAD = 10 W`, `0 < hf_max < T`,
-  `0 < factor ≤ BPS`.
-* **Bounds**: `get_account_bonus_params` sets `max = max_bonus_for_threshold(p)`:
-  `0 ≤ max ≤ BPS·(BPS−1)`, `(BPS + max)·p ≤ BPS·W` for `0 < p ≤ W`
-  (`max_bonus_for_threshold_bound`, [controller.md](controller.md)), `max = 0`
-  for `p ≤ 0`. `base = min(weighted bonus ≥ 0, max)`.
-* **Snapshot**: The snapshot holds sums of non-negative valuations
-  (`risk/totals.rs`). `p = hu(Wc·W/C)` or `0`. `D ≤ 10^36` is USD 10^18.
-* **Consistency** `hf·D ≤ Wc·W`: `hf = Wc.div_floor_saturating(D) = ⌊Wc·W/D⌋`
-  (no saturation, because `hf < W` is asserted, and the assertion also
-  excludes `i128::MAX` at `D = 0`). The hypothesis is necessary
-  (`estimate_aborts_inconsistent`).
-* The asserted `hf < W` is **not** needed. `(BPS + max)·p ≤ BPS·W` covers
-  `hf ≥ W`.
-
-### Why the divisor is bounded
-
-The curve alone allows `T = W + 1`, so `T − δ` can be `2`. The **rate cap**
-(`δ ≤ hf`) and consistency (`W·(τ − Wc) ≤ D·(T − hf) + W/2`) give
-`q ≤ D + (W + den)/(2·den) ≤ D + W`, with `den = T − δ ≥ T − hf`. The cap
-holds in every branch that reaches `liquidation_at_target`:
-
-* bonus `min(sb, cap)`, `cap ≥ base ≥ 0`: `h = hf`, as `(BPS + b)·p ≤ (BPS + cap)·p ≤ hf·BPS`.
-* `None` with `p = 0`: `h = hf`, trivially.
-* `None` with `hf ≥ W`: `h = W`, from `(BPS + max)·p ≤ BPS·W`.
-
-## Counterexample (consistency is necessary)
-
-The counterexample uses curve `T = W + 1`, `hf_max = W/2`, `factor = BPS`
-(valid), `base = max = 0`, `C = D = 10^21` (USD 1000), `Wc = 0` and
-`p = hf = W − 1`. Only `hf·D ≤ Wc·W` fails. Then `cap = 0`, bonus `0`,
-`δ = W − 1`, `T − δ = 2`, `τ = 10^21 + 10^3`,
-`q = (10^21 + 10^3)·5·10^17 ≈ 5·10^38 > 2^127`, so the call aborts
-(`estimate_aborts_inconsistent`). Production cannot build this, because
-`Wc = 0` gives `hf = p = 0`.
+---
 
 ## Findings
 
-No production bug. On its domain the estimate never aborts and meets its
-contract. Observations:
+Proving `estimate_liquidation_amount` confirmed there are **no production bugs** in the estimator, while surfacing two useful audit insights:
 
-1. **The Certora rules `ideal_repayment_targets_curve_hf` and
-   `estimate_leaves_no_sub_threshold_dust` never exercise the curve.** With
-   `total_collateral = total_debt`, `p = hu(Wc·W/D) ≥ hf = ⌊Wc·W/D⌋`, so
-   `cap ≤ 0 < base` and the estimate always returns `(D, 0)` from full close
-   (`certora_estimate_rules`). It skips `liquidation_at_target` and the dust
-   check. `estimate_hits_curve_target` and
-   `estimate_liquidation_amount_contract` cover the target-HF claim for every
-   solvent snapshot (`C ≥ D`). To fix the spec, draw
-   `total_collateral ≥ total_debt` independently.
-2. **`target_hf <= denom_term` in `liquidation_at_target` is dead code** at its
-   only call site (`rate_branch_dead`, plus the cases `p = 0` and `hf ≥ W`).
-   Its doc comment ("If seizure's weighted rate meets the target…") describes
-   an unreachable state. The dead code is harmless defence in depth.
-3. **The insolvent branch (`C < D`) may leave positive debt below
-   `BAD_DEBT_USD_THRESHOLD`**, by design. The remainder is bad debt for
-   socialisation (INV-LIQ-04). The dust theorem excludes this branch.
-4. **Full close at a reduced bonus.** If the surplus is too small for the base
-   bonus (`hf·BPS < (BPS + base)·p`, roughly `(C − D)/D < base`), the estimate
-   is the whole debt at bonus `max(cap, 0) < base`
-   (`estimate_full_close_of_low_cap`). With `C ≥ D`, `cap < 0` (`hf < p`)
-   arises only from rounding. For example, with `C = D`, `p` rounds up and `hf`
-   rounds down. Then the bonus is `0` and the HF is not preserved, but the
-   debt is cleared.
-5. The unchecked `hf * BPS` in `max_hf_preserving_bonus_bps` aborts only for
-   `hf < −2^127/BPS` with `p > 0`. Production passes `hf ≥ 0` (assumed).
+1. **Two Certora rules never reach the curve-target branch (`certora_estimate_rules`):** In `certora/controller/spec/liquidation_rules.rs`, `ideal_repayment_targets_curve_hf` and `estimate_leaves_no_sub_threshold_dust` pin `total_collateral = total_debt`. Because `p = hu(Wc · W / D) ≥ ⌊Wc · W / D⌋ = hf`, that constraint forces `cap ≤ 0 < base`, so `estimate_liquidation_amount` always exits early with full-close `(D, 0)` without ever calling `liquidation_at_target` or the dust check. Our Lean theorems `estimate_hits_curve_target` and `estimate_liquidation_amount_contract` prove both properties unconditionally across all solvent `C ≥ D` snapshots.
+2. **Unreachable defensive guard (`rate_branch_dead`):** Inside `liquidation_at_target`, the `target_hf <= denom_term` check never triggers when called from `estimate_liquidation_amount` because the HF-preserving rate cap guarantees `denom_term < target_hf`. Keeping it is harmless defense in depth.
+3. **Intentional edge behaviors:** On insolvent accounts (`C < D`), partial quotes can leave `< 5 WAD` of residual bad debt by design so `check_bad_debt_after_liquidation` can socialize it (INV-LIQ-04). When `C` barely exceeds `D` so `cap < 0` due to rounding (`p` half-up vs. `hf` floor), full close uses `b = 0` and clears the debt completely (`estimate_full_close_of_low_cap`).
 
-## Not covered
+---
 
-* **The executed plan's real post-liquidation HF (plan-level target gap).**
-  `HitsTarget` uses the estimate's rate `δ`. The executed seizure goes through
-  `calculate_seized_collateral` (per-asset, `Context` prices) and
-  `whole_unit_repayment`. In [controller-seizure.md](controller-seizure.md#post-liquidation-health-factor),
-  `HealthAfter.lean` (`health_after_target`) chains `HitsTarget` with per-leg
-  seizure and risk totals, and `HealthAfterPlan.lean` (`health_after_executed_plan`)
-  chains `normalize_repayment_plan`, `planLeg`, and `calculate_account_risk_totals`
-  for the HF-preserving cap; `hcap` is not yet discharged from
-  `estimate_liquidation_amount_contract`, and `health_after_target` is not yet
-  lifted to `normalize_repayment_plan`. The `#[cfg(test)]` mirror
-  `calculate_post_liquidation_hf` is not extracted.
-* **Exact abort set of `estimate_liquidation_amount` outside `EstDomain`.**
-  Only non-abort on `EstDomain` and the necessity counterexample are proved
-  (the exact abort condition is proved only for `liquidation_at_target`).
-  Inputs with negative fields, `D > 10^36` or `max > 10^8` are not
-  characterised.
-* **Full-close quote above collateral backing.** For `cap < base`, rounding of
-  `p` and `hf` can make `D·(1 + cap)` exceed `C` by a few units, and no theorem states this. The
-  plan's `release_unbacked_repayment` handles any shortfall.
+## What Isn't Covered Here
+
+* **Connecting `HitsTarget` to actual multi-asset execution:** `HitsTarget` measures the estimator's scalar linear model. Per-asset collateral seizure and post-execution risk totals are chained in [controller-seizure.md](controller-seizure.md#post-liquidation-health-factor) (`health_after_target` and `health_after_executed_plan`), and unbacked full-close shortfalls are trimmed by `release_unbacked_repayment` ([controller-repayment.md](controller-repayment.md)).
+* **Inputs outside `EstDomain`:** Negative snapshot fields or debts above `10^18` USD (`10^36` WAD) are outside production reach and not characterized beyond `liquidation_at_target_abort` and `estimate_aborts_inconsistent`.

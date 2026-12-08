@@ -9,6 +9,9 @@ downloads prebuilt Mathlib files.
 require aeneas from git
   "https://github.com/AeneasVerif/aeneas.git" @ "0d21a9ec7bbbb110110cacc14464a47fd71c8705" / "backends" / "lean"
 
+require soroban_lean_aeneas from git
+  "https://github.com/mihaieremia/soroban-lean.git" @ "e3462ef98f201340d37387fa735f8feb04c49071" / "aeneas-bridge"
+
 package «lending-aeneas» where
   leanOptions := #[⟨`weak.linter.dupNamespace, false⟩]
 
@@ -21,6 +24,7 @@ package «lending-aeneas» where
 lean_lib «PoolAeneas» {}
 lean_lib «ControllerAeneas» {}
 lean_lib «OracleAeneas» {}
+lean_lib «EntrypointsAeneas» {}
 
 -- Rounding specifications (`IsFloor`, `IsCeil`, `IsHalfUp`) shared by the
 -- rates, pool and controller libraries: they import only Mathlib.
@@ -28,3 +32,8 @@ lean_lib «FixedPoint» {}
 
 -- The `#assert_standard_axioms` command (Audit.lean).
 lean_lib «Audit» {}
+
+-- Soroban host arithmetic & stateful ledger correspondence proofs bridging
+-- the untouched production Aeneas extractions onto `SorobanLean` / `SorobanLeanAeneas`.
+lean_lib «SorobanBridge» where
+  globs := #[.submodules `SorobanBridge]
