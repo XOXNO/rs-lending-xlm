@@ -1,23 +1,16 @@
 import SorobanLeanAeneas.HostBridge
+import SorobanLeanAeneas.Tactics
 import RatesAeneas.FunsExternal
 import RatesAeneas
 import Audit
 
-/-! # RatesAeneas ↔ SorobanLean Host Arithmetic Correspondence
-
-Connects the external `I256` operations assumed by `RatesAeneas`
-(`rates_aeneas.aeneas_soroban_shim.I256.*`) directly to
-`SorobanLeanAeneas.HostBridge.I256.*` and `SorobanLean.Host.Math.i256_*`
-/ `SorobanLean.SDK.Int256.I256.from_i128`, without modifying the untouched
-production contracts or `RatesAeneas`. Also proves host-correspondence
-fail-closed behavior for negative, zero, `i128::MIN`, overflow, zero-divisor,
-and extreme scaling / rate inputs across `RatesAeneas` math and rate modules.
--/
+/-! # RatesAeneas ↔ SorobanLean Host Arithmetic Correspondence -/
 
 namespace SorobanBridge.RatesHost
 
 open Aeneas Aeneas.Std Result
 open SorobanLean.Host
+open SorobanLeanAeneas.Tactics
 open _root_.aeneas_soroban_shim
 open rates_aeneas
 open RatesAeneas.Proofs
@@ -77,89 +70,54 @@ theorem rem_eq_host (lhs rhs : Math.Word) :
 
 /-! ## Host `I256` Fail-Closed Checks (Zero-Div, Overflow, `i128` Bounds) -/
 
-private theorem bind_eq_ok_elim {α β : Type _} {m : Result α} {f : α → Result β} {b : β}
-    (h : (Std.bind m f) = ok b) : ∃ a, m = ok a ∧ f a = ok b := by
-  cases m using Result.cases with
-  | ret a => exact ⟨a, rfl, by simpa using h⟩
-  | vis e k => simp at h
-  | div => simp at h
+private theorem checked_overflow {v : Int}
+    (ho : v < SorobanLeanAeneas.HostBridge.I256.MIN ∨ SorobanLeanAeneas.HostBridge.I256.MAX < v) :
+    SorobanLeanAeneas.HostBridge.I256.checked v = .fail .integerOverflow := by
+  unfold SorobanLeanAeneas.HostBridge.I256.checked; split_ifs <;> [omega; rfl]
 
 theorem i256_div_zero_fails (a : Int) :
-    I256.div a 0 = .fail .divisionByZero := by
-  simp [I256.div]
+    I256.div a 0 = .fail .divisionByZero := by simp [I256.div]
 
 theorem i256_rem_euclid_zero_fails (a : Int) :
-    I256.rem_euclid a 0 = .fail .divisionByZero := by
-  simp [I256.rem_euclid]
+    I256.rem_euclid a 0 = .fail .divisionByZero := by simp [I256.rem_euclid]
 
 theorem i256_div_min_neg_one_fails :
     I256.div SorobanLeanAeneas.HostBridge.I256.MIN (-1) = .fail .integerOverflow := by
-  rw [div_eq_bridge]
-  unfold SorobanLeanAeneas.HostBridge.I256.div SorobanLeanAeneas.HostBridge.I256.checked
-  simp only [SorobanLeanAeneas.HostBridge.I256.MIN, SorobanLeanAeneas.HostBridge.I256.MAX,
-    SorobanLeanAeneas.I256.MIN, SorobanLeanAeneas.I256.MAX,
-    Math.minI256, Math.maxI256Exclusive]
-  rw [ite_eq_right (by norm_num : ¬ (-1 : Int) = 0)]
-  exact ite_eq_right (by rw [Int.tdiv_neg]; norm_num)
+  show (if (-1 : Int) = 0 then fail .divisionByZero
+    else SorobanLeanAeneas.HostBridge.I256.checked (SorobanLeanAeneas.HostBridge.I256.MIN.tdiv (-1))) =
+    .fail .integerOverflow
+  rw [ite_eq_right (by decide)]
+  exact checked_overflow (.inr (by
+    unfold SorobanLeanAeneas.HostBridge.I256.MIN SorobanLeanAeneas.HostBridge.I256.MAX
+      SorobanLeanAeneas.I256.MIN SorobanLeanAeneas.I256.MAX Math.minI256 Math.maxI256Exclusive
+    norm_num))
 
 theorem i256_mul_overflow_fails (a b : Int)
     (ho : a * b < SorobanLeanAeneas.HostBridge.I256.MIN ∨
       SorobanLeanAeneas.HostBridge.I256.MAX < a * b) :
-    I256.mul a b = .fail .integerOverflow := by
-  rw [mul_eq_bridge]
-  simp only [SorobanLeanAeneas.HostBridge.I256.mul,
-    SorobanLeanAeneas.HostBridge.I256.checked]
-  split_ifs with h
-  · omega
-  · rfl
+    I256.mul a b = .fail .integerOverflow := checked_overflow ho
 
 theorem i256_add_overflow_fails (a b : Int)
     (ho : a + b < SorobanLeanAeneas.HostBridge.I256.MIN ∨
       SorobanLeanAeneas.HostBridge.I256.MAX < a + b) :
-    I256.add a b = .fail .integerOverflow := by
-  rw [add_eq_bridge]
-  simp only [SorobanLeanAeneas.HostBridge.I256.add,
-    SorobanLeanAeneas.HostBridge.I256.checked]
-  split_ifs with h
-  · omega
-  · rfl
+    I256.add a b = .fail .integerOverflow := checked_overflow ho
 
 theorem i256_sub_overflow_fails (a b : Int)
     (ho : a - b < SorobanLeanAeneas.HostBridge.I256.MIN ∨
       SorobanLeanAeneas.HostBridge.I256.MAX < a - b) :
-    I256.sub a b = .fail .integerOverflow := by
-  rw [sub_eq_bridge]
-  simp only [SorobanLeanAeneas.HostBridge.I256.sub,
-    SorobanLeanAeneas.HostBridge.I256.checked]
-  split_ifs with h
-  · omega
-  · rfl
+    I256.sub a b = .fail .integerOverflow := checked_overflow ho
 
 theorem i256_to_i128_out_of_range_none (v : Int) (ho : v < -2^127 ∨ 2^127 ≤ v) :
     I256.to_i128 v = ok none := by
   rw [to_i128_eq_bridge]
   simp only [SorobanLeanAeneas.HostBridge.I256.to_i128, IScalar.tryMkOpt]
-  split_ifs with h
-  · simp [IScalarTy.numBits] at h; omega
-  · rfl
+  split_ifs with h <;> [ (simp [IScalarTy.numBits] at h; omega); rfl ]
 
 theorem i256_from_i128_min_eq_host (env : Unit) :
-    I256.from_i128 env core.num.I128.MIN = ok (-2^127) := by
-  rw [from_i128_eq_sdk]
-  simp only [SorobanLean.SDK.Int256.I256.from_i128]
-  exact congrArg ok (by decide : (BitVec.signExtend 256 core.num.I128.MIN.bv).toInt = -2^127)
+    I256.from_i128 env core.num.I128.MIN = ok (-2^127) :=
+  congrArg ok (by decide)
 
 /-! ## Host-Corresponding Half-Up, Scaling, and Rate-Curve Fail-Closed Checks -/
-
-private theorem isHalfUp_of_host_rounded (x y d : Int) (hd : 0 < d) :
-    IsHalfUp (x * y) d ((x * y + d / 2) / d) := by
-  unfold IsHalfUp
-  have hq : d * ((x * y + d / 2) / d) + (x * y + d / 2) % d = x * y + d / 2 :=
-    Int.mul_ediv_add_emod (x * y + d / 2) d
-  have hm0 : 0 ≤ (x * y + d / 2) % d := Int.emod_nonneg (x * y + d / 2) (by omega)
-  have hmlt : (x * y + d / 2) % d < d := Int.emod_lt_of_pos (x * y + d / 2) hd
-  have hd2 : 2 * (d / 2) ≤ d ∧ d ≤ 2 * (d / 2) + 1 := by omega
-  constructor <;> nlinarith [hq, hm0, hmlt, hd2.1, hd2.2]
 
 theorem host_half_up_matches_rates_mul_div (env : Unit) (x y d : Std.I128)
     (hx : 0 ≤ x.val) (hy : 0 ≤ y.val) (hd : 0 < d.val) :
@@ -173,75 +131,42 @@ theorem host_half_up_matches_rates_mul_div (env : Unit) (x y d : Std.I128)
   obtain ⟨hw, hArith, hVal⟩ :=
     SorobanLeanAeneas.HostBridge.I256.host_half_up_total x.bv y.bv d.bv hx hy hd
   have hHU : IsHalfUp (x.val * y.val) d.val hw.toInt := by
-    have hRnd : SorobanLeanAeneas.HostBridge.I256.rounded x.bv y.bv d.bv =
-        (x.val * y.val + d.val / 2) / d.val := rfl
-    rw [hVal, hRnd]
-    exact isHalfUp_of_host_rounded x.val y.val d.val hd
-  refine ⟨hw, hArith, hVal, ?_, ?_⟩
-  · intro hfit
-    obtain ⟨q, hq, hqHU⟩ := spec_imp_eq_ok
+    have hT := isHalfUp_tdiv (x.val * y.val) d.val (Int.mul_nonneg hx hy) hd
+    have h2 : Int.tdiv d.val 2 = d.val / 2 := Int.tdiv_eq_ediv_of_nonneg (by omega)
+    rw [h2, Int.tdiv_eq_ediv_of_nonneg (by have := Int.mul_nonneg hx hy; omega)] at hT
+    rwa [hVal]
+  refine ⟨hw, hArith, hVal, fun hfit => ?_, fun hover hret => ?_⟩
+  · obtain ⟨q, hq, hqHU⟩ := spec_imp_eq_ok
       (mul_div_half_up_spec env x y d hx hy hd ⟨hw.toInt, hHU, hfit⟩)
     exact ⟨q, hq, IsHalfUp.unique hd hqHU hHU⟩
-  · intro hover hret
-    obtain ⟨_, _, _, qf, hqf, hqfLt⟩ := (mul_div_half_up_returns_iff env x y d).mp hret
-    have hEq := IsHalfUp.unique hd hqf hHU
-    omega
+  · obtain ⟨_, _, _, qf, hqf, hqfLt⟩ := (mul_div_half_up_returns_iff env x y d).mp hret
+    have := IsHalfUp.unique hd hqf hHU; omega
 
 theorem try_mul_div_half_up_negative_or_nonpos_none (env : Unit) (x y d : Std.I128)
     (hbad : x.val < 0 ∨ y.val < 0 ∨ d.val ≤ 0) :
     math.fp_core.try_mul_div_half_up env x y d = ok none := by
   unfold math.fp_core.try_mul_div_half_up
-  rcases hbad with hx | hy | hd
-  · have hlt : x < 0#i128 := by simp [IScalar.lt_equiv]; omega
-    simp [hlt]
-  · by_cases hx : x < 0#i128
-    · simp [hx]
-    · have hlt : y < 0#i128 := by simp [IScalar.lt_equiv]; omega
-      simp [hx, hlt]
-  · by_cases hx : x < 0#i128
-    · simp [hx]
-    · by_cases hy : y < 0#i128
-      · simp [hx, hy]
-      · have hle : d <= 0#i128 := by simp [IScalar.le_equiv]; omega
-        simp [hx, hy, hle]
+  split_ifs <;> (simp_all [IScalar.lt_equiv, IScalar.le_equiv]; try omega)
 
 theorem mul_div_half_up_negative_or_nonpos_fails (env : Unit) (x y d : Std.I128)
     (hbad : x.val < 0 ∨ y.val < 0 ∨ d.val ≤ 0) :
     math.fp_core.mul_div_half_up env x y d = .fail .assertionFailure := by
   unfold math.fp_core.mul_div_half_up math.fp_core.require_nonzero_divisor
-  rcases hbad with hx | hy | hd
-  · by_cases hd0 : d = 0#i128
-    · simp [massert, hd0]
-    · have hnotge : ¬ (x >= 0#i128) := by simp [IScalar.le_equiv]; omega
-      simp [massert, hd0, hnotge]
-  · by_cases hd0 : d = 0#i128
-    · simp [massert, hd0]
-    · by_cases hge : x >= 0#i128
-      · have hnotge : ¬ (y >= 0#i128) := by simp [IScalar.le_equiv]; omega
-        simp [massert, hd0, hge, hnotge]
-      · simp [massert, hd0, hge]
-  · by_cases hd0 : d = 0#i128
-    · simp [massert, hd0]
-    · by_cases hgx : x >= 0#i128
-      · by_cases hgy : y >= 0#i128
-        · have hnotgt : ¬ (d > 0#i128) := by simp [IScalar.lt_equiv]; omega
-          simp [massert, hd0, hgx, hgy, hnotgt]
-        · simp [massert, hd0, hgx, hgy]
-      · simp [massert, hd0, hgx]
+  by_cases hd0 : d = 0#i128
+  · simp [massert, hd0]
+  · simp only [massert, hd0, not_false_eq_true, ↓reduceIte, bind_ok]
+    split_ifs <;> (simp_all [IScalar.lt_equiv, IScalar.le_equiv]; try omega)
 
 theorem mul_div_half_up_min_fails (env : Unit) (y d : Std.I128) :
     math.fp_core.mul_div_half_up env core.num.I128.MIN y d = .fail .assertionFailure :=
-  mul_div_half_up_negative_or_nonpos_fails env core.num.I128.MIN y d
-    (Or.inl (by decide))
+  mul_div_half_up_negative_or_nonpos_fails env core.num.I128.MIN y d (.inl (by decide))
 
 theorem mul_div_half_up_max_sq_aborts (env : Unit) :
     ¬ (math.fp_core.mul_div_half_up env core.num.I128.MAX core.num.I128.MAX 1#i128 ⦃ _ => True ⦄) := by
   intro hret
-  obtain ⟨_, _, _, q, hq, hlt⟩ := (mul_div_half_up_returns_iff env _ _ _).mp hret
+  obtain ⟨_, _, _, q, hq, _⟩ := (mul_div_half_up_returns_iff env _ _ _).mp hret
   unfold IsHalfUp at hq
-  have hm : (core.num.I128.MAX).val = 2^127 - 1 := by decide
-  have h1 : (1#i128 : Std.I128).val = 1 := by decide
-  rw [hm, h1] at hq
+  rw [(by decide : (core.num.I128.MAX).val = 2^127 - 1), (by decide : (1#i128 : Std.I128).val = 1)] at hq
   omega
 
 theorem mul_div_floor_zero_div_fails (env : Unit) (x y : Std.I128) :
@@ -258,128 +183,65 @@ theorem ray_from_asset_out_of_range_fails (env : Unit) (amount : Std.I128) (dec 
       2^127 ≤ amount.val * 10^(27 - dec.val)) :
     ∀ r, math.fp.Ray.from_asset env amount dec ≠ ok r := by
   intro r hok
-  have hRD : constants.production.shared.RAY_DECIMALS = 27#u32 := by
-    unfold constants.production.shared.RAY_DECIMALS; rfl
-  unfold math.fp.Ray.from_asset math.fp_core.rescale_half_up math.fp_core.rescale at hok
-  rw [hRD] at hok
-  have hne : ¬ (dec = 27#u32) := fun h => by rw [h] at hdec; simp at hdec
-  have hgt : (27#u32 > dec) := by simp only [gt_iff_lt, UScalar.lt_equiv]; simpa using hdec
-  simp only [hne, hgt, ↓reduceIte, core.num.U32.abs_diff] at hok
-  have h27 : (27#u32).val = 27 := by simp
-  have hle : dec.val ≤ 27 := by omega
-  simp only [h27, hle, ↓reduceIte] at hok
-  have hk := UScalar.tryMkOpt_eq .U32 (27 - dec.val)
-  simp only [UScalar.tryMk] at hok
-  cases hko : UScalar.tryMkOpt .U32 (27 - dec.val) with
-  | none =>
-    rw [hko] at hk; apply hk; simp [UScalarTy.numBits]; omega
-  | some k =>
-    rw [hko] at hok hk
-    obtain ⟨hkv, _⟩ := hk
-    simp only [Result.ofOption, bind_ok, core.num.I128.checked_pow,
-      show (10#i128 : Std.I128).val = 10 by simp] at hok
-    have hxv : (10 : Int) ^ k.val = 10 ^ (27 - dec.val) := by rw [hkv]
-    generalize hx : (10 : Int) ^ k.val = x at hok hxv
-    have hp := IScalar.tryMkOpt_eq .I128 x
-    cases hpo : IScalar.tryMkOpt .I128 x with
-    | none =>
-      rw [hpo] at hp; apply hp
-      simp only [IScalar.inBounds, IScalarTy.numBits]; rw [hxv]
-      have hlt : (10 : Int) ^ 27 < 2 ^ 127 := by norm_num
-      have hpos := pow_pos (show (0 : Int) < 10 by norm_num) (27 - dec.val)
-      have hpow : (10 : Int) ^ (27 - dec.val) ≤ 10 ^ 27 :=
-        pow_le_pow_right₀ (by norm_num) (by omega)
-      norm_num; constructor <;> linarith
-    | some f =>
-      rw [hpo] at hok hp
-      obtain ⟨hfv, _⟩ := hp
-      rw [hxv] at hfv
-      simp only [bind_ok, core.option.Option.and_then,
-        math.fp_core.rescale.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128.call_once] at hok
-      rw [show I128.checked_mul amount f = core.num.checked_mul_IScalar amount f from rfl] at hok
-      have hm := core.num.checked_mul_IScalar_bv_spec amount f
-      cases hmo : core.num.checked_mul_IScalar amount f with
-      | none =>
-        rw [hmo] at hok
-        simp only [core.option.Option.unwrap_or_else,
-          math.fp_core.rescale.closure_1.Insts.CoreOpsFunctionFnOnceTupleI128.call_once,
-          bind_fail] at hok
-        exact fail_not_ok hok
-      | some prod =>
-        rw [hmo] at hm
-        obtain ⟨_, _, hprod, _⟩ := hm
-        have hlo := prod.hmin
-        have hhi := prod.hmax
-        rw [hprod, hfv] at hlo hhi
-        simp only [IScalarTy.numBits] at hlo hhi
-        omega
+  unfold math.fp.Ray.from_asset math.fp_core.rescale_half_up at hok
+  have h27 : constants.production.shared.RAY_DECIMALS.val = 27 := by
+    unfold constants.production.shared.RAY_DECIMALS; simp
+  rw [rescale_up_overflow _ env amount dec _ () (by omega) (.inr (by rw [h27]; omega)), bind_fail] at hok
+  exact fail_not_ok hok
 
 theorem ray_from_asset_i128_min_fails (env : Unit) (dec : Std.U32) (hdec : dec.val < 27) :
     ∀ r, math.fp.Ray.from_asset env core.num.I128.MIN dec ≠ ok r := by
-  refine ray_from_asset_out_of_range_fails env core.num.I128.MIN dec hdec (Or.inl ?_)
-  have hmin : (core.num.I128.MIN).val = -2^127 := by decide
-  have h10 : (10 : Int) ≤ 10 ^ (27 - dec.val) := by
-    have hpow : (10 : Int) ^ 1 ≤ 10 ^ (27 - dec.val) :=
-      pow_le_pow_right₀ (by norm_num) (by omega)
-    simpa using hpow
-  rw [hmin]
-  nlinarith
+  refine ray_from_asset_out_of_range_fails env core.num.I128.MIN dec hdec (.inl ?_)
+  have h10 : (10 : Int) ^ 1 ≤ 10 ^ (27 - dec.val) := pow_le_pow_right₀ (by norm_num) (by omega)
+  rw [(by decide : (core.num.I128.MIN).val = -2^127)]; nlinarith
 
 theorem calculate_scaled_supply_zero_index_fails (env : Unit) (amount : Std.I128) (dec : Std.U32) :
     ∀ s, rates.scaling.calculate_scaled_supply env amount dec 0#i128 ≠ ok s := by
   intro s hok
-  unfold rates.scaling.calculate_scaled_supply at hok
-  obtain ⟨r, _, hdiv⟩ := bind_eq_ok_elim hok
-  unfold math.fp.Ray.div_floor at hdiv
-  rw [mul_div_floor_zero_div_fails env r constants.production.shared.RAY, bind_fail] at hdiv
-  exact fail_not_ok hdiv
+  unfold rates.scaling.calculate_scaled_supply math.fp.Ray.div_floor at hok
+  aeneas_unwrap
+  simp_all [mul_div_floor_zero_div_fails]
 
 theorem calculate_scaled_supply_i128_min_fails (env : Unit) (dec : Std.U32)
     (index : math.fp.Ray) (hdec : dec.val < 27) :
     ∀ s, rates.scaling.calculate_scaled_supply env core.num.I128.MIN dec index ≠ ok s := by
   intro s hok
   unfold rates.scaling.calculate_scaled_supply at hok
-  obtain ⟨r, hr, _⟩ := bind_eq_ok_elim hok
-  exact ray_from_asset_i128_min_fails env dec hdec r hr
+  aeneas_unwrap
+  exact ray_from_asset_i128_min_fails env dec hdec _ ‹_›
 
 theorem calculate_scaled_borrow_zero_index_fails (env : Unit) (amount : Std.I128) (dec : Std.U32) :
     ∀ s, rates.scaling.calculate_scaled_borrow env amount dec 0#i128 ≠ ok s := by
   intro s hok
-  unfold rates.scaling.calculate_scaled_borrow at hok
-  obtain ⟨r, _, hdiv⟩ := bind_eq_ok_elim hok
-  unfold math.fp.Ray.div_ceil at hdiv
-  rw [mul_div_ceil_zero_div_fails env r constants.production.shared.RAY, bind_fail] at hdiv
-  exact fail_not_ok hdiv
+  unfold rates.scaling.calculate_scaled_borrow math.fp.Ray.div_ceil at hok
+  aeneas_unwrap
+  simp_all [mul_div_ceil_zero_div_fails]
 
 theorem calculate_scaled_borrow_i128_min_fails (env : Unit) (dec : Std.U32)
     (index : math.fp.Ray) (hdec : dec.val < 27) :
     ∀ s, rates.scaling.calculate_scaled_borrow env core.num.I128.MIN dec index ≠ ok s := by
   intro s hok
   unfold rates.scaling.calculate_scaled_borrow at hok
-  obtain ⟨r, hr, _⟩ := bind_eq_ok_elim hok
-  exact ray_from_asset_i128_min_fails env dec hdec r hr
+  aeneas_unwrap
+  exact ray_from_asset_i128_min_fails env dec hdec _ ‹_›
 
 theorem unscale_supply_negative_fails (env : Unit)
     (scaled index : math.fp.Ray) (dec : Std.U32)
     (hbad : scaled.val < 0 ∨ index.val < 0) :
     ∀ a, rates.scaling.unscale_supply env scaled index dec ≠ ok a := by
-  intro a hok
-  unfold rates.scaling.unscale_supply rates.scaling.scaled_to_original math.fp.Ray.mul at hok
-  obtain ⟨r, hr, _⟩ := bind_eq_ok_elim hok
-  obtain ⟨i, hi, _⟩ := bind_eq_ok_elim hr
-  rw [mul_div_half_up_negative_or_nonpos_fails env scaled index _ (by omega)] at hi
-  exact fail_not_ok hi
+  intro a
+  unfold rates.scaling.unscale_supply rates.scaling.scaled_to_original math.fp.Ray.mul
+  rw [mul_div_half_up_negative_or_nonpos_fails env scaled index _ (by omega)]
+  simp
 
 theorem position_value_negative_fails (env : Unit)
     (scaled index : math.fp.Ray) (price : math.fp.Wad)
     (hbad : scaled.val < 0 ∨ index.val < 0) :
     ∀ w, rates.value.position_value env scaled index price ≠ ok w := by
-  intro w hok
-  unfold rates.value.position_value math.fp.Ray.mul at hok
-  obtain ⟨r, hr, _⟩ := bind_eq_ok_elim hok
-  obtain ⟨i, hi, _⟩ := bind_eq_ok_elim hr
-  rw [mul_div_half_up_negative_or_nonpos_fails env scaled index _ (by omega)] at hi
-  exact fail_not_ok hi
+  intro w
+  unfold rates.value.position_value math.fp.Ray.mul
+  rw [mul_div_half_up_negative_or_nonpos_fails env scaled index _ (by omega)]
+  simp
 
 theorem position_value_negative_price_fails (env : Unit)
     (scaled index : math.fp.Ray) (price : math.fp.Wad)
@@ -389,34 +251,21 @@ theorem position_value_negative_price_fails (env : Unit)
     ∀ w, rates.value.position_value env scaled index price ≠ ok w := by
   intro w hok
   obtain ⟨q, hq, hlt⟩ := hfit
-  unfold rates.value.position_value math.fp.Ray.mul at hok
+  unfold rates.value.position_value math.fp.Ray.mul math.fp.Wad.mul at hok
   obtain ⟨v, hv, _⟩ := spec_imp_eq_ok (mul_div_half_up_spec env scaled index
     constants.production.shared.RAY hs hi (by rw [ray_val]; norm_num)
     ⟨q, by rw [ray_val]; exact hq, hlt⟩)
-  rw [hv, bind_ok] at hok
-  simp only [bind_ok] at hok
-  obtain ⟨aw, haw, hwad⟩ := bind_eq_ok_elim hok
-  unfold math.fp.Wad.mul at hwad
-  obtain ⟨p, hmul, _⟩ := bind_eq_ok_elim hwad
-  rw [mul_div_half_up_negative_or_nonpos_fails env aw price constants.production.shared.WAD
-    (Or.inr (Or.inl hp))] at hmul
-  exact fail_not_ok hmul
+  rw [hv, bind_ok] at hok; simp only [bind_ok] at hok
+  aeneas_unwrap
+  simp_all [mul_div_half_up_negative_or_nonpos_fails env _ price _ (.inr (.inl hp))]
 
 theorem utilization_negative_fails (env : Unit) (borrowed supplied : math.fp.Ray)
     (hsup : supplied.val ≠ 0) (hbad : borrowed.val < 0 ∨ supplied.val < 0) :
     rates.curve.utilization env borrowed supplied = .fail .assertionFailure := by
   unfold rates.curve.utilization
-  simp only [ray_eq_eq, ray_lt_eq, ray_zero_val_hu, bind_ok]
-  have hne : decide (supplied.val = 0) = false := decide_eq_false hsup
-  rw [hne]
-  simp only [Bool.false_eq_true, ↓reduceIte]
-  rcases hbad with hb | hs
-  · rw [decide_eq_true hb]
-    simp [massert]
-  · by_cases hb : borrowed.val < 0
-    · rw [decide_eq_true hb]; simp [massert]
-    · rw [decide_eq_false hb, decide_eq_true hs]
-      simp [massert]
+  simp only [ray_eq_eq, ray_lt_eq, ray_zero_val_hu, bind_ok, decide_eq_false hsup,
+    Bool.false_eq_true, ↓reduceIte, massert]
+  split_ifs <;> (simp_all; try omega)
 
 theorem utilization_host_bounds (env : Unit) (borrowed supplied : math.fp.Ray)
     (hb : 0 ≤ borrowed.val) (hs : 0 ≤ supplied.val) :
@@ -427,20 +276,14 @@ theorem utilization_host_bounds (env : Unit) (borrowed supplied : math.fp.Ray)
 theorem calculate_annual_borrow_rate_negative_u_fails (env : Unit) (u : math.fp.Ray)
     (p : types.MarketParams) (hp : ValidRateModel p) (hu : u.val < 0) :
     ∀ r, rates.curve.calculate_annual_borrow_rate env u p ≠ ok r := by
-  intro r hok
-  unfold rates.curve.calculate_annual_borrow_rate at hok
-  have hmid := hp.mid_pos
-  rw [ray_gt_eq, ray_one_val, decide_eq_false (by omega)] at hok
-  simp only [bind_ok, Bool.false_eq_true, ↓reduceIte] at hok
-  rw [ray_lt_eq, decide_eq_true (by omega)] at hok
-  simp only [bind_ok, ↓reduceIte] at hok
-  obtain ⟨ar, har, _⟩ := bind_eq_ok_elim hok
-  obtain ⟨c, hc, _⟩ := bind_eq_ok_elim har
-  unfold rates.curve.slope_contribution math.fp.Ray.mul_ray_ratio at hc
-  obtain ⟨m, hm, _⟩ := bind_eq_ok_elim hc
-  rw [mul_div_half_up_negative_or_nonpos_fails env p.slope1 u p.mid_utilization
-    (Or.inr (Or.inl hu))] at hm
-  exact fail_not_ok hm
+  intro r
+  unfold rates.curve.calculate_annual_borrow_rate rates.curve.slope_contribution
+    math.fp.Ray.mul_ray_ratio
+  have := hp.mid_pos
+  rw [ray_gt_eq, ray_one_val, decide_eq_false (by omega)]
+  simp only [bind_ok, Bool.false_eq_true, ↓reduceIte]
+  rw [ray_lt_eq, decide_eq_true (by omega)]
+  simp [mul_div_half_up_negative_or_nonpos_fails env p.slope1 u p.mid_utilization (.inr (.inl hu))]
 
 theorem calculate_borrow_rate_host_bounds (env : Unit) (u : math.fp.Ray) (p : types.MarketParams)
     (hu : 0 ≤ u.val) (hp : ValidRateModel p) :
@@ -448,10 +291,10 @@ theorem calculate_borrow_rate_host_bounds (env : Unit) (u : math.fp.Ray) (p : ty
       0 ≤ r.val ∧ r.val ≤ p.max_borrow_rate.val := by
   obtain ⟨r, hr, a, _, hbase, hmax, hHU⟩ :=
     spec_imp_eq_ok (calculate_borrow_rate_spec env u p hu hp)
-  have ha0 : 0 ≤ a := le_trans hp.base_nonneg hbase
-  have hpmax0 : 0 ≤ p.max_borrow_rate.val := le_trans hp.base_nonneg (le_of_lt hp.base_lt_max)
+  have := le_trans hp.base_nonneg hbase
+  have := le_trans hp.base_nonneg (le_of_lt hp.base_lt_max)
   unfold IsHalfUp at hHU
-  refine ⟨r, hr, by omega, by omega⟩
+  exact ⟨r, hr, by omega, by omega⟩
 
 theorem update_borrow_index_negative_fails (env : Unit)
     (old_index interest_factor : math.fp.Ray)
@@ -468,16 +311,10 @@ theorem update_borrow_index_extreme_overflow_aborts (env : Unit)
   intro hret
   obtain ⟨n, hn, _⟩ := spec_imp_eq_ok hret
   unfold rates.index.update_borrow_index math.fp.Ray.mul at hn
-  obtain ⟨ni, hni, _⟩ := bind_eq_ok_elim hn
-  obtain ⟨m, hm, _⟩ := bind_eq_ok_elim hni
-  apply hover
-  have hspec : math.fp_core.mul_div_half_up env old_index interest_factor
-      constants.production.shared.RAY ⦃ _ => True ⦄ := by
-    rw [hm]; simp
-  obtain ⟨_, _, _, q, hq, hlt⟩ := (mul_div_half_up_returns_iff env _ _ _).mp hspec
-  rw [ray_val] at hq
-  exact ⟨q, hq, hlt⟩
-
+  aeneas_unwrap
+  obtain ⟨_, _, _, q, hq, hlt⟩ := (mul_div_half_up_returns_iff env old_index interest_factor
+    constants.production.shared.RAY).mp (by simp_all)
+  exact hover ⟨q, by rwa [ray_val] at hq, hlt⟩
 
 end SorobanBridge.RatesHost
 

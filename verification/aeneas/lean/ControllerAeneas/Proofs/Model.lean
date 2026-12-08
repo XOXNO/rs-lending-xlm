@@ -1,55 +1,33 @@
-/-
-Lemmas about the Soroban `Map` model and the controller `Context` model
-(`FunsExternal.lean`, "Map" and "Context" sections), used by the risk-totals
-and liquidation proofs:
-
-* `mapLookup`: the value `Map::get` returns, as a plain function;
-* `cached_price_ok` / `cached_market_index_ok`: a cached entry is returned
-  converted, and the context is unchanged;
-* `load_markets_cached`: `load_markets` changes nothing when every key's price
-  and index are already cached;
-* `iter_typed_positions_spec` / `iter_debt_positions_spec`: the stand-in
-  iterators yield the map's entries in order, converted field by field.
--/
 import SorobanLeanAeneas.ResultLemmas
 import ControllerAeneas.Proofs.Basic
 
-open Aeneas Aeneas.Std Result
-open controller_aeneas
+open Aeneas Aeneas.Std Result controller_aeneas
 
 set_option maxRecDepth 20000
 
 namespace ControllerAeneas.Proofs
 
 open Classical in
-/-- The value the `Map` model returns for `k`: the value of the first entry
-with key `k`, if any. -/
 noncomputable def mapLookup {K V : Type} (m : List (K × V)) (k : K) : Option V :=
   (m.find? (fun e => decide (e.1 = k))).map Prod.snd
 
-/-- `Map::get` is `mapLookup`. -/
 theorem map_get_eq {K V : Type} (m : aeneas_soroban_shim.Map K V) (k : K) :
     aeneas_soroban_shim.Map.get m k = ok (mapLookup m k) := rfl
 
 open Classical in
-/-- A key with a value is present in the entry list. -/
 theorem mapLookup_some_any {K V : Type} (m : List (K × V)) (k : K) (v : V)
     (h : mapLookup m k = some v) : m.any (fun e => decide (e.1 = k)) = true := by
   unfold mapLookup at h
   cases hf : m.find? (fun e => decide (e.1 = k)) with
-  | none => rw [hf] at h; simp at h
+  | none => simp [hf] at h
   | some e =>
-    have := List.find?_some hf
-    rw [List.any_eq_true]
-    exact ⟨e, List.mem_of_find?_eq_some hf, this⟩
+    have h1 := List.find?_some hf
+    exact List.any_eq_true.mpr ⟨e, List.mem_of_find?_eq_some hf, h1⟩
 
-/-- `i128::from(u32)` keeps the value. -/
 theorem i128_from_u32_val (x : Std.U32) :
     I128.Insts.CoreConvertFromU32.from x ⦃ y => y.val = x.val ⦄ :=
   SorobanLeanAeneas.ResultLemmas.i128_from_u32_spec x
 
-/-- `Context::cached_price` on a cached asset returns the cached feed
-(`price = price_wad`, same decimals) and leaves the context unchanged. -/
 theorem cached_price_ok (ctx : context.Context) (a : aeneas_soroban_shim.Address)
     (raw : types.PriceFeedRaw) (h : mapLookup ctx.token_prices a = some raw) :
     context.Context.cached_price ctx a =
@@ -58,11 +36,8 @@ theorem cached_price_ok (ctx : context.Context) (a : aeneas_soroban_shim.Address
   unfold context.Context.cached_price
   simp [aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone, map_get_eq, h,
     core.option.Option.unwrap_or_else, core.convert.IntoFrom.into,
-    types.PriceFeed.Insts.CoreConvertFromShared0PriceFeedRaw,
     types.PriceFeed.Insts.CoreConvertFromShared0PriceFeedRaw.from]
 
-/-- `Context::cached_market_index` on a cached key returns the cached index
-and leaves the context unchanged. -/
 theorem cached_market_index_ok (ctx : context.Context) (k : types.HubAssetKey)
     (raw : types.MarketIndexRaw) (h : mapLookup ctx.market_indexes k = some raw) :
     context.Context.cached_market_index ctx k =
@@ -71,16 +46,13 @@ theorem cached_market_index_ok (ctx : context.Context) (k : types.HubAssetKey)
   simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
     aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone, map_get_eq, h,
     core.convert.IntoFrom.into, core.clone.impls.CloneU32.clone,
-    types.MarketIndex.Insts.CoreConvertFromShared0MarketIndexRaw,
     types.MarketIndex.Insts.CoreConvertFromShared0MarketIndexRaw.from]
 
-/-- A context serves a key when the price of its asset and its index are cached. -/
 def Serves (ctx : context.Context) (k : types.HubAssetKey) : Prop :=
   (∃ p, mapLookup ctx.token_prices k.asset = some p) ∧
   (∃ i, mapLookup ctx.market_indexes k = some i)
 
 open Classical in
-/-- `load_markets` leaves a context that already serves every key unchanged. -/
 theorem load_markets_cached (ctx : context.Context) (keys : List types.HubAssetKey)
     (h : ∀ k ∈ keys, Serves ctx k) :
     context.Context.load_markets ctx keys = ok ctx := by
@@ -89,25 +61,18 @@ theorem load_markets_cached (ctx : context.Context) (keys : List types.HubAssetK
   | nil => rfl
   | cons k ks ih =>
     obtain ⟨⟨p, hp⟩, ⟨i, hi⟩⟩ := h k (by simp)
-    simp only [List.foldlM_cons]
-    have hp' := mapLookup_some_any _ _ _ hp
-    have hi' := mapLookup_some_any _ _ _ hi
-    simp only [List.any_eq_true, decide_eq_true_eq] at hp' hi'
     have h1 : loadOne ctx k = ok ctx := by
       unfold loadOne
-      obtain ⟨e1, he1, he1k⟩ := hp'
-      obtain ⟨e2, he2, he2k⟩ := hi'
+      obtain ⟨e1, he1, he1k⟩ := List.any_eq_true.mp (mapLookup_some_any _ _ _ hp)
+      obtain ⟨e2, he2, he2k⟩ := List.any_eq_true.mp (mapLookup_some_any _ _ _ hi)
       have c1 : (ctx.token_prices : List _).any (fun e => decide (e.1 = k.asset)) = true :=
-        List.any_eq_true.mpr ⟨e1, he1, by simp [he1k]⟩
+        List.any_eq_true.mpr ⟨e1, he1, by simp_all⟩
       have c2 : (ctx.market_indexes : List _).any (fun e => decide (e.1 = k)) = true :=
-        List.any_eq_true.mpr ⟨e2, he2, by simp [he2k]⟩
+        List.any_eq_true.mpr ⟨e2, he2, by simp_all⟩
       simp only [c1, c2, ↓reduceIte, bind_ok]
-    rw [h1, bind_tc_ok]
+    simp only [List.foldlM_cons, h1, bind_tc_ok]
     exact ih (fun k' hk' => h k' (by simp [hk']))
 
-/-- Entry-wise conversion `AccountPositionRaw → AccountPosition` (production
-`From` impl): same key, same scaled amount, the four `u32` parameters as the
-same numbers. -/
 def TypedOf (e : types.HubAssetKey × types.AccountPositionRaw)
     (t : types.HubAssetKey × types.AccountPosition) : Prop :=
   t.1 = e.1 ∧ t.2.scaled_amount = e.2.scaled_amount ∧
@@ -116,7 +81,6 @@ def TypedOf (e : types.HubAssetKey × types.AccountPositionRaw)
   t.2.loan_to_value.val = e.2.loan_to_value.val ∧
   t.2.liquidation_fees.val = e.2.liquidation_fees.val
 
-/-- `AccountPosition::from(&raw)` converts field by field. -/
 theorem account_position_from_spec (r : types.AccountPositionRaw) :
     types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from r ⦃ p =>
       p.scaled_amount = r.scaled_amount ∧
@@ -151,20 +115,15 @@ theorem iter_typed_positions_loop_spec :
   intro m
   induction m with
   | nil =>
-    intro out
-    unfold storage.iter_typed_positions_loop; rw [loop]
+    intro out; unfold storage.iter_typed_positions_loop; rw [loop]
     simp [storage.iter_typed_positions_loop.body,
       aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
   | cons e m ih =>
-    intro out
-    obtain ⟨k, r⟩ := e
-    rw [iter_typed_positions_loop_cons]
+    intro out; obtain ⟨k, r⟩ := e; rw [iter_typed_positions_loop_cons]
     step with account_position_from_spec r as ⟨p, hp1, hp2, hp3, hp4, hp5⟩
     step with ih (out ++ [(k, p)]) as ⟨res, l, hl, hf⟩
-    refine ⟨(k, p) :: l, by simp [hl], ?_⟩
-    exact List.Forall₂.cons (R := TypedOf) ⟨rfl, hp1, hp2, hp3, hp4, hp5⟩ hf
+    exact ⟨(k, p) :: l, by simp [hl], List.Forall₂.cons ⟨rfl, hp1, hp2, hp3, hp4, hp5⟩ hf⟩
 
-/-- **`iter_typed_positions` yields every entry, in order, converted.** -/
 theorem iter_typed_positions_spec (m : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw) :
     storage.iter_typed_positions m ⦃ l => List.Forall₂ TypedOf m l ⦄ := by
   unfold storage.iter_typed_positions
@@ -192,18 +151,14 @@ theorem iter_debt_positions_loop_spec :
   intro m
   induction m with
   | nil =>
-    intro out
-    unfold storage.iter_debt_positions_loop; rw [loop]
+    intro out; unfold storage.iter_debt_positions_loop; rw [loop]
     simp [storage.iter_debt_positions_loop.body,
       aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
   | cons e m ih =>
-    intro out
-    obtain ⟨k, dr⟩ := e
-    rw [iter_debt_positions_loop_cons]
+    intro out; obtain ⟨k, dr⟩ := e; rw [iter_debt_positions_loop_cons]
     step with ih (out ++ [(k, { scaled_amount := dr.scaled_amount })]) as ⟨res, hres⟩
     simp [hres]
 
-/-- **`iter_debt_positions` yields every entry, in order, converted.** -/
 theorem iter_debt_positions_spec (m : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw) :
     storage.iter_debt_positions m ⦃ l =>
       l = (m : List _).map (fun e => (e.1, ({ scaled_amount := e.2.scaled_amount } : types.DebtPosition))) ⦄ := by

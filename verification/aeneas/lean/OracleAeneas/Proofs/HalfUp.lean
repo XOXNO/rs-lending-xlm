@@ -1,15 +1,6 @@
-/-
-`fp_core::try_mul_div_half_up` (as compiled into the oracle crate): for
-non-negative `x`, `y` and positive `d` it returns `Some q` with `q` the exact
-half-up quotient of `x*y/d`, or `None` exactly when that quotient does not fit
-`i128`. It never aborts. Negative inputs and a non-positive divisor give `None`.
--/
 import OracleAeneas.Proofs.Host
 import FixedPoint.HalfUpSpec
 import SorobanLeanAeneas.ResultLemmas
-
-/- A plain (non-`module`) file: the signed checked operations of the Aeneas
-library are only reachable from non-module files (see WRITING-PROOFS.md). -/
 
 open Aeneas Aeneas.Std Result
 open FixedPoint.Spec FixedPoint.HalfUpSpec
@@ -18,21 +9,10 @@ open oracle_aeneas
 
 namespace OracleAeneas.Proofs
 
-/-- The product of two `i128` values lies strictly inside the host `I256` range. -/
 theorem i128_prod_bounds (x y : Std.I128) :
-    -2^254 ≤ x.val * y.val ∧ x.val * y.val ≤ 2^254 := by
-  have hx := i128_bounds x; have hy := i128_bounds y
-  have : (x.val * y.val).natAbs ≤ 2^254 := by
-    rw [Int.natAbs_mul]
-    calc x.val.natAbs * y.val.natAbs ≤ 2^127 * 2^127 := Nat.mul_le_mul (by omega) (by omega)
-      _ = 2^254 := by norm_num
-  omega
+    -2^254 ≤ x.val * y.val ∧ x.val * y.val ≤ 2^254 :=
+  SorobanLeanAeneas.SdkModels.I256.i128_mul_bound x y
 
-/-- **`try_mul_div_half_up` is the exact half-up quotient or `None`.** For
-`x ≥ 0`, `y ≥ 0`, `d > 0` it returns (never aborts) `Some q` with
-`IsHalfUp (x*y) d q`, or `None`, and `None` only when the half-up quotient is
-at least `2^127` (does not fit `i128`). Both the native path and the `I256`
-fallback are covered. -/
 theorem try_mul_div_half_up_spec (env : aeneas_oracle_shim.Env) (x y d : Std.I128)
     (hx : 0 ≤ x.val) (hy : 0 ≤ y.val) (hd : 0 < d.val) :
     math.fp_core.try_mul_div_half_up env x y d ⦃ o =>
@@ -44,17 +24,15 @@ theorem try_mul_div_half_up_spec (env : aeneas_oracle_shim.Env) (x y d : Std.I12
   have hnn : 0 ≤ x.val * y.val := Int.mul_nonneg hx hy
   have hhu := isHalfUp_tdiv (x.val * y.val) d.val hnn hd
   unfold math.fp_core.try_mul_div_half_up
-  have hx' : ¬ (x < 0#i128) := by simp [IScalar.lt_equiv]; omega
-  have hy' : ¬ (y < 0#i128) := by simp [IScalar.lt_equiv]; omega
-  have hd' : ¬ (d ≤ 0#i128) := by simp [IScalar.le_equiv]; omega
-  simp only [hx', hy', hd', ↓reduceIte]
+  simp only [show ¬ (x < 0#i128) by simp [IScalar.lt_equiv]; omega,
+    show ¬ (y < 0#i128) by simp [IScalar.lt_equiv]; omega,
+    show ¬ (d ≤ 0#i128) by simp [IScalar.le_equiv]; omega, ↓reduceIte]
   step as ⟨half, hhalf⟩
   have hhalf' : half.val = d.val / 2 := by rw [hhalf, Int.tdiv_eq_ediv_of_nonneg (by omega)]
   rw [← hhalf] at hhu
   simp only [lift, bind_ok]
   rw [show I128.checked_mul x y = core.num.checked_mul_IScalar x y from rfl]
   have hmul := core.num.checked_mul_IScalar_bv_spec x y
-  -- the widened path
   have wide : (do
       let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
       let i ← aeneas_oracle_shim.I256.mul x256 y256
@@ -66,9 +44,7 @@ theorem try_mul_div_half_up_spec (env : aeneas_oracle_shim.Env) (x y d : Std.I12
       | some q => IsHalfUp (x.val * y.val) d.val q.val
       | none => ∀ q : Int, IsHalfUp (x.val * y.val) d.val q → 2^127 ≤ q ⦄ := by
     unfold math.fp_core.to_i256_operands
-    step as ⟨a, ha⟩
-    step as ⟨b, hb2⟩
-    step as ⟨c, hc⟩
+    step as ⟨a, ha⟩; step as ⟨b, hb2⟩; step as ⟨c, hc⟩
     step as ⟨i, hi⟩
     · simp only [aeneas_oracle_shim.I256.InRange, ha, hb2, aeneas_oracle_shim.I256.MIN_eq,
         aeneas_oracle_shim.I256.MAX_eq]; omega
@@ -91,14 +67,9 @@ theorem try_mul_div_half_up_spec (env : aeneas_oracle_shim.Env) (x y d : Std.I12
     rw [← ho] at htm
     cases o with
     | none =>
-      intro q hq
-      have := IsHalfUp.unique hd hq hhu
-      simp only [IScalar.inBounds, IScalarTy.numBits] at htm
-      rw [this, hi3] at *; omega
-    | some v =>
-      obtain ⟨hv, _⟩ := htm
-      show IsHalfUp (x.val * y.val) d.val v.val
-      rw [hv, hi3]; exact hhu
+      intro q hq; have := IsHalfUp.unique hd hq hhu
+      simp only [IScalar.inBounds, IScalarTy.numBits] at htm; rw [this, hi3] at *; omega
+    | some v => show IsHalfUp _ _ v.val; rw [htm.1, hi3]; exact hhu
   cases hc : core.num.checked_mul_IScalar x y with
   | none => simp only [core.option.Option.and_then, bind_ok]; exact wide
   | some m =>
@@ -110,14 +81,9 @@ theorem try_mul_div_half_up_spec (env : aeneas_oracle_shim.Env) (x y d : Std.I12
     cases ha : core.num.checked_add_IScalar m half with
     | none => simp only [bind_ok]; exact wide
     | some s =>
-      rw [ha] at hadd; obtain ⟨_, _, hs, _⟩ := hadd
-      simp only [bind_ok]
-      step as ⟨q, hq⟩
-      show IsHalfUp (x.val * y.val) d.val q.val
-      rw [hq, hs, hm]; exact hhu
+      rw [ha] at hadd; obtain ⟨_, _, hs, _⟩ := hadd; simp only [bind_ok]
+      step as ⟨q, hq⟩; show IsHalfUp _ _ q.val; rw [hq, hs, hm]; exact hhu
 
-/-- `try_mul_div_half_up` returns `None` for a negative factor or a
-non-positive divisor, without aborting. -/
 theorem try_mul_div_half_up_rejects (env : aeneas_oracle_shim.Env) (x y d : Std.I128)
     (h : x.val < 0 ∨ y.val < 0 ∨ d.val ≤ 0) :
     math.fp_core.try_mul_div_half_up env x y d ⦃ o => o = none ⦄ := by
