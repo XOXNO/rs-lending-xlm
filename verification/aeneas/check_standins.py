@@ -15,10 +15,9 @@ whitespace removed:
 * VERBATIM: the stand-in item equals the production item.
 * SUBSET: every field / variant of the stand-in item is one of the production
   item's (the stand-in documents which ones it leaves out).
-* PINNED: the stand-in is an adaptation, so the production item's text is
-  pinned by hash. When production changes, the check fails; re-read the
-  stand-in against the new production code, then update the hash (the failure
-  message prints it).
+* PINNED: a stand-in adaptation or Lean source projection depends on a
+  production item's text. When production changes, the check fails; review
+  the model against the new code, then update the hash.
 
 Usage: ./check_standins.py     (exit status 1 on any mismatch)
 """
@@ -74,16 +73,25 @@ VERBATIM = [
         "const MAX_TWAP_RECORDS", "const MAX_SINGLE_SOURCE_SANITY_BAND_BPS",
         "const MAX_LP_SANITY_BAND_BPS",
     ]),
-    (f"{ENTR}/account.rs", [f"{PROD_CTRL}/account.rs"], ["enum AccountGuard"]),
+    (f"{ENTR}/account.rs", [f"{PROD_CTRL}/account.rs"], [
+        "enum AccountGuard", "fn update_or_remove_supply_position",
+        "fn update_or_remove_debt_position",
+    ]),
     (f"{ENTR}/positions.rs", [f"{PROD_CTRL}/positions/mod.rs", f"{PROD_CTRL}/positions/supply.rs", f"{PROD_CTRL}/positions/debt.rs"], [
         "struct LegOutcome", "enum LegDirection", "enum PositionSides", "enum FreezePolicy",
         "fn get_supply_position_or_panic", "fn get_debt_position_or_panic",
+        "fn make_pool_action",
         "enum WithdrawKind", "struct WithdrawalRequest", "struct RepaymentRequest",
+    ]),
+    (f"{ENTR}/positions.rs", [f"{PROD_CTRL}/positions/mod.rs"], [
+        "fn persist_account_positions", "fn finalize_position_flow",
     ]),
     (f"{ENTR}/risk.rs", [f"{PROD_CTRL}/risk/validation.rs"], [
         "fn require_authorized_caller", "fn require_not_flash_loaning",
     ]),
-    (f"{ENTR}/storage.rs", [f"{PROD_CTRL}/storage/account.rs"], ["fn with_flash_guard"]),
+    (f"{ENTR}/storage.rs", [f"{PROD_CTRL}/storage/account.rs"], [
+        "fn with_flash_guard", "fn set_supply_positions", "fn set_debt_positions",
+    ]),
 ]
 
 SUBSET = [
@@ -100,9 +108,13 @@ SUBSET = [
     ]),
 ]
 
-# Production items whose stand-in is an adaptation (see the stand-in's doc
-# comment). The hash is of the production item's normalised text.
+# Production items used by stand-in adaptations or Lean source projections.
+# The hash is of the production item's normalised text.
 PINNED = [
+    # Full-account-book proof uses the u64 domain of both controller position slots.
+    ("common/src/types/controller.rs", "enum ControllerKey", "d5508b28a5a8e02b"),
+    # ControllerAeneas.FunsExternal models this in-memory receiver-map update.
+    (f"{PROD_CTRL}/account.rs", "fn update_or_remove_supply_position", "c7ea79792feeedfb"),
     # Stand-in folds `cached_pool_address` + `fetch_pool_bulk_indexes` into one opaque fetch.
     (f"{PROD_CTRL}/context.rs", "impl Context :: fn cached_market_index", "dcef54937de712b4"),
     # Stand-ins build the same items into a vector (no `impl Iterator` / `map`).
@@ -117,6 +129,46 @@ PINNED = [
     ("contracts/pool/src/storage.rs", "fn read_state", "5c04601e269733a7"),
     ("contracts/pool/src/storage.rs", "fn load_state", "defc0809734a8d02"),
     ("contracts/pool/src/storage.rs", "fn write_state", "829dc8ceb238ec55"),
+    # Host cache reconstruction and the timestamp bridge follow this loader.
+    ("contracts/pool/src/cache/mod.rs", "fn load", "ba5f03f7bb8b207a"),
+    ("contracts/pool/src/cache/mod.rs", "fn commit", "38e1af2b532d9e82"),
+    # Transfer liquidation commits repayment before refund and seizure before
+    # payout. Source-order cash-gate proofs must be reviewed on any drift.
+    ("contracts/pool/src/ops/repay.rs", "fn apply", "6556c450907d1be9"),
+    ("contracts/pool/src/ops/repay.rs", "fn accounting", "ca4e0b53693c38f5"),
+    ("contracts/pool/src/ops/withdraw.rs", "fn apply", "6d5c7a3df058ea8a"),
+    ("contracts/pool/src/ops/withdraw.rs", "fn accounting", "593d4ed0979aa017"),
+    ("contracts/pool/src/cache/cash.rs", "fn transfer_out", "3b1d247aaf234e46"),
+    ("contracts/pool/src/cache/report.rs", "fn snapshot", "9ebd1e8608aa4c86"),
+    # SorobanBridge.NetSettlement projects these controller map reads, writes,
+    # merge updates, and finalization. Recheck that projection on source drift.
+    (f"{PROD_CTRL}/storage/account.rs", "fn write_side_map", "7d4feccd2d357c85"),
+    (f"{PROD_CTRL}/storage/account.rs", "fn get_supply_positions", "290f10a3f262338e"),
+    (f"{PROD_CTRL}/storage/account.rs", "fn get_debt_positions", "3a15666b8dc0e3e3"),
+    (f"{PROD_CTRL}/account.rs", "fn upsert_or_remove_position", "eef29110c7c1ceb4"),
+    (f"{PROD_CTRL}/positions/mod.rs", "fn persist_account_positions", "55b7a8e4d7a7aee5"),
+    (f"{PROD_CTRL}/positions/mod.rs", "fn finalize_position_flow", "1f9cd9a231f9dd5b"),
+    (f"{PROD_CTRL}/positions/supply.rs", "fn merge_withdraw_leg", "4c0adf0c1c46f2e8"),
+    (f"{PROD_CTRL}/positions/debt.rs", "fn merge_debt_leg", "d4b8bf47de32f9a0"),
+    # AllLegs and the credit-mode book theorem rely on these currently modeled
+    # controller routes. A hash change demands renewed source correspondence.
+    (f"{PROD_CTRL}/positions/liquidation/apply.rs", "fn apply_liquidation_share_credit", "1c08833a19940c83"),
+    (f"{PROD_CTRL}/positions/liquidation/apply.rs", "fn apply_liquidation_seizures", "1592d7e0e79fbaf0"),
+    (f"{PROD_CTRL}/positions/liquidation/apply.rs", "fn apply_liquidation_repayments", "96ed5b9468bf54d3"),
+    (f"{PROD_CTRL}/positions/liquidation/mod.rs", "fn process_liquidation", "7e45bbfc4d03dfdc"),
+    # Bad-debt batch proof projects these source loops, pool commit order,
+    # and final map removal. A drift requires renewed source correspondence.
+    (f"{PROD_CTRL}/positions/liquidation/bad_debt.rs", "fn execute_bad_debt_cleanup", "1e3785ed7f7172ec"),
+    (f"{PROD_CTRL}/storage/account.rs", "fn try_get_account", "943592f8eb8a6065"),
+    (f"{PROD_CTRL}/storage/account.rs", "fn remove_account_entry", "033945c08514725f"),
+    ("contracts/pool/src/ops/mod.rs", "fn run_batch", "e4461c63dd87f5c7"),
+    ("contracts/pool/src/ops/seize.rs", "fn apply", "a0a6a3c6075b122d"),
+    # Accrual-before-settlement order and the committed cache projection.
+    ("contracts/pool/src/ops/net_settle.rs", "fn apply", "6940d5ee65c55f20"),
+    ("contracts/pool/src/events.rs", "fn emit_market_state_batch", "1b347c85e4f41d41"),
+    ("contracts/pool/src/lib.rs", "fn seize_positions", "e8b5d0e3209ba524"),
+    (f"{PROD_CTRL}/markets.rs", "fn claim_revenue_for_asset", "7d9575ca526cdcb4"),
+    (f"{PROD_CTRL}/markets.rs", "fn update_indexes", "caadc084e1350555"),
 ]
 
 
@@ -246,8 +298,8 @@ def main() -> int:
         digest = hashlib.sha256(squash(item).encode()).hexdigest()[:16]
         if digest != pinned:
             errors.append(
-                f"{prod}: `{sel}` changed (hash {digest}, pinned {pinned or 'none'}). Re-read its "
-                f"stand-in against the new production code, then pin {digest} in PINNED."
+                f"{prod}: `{sel}` changed (hash {digest}, pinned {pinned or 'none'}). Review its "
+                f"stand-in or Lean projection against the new production code, then pin {digest} in PINNED."
             )
     for e in errors:
         print(f"check_standins: {e}", file=sys.stderr)

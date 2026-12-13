@@ -9,15 +9,63 @@ set_option maxHeartbeats 1000000
 
 namespace PoolAeneas.Proofs
 
-theorem net_settle_apply_spec (env : Env) (entry : types.pool.PoolNetSettleEntry)
-    (c : market_cache.Cache) (hsync : ops.synced_market env entry.hub_asset = ok c)
+/-- The extracted leg with its market-loading computation supplied by the caller.
+The correspondence lemma checks that substituting the extracted load recovers the
+generated entrypoint, including guard ordering. -/
+def netSettleWithLoad
+  (env : Env) (entry : types.pool.PoolNetSettleEntry)
+  (loaded : Result market_cache.Cache) :
+  Result (types.pool.PoolNetSettleResult × types.pool.MarketStateSnapshot)
+  := do
+  validation.require_nonneg_amount env entry.amount
+  validation.require_nonneg_amount env entry.supply_position.scaled_amount
+  validation.require_nonneg_amount env entry.debt_position.scaled_amount
+  let cache ← loaded
+  let supply_position ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      entry.supply_position.scaled_amount
+  let debt_position ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      entry.debt_position.scaled_amount
+  let (burned_supply, burned_debt, gross_amount) ←
+    market_cache.scale.Cache.resolve_net_settle cache entry.amount
+      supply_position debt_position
+  if gross_amount = 0#i128
+  then ok ()
+  else
+    do
+    let i ← math.fp.Ray.raw burned_supply
+    massert (i > 0#i128)
+    let i1 ← math.fp.Ray.raw burned_debt
+    massert (i1 > 0#i128)
+  let cache1 ← market_cache.shares.Cache.burn_supply cache burned_supply
+  let cache2 ← market_cache.shares.Cache.burn_debt cache1 burned_debt
+  guards.require_supply_for_debt env cache2
+  let snapshot ← market_cache.Cache.commit cache2
+  let r ← math.fp.Ray.checked_sub supply_position env burned_supply
+  let i ← math.fp.Ray.raw r
+  let r1 ← math.fp.Ray.checked_sub debt_position env burned_debt
+  let i1 ← math.fp.Ray.raw r1
+  let mir ← market_cache.report.Cache.market_index cache2
+  ok
+    ({
+       supply_position := { scaled_amount := i },
+       debt_position := { scaled_amount := i1 },
+       market_index := mir,
+       settled_amount := gross_amount
+     }, snapshot)
+theorem net_settle_apply_eq_with_load (env : Env) (entry : types.pool.PoolNetSettleEntry) :
+    ops.net_settle.apply env entry = netSettleWithLoad env entry (ops.synced_market env entry.hub_asset) := rfl
+
+theorem net_settle_with_load_spec (env : Env) (entry : types.pool.PoolNetSettleEntry)
+    (loaded : Result market_cache.Cache) (c : market_cache.Cache) (hsync : loaded = ok c)
     (hinv : PoolInv c) (hdec : c.params.asset_decimals.val ≤ 18)
     (hfitS : ∃ q : Int, IsFloor (entry.supply_position.scaled_amount.val * c.supply_index.val)
       (10^27) q ∧ q < 2^127)
     (hfitD : ∃ q : Int, IsCeil (entry.debt_position.scaled_amount.val * c.borrow_index.val)
       (10^27) q ∧ q < 2^127)
     (r : types.pool.PoolNetSettleResult × types.pool.MarketStateSnapshot)
-    (h : ops.net_settle.apply env entry = ok r) :
+    (h : netSettleWithLoad env entry loaded = ok r) :
     let ss := entry.supply_position.scaled_amount.val
     let ds := entry.debt_position.scaled_amount.val
     let g := r.1.settled_amount.val
@@ -41,10 +89,10 @@ theorem net_settle_apply_spec (env : Env) (entry : types.pool.PoolNetSettleEntry
       c'.borrowed.val = c.borrowed.val - (ds - nd) ∧
       c' = { c with supplied := c'.supplied, borrowed := c'.borrowed } := by
   intro ss ds g ns nd
-  unfold ops.net_settle.apply at h
+  unfold netSettleWithLoad at h
   obtain ⟨_, h1, h⟩ := bind_eq_ok h; obtain ⟨_, h2, h⟩ := bind_eq_ok h; obtain ⟨_, h3, h⟩ := bind_eq_ok h
   have hamt := nonneg_of_ok _ _ _ h1; have hss := nonneg_of_ok _ _ _ h2; have hds := nonneg_of_ok _ _ _ h3
-  have h := sync_bind_ok hsync h
+  rw [hsync, bind_ok] at h
   rw [ray_from_same, bind_ok, ray_from_same, bind_ok] at h
   obtain ⟨⟨bs, bd, gr⟩, hrn, h⟩ := bind_eq_ok h; obtain ⟨_, hif, h⟩ := bind_eq_ok h
   obtain ⟨c1, hc1, h⟩ := bind_eq_ok h; obtain ⟨c2, hc2, h⟩ := bind_eq_ok h
@@ -97,11 +145,42 @@ theorem net_settle_apply_spec (env : Env) (entry : types.pool.PoolNetSettleEntry
     fun hp he => by rw [hrsv, hgF hp he]; omega, fun hp he => by rw [hrdv, hgD hp he]; omega,
     fun hp hl => by rw [hrsv]; simpa using hpS hp hl, fun hp hl => by rw [hrdv]; simpa using hpD hp hl⟩
 
-theorem seize_apply_spec (env : Env) (entry : types.pool.PoolSeizeEntry)
-    (c : market_cache.Cache) (hsync : ops.synced_market env entry.hub_asset = ok c)
+-- Recover the existing entrypoint spec by the definitional equality above.
+abbrev net_settle_apply_spec (env : Env) (entry : types.pool.PoolNetSettleEntry) :=
+  net_settle_with_load_spec env entry (ops.synced_market env entry.hub_asset)
+
+/-- The extracted leg with its market-loading computation supplied by the caller.
+The correspondence lemma checks that substituting the extracted load recovers the
+generated entrypoint, including guard ordering. -/
+def seizeWithLoad
+  (env : Env) (entry : types.pool.PoolSeizeEntry)
+  (loaded : Result market_cache.Cache) :
+  Result types.pool.MarketStateSnapshot
+  := do
+  validation.require_nonneg_amount env entry.position.scaled_amount
+  let cache ← loaded
+  let position ←
+    math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
+      entry.position.scaled_amount
+  let cache1 ←
+    match entry.side with
+    | types.shared.AccountPositionType.Deposit =>
+      market_cache.shares.Cache.absorb_supply_as_revenue cache position
+    | types.shared.AccountPositionType.Borrow =>
+      do
+      let bad_debt ←
+        market_cache.scale.Cache.unscale_borrow_ceil_ray cache position
+      let cache2 ← interest.apply_bad_debt_to_supply_index cache bad_debt
+      market_cache.shares.Cache.burn_debt cache2 position
+  market_cache.Cache.commit cache1
+theorem seize_apply_eq_with_load (env : Env) (entry : types.pool.PoolSeizeEntry) :
+    ops.seize.apply env entry = seizeWithLoad env entry (ops.synced_market env entry.hub_asset) := rfl
+
+theorem seize_with_load_spec (env : Env) (entry : types.pool.PoolSeizeEntry)
+    (loaded : Result market_cache.Cache) (c : market_cache.Cache) (hsync : loaded = ok c)
     (hinv : PoolInv c)
     (hV : ∃ V : Int, IsHalfUp (c.supplied.val * c.supply_index.val) (10^27) V ∧ V < 2^127)
-    (r : types.pool.MarketStateSnapshot) (h : ops.seize.apply env entry = ok r) :
+    (r : types.pool.MarketStateSnapshot) (h : seizeWithLoad env entry loaded = ok r) :
     0 ≤ entry.position.scaled_amount.val ∧
     ∃ c' : market_cache.Cache, r = snapOf c' ∧ PoolInv c' ∧ c'.cash = c.cash ∧
       (entry.side = .Deposit →
@@ -111,9 +190,9 @@ theorem seize_apply_spec (env : Env) (entry : types.pool.PoolSeizeEntry)
         c'.borrowed.val = c.borrowed.val - entry.position.scaled_amount.val ∧
         c'.supply_index.val ≤ c.supply_index.val ∧
         c' = { c with borrowed := c'.borrowed, supply_index := c'.supply_index }) := by
-  unfold ops.seize.apply at h
+  unfold seizeWithLoad at h
   obtain ⟨_, h1, h⟩ := bind_eq_ok h; have hp := nonneg_of_ok _ _ _ h1
-  have h := sync_bind_ok hsync h; rw [ray_from_same, bind_ok] at h
+  rw [hsync, bind_ok] at h; rw [ray_from_same, bind_ok] at h
   obtain ⟨c1, hc1, h⟩ := bind_eq_ok h; rw [commit_eq, ok.injEq] at h; subst h
   refine ⟨hp, c1, rfl, ?_⟩
   cases hside : entry.side with
@@ -148,6 +227,10 @@ theorem seize_apply_spec (env : Env) (entry : types.pool.PoolSeizeEntry)
       by rw [hc1e, hc2e]; exact hinv.bi_hi⟩, by rw [hc1e, hc2e], (fun h => nomatch h),
       fun _ => ⟨by rw [hbor1, show c2.borrowed = c.borrowed by rw [hc2e]],
         by rw [hsi1]; exact hsi2.2, by rw [hc1e, hc2e]⟩⟩
+
+-- Recover the existing entrypoint spec by the definitional equality above.
+abbrev seize_apply_spec (env : Env) (entry : types.pool.PoolSeizeEntry) :=
+  seize_with_load_spec env entry (ops.synced_market env entry.hub_asset)
 
 theorem backing_shortfall_nonneg (c : market_cache.Cache) (sf : Std.I128)
     (h : guards.backing_shortfall c = ok sf) : 0 ≤ sf.val := by

@@ -2431,6 +2431,10 @@ theorem controllerCleanupBurn_indebted_rolls_back (controllerAddr : Auth.Contrac
   · exact absurd hBp hIndebted
   · simp [controllerCleanupAccountAndBurnNft, hAcc, hBp, Result.fail_eq_vis]; congr 1; funext x; exact PEmpty.elim x
 
+/-- Controller account/NFT removal projection only. Production first calls
+`pool_seize_positions` for every remaining supply and debt position and updates
+spoke usage. This definition omits those writes, so its successful gate spec
+alone does not establish pool accounting or complete cleanup correspondence. -/
 def executeBadDebtCleanupHost (controllerAddr : Auth.ContractId) (env : EnvState)
     (accountId : Nat) (_acc : types.Account) (totals : risk.totals.AccountRiskTotals) :
     Result EnvState := do
@@ -3107,7 +3111,7 @@ private theorem wAgg_two_same :
   unfold payment_legs.aggregate_positive_payments
   simp [validation.require_non_empty_payments, aeneas_soroban_shim.Vec.is_empty, massert,
     aeneas_soroban_shim.Vec.new, aeneas_soroban_shim.Map.new,
-    Shared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter,
+    ControllerShared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter,
     aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter]
   rw [hStep0, bind_ok]; exact hLoop1
 

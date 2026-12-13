@@ -133,6 +133,15 @@ fn hf_division_rounds_against_borrower(e: Env, weighted: i128, debt: i128) {
     let half_up = Wad::from(weighted).div(&e, Wad::from(debt));
     cvlr_assert!(floor.raw() <= half_up.raw());
 }
+
+/// The saturating floor division used by controller health-factor calculation
+/// returns the numerator when debt is one WAD, including the widened path.
+#[rule]
+fn hf_saturating_unit_debt_identity(e: Env, weighted: i128) {
+    cvlr_assume!(weighted >= 0);
+    let hf = Wad::from(weighted).div_floor_saturating(&e, Wad::ONE);
+    cvlr_assert!(hf.raw() == weighted);
+}
 #[rule]
 fn hf_floor_at_least_one_when_collateral_covers_debt(e: Env, weighted: i128, debt: i128) {
     cvlr_assume!((1..=1_000_000 * WAD).contains(&debt));

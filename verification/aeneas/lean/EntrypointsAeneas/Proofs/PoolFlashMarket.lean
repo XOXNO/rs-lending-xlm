@@ -177,6 +177,43 @@ theorem flash_prepare_enforces_gates (env : aeneas_entrypoints_shim.Env)
   exact ⟨(require_positive_amount_iff env amount).mp hpos, massert_eq_ok hfl,
     by simpa [ge_iff_le, IScalar.le_equiv] using massert_eq_ok hres⟩
 
+/-- The extracted flash wrapper cannot complete a positive loan with this
+stateless `hostTokenBalance` interpretation. The pre-transfer and post-payout
+reads are the same function call, while the source requires a decrease by the
+positive principal. Successful flash accounting must therefore be proved in
+the stateful host bridge rather than inferred from a vacuous `apply = ok`.
+-/
+theorem flash_apply_no_success_in_stateless_balance_model
+    (env : aeneas_entrypoints_shim.Env)
+    (hub_asset : common.types.pool.HubAssetKey)
+    (initiator receiver : aeneas_entrypoints_shim.Address)
+    (amount : Std.I128) (data : aeneas_entrypoints_shim.Bytes)
+    (fee : Std.I128)
+    (hApply : pool_ops_aeneas.ops.flash.apply env hub_asset initiator receiver
+      amount data = ok fee) : False := by
+  unfold pool_ops_aeneas.ops.flash.apply at hApply
+  obtain ⟨cache, hPrep, hApply⟩ := bind_eq_ok hApply
+  have hPos := (flash_prepare_enforces_gates env hub_asset amount cache hPrep).1
+  obtain ⟨_, _, hApply⟩ := bind_eq_ok hApply
+  obtain ⟨pool, _, hApply⟩ := bind_eq_ok hApply
+  obtain ⟨mp, _, hApply⟩ := bind_eq_ok hApply
+  obtain ⟨asset, _, hApply⟩ := bind_eq_ok hApply
+  obtain ⟨pre, hPre, hApply⟩ := bind_eq_ok hApply
+  obtain ⟨terms, hTerms, hApply⟩ := bind_eq_ok hApply
+  obtain ⟨_, _, hApply⟩ := bind_eq_ok hApply
+  obtain ⟨_, hPayoutCheck, _⟩ := bind_eq_ok hApply
+  have hPre' : hostTokenBalance asset pool = ok pre := by
+    simpa [aeneas_entrypoints_shim.token.Client.balance] using hPre
+  have hPost := (flash_require_balance_iff env asset
+    pool terms.balance_after_payout).mp hPayoutCheck
+  have hEq : pre = terms.balance_after_payout := by
+    rw [hPre'] at hPost
+    simpa only [ok.injEq] using hPost
+  have hTermsSpec := flash_terms_reconciliation env amount pre
+    mp.flashloan_fee terms hTerms
+  rw [← hEq] at hTermsSpec
+  omega
+
 theorem flash_book_fee_spec
     (cache cache' : pool_ops_aeneas.market_cache.Cache) (fee : Std.I128)
     (h : pool_ops_aeneas.ops.flash.book_fee cache fee = ok cache') :

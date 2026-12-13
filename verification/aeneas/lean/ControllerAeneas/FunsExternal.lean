@@ -43,7 +43,7 @@ def aeneas_soroban_shim.Vec.remove {T : Type _} (v : aeneas_soroban_shim.Vec T) 
   if i.val < (v : List T).length then ok (some (), List.eraseIdx (v : List T) i.val) else ok (none, v)
 def aeneas_soroban_shim.Vec.append {T : Type _} (v w : aeneas_soroban_shim.Vec T) : Result (aeneas_soroban_shim.Vec T) := ok ((v : List T) ++ (w : List T))
 def aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter {T : Type _} (v : aeneas_soroban_shim.Vec T) : Result (aeneas_soroban_shim.VecIter T) := ok v
-def Shared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter {T : Type _} (v : aeneas_soroban_shim.Vec T) : Result (aeneas_soroban_shim.VecIter T) := ok v
+def ControllerShared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter {T : Type _} (v : aeneas_soroban_shim.Vec T) : Result (aeneas_soroban_shim.VecIter T) := ok v
 
 def aeneas_soroban_shim.Map.new (K : Type _) (V : Type _) (_ : aeneas_soroban_shim.Env) : Result (aeneas_soroban_shim.Map K V) := ok ([] : List (K × V))
 open Classical in
@@ -88,20 +88,44 @@ def context.Context.require_spoke_asset (ctx : context.Context) (spoke : Std.U32
 opaque spokeExitOk : Std.U32 → spoke_usage.UsageSide → types.HubAssetKey → math.fp.Ray → Bool := fun _ _ _ _ => true
 def context.Context.apply_spoke_exit (ctx : context.Context) (spoke : Std.U32) (side : spoke_usage.UsageSide) (k : types.HubAssetKey) (d : math.fp.Ray) : Result context.Context :=
   if spokeExitOk spoke side k d then ok ctx else fail .panic
-def context.Context.record_supply_position_update (ctx : context.Context) (_ : events.PositionAction) (_ : types.HubAssetKey) (_ _ : Std.I128) (_ : types.AccountPosition) : Result context.Context := ok ctx
-opaque spokeFlagsAllow : Std.U32 → types.HubAssetKey → positions.FreezePolicy → Bool := fun _ _ _ => true
-def positions.enforce_spoke_asset_flags (_ : aeneas_soroban_shim.Env) (ctx : context.Context) (spoke : Std.U32) (k : types.HubAssetKey) (p : positions.FreezePolicy) : Result context.Context :=
+def context.Context.record_supply_position_update (ctx : context.Context) (_ : events.ControllerPositionAction) (_ : types.HubAssetKey) (_ _ : Std.I128) (_ : types.AccountPosition) : Result context.Context := ok ctx
+opaque spokeFlagsAllow : Std.U32 → types.HubAssetKey → positions.ControllerFreezePolicy → Bool := fun _ _ _ => true
+def positions.enforce_spoke_asset_flags (_ : aeneas_soroban_shim.Env) (ctx : context.Context) (spoke : Std.U32) (k : types.HubAssetKey) (p : positions.ControllerFreezePolicy) : Result context.Context :=
   if spokeFlagsAllow spoke k p then ok ctx else fail .panic
 opaque transferReceived : aeneas_soroban_shim.Address → aeneas_soroban_shim.Address → aeneas_soroban_shim.Address → Std.I128 → Std.I128 := fun _ _ _ a => a
-def payment_legs.transfer_amount_measured (_ : aeneas_soroban_shim.Env) (asset src dst : aeneas_soroban_shim.Address) (amount : Std.I128) (_ : errors.GenericError) : Result Std.I128 :=
+def payment_legs.transfer_amount_measured (_ : aeneas_soroban_shim.Env) (asset src dst : aeneas_soroban_shim.Address) (amount : Std.I128) (_ : errors.ControllerGenericError) : Result Std.I128 :=
   if 0 < amount.val then ok (transferReceived asset src dst amount) else fail .panic
 
-opaque positions.apply_repay_batch : aeneas_soroban_shim.Env → types.Account → aeneas_soroban_shim.Address → events.PositionAction → aeneas_soroban_shim.Vec types.PoolAction → context.Context →
+opaque positions.apply_repay_batch : aeneas_soroban_shim.Env → types.Account → aeneas_soroban_shim.Address → events.ControllerPositionAction → aeneas_soroban_shim.Vec types.PoolAction → context.Context →
     Result (aeneas_soroban_shim.Vec types.PoolPositionMutation × types.Account × context.Context)
-opaque positions.apply_withdraw_batch : aeneas_soroban_shim.Env → types.Account → aeneas_soroban_shim.Address → positions.WithdrawKind → events.PositionAction → aeneas_soroban_shim.Vec types.PoolWithdrawEntry → context.Context →
+opaque positions.apply_withdraw_batch : aeneas_soroban_shim.Env → types.Account → aeneas_soroban_shim.Address → positions.ControllerWithdrawKind → events.ControllerPositionAction → aeneas_soroban_shim.Vec types.PoolWithdrawEntry → context.Context →
     Result (aeneas_soroban_shim.Vec types.PoolPositionMutation × types.Account × context.Context)
 opaque external.pool.pool_seize_positions_call : aeneas_soroban_shim.Env → aeneas_soroban_shim.Address → aeneas_soroban_shim.Vec types.PoolSeizeEntry → Result Unit
 opaque account_store.cleanup_account_if_empty : aeneas_soroban_shim.Env → types.Account → Std.U64 → Result Unit
-opaque account_store.update_or_remove_supply_position : types.Account → types.HubAssetKey → types.AccountPosition → Result types.Account
+open Classical in
+/-- Production `account::update_or_remove_supply_position` removes a zero
+scaled position and otherwise writes its raw fields into the in-memory map.
+This is the explicit host interpretation of the opaque extraction boundary. -/
+noncomputable def account_store.update_or_remove_supply_position
+    (account : types.Account) (key : types.HubAssetKey)
+    (position : types.AccountPosition) : Result types.Account := do
+  if position.scaled_amount.val = 0 then
+    ok { account with supply_positions :=
+      (account.supply_positions : List (types.HubAssetKey ×
+        types.AccountPositionRaw)).filter (fun entry => entry.1 ≠ key) }
+  else
+    let threshold ← lift (IScalar.hcast .U32 position.liquidation_threshold)
+    let bonus ← lift (IScalar.hcast .U32 position.liquidation_bonus)
+    let ltv ← lift (IScalar.hcast .U32 position.loan_to_value)
+    let fees ← lift (IScalar.hcast .U32 position.liquidation_fees)
+    let raw : types.AccountPositionRaw := {
+      scaled_amount := position.scaled_amount,
+      liquidation_threshold := threshold,
+      liquidation_bonus := bonus,
+      loan_to_value := ltv,
+      liquidation_fees := fees }
+    let positions ← aeneas_soroban_shim.Map.set account.supply_positions
+      key raw
+    ok { account with supply_positions := positions }
 opaque positions.liquidation.bad_debt.execute_bad_debt_cleanup : aeneas_soroban_shim.Env → context.Context → Std.U64 → types.Account → risk.totals.AccountRiskTotals → Result context.Context
 opaque positions.liquidation.math.repays_every_debt_leg : aeneas_soroban_shim.Env → types.Account → aeneas_soroban_shim.Vec types.RepayEntry → context.Context → Result (Bool × context.Context)

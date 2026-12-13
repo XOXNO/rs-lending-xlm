@@ -38,7 +38,7 @@ fi
 declare -A DIR=([rates]=. [pool]=pool [controller]=controller [oracle]=oracle [entrypoints]=entrypoints)
 declare -A LLBC=([rates]=rates_aeneas [pool]=pool_aeneas [controller]=controller [oracle]=oracle_aeneas [entrypoints]=entrypoints_aeneas)
 declare -A LIB=([rates]=RatesAeneas [pool]=PoolAeneas [controller]=ControllerAeneas [oracle]=OracleAeneas [entrypoints]=EntrypointsAeneas)
-declare -A BRIDGE=([rates]=SorobanBridge.RatesHost [pool]=SorobanBridge.PoolHost [controller]=SorobanBridge.ControllerHost [oracle]=SorobanBridge.OracleHost [entrypoints]=SorobanBridge.ProtocolFlows)
+declare -A BRIDGE=([rates]=SorobanBridge.RatesHost [pool]="SorobanBridge.PoolHost SorobanBridge.NetSettlement SorobanBridge.RevenueForward" [controller]=SorobanBridge.ControllerHost [oracle]=SorobanBridge.OracleHost [entrypoints]="SorobanBridge.ProtocolFlows SorobanBridge.ControllerMap")
 
 AREAS=("$@")
 [ ${#AREAS[@]} -eq 0 ] && AREAS=(rates pool controller oracle entrypoints)
@@ -83,8 +83,9 @@ if [ "$drift" = 1 ] && [ "${ALLOW_DRIFT:-0}" != 1 ]; then exit 1; fi
 
 cd lean
 lake exe cache get
-# One library at a time: each carries its own copy of the shared external
-# names, so they are never imported into the same Lean file.
+# Build each extracted library before the bridge modules. The pool
+# postextract step gives its three shared error discriminant instances distinct
+# names so ControllerMap can import pool and controller proofs together.
 # After each build the library root is elaborated once more outside Lake's
 # cache: its last line, `#assert_standard_axioms`, also fails on a source
 # file that no root imports, and adding such a file does not invalidate the
@@ -96,10 +97,12 @@ for lib in FixedPoint $(for area in "${AREAS[@]}"; do echo "${LIB[$area]}"; done
 done
 
 for area in "${AREAS[@]}"; do
-  mod=${BRIDGE[$area]}
-  echo "== build $mod"
-  lake build "$mod" | grep -v 'declarations audited'
-  lake env lean "${mod//./\/}.lean"
+  read -ra modules <<< "${BRIDGE[$area]}"
+  for mod in "${modules[@]}"; do
+    echo "== build $mod"
+    lake build "$mod" | grep -v 'declarations audited'
+    lake env lean "${mod//./\/}.lean"
+  done
 done
 
 # Fail if any .lean file under SorobanBridge/ lacks #assert_module_standard_axioms
@@ -113,11 +116,14 @@ if [ -d SorobanBridge ]; then
     if [ $# -eq 0 ]; then
       mod="SorobanBridge.$(basename "$f" .lean)"
       found=0
-      for registered in "${BRIDGE[@]}"; do
-        if [ "$registered" = "$mod" ]; then
-          found=1
-          break
-        fi
+      for group in "${BRIDGE[@]}"; do
+        read -ra modules <<< "$group"
+        for registered in "${modules[@]}"; do
+          if [ "$registered" = "$mod" ]; then
+            found=1
+            break 2
+          fi
+        done
       done
       if [ "$found" = 0 ]; then
         echo "unlisted SorobanBridge module: $f (not in BRIDGE)" >&2

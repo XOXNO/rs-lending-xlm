@@ -140,6 +140,22 @@ theorem apply_to_wad_floor_val (env : Env) (rate : math.fp.Bps) (v : math.fp.Wad
     math.fp.Bps.apply_to_wad_floor rate env v ⦃ r => r.val = v.val * rate.val / 10^4 ⦄ :=
   WP.spec_mono (apply_to_wad_floor_spec env rate v hr hrB hv) fun _ => isFloor_eq (by norm_num)
 
+/-- The extracted production BPS floor operation is monotone over all
+nonnegative `i128` WAD inputs, including both native and widened arithmetic
+paths. This provides a source-level proof when the corresponding Wasm rule is
+too costly for Sunbeam's local solver. -/
+theorem apply_to_wad_floor_monotone (env : Env) (rate : math.fp.Bps)
+    (v1 v2 : math.fp.Wad) (hr : 0 ≤ rate.val) (hrB : rate.val ≤ 10^4)
+    (hv1 : 0 ≤ v1.val) (hv12 : v1.val ≤ v2.val) :
+    math.fp.Bps.apply_to_wad_floor rate env v1 ⦃ r1 =>
+      math.fp.Bps.apply_to_wad_floor rate env v2 ⦃ r2 =>
+        r1.val ≤ r2.val ⦄ ⦄ :=
+  WP.spec_mono (apply_to_wad_floor_val env rate v1 hr hrB hv1) fun _ h1 =>
+    WP.spec_mono (apply_to_wad_floor_val env rate v2 hr hrB (by omega)) fun _ h2 => by
+      rw [h1, h2]
+      exact Int.ediv_le_ediv (by norm_num)
+        (mul_le_mul_of_nonneg_right hv12 hr)
+
 private theorem lsum_collCeil_nonneg (ctx : context.Context)
     (L : List (types.HubAssetKey × types.AccountPosition))
     (h : ∀ e ∈ L, SupplyLegOK ctx e) : 0 ≤ lsum (collCeil ctx) L :=

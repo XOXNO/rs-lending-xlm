@@ -25,6 +25,38 @@ noncomputable section
 
 namespace entrypoints_aeneas
 
+/-- Trait implementation: [core::num::niche_types::{impl core::clone::Clone for core::num::niche_types::NonZeroU64Inner}]
+    Source: '/rustc/library/core/src/num/niche_types.rs', lines 17:17-17:22; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 115:0-139:1
+    Name pattern: [core::clone::Clone<core::num::niche_types::NonZeroU64Inner>] -/
+@[reducible, rust_trait_impl
+  "core::clone::Clone<core::num::niche_types::NonZeroU64Inner>"]
+def core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone :
+  core.clone.Clone core.num.niche_types.NonZeroU64Inner := {
+  clone := core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [core::num::niche_types::{impl core::marker::Copy for core::num::niche_types::NonZeroU64Inner}]
+    Source: '/rustc/library/core/src/num/niche_types.rs', lines 17:24-17:28; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 115:0-139:1
+    Name pattern: [core::marker::Copy<core::num::niche_types::NonZeroU64Inner>] -/
+@[reducible, rust_trait_impl
+  "core::marker::Copy<core::num::niche_types::NonZeroU64Inner>"]
+def core.num.niche_types.NonZeroU64Inner.Insts.CoreMarkerCopy :
+  core.marker.Copy core.num.niche_types.NonZeroU64Inner := {
+  cloneInst := core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [core::num::nonzero::{impl core::num::nonzero::ZeroablePrimitive<core::num::niche_types::NonZeroU64Inner> for u64}]
+    Source: '/rustc/library/core/src/num/nonzero.rs', lines 47:12-47:56; this code is generated from a macro invocation at: '/rustc/library/core/src/num/nonzero.rs', lines 54:0-68:1
+    Name pattern: [core::num::nonzero::ZeroablePrimitive<u64, core::num::niche_types::NonZeroU64Inner>] -/
+@[reducible, rust_trait_impl
+  "core::num::nonzero::ZeroablePrimitive<u64, core::num::niche_types::NonZeroU64Inner>"]
+def U64.Insts.CoreNumNonzeroZeroablePrimitiveNonZeroU64Inner :
+  core.num.nonzero.ZeroablePrimitive Std.U64
+  core.num.niche_types.NonZeroU64Inner := {
+  markerCopyInst := core.marker.CopyU64
+  markerCopyInst1 := core.num.niche_types.NonZeroU64Inner.Insts.CoreMarkerCopy
+}
+
 /-- Trait implementation: [core::option::{impl core::cmp::PartialEq<core::option::Option<T>> for core::option::Option<T>}]
     Source: '/rustc/library/core/src/option.rs', lines 2439:0-2439:56
     Name pattern: [core::cmp::PartialEq<core::option::Option<@T>, core::option::Option<@T>>] -/
@@ -67,6 +99,8 @@ impl_def aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256 :
   le := core.cmp.PartialOrd.le.trait_default
     aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256
   gt := core.cmp.PartialOrd.gt.trait_default
+    aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256
+  ge := core.cmp.PartialOrd.ge.trait_default
     aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256
 }
 
@@ -111,6 +145,24 @@ def common.constants.shared.RAY : Std.I128 := 1000000000000000000000000000#i128
   "common::constants::pool::MAX_BORROW_RATE_RAY"]
 def common.constants.pool.MAX_BORROW_RATE_RAY : Result Std.I128 :=
   2#i128 * common.constants.shared.RAY
+
+/-- [common::constants::pool::MAX_BORROW_INDEX_RAY]
+    Source: 'common-crate/../../../../common/src/constants/pool.rs', lines 20:0-20:36
+    Name pattern: [common::constants::pool::MAX_BORROW_INDEX_RAY]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "common::constants::pool::MAX_BORROW_INDEX_RAY"]
+def common.constants.pool.MAX_BORROW_INDEX_RAY : Std.I128 :=
+  1000000000000000000000000000000000000#i128
+
+/-- [common::constants::pool::MAX_SUPPLY_INDEX_RAY]
+    Source: 'common-crate/../../../../common/src/constants/pool.rs', lines 24:0-24:36
+    Name pattern: [common::constants::pool::MAX_SUPPLY_INDEX_RAY]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "common::constants::pool::MAX_SUPPLY_INDEX_RAY"]
+def common.constants.pool.MAX_SUPPLY_INDEX_RAY : Std.I128 :=
+  1000000000000000000000000000000000000#i128
 
 /-- [common::constants::pool::MAX_MARKET_VALUE_RAY]
     Source: 'common-crate/../../../../common/src/constants/pool.rs', lines 33:0-33:36
@@ -169,6 +221,14 @@ def common.constants.shared.WAD_DECIMALS : Std.U32 := 18#u32
 @[global_simps, irreducible, rust_const
   "common::constants::shared::MIN_BORROWABLE_ASSET_DECIMALS"]
 def common.constants.shared.MIN_BORROWABLE_ASSET_DECIMALS : Std.U32 := 3#u32
+
+/-- [common::constants::shared::MILLISECONDS_PER_YEAR]
+    Source: 'common-crate/../../../../common/src/constants/shared.rs', lines 34:0-34:36
+    Name pattern: [common::constants::shared::MILLISECONDS_PER_YEAR]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "common::constants::shared::MILLISECONDS_PER_YEAR"]
+def common.constants.shared.MILLISECONDS_PER_YEAR : Std.U64 := 31556926000#u64
 
 /-- [common::constants::shared::MAX_FLASHLOAN_FEE_BPS]
     Source: 'common-crate/../../../../common/src/constants/shared.rs', lines 46:0-46:37
@@ -317,6 +377,19 @@ def common.math.fp.checked_add_raw
     common.math.fp.checked_add_raw.closure.Insts.CoreOpsFunctionFnOnceTupleI128
     o env
 
+/-- [common::math::fp::checked_sub_nonneg]:
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 25:0-25:58
+    Name pattern: [common::math::fp::checked_sub_nonneg] -/
+@[rust_fun "common::math::fp::checked_sub_nonneg"]
+def common.math.fp.checked_sub_nonneg
+  (env : aeneas_entrypoints_shim.Env) (a : Std.I128) (b : Std.I128) :
+  Result Std.I128
+  := do
+  massert (¬ (a < 0#i128))
+  massert (¬ (b < 0#i128))
+  massert (¬ (b > a))
+  a - b
+
 /-- [common::math::fp::{impl core::cmp::PartialEq<common::math::fp::Ray> for common::math::fp::Ray}::eq]:
     Source: 'common-crate/../../../../common/src/math/fp.rs', lines 34:29-34:38
     Name pattern: [common::math::fp::{core::cmp::PartialEq<common::math::fp::Ray, common::math::fp::Ray>}::eq]
@@ -337,6 +410,26 @@ impl_def common.math.fp.Ray.Insts.CoreCmpPartialEqRay : core.cmp.PartialEq
   eq := common.math.fp.Ray.Insts.CoreCmpPartialEqRay.eq
   ne := core.cmp.PartialEq.ne.trait_default
     common.math.fp.Ray.Insts.CoreCmpPartialEqRay
+}
+
+/-- [common::math::fp::{impl core::cmp::Eq for common::math::fp::Ray}::assert_fields_are_eq]:
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 34:40-34:42
+    Name pattern: [common::math::fp::{core::cmp::Eq<common::math::fp::Ray>}::assert_fields_are_eq]
+    Visibility: public -/
+@[rust_fun
+  "common::math::fp::{core::cmp::Eq<common::math::fp::Ray>}::assert_fields_are_eq"]
+def common.math.fp.Ray.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : common.math.fp.Ray) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [common::math::fp::{impl core::cmp::Eq for common::math::fp::Ray}]
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 34:40-34:42
+    Name pattern: [core::cmp::Eq<common::math::fp::Ray>] -/
+@[reducible, rust_trait_impl "core::cmp::Eq<common::math::fp::Ray>"]
+def common.math.fp.Ray.Insts.CoreCmpEq : core.cmp.Eq common.math.fp.Ray := {
+  partialEqInst := common.math.fp.Ray.Insts.CoreCmpPartialEqRay
+  assert_fields_are_eq :=
+    common.math.fp.Ray.Insts.CoreCmpEq.assert_fields_are_eq
 }
 
 /-- [common::math::fp::{impl core::cmp::Ord for common::math::fp::Ray}::cmp]:
@@ -378,6 +471,21 @@ impl_def common.math.fp.Ray.Insts.CoreCmpPartialOrdRay : core.cmp.PartialOrd
     common.math.fp.Ray.Insts.CoreCmpPartialOrdRay
   gt := core.cmp.PartialOrd.gt.trait_default
     common.math.fp.Ray.Insts.CoreCmpPartialOrdRay
+  ge := core.cmp.PartialOrd.ge.trait_default
+    common.math.fp.Ray.Insts.CoreCmpPartialOrdRay
+}
+
+/-- Trait implementation: [common::math::fp::{impl core::cmp::Ord for common::math::fp::Ray}]
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 34:56-34:59
+    Name pattern: [core::cmp::Ord<common::math::fp::Ray>] -/
+@[reducible, rust_trait_impl "core::cmp::Ord<common::math::fp::Ray>"]
+impl_def common.math.fp.Ray.Insts.CoreCmpOrd : core.cmp.Ord common.math.fp.Ray
+  := {
+  eqInst := common.math.fp.Ray.Insts.CoreCmpEq
+  partialOrdInst := common.math.fp.Ray.Insts.CoreCmpPartialOrdRay
+  cmp := common.math.fp.Ray.Insts.CoreCmpOrd.cmp
+  max := core.cmp.Ord.max.trait_default common.math.fp.Ray.Insts.CoreCmpOrd
+  min := core.cmp.Ord.min.trait_default common.math.fp.Ray.Insts.CoreCmpOrd
 }
 
 /-- [common::math::fp::Ray]:
@@ -408,6 +516,14 @@ def P.Insts.CoreOpsFunctionFnOnceTupleI128Ray : core.ops.function.FnOnce
   (Std.I128 → Result common.math.fp.Ray) Std.I128 common.math.fp.Ray := {
   call_once := P.Insts.CoreOpsFunctionFnOnceTupleI128Ray.call_once
 }
+
+/-- [common::math::fp::{common::math::fp::Ray}::ONE]
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 38:4-38:22
+    Name pattern: [common::math::fp::{common::math::fp::Ray}::ONE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "common::math::fp::{common::math::fp::Ray}::ONE"]
+def common.math.fp.Ray.ONE : common.math.fp.Ray := common.constants.shared.RAY
 
 /-- [common::math::fp::{common::math::fp::Ray}::ZERO]
     Source: 'common-crate/../../../../common/src/math/fp.rs', lines 39:4-39:23
@@ -516,6 +632,73 @@ def common.math.fp_core.try_mul_div_half_up
         | some biased => let i ← biased / d
                          ok (some i)
 
+/-- [common::math::fp_core::mul_div_half_up::{impl core::ops::function::FnOnce<(), i128> for common::math::fp_core::mul_div_half_up::{closure}<'_0, '_1>}::call_once]:
+    Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 117:24-117:26
+    Name pattern: [common::math::fp_core::mul_div_half_up::{core::ops::function::FnOnce<common::math::fp_core::mul_div_half_up::closure<'0, '1>, (), i128>}::call_once] -/
+@[rust_fun
+  "common::math::fp_core::mul_div_half_up::{core::ops::function::FnOnce<common::math::fp_core::mul_div_half_up::closure<'0, '1>, (), i128>}::call_once"]
+def
+  common.math.fp_core.mul_div_half_up.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+  (c : common.math.fp_core.mul_div_half_up.closure) (_ : Unit) :
+  Result Std.I128
+  := do
+  fail panic
+
+/-- Trait implementation: [common::math::fp_core::mul_div_half_up::{impl core::ops::function::FnOnce<(), i128> for common::math::fp_core::mul_div_half_up::{closure}<'_0, '_1>}]
+    Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 117:24-117:26
+    Name pattern: [core::ops::function::FnOnce<common::math::fp_core::mul_div_half_up::closure<'0, '1>, (), i128>] -/
+@[reducible, rust_trait_impl
+  "core::ops::function::FnOnce<common::math::fp_core::mul_div_half_up::closure<'0, '1>, (), i128>"]
+def
+  common.math.fp_core.mul_div_half_up.closure.Insts.CoreOpsFunctionFnOnceTupleI128
+  : core.ops.function.FnOnce common.math.fp_core.mul_div_half_up.closure Unit
+  Std.I128 := {
+  call_once :=
+    common.math.fp_core.mul_div_half_up.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+}
+
+/-- [common::math::fp_core::require_nonzero_divisor]:
+    Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 26:0-26:46
+    Name pattern: [common::math::fp_core::require_nonzero_divisor] -/
+@[rust_fun "common::math::fp_core::require_nonzero_divisor"]
+def common.math.fp_core.require_nonzero_divisor
+  (env : aeneas_entrypoints_shim.Env) (d : Std.I128) : Result Unit := do
+  massert (¬ (d = 0#i128))
+
+/-- [common::math::fp_core::mul_div_half_up]:
+    Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 108:0-108:68
+    Name pattern: [common::math::fp_core::mul_div_half_up]
+    Visibility: public -/
+@[rust_fun "common::math::fp_core::mul_div_half_up"]
+def common.math.fp_core.mul_div_half_up
+  (env : aeneas_entrypoints_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
+  Result Std.I128
+  := do
+  common.math.fp_core.require_nonzero_divisor env d
+  massert (x >= 0#i128)
+  massert (y >= 0#i128)
+  massert (d > 0#i128)
+  let o ← common.math.fp_core.try_mul_div_half_up env x y d
+  core.option.Option.unwrap_or_else
+    common.math.fp_core.mul_div_half_up.closure.Insts.CoreOpsFunctionFnOnceTupleI128
+    o env
+
+/-- [common::math::fp::{common::math::fp::Ray}::mul]:
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 55:4-55:50
+    Name pattern: [common::math::fp::{common::math::fp::Ray}::mul]
+    Visibility: public -/
+@[rust_fun "common::math::fp::{common::math::fp::Ray}::mul"]
+def common.math.fp.Ray.mul
+  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (other : common.math.fp.Ray) :
+  Result common.math.fp.Ray
+  := do
+  let i ←
+    common.math.fp_core.mul_div_half_up env self other
+      common.constants.shared.RAY
+  ok i
+
 /-- [common::math::fp::{common::math::fp::Ray}::try_mul]:
     Source: 'common-crate/../../../../common/src/math/fp.rs', lines 60:4-60:62
     Name pattern: [common::math::fp::{common::math::fp::Ray}::try_mul]
@@ -531,6 +714,21 @@ def common.math.fp.Ray.try_mul
       common.constants.shared.RAY
   core.option.Option.map P.Insts.CoreOpsFunctionFnOnceTupleI128Ray o
     (common.math.fp.Ray.constructor)
+
+/-- [common::math::fp::{common::math::fp::Ray}::div]:
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 65:4-65:50
+    Name pattern: [common::math::fp::{common::math::fp::Ray}::div]
+    Visibility: public -/
+@[rust_fun "common::math::fp::{common::math::fp::Ray}::div"]
+def common.math.fp.Ray.div
+  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (other : common.math.fp.Ray) :
+  Result common.math.fp.Ray
+  := do
+  let i ←
+    common.math.fp_core.mul_div_half_up env self common.constants.shared.RAY
+      other
+  ok i
 
 /-- [common::math::fp_core::div_floor_i128]:
     Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 42:0-42:62
@@ -635,14 +833,6 @@ def common.math.fp_core.div_floor_i256
       else ok quotient
     else ok quotient
 
-/-- [common::math::fp_core::require_nonzero_divisor]:
-    Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 26:0-26:46
-    Name pattern: [common::math::fp_core::require_nonzero_divisor] -/
-@[rust_fun "common::math::fp_core::require_nonzero_divisor"]
-def common.math.fp_core.require_nonzero_divisor
-  (env : aeneas_entrypoints_shim.Env) (d : Std.I128) : Result Unit := do
-  massert (¬ (d = 0#i128))
-
 /-- [common::math::fp_core::mul_div_floor_saturating]:
     Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 216:0-216:77
     Name pattern: [common::math::fp_core::mul_div_floor_saturating]
@@ -688,6 +878,58 @@ def common.math.fp.Ray.div_floor_saturating
       common.constants.shared.RAY other
   ok i
 
+/-- [common::math::fp::{common::math::fp::Ray}::mul_int::{impl core::ops::function::FnOnce<(), i128> for common::math::fp::{common::math::fp::Ray}::mul_int::{closure}<'_0, '_1>}::call_once]:
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 89:28-89:30
+    Name pattern: [common::math::fp::{common::math::fp::Ray}::mul_int::{core::ops::function::FnOnce<common::math::fp::{common::math::fp::Ray}::mul_int::closure<'0, '1>, (), i128>}::call_once] -/
+@[rust_fun
+  "common::math::fp::{common::math::fp::Ray}::mul_int::{core::ops::function::FnOnce<common::math::fp::{common::math::fp::Ray}::mul_int::closure<'0, '1>, (), i128>}::call_once"]
+def
+  common.math.fp.Ray.mul_int.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+  (c : common.math.fp.Ray.mul_int.closure) (_ : Unit) : Result Std.I128 := do
+  fail panic
+
+/-- Trait implementation: [common::math::fp::{common::math::fp::Ray}::mul_int::{impl core::ops::function::FnOnce<(), i128> for common::math::fp::{common::math::fp::Ray}::mul_int::{closure}<'_0, '_1>}]
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 89:28-89:30
+    Name pattern: [core::ops::function::FnOnce<common::math::fp::{common::math::fp::Ray}::mul_int::closure<'0, '1>, (), i128>] -/
+@[reducible, rust_trait_impl
+  "core::ops::function::FnOnce<common::math::fp::{common::math::fp::Ray}::mul_int::closure<'0, '1>, (), i128>"]
+def common.math.fp.Ray.mul_int.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
+  core.ops.function.FnOnce common.math.fp.Ray.mul_int.closure Unit Std.I128
+  := {
+  call_once :=
+    common.math.fp.Ray.mul_int.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
+}
+
+/-- [common::math::fp::{common::math::fp::Ray}::mul_int]:
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 85:4-85:60
+    Name pattern: [common::math::fp::{common::math::fp::Ray}::mul_int]
+    Visibility: public -/
+@[rust_fun "common::math::fp::{common::math::fp::Ray}::mul_int"]
+def common.math.fp.Ray.mul_int
+  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (multiplier : Std.I128) :
+  Result common.math.fp.Ray
+  := do
+  let o ← lift (I128.checked_mul self multiplier)
+  let i ←
+    core.option.Option.unwrap_or_else
+      common.math.fp.Ray.mul_int.closure.Insts.CoreOpsFunctionFnOnceTupleI128 o
+      env
+  ok i
+
+/-- [common::math::fp::{common::math::fp::Ray}::mul_ray_ratio]:
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 93:4-93:82
+    Name pattern: [common::math::fp::{common::math::fp::Ray}::mul_ray_ratio]
+    Visibility: public -/
+@[rust_fun "common::math::fp::{common::math::fp::Ray}::mul_ray_ratio"]
+def common.math.fp.Ray.mul_ray_ratio
+  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (numerator : common.math.fp.Ray) (denominator : common.math.fp.Ray) :
+  Result common.math.fp.Ray
+  := do
+  let i ← common.math.fp_core.mul_div_half_up env self numerator denominator
+  ok i
+
 /-- [common::math::fp::{common::math::fp::Ray}::mul_ray_ratio_floor_saturating]:
     Source: 'common-crate/../../../../common/src/math/fp.rs', lines 104:4-109:12
     Name pattern: [common::math::fp::{common::math::fp::Ray}::mul_ray_ratio_floor_saturating]
@@ -726,6 +968,19 @@ def common.math.fp_core.div_by_int_half_up
     if remainder <= i2
     then quotient - 1#i128
     else ok quotient
+
+/-- [common::math::fp::{common::math::fp::Ray}::div_by_int]:
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 134:4-134:54
+    Name pattern: [common::math::fp::{common::math::fp::Ray}::div_by_int]
+    Visibility: public -/
+@[rust_fun "common::math::fp::{common::math::fp::Ray}::div_by_int"]
+def common.math.fp.Ray.div_by_int
+  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (n : Std.I128) :
+  Result common.math.fp.Ray
+  := do
+  let i ← common.math.fp_core.div_by_int_half_up env self n
+  ok i
 
 /-- [common::math::fp_core::rescale_half_up::{impl core::ops::function::Fn<(i128, core::option::Option<i128>), i128> for common::math::fp_core::rescale_half_up::{closure}<'_0>}::call]:
     Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 271:48-271:59
@@ -934,6 +1189,19 @@ def common.math.fp.Ray.from_asset
       common.constants.shared.RAY_DECIMALS
   ok i
 
+/-- [common::math::fp::{common::math::fp::Ray}::checked_sub]:
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 215:4-215:56
+    Name pattern: [common::math::fp::{common::math::fp::Ray}::checked_sub]
+    Visibility: public -/
+@[rust_fun "common::math::fp::{common::math::fp::Ray}::checked_sub"]
+def common.math.fp.Ray.checked_sub
+  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (rhs : common.math.fp.Ray) :
+  Result common.math.fp.Ray
+  := do
+  let i ← common.math.fp.checked_sub_nonneg env self rhs
+  ok i
+
 /-- [common::math::fp::{common::math::fp::Ray}::checked_add]:
     Source: 'common-crate/../../../../common/src/math/fp.rs', lines 220:4-220:56
     Name pattern: [common::math::fp::{common::math::fp::Ray}::checked_add]
@@ -968,50 +1236,6 @@ def common.math.fp.Bps.from
 def common.math.fp.Bps.raw (self : common.math.fp.Bps) : Result Std.I128 := do
   ok self
 
-/-- [common::math::fp_core::mul_div_half_up::{impl core::ops::function::FnOnce<(), i128> for common::math::fp_core::mul_div_half_up::{closure}<'_0, '_1>}::call_once]:
-    Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 117:24-117:26
-    Name pattern: [common::math::fp_core::mul_div_half_up::{core::ops::function::FnOnce<common::math::fp_core::mul_div_half_up::closure<'0, '1>, (), i128>}::call_once] -/
-@[rust_fun
-  "common::math::fp_core::mul_div_half_up::{core::ops::function::FnOnce<common::math::fp_core::mul_div_half_up::closure<'0, '1>, (), i128>}::call_once"]
-def
-  common.math.fp_core.mul_div_half_up.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
-  (c : common.math.fp_core.mul_div_half_up.closure) (_ : Unit) :
-  Result Std.I128
-  := do
-  fail panic
-
-/-- Trait implementation: [common::math::fp_core::mul_div_half_up::{impl core::ops::function::FnOnce<(), i128> for common::math::fp_core::mul_div_half_up::{closure}<'_0, '_1>}]
-    Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 117:24-117:26
-    Name pattern: [core::ops::function::FnOnce<common::math::fp_core::mul_div_half_up::closure<'0, '1>, (), i128>] -/
-@[reducible, rust_trait_impl
-  "core::ops::function::FnOnce<common::math::fp_core::mul_div_half_up::closure<'0, '1>, (), i128>"]
-def
-  common.math.fp_core.mul_div_half_up.closure.Insts.CoreOpsFunctionFnOnceTupleI128
-  : core.ops.function.FnOnce common.math.fp_core.mul_div_half_up.closure Unit
-  Std.I128 := {
-  call_once :=
-    common.math.fp_core.mul_div_half_up.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once
-}
-
-/-- [common::math::fp_core::mul_div_half_up]:
-    Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 108:0-108:68
-    Name pattern: [common::math::fp_core::mul_div_half_up]
-    Visibility: public -/
-@[rust_fun "common::math::fp_core::mul_div_half_up"]
-def common.math.fp_core.mul_div_half_up
-  (env : aeneas_entrypoints_shim.Env) (x : Std.I128) (y : Std.I128)
-  (d : Std.I128) :
-  Result Std.I128
-  := do
-  common.math.fp_core.require_nonzero_divisor env d
-  massert (x >= 0#i128)
-  massert (y >= 0#i128)
-  massert (d > 0#i128)
-  let o ← common.math.fp_core.try_mul_div_half_up env x y d
-  core.option.Option.unwrap_or_else
-    common.math.fp_core.mul_div_half_up.closure.Insts.CoreOpsFunctionFnOnceTupleI128
-    o env
-
 /-- [common::math::fp::{common::math::fp::Bps}::apply_to]:
     Source: 'common-crate/../../../../common/src/math/fp.rs', lines 476:4-476:58
     Name pattern: [common::math::fp::{common::math::fp::Bps}::apply_to]
@@ -1042,6 +1266,21 @@ def common.math.fp.Bps.flash_loan_fee_on
        then ok 1#i128
        else ok fee_amount
   else ok fee_amount
+
+/-- [common::math::fp::{common::math::fp::Bps}::apply_to_ray]:
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 516:4-516:59
+    Name pattern: [common::math::fp::{common::math::fp::Bps}::apply_to_ray]
+    Visibility: public -/
+@[rust_fun "common::math::fp::{common::math::fp::Bps}::apply_to_ray"]
+def common.math.fp.Bps.apply_to_ray
+  (self : common.math.fp.Bps) (env : aeneas_entrypoints_shim.Env)
+  (value : common.math.fp.Ray) :
+  Result common.math.fp.Ray
+  := do
+  let i ← common.math.fp.Ray.raw value
+  let i1 ←
+    common.math.fp_core.mul_div_half_up env i self common.constants.shared.BPS
+  ok i1
 
 /-- [common::math::fp_core::div_ceil_i128]:
     Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 53:0-53:61
@@ -1136,6 +1375,307 @@ def common.math.RatioRounding.checked_scale
       | common.math.RatioRounding.Ceil =>
         common.math.fp_core.div_ceil_i128 product denominator
 
+/-- [common::rates::compound::MAX_COMPOUND_DELTA_MS]
+    Source: 'common-crate/../../../../common/src/rates/compound.rs', lines 12:0-12:36
+    Name pattern: [common::rates::compound::MAX_COMPOUND_DELTA_MS]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "common::rates::compound::MAX_COMPOUND_DELTA_MS"]
+def common.rates.compound.MAX_COMPOUND_DELTA_MS : Std.U64 := 31556926000#u64
+
+/-- [common::rates::compound::compound_interest]: loop body 0:
+    Source: 'common-crate/../../../../common/src/rates/compound.rs', lines 40:4-43:5
+    Name pattern: [common::rates::compound::compound_interest]
+    Visibility: public -/
+@[rust_loop_body, rust_fun "common::rates::compound::compound_interest"]
+def common.rates.compound.compound_interest_loop.body
+  (env : aeneas_entrypoints_shim.Env) (x : common.math.fp.Ray)
+  (iter : core.array.iter.IntoIter Std.I128 7#usize) (sum : common.math.fp.Ray)
+  (pow : common.math.fp.Ray) :
+  Result (ControlFlow ((core.array.iter.IntoIter Std.I128 7#usize) ×
+    common.math.fp.Ray × common.math.fp.Ray) common.math.fp.Ray)
+  := do
+  let (o, iter1) ←
+    core.array.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.next iter
+  match o with
+  | none => ok (done sum)
+  | some divisor =>
+    let pow1 ← common.math.fp.Ray.mul pow env x
+    let r ← common.math.fp.Ray.div_by_int pow1 env divisor
+    let sum1 ← common.math.fp.Ray.checked_add sum env r
+    ok (cont (iter1, sum1, pow1))
+
+/-- [common::rates::compound::compound_interest]: loop 0:
+    Source: 'common-crate/../../../../common/src/rates/compound.rs', lines 40:4-43:5
+    Name pattern: [common::rates::compound::compound_interest]
+    Visibility: public -/
+@[rust_loop, rust_fun "common::rates::compound::compound_interest"]
+def common.rates.compound.compound_interest_loop
+  (iter : core.array.iter.IntoIter Std.I128 7#usize)
+  (env : aeneas_entrypoints_shim.Env) (x : common.math.fp.Ray)
+  (sum : common.math.fp.Ray) (pow : common.math.fp.Ray) :
+  Result common.math.fp.Ray
+  := do
+  loop
+    (fun (iter1, sum1, pow1) =>
+      common.rates.compound.compound_interest_loop.body env x iter1 sum1 pow1)
+    (iter, sum, pow)
+
+/-- [common::rates::compound::compound_interest]:
+    Source: 'common-crate/../../../../common/src/rates/compound.rs', lines 31:0-31:68
+    Name pattern: [common::rates::compound::compound_interest]
+    Visibility: public -/
+@[rust_fun "common::rates::compound::compound_interest"]
+def common.rates.compound.compound_interest
+  (env : aeneas_entrypoints_shim.Env) (rate : common.math.fp.Ray)
+  (delta_ms : Std.U64) :
+  Result common.math.fp.Ray
+  := do
+  if delta_ms = 0#u64
+  then ok common.math.fp.Ray.ONE
+  else
+    let i ← I128.Insts.CoreConvertFromU64.from delta_ms
+    let x ← common.math.fp.Ray.mul_int rate env i
+    let sum ← common.math.fp.Ray.checked_add common.math.fp.Ray.ONE env x
+    let iter ←
+      Array.Insts.CoreIterTraitsCollectIntoIteratorTIntoIter.into_iter
+        (Array.make 7#usize [
+          2#i128, 6#i128, 24#i128, 120#i128, 720#i128, 5040#i128, 40320#i128
+          ])
+    common.rates.compound.compound_interest_loop iter env x sum x
+
+/-- [common::rates::curve::slope_contribution]:
+    Source: 'common-crate/../../../../common/src/rates/curve.rs', lines 71:0-71:76
+    Name pattern: [common::rates::curve::slope_contribution] -/
+@[rust_fun "common::rates::curve::slope_contribution"]
+def common.rates.curve.slope_contribution
+  (env : aeneas_entrypoints_shim.Env) (excess : common.math.fp.Ray)
+  (slope : common.math.fp.Ray) (range : common.math.fp.Ray) :
+  Result common.math.fp.Ray
+  := do
+  common.math.fp.Ray.mul_ray_ratio slope env excess range
+
+/-- [common::rates::curve::calculate_annual_borrow_rate]:
+    Source: 'common-crate/../../../../common/src/rates/curve.rs', lines 26:0-26:94
+    Name pattern: [common::rates::curve::calculate_annual_borrow_rate]
+    Visibility: public -/
+@[rust_fun "common::rates::curve::calculate_annual_borrow_rate"]
+def common.rates.curve.calculate_annual_borrow_rate
+  (env : aeneas_entrypoints_shim.Env) (utilization : common.math.fp.Ray)
+  (params : common.types.pool.MarketParams) :
+  Result common.math.fp.Ray
+  := do
+  let b ←
+    core.cmp.PartialOrd.gt.trait_default
+      common.math.fp.Ray.Insts.CoreCmpPartialOrdRay utilization
+      common.math.fp.Ray.ONE
+  let utilization1 ← if b
+                       then ok common.math.fp.Ray.ONE
+                       else ok utilization
+  let b1 ←
+    core.cmp.PartialOrd.lt.trait_default
+      common.math.fp.Ray.Insts.CoreCmpPartialOrdRay utilization1
+      params.mid_utilization
+  let annual_rate ←
+    if b1
+    then
+      do
+      let contribution ←
+        common.rates.curve.slope_contribution env utilization1 params.slope1
+          params.mid_utilization
+      common.math.fp.Ray.checked_add params.base_borrow_rate env contribution
+    else
+      do
+      let b2 ←
+        core.cmp.PartialOrd.lt.trait_default
+          common.math.fp.Ray.Insts.CoreCmpPartialOrdRay utilization1
+          params.optimal_utilization
+      if b2
+      then
+        let excess ←
+          common.math.fp.Ray.checked_sub utilization1 env
+            params.mid_utilization
+        let range ←
+          common.math.fp.Ray.checked_sub params.optimal_utilization env
+            params.mid_utilization
+        let contribution ←
+          common.rates.curve.slope_contribution env excess params.slope2 range
+        let r ←
+          common.math.fp.Ray.checked_add params.base_borrow_rate env
+            params.slope1
+        common.math.fp.Ray.checked_add r env contribution
+      else
+        let r ←
+          common.math.fp.Ray.checked_add params.base_borrow_rate env
+            params.slope1
+        let base_rate ← common.math.fp.Ray.checked_add r env params.slope2
+        let excess ←
+          common.math.fp.Ray.checked_sub utilization1 env
+            params.optimal_utilization
+        let range ←
+          common.math.fp.Ray.checked_sub common.math.fp.Ray.ONE env
+            params.optimal_utilization
+        let contribution ←
+          common.rates.curve.slope_contribution env excess params.slope3 range
+        common.math.fp.Ray.checked_add base_rate env contribution
+  let b2 ←
+    core.cmp.PartialOrd.gt.trait_default
+      common.math.fp.Ray.Insts.CoreCmpPartialOrdRay annual_rate
+      params.max_borrow_rate
+  if b2
+  then ok params.max_borrow_rate
+  else ok annual_rate
+
+/-- [common::rates::curve::calculate_borrow_rate]:
+    Source: 'common-crate/../../../../common/src/rates/curve.rs', lines 79:0-79:87
+    Name pattern: [common::rates::curve::calculate_borrow_rate]
+    Visibility: public -/
+@[rust_fun "common::rates::curve::calculate_borrow_rate"]
+def common.rates.curve.calculate_borrow_rate
+  (env : aeneas_entrypoints_shim.Env) (utilization : common.math.fp.Ray)
+  (params : common.types.pool.MarketParams) :
+  Result common.math.fp.Ray
+  := do
+  let r ←
+    common.rates.curve.calculate_annual_borrow_rate env utilization params
+  let i ←
+    lift (UScalar.hcast .I128 common.constants.shared.MILLISECONDS_PER_YEAR)
+  common.math.fp.Ray.div_by_int r env i
+
+/-- [common::rates::curve::utilization]:
+    Source: 'common-crate/../../../../common/src/rates/curve.rs', lines 121:0-121:66
+    Name pattern: [common::rates::curve::utilization]
+    Visibility: public -/
+@[rust_fun "common::rates::curve::utilization"]
+def common.rates.curve.utilization
+  (env : aeneas_entrypoints_shim.Env) (borrowed : common.math.fp.Ray)
+  (supplied : common.math.fp.Ray) :
+  Result common.math.fp.Ray
+  := do
+  let b ←
+    common.math.fp.Ray.Insts.CoreCmpPartialEqRay.eq supplied
+      common.math.fp.Ray.ZERO
+  if b
+  then ok common.math.fp.Ray.ZERO
+  else
+    let b1 ←
+      core.cmp.PartialOrd.lt.trait_default
+        common.math.fp.Ray.Insts.CoreCmpPartialOrdRay borrowed
+        common.math.fp.Ray.ZERO
+    massert (¬ b1)
+    let b2 ←
+      core.cmp.PartialOrd.lt.trait_default
+        common.math.fp.Ray.Insts.CoreCmpPartialOrdRay supplied
+        common.math.fp.Ray.ZERO
+    massert (¬ b2)
+    let b3 ←
+      core.cmp.PartialOrd.ge.trait_default
+        common.math.fp.Ray.Insts.CoreCmpPartialOrdRay borrowed supplied
+    if b3
+    then ok common.math.fp.Ray.ONE
+    else common.math.fp.Ray.div borrowed env supplied
+
+/-- [common::rates::index::update_borrow_index]:
+    Source: 'common-crate/../../../../common/src/rates/index.rs', lines 12:0-12:82
+    Name pattern: [common::rates::index::update_borrow_index]
+    Visibility: public -/
+@[rust_fun "common::rates::index::update_borrow_index"]
+def common.rates.index.update_borrow_index
+  (env : aeneas_entrypoints_shim.Env) (old_index : common.math.fp.Ray)
+  (interest_factor : common.math.fp.Ray) :
+  Result common.math.fp.Ray
+  := do
+  let new_index ← common.math.fp.Ray.mul old_index env interest_factor
+  let i ← common.math.fp.Ray.raw new_index
+  if i > common.constants.pool.MAX_BORROW_INDEX_RAY
+  then
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) common.constants.pool.MAX_BORROW_INDEX_RAY
+  else ok new_index
+
+/-- [common::rates::index::update_supply_index]:
+    Source: 'common-crate/../../../../common/src/rates/index.rs', lines 28:0-28:98
+    Name pattern: [common::rates::index::update_supply_index]
+    Visibility: public -/
+@[rust_fun "common::rates::index::update_supply_index"]
+def common.rates.index.update_supply_index
+  (env : aeneas_entrypoints_shim.Env) (supplied : common.math.fp.Ray)
+  (old_index : common.math.fp.Ray) (rewards_increase : common.math.fp.Ray) :
+  Result common.math.fp.Ray
+  := do
+  let b ←
+    common.math.fp.Ray.Insts.CoreCmpPartialEqRay.eq supplied
+      common.math.fp.Ray.ZERO
+  if b
+  then ok old_index
+  else
+    let b1 ←
+      common.math.fp.Ray.Insts.CoreCmpPartialEqRay.eq rewards_increase
+        common.math.fp.Ray.ZERO
+    if b1
+    then ok old_index
+    else
+      let total_supplied_value ←
+        common.math.fp.Ray.mul supplied env old_index
+      let b2 ←
+        common.math.fp.Ray.Insts.CoreCmpPartialEqRay.eq total_supplied_value
+          common.math.fp.Ray.ZERO
+      if b2
+      then ok old_index
+      else
+        let new_value ←
+          common.math.fp.Ray.checked_add total_supplied_value env
+            rewards_increase
+        let grown ←
+          common.math.fp.Ray.div_floor_saturating new_value env supplied
+        let cap ←
+          common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+            Std.I128)) common.constants.pool.MAX_SUPPLY_INDEX_RAY
+        let r ←
+          core.cmp.Ord.min.trait_default common.math.fp.Ray.Insts.CoreCmpOrd
+            grown cap
+        let r1 ←
+          core.cmp.Ord.min.trait_default common.math.fp.Ray.Insts.CoreCmpOrd
+            old_index cap
+        core.cmp.Ord.max.trait_default common.math.fp.Ray.Insts.CoreCmpOrd r r1
+
+/-- [common::rates::index::supply_index_reward_shortfall]:
+    Source: 'common-crate/../../../../common/src/rates/index.rs', lines 51:0-57:8
+    Name pattern: [common::rates::index::supply_index_reward_shortfall]
+    Visibility: public -/
+@[rust_fun "common::rates::index::supply_index_reward_shortfall"]
+def common.rates.index.supply_index_reward_shortfall
+  (env : aeneas_entrypoints_shim.Env) (supplied : common.math.fp.Ray)
+  (old_index : common.math.fp.Ray) (new_index : common.math.fp.Ray)
+  (rewards_increase : common.math.fp.Ray) :
+  Result common.math.fp.Ray
+  := do
+  let r ← common.math.fp.Ray.mul supplied env new_index
+  let r1 ← common.math.fp.Ray.mul supplied env old_index
+  let distributed ← common.math.fp.Ray.checked_sub r env r1
+  common.math.fp.Ray.checked_sub rewards_increase env distributed
+
+/-- [common::rates::index::calculate_supplier_rewards]:
+    Source: 'common-crate/../../../../common/src/rates/index.rs', lines 71:0-77:15
+    Name pattern: [common::rates::index::calculate_supplier_rewards]
+    Visibility: public -/
+@[rust_fun "common::rates::index::calculate_supplier_rewards"]
+def common.rates.index.calculate_supplier_rewards
+  (env : aeneas_entrypoints_shim.Env) (params : common.types.pool.MarketParams)
+  (borrowed : common.math.fp.Ray) (new_borrow_index : common.math.fp.Ray)
+  (old_borrow_index : common.math.fp.Ray) :
+  Result (common.math.fp.Ray × common.math.fp.Ray)
+  := do
+  let old_total_debt ← common.math.fp.Ray.mul borrowed env old_borrow_index
+  let new_total_debt ← common.math.fp.Ray.mul borrowed env new_borrow_index
+  let accrued_interest ←
+    common.math.fp.Ray.checked_sub new_total_debt env old_total_debt
+  let protocol_fee ←
+    common.math.fp.Bps.apply_to_ray params.reserve_factor env accrued_interest
+  let supplier_rewards ←
+    common.math.fp.Ray.checked_sub accrued_interest env protocol_fee
+  ok (supplier_rewards, protocol_fee)
+
 /-- [common::rates::index::protocol_fee_shares]:
     Source: 'common-crate/../../../../common/src/rates/index.rs', lines 92:0-92:88
     Name pattern: [common::rates::index::protocol_fee_shares]
@@ -1153,6 +1693,170 @@ def common.rates.index.protocol_fee_shares
   let i1 ← lift (core.cmp.impls.OrdI128.min raw headroom)
   common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
     Std.I128)) i1
+
+/-- [common::rates::simulate::cap_borrow_index]:
+    Source: 'common-crate/../../../../common/src/rates/simulate.rs', lines 153:0-153:97
+    Name pattern: [common::rates::simulate::cap_borrow_index] -/
+@[rust_fun "common::rates::simulate::cap_borrow_index"]
+def common.rates.simulate.cap_borrow_index
+  (env : aeneas_entrypoints_shim.Env) (borrowed : common.math.fp.Ray)
+  (old_index : common.math.fp.Ray) (grown_index : common.math.fp.Ray)
+  (room : common.math.fp.Ray) :
+  Result common.math.fp.Ray
+  := do
+  let b ←
+    common.math.fp.Ray.Insts.CoreCmpPartialEqRay.eq borrowed
+      common.math.fp.Ray.ZERO
+  if b
+  then ok grown_index
+  else
+    let b1 ←
+      core.cmp.PartialOrd.le.trait_default
+        common.math.fp.Ray.Insts.CoreCmpPartialOrdRay grown_index old_index
+    if b1
+    then ok grown_index
+    else
+      let max_growth ←
+        common.math.fp.Ray.div_floor_saturating room env borrowed
+      let r ← common.math.fp.Ray.checked_sub grown_index env old_index
+      let b2 ←
+        core.cmp.PartialOrd.le.trait_default
+          common.math.fp.Ray.Insts.CoreCmpPartialOrdRay r max_growth
+      if b2
+      then ok grown_index
+      else common.math.fp.Ray.checked_add old_index env max_growth
+
+/-- [common::rates::simulate::value_room]:
+    Source: 'common-crate/../../../../common/src/rates/simulate.rs', lines 138:0-138:67
+    Name pattern: [common::rates::simulate::value_room] -/
+@[rust_fun "common::rates::simulate::value_room"]
+def common.rates.simulate.value_room
+  (env : aeneas_entrypoints_shim.Env) (debt_value : common.math.fp.Ray)
+  (supply_value : common.math.fp.Ray) :
+  Result common.math.fp.Ray
+  := do
+  let i ← common.constants.pool.MAX_MARKET_VALUE_RAY
+  let ceiling ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) i
+  let top ←
+    core.cmp.Ord.max.trait_default common.math.fp.Ray.Insts.CoreCmpOrd
+      debt_value supply_value
+  let b ←
+    core.cmp.PartialOrd.ge.trait_default
+      common.math.fp.Ray.Insts.CoreCmpPartialOrdRay top ceiling
+  if b
+  then ok common.math.fp.Ray.ZERO
+  else common.math.fp.Ray.checked_sub ceiling env top
+
+/-- [common::rates::simulate::market_value]:
+    Source: 'common-crate/../../../../common/src/rates/simulate.rs', lines 128:0-128:66
+    Name pattern: [common::rates::simulate::market_value] -/
+@[rust_fun "common::rates::simulate::market_value"]
+def common.rates.simulate.market_value
+  (env : aeneas_entrypoints_shim.Env) (scaled : common.math.fp.Ray)
+  (index : common.math.fp.Ray) :
+  Result (Option common.math.fp.Ray)
+  := do
+  let b ←
+    core.cmp.PartialOrd.lt.trait_default
+      common.math.fp.Ray.Insts.CoreCmpPartialOrdRay scaled
+      common.math.fp.Ray.ZERO
+  massert (¬ b)
+  let b1 ←
+    core.cmp.PartialOrd.lt.trait_default
+      common.math.fp.Ray.Insts.CoreCmpPartialOrdRay index
+      common.math.fp.Ray.ZERO
+  massert (¬ b1)
+  common.math.fp.Ray.try_mul scaled env index
+
+/-- [common::rates::simulate::accrue_step]:
+    Source: 'common-crate/../../../../common/src/rates/simulate.rs', lines 65:0-73:16
+    Name pattern: [common::rates::simulate::accrue_step]
+    Visibility: public -/
+@[rust_fun "common::rates::simulate::accrue_step"]
+def common.rates.simulate.accrue_step
+  (env : aeneas_entrypoints_shim.Env) (params : common.types.pool.MarketParams)
+  (borrowed : common.math.fp.Ray) (supplied : common.math.fp.Ray)
+  (borrow_index : common.math.fp.Ray) (supply_index : common.math.fp.Ray)
+  (delta_ms : Std.U64) :
+  Result common.rates.simulate.AccrualStep
+  := do
+  let o ← common.rates.simulate.market_value env borrowed borrow_index
+  let o1 ← common.rates.simulate.market_value env supplied supply_index
+  match o with
+  | none =>
+    let b ←
+      core.cmp.PartialEq.ne.trait_default
+        common.math.fp.Ray.Insts.CoreCmpPartialEqRay borrowed
+        common.math.fp.Ray.ZERO
+    ok
+      {
+        borrow_index,
+        supply_index,
+        revenue_shares := common.math.fp.Ray.ZERO,
+        value_capped := b
+      }
+  | some borrowed_original =>
+    match o1 with
+    | none =>
+      let b ←
+        core.cmp.PartialEq.ne.trait_default
+          common.math.fp.Ray.Insts.CoreCmpPartialEqRay borrowed
+          common.math.fp.Ray.ZERO
+      ok
+        {
+          borrow_index,
+          supply_index,
+          revenue_shares := common.math.fp.Ray.ZERO,
+          value_capped := b
+        }
+    | some supplied_original =>
+      let room ←
+        common.rates.simulate.value_room env borrowed_original
+          supplied_original
+      let util ←
+        common.rates.curve.utilization env borrowed_original supplied_original
+      let borrow_rate ←
+        common.rates.curve.calculate_borrow_rate env util params
+      let interest_factor ←
+        common.rates.compound.compound_interest env borrow_rate delta_ms
+      let grown_borrow_index ←
+        common.rates.index.update_borrow_index env borrow_index interest_factor
+      let new_borrow_index ←
+        common.rates.simulate.cap_borrow_index env borrowed borrow_index
+          grown_borrow_index room
+      let (supplier_rewards, protocol_fee) ←
+        common.rates.index.calculate_supplier_rewards env params borrowed
+          new_borrow_index borrow_index
+      let new_supply_index ←
+        common.rates.index.update_supply_index env supplied supply_index
+          supplier_rewards
+      let supplier_shortfall ←
+        common.rates.index.supply_index_reward_shortfall env supplied
+          supply_index new_supply_index supplier_rewards
+      let protocol_reward ←
+        common.math.fp.Ray.checked_add protocol_fee env supplier_shortfall
+      let b ←
+        common.math.fp.Ray.Insts.CoreCmpPartialEqRay.eq protocol_reward
+          common.math.fp.Ray.ZERO
+      let revenue_shares ←
+        if b
+        then ok common.math.fp.Ray.ZERO
+        else
+          common.rates.index.protocol_fee_shares env protocol_reward
+            new_supply_index supplied
+      let b1 ←
+        core.cmp.PartialEq.ne.trait_default
+          common.math.fp.Ray.Insts.CoreCmpPartialEqRay new_borrow_index
+          grown_borrow_index
+      ok
+        {
+          borrow_index := new_borrow_index,
+          supply_index := new_supply_index,
+          revenue_shares,
+          value_capped := b1
+        }
 
 /-- [common::token::transfer_amount_measured::{impl core::ops::function::FnOnce<(), i128> for common::token::transfer_amount_measured::{closure}<'_0, '_1>}::call_once]:
     Source: 'common-crate/../../../../common/src/token.rs', lines 30:24-30:26
@@ -1348,6 +2052,64 @@ def common.types.pool.MarketParamsRaw.verify
   let irm ← common.types.pool.MarketParamsRaw.rate_model_view self
   common.types.pool.InterestRateModel.verify irm env
 
+/-- [common::types::pool::{impl core::convert::From<&'_0 common::types::pool::MarketParamsRaw> for common::types::pool::MarketParams}::from]:
+    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 103:4-103:40
+    Name pattern: [common::types::pool::{core::convert::From<common::types::pool::MarketParams, &'0 common::types::pool::MarketParamsRaw>}::from]
+    Visibility: public -/
+@[rust_fun
+  "common::types::pool::{core::convert::From<common::types::pool::MarketParams, &'0 common::types::pool::MarketParamsRaw>}::from"]
+def
+  common.types.pool.MarketParams.Insts.CoreConvertFromShared0MarketParamsRaw.from
+  (r : common.types.pool.MarketParamsRaw) :
+  Result common.types.pool.MarketParams
+  := do
+  let r1 ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) r.max_borrow_rate
+  let r2 ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) r.base_borrow_rate
+  let r3 ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) r.slope1
+  let r4 ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) r.slope2
+  let r5 ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) r.slope3
+  let r6 ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) r.mid_utilization
+  let r7 ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) r.optimal_utilization
+  let r8 ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) r.max_utilization
+  let i ← I128.Insts.CoreConvertFromU32.from r.reserve_factor
+  let b ←
+    common.math.fp.Bps.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) i
+  let a ←
+    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone r.asset_id
+  ok
+    {
+      max_borrow_rate := r1,
+      base_borrow_rate := r2,
+      slope1 := r3,
+      slope2 := r4,
+      slope3 := r5,
+      mid_utilization := r6,
+      optimal_utilization := r7,
+      max_utilization := r8,
+      reserve_factor := b,
+      is_flashloanable := r.is_flashloanable,
+      flashloan_fee := r.flashloan_fee,
+      asset_id := a,
+      asset_decimals := r.asset_decimals
+    }
+
 /-- [common::types::pool::{impl core::convert::From<&'_0 common::types::pool::AccountPositionRaw> for common::types::pool::AccountPosition}::from]:
     Source: 'common-crate/../../../../common/src/types/pool.rs', lines 313:4-313:43
     Name pattern: [common::types::pool::{core::convert::From<common::types::pool::AccountPosition, &'0 common::types::pool::AccountPositionRaw>}::from]
@@ -1400,6 +2162,102 @@ def
     common.types.pool.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from
 }
 
+/-- [common::types::pool::{impl core::convert::From<&'_0 common::types::pool::AccountPosition> for common::types::pool::AccountPositionRaw}::from]:
+    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 325:4-325:40
+    Name pattern: [common::types::pool::{core::convert::From<common::types::pool::AccountPositionRaw, &'0 common::types::pool::AccountPosition>}::from]
+    Visibility: public -/
+@[rust_fun
+  "common::types::pool::{core::convert::From<common::types::pool::AccountPositionRaw, &'0 common::types::pool::AccountPosition>}::from"]
+def
+  common.types.pool.AccountPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from
+  (t : common.types.pool.AccountPosition) :
+  Result common.types.pool.AccountPositionRaw
+  := do
+  let i ← common.math.fp.Ray.raw t.scaled_amount
+  let i1 ← common.math.fp.Bps.raw t.liquidation_threshold
+  let i2 ← lift (IScalar.hcast .U32 i1)
+  let i3 ← common.math.fp.Bps.raw t.liquidation_bonus
+  let i4 ← lift (IScalar.hcast .U32 i3)
+  let i5 ← common.math.fp.Bps.raw t.loan_to_value
+  let i6 ← lift (IScalar.hcast .U32 i5)
+  let i7 ← common.math.fp.Bps.raw t.liquidation_fees
+  let i8 ← lift (IScalar.hcast .U32 i7)
+  ok
+    {
+      scaled_amount := i,
+      liquidation_threshold := i2,
+      liquidation_bonus := i4,
+      loan_to_value := i6,
+      liquidation_fees := i8
+    }
+
+/-- Trait implementation: [common::types::pool::{impl core::convert::From<&'_0 common::types::pool::AccountPosition> for common::types::pool::AccountPositionRaw}]
+    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 324:0-324:50
+    Name pattern: [core::convert::From<common::types::pool::AccountPositionRaw, &'0 common::types::pool::AccountPosition>] -/
+@[reducible, rust_trait_impl
+  "core::convert::From<common::types::pool::AccountPositionRaw, &'0 common::types::pool::AccountPosition>"]
+def
+  common.types.pool.AccountPositionRaw.Insts.CoreConvertFromShared0AccountPosition
+  : core.convert.From common.types.pool.AccountPositionRaw
+  common.types.pool.AccountPosition := {
+  «from» :=
+    common.types.pool.AccountPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from
+}
+
+/-- [common::types::pool::{impl core::convert::From<&'_0 common::types::pool::AccountPosition> for common::types::pool::ScaledPositionRaw}::from]:
+    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 346:4-346:40
+    Name pattern: [common::types::pool::{core::convert::From<common::types::pool::ScaledPositionRaw, &'0 common::types::pool::AccountPosition>}::from]
+    Visibility: public -/
+@[rust_fun
+  "common::types::pool::{core::convert::From<common::types::pool::ScaledPositionRaw, &'0 common::types::pool::AccountPosition>}::from"]
+def
+  common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from
+  (t : common.types.pool.AccountPosition) :
+  Result common.types.pool.ScaledPositionRaw
+  := do
+  let i ← common.math.fp.Ray.raw t.scaled_amount
+  ok { scaled_amount := i }
+
+/-- Trait implementation: [common::types::pool::{impl core::convert::From<&'_0 common::types::pool::AccountPosition> for common::types::pool::ScaledPositionRaw}]
+    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 345:0-345:49
+    Name pattern: [core::convert::From<common::types::pool::ScaledPositionRaw, &'0 common::types::pool::AccountPosition>] -/
+@[reducible, rust_trait_impl
+  "core::convert::From<common::types::pool::ScaledPositionRaw, &'0 common::types::pool::AccountPosition>"]
+def
+  common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition
+  : core.convert.From common.types.pool.ScaledPositionRaw
+  common.types.pool.AccountPosition := {
+  «from» :=
+    common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from
+}
+
+/-- [common::types::pool::{impl core::convert::From<&'_0 common::types::pool::DebtPosition> for common::types::pool::ScaledPositionRaw}::from]:
+    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 354:4-354:37
+    Name pattern: [common::types::pool::{core::convert::From<common::types::pool::ScaledPositionRaw, &'0 common::types::pool::DebtPosition>}::from]
+    Visibility: public -/
+@[rust_fun
+  "common::types::pool::{core::convert::From<common::types::pool::ScaledPositionRaw, &'0 common::types::pool::DebtPosition>}::from"]
+def
+  common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from
+  (t : common.types.pool.DebtPosition) :
+  Result common.types.pool.ScaledPositionRaw
+  := do
+  let i ← common.math.fp.Ray.raw t.scaled_amount
+  ok { scaled_amount := i }
+
+/-- Trait implementation: [common::types::pool::{impl core::convert::From<&'_0 common::types::pool::DebtPosition> for common::types::pool::ScaledPositionRaw}]
+    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 353:0-353:46
+    Name pattern: [core::convert::From<common::types::pool::ScaledPositionRaw, &'0 common::types::pool::DebtPosition>] -/
+@[reducible, rust_trait_impl
+  "core::convert::From<common::types::pool::ScaledPositionRaw, &'0 common::types::pool::DebtPosition>"]
+def
+  common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition
+  : core.convert.From common.types.pool.ScaledPositionRaw
+  common.types.pool.DebtPosition := {
+  «from» :=
+    common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from
+}
+
 /-- [common::types::pool::{impl core::convert::From<&'_0 common::types::pool::DebtPositionRaw> for common::types::pool::DebtPosition}::from]:
     Source: 'common-crate/../../../../common/src/types/pool.rs', lines 375:4-375:40
     Name pattern: [common::types::pool::{core::convert::From<common::types::pool::DebtPosition, &'0 common::types::pool::DebtPositionRaw>}::from]
@@ -1426,6 +2284,32 @@ def common.types.pool.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw
   common.types.pool.DebtPositionRaw := {
   «from» :=
     common.types.pool.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from
+}
+
+/-- [common::types::pool::{impl core::convert::From<&'_0 common::types::pool::DebtPosition> for common::types::pool::DebtPositionRaw}::from]:
+    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 391:4-391:37
+    Name pattern: [common::types::pool::{core::convert::From<common::types::pool::DebtPositionRaw, &'0 common::types::pool::DebtPosition>}::from]
+    Visibility: public -/
+@[rust_fun
+  "common::types::pool::{core::convert::From<common::types::pool::DebtPositionRaw, &'0 common::types::pool::DebtPosition>}::from"]
+def
+  common.types.pool.DebtPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from
+  (t : common.types.pool.DebtPosition) :
+  Result common.types.pool.DebtPositionRaw
+  := do
+  let i ← common.math.fp.Ray.raw t.scaled_amount
+  ok { scaled_amount := i }
+
+/-- Trait implementation: [common::types::pool::{impl core::convert::From<&'_0 common::types::pool::DebtPosition> for common::types::pool::DebtPositionRaw}]
+    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 390:0-390:44
+    Name pattern: [core::convert::From<common::types::pool::DebtPositionRaw, &'0 common::types::pool::DebtPosition>] -/
+@[reducible, rust_trait_impl
+  "core::convert::From<common::types::pool::DebtPositionRaw, &'0 common::types::pool::DebtPosition>"]
+def common.types.pool.DebtPositionRaw.Insts.CoreConvertFromShared0DebtPosition
+  : core.convert.From common.types.pool.DebtPositionRaw
+  common.types.pool.DebtPosition := {
+  «from» :=
+    common.types.pool.DebtPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from
 }
 
 /-- [common::types::pool::{impl core::clone::Clone for common::types::pool::MarketIndexRaw}::clone]:
@@ -1486,6 +2370,42 @@ impl_def common.types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey :
   ne := core.cmp.PartialEq.ne.trait_default
     common.types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey
 }
+
+/-- [common::types::pool::{impl core::convert::From<&'_0 common::types::pool::PoolStateRaw> for common::types::pool::PoolState}::from]:
+    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 633:4-633:37
+    Name pattern: [common::types::pool::{core::convert::From<common::types::pool::PoolState, &'0 common::types::pool::PoolStateRaw>}::from]
+    Visibility: public -/
+@[rust_fun
+  "common::types::pool::{core::convert::From<common::types::pool::PoolState, &'0 common::types::pool::PoolStateRaw>}::from"]
+def common.types.pool.PoolState.Insts.CoreConvertFromShared0PoolStateRaw.from
+  (r : common.types.pool.PoolStateRaw) :
+  Result common.types.pool.PoolState
+  := do
+  let r1 ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) r.supplied
+  let r2 ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) r.borrowed
+  let r3 ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) r.revenue
+  let r4 ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) r.borrow_index
+  let r5 ←
+    common.math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame
+      Std.I128)) r.supply_index
+  ok
+    {
+      supplied := r1,
+      borrowed := r2,
+      revenue := r3,
+      borrow_index := r4,
+      supply_index := r5,
+      last_timestamp := r.last_timestamp,
+      cash := r.cash
+    }
 
 /-- [common::validation::require_positive_amount]:
     Source: 'common-crate/../../../../common/src/validation.rs', lines 18:0-18:55
@@ -1843,7 +2763,7 @@ def ctrl_strat_aeneas.payments.aggregate_positive_payments
     totals1 result
 
 /-- [ctrl_strat_aeneas::storage::with_flash_guard]:
-    Source: 'ctrl-strat/src/storage.rs', lines 31:0-31:72
+    Source: 'ctrl-strat/src/storage.rs', lines 63:0-63:72
     Name pattern: [ctrl_strat_aeneas::storage::with_flash_guard] -/
 @[rust_fun "ctrl_strat_aeneas::storage::with_flash_guard"]
 def ctrl_strat_aeneas.storage.with_flash_guard
@@ -2110,7 +3030,7 @@ def ctrl_strat_aeneas.strategies.legs.execute_withdraw_all
     destination cache1
 
 /-- [ctrl_strat_aeneas::positions::get_debt_position_or_panic::{impl core::ops::function::FnOnce<(), common::types::pool::DebtPositionRaw> for ctrl_strat_aeneas::positions::get_debt_position_or_panic::{closure}<'_0, '_1>}::call_once]:
-    Source: 'ctrl-strat/src/positions.rs', lines 82:24-82:26
+    Source: 'ctrl-strat/src/positions.rs', lines 95:24-95:26
     Name pattern: [ctrl_strat_aeneas::positions::get_debt_position_or_panic::{core::ops::function::FnOnce<ctrl_strat_aeneas::positions::get_debt_position_or_panic::closure<'0, '1>, (), common::types::pool::DebtPositionRaw>}::call_once] -/
 @[rust_fun
   "ctrl_strat_aeneas::positions::get_debt_position_or_panic::{core::ops::function::FnOnce<ctrl_strat_aeneas::positions::get_debt_position_or_panic::closure<'0, '1>, (), common::types::pool::DebtPositionRaw>}::call_once"]
@@ -2123,7 +3043,7 @@ def
   fail panic
 
 /-- Trait implementation: [ctrl_strat_aeneas::positions::get_debt_position_or_panic::{impl core::ops::function::FnOnce<(), common::types::pool::DebtPositionRaw> for ctrl_strat_aeneas::positions::get_debt_position_or_panic::{closure}<'_0, '_1>}]
-    Source: 'ctrl-strat/src/positions.rs', lines 82:24-82:26
+    Source: 'ctrl-strat/src/positions.rs', lines 95:24-95:26
     Name pattern: [core::ops::function::FnOnce<ctrl_strat_aeneas::positions::get_debt_position_or_panic::closure<'0, '1>, (), common::types::pool::DebtPositionRaw>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<ctrl_strat_aeneas::positions::get_debt_position_or_panic::closure<'0, '1>, (), common::types::pool::DebtPositionRaw>"]
@@ -2137,7 +3057,7 @@ def
 }
 
 /-- [ctrl_strat_aeneas::positions::get_debt_position_or_panic]:
-    Source: 'ctrl-strat/src/positions.rs', lines 74:0-78:17
+    Source: 'ctrl-strat/src/positions.rs', lines 87:0-91:17
     Name pattern: [ctrl_strat_aeneas::positions::get_debt_position_or_panic] -/
 @[rust_fun "ctrl_strat_aeneas::positions::get_debt_position_or_panic"]
 def ctrl_strat_aeneas.positions.get_debt_position_or_panic
@@ -2158,7 +3078,7 @@ def ctrl_strat_aeneas.positions.get_debt_position_or_panic
     dpr
 
 /-- [ctrl_strat_aeneas::positions::get_supply_position_or_panic::{impl core::ops::function::FnOnce<(), common::types::pool::AccountPositionRaw> for ctrl_strat_aeneas::positions::get_supply_position_or_panic::{closure}<'_0, '_1>}::call_once]:
-    Source: 'ctrl-strat/src/positions.rs', lines 70:24-70:26
+    Source: 'ctrl-strat/src/positions.rs', lines 83:24-83:26
     Name pattern: [ctrl_strat_aeneas::positions::get_supply_position_or_panic::{core::ops::function::FnOnce<ctrl_strat_aeneas::positions::get_supply_position_or_panic::closure<'0, '1>, (), common::types::pool::AccountPositionRaw>}::call_once] -/
 @[rust_fun
   "ctrl_strat_aeneas::positions::get_supply_position_or_panic::{core::ops::function::FnOnce<ctrl_strat_aeneas::positions::get_supply_position_or_panic::closure<'0, '1>, (), common::types::pool::AccountPositionRaw>}::call_once"]
@@ -2171,7 +3091,7 @@ def
   fail panic
 
 /-- Trait implementation: [ctrl_strat_aeneas::positions::get_supply_position_or_panic::{impl core::ops::function::FnOnce<(), common::types::pool::AccountPositionRaw> for ctrl_strat_aeneas::positions::get_supply_position_or_panic::{closure}<'_0, '_1>}]
-    Source: 'ctrl-strat/src/positions.rs', lines 70:24-70:26
+    Source: 'ctrl-strat/src/positions.rs', lines 83:24-83:26
     Name pattern: [core::ops::function::FnOnce<ctrl_strat_aeneas::positions::get_supply_position_or_panic::closure<'0, '1>, (), common::types::pool::AccountPositionRaw>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<ctrl_strat_aeneas::positions::get_supply_position_or_panic::closure<'0, '1>, (), common::types::pool::AccountPositionRaw>"]
@@ -2185,7 +3105,7 @@ def
 }
 
 /-- [ctrl_strat_aeneas::positions::get_supply_position_or_panic]:
-    Source: 'ctrl-strat/src/positions.rs', lines 62:0-66:20
+    Source: 'ctrl-strat/src/positions.rs', lines 75:0-79:20
     Name pattern: [ctrl_strat_aeneas::positions::get_supply_position_or_panic] -/
 @[rust_fun "ctrl_strat_aeneas::positions::get_supply_position_or_panic"]
 def ctrl_strat_aeneas.positions.get_supply_position_or_panic
@@ -2421,6 +3341,139 @@ def ctrl_strat_aeneas.strategies.prefetch_strategy_prices
     ctrl_strat_aeneas.risk.account_price_assets e account extra_assets
   ctrl_strat_aeneas.context.Context.fetch_prices cache assets
 
+/-- [ctrl_strat_aeneas::storage::write_side_map]:
+    Source: 'ctrl-strat/src/storage.rs', lines 30:0-30:79
+    Name pattern: [ctrl_strat_aeneas::storage::write_side_map] -/
+@[rust_fun "ctrl_strat_aeneas::storage::write_side_map"]
+def ctrl_strat_aeneas.storage.write_side_map
+  {V : Type _} (env : aeneas_entrypoints_shim.Env)
+  (key : common.types.controller.ControllerKey)
+  (map : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V) :
+  Result Unit
+  := do
+  let s ← aeneas_entrypoints_shim.Env.storage env
+  let persistent ← aeneas_entrypoints_shim.Storage.persistent s
+  let b ← aeneas_entrypoints_shim.Map.is_empty map
+  if b
+  then aeneas_entrypoints_shim.Persistent.remove persistent key
+  else aeneas_entrypoints_shim.Persistent.set persistent key map
+
+/-- [ctrl_strat_aeneas::storage::set_debt_positions]:
+    Source: 'ctrl-strat/src/storage.rs', lines 21:0-25:1
+    Name pattern: [ctrl_strat_aeneas::storage::set_debt_positions] -/
+@[rust_fun "ctrl_strat_aeneas::storage::set_debt_positions"]
+def ctrl_strat_aeneas.storage.set_debt_positions
+  (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+  (map : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+  common.types.pool.DebtPositionRaw) :
+  Result Unit
+  := do
+  ctrl_strat_aeneas.storage.write_side_map env
+    (common.types.controller.ControllerKey.BorrowPositions account_id) map
+
+/-- [ctrl_strat_aeneas::storage::set_supply_positions]:
+    Source: 'ctrl-strat/src/storage.rs', lines 13:0-17:1
+    Name pattern: [ctrl_strat_aeneas::storage::set_supply_positions] -/
+@[rust_fun "ctrl_strat_aeneas::storage::set_supply_positions"]
+def ctrl_strat_aeneas.storage.set_supply_positions
+  (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+  (map : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+  common.types.pool.AccountPositionRaw) :
+  Result Unit
+  := do
+  ctrl_strat_aeneas.storage.write_side_map env
+    (common.types.controller.ControllerKey.SupplyPositions account_id) map
+
+/-- [ctrl_strat_aeneas::positions::{impl core::cmp::PartialEq<ctrl_strat_aeneas::positions::PositionSides> for ctrl_strat_aeneas::positions::PositionSides}::eq]:
+    Source: 'ctrl-strat/src/positions.rs', lines 38:22-38:31
+    Name pattern: [ctrl_strat_aeneas::positions::{core::cmp::PartialEq<ctrl_strat_aeneas::positions::PositionSides, ctrl_strat_aeneas::positions::PositionSides>}::eq]
+    Visibility: public -/
+@[rust_fun
+  "ctrl_strat_aeneas::positions::{core::cmp::PartialEq<ctrl_strat_aeneas::positions::PositionSides, ctrl_strat_aeneas::positions::PositionSides>}::eq"]
+def
+  ctrl_strat_aeneas.positions.PositionSides.Insts.CoreCmpPartialEqPositionSides.eq
+  (self : ctrl_strat_aeneas.positions.PositionSides)
+  (other : ctrl_strat_aeneas.positions.PositionSides) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [ctrl_strat_aeneas::positions::{impl core::cmp::PartialEq<ctrl_strat_aeneas::positions::PositionSides> for ctrl_strat_aeneas::positions::PositionSides}]
+    Source: 'ctrl-strat/src/positions.rs', lines 38:22-38:31
+    Name pattern: [core::cmp::PartialEq<ctrl_strat_aeneas::positions::PositionSides, ctrl_strat_aeneas::positions::PositionSides>] -/
+@[reducible, rust_trait_impl
+  "core::cmp::PartialEq<ctrl_strat_aeneas::positions::PositionSides, ctrl_strat_aeneas::positions::PositionSides>"]
+impl_def
+  ctrl_strat_aeneas.positions.PositionSides.Insts.CoreCmpPartialEqPositionSides
+  : core.cmp.PartialEq ctrl_strat_aeneas.positions.PositionSides
+  ctrl_strat_aeneas.positions.PositionSides := {
+  eq :=
+    ctrl_strat_aeneas.positions.PositionSides.Insts.CoreCmpPartialEqPositionSides.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    ctrl_strat_aeneas.positions.PositionSides.Insts.CoreCmpPartialEqPositionSides
+}
+
+/-- [ctrl_strat_aeneas::positions::persist_account_positions]:
+    Source: 'ctrl-strat/src/positions.rs', lines 107:0-113:1
+    Name pattern: [ctrl_strat_aeneas::positions::persist_account_positions] -/
+@[rust_fun "ctrl_strat_aeneas::positions::persist_account_positions"]
+def ctrl_strat_aeneas.positions.persist_account_positions
+  (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+  (account : common.types.controller.Account)
+  (sides : ctrl_strat_aeneas.positions.PositionSides) (remove_if_empty : Bool)
+  :
+  Result Unit
+  := do
+  let b ←
+    core.cmp.PartialEq.ne.trait_default
+      ctrl_strat_aeneas.positions.PositionSides.Insts.CoreCmpPartialEqPositionSides
+      sides ctrl_strat_aeneas.positions.PositionSides.Debt
+  let account1 ←
+    if b
+    then
+      do
+      ctrl_strat_aeneas.storage.set_supply_positions env account_id
+        account.supply_positions
+      ok account
+    else ok account
+  let b1 ←
+    core.cmp.PartialEq.ne.trait_default
+      ctrl_strat_aeneas.positions.PositionSides.Insts.CoreCmpPartialEqPositionSides
+      sides ctrl_strat_aeneas.positions.PositionSides.Supply
+  let account2 ←
+    if b1
+    then
+      do
+      ctrl_strat_aeneas.storage.set_debt_positions env account_id
+        account1.borrow_positions
+      ok account1
+    else ok account1
+  ctrl_strat_aeneas.storage.renew_user_account env account_id
+  if remove_if_empty
+  then
+    ctrl_strat_aeneas.account.cleanup_account_if_empty env account2 account_id
+  else ok ()
+
+/-- [ctrl_strat_aeneas::positions::finalize_position_flow]:
+    Source: 'ctrl-strat/src/positions.rs', lines 126:0-133:1
+    Name pattern: [ctrl_strat_aeneas::positions::finalize_position_flow] -/
+@[rust_fun "ctrl_strat_aeneas::positions::finalize_position_flow"]
+def ctrl_strat_aeneas.positions.finalize_position_flow
+  (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+  (account : common.types.controller.Account)
+  (cache : ctrl_strat_aeneas.context.Context)
+  (sides : ctrl_strat_aeneas.positions.PositionSides) (remove_if_empty : Bool)
+  :
+  Result ctrl_strat_aeneas.context.Context
+  := do
+  let cache1 ← ctrl_strat_aeneas.context.Context.persist_spoke_usage cache
+  ctrl_strat_aeneas.positions.persist_account_positions env account_id account
+    sides remove_if_empty
+  ctrl_strat_aeneas.context.Context.emit_position_batch cache1 account_id
+    account
+
 /-- [ctrl_strat_aeneas::strategies::strategy_finalize]:
     Source: 'ctrl-strat/src/../../../../../contracts/controller/src/strategies/mod.rs', lines 46:0-51:1
     Name pattern: [ctrl_strat_aeneas::strategies::strategy_finalize] -/
@@ -2648,6 +3701,98 @@ def ctrl_strat_aeneas.strategies.swap_debt.process_swap_debt
       account2 cache3
   ok ()
 
+/-- [ctrl_strat_aeneas::account::upsert_or_remove_position]:
+    Source: 'ctrl-strat/src/account.rs', lines 42:0-46:1
+    Name pattern: [ctrl_strat_aeneas::account::upsert_or_remove_position] -/
+@[rust_fun "ctrl_strat_aeneas::account::upsert_or_remove_position"]
+def ctrl_strat_aeneas.account.upsert_or_remove_position
+  {V : Type _}
+  (map : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+  (hub_asset : common.types.pool.HubAssetKey) (value : Option V) :
+  Result (aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+  := do
+  match value with
+  | none =>
+    let hak ←
+      common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    let (_, map1) ← aeneas_entrypoints_shim.Map.remove map hak
+    ok map1
+  | some value1 =>
+    let hak ←
+      common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+    aeneas_entrypoints_shim.Map.set map hak value1
+
+/-- [ctrl_strat_aeneas::account::update_or_remove_supply_position::{impl core::ops::function::FnOnce<(), common::types::pool::AccountPositionRaw> for ctrl_strat_aeneas::account::update_or_remove_supply_position::{closure}<'_0>}::call_once]:
+    Source: 'ctrl-strat/src/account.rs', lines 65:51-65:53
+    Name pattern: [ctrl_strat_aeneas::account::update_or_remove_supply_position::{core::ops::function::FnOnce<ctrl_strat_aeneas::account::update_or_remove_supply_position::closure<'0>, (), common::types::pool::AccountPositionRaw>}::call_once] -/
+@[rust_fun
+  "ctrl_strat_aeneas::account::update_or_remove_supply_position::{core::ops::function::FnOnce<ctrl_strat_aeneas::account::update_or_remove_supply_position::closure<'0>, (), common::types::pool::AccountPositionRaw>}::call_once"]
+def
+  ctrl_strat_aeneas.account.update_or_remove_supply_position.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRaw.call_once
+  (c : ctrl_strat_aeneas.account.update_or_remove_supply_position.closure)
+  (_ : Unit) :
+  Result common.types.pool.AccountPositionRaw
+  := do
+  core.convert.IntoFrom.into
+    common.types.pool.AccountPositionRaw.Insts.CoreConvertFromShared0AccountPosition
+    c
+
+/-- Trait implementation: [ctrl_strat_aeneas::account::update_or_remove_supply_position::{impl core::ops::function::FnOnce<(), common::types::pool::AccountPositionRaw> for ctrl_strat_aeneas::account::update_or_remove_supply_position::{closure}<'_0>}]
+    Source: 'ctrl-strat/src/account.rs', lines 65:51-65:53
+    Name pattern: [core::ops::function::FnOnce<ctrl_strat_aeneas::account::update_or_remove_supply_position::closure<'0>, (), common::types::pool::AccountPositionRaw>] -/
+@[reducible, rust_trait_impl
+  "core::ops::function::FnOnce<ctrl_strat_aeneas::account::update_or_remove_supply_position::closure<'0>, (), common::types::pool::AccountPositionRaw>"]
+def
+  ctrl_strat_aeneas.account.update_or_remove_supply_position.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRaw
+  : core.ops.function.FnOnce
+  ctrl_strat_aeneas.account.update_or_remove_supply_position.closure Unit
+  common.types.pool.AccountPositionRaw := {
+  call_once :=
+    ctrl_strat_aeneas.account.update_or_remove_supply_position.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRaw.call_once
+}
+
+/-- [ctrl_strat_aeneas::account::update_or_remove_debt_position::{impl core::ops::function::FnOnce<(), common::types::pool::DebtPositionRaw> for ctrl_strat_aeneas::account::update_or_remove_debt_position::{closure}<'_0>}::call_once]:
+    Source: 'ctrl-strat/src/account.rs', lines 77:51-77:53
+    Name pattern: [ctrl_strat_aeneas::account::update_or_remove_debt_position::{core::ops::function::FnOnce<ctrl_strat_aeneas::account::update_or_remove_debt_position::closure<'0>, (), common::types::pool::DebtPositionRaw>}::call_once] -/
+@[rust_fun
+  "ctrl_strat_aeneas::account::update_or_remove_debt_position::{core::ops::function::FnOnce<ctrl_strat_aeneas::account::update_or_remove_debt_position::closure<'0>, (), common::types::pool::DebtPositionRaw>}::call_once"]
+def
+  ctrl_strat_aeneas.account.update_or_remove_debt_position.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw.call_once
+  (c : ctrl_strat_aeneas.account.update_or_remove_debt_position.closure)
+  (_ : Unit) :
+  Result common.types.pool.DebtPositionRaw
+  := do
+  core.convert.IntoFrom.into
+    common.types.pool.DebtPositionRaw.Insts.CoreConvertFromShared0DebtPosition
+    c
+
+/-- Trait implementation: [ctrl_strat_aeneas::account::update_or_remove_debt_position::{impl core::ops::function::FnOnce<(), common::types::pool::DebtPositionRaw> for ctrl_strat_aeneas::account::update_or_remove_debt_position::{closure}<'_0>}]
+    Source: 'ctrl-strat/src/account.rs', lines 77:51-77:53
+    Name pattern: [core::ops::function::FnOnce<ctrl_strat_aeneas::account::update_or_remove_debt_position::closure<'0>, (), common::types::pool::DebtPositionRaw>] -/
+@[reducible, rust_trait_impl
+  "core::ops::function::FnOnce<ctrl_strat_aeneas::account::update_or_remove_debt_position::closure<'0>, (), common::types::pool::DebtPositionRaw>"]
+def
+  ctrl_strat_aeneas.account.update_or_remove_debt_position.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw
+  : core.ops.function.FnOnce
+  ctrl_strat_aeneas.account.update_or_remove_debt_position.closure Unit
+  common.types.pool.DebtPositionRaw := {
+  call_once :=
+    ctrl_strat_aeneas.account.update_or_remove_debt_position.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw.call_once
+}
+
+/-- [ctrl_strat_aeneas::positions::make_pool_action]:
+    Source: 'ctrl-strat/src/positions.rs', lines 63:0-67:15
+    Name pattern: [ctrl_strat_aeneas::positions::make_pool_action] -/
+@[rust_fun "ctrl_strat_aeneas::positions::make_pool_action"]
+def ctrl_strat_aeneas.positions.make_pool_action
+  {T0 : Type _} (coreconvertIntoT0ScaledPositionRawInst : core.convert.Into T0
+  common.types.pool.ScaledPositionRaw) (position : T0) (amount : Std.I128)
+  (hub_asset : common.types.pool.HubAssetKey) :
+  Result common.types.pool.PoolAction
+  := do
+  let spr ← coreconvertIntoT0ScaledPositionRawInst.into position
+  ok { position := spr, amount, hub_asset }
+
 /-- [defindex_strategy::config]:
     Source: 'defindex/../../../../contracts/defindex-strategy/src/lib.rs', lines 356:0-356:61
     Name pattern: [defindex_strategy::config] -/
@@ -2838,6 +3983,106 @@ def pool_ops_aeneas.market_cache.cash.Cache.credit_cash
       o self.env
   ok { self with cash := i }
 
+/-- [pool_ops_aeneas::storage::read_state::{impl core::ops::function::FnOnce<(), common::types::pool::PoolStateRaw> for pool_ops_aeneas::storage::read_state::{closure}<'_0, '_1>}::call_once]:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/storage.rs', lines 37:24-37:26
+    Name pattern: [pool_ops_aeneas::storage::read_state::{core::ops::function::FnOnce<pool_ops_aeneas::storage::read_state::closure<'0, '1>, (), common::types::pool::PoolStateRaw>}::call_once] -/
+@[rust_fun
+  "pool_ops_aeneas::storage::read_state::{core::ops::function::FnOnce<pool_ops_aeneas::storage::read_state::closure<'0, '1>, (), common::types::pool::PoolStateRaw>}::call_once"]
+def
+  pool_ops_aeneas.storage.read_state.closure.Insts.CoreOpsFunctionFnOnceTuplePoolStateRaw.call_once
+  (c : pool_ops_aeneas.storage.read_state.closure) (_ : Unit) :
+  Result common.types.pool.PoolStateRaw
+  := do
+  fail panic
+
+/-- Trait implementation: [pool_ops_aeneas::storage::read_state::{impl core::ops::function::FnOnce<(), common::types::pool::PoolStateRaw> for pool_ops_aeneas::storage::read_state::{closure}<'_0, '_1>}]
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/storage.rs', lines 37:24-37:26
+    Name pattern: [core::ops::function::FnOnce<pool_ops_aeneas::storage::read_state::closure<'0, '1>, (), common::types::pool::PoolStateRaw>] -/
+@[reducible, rust_trait_impl
+  "core::ops::function::FnOnce<pool_ops_aeneas::storage::read_state::closure<'0, '1>, (), common::types::pool::PoolStateRaw>"]
+def
+  pool_ops_aeneas.storage.read_state.closure.Insts.CoreOpsFunctionFnOnceTuplePoolStateRaw
+  : core.ops.function.FnOnce pool_ops_aeneas.storage.read_state.closure Unit
+  common.types.pool.PoolStateRaw := {
+  call_once :=
+    pool_ops_aeneas.storage.read_state.closure.Insts.CoreOpsFunctionFnOnceTuplePoolStateRaw.call_once
+}
+
+/-- [pool_ops_aeneas::storage::read_state]:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/storage.rs', lines 33:0-33:76
+    Name pattern: [pool_ops_aeneas::storage::read_state] -/
+@[rust_fun "pool_ops_aeneas::storage::read_state"]
+def pool_ops_aeneas.storage.read_state
+  (env : aeneas_entrypoints_shim.Env)
+  (hub_asset : common.types.pool.HubAssetKey) :
+  Result common.types.pool.PoolStateRaw
+  := do
+  let s ← aeneas_entrypoints_shim.Env.storage env
+  let p ← aeneas_entrypoints_shim.Storage.persistent s
+  let hak ←
+    common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+  let o ←
+    aeneas_entrypoints_shim.Persistent.get common.types.pool.PoolStateRaw p
+      (common.types.pool.PoolKey.State hak)
+  core.option.Option.unwrap_or_else
+    pool_ops_aeneas.storage.read_state.closure.Insts.CoreOpsFunctionFnOnceTuplePoolStateRaw
+    o env
+
+/-- [pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::load]:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/cache/mod.rs', lines 50:4-50:66
+    Name pattern: [pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::load] -/
+@[rust_fun
+  "pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::load"]
+def pool_ops_aeneas.market_cache.Cache.load
+  (env : aeneas_entrypoints_shim.Env)
+  (hub_asset : common.types.pool.HubAssetKey) :
+  Result pool_ops_aeneas.market_cache.Cache
+  := do
+  let raw_params ← pool_ops_aeneas.storage.read_params env hub_asset
+  let raw_state ← pool_ops_aeneas.storage.read_state env hub_asset
+  pool_ops_aeneas.storage.renew_market env hub_asset
+  let state ←
+    common.types.pool.PoolState.Insts.CoreConvertFromShared0PoolStateRaw.from
+      raw_state
+  let params ←
+    common.types.pool.MarketParams.Insts.CoreConvertFromShared0MarketParamsRaw.from
+      raw_params
+  let time ← pool_ops_aeneas.time.now_ms env
+  let e ← aeneas_entrypoints_shim.Env.Insts.CoreCloneClone.clone env
+  let hak ←
+    common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+  ok
+    {
+      env := e,
+      hub_asset := hak,
+      params,
+      last_timestamp := state.last_timestamp,
+      current_timestamp := time,
+      supplied := state.supplied,
+      borrowed := state.borrowed,
+      revenue := state.revenue,
+      borrow_index := state.borrow_index,
+      supply_index := state.supply_index,
+      cash := state.cash
+    }
+
+/-- [pool_ops_aeneas::storage::write_state]:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/storage.rs', lines 63:0-63:83
+    Name pattern: [pool_ops_aeneas::storage::write_state] -/
+@[rust_fun "pool_ops_aeneas::storage::write_state"]
+def pool_ops_aeneas.storage.write_state
+  (env : aeneas_entrypoints_shim.Env)
+  (hub_asset : common.types.pool.HubAssetKey)
+  (state : common.types.pool.PoolStateRaw) :
+  Result Unit
+  := do
+  let s ← aeneas_entrypoints_shim.Env.storage env
+  let p ← aeneas_entrypoints_shim.Storage.persistent s
+  let hak ←
+    common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
+  aeneas_entrypoints_shim.Persistent.set p (common.types.pool.PoolKey.State
+    hak) state
+
 /-- [pool_ops_aeneas::market_cache::report::{pool_ops_aeneas::market_cache::Cache}::snapshot]:
     Source: 'pool-ops/src/../../../../../contracts/pool/src/cache/report.rs', lines 34:4-34:56
     Name pattern: [pool_ops_aeneas::market_cache::report::{pool_ops_aeneas::market_cache::Cache}::snapshot] -/
@@ -2903,6 +4148,17 @@ def pool_ops_aeneas.market_cache.Cache.impl.env
   := do
   ok self.env
 
+/-- [pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::hub_asset]:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/cache/mod.rs', lines 95:4-95:50
+    Name pattern: [pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::hub_asset] -/
+@[rust_fun
+  "pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::hub_asset"]
+def pool_ops_aeneas.market_cache.Cache.impl.hub_asset
+  (self : pool_ops_aeneas.market_cache.Cache) :
+  Result common.types.pool.HubAssetKey
+  := do
+  ok self.hub_asset
+
 /-- [pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::params]:
     Source: 'pool-ops/src/../../../../../contracts/pool/src/cache/mod.rs', lines 100:4-100:48
     Name pattern: [pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::params] -/
@@ -2949,6 +4205,58 @@ def pool_ops_aeneas.market_cache.Cache.impl.supply_index
 def pool_ops_aeneas.market_cache.Cache.impl.borrow_index
   (self : pool_ops_aeneas.market_cache.Cache) : Result common.math.fp.Ray := do
   ok self.borrow_index
+
+/-- [pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::elapsed_ms]:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/cache/mod.rs', lines 135:4-135:42
+    Name pattern: [pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::elapsed_ms] -/
+@[rust_fun
+  "pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::elapsed_ms"]
+def pool_ops_aeneas.market_cache.Cache.elapsed_ms
+  (self : pool_ops_aeneas.market_cache.Cache) : Result Std.U64 := do
+  ok (core.num.U64.saturating_sub self.current_timestamp self.last_timestamp)
+
+/-- [pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::needs_accrual]:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/cache/mod.rs', lines 140:4-140:46
+    Name pattern: [pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::needs_accrual] -/
+@[rust_fun
+  "pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::needs_accrual"]
+def pool_ops_aeneas.market_cache.Cache.needs_accrual
+  (self : pool_ops_aeneas.market_cache.Cache) : Result Bool := do
+  let i ← pool_ops_aeneas.market_cache.Cache.elapsed_ms self
+  ok (i > 0#u64)
+
+/-- [pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::mark_accrued]:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/cache/mod.rs', lines 145:4-145:41
+    Name pattern: [pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::mark_accrued] -/
+@[rust_fun
+  "pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::mark_accrued"]
+def pool_ops_aeneas.market_cache.Cache.mark_accrued
+  (self : pool_ops_aeneas.market_cache.Cache) :
+  Result pool_ops_aeneas.market_cache.Cache
+  := do
+  ok { self with last_timestamp := self.current_timestamp }
+
+/-- [pool_ops_aeneas::market_cache::report::{pool_ops_aeneas::market_cache::Cache}::set_supply_index]:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/cache/report.rs', lines 16:4-16:57
+    Name pattern: [pool_ops_aeneas::market_cache::report::{pool_ops_aeneas::market_cache::Cache}::set_supply_index] -/
+@[rust_fun
+  "pool_ops_aeneas::market_cache::report::{pool_ops_aeneas::market_cache::Cache}::set_supply_index"]
+def pool_ops_aeneas.market_cache.report.Cache.set_supply_index
+  (self : pool_ops_aeneas.market_cache.Cache) (index : common.math.fp.Ray) :
+  Result pool_ops_aeneas.market_cache.Cache
+  := do
+  ok { self with supply_index := index }
+
+/-- [pool_ops_aeneas::market_cache::report::{pool_ops_aeneas::market_cache::Cache}::set_borrow_index]:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/cache/report.rs', lines 21:4-21:57
+    Name pattern: [pool_ops_aeneas::market_cache::report::{pool_ops_aeneas::market_cache::Cache}::set_borrow_index] -/
+@[rust_fun
+  "pool_ops_aeneas::market_cache::report::{pool_ops_aeneas::market_cache::Cache}::set_borrow_index"]
+def pool_ops_aeneas.market_cache.report.Cache.set_borrow_index
+  (self : pool_ops_aeneas.market_cache.Cache) (index : common.math.fp.Ray) :
+  Result pool_ops_aeneas.market_cache.Cache
+  := do
+  ok { self with borrow_index := index }
 
 /-- [pool_ops_aeneas::market_cache::shares::{pool_ops_aeneas::market_cache::Cache}::accrue_revenue]:
     Source: 'pool-ops/src/../../../../../contracts/pool/src/cache/shares.rs', lines 36:4-36:56
@@ -3006,6 +4314,100 @@ def pool_ops_aeneas.guards.require_within_entry_ceiling
   let r3 ← pool_ops_aeneas.market_cache.Cache.impl.borrow_index cache
   let b1 ← pool_ops_aeneas.guards.fits_entry_ceiling env r2 r3
   massert b1
+
+/-- [pool_ops_aeneas::interest::accrue_chunk]:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/interest.rs', lines 51:0-51:68
+    Name pattern: [pool_ops_aeneas::interest::accrue_chunk] -/
+@[rust_fun "pool_ops_aeneas::interest::accrue_chunk"]
+def pool_ops_aeneas.interest.accrue_chunk
+  (env : aeneas_entrypoints_shim.Env)
+  (cache : pool_ops_aeneas.market_cache.Cache) (delta_ms : Std.U64) :
+  Result (Bool × pool_ops_aeneas.market_cache.Cache)
+  := do
+  let mp ← pool_ops_aeneas.market_cache.Cache.impl.params cache
+  let r ← pool_ops_aeneas.market_cache.Cache.impl.borrowed cache
+  let r1 ← pool_ops_aeneas.market_cache.Cache.impl.supplied cache
+  let r2 ← pool_ops_aeneas.market_cache.Cache.impl.borrow_index cache
+  let r3 ← pool_ops_aeneas.market_cache.Cache.impl.supply_index cache
+  let step ← common.rates.simulate.accrue_step env mp r r1 r2 r3 delta_ms
+  let cache1 ←
+    pool_ops_aeneas.market_cache.report.Cache.set_borrow_index cache
+      step.borrow_index
+  let cache2 ←
+    pool_ops_aeneas.market_cache.report.Cache.set_supply_index cache1
+      step.supply_index
+  let cache3 ←
+    pool_ops_aeneas.market_cache.shares.Cache.accrue_revenue cache2
+      step.revenue_shares
+  ok (step.value_capped, cache3)
+
+/-- [pool_ops_aeneas::interest::global_sync]: loop body 0:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/interest.rs', lines 32:4-38:5
+    Name pattern: [pool_ops_aeneas::interest::global_sync] -/
+@[rust_loop_body, rust_fun "pool_ops_aeneas::interest::global_sync"]
+def pool_ops_aeneas.interest.global_sync_loop.body
+  (env : aeneas_entrypoints_shim.Env) (remaining : Std.U64)
+  (cache : pool_ops_aeneas.market_cache.Cache) (value_capped : Bool) :
+  Result (ControlFlow (Std.U64 × pool_ops_aeneas.market_cache.Cache × Bool)
+    (pool_ops_aeneas.market_cache.Cache × Bool))
+  := do
+  let o ←
+    core.num.nonzero.NonZero.new
+      U64.Insts.CoreNumNonzeroZeroablePrimitiveNonZeroU64Inner remaining
+  match o with
+  | none => ok (done (cache, value_capped))
+  | some nonzero =>
+    let i ←
+      core.num.nonzero.NonZero.get
+        U64.Insts.CoreNumNonzeroZeroablePrimitiveNonZeroU64Inner nonzero
+    let chunk ←
+      lift (core.cmp.impls.OrdU64.min i
+        common.rates.compound.MAX_COMPOUND_DELTA_MS)
+    let (b, cache1) ← pool_ops_aeneas.interest.accrue_chunk env cache chunk
+    let value_capped1 ← if b
+                          then ok true
+                          else ok value_capped
+    let remaining1 ← lift (core.num.U64.saturating_sub remaining chunk)
+    ok (cont (remaining1, cache1, value_capped1))
+
+/-- [pool_ops_aeneas::interest::global_sync]: loop 0:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/interest.rs', lines 32:4-38:5
+    Name pattern: [pool_ops_aeneas::interest::global_sync] -/
+@[rust_loop, rust_fun "pool_ops_aeneas::interest::global_sync"]
+def pool_ops_aeneas.interest.global_sync_loop
+  (remaining : Std.U64) (env : aeneas_entrypoints_shim.Env)
+  (cache : pool_ops_aeneas.market_cache.Cache) (value_capped : Bool) :
+  Result (pool_ops_aeneas.market_cache.Cache × Bool)
+  := do
+  loop
+    (fun (remaining1, cache1, value_capped1) =>
+      pool_ops_aeneas.interest.global_sync_loop.body env remaining1 cache1
+      value_capped1)
+    (remaining, cache, value_capped)
+
+/-- [pool_ops_aeneas::interest::global_sync]:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/interest.rs', lines 25:0-25:55
+    Name pattern: [pool_ops_aeneas::interest::global_sync] -/
+@[rust_fun "pool_ops_aeneas::interest::global_sync"]
+def pool_ops_aeneas.interest.global_sync
+  (env : aeneas_entrypoints_shim.Env)
+  (cache : pool_ops_aeneas.market_cache.Cache) :
+  Result pool_ops_aeneas.market_cache.Cache
+  := do
+  let b ← pool_ops_aeneas.market_cache.Cache.needs_accrual cache
+  if b
+  then
+    let remaining ← pool_ops_aeneas.market_cache.Cache.elapsed_ms cache
+    let (cache1, value_capped) ←
+      pool_ops_aeneas.interest.global_sync_loop remaining env cache false
+    let cache2 ← pool_ops_aeneas.market_cache.Cache.mark_accrued cache1
+    if value_capped
+    then
+      let hak ← pool_ops_aeneas.market_cache.Cache.impl.hub_asset cache2
+      pool_ops_aeneas.events.emit_market_value_ceiling env hak
+      ok cache2
+    else ok cache2
+  else ok cache
 
 /-- [pool_ops_aeneas::interest::add_protocol_revenue]:
     Source: 'pool-ops/src/../../../../../contracts/pool/src/interest.rs', lines 72:0-72:63
@@ -3327,6 +4729,54 @@ def pool_ops_aeneas.ops.market.replace_rate_model
   common.types.pool.MarketParamsRaw.verify params env
   pool_ops_aeneas.events.emit_market_params env hub_asset.hub_id
     hub_asset.asset params
+
+/-- [pool_ops_aeneas::ops::market::accrue]: loop body 0:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/ops/market.rs', lines 68:4-72:5
+    Name pattern: [pool_ops_aeneas::ops::market::accrue] -/
+@[rust_loop_body, rust_fun "pool_ops_aeneas::ops::market::accrue"]
+def pool_ops_aeneas.ops.market.accrue_loop.body
+  (env : aeneas_entrypoints_shim.Env)
+  (iter : aeneas_entrypoints_shim.VecIter common.types.pool.HubAssetKey) :
+  Result (ControlFlow (aeneas_entrypoints_shim.VecIter
+    common.types.pool.HubAssetKey) Unit)
+  := do
+  let (o, iter1) ←
+    aeneas_entrypoints_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next
+      iter
+  match o with
+  | none => ok (done ())
+  | some hub_asset =>
+    let cache ← pool_ops_aeneas.market_cache.Cache.load env hub_asset
+    let cache1 ← pool_ops_aeneas.interest.global_sync env cache
+    let mss ← pool_ops_aeneas.market_cache.Cache.commit cache1
+    pool_ops_aeneas.events.emit_market_state env mss
+    ok (cont iter1)
+
+/-- [pool_ops_aeneas::ops::market::accrue]: loop 0:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/ops/market.rs', lines 68:4-72:5
+    Name pattern: [pool_ops_aeneas::ops::market::accrue] -/
+@[rust_loop, rust_fun "pool_ops_aeneas::ops::market::accrue"]
+def pool_ops_aeneas.ops.market.accrue_loop
+  (iter : aeneas_entrypoints_shim.VecIter common.types.pool.HubAssetKey)
+  (env : aeneas_entrypoints_shim.Env) :
+  Result Unit
+  := do
+  loop
+    (fun iter1 => pool_ops_aeneas.ops.market.accrue_loop.body env iter1)
+    iter
+
+/-- [pool_ops_aeneas::ops::market::accrue]:
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/ops/market.rs', lines 65:0-65:61
+    Name pattern: [pool_ops_aeneas::ops::market::accrue] -/
+@[rust_fun "pool_ops_aeneas::ops::market::accrue"]
+def pool_ops_aeneas.ops.market.accrue
+  (env : aeneas_entrypoints_shim.Env)
+  (hub_assets : aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey) :
+  Result Unit
+  := do
+  common.ttl.renew_instance env
+  let iter ← aeneas_entrypoints_shim.Vec.iter hub_assets
+  pool_ops_aeneas.ops.market.accrue_loop iter env
 
 /-- [swap_agg_aeneas::constants::RESIDUAL_DUST_FLOOR]
     Source: 'swap-agg/src/../../../../../contracts/swap-aggregator/src/constants.rs', lines 10:0-10:42

@@ -230,6 +230,16 @@ def seizeFlow (poolOwner : StellarAsset.Address) (env : EnvState)
   poolMutatorFlow poolOwner entry.hub_asset "seize" (ops.seize.apply () entry)
     (fun s => (s, s, .none, entry.position.scaled_amount)) env
 
+/-- One-market storage and SAC projection of `ops::market::accrue`. The production
+event carries a market state; the generic flow records only its accounting effect. -/
+def indexUpdateStorageFlow (poolOwner : StellarAsset.Address) (env : EnvState)
+    (hubAsset : types.pool.HubAssetKey) : Result (market_cache.Cache × EnvState) :=
+  poolMutatorFlow poolOwner hubAsset "update_indexes"
+    (do let c ← ops.synced_market () hubAsset
+        let snap ← market_cache.report.Cache.snapshot c
+        ok (c, snap))
+    (fun (c, snap) => (c, snap, .none, 0#i128)) env
+
 def poolRecapitalizeFlow (poolOwner poolAddr payer : StellarAsset.Address)
     (hubAsset : types.pool.HubAssetKey) (env : EnvState) (amount : Std.I128) :
     Result (ops.recapitalize.RecapitalizationOutcome × EnvState) :=
@@ -2934,6 +2944,76 @@ theorem revenueFlow_conserves_sac_balances (poolOwnerId poolId : Auth.ContractId
   refine poolMutatorFlow_conserves_sac hFlow ?_ hPool hOwner
   intro ⟨out', snap⟩ _ _ _ _ hExt; cases hExt; exact .inr rfl
 
+/-- A successful revenue claim keeps the active storage context, so its SAC reads
+can be compared with the controller's subsequent transfer on the same token. -/
+theorem revenueFlow_preserves_ctx {poolOwner poolAddr : StellarAsset.Address}
+    {env next : EnvState} {hubAsset : types.pool.HubAssetKey}
+    {out : ops.revenue.RevenueOutcome}
+    (hFlow : revenueFlow poolOwner poolAddr env hubAsset = ok (out, next)) :
+    next.ctx = env.ctx := by
+  obtain ⟨_, _, _, _, _, _, _, h1, _, _, h2, h3, h4⟩ :=
+    poolMutatorFlow_ok_elim hFlow
+  exact (poolMutatorFlow_preserves_other_slots h1 h2 h3 h4).1
+
+/-- Pool revenue transfer and snapshot write preserve every third party's SAC
+balance. This is the frame needed to account for the accumulator across the
+controller's subsequent forwarding transfer. -/
+theorem revenueFlow_preserves_third_sac
+    {tokenId poolId controllerId otherId : Auth.ContractId}
+    {env next : EnvState} {hubAsset : types.pool.HubAssetKey}
+    {out : ops.revenue.RevenueOutcome}
+    (hToken : env.ctx.storage.currentContract = tokenId)
+    (hPoolCtrl : poolId ≠ controllerId)
+    (hOtherPool : otherId ≠ poolId) (hOtherCtrl : otherId ≠ controllerId)
+    (hFlow : revenueFlow (.contract controllerId) (.contract poolId) env hubAsset =
+      ok (out, next)) :
+    SacConservation.sacBalOf tokenId next.state.store otherId =
+      SacConservation.sacBalOf tokenId env.state.store otherId := by
+  obtain ⟨e1, a, snap, xfer, evAmt, e2, e3, h1, _, hExt, h2, h3, h4⟩ :=
+    poolMutatorFlow_ok_elim hFlow
+  have hXfer : xfer = .nonzero (.contract poolId) (.contract controllerId)
+      out.mutation.actual_amount.val := by
+    cases a with
+    | mk o s =>
+      simp only [Prod.mk.injEq] at hExt
+      rcases hExt with ⟨rfl, rfl, rfl, rfl⟩
+      rfl
+  subst xfer
+  have hCtx1 := HostBridge.requireAuth_preserves_ctx h1
+  have hCtx2 := PoolTransfer.preserves_ctx h2
+  have hCtx3 := HostBridge.storageSet_preserves_ctx h3
+  have hEv := HostBridge.emitEvent_preserves_ctx_and_store h4
+  have hAuthBal : SacConservation.sacBalOf tokenId e1.state.store otherId =
+      SacConservation.sacBalOf tokenId env.state.store otherId := by
+    apply SacConservation.sacBalOf_eq_of_slot_eq
+    rw [← hToken]
+    exact HostBridge.requireAuth_preserves_non_temp_slots h1 _ (by simp)
+  have hSetBal : SacConservation.sacBalOf tokenId e3.state.store otherId =
+      SacConservation.sacBalOf tokenId e2.state.store otherId := by
+    apply SacConservation.sacBalOf_eq_of_slot_eq
+    have hTok2 : e2.ctx.storage.currentContract = tokenId := by
+      rw [hCtx2, hCtx1]; exact hToken
+    rw [← hTok2]
+    exact HostBridge.storageSet_preserves_other_slots h3 _ (fun hEq =>
+      marketKey_ne_sacBalanceKey hubAsset otherId
+        (congrArg Storage.Slot.key hEq).symm)
+  have hEvBal : SacConservation.sacBalOf tokenId next.state.store otherId =
+      SacConservation.sacBalOf tokenId e3.state.store otherId := by
+    rw [hEv.2]
+  have hTransferBal : SacConservation.sacBalOf tokenId e2.state.store otherId =
+      SacConservation.sacBalOf tokenId e1.state.store otherId := by
+    by_cases hz : out.mutation.actual_amount.val = 0
+    · simp only [PoolTransfer.run, hz, ↓reduceIte, ok.injEq] at h2
+      subst e2; rfl
+    · simp only [PoolTransfer.run, hz, ↓reduceIte] at h2
+      obtain ⟨st, hT, rfl⟩ := HostBridge.sacTransfer_elim h2
+      have hTok1 : e1.ctx.contractId = tokenId := by
+        rw [LedgerState.Context.contractId, hCtx1]; exact hToken
+      have hEff := (SacConservation.stellarTransfer_contract_balance_effect hT).2.2
+        hPoolCtrl
+      simpa [hTok1] using hEff.2.2 otherId hOtherPool hOtherCtrl
+  rw [hEvBal, hSetBal, hTransferBal, hAuthBal]
+
 /-! ## 6. Two-Step Host Round-Trip No-Drain / No-Underpayment & Concrete Non-Vacuity -/
 
 private theorem HostMarketSynced.thread_snapshot {env1 : EnvState}
@@ -3378,13 +3458,16 @@ private theorem synced_cache_inherits_poolHostInv {poolId : Auth.ContractId}
   · rw [hParS, hParEq]; exact hInv.rate
   · rw [hParS, hParEq]; exact hInv.bps
 
-/-- All 8 pool-level host operations over `SorobanBridge.PoolHost`. -/
+/-- Pool-level host operations over `SorobanBridge.PoolHost`. -/
 inductive PoolOp where
   | supply (payerId : Auth.ContractId) (entry : types.pool.PoolSupplyEntry)
   | withdraw (recipientId : Auth.ContractId) (isl : Bool) (entry : types.pool.PoolWithdrawEntry)
   | borrow (recipientId : Auth.ContractId) (entry : types.pool.PoolBorrowEntry)
   | repay (payerId : Auth.ContractId) (action : types.pool.PoolAction)
   | net_settle (entry : types.pool.PoolNetSettleEntry)
+  | seize (entry : types.pool.PoolSeizeEntry)
+  | update_indexes (hubAsset : types.pool.HubAssetKey)
+  | recapitalize (payerId : Auth.ContractId) (hubAsset : types.pool.HubAssetKey) (amount : Std.I128)
   | strategy (receiverId : Auth.ContractId) (chargeFee : Bool) (action : types.pool.PoolAction)
   | flash_loan (receiverId : Auth.ContractId)
       (callbackBody : ExceptT HostError (StateM LedgerState.State) RuntimeVal)
@@ -3397,6 +3480,9 @@ def PoolOp.hubAsset : PoolOp → types.pool.HubAssetKey
   | .borrow _ e => e.action.hub_asset
   | .repay _ a => a.hub_asset
   | .net_settle e => e.hub_asset
+  | .seize e => e.hub_asset
+  | .update_indexes k => k
+  | .recapitalize _ k _ => k
   | .strategy _ _ a => a.hub_asset
   | .flash_loan _ _ req => req.hubAsset
   | .claim_revenue k => k
@@ -3413,6 +3499,12 @@ def PoolOp.run (poolOwner : StellarAsset.Address) (poolId : Auth.ContractId)
     do let r ← repayFlow poolOwner (.contract payerId) (.contract poolId) env action; ok r.2
   | .net_settle entry =>
     do let r ← netSettleFlow poolOwner env entry; ok r.2
+  | .seize entry =>
+    do let r ← seizeFlow poolOwner env entry; ok r.2
+  | .update_indexes k =>
+    do let r ← indexUpdateStorageFlow poolOwner env k; ok r.2
+  | .recapitalize payerId hubAsset amount =>
+    do let r ← recapitalizeFlow poolOwner (.contract payerId) (.contract poolId) hubAsset env amount; ok r.2
   | .strategy receiverId chargeFee action =>
     do let r ← strategyFlow poolOwner (.contract poolId) (.contract receiverId) chargeFee env action; ok r.2
   | .flash_loan receiverId cb req =>
@@ -3422,7 +3514,7 @@ def PoolOp.run (poolOwner : StellarAsset.Address) (poolId : Auth.ContractId)
 
 /-- Host-sync discipline for a single `PoolOp` step: target key matches `hubAsset`,
 `HostMarketSynced env hubAsset cSynced` holds, external Controller payers (`supply`,
-`repay`) are distinct from `poolId`, and `claim_revenue` pays out to a contract owner
+`repay`, `recapitalize`) are distinct from `poolId`, and `claim_revenue` pays out to a contract owner
 (`Controller`, matching `SacContractBalance` host conservation). No entry-fit or
 callback-storage assumptions are required. -/
 structure PoolOp.StepSynced (poolOwner : StellarAsset.Address) (poolId : Auth.ContractId)
@@ -3433,6 +3525,7 @@ structure PoolOp.StepSynced (poolOwner : StellarAsset.Address) (poolId : Auth.Co
   payer_ne_pool : match op with
     | .supply payerId _ => payerId ≠ poolId
     | .repay payerId _ => payerId ≠ poolId
+    | .recapitalize payerId _ _ => payerId ≠ poolId
     | _ => True
   owner_is_contract : match op with
     | .claim_revenue _ => ∃ ownerId, poolOwner = .contract ownerId
@@ -3657,6 +3750,88 @@ theorem poolOp_preserves_poolHostInv
     exact ⟨c', mkInv hInv' hCeil' (by rw [hc'eq]) (by rw [hc'eq])
       (poolMutator_commit_snap h1 h2 h3 h4 hKeyEq hSnap (by rw [hc'eq, hHubS]) hInv.asset_fits)
       ⟨poolOpt', hPool', by rw [show c'.cash = cSynced.cash by rw [hc'eq]]; omega⟩⟩
+  | seize entry =>
+    simp only [PoolOp.hubAsset, PoolOp.run] at hKeyEq hRun
+    obtain ⟨⟨snap, next'⟩, hFlow, hEqNext⟩ := ResultLemmas.bind_eq_ok hRun
+    simp only [ok.injEq] at hEqNext; subst hEqNext
+    obtain ⟨e1, _, _, _, _, e2, e3, h1, hSeize, hExt, h2, h3, h4⟩ := poolMutatorFlow_ok_elim hFlow
+    cases hExt
+    have hSyncK : ops.synced_market () entry.hub_asset = ok cSynced := hKeyEq ▸ hHostSync.synced
+    obtain ⟨_, c', hSnap, hInv', hCash', hDep, hBor⟩ :=
+      PoolAeneas.Proofs.seize_apply_spec () entry cSynced hSyncK hInvS hCeilS.supply_value_fits snap hSeize
+    have hCeil' : PoolAeneas.Proofs.ValueCeil c' := by
+      have hShares := hInvS.shares
+      have hBi := hInvS.bi_lo
+      cases hSide : entry.side with
+      | Deposit =>
+        obtain ⟨_, hEq⟩ := hDep hSide
+        exact hCeilS.of_le
+          (by rw [show c'.supplied = cSynced.supplied by rw [hEq], show c'.supply_index = cSynced.supply_index by rw [hEq]])
+          (by rw [show c'.borrowed = cSynced.borrowed by rw [hEq], show c'.borrow_index = cSynced.borrow_index by rw [hEq]])
+      | Borrow =>
+        obtain ⟨_, hSiLe, hEq⟩ := hBor hSide
+        exact hCeilS.of_le
+          (by rw [show c'.supplied = cSynced.supplied by rw [hEq]]
+              exact Int.mul_le_mul_of_nonneg_left hSiLe (by have := hInvS.shares; unfold PoolAeneas.Proofs.SharesInv at this; omega))
+          (by rw [show c'.borrow_index = cSynced.borrow_index by rw [hEq]]
+              exact Int.mul_le_mul_of_nonneg_right (by omega) (by omega))
+    have hCeq : c'.params = cSynced.params ∧ c'.hub_asset = cSynced.hub_asset := by
+      cases hSide : entry.side with
+      | Deposit =>
+        obtain ⟨_, hEq⟩ := hDep hSide
+        exact ⟨by rw [hEq], by rw [hEq]⟩
+      | Borrow =>
+        obtain ⟨_, _, hEq⟩ := hBor hSide
+        exact ⟨by rw [hEq], by rw [hEq]⟩
+    obtain ⟨_, poolOpt', hPool', hBalGe⟩ :=
+      poolMutatorFlow_sac_cash_le (destId := poolId) h1 h2 h3 h4 (.inl ⟨rfl, rfl⟩) hPool0
+    exact ⟨c', mkInv hInv' hCeil' hCeq.1 hCeq.2
+      (poolMutator_commit_snap h1 h2 h3 h4 hKeyEq hSnap (by rw [hCeq.2, hHubS]) hInv.asset_fits)
+      ⟨poolOpt', hPool', by rw [hCash']; omega⟩⟩
+  | update_indexes k =>
+    simp only [PoolOp.hubAsset, PoolOp.run] at hKeyEq hRun
+    obtain ⟨⟨out, next'⟩, hFlow, hEqNext⟩ := ResultLemmas.bind_eq_ok hRun
+    simp only [ok.injEq] at hEqNext; subst hEqNext
+    obtain ⟨e1, _, _, _, _, e2, e3, h1, hAcc, hExt, h2, h3, h4⟩ :=
+      poolMutatorFlow_ok_elim hFlow
+    cases hExt
+    obtain ⟨c', hSync, hSnap⟩ := ResultLemmas.bind_eq_ok hAcc
+    have hSyncK : ops.synced_market () k = ok cSynced := hKeyEq ▸ hHostSync.synced
+    rw [hSyncK, ok.injEq] at hSync
+    subst c'
+    rw [snapshot_eq, bind_ok, ok.injEq, Prod.mk.injEq] at hSnap
+    obtain ⟨rfl, hSnapshot⟩ := hSnap
+    obtain ⟨_, poolOpt', hPool', hBalGe⟩ :=
+      poolMutatorFlow_sac_cash_le (destId := poolId) h1 h2 h3 h4 (.inl ⟨rfl, rfl⟩) hPool0
+    exact ⟨_, mkInv hInvS hCeilS rfl rfl
+      (poolMutator_commit_snap h1 h2 h3 h4 hKeyEq hSnapshot.symm hHubS hInv.asset_fits)
+      ⟨poolOpt', hPool', by omega⟩⟩
+  | recapitalize payerId k amount =>
+    have hPayerNe : payerId ≠ poolId := hStep.payer_ne_pool
+    simp only [PoolOp.hubAsset, PoolOp.run] at hKeyEq hRun
+    obtain ⟨⟨out, next'⟩, hFlow, hEqNext⟩ := ResultLemmas.bind_eq_ok hRun
+    simp only [ok.injEq] at hEqNext; subst hEqNext
+    obtain ⟨e0, hIn, hPoolRec⟩ := ResultLemmas.bind_eq_ok hFlow
+    have hHost0 : HostMarketSynced e0 k cSynced := hKeyEq ▸ hHostSync.after_sacTransfer hIn
+    obtain ⟨_, _, hActual0, _, _, hRefund, hCash', hInv', _, hCeil', hGet, _, _⟩ :=
+      recapitalizeFlow_accounting_and_isolation poolOwner (.contract payerId) (.contract poolId)
+        k env next' amount cSynced (hKeyEq ▸ hHostSync) hInvS hCeilS out hFlow
+    obtain ⟨_, ⟨out', snap⟩, _, _, _, _, _, _, hAcc, hExt, _, _, _⟩ :=
+      poolMutatorFlow_ok_elim hPoolRec
+    cases hExt
+    obtain ⟨out'', hRec, hSnap⟩ := ResultLemmas.bind_eq_ok hAcc
+    rw [snapshot_eq, bind_ok, ok.injEq, Prod.mk.injEq] at hSnap
+    obtain ⟨rfl, _⟩ := hSnap
+    obtain ⟨_, _, _, _, _, _, hCeq, _⟩ :=
+      PoolAeneas.Proofs.recapitalize_accounting_spec () k amount cSynced hHost0.synced hInvS out'' hRec
+    obtain ⟨payerOpt0, hPayer0⟩ := sacTransfer_contract_sender_read_exists hIn
+    obtain ⟨_, _, poolOpt', _, hPool', hDelta, _, _⟩ :=
+      recapitalizeFlow_conserves_sac_balances poolOwner payerId poolId k env next' amount out''
+        payerOpt0 poolOpt0 hFlow hPayer0 hPool0
+    have hPoolDelta := (hDelta hPayerNe).2
+    exact ⟨out''.cache, mkInv hInv' hCeil'
+      (by rw [hCeq]) (by rw [hCeq]) (by rwa [hKeyEq] at hGet)
+      ⟨poolOpt', hPool', by omega⟩⟩
   | strategy receiverId chargeFee action =>
     simp only [PoolOp.hubAsset, PoolOp.run] at hKeyEq hRun
     obtain ⟨⟨out, next'⟩, hFlow, hEqNext⟩ := ResultLemmas.bind_eq_ok hRun
@@ -3768,6 +3943,14 @@ private theorem poolOp_unauthorized_fail
       (fun _ h1 h2 h3 => poolMutator_unauth_fail h1 h2 h3), bind_fail]
   | net_settle entry =>
     simp [PoolOp.run, netSettleFlow, poolMutator_unauth_fail noSigned nonempty wrong, bind_fail]
+  | seize entry =>
+    simp [PoolOp.run, seizeFlow, poolMutator_unauth_fail noSigned nonempty wrong, bind_fail]
+  | update_indexes k =>
+    simp [PoolOp.run, indexUpdateStorageFlow, poolMutator_unauth_fail noSigned nonempty wrong, bind_fail]
+  | recapitalize payerId k amount =>
+    simp only [PoolOp.run, recapitalizeFlow, controllerRecapitalizePoolFlow, poolRecapitalizeFlow]
+    rw [withInboundSacTransfer_unauth_fail noSigned nonempty wrong
+      (fun _ h1 h2 h3 => poolMutator_unauth_fail h1 h2 h3), bind_fail]
   | strategy receiverId chargeFee action =>
     simp [PoolOp.run, strategyFlow, poolMutator_unauth_fail noSigned nonempty wrong, bind_fail]
   | flash_loan receiverId cb req =>
@@ -3831,7 +4014,7 @@ private theorem poolMutatorFlow_concrete_noop_xfer {α β : Type}
   · unfold HostBridge.emitEvent at hEv; simp only [ok.injEq] at hEv; subst hEv; exact hSetAuth
   · unfold HostBridge.emitEvent at hEv; simp only [ok.injEq] at hEv; subst hEv; exact hSetSigned
 
-theorem runPoolTrace_concrete_nonvacuous :
+theorem runPoolTrace_concrete_given_source_reads :
     let sacId : Auth.ContractId := 99#256
     let poolId : Auth.ContractId := 1#256
     let ctrlId : Auth.ContractId := 8#256

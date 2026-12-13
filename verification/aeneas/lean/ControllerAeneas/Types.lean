@@ -32,12 +32,12 @@ def aeneas_soroban_shim.Env := Unit
     Source: 'src/errors.rs', lines 10:0-16:1
     Visibility: public -/
 @[discriminant u32 [14,16,33,34,55]]
-inductive errors.GenericError where
-| AmountMustBePositive : errors.GenericError
-| InvalidPayments : errors.GenericError
-| MathOverflow : errors.GenericError
-| InternalError : errors.GenericError
-| DivisionByZero : errors.GenericError
+inductive errors.ControllerGenericError where
+| AmountMustBePositive : errors.ControllerGenericError
+| InvalidPayments : errors.ControllerGenericError
+| MathOverflow : errors.ControllerGenericError
+| InternalError : errors.ControllerGenericError
+| DivisionByZero : errors.ControllerGenericError
 
 /-- [controller_aeneas::math::fp::checked_add_raw::{closure}]
     Source: 'src/../../../../common/src/math/fp.rs', lines 20:24-20:77 -/
@@ -229,10 +229,10 @@ inductive spoke_usage.UsageSide where
     Source: 'src/events.rs', lines 6:0-10:1
     Visibility: public -/
 @[discriminant u32 [4,5,15]]
-inductive events.PositionAction where
-| LiqRepay : events.PositionAction
-| LiqSeize : events.PositionAction
-| LiqCredit : events.PositionAction
+inductive events.ControllerPositionAction where
+| LiqRepay : events.ControllerPositionAction
+| LiqSeize : events.ControllerPositionAction
+| LiqCredit : events.ControllerPositionAction
 
 /-- [controller_aeneas::types::PriceFeed]
     Source: 'src/types.rs', lines 52:0-56:1
@@ -258,10 +258,10 @@ def context.Context.cached_price.closure := aeneas_soroban_shim.Env
     Source: 'src/errors.rs', lines 26:0-30:1
     Visibility: public -/
 @[discriminant u32 [101,120,121]]
-inductive errors.CollateralError where
-| HealthFactorTooHigh : errors.CollateralError
-| DebtPositionNotFound : errors.CollateralError
-| CollateralPositionNotFound : errors.CollateralError
+inductive errors.ControllerCollateralError where
+| HealthFactorTooHigh : errors.ControllerCollateralError
+| DebtPositionNotFound : errors.ControllerCollateralError
+| CollateralPositionNotFound : errors.ControllerCollateralError
 
 /-- [controller_aeneas::errors::SpokeError]
     Source: 'src/errors.rs', lines 52:0-54:1
@@ -280,16 +280,16 @@ structure types.ScaledPositionRaw where
     Source: 'src/types.rs', lines 37:0-40:1
     Visibility: public -/
 @[discriminant u32 [1,2]]
-inductive types.AccountPositionType where
-| Deposit : types.AccountPositionType
-| Borrow : types.AccountPositionType
+inductive types.ControllerAccountPositionType where
+| Deposit : types.ControllerAccountPositionType
+| Borrow : types.ControllerAccountPositionType
 
 /-- [controller_aeneas::types::PoolSeizeEntry]
     Source: 'src/types.rs', lines 203:0-207:1
     Visibility: public -/
 structure types.PoolSeizeEntry where
   hub_asset : types.HubAssetKey
-  side : types.AccountPositionType
+  side : types.ControllerAccountPositionType
   position : types.ScaledPositionRaw
 
 /-- [controller_aeneas::validation::expect_invariant::{closure}]
@@ -335,10 +335,10 @@ structure types.PoolAction where
 /-- [controller_aeneas::positions::FreezePolicy]
     Source: 'src/positions/mod.rs', lines 24:0-31:1 -/
 @[discriminant isize]
-inductive positions.FreezePolicy where
-| BlockOnEntry : positions.FreezePolicy
-| AllowOnExit : positions.FreezePolicy
-| SeizureLeg : positions.FreezePolicy
+inductive positions.ControllerFreezePolicy where
+| BlockOnEntry : positions.ControllerFreezePolicy
+| AllowOnExit : positions.ControllerFreezePolicy
+| SeizureLeg : positions.ControllerFreezePolicy
 
 /-- [controller_aeneas::positions::liquidation::apply::offered_amount::{closure}]
     Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 90:63-90:90 -/
@@ -373,9 +373,9 @@ structure types.PoolWithdrawEntry where
 /-- [controller_aeneas::positions::WithdrawKind]
     Source: 'src/positions/mod.rs', lines 35:0-38:1 -/
 @[discriminant isize]
-inductive positions.WithdrawKind where
-| Normal : positions.WithdrawKind
-| Liquidation : positions.WithdrawKind
+inductive positions.ControllerWithdrawKind where
+| Normal : positions.ControllerWithdrawKind
+| Liquidation : positions.ControllerWithdrawKind
 
 /-- [controller_aeneas::positions::get_supply_position_or_panic::{closure}]
     Source: 'src/positions/mod.rs', lines 98:24-98:94 -/

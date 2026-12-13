@@ -40,6 +40,8 @@ import PoolAeneas.Proofs.Summaries
 import PoolAeneas.Proofs.NoFit
 -- The market value ceiling as a stored-state invariant of every leg.
 import PoolAeneas.Proofs.ValueCeiling
+import PoolAeneas.Proofs.Reconciliation
+import PoolAeneas.Proofs.AllLegs
 import PoolAeneas.Proofs.NegativeInputs
 import Audit
 

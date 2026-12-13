@@ -27,7 +27,10 @@ pub mod storage;
 /// strategy functions to the root `entrypoints-aeneas` crate so Charon + Aeneas
 /// emit their full Lean bodies unconditionally.
 pub mod roots {
-    use common::types::{Account, HubAssetKey, HubPayment, PositionMode, StrategySwap};
+    use common::types::{
+        Account, AccountPosition, DebtPosition, HubAssetKey, HubPayment, PoolAction,
+        PositionMode, StrategySwap,
+    };
     use soroban_sdk::{Address, Bytes, Env, Vec};
 
     use crate::payments;
@@ -35,6 +38,20 @@ pub mod roots {
 
     pub fn aggregate_positive_payments(env: &Env, p: &Vec<HubPayment>) -> Vec<HubPayment> {
         payments::aggregate_positive_payments(env, p)
+    }
+    pub fn make_supply_action(
+        position: &AccountPosition,
+        amount: i128,
+        hub_asset: HubAssetKey,
+    ) -> PoolAction {
+        crate::positions::make_pool_action(position, amount, hub_asset)
+    }
+    pub fn make_debt_action(
+        position: &DebtPosition,
+        amount: i128,
+        hub_asset: HubAssetKey,
+    ) -> PoolAction {
+        crate::positions::make_pool_action(position, amount, hub_asset)
     }
     pub fn process_flash_loan(
         env: &Env,

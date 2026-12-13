@@ -206,7 +206,7 @@ theorem aggregate_positive_payments_nonpos_fail (env : Env)
     (h : ∃ p ∈ (payments : List _), p.2.val ≤ 0) :
     ∀ r, payment_legs.aggregate_positive_payments env payments ≠ ok r := by
   intro r hr; unfold payment_legs.aggregate_positive_payments at hr; aeneas_unwrap
-  simp only [Shared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter] at *
+  simp only [ControllerShared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter] at *
   aeneas_unwrap; exact aggregate_loop0_nonpos_fail env payments _ _ h _ ‹_›
 
 theorem aggregate_positive_payments_i128_min_fail (env : Env)
@@ -221,7 +221,7 @@ theorem aggregate_positive_payments_overflow_fail (env : Env)
     ∀ r, payment_legs.aggregate_positive_payments env payments ≠ ok r := by
   intro r hr; unfold payment_legs.aggregate_positive_payments at hr; aeneas_unwrap
   simp only [aeneas_soroban_shim.Map.new,
-    Shared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter] at *
+    ControllerShared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter] at *
   aeneas_unwrap
   obtain ⟨k, hk⟩ := hOverflow
   exact aggregate_loop0_overflow_fail env payments _ [] (fun _ _ hm => by simp [mapLookup] at hm)
@@ -360,7 +360,7 @@ theorem aggregate_positive_payments_ok_spec (env : Env)
   obtain ⟨totals, htot0, h⟩ := pl_bind_ok h
   obtain ⟨iter, hiter, h⟩ := pl_bind_ok h
   simp only [aeneas_soroban_shim.Vec.new, aeneas_soroban_shim.Map.new,
-    Shared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, ok.injEq] at hord0 htot0 hiter
+    ControllerShared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, ok.injEq] at hord0 htot0 hiter
   subst hord0 htot0 hiter
   obtain ⟨⟨order1, totals1⟩, hloop0, h⟩ := pl_bind_ok h
   obtain ⟨res0, hres0, h⟩ := pl_bind_ok h
@@ -500,7 +500,7 @@ theorem build_liquidation_plan_overflow_fail (env : Env) (acc : types.Account)
 end Aggregation
 
 theorem transfer_amount_measured_nonpos_fail (env : Env) (asset src dst : aeneas_soroban_shim.Address)
-    (amount : Std.I128) (err : errors.GenericError) (h : amount.val ≤ 0) :
+    (amount : Std.I128) (err : errors.ControllerGenericError) (h : amount.val ≤ 0) :
     payment_legs.transfer_amount_measured env asset src dst amount err = fail .panic := by
   unfold payment_legs.transfer_amount_measured; rw [ite_eq_right (by omega)]
 
@@ -534,6 +534,1189 @@ theorem split_seized_shares_ok_conservation (env : Env)
     hDom.1 hDom.2.1 hDom.2.2) h
   dsimp only at hSpec
   exact ⟨hSpec.2.1, hSpec.2.2.1, by omega, hSpec.2.2.2.2.1, hSpec.2.2.2.2.2, hDom.1, hDom.2.1, hDom.2.2⟩
+
+/-- A successful zero-fee split cannot create fee shares; the full seized
+share amount goes to the receiver. This is derived from the extracted
+controller arithmetic, rather than a host-model fee premise. -/
+theorem split_seized_shares_zero_fee (env : Env)
+    (seized_scaled bonus_scaled fee_scaled liq_scaled : math.fp.Ray)
+    (fees : Std.U32) (hFees : fees.val = 0)
+    (h : positions.liquidation.math.split_seized_shares env seized_scaled
+      bonus_scaled fees = ok (fee_scaled, liq_scaled)) :
+    fee_scaled.val = 0 ∧ liq_scaled.val = seized_scaled.val := by
+  have hDom := split_seized_shares_ok_conservation env seized_scaled
+    bonus_scaled fee_scaled liq_scaled fees h
+  rcases hDom with ⟨hConservation, _, _, _, _, hb0, hbS, hf⟩
+  have hSpec := pl_spec_ok (split_seized_shares_spec env seized_scaled
+    bonus_scaled fees hb0 hbS hf) h
+  have hCeil := (isCeil_pos (by norm_num : (0 : Int) < 10^4)).mp hSpec.1
+  simp only [hFees] at hCeil
+  constructor <;> omega
+
+theorem split_seized_shares_positive_fee (env : Env)
+    (seized_scaled bonus_scaled fee_scaled liq_scaled : math.fp.Ray)
+    (fees : Std.U32) (hBonus : 0 < bonus_scaled.val)
+    (hFees : 0 < fees.val)
+    (h : positions.liquidation.math.split_seized_shares env seized_scaled
+      bonus_scaled fees = ok (fee_scaled, liq_scaled)) :
+    0 < fee_scaled.val := by
+  have hDom := split_seized_shares_ok_conservation env seized_scaled
+    bonus_scaled fee_scaled liq_scaled fees h
+  rcases hDom with ⟨_, _, _, _, _, hb0, hbS, hf⟩
+  have hSpec := pl_spec_ok (split_seized_shares_spec env seized_scaled
+    bonus_scaled fees hb0 hbS hf) h
+  have hCeil := (isCeil_pos (by norm_num : (0 : Int) < 10^4)).mp hSpec.1
+  have hProduct : 0 < bonus_scaled.val * fees.val := mul_pos hBonus (by omega)
+  nlinarith [hCeil.1]
+
+/-- In the extracted credit loop, a successful zero-fee leg leaves the
+accumulated pool fee-seizure entries unchanged. -/
+theorem credit_loop_body_zero_fee_no_fee_entry (env : Env)
+    (e : types.SeizeEntry) (rest : List types.SeizeEntry)
+    (account receiver account1 receiver1 : types.Account)
+    (cache cache1 : context.Context)
+    (fee_entries fee_entries1 : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (hFees : e.liquidation_fees.val = 0)
+    (hBody : positions.liquidation.apply.apply_liquidation_share_credit_loop.body
+      env (e :: rest) account receiver cache fee_entries =
+        ok (ControlFlow.cont (rest, account1, receiver1, cache1, fee_entries1))) :
+    fee_entries1 = fee_entries := by
+  unfold positions.liquidation.apply.apply_liquidation_share_credit_loop.body at hBody
+  simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+    bind_ok] at hBody
+  obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody
+  simp only [ray_from_same, bind_ok] at hBody
+  obtain ⟨⟨fee, credited⟩, hSplit, hBody⟩ := pl_bind_ok hBody
+  have hZero := split_seized_shares_zero_fee env e.scaled_amount
+    e.bonus_scaled fee credited e.liquidation_fees hFees hSplit
+  iterate 8 (obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody)
+  obtain ⟨⟨receiverAfter, cacheAfter⟩, _, hBody⟩ := pl_bind_ok hBody
+  simp [ray_gt, math.fp.Ray.ZERO, hZero.1] at hBody
+  exact hBody.2.2.2.symm
+
+/-- A successful positive-fee credit leg appends exactly one pool seizure
+entry whose scaled shares are the split fee; the calculated receiver credit
+and fee shares sum to the debtor's seized shares. -/
+theorem credit_loop_body_positive_fee_entry_accounted (env : Env)
+    (e : types.SeizeEntry) (rest : List types.SeizeEntry)
+    (account receiver account1 receiver1 : types.Account)
+    (cache cache1 : context.Context)
+    (fee_entries fee_entries1 : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (hBonus : 0 < e.bonus_scaled.val)
+    (hFees : 0 < e.liquidation_fees.val)
+    (hBody : positions.liquidation.apply.apply_liquidation_share_credit_loop.body
+      env (e :: rest) account receiver cache fee_entries =
+        ok (ControlFlow.cont (rest, account1, receiver1, cache1, fee_entries1))) :
+    ∃ (credited : math.fp.Ray) (entry : types.PoolSeizeEntry),
+      fee_entries1 = fee_entries ++ [entry] ∧
+      entry.hub_asset = e.hub_asset ∧
+      entry.side = types.ControllerAccountPositionType.Deposit ∧
+      0 < entry.position.scaled_amount.val ∧
+      entry.position.scaled_amount.val + credited.val = e.scaled_amount.val := by
+  unfold positions.liquidation.apply.apply_liquidation_share_credit_loop.body at hBody
+  simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+    bind_ok] at hBody
+  obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody
+  simp only [ray_from_same, bind_ok] at hBody
+  obtain ⟨⟨fee, credited⟩, hSplit, hBody⟩ := pl_bind_ok hBody
+  have hPositive := split_seized_shares_positive_fee env e.scaled_amount
+    e.bonus_scaled fee credited e.liquidation_fees hBonus hFees hSplit
+  have hConservation := (split_seized_shares_ok_conservation env
+    e.scaled_amount e.bonus_scaled fee credited e.liquidation_fees hSplit).1
+  iterate 8 (obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody)
+  obtain ⟨⟨receiverAfter, cacheAfter⟩, _, hBody⟩ := pl_bind_ok hBody
+  simp [ray_gt, math.fp.Ray.ZERO, hPositive] at hBody
+  obtain ⟨cacheAfterExit, _, hBody⟩ := pl_bind_ok hBody
+  obtain ⟨assetKey, hClone, hBody⟩ := pl_bind_ok hBody
+  obtain ⟨feeRaw, hRaw, hBody⟩ := pl_bind_ok hBody
+  obtain ⟨feeEntriesAfter, hPush, hBody⟩ := pl_bind_ok hBody
+  simp only [ok.injEq, ControlFlow.cont.injEq, Prod.mk.injEq] at hBody
+  simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
+    core.clone.impls.CloneU32.clone,
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone] at hClone
+  simp [math.fp.Ray.raw] at hRaw
+  simp [aeneas_soroban_shim.Vec.push_back] at hPush
+  refine ⟨credited, {
+    hub_asset := assetKey,
+    side := types.ControllerAccountPositionType.Deposit,
+    position := { scaled_amount := feeRaw } }, ?_, ?_, rfl, ?_, ?_⟩
+  · rw [← hBody.2.2.2.2, hPush]
+  · exact hClone.symm
+  · simpa only [hRaw] using hPositive
+  · simpa only [hRaw] using hConservation
+
+private theorem credit_loop_body_cons_shape (env : Env)
+    (e : types.SeizeEntry) (rest : List types.SeizeEntry)
+    (account receiver : types.Account) (cache : context.Context)
+    (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (flow : ControlFlow _ _)
+    (hBody : positions.liquidation.apply.apply_liquidation_share_credit_loop.body
+      env (e :: rest) account receiver cache fee_entries = ok flow) :
+    ∃ account1 receiver1 cache1 fee_entries1,
+      flow = ControlFlow.cont (rest, account1, receiver1, cache1, fee_entries1) := by
+  unfold positions.liquidation.apply.apply_liquidation_share_credit_loop.body at hBody
+  simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+    bind_ok] at hBody
+  obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody
+  simp only [ray_from_same, bind_ok] at hBody
+  obtain ⟨⟨fee, credited⟩, _, hBody⟩ := pl_bind_ok hBody
+  iterate 8 (obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody)
+  obtain ⟨⟨receiverAfter, cacheAfter⟩, _, hBody⟩ := pl_bind_ok hBody
+  by_cases hPositive : 0 < fee.val
+  · simp [ray_gt, math.fp.Ray.ZERO, hPositive] at hBody
+    iterate 4 (obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody)
+    simp only [ok.injEq] at hBody
+    exact ⟨_, _, _, _, hBody.symm⟩
+  · simp [ray_gt, math.fp.Ray.ZERO, hPositive, ok.injEq] at hBody
+    exact ⟨_, _, _, _, hBody.symm⟩
+
+def PositiveFeeEntryAccounts (seized : types.SeizeEntry)
+    (feeEntry : types.PoolSeizeEntry) : Prop :=
+  feeEntry.hub_asset = seized.hub_asset ∧
+  feeEntry.side = types.ControllerAccountPositionType.Deposit ∧
+  0 < feeEntry.position.scaled_amount.val ∧
+  ∃ credited : math.fp.Ray,
+    feeEntry.position.scaled_amount.val + credited.val =
+      seized.scaled_amount.val
+
+/-- One extracted credit leg either contributes no pool fee entry or one
+deposit-side entry equal to its calculated fee. In both cases the calculated
+receiver credit and fee account for all seized scaled shares. -/
+inductive CreditFeeEntryChunk (env : Env) (seized : types.SeizeEntry) :
+    List types.PoolSeizeEntry → Prop where
+  | zero (fee credited : math.fp.Ray)
+      (hSplit : positions.liquidation.math.split_seized_shares env
+        seized.scaled_amount seized.bonus_scaled seized.liquidation_fees =
+          ok (fee, credited))
+      (hFee : fee.val = 0)
+      (hCredited : 0 ≤ credited.val)
+      (hConservation : fee.val + credited.val = seized.scaled_amount.val) :
+      CreditFeeEntryChunk env seized []
+  | positive (fee credited : math.fp.Ray) (entry : types.PoolSeizeEntry)
+      (hSplit : positions.liquidation.math.split_seized_shares env
+        seized.scaled_amount seized.bonus_scaled seized.liquidation_fees =
+          ok (fee, credited))
+      (hFee : 0 < fee.val)
+      (hCredited : 0 ≤ credited.val)
+      (hKey : entry.hub_asset = seized.hub_asset)
+      (hSide : entry.side = types.ControllerAccountPositionType.Deposit)
+      (hEntry : entry.position.scaled_amount.val = fee.val)
+      (hConservation : fee.val + credited.val = seized.scaled_amount.val) :
+      CreditFeeEntryChunk env seized [entry]
+
+theorem credit_loop_body_fee_chunk_accounted (env : Env)
+    (e : types.SeizeEntry) (rest : List types.SeizeEntry)
+    (account receiver account1 receiver1 : types.Account)
+    (cache cache1 : context.Context)
+    (fee_entries fee_entries1 : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (hBody : positions.liquidation.apply.apply_liquidation_share_credit_loop.body
+      env (e :: rest) account receiver cache fee_entries =
+        ok (ControlFlow.cont (rest, account1, receiver1, cache1, fee_entries1))) :
+    ∃ chunk : List types.PoolSeizeEntry,
+      fee_entries1 = fee_entries ++ chunk ∧
+      CreditFeeEntryChunk env e chunk := by
+  unfold positions.liquidation.apply.apply_liquidation_share_credit_loop.body at hBody
+  simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+    bind_ok] at hBody
+  obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody
+  simp only [ray_from_same, bind_ok] at hBody
+  obtain ⟨⟨fee, credited⟩, hSplit, hBody⟩ := pl_bind_ok hBody
+  have hCons := split_seized_shares_ok_conservation env e.scaled_amount
+    e.bonus_scaled fee credited e.liquidation_fees hSplit
+  rcases hCons with ⟨hConservation, hFeeNonneg, _, hCredited, _, _, _, _⟩
+  iterate 8 (obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody)
+  obtain ⟨⟨receiverAfter, cacheAfter⟩, _, hBody⟩ := pl_bind_ok hBody
+  by_cases hPositive : 0 < fee.val
+  · simp [ray_gt, math.fp.Ray.ZERO, hPositive] at hBody
+    obtain ⟨cacheAfterExit, _, hBody⟩ := pl_bind_ok hBody
+    obtain ⟨assetKey, hClone, hBody⟩ := pl_bind_ok hBody
+    obtain ⟨feeRaw, hRaw, hBody⟩ := pl_bind_ok hBody
+    obtain ⟨feeEntriesAfter, hPush, hBody⟩ := pl_bind_ok hBody
+    simp only [ok.injEq, ControlFlow.cont.injEq, Prod.mk.injEq] at hBody
+    simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
+      core.clone.impls.CloneU32.clone,
+      aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone] at hClone
+    simp [math.fp.Ray.raw] at hRaw
+    simp [aeneas_soroban_shim.Vec.push_back] at hPush
+    let entry : types.PoolSeizeEntry := {
+      hub_asset := assetKey,
+      side := types.ControllerAccountPositionType.Deposit,
+      position := { scaled_amount := feeRaw } }
+    refine ⟨[entry], ?_, .positive fee credited entry hSplit hPositive
+      hCredited ?_ rfl ?_ hConservation⟩
+    · rw [← hBody.2.2.2.2, hPush]
+    · exact hClone.symm
+    · simpa only [entry] using congrArg (fun x => x.val) hRaw.symm
+  · have hZero : fee.val = 0 := by omega
+    simp [ray_gt, math.fp.Ray.ZERO, hZero] at hBody
+    refine ⟨[], ?_, .zero fee credited hSplit hZero hCredited
+      hConservation⟩
+    · simpa only [List.append_nil] using hBody.2.2.2.symm
+
+/-- Successful batches with positive bonus shares and a positive fee rate
+append one exact, accounted pool fee entry per seized leg, in source order. -/
+theorem credit_loop_positive_fee_entries_accounted (env : Env)
+    (L : List types.SeizeEntry) (account receiver : types.Account)
+    (cache : context.Context)
+    (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (hPositive : ∀ e ∈ L,
+      0 < e.bonus_scaled.val ∧ 0 < e.liquidation_fees.val) :
+    ∀ account1 receiver1 cache1 fee_entries1,
+      positions.liquidation.apply.apply_liquidation_share_credit_loop L env
+        account receiver cache fee_entries =
+          ok (account1, receiver1, cache1, fee_entries1) →
+      ∃ appended : List types.PoolSeizeEntry,
+        fee_entries1 = fee_entries ++ appended ∧
+        List.Forall₂ PositiveFeeEntryAccounts L appended := by
+  induction L generalizing account receiver cache fee_entries with
+  | nil =>
+      intro account1 receiver1 cache1 fee_entries1 hLoop
+      unfold positions.liquidation.apply.apply_liquidation_share_credit_loop at hLoop
+      rw [loop] at hLoop
+      simp [positions.liquidation.apply.apply_liquidation_share_credit_loop.body,
+        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next] at hLoop
+      exact ⟨[], by simpa using hLoop.2.2.2.symm, .nil⟩
+  | cons e rest ih =>
+      intro account1 receiver1 cache1 fee_entries1 hLoop
+      unfold positions.liquidation.apply.apply_liquidation_share_credit_loop at hLoop
+      rw [loop] at hLoop
+      dsimp only at hLoop
+      obtain ⟨flow, hBody, hLoop⟩ := pl_bind_ok hLoop
+      obtain ⟨accountAfter, receiverAfter, cacheAfter, feesAfter, hShape⟩ :=
+        credit_loop_body_cons_shape env e rest account receiver cache
+          fee_entries flow hBody
+      subst flow
+      have hThis := credit_loop_body_positive_fee_entry_accounted env e rest
+        account receiver accountAfter receiverAfter cache cacheAfter
+        fee_entries feesAfter (hPositive e (by simp)).1
+        (hPositive e (by simp)).2 hBody
+      obtain ⟨credited, feeEntry, hAppend, hAsset, hSide, hFeePos,
+        hConservation⟩ := hThis
+      subst feesAfter
+      have hTail : ∀ x ∈ rest,
+          0 < x.bonus_scaled.val ∧ 0 < x.liquidation_fees.val :=
+        fun x hx => hPositive x (by simp [hx])
+      obtain ⟨appended, hFinal, hRelated⟩ := ih accountAfter receiverAfter
+        cacheAfter (fee_entries ++ [feeEntry]) hTail account1 receiver1
+        cache1 fee_entries1 hLoop
+      refine ⟨feeEntry :: appended, ?_, ?_⟩
+      · rw [hFinal]
+        simp only [List.append_assoc, List.singleton_append]
+      · exact .cons ⟨hAsset, hSide, hFeePos,
+          ⟨credited, hConservation⟩⟩ hRelated
+
+/-- Every successful extracted credit batch has a fee-entry vector formed
+by concatenating zero- or one-entry chunks from each seizure leg, in source
+order. This covers arbitrary mixtures of zero and positive split fees. -/
+theorem credit_loop_mixed_fee_entries_accounted (env : Env)
+    (L : List types.SeizeEntry) (account receiver : types.Account)
+    (cache : context.Context)
+    (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry) :
+    ∀ account1 receiver1 cache1 fee_entries1,
+      positions.liquidation.apply.apply_liquidation_share_credit_loop L env
+        account receiver cache fee_entries =
+          ok (account1, receiver1, cache1, fee_entries1) →
+      ∃ chunks : List (List types.PoolSeizeEntry),
+        fee_entries1 = fee_entries ++ chunks.flatten ∧
+        List.Forall₂ (CreditFeeEntryChunk env) L chunks := by
+  induction L generalizing account receiver cache fee_entries with
+  | nil =>
+      intro account1 receiver1 cache1 fee_entries1 hLoop
+      unfold positions.liquidation.apply.apply_liquidation_share_credit_loop at hLoop
+      rw [loop] at hLoop
+      simp [positions.liquidation.apply.apply_liquidation_share_credit_loop.body,
+        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next] at hLoop
+      exact ⟨[], by simpa using hLoop.2.2.2.symm, .nil⟩
+  | cons e rest ih =>
+      intro account1 receiver1 cache1 fee_entries1 hLoop
+      unfold positions.liquidation.apply.apply_liquidation_share_credit_loop at hLoop
+      rw [loop] at hLoop
+      dsimp only at hLoop
+      obtain ⟨flow, hBody, hLoop⟩ := pl_bind_ok hLoop
+      obtain ⟨accountAfter, receiverAfter, cacheAfter, feesAfter, hShape⟩ :=
+        credit_loop_body_cons_shape env e rest account receiver cache
+          fee_entries flow hBody
+      subst flow
+      obtain ⟨chunk, hChunk, hAccounted⟩ :=
+        credit_loop_body_fee_chunk_accounted env e rest account receiver
+          accountAfter receiverAfter cache cacheAfter fee_entries feesAfter hBody
+      subst feesAfter
+      obtain ⟨tailChunks, hFinal, hRelated⟩ :=
+        ih accountAfter receiverAfter cacheAfter (fee_entries ++ chunk)
+          account1 receiver1 cache1 fee_entries1 hLoop
+      refine ⟨chunk :: tailChunks, ?_, .cons hAccounted hRelated⟩
+      rw [hFinal]
+      simp only [List.flatten_cons, List.append_assoc]
+
+/-- Summing the source-level split equations over a mixed batch accounts for
+every seized scaled share as either a pool fee entry or calculated receiver
+credit. -/
+theorem CreditFeeEntryChunk.amount_reconciles (env : Env)
+    (e : types.SeizeEntry) (chunk : List types.PoolSeizeEntry)
+    (hChunk : CreditFeeEntryChunk env e chunk) :
+    ∃ credit : Int, 0 ≤ credit ∧
+      e.scaled_amount.val =
+        (chunk.map (fun entry => entry.position.scaled_amount.val)).sum + credit := by
+  cases hChunk with
+  | zero fee credited hSplit hFee hCredited hConservation =>
+      refine ⟨credited.val, hCredited, ?_⟩
+      simp [hFee] at hConservation ⊢
+      omega
+  | positive fee credited entry hSplit hFee hCredited hKey hSide hEntry hConservation =>
+      refine ⟨credited.val, hCredited, ?_⟩
+      simp [hEntry]
+      omega
+
+theorem CreditFeeEntryChunk.batch_amount_reconciles (env : Env)
+    (L : List types.SeizeEntry)
+    (chunks : List (List types.PoolSeizeEntry))
+    (hRelated : List.Forall₂ (CreditFeeEntryChunk env) L chunks) :
+    ∃ totalCredit : Int, 0 ≤ totalCredit ∧
+      (L.map (fun e => e.scaled_amount.val)).sum =
+        (chunks.flatten.map
+          (fun entry => entry.position.scaled_amount.val)).sum + totalCredit := by
+  induction hRelated with
+  | nil => exact ⟨0, by omega, by simp⟩
+  | @cons e chunk rest tail hChunk hTail ih =>
+      obtain ⟨credit, hCreditNonneg, hLeg⟩ :=
+        CreditFeeEntryChunk.amount_reconciles env e chunk hChunk
+      obtain ⟨tailCredit, hTailNonneg, hTail⟩ := ih
+      refine ⟨credit + tailCredit, by omega, ?_⟩
+      simp only [List.map_cons, List.sum_cons, List.flatten_cons,
+        List.map_append, List.sum_append]
+      omega
+
+theorem credit_loop_zero_fee_no_fee_entries (env : Env)
+    (L : List types.SeizeEntry) (account receiver : types.Account)
+    (cache : context.Context)
+    (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (hFees : ∀ e ∈ L, e.liquidation_fees.val = 0) :
+    ∀ account1 receiver1 cache1 fee_entries1,
+      positions.liquidation.apply.apply_liquidation_share_credit_loop L env
+        account receiver cache fee_entries =
+          ok (account1, receiver1, cache1, fee_entries1) →
+      fee_entries1 = fee_entries := by
+  induction L generalizing account receiver cache fee_entries with
+  | nil =>
+      intro account1 receiver1 cache1 fee_entries1 hLoop
+      unfold positions.liquidation.apply.apply_liquidation_share_credit_loop at hLoop
+      rw [loop] at hLoop
+      simp [positions.liquidation.apply.apply_liquidation_share_credit_loop.body,
+        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next] at hLoop
+      exact hLoop.2.2.2.symm
+  | cons e rest ih =>
+      intro account1 receiver1 cache1 fee_entries1 hLoop
+      unfold positions.liquidation.apply.apply_liquidation_share_credit_loop at hLoop
+      rw [loop] at hLoop
+      dsimp only at hLoop
+      obtain ⟨flow, hBody, hLoop⟩ := pl_bind_ok hLoop
+      obtain ⟨accountAfter, receiverAfter, cacheAfter, feesAfter, hShape⟩ :=
+        credit_loop_body_cons_shape env e rest account receiver cache
+          fee_entries flow hBody
+      subst flow
+      have hFeesAfter := credit_loop_body_zero_fee_no_fee_entry env e rest
+        account receiver accountAfter receiverAfter cache cacheAfter
+        fee_entries feesAfter (hFees e (by simp)) hBody
+      subst feesAfter
+      exact ih accountAfter receiverAfter cacheAfter fee_entries
+        (fun x hx => hFees x (by simp [hx]))
+        account1 receiver1 cache1 fee_entries1 hLoop
+
+/-- When every seized leg has zero protocol fees, a successful extracted
+credit loop finishes through the direct return branch. Its result does not
+depend on the opaque pool fee-seizure call. -/
+theorem apply_liquidation_share_credit_zero_fee_direct (env : Env)
+    (account receiver account1 receiver1 : types.Account)
+    (cache cache1 : context.Context)
+    (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+    (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (hFees : ∀ e ∈ (seized : List _), e.liquidation_fees.val = 0)
+    (hLoop : positions.liquidation.apply.apply_liquidation_share_credit_loop
+      (seized : List _) env account receiver cache [] =
+        ok (account1, receiver1, cache1, fee_entries)) :
+    positions.liquidation.apply.apply_liquidation_share_credit env account
+      receiver seized cache = ok (account1, receiver1, cache1) := by
+  have hEmpty := credit_loop_zero_fee_no_fee_entries env
+    (seized : List types.SeizeEntry) account receiver cache [] hFees
+    account1 receiver1 cache1 fee_entries hLoop
+  subst fee_entries
+  unfold positions.liquidation.apply.apply_liquidation_share_credit
+  simp [aeneas_soroban_shim.Vec.new, aeneas_soroban_shim.Vec.iter,
+    aeneas_soroban_shim.Vec.is_empty, hLoop]
+
+/-- A successful extracted zero-fee credit result came from a loop with no
+pool fee-seizure entries, and returns exactly that loop's account/cache maps. -/
+theorem apply_liquidation_share_credit_zero_fee_observation (env : Env)
+    (account receiver account1 receiver1 : types.Account)
+    (cache cache1 : context.Context)
+    (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+    (hFees : ∀ e ∈ (seized : List _), e.liquidation_fees.val = 0)
+    (hApply : positions.liquidation.apply.apply_liquidation_share_credit env
+      account receiver seized cache = ok (account1, receiver1, cache1)) :
+    positions.liquidation.apply.apply_liquidation_share_credit_loop
+      (seized : List _) env account receiver cache [] =
+        ok (account1, receiver1, cache1, []) := by
+  unfold positions.liquidation.apply.apply_liquidation_share_credit at hApply
+  simp only [aeneas_soroban_shim.Vec.new,
+    aeneas_soroban_shim.Vec.iter, bind_ok] at hApply
+  obtain ⟨⟨accountAfter, receiverAfter, cacheAfter, feeAfter⟩,
+    hLoop, hApply⟩ := pl_bind_ok hApply
+  have hEmpty := credit_loop_zero_fee_no_fee_entries env
+    (seized : List types.SeizeEntry) account receiver cache [] hFees
+    accountAfter receiverAfter cacheAfter feeAfter hLoop
+  subst feeAfter
+  simp [aeneas_soroban_shim.Vec.is_empty] at hApply
+  rcases hApply with ⟨rfl, rfl, rfl⟩
+  exact hLoop
+
+/-- On a successful positive-fee controller call, the pool seizure hook
+receives a nonempty vector paired in order with the seized legs. Every entry
+contains the exact split fee, complementary to the calculated receiver credit. -/
+theorem apply_liquidation_share_credit_positive_fee_observation (env : Env)
+    (account receiver account1 receiver1 : types.Account)
+    (cache cache1 : context.Context)
+    (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+    (hNeEmpty : (seized : List _) ≠ [])
+    (hPositive : ∀ e ∈ (seized : List _),
+      0 < e.bonus_scaled.val ∧ 0 < e.liquidation_fees.val)
+    (hApply : positions.liquidation.apply.apply_liquidation_share_credit env
+      account receiver seized cache = ok (account1, receiver1, cache1)) :
+    ∃ (feeEntries : List types.PoolSeizeEntry)
+        (poolAddr : aeneas_soroban_shim.Address),
+      feeEntries ≠ [] ∧
+      List.Forall₂ PositiveFeeEntryAccounts (seized : List _) feeEntries ∧
+      external.pool.pool_seize_positions_call env poolAddr feeEntries = ok () := by
+  unfold positions.liquidation.apply.apply_liquidation_share_credit at hApply
+  simp only [aeneas_soroban_shim.Vec.new,
+    aeneas_soroban_shim.Vec.iter, bind_ok] at hApply
+  obtain ⟨⟨accountAfter, receiverAfter, cacheAfter, feeAfter⟩,
+    hLoop, hApply⟩ := pl_bind_ok hApply
+  obtain ⟨appended, hAppended, hRelated⟩ :=
+    credit_loop_positive_fee_entries_accounted env
+      (seized : List types.SeizeEntry) account receiver cache [] hPositive
+      accountAfter receiverAfter cacheAfter feeAfter hLoop
+  have hNonempty : appended ≠ [] := by
+    intro h
+    subst appended
+    cases hs : (seized : List types.SeizeEntry) with
+    | nil => exact hNeEmpty hs
+    | cons e rest => rw [hs] at hRelated; cases hRelated
+  subst feeAfter
+  simp [aeneas_soroban_shim.Vec.is_empty, hNonempty] at hApply
+  obtain ⟨⟨poolAddr, cacheFinal⟩, hAddress, hApply⟩ := pl_bind_ok hApply
+  obtain ⟨_, hCall, hApply⟩ := pl_bind_ok hApply
+  exact ⟨appended, poolAddr, hNonempty, hRelated, hCall⟩
+
+/-- Source-level dispatch for every successful credit batch, including mixed
+zero- and positive-fee legs. The pool hook receives exactly the concatenated
+positive fee chunks; when there are none the controller returns directly. -/
+theorem apply_liquidation_share_credit_mixed_fee_observation (env : Env)
+    (account receiver account1 receiver1 : types.Account)
+    (cache cache1 : context.Context)
+    (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+    (hApply : positions.liquidation.apply.apply_liquidation_share_credit env
+      account receiver seized cache = ok (account1, receiver1, cache1)) :
+    ∃ (chunks : List (List types.PoolSeizeEntry))
+        (totalCredit : Int),
+      List.Forall₂ (CreditFeeEntryChunk env) (seized : List _) chunks ∧
+      0 ≤ totalCredit ∧
+      ((seized : List types.SeizeEntry).map
+        (fun e => e.scaled_amount.val)).sum =
+        (chunks.flatten.map
+          (fun entry => entry.position.scaled_amount.val)).sum +
+          totalCredit ∧
+      (chunks.flatten = [] →
+        positions.liquidation.apply.apply_liquidation_share_credit_loop
+          (seized : List _) env account receiver cache [] =
+            ok (account1, receiver1, cache1, [])) ∧
+      (chunks.flatten ≠ [] →
+        ∃ poolAddr : aeneas_soroban_shim.Address,
+          external.pool.pool_seize_positions_call env poolAddr
+            chunks.flatten = ok ()) := by
+  unfold positions.liquidation.apply.apply_liquidation_share_credit at hApply
+  simp only [aeneas_soroban_shim.Vec.new,
+    aeneas_soroban_shim.Vec.iter, bind_ok] at hApply
+  obtain ⟨⟨accountAfter, receiverAfter, cacheAfter, feeAfter⟩,
+    hLoop, hApply⟩ := pl_bind_ok hApply
+  obtain ⟨chunks, hFee, hRelated⟩ :=
+    credit_loop_mixed_fee_entries_accounted env
+      (seized : List types.SeizeEntry) account receiver cache []
+      accountAfter receiverAfter cacheAfter feeAfter hLoop
+  simp only [List.nil_append] at hFee
+  subst feeAfter
+  obtain ⟨totalCredit, hCreditNonneg, hShareEquation⟩ :=
+    CreditFeeEntryChunk.batch_amount_reconciles env
+      (seized : List types.SeizeEntry) chunks hRelated
+  refine ⟨chunks, totalCredit, hRelated, hCreditNonneg,
+    hShareEquation, ?_, ?_⟩
+  · intro hEmpty
+    simp [aeneas_soroban_shim.Vec.is_empty, hEmpty] at hApply
+    rcases hApply with ⟨rfl, rfl, rfl⟩
+    simpa only [hEmpty] using hLoop
+  · intro hNonempty
+    simp [aeneas_soroban_shim.Vec.is_empty, hNonempty] at hApply
+    obtain ⟨⟨poolAddr, cacheFinal⟩, hAddress, hApply⟩ := pl_bind_ok hApply
+    obtain ⟨_, hCall, hApply⟩ := pl_bind_ok hApply
+    exact ⟨poolAddr, hCall⟩
+
+section ReceiverMap
+
+open Classical
+
+private theorem mapLookup_filter_removed {K V : Type} (m : List (K × V))
+    (key other : K) :
+    mapLookup (m.filter (fun entry => entry.1 ≠ key)) other =
+      if other = key then none else mapLookup m other := by
+  induction m with
+  | nil => simp [mapLookup]
+  | cons entry rest ih =>
+      by_cases hKey : entry.1 = key
+      · have hFilter : (entry :: rest).filter (fun x => x.1 ≠ key) =
+            rest.filter (fun x => x.1 ≠ key) := by simp [hKey]
+        rw [hFilter, ih]
+        by_cases hOther : other = key
+        · simp [hOther]
+        · have hEntryOther : entry.1 ≠ other := by
+            intro h
+            exact hOther (h.symm.trans hKey)
+          simp [hOther, mapLookup, List.find?_cons, hEntryOther]
+      · have hFilter : (entry :: rest).filter (fun x => x.1 ≠ key) =
+            entry :: rest.filter (fun x => x.1 ≠ key) := by simp [hKey]
+        rw [hFilter]
+        by_cases hOther : entry.1 = other
+        · have hOtherKey : other ≠ key := by
+            intro h
+            exact hKey (hOther.trans h)
+          simp [mapLookup, List.find?_cons, hOther, hOtherKey]
+        · have hLeft : mapLookup
+              (entry :: rest.filter (fun x => x.1 ≠ key)) other =
+              mapLookup (rest.filter (fun x => x.1 ≠ key)) other := by
+            simp [mapLookup, List.find?_cons, hOther]
+          have hRight : mapLookup (entry :: rest) other =
+              mapLookup rest other := by
+            simp [mapLookup, List.find?_cons, hOther]
+          rw [hLeft, ih, hRight]
+
+/-- The modeled production update changes only the selected in-memory
+supply map entry, preserves debt and account metadata, and writes the exact
+scaled amount when it is nonzero. -/
+theorem update_or_remove_supply_position_effect
+    (account next : types.Account) (key : types.HubAssetKey)
+    (position : types.AccountPosition)
+    (hUpdate : account_store.update_or_remove_supply_position
+      account key position = ok next) :
+    next.owner = account.owner ∧
+    next.spoke_id = account.spoke_id ∧
+    next.borrow_positions = account.borrow_positions ∧
+    (∀ other, other ≠ key →
+      mapLookup next.supply_positions other =
+        mapLookup account.supply_positions other) ∧
+    (if position.scaled_amount.val = 0 then
+      mapLookup next.supply_positions key = none
+    else ∃ raw : types.AccountPositionRaw,
+      mapLookup next.supply_positions key = some raw ∧
+      raw.scaled_amount.val = position.scaled_amount.val) := by
+  unfold account_store.update_or_remove_supply_position at hUpdate
+  by_cases hZero : position.scaled_amount.val = 0
+  · simp only [hZero, ↓reduceIte, ok.injEq] at hUpdate
+    subst next
+    refine ⟨rfl, rfl, rfl, ?_, ?_⟩
+    · intro other hOther
+      rw [mapLookup_filter_removed]
+      simp [hOther]
+    · simp only [hZero, ↓reduceIte]
+      rw [mapLookup_filter_removed]
+      simp
+  · simp only [hZero, ↓reduceIte] at hUpdate
+    obtain ⟨threshold, hThreshold, hUpdate⟩ := pl_bind_ok hUpdate
+    obtain ⟨bonus, hBonus, hUpdate⟩ := pl_bind_ok hUpdate
+    obtain ⟨ltv, hLtv, hUpdate⟩ := pl_bind_ok hUpdate
+    obtain ⟨fees, hFees, hUpdate⟩ := pl_bind_ok hUpdate
+    obtain ⟨positions, hSet, hUpdate⟩ := pl_bind_ok hUpdate
+    simp only [ok.injEq] at hUpdate
+    subst next
+    refine ⟨rfl, rfl, rfl, ?_, ?_⟩
+    · intro other hOther
+      rw [mapLookup_set account.supply_positions key other _ positions hSet]
+      simp [hOther]
+    · simp only [hZero, ↓reduceIte]
+      refine ⟨{
+        scaled_amount := position.scaled_amount,
+        liquidation_threshold := threshold,
+        liquidation_bonus := bonus,
+        loan_to_value := ltv,
+        liquidation_fees := fees }, ?_, rfl⟩
+      rw [mapLookup_set account.supply_positions key key _ positions hSet]
+      simp
+
+private theorem account_position_from_raw_scaled
+    (raw : types.AccountPositionRaw) (position : types.AccountPosition)
+    (hFrom : types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from
+      raw = ok position) :
+    position.scaled_amount.val = raw.scaled_amount.val := by
+  unfold types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from at hFrom
+  simp only [ray_from_same, bind_ok] at hFrom
+  iterate 8 (obtain ⟨_, _, hFrom⟩ := pl_bind_ok hFrom)
+  simp only [ok.injEq] at hFrom
+  subst position
+  rfl
+
+private theorem get_or_create_fresh_supply_scaled_zero
+    (receiver : types.Account) (key : types.HubAssetKey)
+    (config : types.AssetConfig) (position : types.AccountPosition)
+    (hNone : mapLookup receiver.supply_positions key = none)
+    (hGet : types.Account.get_or_create_supply_position receiver key config =
+      ok position) :
+    position.scaled_amount.val = 0 := by
+  unfold types.Account.get_or_create_supply_position at hGet
+  simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
+    core.clone.impls.CloneU32.clone,
+    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone,
+    map_get_eq, hNone, core.option.Option.map,
+    core.option.Option.unwrap_or, math.fp.Ray.ZERO] at hGet
+  subst position
+  rfl
+
+/-- Source-level receiver credit preserves the receiver's debt map, account
+identity, and every supply position other than the credited market. -/
+theorem credit_supply_shares_frames_other_positions (env : Env)
+    (receiver next : types.Account) (key : types.HubAssetKey)
+    (scaled : math.fp.Ray) (cache nextCache : context.Context)
+    (hCredit : positions.liquidation.apply.credit_supply_shares env
+      receiver key scaled cache = ok (next, nextCache)) :
+    next.owner = receiver.owner ∧
+    next.spoke_id = receiver.spoke_id ∧
+    next.borrow_positions = receiver.borrow_positions ∧
+    ∀ other, other ≠ key →
+      mapLookup next.supply_positions other =
+        mapLookup receiver.supply_positions other := by
+  unfold positions.liquidation.apply.credit_supply_shares at hCredit
+  obtain ⟨isZero, hIsZero, hCredit⟩ := pl_bind_ok hCredit
+  simp [math.fp.Ray.Insts.CoreCmpPartialEqRay.eq] at hIsZero
+  subst isZero
+  by_cases hZero : scaled = math.fp.Ray.ZERO
+  · simp [hZero] at hCredit
+    rcases hCredit with ⟨rfl, rfl⟩
+    exact ⟨rfl, rfl, rfl, by intros; rfl⟩
+  · simp [hZero] at hCredit
+    obtain ⟨_, _, hCredit⟩ := pl_bind_ok hCredit
+    obtain ⟨_, _, hCredit⟩ := pl_bind_ok hCredit
+    obtain ⟨⟨_, position⟩, _, hCredit⟩ := pl_bind_ok hCredit
+    obtain ⟨r, _, hCredit⟩ := pl_bind_ok hCredit
+    obtain ⟨updated, hUpdate, hCredit⟩ := pl_bind_ok hCredit
+    simp only [ok.injEq] at hCredit
+    rcases hCredit with ⟨rfl, rfl⟩
+    have hEffect := update_or_remove_supply_position_effect receiver
+      next key { position with scaled_amount := r } hUpdate
+    exact ⟨hEffect.1, hEffect.2.1, hEffect.2.2.1,
+      hEffect.2.2.2.1⟩
+
+/-- Crediting an existing receiver supply position adds the calculated
+scaled shares to its persisted in-memory raw amount. -/
+theorem credit_supply_shares_existing_position_delta (env : Env)
+    (receiver next : types.Account) (key : types.HubAssetKey)
+    (scaled : math.fp.Ray) (cache nextCache : context.Context)
+    (oldRaw : types.AccountPositionRaw)
+    (hExisting : mapLookup receiver.supply_positions key = some oldRaw)
+    (hOldNonneg : 0 ≤ oldRaw.scaled_amount.val)
+    (hScaledPos : 0 < scaled.val)
+    (hCredit : positions.liquidation.apply.credit_supply_shares env
+      receiver key scaled cache = ok (next, nextCache)) :
+    ∃ newRaw : types.AccountPositionRaw,
+      mapLookup next.supply_positions key = some newRaw ∧
+      newRaw.scaled_amount.val = oldRaw.scaled_amount.val + scaled.val := by
+  unfold positions.liquidation.apply.credit_supply_shares at hCredit
+  obtain ⟨isZero, hIsZero, hCredit⟩ := pl_bind_ok hCredit
+  simp [math.fp.Ray.Insts.CoreCmpPartialEqRay.eq] at hIsZero
+  subst isZero
+  have hNotZero : scaled ≠ math.fp.Ray.ZERO := by
+    intro h
+    have hv := congrArg (fun x => x.val) h
+    simp [math.fp.Ray.ZERO] at hv
+    omega
+  simp [hNotZero] at hCredit
+  obtain ⟨cloned, hClone, hCredit⟩ := pl_bind_ok hCredit
+  have hCloneEq : cloned = key := by
+    simpa [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
+      core.clone.impls.CloneU32.clone,
+      aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone] using hClone.symm
+  subst cloned
+  obtain ⟨oldOption, hGet, hCredit⟩ := pl_bind_ok hCredit
+  rw [map_get_eq, hExisting] at hGet
+  simp only [ok.injEq] at hGet
+  subst oldOption
+  obtain ⟨⟨cacheLoaded, position⟩, hLoad, hCredit⟩ := pl_bind_ok hCredit
+  simp only [bind_ok] at hLoad
+  obtain ⟨converted, hFrom, hLoad⟩ := pl_bind_ok hLoad
+  simp only [ok.injEq, Prod.mk.injEq] at hLoad
+  rcases hLoad with ⟨rfl, rfl⟩
+  have hOldScaled := account_position_from_raw_scaled oldRaw converted hFrom
+  obtain ⟨r, hAdd, hCredit⟩ := pl_bind_ok hCredit
+  have hAddVal : r.val = converted.scaled_amount.val + scaled.val := by
+    unfold math.fp.Ray.checked_add at hAdd
+    obtain ⟨sum, hSum, hReturn⟩ := pl_bind_ok hAdd
+    simp only [ok.injEq] at hReturn
+    subst sum
+    exact checked_add_raw_ok_val env converted.scaled_amount scaled r hSum
+  obtain ⟨updated, hUpdate, hCredit⟩ := pl_bind_ok hCredit
+  simp only [ok.injEq, Prod.mk.injEq] at hCredit
+  have hEffect := update_or_remove_supply_position_effect receiver
+    updated key { converted with scaled_amount := r } hUpdate
+  have hRPositive : 0 < r.val := by omega
+  have hSelected := hEffect.2.2.2.2
+  simp [hRPositive.ne'] at hSelected
+  obtain ⟨newRaw, hLookup, hRawScaled⟩ := hSelected
+  refine ⟨newRaw, ?_, by omega⟩
+  simpa only [← hCredit.1] using hLookup
+
+/-- Crediting a receiver without a supply position creates a raw position
+with exactly the calculated scaled credit. -/
+theorem credit_supply_shares_fresh_position_delta (env : Env)
+    (receiver next : types.Account) (key : types.HubAssetKey)
+    (scaled : math.fp.Ray) (cache nextCache : context.Context)
+    (hNone : mapLookup receiver.supply_positions key = none)
+    (hScaledPos : 0 < scaled.val)
+    (hCredit : positions.liquidation.apply.credit_supply_shares env
+      receiver key scaled cache = ok (next, nextCache)) :
+    ∃ newRaw : types.AccountPositionRaw,
+      mapLookup next.supply_positions key = some newRaw ∧
+      newRaw.scaled_amount.val = scaled.val := by
+  unfold positions.liquidation.apply.credit_supply_shares at hCredit
+  obtain ⟨isZero, hIsZero, hCredit⟩ := pl_bind_ok hCredit
+  simp [math.fp.Ray.Insts.CoreCmpPartialEqRay.eq] at hIsZero
+  subst isZero
+  have hNotZero : scaled ≠ math.fp.Ray.ZERO := by
+    intro h
+    have hv := congrArg (fun x => x.val) h
+    simp [math.fp.Ray.ZERO] at hv
+    omega
+  simp [hNotZero] at hCredit
+  obtain ⟨cloned, hClone, hCredit⟩ := pl_bind_ok hCredit
+  have hCloneEq : cloned = key := by
+    simpa [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
+      core.clone.impls.CloneU32.clone,
+      aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone] using hClone.symm
+  subst cloned
+  obtain ⟨oldOption, hGet, hCredit⟩ := pl_bind_ok hCredit
+  rw [map_get_eq, hNone] at hGet
+  simp only [ok.injEq] at hGet
+  subst oldOption
+  obtain ⟨⟨cacheLoaded, position⟩, hLoad, hCredit⟩ := pl_bind_ok hCredit
+  obtain ⟨⟨config, cacheConfig⟩, hRequire, hLoad⟩ := pl_bind_ok hLoad
+  obtain ⟨loaded, hGetCreate, hLoad⟩ := pl_bind_ok hLoad
+  simp only [ok.injEq, Prod.mk.injEq] at hLoad
+  rcases hLoad with ⟨rfl, rfl⟩
+  have hOldZero := get_or_create_fresh_supply_scaled_zero receiver key
+    config loaded hNone hGetCreate
+  obtain ⟨r, hAdd, hCredit⟩ := pl_bind_ok hCredit
+  have hAddVal : r.val = scaled.val := by
+    unfold math.fp.Ray.checked_add at hAdd
+    obtain ⟨sum, hSum, hReturn⟩ := pl_bind_ok hAdd
+    simp only [ok.injEq] at hReturn
+    subst sum
+    have hSumVal := checked_add_raw_ok_val env loaded.scaled_amount
+      scaled r hSum
+    omega
+  obtain ⟨updated, hUpdate, hCredit⟩ := pl_bind_ok hCredit
+  simp only [ok.injEq, Prod.mk.injEq] at hCredit
+  have hEffect := update_or_remove_supply_position_effect receiver
+    updated key { loaded with scaled_amount := r } hUpdate
+  have hRPositive : 0 < r.val := by omega
+  have hSelected := hEffect.2.2.2.2
+  simp [hRPositive.ne'] at hSelected
+  obtain ⟨newRaw, hLookup, hRawScaled⟩ := hSelected
+  refine ⟨newRaw, ?_, by omega⟩
+  simpa only [← hCredit.1] using hLookup
+
+theorem credit_supply_shares_selected_position_delta (env : Env)
+    (receiver next : types.Account) (key : types.HubAssetKey)
+    (scaled : math.fp.Ray) (cache nextCache : context.Context)
+    (hOldNonneg : ∀ raw,
+      mapLookup receiver.supply_positions key = some raw →
+        0 ≤ raw.scaled_amount.val)
+    (hScaledPos : 0 < scaled.val)
+    (hCredit : positions.liquidation.apply.credit_supply_shares env
+      receiver key scaled cache = ok (next, nextCache)) :
+    ∃ newRaw : types.AccountPositionRaw,
+      mapLookup next.supply_positions key = some newRaw ∧
+      newRaw.scaled_amount.val =
+        (match mapLookup receiver.supply_positions key with
+         | none => 0
+         | some raw => raw.scaled_amount.val) + scaled.val := by
+  cases hOld : mapLookup receiver.supply_positions key with
+  | none =>
+      obtain ⟨newRaw, hLookup, hDelta⟩ :=
+        credit_supply_shares_fresh_position_delta env receiver next key
+          scaled cache nextCache hOld hScaledPos hCredit
+      exact ⟨newRaw, hLookup, by simp [hOld, hDelta]⟩
+  | some raw =>
+      obtain ⟨newRaw, hLookup, hDelta⟩ :=
+        credit_supply_shares_existing_position_delta env receiver next key
+          scaled cache nextCache raw hOld (hOldNonneg raw hOld)
+          hScaledPos hCredit
+      exact ⟨newRaw, hLookup, by simp [hOld, hDelta]⟩
+
+private theorem credit_supply_shares_zero_identity (env : Env)
+    (receiver next : types.Account) (key : types.HubAssetKey)
+    (scaled : math.fp.Ray) (cache nextCache : context.Context)
+    (hZero : scaled.val = 0)
+    (hCredit : positions.liquidation.apply.credit_supply_shares env
+      receiver key scaled cache = ok (next, nextCache)) :
+    next = receiver ∧ nextCache = cache := by
+  have hScaledZero : scaled = math.fp.Ray.ZERO :=
+    IScalar.eq_of_val_eq (by simpa [math.fp.Ray.ZERO] using hZero)
+  unfold positions.liquidation.apply.credit_supply_shares at hCredit
+  simp [math.fp.Ray.Insts.CoreCmpPartialEqRay.eq, hScaledZero] at hCredit
+  exact ⟨hCredit.1.symm, hCredit.2.symm⟩
+
+noncomputable def receiverSupplyScaled (receiver : types.Account)
+    (key : types.HubAssetKey) : Int :=
+  match mapLookup receiver.supply_positions key with
+  | none => 0
+  | some raw => raw.scaled_amount.val
+
+/-- Every successful receiver-credit helper call preserves the exact
+selected scaled-share balance, including zero credit and a fresh position. -/
+theorem credit_supply_shares_selected_balance (env : Env)
+    (receiver next : types.Account) (key : types.HubAssetKey)
+    (scaled : math.fp.Ray) (cache nextCache : context.Context)
+    (hOldNonneg : ∀ raw,
+      mapLookup receiver.supply_positions key = some raw →
+        0 ≤ raw.scaled_amount.val)
+    (hScaledNonneg : 0 ≤ scaled.val)
+    (hCredit : positions.liquidation.apply.credit_supply_shares env
+      receiver key scaled cache = ok (next, nextCache)) :
+    receiverSupplyScaled next key =
+      receiverSupplyScaled receiver key + scaled.val := by
+  by_cases hZero : scaled.val = 0
+  · obtain ⟨hNext, _⟩ := credit_supply_shares_zero_identity env
+      receiver next key scaled cache nextCache hZero hCredit
+    subst next
+    omega
+  · have hPositive : 0 < scaled.val := by omega
+    obtain ⟨newRaw, hLookup, hDelta⟩ :=
+      credit_supply_shares_selected_position_delta env receiver next key
+        scaled cache nextCache hOldNonneg hPositive hCredit
+    simpa only [receiverSupplyScaled, hLookup] using hDelta
+
+/-- A successful extracted credit-loop body credits precisely the split
+liquidator shares to the receiver's selected in-memory supply position.
+Other receiver supply positions are unchanged. -/
+theorem credit_loop_body_receiver_map_effect (env : Env)
+    (e : types.SeizeEntry) (rest : List types.SeizeEntry)
+    (account receiver account1 receiver1 : types.Account)
+    (cache cache1 : context.Context)
+    (fee_entries fee_entries1 : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (hOldNonneg : ∀ raw,
+      mapLookup receiver.supply_positions e.hub_asset = some raw →
+        0 ≤ raw.scaled_amount.val)
+    (hBody : positions.liquidation.apply.apply_liquidation_share_credit_loop.body
+      env (e :: rest) account receiver cache fee_entries =
+        ok (ControlFlow.cont (rest, account1, receiver1, cache1, fee_entries1))) :
+    ∃ credited : math.fp.Ray,
+      (∃ fee : math.fp.Ray,
+        positions.liquidation.math.split_seized_shares env
+          e.scaled_amount e.bonus_scaled e.liquidation_fees =
+            ok (fee, credited) ∧
+        fee.val + credited.val = e.scaled_amount.val) ∧
+      receiverSupplyScaled receiver1 e.hub_asset =
+        receiverSupplyScaled receiver e.hub_asset + credited.val ∧
+      (∀ other, other ≠ e.hub_asset →
+        mapLookup receiver1.supply_positions other =
+          mapLookup receiver.supply_positions other) := by
+  unfold positions.liquidation.apply.apply_liquidation_share_credit_loop.body at hBody
+  simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+    bind_ok] at hBody
+  obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody
+  simp only [ray_from_same, bind_ok] at hBody
+  obtain ⟨⟨fee, credited⟩, hSplit, hBody⟩ := pl_bind_ok hBody
+  have hCons := split_seized_shares_ok_conservation env e.scaled_amount
+    e.bonus_scaled fee credited e.liquidation_fees hSplit
+  rcases hCons with ⟨hConservation, _, _, hCredited, _, _, _, _⟩
+  iterate 8 (obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody)
+  obtain ⟨⟨receiverAfter, cacheAfter⟩, hCredit, hBody⟩ := pl_bind_ok hBody
+  have hSelected := credit_supply_shares_selected_balance env
+    receiver receiverAfter e.hub_asset credited _ cacheAfter
+    hOldNonneg hCredited hCredit
+  have hFrame := credit_supply_shares_frames_other_positions env
+    receiver receiverAfter e.hub_asset credited _ cacheAfter hCredit
+  have hFrameOther := hFrame.2.2.2
+  by_cases hPositive : 0 < fee.val
+  · simp [ray_gt, math.fp.Ray.ZERO, hPositive] at hBody
+    iterate 4 (obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody)
+    simp only [ok.injEq, ControlFlow.cont.injEq, Prod.mk.injEq] at hBody
+    have hReceiver : receiverAfter = receiver1 := hBody.2.2.1
+    subst receiver1
+    refine ⟨credited, ⟨fee, hSplit, hConservation⟩, ?_, ?_⟩
+    · exact hSelected
+    · exact hFrameOther
+  · simp [ray_gt, math.fp.Ray.ZERO, hPositive,
+      ok.injEq, ControlFlow.cont.injEq, Prod.mk.injEq] at hBody
+    have hReceiver : receiverAfter = receiver1 := hBody.2.1
+    subst receiver1
+    refine ⟨credited, ⟨fee, hSplit, hConservation⟩, ?_, ?_⟩
+    · exact hSelected
+    · exact hFrameOther
+
+private theorem receiverSupplyScaled_nonnegative
+    (receiver : types.Account)
+    (hNonneg : ∀ key raw,
+      mapLookup receiver.supply_positions key = some raw →
+        0 ≤ raw.scaled_amount.val) (key : types.HubAssetKey) :
+    0 ≤ receiverSupplyScaled receiver key := by
+  unfold receiverSupplyScaled
+  cases h : mapLookup receiver.supply_positions key with
+  | none => simp
+  | some raw => exact hNonneg key raw h
+
+private theorem receiver_nonnegative_after_credit_body (env : Env)
+    (e : types.SeizeEntry) (rest : List types.SeizeEntry)
+    (account receiver account1 receiver1 : types.Account)
+    (cache cache1 : context.Context)
+    (fee_entries fee_entries1 : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (hNonneg : ∀ key raw,
+      mapLookup receiver.supply_positions key = some raw →
+        0 ≤ raw.scaled_amount.val)
+    (hBody : positions.liquidation.apply.apply_liquidation_share_credit_loop.body
+      env (e :: rest) account receiver cache fee_entries =
+        ok (ControlFlow.cont (rest, account1, receiver1, cache1, fee_entries1))) :
+    ∀ key raw, mapLookup receiver1.supply_positions key = some raw →
+      0 ≤ raw.scaled_amount.val := by
+  obtain ⟨credited, ⟨fee, hSplit, hConservation⟩, hBalance, hFrame⟩ :=
+    credit_loop_body_receiver_map_effect env e rest account receiver
+      account1 receiver1 cache cache1 fee_entries fee_entries1
+      (hNonneg e.hub_asset) hBody
+  have hCreditNonneg :=
+    (split_seized_shares_ok_conservation env e.scaled_amount
+      e.bonus_scaled fee credited e.liquidation_fees hSplit).2.2.2.1
+  intro key raw hLookup
+  by_cases hKey : key = e.hub_asset
+  · subst key
+    have hCurrent : receiverSupplyScaled receiver1 e.hub_asset =
+        raw.scaled_amount.val := by
+      simp [receiverSupplyScaled, hLookup]
+    rw [← hCurrent, hBalance]
+    have hOld := receiverSupplyScaled_nonnegative receiver hNonneg e.hub_asset
+    omega
+  · rw [hFrame key hKey] at hLookup
+    exact hNonneg key raw hLookup
+
+noncomputable def receiverCreditValue (env : Env)
+    (entry : types.SeizeEntry) : Int :=
+  if h : ∃ pair : math.fp.Ray × math.fp.Ray,
+      positions.liquidation.math.split_seized_shares env
+        entry.scaled_amount entry.bonus_scaled entry.liquidation_fees =
+          ok pair then
+    (Classical.choose h).2.val
+  else 0
+
+private theorem receiverCreditValue_eq (env : Env)
+    (entry : types.SeizeEntry) (fee credited : math.fp.Ray)
+    (hSplit : positions.liquidation.math.split_seized_shares env
+      entry.scaled_amount entry.bonus_scaled entry.liquidation_fees =
+        ok (fee, credited)) :
+    receiverCreditValue env entry = credited.val := by
+  have hExists : ∃ pair : math.fp.Ray × math.fp.Ray,
+      positions.liquidation.math.split_seized_shares env
+        entry.scaled_amount entry.bonus_scaled entry.liquidation_fees =
+          ok pair := ⟨(fee, credited), hSplit⟩
+  unfold receiverCreditValue
+  simp only [dif_pos hExists]
+  have hChosen := (Classical.choose_spec hExists).symm.trans hSplit
+  simp only [ok.injEq] at hChosen
+  rw [hChosen]
+
+private theorem CreditFeeEntryChunk.amount_reconciles_receiver_value
+    (env : Env) (entry : types.SeizeEntry)
+    (chunk : List types.PoolSeizeEntry)
+    (hChunk : CreditFeeEntryChunk env entry chunk) :
+    entry.scaled_amount.val =
+      (chunk.map (fun x => x.position.scaled_amount.val)).sum +
+        receiverCreditValue env entry := by
+  cases hChunk with
+  | zero fee credited hSplit hFee _ hConservation =>
+      rw [receiverCreditValue_eq env entry fee credited hSplit]
+      simp at hFee ⊢
+      omega
+  | positive fee credited feeEntry hSplit hFee _ _ _ hEntry hConservation =>
+      rw [receiverCreditValue_eq env entry fee credited hSplit]
+      simp [hEntry]
+      omega
+
+private theorem credit_fee_chunks_account_for_receiver_values
+    (env : Env) (entries : List types.SeizeEntry)
+    (chunks : List (List types.PoolSeizeEntry))
+    (hRelated : List.Forall₂ (CreditFeeEntryChunk env) entries chunks) :
+    (entries.map (fun e => e.scaled_amount.val)).sum =
+      (chunks.flatten.map (fun x => x.position.scaled_amount.val)).sum +
+        (entries.map (receiverCreditValue env)).sum := by
+  induction hRelated with
+  | nil => simp
+  | @cons entry chunk rest tail hChunk hTail ih =>
+      have hOne := CreditFeeEntryChunk.amount_reconciles_receiver_value
+        env entry chunk hChunk
+      simp only [List.map_cons, List.sum_cons, List.flatten_cons,
+        List.map_append, List.sum_append]
+      omega
+
+/-- A successful extracted credit batch adds the sum of its actual split
+receiver credits to every queried receiver market. A repeated market key is
+credited repeatedly; other markets are unchanged. -/
+theorem credit_loop_receiver_map_balance (env : Env)
+    (L : List types.SeizeEntry) (account receiver : types.Account)
+    (cache : context.Context)
+    (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (hNonneg : ∀ key raw,
+      mapLookup receiver.supply_positions key = some raw →
+        0 ≤ raw.scaled_amount.val) :
+    ∀ account1 receiver1 cache1 fee_entries1,
+      positions.liquidation.apply.apply_liquidation_share_credit_loop L env
+        account receiver cache fee_entries =
+          ok (account1, receiver1, cache1, fee_entries1) →
+      ∀ key,
+        receiverSupplyScaled receiver1 key =
+          receiverSupplyScaled receiver key +
+            ((L.filter (fun e => e.hub_asset = key)).map
+              (receiverCreditValue env)).sum := by
+  induction L generalizing account receiver cache fee_entries with
+  | nil =>
+      intro account1 receiver1 cache1 fee_entries1 hLoop key
+      unfold positions.liquidation.apply.apply_liquidation_share_credit_loop at hLoop
+      rw [loop] at hLoop
+      simp [positions.liquidation.apply.apply_liquidation_share_credit_loop.body,
+        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next] at hLoop
+      rcases hLoop with ⟨_, hReceiver, _, _⟩
+      subst receiver1
+      simp
+  | cons e rest ih =>
+      intro account1 receiver1 cache1 fee_entries1 hLoop key
+      unfold positions.liquidation.apply.apply_liquidation_share_credit_loop at hLoop
+      rw [loop] at hLoop
+      dsimp only at hLoop
+      obtain ⟨flow, hBody, hLoop⟩ := pl_bind_ok hLoop
+      obtain ⟨accountAfter, receiverAfter, cacheAfter, feesAfter, hShape⟩ :=
+        credit_loop_body_cons_shape env e rest account receiver cache
+          fee_entries flow hBody
+      subst flow
+      obtain ⟨credited, ⟨fee, hSplit, _⟩, hBalance, hFrame⟩ :=
+        credit_loop_body_receiver_map_effect env e rest account receiver
+          accountAfter receiverAfter cache cacheAfter fee_entries feesAfter
+          (hNonneg e.hub_asset) hBody
+      have hNonnegAfter := receiver_nonnegative_after_credit_body env e rest
+        account receiver accountAfter receiverAfter cache cacheAfter
+        fee_entries feesAfter hNonneg hBody
+      have hTail := ih accountAfter receiverAfter cacheAfter feesAfter
+        hNonnegAfter account1 receiver1 cache1 fee_entries1 hLoop key
+      have hCreditValue : receiverCreditValue env e = credited.val := by
+        exact receiverCreditValue_eq env e fee credited hSplit
+      by_cases hKey : e.hub_asset = key
+      · subst key
+        calc
+          receiverSupplyScaled receiver1 e.hub_asset =
+              receiverSupplyScaled receiverAfter e.hub_asset +
+                ((rest.filter (fun x => x.hub_asset = e.hub_asset)).map
+                  (receiverCreditValue env)).sum := hTail
+          _ = receiverSupplyScaled receiver e.hub_asset + credited.val +
+                ((rest.filter (fun x => x.hub_asset = e.hub_asset)).map
+                  (receiverCreditValue env)).sum := by rw [hBalance]
+          _ = receiverSupplyScaled receiver e.hub_asset +
+                (((e :: rest).filter (fun x => x.hub_asset = e.hub_asset)).map
+                  (receiverCreditValue env)).sum := by
+              simp [hCreditValue, add_assoc]
+      · have hUnchanged : receiverSupplyScaled receiverAfter key =
+            receiverSupplyScaled receiver key := by
+          simp [receiverSupplyScaled, hFrame key (Ne.symm hKey)]
+        calc
+          receiverSupplyScaled receiver1 key =
+              receiverSupplyScaled receiverAfter key +
+                ((rest.filter (fun x => x.hub_asset = key)).map
+                  (receiverCreditValue env)).sum := hTail
+          _ = receiverSupplyScaled receiver key +
+                ((rest.filter (fun x => x.hub_asset = key)).map
+                  (receiverCreditValue env)).sum := by rw [hUnchanged]
+          _ = receiverSupplyScaled receiver key +
+                (((e :: rest).filter (fun x => x.hub_asset = key)).map
+                  (receiverCreditValue env)).sum := by
+              simp [List.filter_cons, hKey]
+
+/-- The complete extracted credit wrapper returns the loop's accounted
+receiver map in both the no-fee and pool-fee-hook branches. -/
+theorem apply_liquidation_share_credit_receiver_map_balance (env : Env)
+    (account receiver account1 receiver1 : types.Account)
+    (cache cache1 : context.Context)
+    (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+    (hNonneg : ∀ key raw,
+      mapLookup receiver.supply_positions key = some raw →
+        0 ≤ raw.scaled_amount.val)
+    (hApply : positions.liquidation.apply.apply_liquidation_share_credit env
+      account receiver seized cache = ok (account1, receiver1, cache1)) :
+    ∀ key,
+      receiverSupplyScaled receiver1 key =
+        receiverSupplyScaled receiver key +
+          (((seized : List types.SeizeEntry).filter
+            (fun e => e.hub_asset = key)).map (receiverCreditValue env)).sum := by
+  unfold positions.liquidation.apply.apply_liquidation_share_credit at hApply
+  simp only [aeneas_soroban_shim.Vec.new,
+    aeneas_soroban_shim.Vec.iter, bind_ok] at hApply
+  obtain ⟨⟨accountAfter, receiverAfter, cacheAfter, feeAfter⟩,
+    hLoop, hApply⟩ := pl_bind_ok hApply
+  have hBalance := credit_loop_receiver_map_balance env
+    (seized : List types.SeizeEntry) account receiver cache [] hNonneg
+    accountAfter receiverAfter cacheAfter feeAfter hLoop
+  by_cases hEmpty : feeAfter = []
+  · simp [aeneas_soroban_shim.Vec.is_empty, hEmpty] at hApply
+    rcases hApply with ⟨_, hReceiver, _⟩
+    subst receiver1
+    exact hBalance
+  · simp [aeneas_soroban_shim.Vec.is_empty, hEmpty] at hApply
+    obtain ⟨⟨poolAddr, cacheFinal⟩, hAddress, hApply⟩ := pl_bind_ok hApply
+    obtain ⟨_, hCall, hApply⟩ := pl_bind_ok hApply
+    simp only [ok.injEq, Prod.mk.injEq] at hApply
+    have hReceiver : receiverAfter = receiver1 := hApply.2.1
+    subst receiver1
+    exact hBalance
+
+/-- In a successful same-market credit liquidation batch, every seized
+scaled share is present either in the ordered pool fee entries or in the
+receiver's returned in-memory supply-map increase. -/
+theorem apply_liquidation_share_credit_same_market_receiver_reconciles
+    (env : Env) (account receiver account1 receiver1 : types.Account)
+    (cache cache1 : context.Context)
+    (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+    (key : types.HubAssetKey)
+    (hSame : ∀ e ∈ (seized : List types.SeizeEntry), e.hub_asset = key)
+    (hNonneg : ∀ market raw,
+      mapLookup receiver.supply_positions market = some raw →
+        0 ≤ raw.scaled_amount.val)
+    (hApply : positions.liquidation.apply.apply_liquidation_share_credit env
+      account receiver seized cache = ok (account1, receiver1, cache1)) :
+    ∃ chunks : List (List types.PoolSeizeEntry),
+      List.Forall₂ (CreditFeeEntryChunk env)
+        (seized : List types.SeizeEntry) chunks ∧
+      ((seized : List types.SeizeEntry).map
+        (fun e => e.scaled_amount.val)).sum =
+          (chunks.flatten.map
+            (fun entry => entry.position.scaled_amount.val)).sum +
+            (receiverSupplyScaled receiver1 key -
+              receiverSupplyScaled receiver key) := by
+  obtain ⟨chunks, _, hRelated, _, _, _, _⟩ :=
+    apply_liquidation_share_credit_mixed_fee_observation env
+      account receiver account1 receiver1 cache cache1 seized hApply
+  have hExact := credit_fee_chunks_account_for_receiver_values env
+    (seized : List types.SeizeEntry) chunks hRelated
+  have hReceiver := apply_liquidation_share_credit_receiver_map_balance
+    env account receiver account1 receiver1 cache cache1 seized
+    hNonneg hApply key
+  have hFilter : (seized : List types.SeizeEntry).filter
+      (fun e => e.hub_asset = key) = (seized : List types.SeizeEntry) := by
+    apply List.filter_eq_self.mpr
+    intro e he
+    simpa using hSame e he
+  rw [hFilter] at hReceiver
+  refine ⟨chunks, hRelated, ?_⟩
+  omega
+
+end ReceiverMap
 
 theorem apply_liquidation_share_credit_spoke_mismatch_fail (env : Env)
     (account receiver : types.Account)

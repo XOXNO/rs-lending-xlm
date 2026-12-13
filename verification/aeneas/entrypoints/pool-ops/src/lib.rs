@@ -22,6 +22,7 @@ pub mod interest;
 pub mod ops;
 
 pub mod events;
+#[path = "../../../../../contracts/pool/src/storage.rs"]
 pub mod storage;
 pub mod time;
 

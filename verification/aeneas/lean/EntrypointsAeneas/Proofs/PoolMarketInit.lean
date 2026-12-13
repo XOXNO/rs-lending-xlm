@@ -644,6 +644,11 @@ theorem market_create_nonvacuous (env : aeneas_entrypoints_shim.Env)
   simp [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
     sampleValidMarketParams, huniq, pool_ops_aeneas.storage.write_params, hts,
     pool_ops_aeneas.storage.write_state, pool_ops_aeneas.storage.renew_market,
-    pool_ops_aeneas.events.emit_market_params]
+    pool_ops_aeneas.events.emit_market_params,
+    aeneas_entrypoints_shim.Env.storage,
+    aeneas_entrypoints_shim.Storage.persistent,
+    aeneas_entrypoints_shim.Persistent.set,
+    common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone,
+    core.clone.impls.CloneU32.clone, lift]
 
 end EntrypointsAeneas.Proofs.PoolMarketInit

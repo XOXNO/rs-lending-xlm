@@ -2181,7 +2181,7 @@ def payment_legs.aggregate_positive_payments
   let order ← aeneas_soroban_shim.Vec.new types.HubAssetKey env
   let totals ← aeneas_soroban_shim.Map.new types.HubAssetKey Std.I128 env
   let iter ←
-    Shared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
+    ControllerShared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
       payments
   let (order1, totals1) ←
     payment_legs.aggregate_positive_payments_loop0 iter env order totals
@@ -2374,14 +2374,14 @@ def positions.liquidation.apply.apply_liquidation_repayments_loop.body
   | some entry =>
     let cache1 ←
       positions.enforce_spoke_asset_flags env cache account.spoke_id
-        entry.hub_asset positions.FreezePolicy.AllowOnExit
+        entry.hub_asset positions.ControllerFreezePolicy.AllowOnExit
     let pull ←
       core.option.Option.map_or
         positions.liquidation.apply.apply_liquidation_repayments.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecPairHubAssetKeyI128I128
         offered entry.amount (env, entry.hub_asset)
     let received ←
       payment_legs.transfer_amount_measured env entry.hub_asset.asset
-        liquidator pool_addr pull errors.GenericError.AmountMustBePositive
+        liquidator pool_addr pull errors.ControllerGenericError.AmountMustBePositive
     let leg_usd ←
       if received >= entry.amount
       then
@@ -2444,7 +2444,7 @@ def positions.liquidation.apply.apply_liquidation_repayments
       liquidator account offered cache1 pool_addr actions math.fp.Wad.ZERO
   let (_, account2, cache3) ←
     positions.apply_repay_batch env account1 liquidator
-      events.PositionAction.LiqRepay actions1 cache2
+      events.ControllerPositionAction.LiqRepay actions1 cache2
   ok (received_usd, account2, cache3)
 
 /-- [controller_aeneas::types::{impl core::convert::From<&'_0 controller_aeneas::types::AccountPosition> for controller_aeneas::types::ScaledPositionRaw}::from]:
@@ -2525,7 +2525,7 @@ def positions.liquidation.apply.apply_liquidation_seizures_loop.body
   | some entry =>
     let cache1 ←
       positions.enforce_spoke_asset_flags env cache account.spoke_id
-        entry.hub_asset positions.FreezePolicy.SeizureLeg
+        entry.hub_asset positions.ControllerFreezePolicy.SeizureLeg
     let hak ← types.HubAssetKey.Insts.CoreCloneClone.clone entry.hub_asset
     let o1 ← aeneas_soroban_shim.Map.get account.supply_positions hak
     let apr ← validation.expect_invariant env o1
@@ -2575,7 +2575,7 @@ def positions.liquidation.apply.apply_liquidation_seizures
       account cache entries
   let (_, account2, cache2) ←
     positions.apply_withdraw_batch env account1 liquidator
-      positions.WithdrawKind.Liquidation events.PositionAction.LiqSeize
+      positions.ControllerWithdrawKind.Liquidation events.ControllerPositionAction.LiqSeize
       entries1 cache1
   ok (account2, cache2)
 
@@ -2758,7 +2758,7 @@ def positions.liquidation.apply.apply_liquidation_share_credit_loop.body
   | some entry =>
     let cache1 ←
       positions.enforce_spoke_asset_flags env cache account.spoke_id
-        entry.hub_asset positions.FreezePolicy.SeizureLeg
+        entry.hub_asset positions.ControllerFreezePolicy.SeizureLeg
     let seized_scaled ←
       math.fp.Ray.from (core.convert.IntoFrom (core.convert.FromSame Std.I128))
         entry.scaled_amount
@@ -2780,7 +2780,7 @@ def positions.liquidation.apply.apply_liquidation_share_credit_loop.body
         { position with scaled_amount := r2 }
     let cache2 ←
       context.Context.record_supply_position_update cache1
-        events.PositionAction.LiqSeize entry.hub_asset
+        events.ControllerPositionAction.LiqSeize entry.hub_asset
         entry.market_index.supply_index entry.amount
         { position with scaled_amount := r2 }
     let (receiver1, cache3) ←
@@ -2800,7 +2800,7 @@ def positions.liquidation.apply.apply_liquidation_share_credit_loop.body
         aeneas_soroban_shim.Vec.push_back fee_entries
           ({
              hub_asset := hak,
-             side := types.AccountPositionType.Deposit,
+             side := types.ControllerAccountPositionType.Deposit,
              position := { scaled_amount := i }
            } : types.PoolSeizeEntry)
       ok (cont (iter1, account1, receiver1, cache4, fee_entries1))
@@ -4728,7 +4728,7 @@ def positions.liquidation.plan.build_liquidation_plan_loop0.body
     let (hub_asset, _) := p
     let cache1 ←
       positions.enforce_spoke_asset_flags env cache i hub_asset
-        positions.FreezePolicy.AllowOnExit
+        positions.ControllerFreezePolicy.AllowOnExit
     ok (cont (iter1, cache1))
 
 /-- [controller_aeneas::positions::liquidation::plan::build_liquidation_plan]: loop 0:
@@ -4762,7 +4762,7 @@ def positions.liquidation.plan.build_liquidation_plan_loop1.body
   | some entry =>
     let cache1 ←
       positions.enforce_spoke_asset_flags env cache i entry.hub_asset
-        positions.FreezePolicy.SeizureLeg
+        positions.ControllerFreezePolicy.SeizureLeg
     ok (cont (iter1, cache1))
 
 /-- [controller_aeneas::positions::liquidation::plan::build_liquidation_plan]: loop 1:

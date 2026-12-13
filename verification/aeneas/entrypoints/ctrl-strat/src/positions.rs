@@ -8,12 +8,13 @@ use common::errors::CollateralError;
 use common::math::fp::Ray;
 use common::types::{
     Account, AccountPosition, AccountPositionType, AggregatedPayments, DebtPosition, HubAssetKey,
-    MarketIndexRaw, PoolPositionMutation,
+    MarketIndexRaw, PoolAction, PoolPositionMutation, ScaledPositionRaw,
 };
 use soroban_sdk::{panic_with_error, Address, Env};
 
 use crate::context::Context;
 use crate::events;
+use crate::{account, storage};
 
 pub(crate) struct LegOutcome {
     pub new_scaled: Ray,
@@ -59,6 +60,18 @@ pub(crate) struct RepaymentRequest<'a> {
     pub amount: i128,
 }
 
+pub(crate) fn make_pool_action(
+    position: impl Into<ScaledPositionRaw>,
+    amount: i128,
+    hub_asset: HubAssetKey,
+) -> PoolAction {
+    PoolAction {
+        position: position.into(),
+        amount,
+        hub_asset,
+    }
+}
+
 pub(crate) fn get_supply_position_or_panic(
     env: &Env,
     account: &Account,
@@ -91,15 +104,36 @@ pub(crate) fn enforce_post_pool_solvency(
     unimplemented!("post-pool solvency")
 }
 
-pub(crate) fn finalize_position_flow(
-    _env: &Env,
-    _account_id: u64,
-    _account: &Account,
-    _cache: &mut Context,
-    _sides: PositionSides,
-    _remove_if_empty: bool,
+pub(crate) fn persist_account_positions(
+    env: &Env,
+    account_id: u64,
+    account: &Account,
+    sides: PositionSides,
+    remove_if_empty: bool,
 ) {
-    unimplemented!("finalize position flow")
+    if sides != PositionSides::Debt {
+        storage::set_supply_positions(env, account_id, &account.supply_positions);
+    }
+    if sides != PositionSides::Supply {
+        storage::set_debt_positions(env, account_id, &account.borrow_positions);
+    }
+    storage::renew_user_account(env, account_id);
+    if remove_if_empty {
+        account::cleanup_account_if_empty(env, account, account_id);
+    }
+}
+
+pub(crate) fn finalize_position_flow(
+    env: &Env,
+    account_id: u64,
+    account: &Account,
+    cache: &mut Context,
+    sides: PositionSides,
+    remove_if_empty: bool,
+) {
+    cache.persist_spoke_usage();
+    persist_account_positions(env, account_id, account, sides, remove_if_empty);
+    cache.emit_position_batch(account_id, account);
 }
 
 pub(crate) fn enforce_spoke_asset_flags(

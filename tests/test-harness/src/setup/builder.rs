@@ -177,6 +177,15 @@ impl LendingTestBuilder {
     }
 
     pub fn build(self) -> LendingTest {
+        self.build_with_controller(None)
+    }
+
+    /// Register the controller from Wasm. The pool and position NFT already use Wasm.
+    pub fn build_with_controller_wasm(self, wasm: &[u8]) -> LendingTest {
+        self.build_with_controller(Some(wasm))
+    }
+
+    fn build_with_controller(self, controller_wasm: Option<&[u8]>) -> LendingTest {
         let env = new_env();
         env.mock_all_auths_allowing_non_root_auth();
         if !self.budget_enabled {
@@ -218,8 +227,10 @@ impl LendingTestBuilder {
         // Production deploys the controller through governance, and governance
         // becomes its owner. Every owner-gated controller verb then runs through the
         // timelock. Mirror production so enforcing-auth tests see the real auth tree.
-        let controller_address =
-            env.register(controller::Controller, (governance_address.clone(),));
+        let controller_address = match controller_wasm {
+            Some(wasm) => env.register(wasm, (governance_address.clone(),)),
+            None => env.register(controller::Controller, (governance_address.clone(),)),
+        };
         gov.set_controller(&controller_address);
         gov.execute_immediate(
             &admin,

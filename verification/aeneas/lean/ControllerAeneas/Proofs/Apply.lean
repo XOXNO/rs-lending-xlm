@@ -156,7 +156,7 @@ theorem apply_liquidation_repayments_eq (env : Env) (liq : aeneas_soroban_shim.A
     ∃ (u : math.fp.Wad) (acts : List types.PoolAction),
       u.val = lsum (legRecv liq) repaid ∧ List.Forall₂ (ActionOf liq) repaid acts ∧
       positions.liquidation.apply.apply_liquidation_repayments env liq acc repaid none ctx =
-        (do let (_, acc2, ctx2) ← positions.apply_repay_batch env acc liq events.PositionAction.LiqRepay acts ctx
+        (do let (_, acc2, ctx2) ← positions.apply_repay_batch env acc liq events.ControllerPositionAction.LiqRepay acts ctx
             ok (u, acc2, ctx2)) := by
   have h0 : (math.fp.Wad.ZERO : Std.I128).val = 0 := by unfold math.fp.Wad.ZERO; rfl
   obtain ⟨⟨a1, c1, acts1, u1⟩, hr, ha, hc, hu, xs, hxs, hf⟩ :=

@@ -2,6 +2,7 @@
 -- Zero custom axioms: every type is a concrete Lean definition.
 module
 public import Aeneas
+public import PoolAeneas.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
@@ -14,6 +15,7 @@ set_option linter.internalConstructors false
 
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 2048
+
 
 /-- Host 256-bit signed integer as a mathematical integer; operations trap
 outside `[-2^255, 2^255)` matching `SorobanLean.Host.Math.i256_*`. -/

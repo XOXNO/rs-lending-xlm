@@ -4,6 +4,7 @@ public import SorobanLeanAeneas.CoreModels
 public import SorobanLeanAeneas.SdkModels
 public import Aeneas
 public import EntrypointsAeneas.Types
+public import PoolAeneas.FunsExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 open SorobanLeanAeneas
@@ -17,6 +18,19 @@ set_option linter.style.longLine false
 set_option linter.internalConstructors false
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 2048
+
+def aeneas_entrypoints_shim.Env.Insts.CoreCloneClone.clone
+    (e : aeneas_entrypoints_shim.Env) : Result aeneas_entrypoints_shim.Env := ok e
+def entrypoints_aeneas.core.num.nonzero.NonZero.new
+    (_ : entrypoints_aeneas.core.num.nonzero.ZeroablePrimitive Std.U64
+      core.num.niche_types.NonZeroU64Inner) (x : Std.U64) :
+    Result (Option (core.num.nonzero.NonZero Std.U64 core.num.niche_types.NonZeroU64Inner)) :=
+  ok (if x.val = 0 then none else some x)
+def entrypoints_aeneas.core.num.nonzero.NonZero.get
+    (_ : entrypoints_aeneas.core.num.nonzero.ZeroablePrimitive Std.U64
+      core.num.niche_types.NonZeroU64Inner)
+    (x : core.num.nonzero.NonZero Std.U64 core.num.niche_types.NonZeroU64Inner) : Result Std.U64 :=
+  ok x
 
 /-! ## 1. Soroban Host: I256 (bridged to `SorobanLeanAeneas.SdkModels.I256`) -/
 
@@ -68,6 +82,7 @@ abbrev aeneas_entrypoints_shim.Map.new (K V : Type _) : aeneas_entrypoints_shim.
 noncomputable abbrev aeneas_entrypoints_shim.Map.get {K V : Type _} : aeneas_entrypoints_shim.Map K V → K → Result (Option V) := SdkModels.Map.get
 noncomputable abbrev mapSetAux {K V : Type _} : K → V → List (K × V) → List (K × V) := SdkModels.Map.setAux
 noncomputable abbrev aeneas_entrypoints_shim.Map.set {K V : Type _} : aeneas_entrypoints_shim.Map K V → K → V → Result (aeneas_entrypoints_shim.Map K V) := SdkModels.Map.set
+noncomputable abbrev aeneas_entrypoints_shim.Map.remove {K V : Type _} : aeneas_entrypoints_shim.Map K V → K → Result (Option Unit × aeneas_entrypoints_shim.Map K V) := SdkModels.Map.remove
 abbrev aeneas_entrypoints_shim.Map.is_empty {K V : Type _} : aeneas_entrypoints_shim.Map K V → Result Bool := SdkModels.Map.is_empty
 noncomputable abbrev aeneas_entrypoints_shim.Map.contains_key {K V : Type _} : aeneas_entrypoints_shim.Map K V → K → Result Bool := SdkModels.Map.contains_key
 abbrev aeneas_entrypoints_shim.Map.keys {K V : Type _} : aeneas_entrypoints_shim.Map K V → Result (aeneas_entrypoints_shim.Vec K) := SdkModels.Map.keys
@@ -120,19 +135,22 @@ def swap_aggregator_interface.SwapAggregatorClient.new (_ : aeneas_entrypoints_s
 opaque swap_aggregator_interface.SwapAggregatorClient.execute_strategy : swap_aggregator_interface.SwapAggregatorClient → aeneas_entrypoints_shim.Address → Std.I128 → aeneas_entrypoints_shim.Bytes → Result Std.I128 := fun _ _ _ _ => fail .panic
 
 def ctrl_strat_aeneas.storage.set_flash_loan_ongoing (_ : aeneas_entrypoints_shim.Env) (_ : Bool) : Result Unit := ok ()
+opaque ctrl_strat_aeneas.storage.renew_user_account : aeneas_entrypoints_shim.Env → Std.U64 → Result Unit := fun _ _ => ok ()
+opaque ctrl_strat_aeneas.account.cleanup_account_if_empty : aeneas_entrypoints_shim.Env → common.types.controller.Account → Std.U64 → Result Unit := fun _ _ _ => ok ()
 opaque ctrlFlashLoanOngoing : Result Bool := ok false
 def ctrl_strat_aeneas.storage.is_flash_loan_ongoing (_ : aeneas_entrypoints_shim.Env) : Result Bool := ctrlFlashLoanOngoing
 opaque ctrl_strat_aeneas.context.Context.cached_pool_address : ctrl_strat_aeneas.context.Context → Result (aeneas_entrypoints_shim.Address × ctrl_strat_aeneas.context.Context) := fun ctx => ok (0, ctx)
 def ctrl_strat_aeneas.context.Context.new (_ : aeneas_entrypoints_shim.Env) : Result ctrl_strat_aeneas.context.Context := ok ()
 def ctrl_strat_aeneas.context.Context.env (_ : ctrl_strat_aeneas.context.Context) : Result aeneas_entrypoints_shim.Env := ok ()
 def ctrl_strat_aeneas.context.Context.fetch_prices (ctx : ctrl_strat_aeneas.context.Context) (_ : aeneas_entrypoints_shim.Vec aeneas_entrypoints_shim.Address) : Result ctrl_strat_aeneas.context.Context := ok ctx
+opaque ctrl_strat_aeneas.context.Context.persist_spoke_usage : ctrl_strat_aeneas.context.Context → Result ctrl_strat_aeneas.context.Context := fun ctx => ok ctx
+opaque ctrl_strat_aeneas.context.Context.emit_position_batch : ctrl_strat_aeneas.context.Context → Std.U64 → common.types.controller.Account → Result ctrl_strat_aeneas.context.Context := fun ctx _ _ => ok ctx
 opaque ctrl_strat_aeneas.config.require_hub_active : aeneas_entrypoints_shim.Env → Std.U32 → Result Unit := fun _ _ => ok ()
 opaque ctrl_strat_aeneas.external.pool.pool_flash_loan_call : aeneas_entrypoints_shim.Env → aeneas_entrypoints_shim.Address → common.types.pool.HubAssetKey → aeneas_entrypoints_shim.Address → aeneas_entrypoints_shim.Address → Std.I128 → aeneas_entrypoints_shim.Bytes → Result Std.I128 := fun _ _ _ _ _ _ _ => fail .panic
 opaque ctrl_strat_aeneas.external.pool.pool_withdraw_call : aeneas_entrypoints_shim.Env → aeneas_entrypoints_shim.Address → aeneas_entrypoints_shim.Address → Bool → aeneas_entrypoints_shim.Vec common.types.pool.PoolWithdrawEntry → Result (aeneas_entrypoints_shim.Vec common.types.pool.PoolPositionMutation) := fun _ _ _ _ _ => fail .panic
 opaque ctrl_strat_aeneas.external.pool.pool_net_settle_call : aeneas_entrypoints_shim.Env → aeneas_entrypoints_shim.Address → common.types.pool.PoolNetSettleEntry → Result common.types.pool.PoolNetSettleResult := fun _ _ _ => fail .panic
 opaque ctrl_strat_aeneas.account.require_owner_or_delegate : aeneas_entrypoints_shim.Env → Std.U64 → aeneas_entrypoints_shim.Address → aeneas_entrypoints_shim.Address → Result Unit := fun _ _ _ _ => ok ()
 opaque ctrl_strat_aeneas.positions.supply.process_deposit : aeneas_entrypoints_shim.Env → aeneas_entrypoints_shim.Address → common.types.controller.Account → aeneas_entrypoints_shim.Vec (common.types.pool.HubAssetKey × Std.I128) → ctrl_strat_aeneas.context.Context → Result (common.types.controller.Account × ctrl_strat_aeneas.context.Context) := fun _ _ _ _ _ => fail .panic
-def ctrl_strat_aeneas.positions.finalize_position_flow (_ : aeneas_entrypoints_shim.Env) (_ : Std.U64) (_ : common.types.controller.Account) (ctx : ctrl_strat_aeneas.context.Context) (_ : ctrl_strat_aeneas.positions.PositionSides) (_ : Bool) : Result ctrl_strat_aeneas.context.Context := ok ctx
 opaque ctrl_strat_aeneas.positions.enforce_post_pool_solvency : aeneas_entrypoints_shim.Env → ctrl_strat_aeneas.context.Context → common.types.controller.Account → Result (Bool × ctrl_strat_aeneas.context.Context × common.types.controller.Account) := fun _ _ _ => fail .panic
 def ctrl_strat_aeneas.risk.account_price_assets (_ : aeneas_entrypoints_shim.Env) (_ : common.types.controller.Account) (extra : aeneas_entrypoints_shim.Vec aeneas_entrypoints_shim.Address) : Result (aeneas_entrypoints_shim.Vec aeneas_entrypoints_shim.Address) := ok extra
 opaque ctrl_strat_aeneas.storage.get_swap_aggregator : aeneas_entrypoints_shim.Env → Result aeneas_entrypoints_shim.Address := fun _ => ok 0
@@ -148,10 +166,14 @@ opaque ctrl_strat_aeneas.strategies.legs.withdraw_collateral_to_controller : aen
 
 opaque pool_ops_aeneas.ops.synced_market : aeneas_entrypoints_shim.Env → common.types.pool.HubAssetKey → Result pool_ops_aeneas.market_cache.Cache := fun _ _ => fail .panic
 opaque pool_ops_aeneas.time.now_ms : aeneas_entrypoints_shim.Env → Result Std.U64 := fun _ => fail .panic
+opaque pool_ops_aeneas.storage.read_params :
+    aeneas_entrypoints_shim.Env → common.types.pool.HubAssetKey →
+    Result common.types.pool.MarketParamsRaw := fun _ _ => fail .panic
 opaque pool_ops_aeneas.storage.market_exists : aeneas_entrypoints_shim.Env → common.types.pool.HubAssetKey → Result Bool := fun _ _ => ok false
 opaque pool_ops_aeneas.storage.write_rate_model : aeneas_entrypoints_shim.Env → common.types.pool.HubAssetKey → common.types.pool.InterestRateModel → Result common.types.pool.MarketParamsRaw := fun _ _ _ => fail .panic
 def pool_ops_aeneas.storage.renew_market (_ : aeneas_entrypoints_shim.Env) (_ : common.types.pool.HubAssetKey) : Result Unit := ok ()
-def pool_ops_aeneas.storage.write_state (_ : aeneas_entrypoints_shim.Env) (_ : common.types.pool.HubAssetKey) (_ : common.types.pool.PoolStateRaw) : Result Unit := ok ()
 def pool_ops_aeneas.storage.write_params (_ : aeneas_entrypoints_shim.Env) (_ : common.types.pool.HubAssetKey) (_ : common.types.pool.MarketParamsRaw) : Result Unit := ok ()
 def pool_ops_aeneas.events.emit_market_state (_ : aeneas_entrypoints_shim.Env) (_ : common.types.pool.MarketStateSnapshot) : Result Unit := ok ()
+def pool_ops_aeneas.events.emit_market_value_ceiling
+    (_ : aeneas_entrypoints_shim.Env) (_ : common.types.pool.HubAssetKey) : Result Unit := ok ()
 def pool_ops_aeneas.events.emit_market_params (_ : aeneas_entrypoints_shim.Env) (_ : Std.U32) (_ : aeneas_entrypoints_shim.Address) (_ : common.types.pool.MarketParamsRaw) : Result Unit := ok ()

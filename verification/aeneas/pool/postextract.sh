@@ -48,3 +48,5 @@ perl -0 -i -e '
     "  markerCopyInst := core.marker.CopyU64\n  markerCopyInst1 := core.num.niche_types.NonZeroU64Inner.Insts.CoreMarkerCopy\n");
 ' "$dir" </dev/null
 echo "postextract.sh: renamed the duplicate ZeroablePrimitive field (Aeneas bug workaround)"
+python3 "$(dirname "$0")/namespace_discriminants.py" "$dir/Types.lean"
+echo "postextract.sh: namespaced the three shared error discriminant instances"

@@ -1,5 +1,5 @@
 //! Opaque stand-in for `contracts/controller/src/context.rs`.
-use common::types::{HubAssetKey, PoolSyncData, SpokeAssetConfig};
+use common::types::{Account, HubAssetKey, PoolSyncData, SpokeAssetConfig};
 use soroban_sdk::{Address, Env, Vec};
 
 pub(crate) struct Context<'a> {
@@ -28,5 +28,11 @@ impl<'a> Context<'a> {
         _hub_asset: &HubAssetKey,
     ) -> SpokeAssetConfig {
         unimplemented!("spoke asset config")
+    }
+    pub(crate) fn persist_spoke_usage(&mut self) {
+        unimplemented!("spoke usage storage")
+    }
+    pub(crate) fn emit_position_batch(&mut self, _account_id: u64, _account: &Account) {
+        unimplemented!("position batch event")
     }
 }

@@ -1,7 +1,8 @@
 //! Stand-in for `contracts/controller/src/account.rs`.
 //! `AccountGuard` is verbatim; functions are opaque to Charon.
-use common::types::{Account, PositionMode};
-use soroban_sdk::{Address, Env};
+use common::math::fp::Ray;
+use common::types::{Account, AccountPosition, DebtPosition, HubAssetKey, PositionMode};
+use soroban_sdk::{Address, Env, Map};
 
 use crate::context::Context;
 
@@ -31,4 +32,48 @@ pub(crate) fn require_owner_or_delegate(
     _owner: &Address,
 ) {
     unimplemented!("account auth")
+}
+
+pub(crate) fn cleanup_account_if_empty(_env: &Env, _account: &Account, _account_id: u64) {
+    unimplemented!("account cleanup")
+}
+
+// The extraction shim omits Soroban's value-conversion bounds; the branch body is verbatim.
+fn upsert_or_remove_position<V>(
+    map: &mut Map<HubAssetKey, V>,
+    hub_asset: &HubAssetKey,
+    value: Option<V>,
+) {
+    match value {
+        None => {
+            map.remove(hub_asset.clone());
+        }
+        Some(value) => {
+            map.set(hub_asset.clone(), value);
+        }
+    }
+}
+
+pub(crate) fn update_or_remove_supply_position(
+    account: &mut Account,
+    hub_asset: &HubAssetKey,
+    position: &AccountPosition,
+) {
+    upsert_or_remove_position(
+        &mut account.supply_positions,
+        hub_asset,
+        (position.scaled_amount != Ray::ZERO).then(|| position.into()),
+    );
+}
+
+pub(crate) fn update_or_remove_debt_position(
+    account: &mut Account,
+    hub_asset: &HubAssetKey,
+    position: &DebtPosition,
+) {
+    upsert_or_remove_position(
+        &mut account.borrow_positions,
+        hub_asset,
+        (position.scaled_amount != Ray::ZERO).then(|| position.into()),
+    );
 }

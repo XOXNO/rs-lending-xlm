@@ -33,13 +33,26 @@ START=(
   pool_ops_aeneas::roots::flash_apply
   pool_ops_aeneas::roots::market_create
   pool_ops_aeneas::roots::market_replace_rate_model
+  pool_ops_aeneas::roots::market_accrue
+  pool_ops_aeneas::storage::read_state
+  pool_ops_aeneas::storage::write_state
 
   # Proved controller strategy & payment targets (exposed via ctrl_strat_aeneas::roots)
   ctrl_strat_aeneas::roots::aggregate_positive_payments
+  ctrl_strat_aeneas::roots::make_supply_action
+  ctrl_strat_aeneas::roots::make_debt_action
   ctrl_strat_aeneas::roots::process_flash_loan
   ctrl_strat_aeneas::roots::process_repay_debt_with_collateral
   ctrl_strat_aeneas::roots::process_swap_collateral
   ctrl_strat_aeneas::roots::process_swap_debt
+  ctrl_strat_aeneas::positions::persist_account_positions
+  ctrl_strat_aeneas::positions::finalize_position_flow
+  ctrl_strat_aeneas::positions::make_pool_action
+  ctrl_strat_aeneas::account::upsert_or_remove_position
+  ctrl_strat_aeneas::account::update_or_remove_supply_position
+  ctrl_strat_aeneas::account::update_or_remove_debt_position
+  ctrl_strat_aeneas::storage::set_supply_positions
+  ctrl_strat_aeneas::storage::set_debt_positions
   ctrl_strat_aeneas::roots::require_flash_position_still_open
   ctrl_strat_aeneas::payments::balance_delta_since
 
@@ -59,7 +72,13 @@ START=(
 OPAQUE=(
   common::token::authorize_transfer_as_current
   pool_ops_aeneas::ops::synced_market
-  pool_ops_aeneas::storage
+  pool_ops_aeneas::storage::market_exists
+  pool_ops_aeneas::storage::read_params
+  pool_ops_aeneas::storage::load_state
+  pool_ops_aeneas::storage::load_sync_data
+  pool_ops_aeneas::storage::write_params
+  pool_ops_aeneas::storage::write_rate_model
+  pool_ops_aeneas::storage::renew_market
   pool_ops_aeneas::time
   pool_ops_aeneas::events
   pool_ops_aeneas::ownable
@@ -71,7 +90,8 @@ OPAQUE=(
   ctrl_strat_aeneas::context
   ctrl_strat_aeneas::external
   ctrl_strat_aeneas::positions::enforce_post_pool_solvency
-  ctrl_strat_aeneas::positions::finalize_position_flow
+  ctrl_strat_aeneas::storage::renew_user_account
+  ctrl_strat_aeneas::account::cleanup_account_if_empty
   ctrl_strat_aeneas::positions::enforce_spoke_asset_flags
   ctrl_strat_aeneas::positions::require_can_supply
   ctrl_strat_aeneas::positions::validate_position_entry_gates
@@ -102,3 +122,4 @@ DEST="${AENEAS_LEAN_DEST:-../lean}"
 mkdir -p "$DEST/EntrypointsAeneas"
 "$AENEAS_HOME/aeneas" -backend lean -dest "$DEST" -subdir EntrypointsAeneas -split-files target/llbc/entrypoints_aeneas.llbc
 [ -n "${KEEP_TEMPLATES:-}" ] || rm -f "$DEST"/EntrypointsAeneas/*_Template.lean
+python3 "$(dirname "$0")/fix_nonzero_fields.py" "$DEST/EntrypointsAeneas"

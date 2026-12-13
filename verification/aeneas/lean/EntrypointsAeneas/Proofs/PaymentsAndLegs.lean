@@ -807,6 +807,44 @@ theorem process_repay_debt_with_collateral_close_requires_zero_debt
   exact ⟨account, acc1, c2, acc2, c3, accFin, cFin, hacc,
     List.isEmpty_iff.mp (massert_eq_ok hempty), hwd, hfin⟩
 
+/-- The extracted same-market branch loads the account, passes it to net
+settlement, and finalizes that settlement's updated account when close is false. -/
+theorem same_market_settlement_finalizes_returned_account
+    (env : aeneas_entrypoints_shim.Env) (caller : aeneas_entrypoints_shim.Address)
+    (params : ctrl_strat_aeneas.strategies.repay_debt_with_collateral.RepayWithCollateralParams)
+    (hMarket : params.collateral = params.debt) (hClose : params.close_position = false)
+    (h : ctrl_strat_aeneas.strategies.repay_debt_with_collateral.process_repay_debt_with_collateral
+      env caller params = ok ()) :
+    ∃ account updated committed : common.types.controller.Account,
+      ∃ readCache settledCache finalCache : ctrl_strat_aeneas.context.Context,
+      ∃ amount : Std.I128,
+      ctrl_strat_aeneas.storage.get_account env params.account_id = ok account ∧
+      ctrl_strat_aeneas.strategies.legs.net_settle_collateral_against_debt
+        env account readCache params.collateral params.collateral_amount
+        ctrl_strat_aeneas.events.PositionAction.RpColNet = ok (amount, updated, settledCache) ∧
+      ctrl_strat_aeneas.strategies.strategy_finalize
+        env params.account_id updated settledCache = ok (committed, finalCache) := by
+  unfold ctrl_strat_aeneas.strategies.repay_debt_with_collateral.process_repay_debt_with_collateral at h
+  iterate 4 obtain ⟨_, _, h⟩ := bind_eq_ok h
+  obtain ⟨account, hAccount, h⟩ := bind_eq_ok h
+  iterate 7 obtain ⟨_, _, h⟩ := bind_eq_ok h
+  obtain ⟨cache, _, h⟩ := bind_eq_ok h
+  obtain ⟨sameMarket, hCmp, h⟩ := bind_eq_ok h
+  have hSame := (hub_asset_key_eq_true_iff _ _ sameMarket hCmp).mpr hMarket
+  subst sameMarket
+  simp only [↓reduceIte] at h
+  obtain ⟨⟨updated, settledCache⟩, hBranch, h⟩ := bind_eq_ok h
+  obtain ⟨_, _, hBranch⟩ := bind_eq_ok hBranch
+  obtain ⟨_, _, hBranch⟩ := bind_eq_ok hBranch
+  obtain ⟨⟨amount, account1, cache1⟩, hSettle, hBranch⟩ := bind_eq_ok hBranch
+  change ok (account1, cache1) = ok (updated, settledCache) at hBranch
+  simp only [ok.injEq, Prod.mk.injEq] at hBranch
+  obtain ⟨hAcc, _⟩ := hBranch
+  rw [hAcc] at hSettle
+  simp only [hClose, Bool.false_eq_true, ↓reduceIte, bind_ok] at h
+  obtain ⟨⟨committed, finalCache⟩, hFinalize, _⟩ := bind_eq_ok h
+  exact ⟨account, updated, committed, cache, settledCache, finalCache, amount, hAccount, hSettle, hFinalize⟩
+
 theorem net_settle_collateral_against_debt_spec
     (env : aeneas_entrypoints_shim.Env)
     (account account2 : common.types.controller.Account)
@@ -945,17 +983,494 @@ theorem withdraw_and_swap_from_supply_rejects_nonpos_withdrawn
   simp [hsup, hwd, swap_tokens_or_passthrough_diff_token_rejects_nonpos_amount
     env caller «from».asset token_out hne actual_withdrawn swap hle]
 
-theorem strategy_finalize_iff (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+/-- The extracted production action constructor copies the supply position's
+scaled amount into the pool request without changing its market or amount. -/
+theorem make_pool_action_supply_scaled
+    (position : common.types.pool.AccountPosition) (amount : Std.I128)
+    (key : common.types.pool.HubAssetKey) :
+    ctrl_strat_aeneas.positions.make_pool_action
+      (core.convert.IntoFrom
+        common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition)
+      position amount key =
+      ok { position := { scaled_amount := position.scaled_amount },
+           amount := amount, hub_asset := key } := by
+  simp [ctrl_strat_aeneas.positions.make_pool_action,
+    common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from,
+    common.math.fp.Ray.raw]
+
+/-- The extracted production action constructor copies the debt position's
+scaled amount into the pool request without changing its market or amount. -/
+theorem make_pool_action_debt_scaled
+    (position : common.types.pool.DebtPosition) (amount : Std.I128)
+    (key : common.types.pool.HubAssetKey) :
+    ctrl_strat_aeneas.positions.make_pool_action
+      (core.convert.IntoFrom
+        common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition)
+      position amount key =
+      ok { position := { scaled_amount := position.scaled_amount },
+           amount := amount, hub_asset := key } := by
+  simp [ctrl_strat_aeneas.positions.make_pool_action,
+    common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from,
+    common.math.fp.Ray.raw]
+
+/-- A successful supply-position lookup preserves the raw stored share amount
+through the extracted raw-to-typed conversion. -/
+theorem get_supply_position_scaled_of_raw
+    (env : aeneas_entrypoints_shim.Env)
+    (account : common.types.controller.Account)
+    (key : common.types.pool.HubAssetKey)
+    (raw : common.types.pool.AccountPositionRaw)
+    (position : common.types.pool.AccountPosition)
+    (hGet : aeneas_entrypoints_shim.Map.get account.supply_positions key = ok (some raw))
+    (hCall : ctrl_strat_aeneas.positions.get_supply_position_or_panic env account key =
+      ok position) :
+    position.scaled_amount = raw.scaled_amount := by
+  unfold ctrl_strat_aeneas.positions.get_supply_position_or_panic at hCall
+  simp [hub_asset_key_clone_ok, hGet, core.option.Option.unwrap_or_else,
+    common.types.pool.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from,
+    common.math.fp.Ray.from, core.convert.IntoFrom.into, core.convert.FromSame.from] at hCall
+  obtain ⟨_, _, hCall⟩ := bind_eq_ok hCall
+  obtain ⟨_, _, hCall⟩ := bind_eq_ok hCall
+  obtain ⟨_, _, hCall⟩ := bind_eq_ok hCall
+  obtain ⟨_, _, hCall⟩ := bind_eq_ok hCall
+  obtain ⟨_, _, hCall⟩ := bind_eq_ok hCall
+  obtain ⟨_, _, hCall⟩ := bind_eq_ok hCall
+  obtain ⟨_, _, hCall⟩ := bind_eq_ok hCall
+  obtain ⟨_, _, hCall⟩ := bind_eq_ok hCall
+  simp only [ok.injEq] at hCall
+  exact congrArg common.types.pool.AccountPosition.scaled_amount hCall.symm
+
+/-- A successful debt-position lookup preserves the raw stored share amount
+through the extracted raw-to-typed conversion. -/
+theorem get_debt_position_scaled_of_raw
+    (env : aeneas_entrypoints_shim.Env)
+    (account : common.types.controller.Account)
+    (key : common.types.pool.HubAssetKey)
+    (raw : common.types.pool.DebtPositionRaw)
+    (position : common.types.pool.DebtPosition)
+    (hGet : aeneas_entrypoints_shim.Map.get account.borrow_positions key = ok (some raw))
+    (hCall : ctrl_strat_aeneas.positions.get_debt_position_or_panic env account key =
+      ok position) :
+    position.scaled_amount = raw.scaled_amount := by
+  unfold ctrl_strat_aeneas.positions.get_debt_position_or_panic at hCall
+  simp [hub_asset_key_clone_ok, hGet, core.option.Option.unwrap_or_else,
+    common.types.pool.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from,
+    common.math.fp.Ray.from, core.convert.IntoFrom.into, core.convert.FromSame.from] at hCall
+  cases hCall
+  rfl
+
+/-- Composing the extracted storage lookup, typed conversion, and production
+action constructor yields the stored supply share in the pool request. -/
+theorem supply_action_uses_stored_raw_share
+    (env : aeneas_entrypoints_shim.Env)
+    (account : common.types.controller.Account)
+    (key : common.types.pool.HubAssetKey)
+    (raw : common.types.pool.AccountPositionRaw)
+    (position : common.types.pool.AccountPosition)
+    (amount : Std.I128) (action : common.types.pool.PoolAction)
+    (hGet : aeneas_entrypoints_shim.Map.get account.supply_positions key = ok (some raw))
+    (hPosition : ctrl_strat_aeneas.positions.get_supply_position_or_panic env account key =
+      ok position)
+    (hAction : ctrl_strat_aeneas.positions.make_pool_action
+      (core.convert.IntoFrom
+        common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition)
+      position amount key = ok action) :
+    action.position.scaled_amount = raw.scaled_amount ∧
+    action.amount = amount ∧ action.hub_asset = key := by
+  rw [make_pool_action_supply_scaled] at hAction
+  simp only [ok.injEq] at hAction
+  subst action
+  exact ⟨get_supply_position_scaled_of_raw env account key raw position hGet hPosition,
+    rfl, rfl⟩
+
+/-- The debt action submitted to the pool carries the scaled share read from
+the selected account's stored debt map. -/
+theorem debt_action_uses_stored_raw_share
+    (env : aeneas_entrypoints_shim.Env)
+    (account : common.types.controller.Account)
+    (key : common.types.pool.HubAssetKey)
+    (raw : common.types.pool.DebtPositionRaw)
+    (position : common.types.pool.DebtPosition)
+    (amount : Std.I128) (action : common.types.pool.PoolAction)
+    (hGet : aeneas_entrypoints_shim.Map.get account.borrow_positions key = ok (some raw))
+    (hPosition : ctrl_strat_aeneas.positions.get_debt_position_or_panic env account key =
+      ok position)
+    (hAction : ctrl_strat_aeneas.positions.make_pool_action
+      (core.convert.IntoFrom
+        common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition)
+      position amount key = ok action) :
+    action.position.scaled_amount = raw.scaled_amount ∧
+    action.amount = amount ∧ action.hub_asset = key := by
+  rw [make_pool_action_debt_scaled] at hAction
+  simp only [ok.injEq] at hAction
+  subst action
+  exact ⟨get_debt_position_scaled_of_raw env account key raw position hGet hPosition,
+    rfl, rfl⟩
+
+/-- Converting a typed supply position back to its controller raw record
+retains the exact scaled share. -/
+theorem supply_typed_to_raw_preserves_scaled
+    (position : common.types.pool.AccountPosition)
+    (raw : common.types.pool.AccountPositionRaw)
+    (h : common.types.pool.AccountPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from
+      position = ok raw) :
+    raw.scaled_amount = position.scaled_amount := by
+  unfold common.types.pool.AccountPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from at h
+  simp only [common.math.fp.Ray.raw, bind_ok] at h
+  iterate 8 obtain ⟨_, _, h⟩ := bind_eq_ok h
+  simp only [ok.injEq] at h
+  cases h
+  rfl
+
+/-- Converting a typed debt position back to its controller raw record
+retains the exact scaled share. -/
+theorem debt_typed_to_raw_preserves_scaled
+    (position : common.types.pool.DebtPosition)
+    (raw : common.types.pool.DebtPositionRaw)
+    (h : common.types.pool.DebtPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from
+      position = ok raw) :
+    raw.scaled_amount = position.scaled_amount := by
+  simp [common.types.pool.DebtPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from,
+    common.math.fp.Ray.raw] at h
+  cases h
+  rfl
+
+theorem supply_action_and_raw_record_same_scaled
+    (position : common.types.pool.AccountPosition)
+    (amount : Std.I128) (key : common.types.pool.HubAssetKey)
+    (action : common.types.pool.PoolAction)
+    (raw : common.types.pool.AccountPositionRaw)
+    (hAction : ctrl_strat_aeneas.positions.make_pool_action
+      (core.convert.IntoFrom
+        common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0AccountPosition)
+      position amount key = ok action)
+    (hRaw : common.types.pool.AccountPositionRaw.Insts.CoreConvertFromShared0AccountPosition.from
+      position = ok raw) :
+    raw.scaled_amount = action.position.scaled_amount := by
+  rw [make_pool_action_supply_scaled] at hAction
+  simp only [ok.injEq] at hAction
+  subst action
+  exact supply_typed_to_raw_preserves_scaled position raw hRaw
+
+theorem debt_action_and_raw_record_same_scaled
+    (position : common.types.pool.DebtPosition)
+    (amount : Std.I128) (key : common.types.pool.HubAssetKey)
+    (action : common.types.pool.PoolAction)
+    (raw : common.types.pool.DebtPositionRaw)
+    (hAction : ctrl_strat_aeneas.positions.make_pool_action
+      (core.convert.IntoFrom
+        common.types.pool.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition)
+      position amount key = ok action)
+    (hRaw : common.types.pool.DebtPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from
+      position = ok raw) :
+    raw.scaled_amount = action.position.scaled_amount := by
+  rw [make_pool_action_debt_scaled] at hAction
+  simp only [ok.injEq] at hAction
+  subst action
+  exact debt_typed_to_raw_preserves_scaled position raw hRaw
+
+theorem write_side_map_empty_routes_to_remove (env : aeneas_entrypoints_shim.Env)
+    (key : common.types.controller.ControllerKey) {V : Type _} :
+    ctrl_strat_aeneas.storage.write_side_map env key
+      ([] : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V) =
+      aeneas_entrypoints_shim.Persistent.remove () key := by
+  simp [ctrl_strat_aeneas.storage.write_side_map, aeneas_entrypoints_shim.Map.is_empty,
+    SdkModels.Map.is_empty, aeneas_entrypoints_shim.Env.storage,
+    aeneas_entrypoints_shim.Storage.persistent]
+
+theorem write_side_map_nonempty_routes_to_set (env : aeneas_entrypoints_shim.Env)
+    (key : common.types.controller.ControllerKey) {V : Type _}
+    (head : common.types.pool.HubAssetKey × V)
+    (tail : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V) :
+    ctrl_strat_aeneas.storage.write_side_map env key (head :: tail) =
+      aeneas_entrypoints_shim.Persistent.set () key (head :: tail) := by
+  simp [ctrl_strat_aeneas.storage.write_side_map, aeneas_entrypoints_shim.Map.is_empty,
+    SdkModels.Map.is_empty, aeneas_entrypoints_shim.Env.storage,
+    aeneas_entrypoints_shim.Storage.persistent]
+
+theorem set_supply_positions_empty_removes_slot (env : aeneas_entrypoints_shim.Env)
+    (account_id : Std.U64) :
+    ctrl_strat_aeneas.storage.set_supply_positions env account_id [] =
+      aeneas_entrypoints_shim.Persistent.remove ()
+        (common.types.controller.ControllerKey.SupplyPositions account_id) := by
+  exact write_side_map_empty_routes_to_remove env _
+
+theorem set_debt_positions_empty_removes_slot (env : aeneas_entrypoints_shim.Env)
+    (account_id : Std.U64) :
+    ctrl_strat_aeneas.storage.set_debt_positions env account_id [] =
+      aeneas_entrypoints_shim.Persistent.remove ()
+        (common.types.controller.ControllerKey.BorrowPositions account_id) := by
+  exact write_side_map_empty_routes_to_remove env _
+
+theorem set_supply_positions_nonempty_writes_slot (env : aeneas_entrypoints_shim.Env)
+    (account_id : Std.U64)
+    (head : common.types.pool.HubAssetKey × common.types.pool.AccountPositionRaw)
+    (tail : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey common.types.pool.AccountPositionRaw) :
+    ctrl_strat_aeneas.storage.set_supply_positions env account_id (head :: tail) =
+      aeneas_entrypoints_shim.Persistent.set ()
+        (common.types.controller.ControllerKey.SupplyPositions account_id) (head :: tail) := by
+  exact write_side_map_nonempty_routes_to_set env _ head tail
+
+theorem set_debt_positions_nonempty_writes_slot (env : aeneas_entrypoints_shim.Env)
+    (account_id : Std.U64)
+    (head : common.types.pool.HubAssetKey × common.types.pool.DebtPositionRaw)
+    (tail : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey common.types.pool.DebtPositionRaw) :
+    ctrl_strat_aeneas.storage.set_debt_positions env account_id (head :: tail) =
+      aeneas_entrypoints_shim.Persistent.set ()
+        (common.types.controller.ControllerKey.BorrowPositions account_id) (head :: tail) := by
+  exact write_side_map_nonempty_routes_to_set env _ head tail
+
+theorem persist_both_writes (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+    (account : common.types.controller.Account) (remove_if_empty : Bool)
+    (h : ctrl_strat_aeneas.positions.persist_account_positions env account_id account
+      .Both remove_if_empty = ok ()) :
+    ctrl_strat_aeneas.storage.set_supply_positions env account_id account.supply_positions = ok () ∧
+    ctrl_strat_aeneas.storage.set_debt_positions env account_id account.borrow_positions = ok () := by
+  unfold ctrl_strat_aeneas.positions.persist_account_positions at h
+  simp [core.cmp.PartialEq.ne.trait_default, core.cmp.PartialEq.ne.default,
+    ctrl_strat_aeneas.positions.PositionSides.read_discriminant,
+    ctrl_strat_aeneas.positions.PositionSides.Insts.CoreCmpPartialEqPositionSides.eq] at h
+  obtain ⟨_, hsupply, h⟩ := bind_eq_ok h
+  obtain ⟨_, hdebt, _⟩ := bind_eq_ok h
+  exact ⟨hsupply, hdebt⟩
+
+/-- The extracted one-sided supply finalizer writes the supply map and renews
+the account; the debt-map setter is absent from this branch. -/
+theorem persist_supply_routes_one_side (env : aeneas_entrypoints_shim.Env)
+    (account_id : Std.U64) (account : common.types.controller.Account)
+    (remove_if_empty : Bool) :
+    ctrl_strat_aeneas.positions.persist_account_positions env account_id account
+      .Supply remove_if_empty =
+      (do
+        ctrl_strat_aeneas.storage.set_supply_positions env account_id account.supply_positions
+        ctrl_strat_aeneas.storage.renew_user_account env account_id
+        if remove_if_empty then
+          ctrl_strat_aeneas.account.cleanup_account_if_empty env account account_id
+        else ok ()) := by
+  simp [ctrl_strat_aeneas.positions.persist_account_positions,
+    core.cmp.PartialEq.ne.trait_default, core.cmp.PartialEq.ne.default,
+    ctrl_strat_aeneas.positions.PositionSides.read_discriminant,
+    ctrl_strat_aeneas.positions.PositionSides.Insts.CoreCmpPartialEqPositionSides.eq]
+
+/-- The extracted one-sided debt finalizer writes the debt map and renews the
+account; the supply-map setter is absent from this branch. -/
+theorem persist_debt_routes_one_side (env : aeneas_entrypoints_shim.Env)
+    (account_id : Std.U64) (account : common.types.controller.Account)
+    (remove_if_empty : Bool) :
+    ctrl_strat_aeneas.positions.persist_account_positions env account_id account
+      .Debt remove_if_empty =
+      (do
+        ctrl_strat_aeneas.storage.set_debt_positions env account_id account.borrow_positions
+        ctrl_strat_aeneas.storage.renew_user_account env account_id
+        if remove_if_empty then
+          ctrl_strat_aeneas.account.cleanup_account_if_empty env account account_id
+        else ok ()) := by
+  simp [ctrl_strat_aeneas.positions.persist_account_positions,
+    core.cmp.PartialEq.ne.trait_default, core.cmp.PartialEq.ne.default,
+    ctrl_strat_aeneas.positions.PositionSides.read_discriminant,
+    ctrl_strat_aeneas.positions.PositionSides.Insts.CoreCmpPartialEqPositionSides.eq]
+
+/-- A successful supply-side finalizer necessarily completed the raw supply
+map setter. The same branch does not invoke the debt-map setter. -/
+theorem finalize_supply_writes_returned_map
+    (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+    (account : common.types.controller.Account)
+    (cache cache2 : ctrl_strat_aeneas.context.Context)
+    (remove_if_empty : Bool)
+    (h : ctrl_strat_aeneas.positions.finalize_position_flow env account_id account cache
+      .Supply remove_if_empty = ok cache2) :
+    ctrl_strat_aeneas.storage.set_supply_positions env account_id
+      account.supply_positions = ok () := by
+  unfold ctrl_strat_aeneas.positions.finalize_position_flow at h
+  obtain ⟨_, _, h⟩ := bind_eq_ok h
+  obtain ⟨_, hPersist, _⟩ := bind_eq_ok h
+  rw [persist_supply_routes_one_side] at hPersist
+  obtain ⟨_, hSet, _⟩ := bind_eq_ok hPersist
+  exact hSet
+
+/-- A successful debt-side finalizer necessarily completed the raw debt
+map setter. The same branch does not invoke the supply-map setter. -/
+theorem finalize_debt_writes_returned_map
+    (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+    (account : common.types.controller.Account)
+    (cache cache2 : ctrl_strat_aeneas.context.Context)
+    (remove_if_empty : Bool)
+    (h : ctrl_strat_aeneas.positions.finalize_position_flow env account_id account cache
+      .Debt remove_if_empty = ok cache2) :
+    ctrl_strat_aeneas.storage.set_debt_positions env account_id
+      account.borrow_positions = ok () := by
+  unfold ctrl_strat_aeneas.positions.finalize_position_flow at h
+  obtain ⟨_, _, h⟩ := bind_eq_ok h
+  obtain ⟨_, hPersist, _⟩ := bind_eq_ok h
+  rw [persist_debt_routes_one_side] at hPersist
+  obtain ⟨_, hSet, _⟩ := bind_eq_ok hPersist
+  exact hSet
+
+/-- The extracted generic controller updater stores the exact nonzero raw
+record at the selected market key. -/
+theorem upsert_raw_position_reads_written_value
+    {V : Type _}
+    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+    (key : common.types.pool.HubAssetKey) (value : V) :
+    (do
+      let updated ← ctrl_strat_aeneas.account.upsert_or_remove_position m key (some value)
+      aeneas_entrypoints_shim.Map.get updated key) = ok (some value) := by
+  simp [ctrl_strat_aeneas.account.upsert_or_remove_position,
+    hub_asset_key_clone_ok, aeneas_entrypoints_shim.Map.set,
+    aeneas_entrypoints_shim.Map.get, SdkModels.Map.get_set_same]
+
+/-- The zero-share branch of the extracted generic updater deletes the
+selected market entry, whether it was present or absent before. -/
+theorem remove_raw_position_reads_none
+    {V : Type _}
+    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+    (key : common.types.pool.HubAssetKey) :
+    (do
+      let updated ← ctrl_strat_aeneas.account.upsert_or_remove_position m key none
+      aeneas_entrypoints_shim.Map.get updated key) = ok none := by
+  classical
+  have hFilter : ((m.filter (fun e => !decide (e.1 = key))).find?
+      (fun e => decide (e.1 = key))) = none := by
+    induction m with
+    | nil => rfl
+    | cons hd tl ih =>
+      rcases hd with ⟨k, v⟩
+      by_cases hk : k = key
+      · simp [hk, ih]
+      · simp [hk, ih]
+  have hAbsent (xs : List (common.types.pool.HubAssetKey × V)) :
+      (∀ p ∈ xs, p.1 ≠ key) →
+      xs.find? (fun e => decide (e.1 = key)) = none := by
+    intro h
+    induction xs with
+    | nil => rfl
+    | cons hd tl ih =>
+      rcases hd with ⟨k, v⟩
+      have hk : k ≠ key := h (k, v) (by simp)
+      simp [hk, ih (by
+        intro p hp
+        exact h p (by simp [hp]))]
+  by_cases h : ∃ x, (key, x) ∈ m
+  · simp [ctrl_strat_aeneas.account.upsert_or_remove_position,
+      hub_asset_key_clone_ok, aeneas_entrypoints_shim.Map.remove,
+      aeneas_entrypoints_shim.Map.get, SdkModels.Map.remove, h,
+      SdkModels.Map.get, hFilter]
+  · have hNone : m.find? (fun e => decide (e.1 = key)) = none :=
+      hAbsent m (by
+        intro p hp heq
+        rcases p with ⟨k, v⟩
+        simp only at heq
+        rw [heq] at hp
+        exact h ⟨v, hp⟩)
+    simp [ctrl_strat_aeneas.account.upsert_or_remove_position,
+      hub_asset_key_clone_ok, aeneas_entrypoints_shim.Map.remove,
+      aeneas_entrypoints_shim.Map.get, SdkModels.Map.remove, h,
+      SdkModels.Map.get, hNone]
+
+/-- Updating one raw position preserves every distinct market entry in the
+controller's in-memory map. -/
+theorem upsert_raw_position_frames_other
+    {V : Type _}
+    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+    (key other : common.types.pool.HubAssetKey) (value : V)
+    (hNe : other ≠ key) :
+    (do
+      let updated ← ctrl_strat_aeneas.account.upsert_or_remove_position m key (some value)
+      aeneas_entrypoints_shim.Map.get updated other) =
+      aeneas_entrypoints_shim.Map.get m other := by
+  simpa [ctrl_strat_aeneas.account.upsert_or_remove_position,
+    hub_asset_key_clone_ok, aeneas_entrypoints_shim.Map.set,
+    aeneas_entrypoints_shim.Map.get] using
+    (SdkModels.Map.get_set_ne m key other value hNe)
+
+/-- Removing one raw position also preserves every distinct market entry. -/
+theorem remove_raw_position_frames_other
+    {V : Type _}
+    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+    (key other : common.types.pool.HubAssetKey) (hNe : other ≠ key) :
+    (do
+      let updated ← ctrl_strat_aeneas.account.upsert_or_remove_position m key none
+      aeneas_entrypoints_shim.Map.get updated other) =
+      aeneas_entrypoints_shim.Map.get m other := by
+  classical
+  have hFilter : ((m.filter (fun e => !decide (e.1 = key))).find?
+      (fun e => decide (e.1 = other))) =
+      m.find? (fun e => decide (e.1 = other)) := by
+    induction m with
+    | nil => rfl
+    | cons hd tl ih =>
+      rcases hd with ⟨k, v⟩
+      by_cases hk : k = key
+      · subst k
+        have hNe' : key ≠ other := Ne.symm hNe
+        simp [List.find?, hNe', ih]
+      · by_cases hOther : k = other
+        · subst k
+          simp [List.find?, hk]
+        · simp [List.find?, hk, hOther, ih]
+  by_cases h : ∃ x, (key, x) ∈ m
+  · simp [ctrl_strat_aeneas.account.upsert_or_remove_position,
+      hub_asset_key_clone_ok, aeneas_entrypoints_shim.Map.remove,
+      aeneas_entrypoints_shim.Map.get, SdkModels.Map.remove, h,
+      SdkModels.Map.get, hFilter]
+  · simp [ctrl_strat_aeneas.account.upsert_or_remove_position,
+      hub_asset_key_clone_ok, aeneas_entrypoints_shim.Map.remove,
+      aeneas_entrypoints_shim.Map.get, SdkModels.Map.remove, h]
+
+theorem finalize_both_writes (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+    (account : common.types.controller.Account) (cache cache2 : ctrl_strat_aeneas.context.Context)
+    (h : ctrl_strat_aeneas.positions.finalize_position_flow env account_id account cache
+      .Both true = ok cache2) :
+    ctrl_strat_aeneas.storage.set_supply_positions env account_id account.supply_positions = ok () ∧
+    ctrl_strat_aeneas.storage.set_debt_positions env account_id account.borrow_positions = ok () := by
+  unfold ctrl_strat_aeneas.positions.finalize_position_flow at h
+  obtain ⟨_, _, h⟩ := bind_eq_ok h
+  obtain ⟨_, hpositions, _⟩ := bind_eq_ok h
+  exact persist_both_writes env account_id account true hpositions
+
+theorem strategy_finalize_success_requires_solvency (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
     (account account1 : common.types.controller.Account)
     (cache cache2 : ctrl_strat_aeneas.context.Context) :
-    ctrl_strat_aeneas.strategies.strategy_finalize env account_id account cache = ok (account1, cache2) ↔
-      ∃ b, ctrl_strat_aeneas.positions.enforce_post_pool_solvency env cache account =
-        ok (b, cache2, account1) := by
+    ctrl_strat_aeneas.strategies.strategy_finalize env account_id account cache = ok (account1, cache2) →
+      ∃ b cache1, ctrl_strat_aeneas.positions.enforce_post_pool_solvency env cache account =
+        ok (b, cache1, account1) ∧
+        ctrl_strat_aeneas.positions.finalize_position_flow env account_id account1 cache1
+          .Both true = ok cache2 := by
   unfold ctrl_strat_aeneas.strategies.strategy_finalize
-  refine ⟨fun h => ?_, fun ⟨b, hsol⟩ => by simp [hsol, ctrl_strat_aeneas.positions.finalize_position_flow]⟩
+  intro h
   obtain ⟨⟨b, c1, a1⟩, hsol, h⟩ := bind_eq_ok h
-  simp [ctrl_strat_aeneas.positions.finalize_position_flow] at h
-  subst h; cases c1; cases cache2; exact ⟨b, hsol⟩
+  obtain ⟨c2, hfinal, hret⟩ := bind_eq_ok h
+  simp only [ok.injEq, Prod.mk.injEq] at hret
+  obtain ⟨ha, hc⟩ := hret
+  subst a1
+  cases hc
+  exact ⟨b, c1, hsol, hfinal⟩
+
+theorem strategy_finalize_success_writes_both (env : aeneas_entrypoints_shim.Env)
+    (account_id : Std.U64) (account account1 : common.types.controller.Account)
+    (cache cache2 : ctrl_strat_aeneas.context.Context)
+    (h : ctrl_strat_aeneas.strategies.strategy_finalize env account_id account cache =
+      ok (account1, cache2)) :
+    ctrl_strat_aeneas.storage.set_supply_positions env account_id account1.supply_positions = ok () ∧
+    ctrl_strat_aeneas.storage.set_debt_positions env account_id account1.borrow_positions = ok () := by
+  obtain ⟨_, cache1, _, hfinal⟩ :=
+    strategy_finalize_success_requires_solvency env account_id account account1 cache cache2 h
+  exact finalize_both_writes env account_id account1 cache1 cache2 hfinal
+
+theorem same_market_settlement_writes_returned_positions
+    (env : aeneas_entrypoints_shim.Env) (caller : aeneas_entrypoints_shim.Address)
+    (params : ctrl_strat_aeneas.strategies.repay_debt_with_collateral.RepayWithCollateralParams)
+    (hMarket : params.collateral = params.debt) (hClose : params.close_position = false)
+    (h : ctrl_strat_aeneas.strategies.repay_debt_with_collateral.process_repay_debt_with_collateral
+      env caller params = ok ()) :
+    ∃ committed : common.types.controller.Account,
+      ctrl_strat_aeneas.storage.set_supply_positions env params.account_id committed.supply_positions = ok () ∧
+      ctrl_strat_aeneas.storage.set_debt_positions env params.account_id committed.borrow_positions = ok () := by
+  obtain ⟨_, updated, committed, _, settledCache, finalCache, _, _, _, hfin⟩ :=
+    same_market_settlement_finalizes_returned_account env caller params hMarket hClose h
+  exact ⟨committed,
+    strategy_finalize_success_writes_both env params.account_id updated committed
+      settledCache finalCache hfin⟩
 
 theorem strategy_finalize_fails_of_solvency_fail (env : aeneas_entrypoints_shim.Env)
     (account_id : Std.U64) (account : common.types.controller.Account)
@@ -975,8 +1490,8 @@ theorem process_repay_debt_with_collateral_enforces_solvency
   unfold ctrl_strat_aeneas.strategies.repay_debt_with_collateral.process_repay_debt_with_collateral at h
   iterate 16 obtain ⟨_, _, h⟩ := bind_eq_ok h
   obtain ⟨⟨accFin, cFin⟩, hfin, _⟩ := bind_eq_ok h
-  obtain ⟨b, hsol⟩ := (strategy_finalize_iff env params.account_id _ accFin _ cFin).mp hfin
-  exact ⟨_, _, b, accFin, cFin, hsol⟩
+  obtain ⟨b, cacheFinal, hsol, _⟩ := strategy_finalize_success_requires_solvency env params.account_id _ accFin _ cFin hfin
+  exact ⟨_, _, b, accFin, cacheFinal, hsol⟩
 
 theorem process_swap_collateral_enforces_solvency
     (env : aeneas_entrypoints_shim.Env) (caller : aeneas_entrypoints_shim.Address)
@@ -988,8 +1503,8 @@ theorem process_swap_collateral_enforces_solvency
   unfold ctrl_strat_aeneas.strategies.swap_collateral.process_swap_collateral at h
   iterate 21 obtain ⟨_, _, h⟩ := bind_eq_ok h
   obtain ⟨⟨accFin, cFin⟩, hfin, _⟩ := bind_eq_ok h
-  obtain ⟨b, hsol⟩ := (strategy_finalize_iff env params.account_id _ accFin _ cFin).mp hfin
-  exact ⟨_, _, b, accFin, cFin, hsol⟩
+  obtain ⟨b, cacheFinal, hsol, _⟩ := strategy_finalize_success_requires_solvency env params.account_id _ accFin _ cFin hfin
+  exact ⟨_, _, b, accFin, cacheFinal, hsol⟩
 
 theorem process_swap_debt_enforces_solvency
     (env : aeneas_entrypoints_shim.Env) (caller : aeneas_entrypoints_shim.Address)
@@ -1001,7 +1516,7 @@ theorem process_swap_debt_enforces_solvency
   unfold ctrl_strat_aeneas.strategies.swap_debt.process_swap_debt at h
   iterate 18 obtain ⟨_, _, h⟩ := bind_eq_ok h
   obtain ⟨⟨accFin, cFin⟩, hfin, _⟩ := bind_eq_ok h
-  obtain ⟨b, hsol⟩ := (strategy_finalize_iff env params.account_id _ accFin _ cFin).mp hfin
-  exact ⟨_, _, b, accFin, cFin, hsol⟩
+  obtain ⟨b, cacheFinal, hsol, _⟩ := strategy_finalize_success_requires_solvency env params.account_id _ accFin _ cFin hfin
+  exact ⟨_, _, b, accFin, cacheFinal, hsol⟩
 
 end EntrypointsAeneas.Proofs.PaymentsAndLegs

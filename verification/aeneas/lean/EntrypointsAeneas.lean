@@ -6,6 +6,7 @@ import EntrypointsAeneas.Proofs.PoolFlashMarket
 import EntrypointsAeneas.Proofs.DeFindexStrategy
 import EntrypointsAeneas.Proofs.PaymentsAndLegs
 import EntrypointsAeneas.Proofs.PoolMarketInit
+import EntrypointsAeneas.Proofs.MarketAccrue
 import EntrypointsAeneas.Proofs.SwapAggregatorReserves
 import Audit
 

@@ -21,6 +21,17 @@ set_option maxRecDepth 2048
 
 namespace entrypoints_aeneas
 
+/-- Trait declaration: [core::num::nonzero::ZeroablePrimitive]
+    Source: '/rustc/library/core/src/num/nonzero.rs', lines 34:0-34:59
+    Name pattern: [core::num::nonzero::ZeroablePrimitive]
+    Visibility: public -/
+@[rust_trait "core::num::nonzero::ZeroablePrimitive"
+  (parentClauses := ["markerCopyInst", "markerCopyInst1"])]
+structure core.num.nonzero.ZeroablePrimitive (Self : Type _) (Self_NonZeroInner
+  : Type _) where
+  markerCopyInst : core.marker.Copy Self
+  markerCopyInst1 : core.marker.Copy Self_NonZeroInner
+
 /-- [aeneas_entrypoints_shim::Env]
     Source: 'shim/src/lib.rs', lines 25:0-25:14
     Name pattern: [aeneas_entrypoints_shim::Env]
@@ -182,12 +193,25 @@ def common.math.fp.Ray := Std.I128
 @[reducible, rust_type "common::math::fp_core::try_mul_div_half_up::closure"]
 def common.math.fp_core.try_mul_div_half_up.closure := Std.I128
 
+/-- [common::math::fp_core::mul_div_half_up::{closure}]
+    Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 117:24-117:26
+    Name pattern: [common::math::fp_core::mul_div_half_up::closure] -/
+@[reducible, rust_type "common::math::fp_core::mul_div_half_up::closure"]
+def common.math.fp_core.mul_div_half_up.closure := aeneas_entrypoints_shim.Env
+
 /-- [common::math::fp_core::mul_div_floor_saturating::{closure}]
     Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 220:18-220:27
     Name pattern: [common::math::fp_core::mul_div_floor_saturating::closure] -/
 @[reducible, rust_type
   "common::math::fp_core::mul_div_floor_saturating::closure"]
 def common.math.fp_core.mul_div_floor_saturating.closure := Std.I128
+
+/-- [common::math::fp::{common::math::fp::Ray}::mul_int::{closure}]
+    Source: 'common-crate/../../../../common/src/math/fp.rs', lines 89:28-89:30
+    Name pattern: [common::math::fp::{common::math::fp::Ray}::mul_int::closure] -/
+@[reducible, rust_type
+  "common::math::fp::{common::math::fp::Ray}::mul_int::closure"]
+def common.math.fp.Ray.mul_int.closure := aeneas_entrypoints_shim.Env
 
 /-- [common::math::fp_core::rescale_half_up::{closure}]
     Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 271:48-271:59
@@ -215,12 +239,6 @@ def common.math.fp_core.rescale.closure (T0 : Type _) := Std.I128
 @[reducible, rust_type "common::math::fp::Bps"]
 def common.math.fp.Bps := Std.I128
 
-/-- [common::math::fp_core::mul_div_half_up::{closure}]
-    Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 117:24-117:26
-    Name pattern: [common::math::fp_core::mul_div_half_up::closure] -/
-@[reducible, rust_type "common::math::fp_core::mul_div_half_up::closure"]
-def common.math.fp_core.mul_div_half_up.closure := aeneas_entrypoints_shim.Env
-
 /-- [common::math::RatioRounding]
     Source: 'common-crate/../../../../common/src/math/mod.rs', lines 17:0-17:22
     Name pattern: [common::math::RatioRounding]
@@ -229,6 +247,37 @@ def common.math.fp_core.mul_div_half_up.closure := aeneas_entrypoints_shim.Env
 inductive common.math.RatioRounding where
 | Floor : common.math.RatioRounding
 | Ceil : common.math.RatioRounding
+
+/-- [common::types::pool::MarketParams]
+    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 85:0-85:23
+    Name pattern: [common::types::pool::MarketParams]
+    Visibility: public -/
+@[rust_type "common::types::pool::MarketParams"]
+structure common.types.pool.MarketParams where
+  max_borrow_rate : common.math.fp.Ray
+  base_borrow_rate : common.math.fp.Ray
+  slope1 : common.math.fp.Ray
+  slope2 : common.math.fp.Ray
+  slope3 : common.math.fp.Ray
+  mid_utilization : common.math.fp.Ray
+  optimal_utilization : common.math.fp.Ray
+  max_utilization : common.math.fp.Ray
+  reserve_factor : common.math.fp.Bps
+  is_flashloanable : Bool
+  flashloan_fee : Std.U32
+  asset_id : aeneas_entrypoints_shim.Address
+  asset_decimals : Std.U32
+
+/-- [common::rates::simulate::AccrualStep]
+    Source: 'common-crate/../../../../common/src/rates/simulate.rs', lines 25:0-25:22
+    Name pattern: [common::rates::simulate::AccrualStep]
+    Visibility: public -/
+@[rust_type "common::rates::simulate::AccrualStep"]
+structure common.rates.simulate.AccrualStep where
+  borrow_index : common.math.fp.Ray
+  supply_index : common.math.fp.Ray
+  revenue_shares : common.math.fp.Ray
+  value_capped : Bool
 
 /-- [common::token::transfer_amount_measured::{closure}]
     Source: 'common-crate/../../../../common/src/token.rs', lines 30:24-30:26
@@ -291,6 +340,47 @@ structure common.types.controller.Account where
   borrow_positions : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
     common.types.pool.DebtPositionRaw
 
+/-- [common::types::controller::ControllerKey]
+    Source: 'common-crate/../../../../common/src/types/controller.rs', lines 538:0-538:22
+    Name pattern: [common::types::controller::ControllerKey]
+    Visibility: public -/
+@[discriminant isize, rust_type "common::types::controller::ControllerKey"]
+inductive common.types.controller.ControllerKey where
+| Pool : common.types.controller.ControllerKey
+| SwapAggregator : common.types.controller.ControllerKey
+| PriceAggregator : common.types.controller.ControllerKey
+| PositionNft : common.types.controller.ControllerKey
+| Accumulator : common.types.controller.ControllerKey
+| PositionLimits : common.types.controller.ControllerKey
+| AppVersion : common.types.controller.ControllerKey
+| MinBorrowCollateralUsd : common.types.controller.ControllerKey
+| LastSpokeId : common.types.controller.ControllerKey
+| LastHubId : common.types.controller.ControllerKey
+| Hub : Std.U32 → common.types.controller.ControllerKey
+| Spoke : Std.U32 → common.types.controller.ControllerKey
+| SpokeAsset :
+  Std.U32 →
+  common.types.pool.HubAssetKey →
+  common.types.controller.ControllerKey
+| SpokeUsage :
+  Std.U32 →
+  common.types.pool.HubAssetKey →
+  common.types.controller.ControllerKey
+| PositionManager :
+  aeneas_entrypoints_shim.Address →
+  common.types.controller.ControllerKey
+| BlendPoolAllowed :
+  aeneas_entrypoints_shim.Address →
+  common.types.controller.ControllerKey
+| AccountMeta : Std.U64 → common.types.controller.ControllerKey
+| Delegates : Std.U64 → common.types.controller.ControllerKey
+| SupplyPositions : Std.U64 → common.types.controller.ControllerKey
+| BorrowPositions : Std.U64 → common.types.controller.ControllerKey
+| SpokeFlagsEpoch :
+  Std.U32 →
+  common.types.pool.HubAssetKey →
+  common.types.controller.ControllerKey
+
 /-- [common::types::pool::MarketParamsRaw]
     Source: 'common-crate/../../../../common/src/types/pool.rs', lines 19:0-19:26
     Name pattern: [common::types::pool::MarketParamsRaw]
@@ -328,26 +418,6 @@ structure common.types.pool.InterestRateModel where
   reserve_factor : Std.U32
   is_flashloanable : Bool
   flashloan_fee : Std.U32
-
-/-- [common::types::pool::MarketParams]
-    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 85:0-85:23
-    Name pattern: [common::types::pool::MarketParams]
-    Visibility: public -/
-@[rust_type "common::types::pool::MarketParams"]
-structure common.types.pool.MarketParams where
-  max_borrow_rate : common.math.fp.Ray
-  base_borrow_rate : common.math.fp.Ray
-  slope1 : common.math.fp.Ray
-  slope2 : common.math.fp.Ray
-  slope3 : common.math.fp.Ray
-  mid_utilization : common.math.fp.Ray
-  optimal_utilization : common.math.fp.Ray
-  max_utilization : common.math.fp.Ray
-  reserve_factor : common.math.fp.Bps
-  is_flashloanable : Bool
-  flashloan_fee : Std.U32
-  asset_id : aeneas_entrypoints_shim.Address
-  asset_decimals : Std.U32
 
 /-- [common::types::pool::AccountPosition]
     Source: 'common-crate/../../../../common/src/types/pool.rs', lines 304:0-304:26
@@ -423,6 +493,15 @@ structure common.types.pool.PoolNetSettleResult where
   market_index : common.types.pool.MarketIndexRaw
   settled_amount : Std.I128
 
+/-- [common::types::pool::PoolKey]
+    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 537:0-537:16
+    Name pattern: [common::types::pool::PoolKey]
+    Visibility: public -/
+@[discriminant isize, rust_type "common::types::pool::PoolKey"]
+inductive common.types.pool.PoolKey where
+| Params : common.types.pool.HubAssetKey → common.types.pool.PoolKey
+| State : common.types.pool.HubAssetKey → common.types.pool.PoolKey
+
 /-- [common::types::pool::PoolAction]
     Source: 'common-crate/../../../../common/src/types/pool.rs', lines 546:0-546:21
     Name pattern: [common::types::pool::PoolAction]
@@ -464,6 +543,20 @@ structure common.types.pool.PoolStateRaw where
   revenue : Std.I128
   borrow_index : Std.I128
   supply_index : Std.I128
+  last_timestamp : Std.U64
+  cash : Std.I128
+
+/-- [common::types::pool::PoolState]
+    Source: 'common-crate/../../../../common/src/types/pool.rs', lines 621:0-621:20
+    Name pattern: [common::types::pool::PoolState]
+    Visibility: public -/
+@[rust_type "common::types::pool::PoolState"]
+structure common.types.pool.PoolState where
+  supplied : common.math.fp.Ray
+  borrowed : common.math.fp.Ray
+  revenue : common.math.fp.Ray
+  borrow_index : common.math.fp.Ray
+  supply_index : common.math.fp.Ray
   last_timestamp : Std.U64
   cash : Std.I128
 
@@ -558,7 +651,7 @@ structure ctrl_strat_aeneas.strategies.legs.StrategyWithdraw where
   action : ctrl_strat_aeneas.events.PositionAction
 
 /-- [ctrl_strat_aeneas::positions::RepaymentRequest]
-    Source: 'ctrl-strat/src/positions.rs', lines 56:0-56:38
+    Source: 'ctrl-strat/src/positions.rs', lines 57:0-57:38
     Name pattern: [ctrl_strat_aeneas::positions::RepaymentRequest] -/
 @[rust_type "ctrl_strat_aeneas::positions::RepaymentRequest"]
 structure ctrl_strat_aeneas.positions.RepaymentRequest where
@@ -567,7 +660,7 @@ structure ctrl_strat_aeneas.positions.RepaymentRequest where
   amount : Std.I128
 
 /-- [ctrl_strat_aeneas::positions::WithdrawalRequest]
-    Source: 'ctrl-strat/src/positions.rs', lines 50:0-50:39
+    Source: 'ctrl-strat/src/positions.rs', lines 51:0-51:39
     Name pattern: [ctrl_strat_aeneas::positions::WithdrawalRequest] -/
 @[rust_type "ctrl_strat_aeneas::positions::WithdrawalRequest"]
 structure ctrl_strat_aeneas.positions.WithdrawalRequest where
@@ -576,7 +669,7 @@ structure ctrl_strat_aeneas.positions.WithdrawalRequest where
   position : common.types.pool.AccountPosition
 
 /-- [ctrl_strat_aeneas::positions::LegDirection]
-    Source: 'ctrl-strat/src/positions.rs', lines 25:0-25:28
+    Source: 'ctrl-strat/src/positions.rs', lines 26:0-26:28
     Name pattern: [ctrl_strat_aeneas::positions::LegDirection] -/
 @[discriminant isize, rust_type "ctrl_strat_aeneas::positions::LegDirection"]
 inductive ctrl_strat_aeneas.positions.LegDirection where
@@ -584,7 +677,7 @@ inductive ctrl_strat_aeneas.positions.LegDirection where
 | Exit : ctrl_strat_aeneas.positions.LegDirection
 
 /-- [ctrl_strat_aeneas::positions::LegOutcome]
-    Source: 'ctrl-strat/src/positions.rs', lines 18:0-18:28
+    Source: 'ctrl-strat/src/positions.rs', lines 19:0-19:28
     Name pattern: [ctrl_strat_aeneas::positions::LegOutcome] -/
 @[rust_type "ctrl_strat_aeneas::positions::LegOutcome"]
 structure ctrl_strat_aeneas.positions.LegOutcome where
@@ -593,7 +686,7 @@ structure ctrl_strat_aeneas.positions.LegOutcome where
   amount : Std.I128
 
 /-- [ctrl_strat_aeneas::positions::WithdrawKind]
-    Source: 'ctrl-strat/src/positions.rs', lines 45:0-45:28
+    Source: 'ctrl-strat/src/positions.rs', lines 46:0-46:28
     Name pattern: [ctrl_strat_aeneas::positions::WithdrawKind] -/
 @[discriminant isize, rust_type "ctrl_strat_aeneas::positions::WithdrawKind"]
 inductive ctrl_strat_aeneas.positions.WithdrawKind where
@@ -601,7 +694,7 @@ inductive ctrl_strat_aeneas.positions.WithdrawKind where
 | Liquidation : ctrl_strat_aeneas.positions.WithdrawKind
 
 /-- [ctrl_strat_aeneas::positions::FreezePolicy]
-    Source: 'ctrl-strat/src/positions.rs', lines 31:0-31:28
+    Source: 'ctrl-strat/src/positions.rs', lines 32:0-32:28
     Name pattern: [ctrl_strat_aeneas::positions::FreezePolicy] -/
 @[discriminant isize, rust_type "ctrl_strat_aeneas::positions::FreezePolicy"]
 inductive ctrl_strat_aeneas.positions.FreezePolicy where
@@ -610,7 +703,7 @@ inductive ctrl_strat_aeneas.positions.FreezePolicy where
 | SeizureLeg : ctrl_strat_aeneas.positions.FreezePolicy
 
 /-- [ctrl_strat_aeneas::positions::get_debt_position_or_panic::{closure}]
-    Source: 'ctrl-strat/src/positions.rs', lines 82:24-82:26
+    Source: 'ctrl-strat/src/positions.rs', lines 95:24-95:26
     Name pattern: [ctrl_strat_aeneas::positions::get_debt_position_or_panic::closure] -/
 @[reducible, rust_type
   "ctrl_strat_aeneas::positions::get_debt_position_or_panic::closure"]
@@ -618,7 +711,7 @@ def ctrl_strat_aeneas.positions.get_debt_position_or_panic.closure :=
   aeneas_entrypoints_shim.Env
 
 /-- [ctrl_strat_aeneas::positions::get_supply_position_or_panic::{closure}]
-    Source: 'ctrl-strat/src/positions.rs', lines 70:24-70:26
+    Source: 'ctrl-strat/src/positions.rs', lines 83:24-83:26
     Name pattern: [ctrl_strat_aeneas::positions::get_supply_position_or_panic::closure] -/
 @[reducible, rust_type
   "ctrl_strat_aeneas::positions::get_supply_position_or_panic::closure"]
@@ -634,7 +727,7 @@ def ctrl_strat_aeneas.strategies.swap.swap_tokens.closure :=
   aeneas_entrypoints_shim.Address × Std.I128 × aeneas_entrypoints_shim.Bytes
 
 /-- [ctrl_strat_aeneas::positions::PositionSides]
-    Source: 'ctrl-strat/src/positions.rs', lines 38:0-38:29
+    Source: 'ctrl-strat/src/positions.rs', lines 39:0-39:29
     Name pattern: [ctrl_strat_aeneas::positions::PositionSides] -/
 @[discriminant isize, rust_type "ctrl_strat_aeneas::positions::PositionSides"]
 inductive ctrl_strat_aeneas.positions.PositionSides where
@@ -679,6 +772,22 @@ structure ctrl_strat_aeneas.strategies.swap_debt.SwapDebtParams where
   new_debt_amount : Std.I128
   new_debt : common.types.pool.HubAssetKey
   swap : aeneas_entrypoints_shim.Bytes
+
+/-- [ctrl_strat_aeneas::account::update_or_remove_supply_position::{closure}]
+    Source: 'ctrl-strat/src/account.rs', lines 65:51-65:53
+    Name pattern: [ctrl_strat_aeneas::account::update_or_remove_supply_position::closure] -/
+@[reducible, rust_type
+  "ctrl_strat_aeneas::account::update_or_remove_supply_position::closure"]
+def ctrl_strat_aeneas.account.update_or_remove_supply_position.closure :=
+  common.types.pool.AccountPosition
+
+/-- [ctrl_strat_aeneas::account::update_or_remove_debt_position::{closure}]
+    Source: 'ctrl-strat/src/account.rs', lines 77:51-77:53
+    Name pattern: [ctrl_strat_aeneas::account::update_or_remove_debt_position::closure] -/
+@[reducible, rust_type
+  "ctrl_strat_aeneas::account::update_or_remove_debt_position::closure"]
+def ctrl_strat_aeneas.account.update_or_remove_debt_position.closure :=
+  common.types.pool.DebtPosition
 
 /-- [defindex_strategy::DeFindexStrategyError]
     Source: 'defindex/../../../../contracts/defindex-strategy/src/lib.rs', lines 43:0-43:30
@@ -738,6 +847,12 @@ structure pool_ops_aeneas.market_cache.Cache where
   "pool_ops_aeneas::market_cache::cash::{pool_ops_aeneas::market_cache::Cache}::credit_cash::closure"]
 def pool_ops_aeneas.market_cache.cash.Cache.credit_cash.closure :=
   aeneas_entrypoints_shim.Env
+
+/-- [pool_ops_aeneas::storage::read_state::{closure}]
+    Source: 'pool-ops/src/../../../../../contracts/pool/src/storage.rs', lines 37:24-37:26
+    Name pattern: [pool_ops_aeneas::storage::read_state::closure] -/
+@[reducible, rust_type "pool_ops_aeneas::storage::read_state::closure"]
+def pool_ops_aeneas.storage.read_state.closure := aeneas_entrypoints_shim.Env
 
 /-- [pool_ops_aeneas::ops::flash::FlashTerms]
     Source: 'pool-ops/src/../../../../../contracts/pool/src/ops/flash.rs', lines 25:0-25:28
