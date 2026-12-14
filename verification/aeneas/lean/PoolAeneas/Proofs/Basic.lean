@@ -1,6 +1,7 @@
 import PoolAeneas.Proofs.FloorCeilScaling
 import PoolAeneas.Proofs.HalfUp
 import SorobanLeanAeneas.SdkModels
+import FixedPoint.Rounding
 
 open Aeneas Aeneas.Std Result
 open FixedPoint.Spec
@@ -68,10 +69,8 @@ theorem ray_checked_sub_spec (env : Env) (a b : Std.I128)
     (a - b) ⦃ z => (↑z : Int) = ↑a - ↑b ∧ z.bv = a.bv - b.bv ⦄) as ⟨z, hz, _⟩
   exact hz
 
-theorem isFloor_ediv (n d : Int) (hd : 0 < d) : IsFloor n d (n / d) := by
-  unfold IsFloor; rw [ite_eq_left hd]
-  exact ⟨Int.ediv_mul_le n (Int.ne_of_gt hd),
-    by nlinarith [Int.emod_lt_of_pos n hd, Int.emod_add_mul_ediv n d, mul_comm d (n / d)]⟩
+theorem isFloor_ediv (n d : Int) (hd : 0 < d) : IsFloor n d (n / d) :=
+  FixedPoint.Rounding.ediv_isFloor n hd
 
 theorem isCeil_exists (n d : Int) (hd : 0 < d) : ∃ q, IsCeil n d q := IsCeil.exists n d (by omega)
 
@@ -81,8 +80,8 @@ theorem floor_fits (n d : Int) (hd : 0 < d) (hn : 0 ≤ n) (hlt : n < 2^127 * d)
   have hf := isFloor_ediv n d hd; unfold IsFloor at hf; rw [ite_eq_left hd] at hf
   by_contra hc; have hc := not_lt.mp hc; nlinarith
 
-theorem IsFloor.nonneg {n d q : Int} (hd : 0 < d) (hn : 0 ≤ n) (h : IsFloor n d q) : 0 ≤ q := by
-  unfold IsFloor at h; rw [ite_eq_left hd] at h; by_contra hc; have hc := not_le.mp hc; nlinarith
+theorem IsFloor.nonneg {n d q : Int} (hd : 0 < d) (hn : 0 ≤ n) (h : IsFloor n d q) : 0 ≤ q :=
+  FixedPoint.Rounding.IsFloor.nonneg_of hd h hn
 
 theorem ray_val_inj {a b : math.fp.Ray} : a = b ↔ (a.val = b.val) :=
   ⟨fun h => by rw [h], fun h => IScalar.eq_of_val_eq h⟩

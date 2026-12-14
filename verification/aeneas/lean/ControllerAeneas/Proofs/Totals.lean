@@ -20,17 +20,14 @@ def huv (s i p : Int) : Int := huD (huD (huD (s * i) (10^27)) (10^9) * p) (10^18
 def clD (n d : Int) : Int := (n + d - 1) / d
 def cv (s i p : Int) : Int := clD (clD (clD (s * i) (10^27)) (10^9) * p) (10^18)
 
-theorem isFloor_eq {n d q : Int} (hd : 0 < d) (h : IsFloor n d q) : q = n / d := by
-  rw [isFloor_pos hd] at h
-  have h1 : q ≤ n / d := (Int.le_ediv_iff_mul_le hd).mpr h.1
-  have h2 : n / d < q + 1 := (Int.ediv_lt_iff_lt_mul hd).mpr (by linarith [h.2])
-  omega
+theorem isFloor_eq {n d q : Int} (hd : 0 < d) (h : IsFloor n d q) : q = n / d :=
+  FixedPoint.Rounding.isFloor_eq_ediv hd h
 
 theorem isHalfUp_eq {n d q : Int} (hd : 0 < d) (h : IsHalfUp n d q) : q = huD n d :=
   isFloor_eq (by omega) ((IsHalfUp.iff_isFloor hd).mp h)
 
-theorem isCeil_eq {n d q : Int} (hd : 0 < d) (h : IsCeil n d q) : q = clD n d := by
-  rw [isCeil_pos hd] at h; exact isFloor_eq hd ((isFloor_pos hd).mpr ⟨by linarith, by linarith⟩)
+theorem isCeil_eq {n d q : Int} (hd : 0 < d) (h : IsCeil n d q) : q = clD n d :=
+  FixedPoint.Rounding.isCeil_eq_add_sub_one_ediv hd h
 
 theorem cv_nonneg (s i p : Int) (hs : 0 ≤ s) (hi : 0 ≤ i) (hp : 0 ≤ p) : 0 ≤ cv s i p := by
   unfold cv clD

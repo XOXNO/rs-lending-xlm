@@ -13,13 +13,38 @@ theorem isFloor_pos {n d q : Int} (hd : 0 < d) : IsFloor n d q ↔ q * d ≤ n �
 theorem isCeil_pos {n d q : Int} (hd : 0 < d) : IsCeil n d q ↔ n ≤ q * d ∧ q * d < n + d := by
   unfold IsCeil; rw [ite_eq_left hd]
 
-theorem isFloor_exists (n d : Int) (hd : 0 < d) : ∃ q, IsFloor n d q := by
-  have hf := SorobanLeanAeneas.Rounding.ediv_isFloor n hd
-  exact ⟨n / d, (isFloor_pos hd).mpr ⟨hf.1, by linarith [hf.2]⟩⟩
+/-- For a positive divisor the signed `IsFloor` is soroban-lean's `Rounding.IsFloor`. -/
+theorem isFloor_iff_rounding {n d q : Int} (hd : 0 < d) :
+    IsFloor n d q ↔ SorobanLeanAeneas.Rounding.IsFloor n d q := by
+  unfold SorobanLeanAeneas.Rounding.IsFloor; rw [isFloor_pos hd]
+  have : (q + 1) * d = q * d + d := by rw [add_mul, one_mul]
+  omega
 
-theorem isCeil_exists (n d : Int) (hd : 0 < d) : ∃ q, IsCeil n d q := by
-  have hc := SorobanLeanAeneas.Rounding.ceilDiv_isCeil n hd
-  exact ⟨-((-n) / d), (isCeil_pos hd).mpr ⟨hc.2, by linarith [hc.1]⟩⟩
+/-- For a positive divisor the signed `IsCeil` is soroban-lean's `Rounding.IsCeil`. -/
+theorem isCeil_iff_rounding {n d q : Int} (hd : 0 < d) :
+    IsCeil n d q ↔ SorobanLeanAeneas.Rounding.IsCeil n d q := by
+  unfold SorobanLeanAeneas.Rounding.IsCeil; rw [isCeil_pos hd]
+  have : (q - 1) * d = q * d - d := by rw [sub_mul, one_mul]
+  omega
+
+theorem ediv_isFloor (n : Int) {d : Int} (hd : 0 < d) : IsFloor n d (n / d) :=
+  (isFloor_iff_rounding hd).mpr (SorobanLeanAeneas.Rounding.ediv_isFloor n hd)
+
+theorem add_sub_one_ediv_isCeil (n : Int) {d : Int} (hd : 0 < d) : IsCeil n d ((n + d - 1) / d) :=
+  (isCeil_iff_rounding hd).mpr (SorobanLeanAeneas.Rounding.add_sub_one_ediv_isCeil n hd)
+
+theorem isFloor_eq_ediv {n d q : Int} (hd : 0 < d) (h : IsFloor n d q) : q = n / d :=
+  SorobanLeanAeneas.Rounding.isFloor_unique hd ((isFloor_iff_rounding hd).mp h)
+    (SorobanLeanAeneas.Rounding.ediv_isFloor n hd)
+
+theorem isCeil_eq_add_sub_one_ediv {n d q : Int} (hd : 0 < d) (h : IsCeil n d q) :
+    q = (n + d - 1) / d :=
+  SorobanLeanAeneas.Rounding.isCeil_unique hd ((isCeil_iff_rounding hd).mp h)
+    (SorobanLeanAeneas.Rounding.add_sub_one_ediv_isCeil n hd)
+
+theorem isFloor_exists (n d : Int) (hd : 0 < d) : ∃ q, IsFloor n d q := ⟨_, ediv_isFloor n hd⟩
+
+theorem isCeil_exists (n d : Int) (hd : 0 < d) : ∃ q, IsCeil n d q := ⟨_, add_sub_one_ediv_isCeil n hd⟩
 
 theorem IsFloor.le_of {n d f c : Int} (hd : 0 < d) (hf : IsFloor n d f) (h : n ≤ c * d) : f ≤ c := by
   rw [isFloor_pos hd] at hf; by_contra hc

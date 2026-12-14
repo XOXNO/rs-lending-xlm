@@ -9,6 +9,7 @@ Formal security proofs for Aeneas-extracted `contracts/swap-aggregator/src/{math
 import EntrypointsAeneas.Proofs.HostBridge
 import EntrypointsAeneas.Proofs.SwapAggregator
 import FixedPoint.FloorCeilSpec
+import FixedPoint.Rounding
 import SorobanLeanAeneas.Rounding
 
 open Aeneas Aeneas.Std Result
@@ -124,25 +125,6 @@ private def scaleExact (rnd : common.math.RatioRounding) (amount num den : Int) 
   | .Floor => (amount * num) / den
   | .Ceil => (amount * num + den - 1) / den
 
-private theorem spec_isFloor_iff_rounding {n d q : Int} (hd : 0 < d) :
-    IsFloor n d q ↔ Rounding.IsFloor n d q := by
-  unfold IsFloor Rounding.IsFloor; rw [ite_eq_left hd]
-  have : (q + 1) * d = q * d + d := by rw [add_mul, one_mul]
-  omega
-
-private theorem spec_isCeil_iff_rounding {n d q : Int} (hd : 0 < d) :
-    IsCeil n d q ↔ Rounding.IsCeil n d q := by
-  unfold IsCeil Rounding.IsCeil; rw [ite_eq_left hd]
-  have : (q - 1) * d = q * d - d := by rw [sub_mul, one_mul]
-  omega
-
-private theorem ediv_spec_isFloor (n : Int) {d : Int} (hd : 0 < d) : IsFloor n d (n / d) :=
-  (spec_isFloor_iff_rounding hd).mpr (Rounding.ediv_isFloor n hd)
-
-private theorem add_sub_one_ediv_spec_isCeil (n : Int) {d : Int} (hd : 0 < d) :
-    IsCeil n d ((n + d - 1) / d) :=
-  (spec_isCeil_iff_rounding hd).mpr (Rounding.add_sub_one_ediv_isCeil n hd)
-
 private theorem ceil_ite_eq {p d : Int} (hd : 0 < d) :
     (if p % d = 0 then p / d else p / d + 1) = (p + d - 1) / d := by
   refine Rounding.isCeil_unique hd ?_ (Rounding.add_sub_one_ediv_isCeil p hd)
@@ -181,7 +163,7 @@ private theorem div_floor_i128_nonneg_pos (p d : Std.I128) (hp : 0 ≤ p.val) (h
       common.math.fp_core.div_floor_i128 p d = ok (some q) ∧
       q.val = p.val / d.val ∧ IsFloor p.val d.val q.val := by
   obtain ⟨val, rem, hc, hvt, hrem, _, hnp, hnd⟩ := div_rem_i128_nonneg_pos p d hp hd
-  refine ⟨val, ?_, hvt, hvt ▸ ediv_spec_isFloor p.val hd⟩
+  refine ⟨val, ?_, hvt, hvt ▸ FixedPoint.Rounding.ediv_isFloor p.val hd⟩
   unfold common.math.fp_core.div_floor_i128
   rw [show I128.checked_div p d = core.num.checked_div_IScalar p d from rfl, hc]
   simp only [lift, bind_ok, core.option.Option.Insts.CoreOpsTry_traitTry.branch, hrem]
@@ -198,7 +180,7 @@ private theorem div_ceil_i128_nonneg_pos (p d : Std.I128) (hp : 0 ≤ p.val) (hd
   by_cases hrz : rem = 0#i128
   · have hm0 : p.val % d.val = 0 := by rw [← hrt, hrz]; rfl
     have hveq : val.val = (p.val + d.val - 1) / d.val := by rw [hvt, ← hceil, ite_eq_left hm0]
-    refine ⟨val, ?_, hveq, hveq ▸ add_sub_one_ediv_spec_isCeil p.val hd⟩
+    refine ⟨val, ?_, hveq, hveq ▸ FixedPoint.Rounding.add_sub_one_ediv_isCeil p.val hd⟩
     simp [lift, core.option.Option.Insts.CoreOpsTry_traitTry.branch, hrem, hrz]
   · have hmnz : p.val % d.val ≠ 0 := fun h0 => hrz (IScalar.eq_of_val_eq (by simp [hrt, h0]))
     have hd2 : 2 ≤ d.val := by
@@ -212,7 +194,7 @@ private theorem div_ceil_i128_nonneg_pos (p d : Std.I128) (hp : 0 ≤ p.val) (hd
     have hp_bd := i128_bounds p
     obtain ⟨q, _, hqv⟩ := ResultLemmas.tryMkOpt_i128_of_bounds (v := val.val + 1) (by omega) (by omega)
     have hqeq : q.val = (p.val + d.val - 1) / d.val := by rw [hqv, hvt, ← hceil, ite_eq_right hmnz]
-    refine ⟨q, ?_, hqeq, hqeq ▸ add_sub_one_ediv_spec_isCeil p.val hd⟩
+    refine ⟨q, ?_, hqeq, hqeq ▸ FixedPoint.Rounding.add_sub_one_ediv_isCeil p.val hd⟩
     have hadd1 := i128_checked_add_some val 1#i128 q (by
       rw [hqv, show (1#i128 : Std.I128).val = 1 by decide])
     have hrem_nz : rem.val ≠ 0 := by omega
@@ -304,8 +286,8 @@ private theorem checked_scale_nonneg_pos_spec
       refine ⟨fun hlt => ?_, fun hge => ?_⟩
       · obtain ⟨r, hr, hrv⟩ := ResultLemmas.tryMkOpt_i128_of_bounds (v := q) (by omega) (by omega)
         refine ⟨r, by rw [heval, hr], hrv.trans hq, by omega,
-          fun hf => by subst hf; rw [hrv, hq]; exact ediv_spec_isFloor _ hd,
-          fun hc => by subst hc; rw [hrv, hq]; exact add_sub_one_ediv_spec_isCeil _ hd⟩
+          fun hf => by subst hf; rw [hrv, hq]; exact FixedPoint.Rounding.ediv_isFloor _ hd,
+          fun hc => by subst hc; rw [hrv, hq]; exact FixedPoint.Rounding.add_sub_one_ediv_isCeil _ hd⟩
       · rw [heval, ← SdkModels.I256.to_i128]
         refine (SdkModels.I256.to_i128_none_iff q).mpr ?_
         change ¬ ((-2^127 : Int) ≤ q ∧ q < 2^127); omega
@@ -398,8 +380,8 @@ theorem scale_amount_floor_le_ceil (env : aeneas_entrypoints_shim.Env)
     rf.val ≤ rc.val ∧ rc.val ≤ rf.val + 1 := by
   have ⟨_, _, hd, _, hfl, _⟩ := scale_amount_floor_spec env amount num den rf hf
   have ⟨_, _, _, _, hcl, _⟩ := scale_amount_ceil_spec env amount num den rc hc
-  have hfl' := (spec_isFloor_iff_rounding hd).mp hfl
-  have hcl' := (spec_isCeil_iff_rounding hd).mp hcl
+  have hfl' := (FixedPoint.Rounding.isFloor_iff_rounding hd).mp hfl
+  have hcl' := (FixedPoint.Rounding.isCeil_iff_rounding hd).mp hcl
   have := Rounding.isFloor_le_isCeil hd hfl' hcl'
   have := Rounding.isCeil_sub_isFloor_le_one hd hfl' hcl'
   omega
