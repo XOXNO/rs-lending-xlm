@@ -10,7 +10,7 @@ This page compares the hand-written pool theorems with the drafts that `srbl rep
 | rs-lending-xlm | `3e3b4fb8` on `verify/soroban-lean-integration` |
 | Command | `srbl repo --strict --package pool --timeout 1800` |
 | Result | `incomplete`, exit 3 |
-| Endpoints | 25 known; 25 `no_rule` |
+| Endpoints | 25 known; SRBL gives each the verdict "no rule" |
 | Checked drafts | 6 `state-keyed_member_reconciliation` drafts, all `conditional` |
 | Axioms | Each draft module passes `#assert_module_standard_axioms` |
 
@@ -31,7 +31,7 @@ Each draft is a lemma about a straight-line `step` function that SRBL builds fro
 - Inlined helpers follow their cited sources. SDK, host and token-balance correspondence are open.
 - Computed values are free integers. Overflow aborts the call.
 
-The other 21 endpoints have no draft: SRBL reports 12 as `unsupported_effects` and 9 as `no_supported_update`.
+The other 21 endpoints have no draft: SRBL reports 12 as "unsupported effects" and 9 as "no supported update".
 
 ## Classes
 
@@ -126,18 +126,18 @@ Paths are relative to `verification/aeneas/lean/`.
 | `PoolAeneas/Proofs/Accrual.lean` | 145 | `cap_borrow_index_spec` | protocol-specific | — | Interest accrual: index growth with fixed-point rounding. SRBL drafts model only checked addition and subtraction. |
 | `PoolAeneas/Proofs/Accrual.lean` | 180 | `accrue_step_spec` | protocol-specific | — | Interest accrual: index growth with fixed-point rounding. SRBL drafts model only checked addition and subtraction. |
 | `PoolAeneas/Proofs/Accrual.lean` | 280 | `accrue_step_within_ceiling` | protocol-specific | — | Interest accrual: index growth with fixed-point rounding. SRBL drafts model only checked addition and subtraction. |
-| `PoolAeneas/Proofs/AllLegs.lean` | 98 | `recapitalize_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks `unsupported_effects` or for a multi-leg liquidation. |
-| `PoolAeneas/Proofs/AllLegs.lean` | 117 | `revenue_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks `unsupported_effects` or for a multi-leg liquidation. |
-| `PoolAeneas/Proofs/AllLegs.lean` | 186 | `strategy_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks `unsupported_effects` or for a multi-leg liquidation. |
-| `PoolAeneas/Proofs/AllLegs.lean` | 219 | `MarketsReconcile.append_zero` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks `unsupported_effects` or for a multi-leg liquidation. |
-| `PoolAeneas/Proofs/AllLegs.lean` | 229 | `MarketsReconcile.update` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks `unsupported_effects` or for a multi-leg liquidation. |
-| `PoolAeneas/Proofs/AllLegs.lean` | 246 | `transfer_liquidation_two_market_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks `unsupported_effects` or for a multi-leg liquidation. |
-| `PoolAeneas/Proofs/AllLegs.lean` | 294 | `repay_preserves_params` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks `unsupported_effects` or for a multi-leg liquidation. |
-| `PoolAeneas/Proofs/AllLegs.lean` | 308 | `transfer_liquidation_same_market_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks `unsupported_effects` or for a multi-leg liquidation. |
-| `PoolAeneas/Proofs/AllLegs.lean` | 356 | `credit_liquidation_two_market_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks `unsupported_effects` or for a multi-leg liquidation. |
-| `PoolAeneas/Proofs/AllLegs.lean` | 433 | `credit_liquidation_same_market_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks `unsupported_effects` or for a multi-leg liquidation. |
-| `PoolAeneas/Proofs/AllLegs.lean` | 495 | `credit_liquidation_same_market_no_fee_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks `unsupported_effects` or for a multi-leg liquidation. |
-| `PoolAeneas/Proofs/AllLegs.lean` | 533 | `bad_debt_seize_both_sides_same_market_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks `unsupported_effects` or for a multi-leg liquidation. |
+| `PoolAeneas/Proofs/AllLegs.lean` | 98 | `recapitalize_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks "unsupported effects" or for a multi-leg liquidation. |
+| `PoolAeneas/Proofs/AllLegs.lean` | 117 | `revenue_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks "unsupported effects" or for a multi-leg liquidation. |
+| `PoolAeneas/Proofs/AllLegs.lean` | 186 | `strategy_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks "unsupported effects" or for a multi-leg liquidation. |
+| `PoolAeneas/Proofs/AllLegs.lean` | 219 | `MarketsReconcile.append_zero` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks "unsupported effects" or for a multi-leg liquidation. |
+| `PoolAeneas/Proofs/AllLegs.lean` | 229 | `MarketsReconcile.update` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks "unsupported effects" or for a multi-leg liquidation. |
+| `PoolAeneas/Proofs/AllLegs.lean` | 246 | `transfer_liquidation_two_market_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks "unsupported effects" or for a multi-leg liquidation. |
+| `PoolAeneas/Proofs/AllLegs.lean` | 294 | `repay_preserves_params` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks "unsupported effects" or for a multi-leg liquidation. |
+| `PoolAeneas/Proofs/AllLegs.lean` | 308 | `transfer_liquidation_same_market_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks "unsupported effects" or for a multi-leg liquidation. |
+| `PoolAeneas/Proofs/AllLegs.lean` | 356 | `credit_liquidation_two_market_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks "unsupported effects" or for a multi-leg liquidation. |
+| `PoolAeneas/Proofs/AllLegs.lean` | 433 | `credit_liquidation_same_market_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks "unsupported effects" or for a multi-leg liquidation. |
+| `PoolAeneas/Proofs/AllLegs.lean` | 495 | `credit_liquidation_same_market_no_fee_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks "unsupported effects" or for a multi-leg liquidation. |
+| `PoolAeneas/Proofs/AllLegs.lean` | 533 | `bad_debt_seize_both_sides_same_market_reconciles` | protocol-specific | — | Share-book reconciliation for an endpoint that SRBL marks "unsupported effects" or for a multi-leg liquidation. |
 | `PoolAeneas/Proofs/Basic.lean` | 15 | `checked_add_raw_eq_ok` | protocol-specific | — | Fixed-point and scaling lemmas. SRBL drafts model only checked addition and subtraction. |
 | `PoolAeneas/Proofs/Basic.lean` | 22 | `checked_add_raw_spec` | protocol-specific | — | Fixed-point and scaling lemmas. SRBL drafts model only checked addition and subtraction. |
 | `PoolAeneas/Proofs/Basic.lean` | 30 | `checked_sub_nonneg_eq_ok` | protocol-specific | — | Fixed-point and scaling lemmas. SRBL drafts model only checked addition and subtraction. |
@@ -173,22 +173,22 @@ Paths are relative to `verification/aeneas/lean/`.
 | `PoolAeneas/Proofs/Compound.lean` | 32 | `hu_pow_bound` | protocol-specific | — | Compound-interest arithmetic. No SRBL counterpart. |
 | `PoolAeneas/Proofs/Compound.lean` | 39 | `ci_step` | protocol-specific | — | Compound-interest arithmetic. No SRBL counterpart. |
 | `PoolAeneas/Proofs/Compound.lean` | 65 | `compound_interest_spec` | protocol-specific | — | Compound-interest arithmetic. No SRBL counterpart. |
-| `PoolAeneas/Proofs/Flash.lean` | 13 | `isHalfUp_exists` | protocol-specific | — | Flash-loan fee booking. SRBL marks `flash_loan` as `unsupported_effects`. |
-| `PoolAeneas/Proofs/Flash.lean` | 14 | `bps_const_val` | protocol-specific | — | Flash-loan fee booking. SRBL marks `flash_loan` as `unsupported_effects`. |
-| `PoolAeneas/Proofs/Flash.lean` | 16 | `flash_loan_fee_on_spec` | protocol-specific | — | Flash-loan fee booking. SRBL marks `flash_loan` as `unsupported_effects`. |
-| `PoolAeneas/Proofs/Flash.lean` | 34 | `terms_spec` | protocol-specific | — | Flash-loan fee booking. SRBL marks `flash_loan` as `unsupported_effects`. |
-| `PoolAeneas/Proofs/Flash.lean` | 64 | `book_fee_spec` | protocol-specific | — | Flash-loan fee booking. SRBL marks `flash_loan` as `unsupported_effects`. |
-| `PoolAeneas/Proofs/GlobalSync.lean` | 11 | `min_u64_val` | protocol-specific | — | Index sync for all markets (`update_indexes`, `unsupported_effects` in SRBL). |
-| `PoolAeneas/Proofs/GlobalSync.lean` | 14 | `sat_sub_u64_val` | protocol-specific | — | Index sync for all markets (`update_indexes`, `unsupported_effects` in SRBL). |
-| `PoolAeneas/Proofs/GlobalSync.lean` | 37 | `ChunkPost.refl` | protocol-specific | — | Index sync for all markets (`update_indexes`, `unsupported_effects` in SRBL). |
-| `PoolAeneas/Proofs/GlobalSync.lean` | 40 | `ChunkPost.trans` | protocol-specific | — | Index sync for all markets (`update_indexes`, `unsupported_effects` in SRBL). |
-| `PoolAeneas/Proofs/GlobalSync.lean` | 46 | `AccrualDomain.of_chunk` | protocol-specific | — | Index sync for all markets (`update_indexes`, `unsupported_effects` in SRBL). |
-| `PoolAeneas/Proofs/GlobalSync.lean` | 53 | `accrue_chunk_spec` | protocol-specific | — | Index sync for all markets (`update_indexes`, `unsupported_effects` in SRBL). |
-| `PoolAeneas/Proofs/GlobalSync.lean` | 72 | `global_sync_loop_spec` | protocol-specific | — | Index sync for all markets (`update_indexes`, `unsupported_effects` in SRBL). |
-| `PoolAeneas/Proofs/GlobalSync.lean` | 93 | `elapsed_val` | protocol-specific | — | Index sync for all markets (`update_indexes`, `unsupported_effects` in SRBL). |
-| `PoolAeneas/Proofs/GlobalSync.lean` | 96 | `global_sync_noop` | protocol-specific | — | Index sync for all markets (`update_indexes`, `unsupported_effects` in SRBL). |
-| `PoolAeneas/Proofs/GlobalSync.lean` | 104 | `global_sync_spec_of_inv` | protocol-specific | — | Index sync for all markets (`update_indexes`, `unsupported_effects` in SRBL). |
-| `PoolAeneas/Proofs/GlobalSync.lean` | 125 | `global_sync_spec` | protocol-specific | — | Index sync for all markets (`update_indexes`, `unsupported_effects` in SRBL). |
+| `PoolAeneas/Proofs/Flash.lean` | 13 | `isHalfUp_exists` | protocol-specific | — | Flash-loan fee booking. SRBL marks `flash_loan` as "unsupported effects". |
+| `PoolAeneas/Proofs/Flash.lean` | 14 | `bps_const_val` | protocol-specific | — | Flash-loan fee booking. SRBL marks `flash_loan` as "unsupported effects". |
+| `PoolAeneas/Proofs/Flash.lean` | 16 | `flash_loan_fee_on_spec` | protocol-specific | — | Flash-loan fee booking. SRBL marks `flash_loan` as "unsupported effects". |
+| `PoolAeneas/Proofs/Flash.lean` | 34 | `terms_spec` | protocol-specific | — | Flash-loan fee booking. SRBL marks `flash_loan` as "unsupported effects". |
+| `PoolAeneas/Proofs/Flash.lean` | 64 | `book_fee_spec` | protocol-specific | — | Flash-loan fee booking. SRBL marks `flash_loan` as "unsupported effects". |
+| `PoolAeneas/Proofs/GlobalSync.lean` | 11 | `min_u64_val` | protocol-specific | — | Index sync for all markets (`update_indexes`, "unsupported effects" in SRBL). |
+| `PoolAeneas/Proofs/GlobalSync.lean` | 14 | `sat_sub_u64_val` | protocol-specific | — | Index sync for all markets (`update_indexes`, "unsupported effects" in SRBL). |
+| `PoolAeneas/Proofs/GlobalSync.lean` | 37 | `ChunkPost.refl` | protocol-specific | — | Index sync for all markets (`update_indexes`, "unsupported effects" in SRBL). |
+| `PoolAeneas/Proofs/GlobalSync.lean` | 40 | `ChunkPost.trans` | protocol-specific | — | Index sync for all markets (`update_indexes`, "unsupported effects" in SRBL). |
+| `PoolAeneas/Proofs/GlobalSync.lean` | 46 | `AccrualDomain.of_chunk` | protocol-specific | — | Index sync for all markets (`update_indexes`, "unsupported effects" in SRBL). |
+| `PoolAeneas/Proofs/GlobalSync.lean` | 53 | `accrue_chunk_spec` | protocol-specific | — | Index sync for all markets (`update_indexes`, "unsupported effects" in SRBL). |
+| `PoolAeneas/Proofs/GlobalSync.lean` | 72 | `global_sync_loop_spec` | protocol-specific | — | Index sync for all markets (`update_indexes`, "unsupported effects" in SRBL). |
+| `PoolAeneas/Proofs/GlobalSync.lean` | 93 | `elapsed_val` | protocol-specific | — | Index sync for all markets (`update_indexes`, "unsupported effects" in SRBL). |
+| `PoolAeneas/Proofs/GlobalSync.lean` | 96 | `global_sync_noop` | protocol-specific | — | Index sync for all markets (`update_indexes`, "unsupported effects" in SRBL). |
+| `PoolAeneas/Proofs/GlobalSync.lean` | 104 | `global_sync_spec_of_inv` | protocol-specific | — | Index sync for all markets (`update_indexes`, "unsupported effects" in SRBL). |
+| `PoolAeneas/Proofs/GlobalSync.lean` | 125 | `global_sync_spec` | protocol-specific | — | Index sync for all markets (`update_indexes`, "unsupported effects" in SRBL). |
 | `PoolAeneas/Proofs/Guards.lean` | 12 | `require_supply_for_debt_spec` | protocol-specific | — | Guard predicate. SRBL drafts do not model assertions. |
 | `PoolAeneas/Proofs/Guards.lean` | 23 | `require_utilization_below_max_spec` | protocol-specific | — | Guard predicate. SRBL drafts do not model assertions. |
 | `PoolAeneas/Proofs/Guards.lean` | 64 | `require_exit_utilization_below_max_spec` | protocol-specific | — | Guard predicate. SRBL drafts do not model assertions. |
@@ -228,19 +228,19 @@ Paths are relative to `verification/aeneas/lean/`.
 | `PoolAeneas/Proofs/Legs.lean` | 194 | `mint_debt_ok` | protocol-specific | — | Fixed-point helper of a leg (rounding, share mint or burn). SRBL drafts model only checked addition and subtraction. |
 | `PoolAeneas/Proofs/Legs.lean` | 274 | `sub_unwrap_eq_ok` | protocol-specific | — | Fixed-point helper of a leg (rounding, share mint or burn). SRBL drafts model only checked addition and subtraction. |
 | `PoolAeneas/Proofs/Legs.lean` | 377 | `withhold_liquidation_fee_ok` | protocol-specific | — | Fixed-point helper of a leg (rounding, share mint or burn). SRBL drafts model only checked addition and subtraction. |
-| `PoolAeneas/Proofs/Legs2.lean` | 57 | `net_settle_apply_eq_with_load` | protocol-specific | — | Leg of an endpoint that SRBL marks `unsupported_effects` (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
-| `PoolAeneas/Proofs/Legs2.lean` | 60 | `net_settle_with_load_spec` | protocol-specific | — | Leg of an endpoint that SRBL marks `unsupported_effects` (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
-| `PoolAeneas/Proofs/Legs2.lean` | 176 | `seize_apply_eq_with_load` | protocol-specific | — | Leg of an endpoint that SRBL marks `unsupported_effects` (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
-| `PoolAeneas/Proofs/Legs2.lean` | 179 | `seize_with_load_spec` | protocol-specific | — | Leg of an endpoint that SRBL marks `unsupported_effects` (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
-| `PoolAeneas/Proofs/Legs2.lean` | 235 | `backing_shortfall_nonneg` | protocol-specific | — | Leg of an endpoint that SRBL marks `unsupported_effects` (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
-| `PoolAeneas/Proofs/Legs2.lean` | 248 | `recapitalize_accounting_spec` | protocol-specific | — | Leg of an endpoint that SRBL marks `unsupported_effects` (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
-| `PoolAeneas/Proofs/Legs2.lean` | 275 | `bps_from_into_eq` (private) | protocol-specific | — | Leg of an endpoint that SRBL marks `unsupported_effects` (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
-| `PoolAeneas/Proofs/Legs2.lean` | 278 | `compute_fee_ok` | protocol-specific | — | Leg of an endpoint that SRBL marks `unsupported_effects` (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
-| `PoolAeneas/Proofs/Legs2.lean` | 304 | `strategy_accounting_spec` | protocol-specific | — | Leg of an endpoint that SRBL marks `unsupported_effects` (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
-| `PoolAeneas/Proofs/Legs2.lean` | 374 | `revenue_accounting_spec` | protocol-specific | — | Leg of an endpoint that SRBL marks `unsupported_effects` (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
-| `PoolAeneas/Proofs/Legs2.lean` | 406 | `load_ok` | protocol-specific | — | Leg of an endpoint that SRBL marks `unsupported_effects` (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
-| `PoolAeneas/Proofs/Legs2.lean` | 423 | `AccrualDomain.of_poolInv` | protocol-specific | — | Leg of an endpoint that SRBL marks `unsupported_effects` (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
-| `PoolAeneas/Proofs/Legs2.lean` | 427 | `synced_market_spec` | protocol-specific | — | Leg of an endpoint that SRBL marks `unsupported_effects` (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
+| `PoolAeneas/Proofs/Legs2.lean` | 57 | `net_settle_apply_eq_with_load` | protocol-specific | — | Leg of an endpoint that SRBL marks "unsupported effects" (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
+| `PoolAeneas/Proofs/Legs2.lean` | 60 | `net_settle_with_load_spec` | protocol-specific | — | Leg of an endpoint that SRBL marks "unsupported effects" (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
+| `PoolAeneas/Proofs/Legs2.lean` | 176 | `seize_apply_eq_with_load` | protocol-specific | — | Leg of an endpoint that SRBL marks "unsupported effects" (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
+| `PoolAeneas/Proofs/Legs2.lean` | 179 | `seize_with_load_spec` | protocol-specific | — | Leg of an endpoint that SRBL marks "unsupported effects" (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
+| `PoolAeneas/Proofs/Legs2.lean` | 235 | `backing_shortfall_nonneg` | protocol-specific | — | Leg of an endpoint that SRBL marks "unsupported effects" (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
+| `PoolAeneas/Proofs/Legs2.lean` | 248 | `recapitalize_accounting_spec` | protocol-specific | — | Leg of an endpoint that SRBL marks "unsupported effects" (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
+| `PoolAeneas/Proofs/Legs2.lean` | 275 | `bps_from_into_eq` (private) | protocol-specific | — | Leg of an endpoint that SRBL marks "unsupported effects" (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
+| `PoolAeneas/Proofs/Legs2.lean` | 278 | `compute_fee_ok` | protocol-specific | — | Leg of an endpoint that SRBL marks "unsupported effects" (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
+| `PoolAeneas/Proofs/Legs2.lean` | 304 | `strategy_accounting_spec` | protocol-specific | — | Leg of an endpoint that SRBL marks "unsupported effects" (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
+| `PoolAeneas/Proofs/Legs2.lean` | 374 | `revenue_accounting_spec` | protocol-specific | — | Leg of an endpoint that SRBL marks "unsupported effects" (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
+| `PoolAeneas/Proofs/Legs2.lean` | 406 | `load_ok` | protocol-specific | — | Leg of an endpoint that SRBL marks "unsupported effects" (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
+| `PoolAeneas/Proofs/Legs2.lean` | 423 | `AccrualDomain.of_poolInv` | protocol-specific | — | Leg of an endpoint that SRBL marks "unsupported effects" (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
+| `PoolAeneas/Proofs/Legs2.lean` | 427 | `synced_market_spec` | protocol-specific | — | Leg of an endpoint that SRBL marks "unsupported effects" (seize, recapitalize, strategy, revenue), or a storage-load lemma. |
 | `PoolAeneas/Proofs/NegativeInputs.lean` | 11 | `mul_div_floor_eq_ok` | protocol-specific | — | Failure path. SRBL drafts assume one successful call. |
 | `PoolAeneas/Proofs/NegativeInputs.lean` | 59 | `from_asset_eq_ok` | protocol-specific | — | Failure path. SRBL drafts assume one successful call. |
 | `PoolAeneas/Proofs/NegativeInputs.lean` | 99 | `supply_fit_of_ok` | protocol-specific | — | Failure path. SRBL drafts assume one successful call. |
@@ -313,17 +313,17 @@ Paths are relative to `verification/aeneas/lean/`.
 | `PoolAeneas/Proofs/Shares.lean` | 74 | `absorb_supply_as_revenue_preserves` | protocol-specific | — | Share and revenue fixed-point math. No SRBL counterpart. |
 | `PoolAeneas/Proofs/Shares.lean` | 101 | `burn_claimable_revenue_spec` | protocol-specific | — | Share and revenue fixed-point math. No SRBL counterpart. |
 | `PoolAeneas/Proofs/Shares.lean` | 171 | `burn_claimable_revenue_preserves` | protocol-specific | — | Share and revenue fixed-point math. No SRBL counterpart. |
-| `PoolAeneas/Proofs/Summaries.lean` | 15 | `indexOf_inRange` | protocol-specific | — | Endpoint summary for an `unsupported_effects` endpoint (claim_revenue, seize). |
-| `PoolAeneas/Proofs/Summaries.lean` | 18 | `supply_summary_holds` | protocol-specific | — | Endpoint summary for an `unsupported_effects` endpoint (claim_revenue, seize). |
-| `PoolAeneas/Proofs/Summaries.lean` | 37 | `borrow_summary_holds` | protocol-specific | — | Endpoint summary for an `unsupported_effects` endpoint (claim_revenue, seize). |
-| `PoolAeneas/Proofs/Summaries.lean` | 50 | `withdraw_summary_partial` | protocol-specific | — | Endpoint summary for an `unsupported_effects` endpoint (claim_revenue, seize). |
-| `PoolAeneas/Proofs/Summaries.lean` | 68 | `withdraw_zero_amount_closes_dust` | protocol-specific | — | Endpoint summary for an `unsupported_effects` endpoint (claim_revenue, seize). |
-| `PoolAeneas/Proofs/Summaries.lean` | 86 | `withdraw_dust_instance` | protocol-specific | — | Endpoint summary for an `unsupported_effects` endpoint (claim_revenue, seize). |
-| `PoolAeneas/Proofs/Summaries.lean` | 90 | `repay_summary_holds` | protocol-specific | — | Endpoint summary for an `unsupported_effects` endpoint (claim_revenue, seize). |
-| `PoolAeneas/Proofs/Summaries.lean` | 108 | `net_settle_summary_holds` | protocol-specific | — | Endpoint summary for an `unsupported_effects` endpoint (claim_revenue, seize). |
-| `PoolAeneas/Proofs/Summaries.lean` | 134 | `recapitalize_summary_holds` | protocol-specific | — | Endpoint summary for an `unsupported_effects` endpoint (claim_revenue, seize). |
-| `PoolAeneas/Proofs/Summaries.lean` | 142 | `create_strategy_summary_holds` | protocol-specific | — | Endpoint summary for an `unsupported_effects` endpoint (claim_revenue, seize). |
-| `PoolAeneas/Proofs/Summaries.lean` | 158 | `claim_revenue_summary_holds` | protocol-specific | — | Endpoint summary for an `unsupported_effects` endpoint (claim_revenue, seize). |
+| `PoolAeneas/Proofs/Summaries.lean` | 15 | `indexOf_inRange` | protocol-specific | — | Endpoint summary for an "unsupported effects" endpoint (claim_revenue, seize). |
+| `PoolAeneas/Proofs/Summaries.lean` | 18 | `supply_summary_holds` | protocol-specific | — | Endpoint summary for an "unsupported effects" endpoint (claim_revenue, seize). |
+| `PoolAeneas/Proofs/Summaries.lean` | 37 | `borrow_summary_holds` | protocol-specific | — | Endpoint summary for an "unsupported effects" endpoint (claim_revenue, seize). |
+| `PoolAeneas/Proofs/Summaries.lean` | 50 | `withdraw_summary_partial` | protocol-specific | — | Endpoint summary for an "unsupported effects" endpoint (claim_revenue, seize). |
+| `PoolAeneas/Proofs/Summaries.lean` | 68 | `withdraw_zero_amount_closes_dust` | protocol-specific | — | Endpoint summary for an "unsupported effects" endpoint (claim_revenue, seize). |
+| `PoolAeneas/Proofs/Summaries.lean` | 86 | `withdraw_dust_instance` | protocol-specific | — | Endpoint summary for an "unsupported effects" endpoint (claim_revenue, seize). |
+| `PoolAeneas/Proofs/Summaries.lean` | 90 | `repay_summary_holds` | protocol-specific | — | Endpoint summary for an "unsupported effects" endpoint (claim_revenue, seize). |
+| `PoolAeneas/Proofs/Summaries.lean` | 108 | `net_settle_summary_holds` | protocol-specific | — | Endpoint summary for an "unsupported effects" endpoint (claim_revenue, seize). |
+| `PoolAeneas/Proofs/Summaries.lean` | 134 | `recapitalize_summary_holds` | protocol-specific | — | Endpoint summary for an "unsupported effects" endpoint (claim_revenue, seize). |
+| `PoolAeneas/Proofs/Summaries.lean` | 142 | `create_strategy_summary_holds` | protocol-specific | — | Endpoint summary for an "unsupported effects" endpoint (claim_revenue, seize). |
+| `PoolAeneas/Proofs/Summaries.lean` | 158 | `claim_revenue_summary_holds` | protocol-specific | — | Endpoint summary for an "unsupported effects" endpoint (claim_revenue, seize). |
 | `PoolAeneas/Proofs/ValueCeiling.lean` | 18 | `ValueWithin.mono` | protocol-specific | — | Market value ceiling (protocol rule). Needs a written specification. |
 | `PoolAeneas/Proofs/ValueCeiling.lean` | 23 | `ValueWithin.of_entryFits` | protocol-specific | — | Market value ceiling (protocol rule). Needs a written specification. |
 | `PoolAeneas/Proofs/ValueCeiling.lean` | 28 | `ValueCeil.of_le` | protocol-specific | — | Market value ceiling (protocol rule). Needs a written specification. |
@@ -409,14 +409,14 @@ Paths are relative to `verification/aeneas/lean/`.
 | `SorobanBridge/PoolHost.lean` | 678 | `zeroTransferPoolEnvelope_spec` (private) | protocol-specific | — | SAC token balances. SRBL leaves token-balance correspondence open. |
 | `SorobanBridge/PoolHost.lean` | 697 | `outgoingPoolEnvelope_spec` (private) | protocol-specific | — | Host-model bridge lemma (codec, envelope, frame or invariant plumbing). No SRBL counterpart. |
 | `SorobanBridge/PoolHost.lean` | 717 | `twoPartyInboundPoolEnvelope_elim` (private) | protocol-specific | — | Host-model bridge lemma (codec, envelope, frame or invariant plumbing). No SRBL counterpart. |
-| `SorobanBridge/PoolHost.lean` | 745 | `poolSupplyFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks `unsupported_effects` or `no_supported_update`. |
-| `SorobanBridge/PoolHost.lean` | 871 | `poolRepayFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks `unsupported_effects` or `no_supported_update`. |
-| `SorobanBridge/PoolHost.lean` | 916 | `netSettleFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks `unsupported_effects` or `no_supported_update`. |
-| `SorobanBridge/PoolHost.lean` | 970 | `seizeFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks `unsupported_effects` or `no_supported_update`. |
-| `SorobanBridge/PoolHost.lean` | 1014 | `poolRecapitalizeFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks `unsupported_effects` or `no_supported_update`. |
-| `SorobanBridge/PoolHost.lean` | 1051 | `recapitalizeFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks `unsupported_effects` or `no_supported_update`. |
-| `SorobanBridge/PoolHost.lean` | 1080 | `strategyFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks `unsupported_effects` or `no_supported_update`. |
-| `SorobanBridge/PoolHost.lean` | 1125 | `revenueFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks `unsupported_effects` or `no_supported_update`. |
+| `SorobanBridge/PoolHost.lean` | 745 | `poolSupplyFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks "unsupported effects" or "no supported update". |
+| `SorobanBridge/PoolHost.lean` | 871 | `poolRepayFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks "unsupported effects" or "no supported update". |
+| `SorobanBridge/PoolHost.lean` | 916 | `netSettleFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks "unsupported effects" or "no supported update". |
+| `SorobanBridge/PoolHost.lean` | 970 | `seizeFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks "unsupported effects" or "no supported update". |
+| `SorobanBridge/PoolHost.lean` | 1014 | `poolRecapitalizeFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks "unsupported effects" or "no supported update". |
+| `SorobanBridge/PoolHost.lean` | 1051 | `recapitalizeFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks "unsupported effects" or "no supported update". |
+| `SorobanBridge/PoolHost.lean` | 1080 | `strategyFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks "unsupported effects" or "no supported update". |
+| `SorobanBridge/PoolHost.lean` | 1125 | `revenueFlow_accounting_and_isolation` | protocol-specific | — | Host effects of an endpoint that SRBL marks "unsupported effects" or "no supported update". |
 | `SorobanBridge/PoolHost.lean` | 1195 | `requireWasmReceiver_ok` (private) | protocol-specific | — | Host-model bridge lemma (codec, envelope, frame or invariant plumbing). No SRBL counterpart. |
 | `SorobanBridge/PoolHost.lean` | 1202 | `requireWasmReceiver_fail` (private) | protocol-specific | — | Failure or rollback path. SRBL drafts assume one successful call and do not model assertions or `#[only_owner]`. |
 | `SorobanBridge/PoolHost.lean` | 1218 | `requireWasmReceiver_cases` (private) | protocol-specific | — | Host-model bridge lemma (codec, envelope, frame or invariant plumbing). No SRBL counterpart. |
@@ -451,8 +451,8 @@ Paths are relative to `verification/aeneas/lean/`.
 | `SorobanBridge/PoolHost.lean` | 2168 | `flashLoanHostFlow_concrete_nonvacuous` | protocol-specific | — | Concrete witness. No SRBL counterpart. |
 | `SorobanBridge/PoolHost.lean` | 2544 | `poolMutatorFlow_conserves_sac` (private) | protocol-specific | — | SAC token balances. SRBL leaves token-balance correspondence open. |
 | `SorobanBridge/PoolHost.lean` | 2600 | `inbound_refund_conserves_sac` (private) | protocol-specific | — | SAC token balances. SRBL leaves token-balance correspondence open. |
-| `SorobanBridge/PoolHost.lean` | 2625 | `repay_accounting_net_eq` (private) | protocol-specific | — | Host effects of an endpoint that SRBL marks `unsupported_effects` or `no_supported_update`. |
-| `SorobanBridge/PoolHost.lean` | 2648 | `recapitalize_accounting_net_eq` (private) | protocol-specific | — | Host effects of an endpoint that SRBL marks `unsupported_effects` or `no_supported_update`. |
+| `SorobanBridge/PoolHost.lean` | 2625 | `repay_accounting_net_eq` (private) | protocol-specific | — | Host effects of an endpoint that SRBL marks "unsupported effects" or "no supported update". |
+| `SorobanBridge/PoolHost.lean` | 2648 | `recapitalize_accounting_net_eq` (private) | protocol-specific | — | Host effects of an endpoint that SRBL marks "unsupported effects" or "no supported update". |
 | `SorobanBridge/PoolHost.lean` | 2670 | `supplyFlow_conserves_sac_balances` | protocol-specific | — | SAC token balances. SRBL leaves token-balance correspondence open. |
 | `SorobanBridge/PoolHost.lean` | 2696 | `withdrawFlow_conserves_sac_balances` | protocol-specific | — | SAC token balances. SRBL leaves token-balance correspondence open. |
 | `SorobanBridge/PoolHost.lean` | 2710 | `borrowFlow_conserves_sac_balances` | protocol-specific | — | SAC token balances. SRBL leaves token-balance correspondence open. |
