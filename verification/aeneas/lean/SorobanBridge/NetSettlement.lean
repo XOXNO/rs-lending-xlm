@@ -289,118 +289,24 @@ theorem scaledOnlyCodec_rejects_raw_debt (key : RuntimeVal) (raw : RawDebtPositi
       (rawDebtCodec.encodeValue [(key, raw)]) = .error .unexpectedType := by
   simp [sideCodec, rawDebtCodec, encodeRawDebt]
 
-private def readAt {K V E : Type} (env : EnvState) (contract : Auth.ContractId)
-    (codec : Storage.Codec K RuntimeVal V RuntimeVal E) (key : K) :=
-  storageGet (withContractEnv env contract) .persistent codec key
-
-/-- A missing persistent slot returns `none` when that particular slot is
-readable. This requires only one footprint entry, not access to every account. -/
-private theorem readAt_empty_slot {K V E : Type} (env : EnvState)
-    (contract : Auth.ContractId)
-    (codec : Storage.Codec K RuntimeVal V RuntimeVal E) (key : K)
-    (hAbsent : env.state.store
-      ⟨contract, .persistent, codec.encodeKey key⟩ = none)
-    (hReadable : env.ctx.storage.footprint
-      ⟨contract, .persistent, codec.encodeKey key⟩ = some .readOnly ∨
-      env.ctx.storage.footprint
-      ⟨contract, .persistent, codec.encodeKey key⟩ = some .readWrite) :
-    readAt env contract codec key = ok none := by
-  rcases hReadable with hReadable | hReadable <;>
-    simp [readAt, storageGet, Storage.get, Storage.has,
-      SorobanLean.Host.Storage.hasContractData,
-      SorobanLean.Host.Storage.valueAt,
-      SorobanLean.Host.Storage.enforce,
-      SorobanLean.Host.Storage.Access.permits,
-      SorobanLean.Host.Storage.Context.slot,
-      withContractEnv, withContractCtx, hAbsent, hReadable]
-
-/-- A permitted host read is precisely the decode of its persistent store
-slot. The right-hand side does not depend on the transaction footprint. -/
-private theorem readAt_eq_slot_decode {K V E : Type} (env : EnvState)
-    (contract : Auth.ContractId)
-    (codec : Storage.Codec K RuntimeVal V RuntimeVal E) (key : K)
-    (hReadable : env.ctx.storage.footprint
-      ⟨contract, .persistent, codec.encodeKey key⟩ = some .readOnly ∨
-      env.ctx.storage.footprint
-      ⟨contract, .persistent, codec.encodeKey key⟩ = some .readWrite) :
-    readAt env contract codec key =
-      match env.state.store ⟨contract, .persistent, codec.encodeKey key⟩ with
-      | none => ok none
-      | some entry =>
-          match codec.decodeValue entry.value with
-          | .ok value => ok (some value)
-          | .error _ => fail .panic := by
-  rcases hReadable with hReadable | hReadable <;>
-    simp [readAt, storageGet, Storage.get, Storage.has,
-      SorobanLean.Host.Storage.hasContractData,
-      SorobanLean.Host.Storage.getContractData,
-      SorobanLean.Host.Storage.valueAt,
-      SorobanLean.Host.Storage.enforce,
-      SorobanLean.Host.Storage.Access.permits,
-      SorobanLean.Host.Storage.Context.slot,
-      withContractEnv, withContractCtx, hReadable]
-  all_goals
-    cases hSlot : env.state.store
-      ⟨contract, .persistent, codec.encodeKey key⟩ with
-    | none => simp
-    | some entry =>
-        have hPure : (pure entry.value :
-            Except SorobanLean.Host.Storage.Error RuntimeVal) =
-            .ok entry.value := rfl
-        cases hDecode : codec.decodeValue entry.value <;>
-          simp [hDecode, hPure, Except.map, Except.mapError]
-
 private theorem readAt_frame {K V E : Type} {before after : EnvState} {contract : Auth.ContractId}
     {codec : Storage.Codec K RuntimeVal V RuntimeVal E} {key : K}
     (hCtx : after.ctx = before.ctx)
     (hSlot : after.state.store ⟨contract, .persistent, codec.encodeKey key⟩ =
       before.state.store ⟨contract, .persistent, codec.encodeKey key⟩) :
-    readAt after contract codec key = readAt before contract codec key := by
-  exact storageGet_congr_slot (by simp [withContractEnv, hCtx]) hSlot
-
-private theorem readAt_after_set {K V E : Type} {before after : EnvState} {contract : Auth.ContractId}
-    {codec : Storage.Codec K RuntimeVal V RuntimeVal E} {key : K} {value : V}
-    (hSet : storageSetOn before contract codec key value = ok after)
-    (hCodec : codec.decodeValue (codec.encodeValue value) = .ok value) :
-    readAt after contract codec key = ok (some value) := by
-  unfold storageSetOn at hSet
-  obtain ⟨mid, hWrite, hRet⟩ := result_bind_ok hSet
-  simp only [ok.injEq] at hRet
-  subst after
-  have hCtx := storageSet_preserves_ctx hWrite
-  unfold readAt
-  have hEnv : withContractEnv { before with state := mid.state } contract = mid := by
-    cases mid
-    simp_all only [withContractEnv]
-  rw [hEnv]
-  exact storageGet_after_set hWrite hCodec
-
-private theorem readAt_after_remove {K V E : Type} {before after : EnvState} {contract : Auth.ContractId}
-    {codec : Storage.Codec K RuntimeVal V RuntimeVal E} {key : K}
-    (hRemove : storageRemoveOn before contract codec key = ok after) :
-    readAt after contract codec key = ok none := by
-  unfold storageRemoveOn at hRemove
-  obtain ⟨mid, hWrite, hRet⟩ := result_bind_ok hRemove
-  simp only [ok.injEq] at hRet
-  subst after
-  have hCtx := storageRemove_preserves_ctx hWrite
-  unfold readAt
-  have hEnv : withContractEnv { before with state := mid.state } contract = mid := by
-    cases mid
-    simp_all only [withContractEnv]
-  rw [hEnv]
-  exact storageGet_after_remove hWrite
+    storageGetOn after contract codec key = storageGetOn before contract codec key :=
+  storageGetOn_congr_slot (by rw [hCtx]) hSlot
 
 /-- Raw controller map reads use the production-shaped value codecs. An absent
 slot is the empty map, matching `storage::get_*_positions`. -/
 def readRawSupply (env : EnvState) (controller : Auth.ContractId)
     (account : Std.U64) : Result RawSupplyMap := do
-  let value ← readAt env controller rawSupplyCodec account
+  let value ← storageGetOn env controller rawSupplyCodec account
   ok (value.getD [])
 
 def readRawDebt (env : EnvState) (controller : Auth.ContractId)
     (account : Std.U64) : Result RawDebtMap := do
-  let value ← readAt env controller rawDebtCodec account
+  let value ← storageGetOn env controller rawDebtCodec account
   ok (value.getD [])
 
 theorem readRawSupply_empty_slot (env : EnvState)
@@ -412,7 +318,7 @@ theorem readRawSupply_empty_slot (env : EnvState)
       env.ctx.storage.footprint
       ⟨controller, .persistent, rawSupplyCodec.encodeKey account⟩ = some .readWrite) :
     readRawSupply env controller account = ok [] := by
-  simp [readRawSupply, readAt_empty_slot env controller rawSupplyCodec
+  simp [readRawSupply, storageGetOn_empty_slot env controller rawSupplyCodec
     account hAbsent hReadable]
 
 theorem readRawDebt_empty_slot (env : EnvState)
@@ -424,7 +330,7 @@ theorem readRawDebt_empty_slot (env : EnvState)
       env.ctx.storage.footprint
       ⟨controller, .persistent, rawDebtCodec.encodeKey account⟩ = some .readWrite) :
     readRawDebt env controller account = ok [] := by
-  simp [readRawDebt, readAt_empty_slot env controller rawDebtCodec
+  simp [readRawDebt, storageGetOn_empty_slot env controller rawDebtCodec
     account hAbsent hReadable]
 
 def writeRawSupply (env : EnvState) (controller : Auth.ContractId)
@@ -466,11 +372,11 @@ theorem readRawSupply_after_write {env next : EnvState} {controller : Auth.Contr
   cases positions with
   | nil =>
     unfold readRawSupply
-    rw [readAt_after_remove h, bind_ok]
+    rw [storageGetOn_after_removeOn h, bind_ok]
     rfl
   | cons head tail =>
     unfold readRawSupply
-    rw [readAt_after_set h (rawSupplyCodec_roundtrip _), bind_ok]
+    rw [storageGetOn_after_setOn h (rawSupplyCodec_roundtrip _), bind_ok]
     rfl
 
 theorem readRawDebt_after_write {env next : EnvState} {controller : Auth.ContractId}
@@ -480,11 +386,11 @@ theorem readRawDebt_after_write {env next : EnvState} {controller : Auth.Contrac
   cases positions with
   | nil =>
     unfold readRawDebt
-    rw [readAt_after_remove h, bind_ok]
+    rw [storageGetOn_after_removeOn h, bind_ok]
     rfl
   | cons head tail =>
     unfold readRawDebt
-    rw [readAt_after_set h (rawDebtCodec_roundtrip _), bind_ok]
+    rw [storageGetOn_after_setOn h (rawDebtCodec_roundtrip _), bind_ok]
     rfl
 
 private def writeSide (env : EnvState) (controller : Auth.ContractId) (side : String)
@@ -495,7 +401,7 @@ private def writeSide (env : EnvState) (controller : Auth.ContractId) (side : St
 
 private def readSide (env : EnvState) (controller : Auth.ContractId) (side : String)
     (account : Std.U64) : Result PositionMap := do
-  let value ← readAt env controller (sideCodec side) account
+  let value ← storageGetOn env controller (sideCodec side) account
   ok (value.getD [])
 
 private theorem readSide_after_write {env next : EnvState} {controller : Auth.ContractId}
@@ -505,11 +411,11 @@ private theorem readSide_after_write {env next : EnvState} {controller : Auth.Co
   cases positions with
   | nil =>
     unfold readSide
-    rw [readAt_after_remove h, bind_ok]
+    rw [storageGetOn_after_removeOn h, bind_ok]
     rfl
   | cons head tail =>
     unfold readSide
-    rw [readAt_after_set h (sideCodec_roundtrip side _), bind_ok]
+    rw [storageGetOn_after_setOn h (sideCodec_roundtrip side _), bind_ok]
     rfl
 
 private theorem writeSide_frame {env next : EnvState} {controller : Auth.ContractId}
@@ -519,7 +425,7 @@ private theorem writeSide_frame {env next : EnvState} {controller : Auth.Contrac
     {codec : Storage.Codec K RuntimeVal V RuntimeVal E} {key : K}
     (hNe : (⟨contract, .persistent, codec.encodeKey key⟩ : Storage.Slot Auth.ContractId RuntimeVal) ≠
       ⟨controller, .persistent, (sideCodec side).encodeKey account⟩) :
-    readAt next contract codec key = readAt env contract codec key := by
+    storageGetOn next contract codec key = storageGetOn env contract codec key := by
   cases positions with
   | nil => exact readAt_frame (storageRemoveOn_preserves_ctx h) (storageRemoveOn_preserves_other_slots h _ hNe)
   | cons head tail => exact readAt_frame (storageSetOn_preserves_ctx h) (storageSetOn_preserves_other_slots h _ hNe)
@@ -666,7 +572,7 @@ def readSettlement (scope : SettlementScope) (key : types.pool.HubAssetKey) (env
     Result (PositionMap × PositionMap × types.pool.MarketStateSnapshot) := do
   let supply ← readSide env scope.controller "SupplyPositions" scope.account
   let debt ← readSide env scope.controller "BorrowPositions" scope.account
-  let market ← readAt env scope.pool marketCodec key
+  let market ← storageGetOn env scope.pool marketCodec key
   match market with
   | some value => ok (supply, debt, value)
   | none => fail .panic
@@ -741,7 +647,7 @@ theorem readSettlement_after_commit (scope : SettlementScope) (key : types.pool.
   unfold commitAccountMarket at hCommit
   obtain ⟨afterPool, hPool, hCommit⟩ := result_bind_ok hCommit
   obtain ⟨afterSupply, hSupply, hDebt⟩ := result_bind_ok hCommit
-  have hPoolRead := readAt_after_set hPool (marketCodec_roundtrip snapshot hFits)
+  have hPoolRead := storageGetOn_after_setOn hPool (marketCodec_roundtrip snapshot hFits)
   have hSupplyRead := readSide_after_write hSupply
   have hDebtRead := readSide_after_write hDebt
   have hPoolSupply := writeSide_frame hSupply (contract := scope.pool) (codec := marketCodec)
@@ -782,7 +688,7 @@ def readCreditCollateral (scope : SettlementScope) (receiver : Std.U64)
     Result (PositionMap × PositionMap × types.pool.MarketStateSnapshot) := do
   let debtorSupply ← readSide env scope.controller "SupplyPositions" scope.account
   let receiverSupply ← readSide env scope.controller "SupplyPositions" receiver
-  let market ← readAt env scope.pool marketCodec key
+  let market ← storageGetOn env scope.pool marketCodec key
   match market with
   | some value => ok (debtorSupply, receiverSupply, value)
   | none => fail .panic
@@ -857,7 +763,7 @@ theorem readSettlement_after_supply_commit (scope : SettlementScope)
     readSettlement scope key next = ok (supply, oldDebt, snapshot) := by
   unfold commitSupplyMarket at hCommit
   obtain ⟨afterPool, hPool, hSupply⟩ := result_bind_ok hCommit
-  have hPoolRead := readAt_after_set hPool (marketCodec_roundtrip snapshot hFits)
+  have hPoolRead := storageGetOn_after_setOn hPool (marketCodec_roundtrip snapshot hFits)
   have hSupplyRead := readSide_after_write hSupply
   have hDebtPool := readSide_after_pool_write scope.controller scope.pool
     "BorrowPositions" scope.account key snapshot hContracts hPool
@@ -884,7 +790,7 @@ theorem readSettlement_after_debt_commit (scope : SettlementScope)
     readSettlement scope key next = ok (oldSupply, debt, snapshot) := by
   unfold commitDebtMarket at hCommit
   obtain ⟨afterPool, hPool, hDebt⟩ := result_bind_ok hCommit
-  have hPoolRead := readAt_after_set hPool (marketCodec_roundtrip snapshot hFits)
+  have hPoolRead := storageGetOn_after_setOn hPool (marketCodec_roundtrip snapshot hFits)
   have hDebtRead := readSide_after_write hDebt
   have hSupplyPool := readSide_after_pool_write scope.controller scope.pool
     "SupplyPositions" scope.account key snapshot hContracts hPool
@@ -1028,7 +934,7 @@ def readRawSettlement (scope : SettlementScope) (key : types.pool.HubAssetKey)
     Result (RawSupplyMap × RawDebtMap × types.pool.MarketStateSnapshot) := do
   let supply ← readRawSupply env scope.controller scope.account
   let debt ← readRawDebt env scope.controller scope.account
-  let market ← readAt env scope.pool marketCodec key
+  let market ← storageGetOn env scope.pool marketCodec key
   match market with
   | some value => ok (supply, debt, value)
   | none => fail .panic
@@ -1048,7 +954,7 @@ private theorem rawSupplyWrite_frame {env next : EnvState} {controller : Auth.Co
     {otherCodec : Storage.Codec K RuntimeVal V RuntimeVal E} {key : K}
     (hNe : (⟨contract, .persistent, otherCodec.encodeKey key⟩ : Storage.Slot Auth.ContractId RuntimeVal) ≠
       ⟨controller, .persistent, rawSupplyCodec.encodeKey account⟩) :
-    readAt next contract otherCodec key = readAt env contract otherCodec key := by
+    storageGetOn next contract otherCodec key = storageGetOn env contract otherCodec key := by
   cases positions with
   | nil =>
     exact readAt_frame (storageRemoveOn_preserves_ctx h)
@@ -1064,7 +970,7 @@ private theorem rawDebtWrite_frame {env next : EnvState} {controller : Auth.Cont
     {otherCodec : Storage.Codec K RuntimeVal V RuntimeVal E} {key : K}
     (hNe : (⟨contract, .persistent, otherCodec.encodeKey key⟩ : Storage.Slot Auth.ContractId RuntimeVal) ≠
       ⟨controller, .persistent, rawDebtCodec.encodeKey account⟩) :
-    readAt next contract otherCodec key = readAt env contract otherCodec key := by
+    storageGetOn next contract otherCodec key = storageGetOn env contract otherCodec key := by
   cases positions with
   | nil =>
     exact readAt_frame (storageRemoveOn_preserves_ctx h)
@@ -1084,7 +990,7 @@ theorem readRawSettlement_after_commit (scope : SettlementScope)
   unfold commitRawAccountMarket at hCommit
   obtain ⟨afterPool, hPool, hCommit⟩ := result_bind_ok hCommit
   obtain ⟨afterSupply, hSupply, hDebt⟩ := result_bind_ok hCommit
-  have hPoolRead := readAt_after_set hPool (marketCodec_roundtrip snapshot hFits)
+  have hPoolRead := storageGetOn_after_setOn hPool (marketCodec_roundtrip snapshot hFits)
   have hSupplyRead := readRawSupply_after_write hSupply
   have hDebtRead := readRawDebt_after_write hDebt
   have hPoolSupply := rawSupplyWrite_frame hSupply
@@ -1129,7 +1035,7 @@ def readProductionSettlement (scope : SettlementScope) (key : ProductionMarketKe
     (env : EnvState) : Result (RawSupplyMap × RawDebtMap × types.pool.PoolStateRaw) := do
   let supply ← readRawSupply env scope.controller scope.account
   let debt ← readRawDebt env scope.controller scope.account
-  let market ← readAt env scope.pool productionPoolStateCodec key
+  let market ← storageGetOn env scope.pool productionPoolStateCodec key
   match market with
   | some value => ok (supply, debt, value)
   | none => fail .panic
@@ -1141,7 +1047,7 @@ private theorem readProductionSettlement_side_reads (scope : SettlementScope)
     (hRead : readProductionSettlement scope key env = ok (supply, debt, state)) :
     readRawSupply env scope.controller scope.account = ok supply ∧
     readRawDebt env scope.controller scope.account = ok debt ∧
-    readAt env scope.pool productionPoolStateCodec key = ok (some state) := by
+    storageGetOn env scope.pool productionPoolStateCodec key = ok (some state) := by
   unfold readProductionSettlement at hRead
   obtain ⟨readSupply, hSupply, hRead⟩ := result_bind_ok hRead
   obtain ⟨readDebt, hDebt, hRead⟩ := result_bind_ok hRead
@@ -1224,7 +1130,7 @@ theorem readProductionSettlement_after_commit (scope : SettlementScope)
   unfold commitProductionSettlement at hCommit
   obtain ⟨afterPool, hPool, hCommit⟩ := result_bind_ok hCommit
   obtain ⟨afterSupply, hSupply, hDebt⟩ := result_bind_ok hCommit
-  have hPoolRead := readAt_after_set hPool (productionPoolStateCodec_roundtrip state)
+  have hPoolRead := storageGetOn_after_setOn hPool (productionPoolStateCodec_roundtrip state)
   have hSupplyRead := readRawSupply_after_write hSupply
   have hDebtRead := readRawDebt_after_write hDebt
   have hPoolSupply := rawSupplyWrite_frame hSupply
@@ -1259,7 +1165,7 @@ theorem readProductionSettlement_after_supply_commit (scope : SettlementScope)
     readProductionSettlement scope key next = ok (supply, oldDebt, state) := by
   unfold commitProductionSupplyMarket at hCommit
   obtain ⟨afterPool, hPool, hSupply⟩ := result_bind_ok hCommit
-  have hPoolRead := readAt_after_set hPool (productionPoolStateCodec_roundtrip state)
+  have hPoolRead := storageGetOn_after_setOn hPool (productionPoolStateCodec_roundtrip state)
   have hSupplyRead := readRawSupply_after_write hSupply
   have hPoolSupply := rawSupplyWrite_frame hSupply
     (contract := scope.pool) (otherCodec := productionPoolStateCodec)
@@ -1300,7 +1206,7 @@ theorem readProductionSettlement_after_debt_commit (scope : SettlementScope)
     readProductionSettlement scope key next = ok (oldSupply, debt, state) := by
   unfold commitProductionDebtMarket at hCommit
   obtain ⟨afterPool, hPool, hDebt⟩ := result_bind_ok hCommit
-  have hPoolRead := readAt_after_set hPool (productionPoolStateCodec_roundtrip state)
+  have hPoolRead := storageGetOn_after_setOn hPool (productionPoolStateCodec_roundtrip state)
   have hDebtRead := readRawDebt_after_write hDebt
   have hPoolDebt := rawDebtWrite_frame hDebt
     (contract := scope.pool) (otherCodec := productionPoolStateCodec)
@@ -1537,7 +1443,7 @@ theorem readProductionTransferLiquidation_after_repay
       ok afterRepay) :
     readProductionSettlement scope key afterRepay =
       ok (oldSupply, oldDebt, repayState) := by
-  have hPool := readAt_after_set hRepay (productionPoolStateCodec_roundtrip repayState)
+  have hPool := storageGetOn_after_setOn hRepay (productionPoolStateCodec_roundtrip repayState)
   have hSupplyFrame : readRawSupply afterRepay scope.controller scope.account =
       readRawSupply env scope.controller scope.account := by
     unfold readRawSupply
@@ -1635,7 +1541,7 @@ def readProductionCreditCollateral (scope : SettlementScope)
     Result (RawSupplyMap × RawSupplyMap × types.pool.PoolStateRaw) := do
   let debtorSupply ← readRawSupply env scope.controller scope.account
   let receiverSupply ← readRawSupply env scope.controller receiver
-  let market ← readAt env scope.pool productionPoolStateCodec key
+  let market ← storageGetOn env scope.pool productionPoolStateCodec key
   match market with
   | some value => ok (debtorSupply, receiverSupply, value)
   | none => fail .panic
@@ -1661,7 +1567,7 @@ theorem readProductionCreditLiquidation_after_commit (scope : SettlementScope)
   obtain ⟨afterCollateralPool, hCollateralPool, hCommit⟩ := result_bind_ok hCommit
   obtain ⟨afterDebtorSupply, hDebtorSupply, hCommit⟩ := result_bind_ok hCommit
   obtain ⟨afterDebtorDebt, hDebtorDebt, hReceiverSupply⟩ := result_bind_ok hCommit
-  have hPoolRead := readAt_after_set hCollateralPool
+  have hPoolRead := storageGetOn_after_setOn hCollateralPool
     (productionPoolStateCodec_roundtrip collateralState)
   have hDebtorSupplyRead := readRawSupply_after_write hDebtorSupply
   have hDebtorDebtRead := readRawDebt_after_write hDebtorDebt
@@ -1708,7 +1614,7 @@ theorem readProductionCreditLiquidation_after_commit (scope : SettlementScope)
       ok debtorDebt := by
     unfold readRawDebt at hDebtorDebtRead ⊢
     rw [hDebtAfterReceiver, hDebtorDebtRead]
-  have hPoolNext : readAt next scope.pool productionPoolStateCodec collateralKey =
+  have hPoolNext : storageGetOn next scope.pool productionPoolStateCodec collateralKey =
       ok (some collateralState) := by
     rw [hPoolAfterReceiver, hPoolAfterDebtorDebt,
       hPoolAfterDebtorSupply, hPoolRead]
@@ -1730,7 +1636,7 @@ theorem readProductionCreditLiquidation_debt_market (scope : SettlementScope)
     (hCommit : commitProductionCreditLiquidation scope receiver debtKey
       collateralKey env debtState collateralState debtorSupply debtorDebt
       receiverSupply = ok next) :
-    readAt next scope.pool productionPoolStateCodec debtKey =
+    storageGetOn next scope.pool productionPoolStateCodec debtKey =
       ok (some (if debtKey = collateralKey then collateralState else debtState)) := by
   unfold commitProductionCreditLiquidation at hCommit
   obtain ⟨afterDebtPool, hDebtPool, hCommit⟩ := result_bind_ok hCommit
@@ -1752,7 +1658,7 @@ theorem readProductionCreditLiquidation_debt_market (scope : SettlementScope)
   rw [hPoolAfterReceiver, hPoolAfterDebtorDebt, hPoolAfterDebtorSupply]
   by_cases hSame : debtKey = collateralKey
   · subst collateralKey
-    simpa using readAt_after_set hCollateralPool
+    simpa using storageGetOn_after_setOn hCollateralPool
       (productionPoolStateCodec_roundtrip collateralState)
   · have hNe : (⟨scope.pool, .persistent,
         productionPoolStateCodec.encodeKey debtKey⟩ :
@@ -1765,7 +1671,7 @@ theorem readProductionCreditLiquidation_debt_market (scope : SettlementScope)
     have hFrame := readAt_frame (storageSetOn_preserves_ctx hCollateralPool)
       (storageSetOn_preserves_other_slots hCollateralPool _ hNe)
     rw [hFrame]
-    simpa [hSame] using readAt_after_set hDebtPool
+    simpa [hSame] using storageGetOn_after_setOn hDebtPool
       (productionPoolStateCodec_roundtrip debtState)
 
 /-- When the credit liquidation has no protocol-fee seizure entry, production
@@ -1836,7 +1742,7 @@ theorem readProductionCreditCollateral_after_commit (scope : SettlementScope)
   unfold commitProductionCreditCollateral at hCommit
   obtain ⟨afterPool, hPool, hCommit⟩ := result_bind_ok hCommit
   obtain ⟨afterDebtor, hDebtor, hReceiver⟩ := result_bind_ok hCommit
-  have hPoolRead := readAt_after_set hPool (productionPoolStateCodec_roundtrip state)
+  have hPoolRead := storageGetOn_after_setOn hPool (productionPoolStateCodec_roundtrip state)
   have hDebtorRead := readRawSupply_after_write hDebtor
   have hReceiverRead := readRawSupply_after_write hReceiver
   have hDebtorFrame := rawSupplyWrite_frame hReceiver
@@ -2712,7 +2618,7 @@ state slot. The address and hub identity live in the encoded storage key. -/
 def StoredProductionPoolMarkets {markets : Nat} (pool : Auth.ContractId)
     (keys : Fin markets → ProductionMarketKey)
     (env : EnvState) (caches : Fin markets → market_cache.Cache) : Prop :=
-  ∀ market, readAt env pool productionPoolStateCodec (keys market) =
+  ∀ market, storageGetOn env pool productionPoolStateCodec (keys market) =
     ok (some (rawStateOfSnapshot (snapOf (caches market))))
 
 /-- Cache-load storage relation, including the last accrual timestamp. This
@@ -2720,7 +2626,7 @@ allows a market to be read after elapsed time and before `global_sync`. -/
 def StoredProductionPoolCacheMarkets {markets : Nat} (pool : Auth.ContractId)
     (keys : Fin markets → ProductionMarketKey)
     (env : EnvState) (caches : Fin markets → market_cache.Cache) : Prop :=
-  ∀ market, readAt env pool productionPoolStateCodec (keys market) =
+  ∀ market, storageGetOn env pool productionPoolStateCodec (keys market) =
     ok (some (rawStateOfCache (caches market)))
 
 theorem StoredProductionPoolMarkets.to_cache_of_current {markets : Nat}
@@ -2739,13 +2645,13 @@ theorem StoredProductionPoolMarkets.to_cache_of_current {markets : Nat}
 def loadCacheFromHost (env : EnvState) (pool : Auth.ContractId)
     (key : ProductionMarketKey) (template : market_cache.Cache)
     (now : Std.U64) : Result (Option market_cache.Cache) := do
-  let raw? ← readAt env pool productionPoolStateCodec key
+  let raw? ← storageGetOn env pool productionPoolStateCodec key
   ok (raw?.map (cacheFromStoredRaw template now))
 
 theorem loadCacheFromHost_of_read (env : EnvState) (pool : Auth.ContractId)
     (key : ProductionMarketKey) (template : market_cache.Cache)
     (now : Std.U64) (raw : types.pool.PoolStateRaw)
-    (hRead : readAt env pool productionPoolStateCodec key = ok (some raw)) :
+    (hRead : storageGetOn env pool productionPoolStateCodec key = ok (some raw)) :
     loadCacheFromHost env pool key template now =
       ok (some (cacheFromStoredRaw template now raw)) := by
   simp [loadCacheFromHost, hRead]
@@ -2753,7 +2659,7 @@ theorem loadCacheFromHost_of_read (env : EnvState) (pool : Auth.ContractId)
 theorem loadCacheFromHost_of_stored_cache (env : EnvState)
     (pool : Auth.ContractId) (key : ProductionMarketKey)
     (cache : market_cache.Cache)
-    (hStored : readAt env pool productionPoolStateCodec key =
+    (hStored : storageGetOn env pool productionPoolStateCodec key =
       ok (some (rawStateOfCache cache))) :
     loadCacheFromHost env pool key cache cache.current_timestamp =
       ok (some cache) := by
@@ -2770,7 +2676,7 @@ theorem loadCacheFromHost_after_write (env next : EnvState)
     loadCacheFromHost next pool key template now =
       ok (some (cacheFromStoredRaw template now raw)) := by
   exact loadCacheFromHost_of_read next pool key template now raw
-    (readAt_after_set hWrite (productionPoolStateCodec_roundtrip raw))
+    (storageGetOn_after_setOn hWrite (productionPoolStateCodec_roundtrip raw))
 
 theorem loadCacheFromHost_after_write_projects (env next : EnvState)
     (pool : Auth.ContractId) (key : ProductionMarketKey)
@@ -2801,8 +2707,8 @@ theorem StoredProductionPoolMarkets.after_production_commit {markets : Nat}
   obtain ⟨afterPool, hPool, hCommit⟩ := result_bind_ok hCommit
   obtain ⟨afterSupply, hSupply, hDebt⟩ := result_bind_ok hCommit
   intro other
-  have hPoolFrame : readAt next scope.pool productionPoolStateCodec (keys other) =
-      readAt afterPool scope.pool productionPoolStateCodec (keys other) := by
+  have hPoolFrame : storageGetOn next scope.pool productionPoolStateCodec (keys other) =
+      storageGetOn afterPool scope.pool productionPoolStateCodec (keys other) := by
     rw [rawDebtWrite_frame hDebt (contract := scope.pool)
       (otherCodec := productionPoolStateCodec) (key := keys other)
       (fun h => hContracts (congrArg Storage.Slot.contract h).symm)]
@@ -2813,7 +2719,7 @@ theorem StoredProductionPoolMarkets.after_production_commit {markets : Nat}
   · subst other
     rw [hPoolFrame]
     simpa only [Function.update_self, ← hKey] using
-      (readAt_after_set hPool (productionPoolStateCodec_roundtrip
+      (storageGetOn_after_setOn hPool (productionPoolStateCodec_roundtrip
         (rawStateOfSnapshot (snapOf c'))))
   · have hNeKey : productionPoolStateCodec.encodeKey (keys other) ≠
         productionPoolStateCodec.encodeKey key := by
@@ -2854,7 +2760,7 @@ theorem StoredProductionPoolMarkets.after_production_supply_commit {markets : Na
   · subst other
     rw [hPoolFrame]
     simpa only [Function.update_self, ← hKey] using
-      (readAt_after_set hPool (productionPoolStateCodec_roundtrip
+      (storageGetOn_after_setOn hPool (productionPoolStateCodec_roundtrip
         (rawStateOfSnapshot (snapOf c'))))
   · have hNeKey : productionPoolStateCodec.encodeKey (keys other) ≠
         productionPoolStateCodec.encodeKey key := by
@@ -2895,7 +2801,7 @@ theorem StoredProductionPoolMarkets.after_production_debt_commit {markets : Nat}
   · subst other
     rw [hPoolFrame]
     simpa only [Function.update_self, ← hKey] using
-      (readAt_after_set hPool (productionPoolStateCodec_roundtrip
+      (storageGetOn_after_setOn hPool (productionPoolStateCodec_roundtrip
         (rawStateOfSnapshot (snapOf c'))))
   · have hNeKey : productionPoolStateCodec.encodeKey (keys other) ≠
         productionPoolStateCodec.encodeKey key := by
@@ -2932,8 +2838,8 @@ theorem StoredProductionPoolMarkets.after_production_credit_commit {markets : Na
   obtain ⟨afterPool, hPool, hCommit⟩ := result_bind_ok hCommit
   obtain ⟨afterDebtor, hDebtor, hReceiver⟩ := result_bind_ok hCommit
   intro other
-  have hPoolFrame : readAt next scope.pool productionPoolStateCodec (keys other) =
-      readAt afterPool scope.pool productionPoolStateCodec (keys other) := by
+  have hPoolFrame : storageGetOn next scope.pool productionPoolStateCodec (keys other) =
+      storageGetOn afterPool scope.pool productionPoolStateCodec (keys other) := by
     rw [rawSupplyWrite_frame hReceiver (contract := scope.pool)
       (otherCodec := productionPoolStateCodec) (key := keys other)
       (fun h => hContracts (congrArg Storage.Slot.contract h).symm)]
@@ -2944,7 +2850,7 @@ theorem StoredProductionPoolMarkets.after_production_credit_commit {markets : Na
   · subst other
     rw [hPoolFrame]
     simpa only [Function.update_self, ← hKey] using
-      (readAt_after_set hPool (productionPoolStateCodec_roundtrip
+      (storageGetOn_after_setOn hPool (productionPoolStateCodec_roundtrip
         (rawStateOfSnapshot (snapOf c'))))
   · have hNeKey : productionPoolStateCodec.encodeKey (keys other) ≠
         productionPoolStateCodec.encodeKey key := by
@@ -3141,7 +3047,7 @@ Encoded market keys must be distinct when using this predicate inductively. -/
 def StoredPoolMarkets {markets : Nat} (pool : Auth.ContractId)
     (keys : Fin markets → types.pool.HubAssetKey)
     (env : EnvState) (caches : Fin markets → market_cache.Cache) : Prop :=
-  ∀ market, readAt env pool marketCodec (keys market) =
+  ∀ market, storageGetOn env pool marketCodec (keys market) =
     ok (some (snapOf (caches market)))
 
 /-- A successful pool write replaces the selected stored snapshot and leaves
@@ -3161,7 +3067,7 @@ theorem StoredPoolMarkets.after_write {markets : Nat}
   by_cases hSame : other = market
   · subst other
     simpa only [StoredPoolMarkets, Function.update_self, ← hKey] using
-      (readAt_after_set hWrite (marketCodec_roundtrip (snapOf c') hFits))
+      (storageGetOn_after_setOn hWrite (marketCodec_roundtrip (snapOf c') hFits))
   · have hNeKey : marketCodec.encodeKey (keys other) ≠ marketCodec.encodeKey key := by
       rw [hKey]
       intro heq
@@ -4315,7 +4221,7 @@ theorem readCreditCollateral_after_commit (scope : SettlementScope) (receiver : 
   unfold commitCreditCollateral at hCommit
   obtain ⟨afterPool, hPool, hCommit⟩ := result_bind_ok hCommit
   obtain ⟨afterDebtor, hDebtor, hReceiver⟩ := result_bind_ok hCommit
-  have hPoolRead := readAt_after_set hPool (marketCodec_roundtrip snapshot hFits)
+  have hPoolRead := storageGetOn_after_setOn hPool (marketCodec_roundtrip snapshot hFits)
   have hDebtorRead := readSide_after_write hDebtor
   have hReceiverRead := readSide_after_write hReceiver
   have hPoolDebtor := writeSide_frame hDebtor (contract := scope.pool)
@@ -5873,9 +5779,9 @@ theorem read_after_bad_debt_pool_batch (pool : Auth.ContractId)
     (key : ProductionMarketKey)
     (writes : List (ProductionMarketKey × types.pool.PoolStateRaw))
     (env next : EnvState) (initial : Option types.pool.PoolStateRaw)
-    (hRead : readAt env pool productionPoolStateCodec key = ok initial)
+    (hRead : storageGetOn env pool productionPoolStateCodec key = ok initial)
     (hBatch : commitProductionBadDebtPoolBatch pool writes env = ok next) :
-    readAt next pool productionPoolStateCodec key =
+    storageGetOn next pool productionPoolStateCodec key =
       ok (badDebtBatchLatest key initial writes) := by
   induction writes generalizing env initial with
   | nil =>
@@ -5886,12 +5792,12 @@ theorem read_after_bad_debt_pool_batch (pool : Auth.ContractId)
       rcases head with ⟨writtenKey, state⟩
       simp only [commitProductionBadDebtPoolBatch] at hBatch
       obtain ⟨mid, hWrite, hRest⟩ := result_bind_ok hBatch
-      have hMid : readAt mid pool productionPoolStateCodec key =
+      have hMid : storageGetOn mid pool productionPoolStateCodec key =
           ok (if writtenKey = key then some state else initial) := by
         by_cases hSame : writtenKey = key
         · subst writtenKey
           simpa using
-            (readAt_after_set hWrite (productionPoolStateCodec_roundtrip state))
+            (storageGetOn_after_setOn hWrite (productionPoolStateCodec_roundtrip state))
         · have hNe : (⟨pool, .persistent, productionPoolStateCodec.encodeKey key⟩ :
               Storage.Slot Auth.ContractId RuntimeVal) ≠
               ⟨pool, .persistent, productionPoolStateCodec.encodeKey writtenKey⟩ := by
@@ -5912,7 +5818,7 @@ theorem loadCacheFromHost_after_bad_debt_batch (pool : Auth.ContractId)
     (env next : EnvState) (initial : Option types.pool.PoolStateRaw)
     (template : market_cache.Cache) (now : Std.U64)
     (latest : types.pool.PoolStateRaw)
-    (hRead : readAt env pool productionPoolStateCodec key = ok initial)
+    (hRead : storageGetOn env pool productionPoolStateCodec key = ok initial)
     (hBatch : commitProductionBadDebtPoolBatch pool writes env = ok next)
     (hLatest : badDebtBatchLatest key initial writes = some latest) :
     loadCacheFromHost next pool key template now =
@@ -5927,7 +5833,7 @@ private theorem readAt_after_bad_debt_pool_batch_other_contract
     (writes : List (ProductionMarketKey × types.pool.PoolStateRaw))
     (env next : EnvState) (hContracts : contract ≠ pool)
     (hBatch : commitProductionBadDebtPoolBatch pool writes env = ok next) :
-    readAt next contract codec key = readAt env contract codec key := by
+    storageGetOn next contract codec key = storageGetOn env contract codec key := by
   induction writes generalizing env with
   | nil =>
       simp only [commitProductionBadDebtPoolBatch, ok.injEq] at hBatch
@@ -6119,7 +6025,7 @@ inductive ProductionBadDebtTrace {markets accounts : Nat}
       (restSides : List (Fin markets × types.shared.AccountPositionType))
       (rest : List (ProductionMarketKey × types.pool.PoolStateRaw))
       (hMarket : entry.hub_asset = (caches market).hub_asset)
-      (hStored : readAt before pool productionPoolStateCodec (keys market) =
+      (hStored : storageGetOn before pool productionPoolStateCodec (keys market) =
         ok (some (rawStateOfCache (caches market))))
       (hShares : entry.position.scaled_amount.val =
         match entry.side with
@@ -6495,7 +6401,7 @@ theorem StoredProductionPoolMarkets.after_seize_write {markets : Nat}
   by_cases hSame : other = market
   · subst other
     simpa only [Function.update_self, ← hSnapshot] using
-      (readAt_after_set hWrite
+      (storageGetOn_after_setOn hWrite
         (productionPoolStateCodec_roundtrip (rawStateOfSnapshot snapshot)))
   · have hNeKey : productionPoolStateCodec.encodeKey (keys other) ≠
         productionPoolStateCodec.encodeKey (keys market) := by
@@ -6555,7 +6461,7 @@ theorem StoredProductionPoolCacheMarkets.after_seize_write {markets : Nat}
   · subst other
     simpa only [Function.update_self, ← hSnapshot,
       rawStateOfCache_eq_snapshot_of_current cache' hCurrent] using
-      (readAt_after_set hWrite
+      (storageGetOn_after_setOn hWrite
         (productionPoolStateCodec_roundtrip (rawStateOfSnapshot snapshot)))
   · have hNeKey : productionPoolStateCodec.encodeKey (keys other) ≠
         productionPoolStateCodec.encodeKey (keys market) := by
@@ -6678,7 +6584,7 @@ theorem production_net_settle_after_accrual_one_market {accounts : Nat}
     (replaceRawSupply (productionPositionKey key) newSupply oldSupply)
     (replaceRawDebt (productionPositionKey key) newDebt oldDebt)
     (rawStateOfSnapshot snapshot) hNext).2.2
-  have hPoolReadFinal : readAt next scope.pool productionPoolStateCodec key =
+  have hPoolReadFinal : storageGetOn next scope.pool productionPoolStateCodec key =
       ok (some (rawStateOfCache (netSettleCache synced snapshot))) := by
     rw [hRawEq]
     exact hPoolRead
@@ -8074,7 +7980,7 @@ theorem next_load_after_entrypoint_commit_payload
       ok (some target) := by
   rw [entrypoint_commit_payload_matches_raw_slot source target hMatch] at hWrite
   exact loadCacheFromHost_of_stored_cache next pool key target
-    (readAt_after_set hWrite
+    (storageGetOn_after_setOn hWrite
       (productionPoolStateCodec_roundtrip (rawStateOfCache target)))
 
 /-- A write needs permission for its own persistent slot. Other storage
@@ -8453,7 +8359,7 @@ theorem readRawSupply_eq_store_of_readable (env : EnvState)
     readRawSupply env controller id =
       rawSupplyOfStore env.state.store controller id := by
   unfold readRawSupply rawSupplyOfStore
-  rw [readAt_eq_slot_decode env controller rawSupplyCodec id hReadable]
+  rw [storageGetOn_eq_slot_decode env controller rawSupplyCodec id hReadable]
   cases hSlot : env.state.store
       ⟨controller, .persistent, rawSupplyCodec.encodeKey id⟩ with
   | none => simp
@@ -8470,7 +8376,7 @@ theorem readRawDebt_eq_store_of_readable (env : EnvState)
     readRawDebt env controller id =
       rawDebtOfStore env.state.store controller id := by
   unfold readRawDebt rawDebtOfStore
-  rw [readAt_eq_slot_decode env controller rawDebtCodec id hReadable]
+  rw [storageGetOn_eq_slot_decode env controller rawDebtCodec id hReadable]
   cases hSlot : env.state.store
       ⟨controller, .persistent, rawDebtCodec.encodeKey id⟩ with
   | none => simp
@@ -9627,9 +9533,9 @@ theorem readPoolRaw_eq_store_of_readable (env : EnvState)
       env.ctx.storage.footprint
       ⟨pool, .persistent,
         productionPoolStateCodec.encodeKey key⟩ = some .readWrite) :
-    readAt env pool productionPoolStateCodec key =
+    storageGetOn env pool productionPoolStateCodec key =
       rawPoolOfStore env.state.store pool key := by
-  rw [readAt_eq_slot_decode env pool productionPoolStateCodec key hReadable]
+  rw [storageGetOn_eq_slot_decode env pool productionPoolStateCodec key hReadable]
   cases hSlot : env.state.store
       ⟨pool, .persistent, productionPoolStateCodec.encodeKey key⟩ with
   | none => simp [rawPoolOfStore, hSlot]
@@ -9683,7 +9589,7 @@ theorem two_entrypoint_commits_next_call_reads_last
       ok (some (rawStateOfCache target₂)) := by
     rw [hStore]
     exact hRawFinal
-  have hRead : readAt nextCall pool productionPoolStateCodec key =
+  have hRead : storageGetOn nextCall pool productionPoolStateCodec key =
       ok (some (rawStateOfCache target₂)) := by
     rw [readPoolRaw_eq_store_of_readable nextCall pool key hNextReadable]
     exact hRawNext
@@ -9707,7 +9613,7 @@ theorem StoredProductionPoolCacheMarketsSlots.selected_load
         productionPoolStateCodec.encodeKey (keys market)⟩ = some .readWrite) :
     loadCacheFromHost env pool (keys market) (caches market)
       (caches market).current_timestamp = ok (some (caches market)) := by
-  have hRead : readAt env pool productionPoolStateCodec (keys market) =
+  have hRead : storageGetOn env pool productionPoolStateCodec (keys market) =
       ok (some (rawStateOfCache (caches market))) := by
     rw [readPoolRaw_eq_store_of_readable env pool (keys market) hReadable]
     exact hStored market
@@ -13443,10 +13349,10 @@ theorem readProductionSettlement_after_transfer_liquidation_source_order
   obtain ⟨afterSeize, hSeize, hCommit⟩ := result_bind_ok hCommit
   obtain ⟨afterPayout, hPayout, hCommit⟩ := result_bind_ok hCommit
   obtain ⟨afterSupply, hSupply, hDebt⟩ := result_bind_ok hCommit
-  have hPoolRead := readAt_after_set hSeize
+  have hPoolRead := storageGetOn_after_setOn hSeize
     (productionPoolStateCodec_roundtrip seizeState)
-  have hPoolPayout : readAt afterPayout scope.pool productionPoolStateCodec key =
-      readAt afterSeize scope.pool productionPoolStateCodec key := by
+  have hPoolPayout : storageGetOn afterPayout scope.pool productionPoolStateCodec key =
+      storageGetOn afterSeize scope.pool productionPoolStateCodec key := by
     apply readAt_frame (sacTransferOn_elim hPayout).1
     exact sacTransferOn_preserves_non_sac_slots hPayout
       ⟨scope.pool, .persistent, productionPoolStateCodec.encodeKey key⟩
@@ -15336,7 +15242,7 @@ theorem readProductionCreditLiquidation_after_source_order
   obtain ⟨afterDebtorSupply, hDebtorSupply, hCommit⟩ := result_bind_ok hCommit
   obtain ⟨afterDebtorDebt, hDebtorDebt, hReceiverSupply⟩ :=
     result_bind_ok hCommit
-  have hPoolRead := readAt_after_set hSeize
+  have hPoolRead := storageGetOn_after_setOn hSeize
     (productionPoolStateCodec_roundtrip collateralState)
   have hDebtorSupplyRead := readRawSupply_after_write hDebtorSupply
   have hDebtorDebtRead := readRawDebt_after_write hDebtorDebt
@@ -15383,7 +15289,7 @@ theorem readProductionCreditLiquidation_after_source_order
       ok debtorDebt := by
     unfold readRawDebt at hDebtorDebtRead ⊢
     rw [hDebtAfterReceiver, hDebtorDebtRead]
-  have hPoolNext : readAt next scope.pool productionPoolStateCodec key =
+  have hPoolNext : storageGetOn next scope.pool productionPoolStateCodec key =
       ok (some collateralState) := by
     rw [hPoolAfterReceiver, hPoolAfterDebtorDebt,
       hPoolAfterDebtorSupply, hPoolRead]
@@ -16920,10 +16826,10 @@ theorem readProductionCreditNoFee_after_source_order
   obtain ⟨afterDebtorSupply, hDebtorSupply, hCommit⟩ := result_bind_ok hCommit
   obtain ⟨afterDebtorDebt, hDebtorDebt, hReceiverSupply⟩ :=
     result_bind_ok hCommit
-  have hPoolRead := readAt_after_set hRepay
+  have hPoolRead := storageGetOn_after_setOn hRepay
     (productionPoolStateCodec_roundtrip debtState)
-  have hPoolAfterRefund : readAt afterRefund scope.pool
-      productionPoolStateCodec key = readAt afterRepay scope.pool
+  have hPoolAfterRefund : storageGetOn afterRefund scope.pool
+      productionPoolStateCodec key = storageGetOn afterRepay scope.pool
       productionPoolStateCodec key := by
     apply readAt_frame (sacTransferOn_elim hRefund).1
     apply sacTransferOn_preserves_non_sac_slots hRefund
@@ -16975,7 +16881,7 @@ theorem readProductionCreditNoFee_after_source_order
       ok debtorDebt := by
     unfold readRawDebt at hDebtorDebtRead ⊢
     rw [hDebtAfterReceiver, hDebtorDebtRead]
-  have hPoolNext : readAt next scope.pool productionPoolStateCodec key =
+  have hPoolNext : storageGetOn next scope.pool productionPoolStateCodec key =
       ok (some debtState) := by
     rw [hPoolAfterReceiver, hPoolAfterDebtorDebt,
       hPoolAfterDebtorSupply, hPoolAfterRefund, hPoolRead]

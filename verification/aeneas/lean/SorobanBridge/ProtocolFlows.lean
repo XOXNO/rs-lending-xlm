@@ -218,38 +218,6 @@ theorem vaultAccountCodec_encodeKey_injective {v₁ v₂ : StellarAsset.Address}
     (h : vaultAccountCodec.encodeKey v₁ = vaultAccountCodec.encodeKey v₂) : v₁ = v₂ :=
   (KeyCodec.tagged1 "VaultAccount" KeyCodec.address).injective h
 
-private def storageGetOn {Key Value DecodeError : Type} (env : EnvState) (cid : Auth.ContractId)
-    (codec : Storage.Codec Key RuntimeVal Value RuntimeVal DecodeError)
-    (key : Key) : Result (Option Value) :=
-  HostBridge.storageGet (withContractEnv env cid) .persistent codec key
-
-private theorem okOrPanic_storageGetOn {Key Value DecodeError : Type}
-    (env : EnvState) (cid : Auth.ContractId)
-    (codec : Storage.Codec Key RuntimeVal Value RuntimeVal DecodeError) (key : Key) :
-    OkOrPanic (storageGetOn env cid codec key) := by
-  dsimp only [storageGetOn, HostBridge.storageGet]; split <;> [exact Or.inl ⟨_, rfl⟩; exact Or.inr rfl]
-
-private def nestedRequireAuth (baseCtx : LedgerState.Context) (who : StellarAsset.Address) :
-    ExceptT HostError (StateM LedgerState.State) Unit := fun st =>
-  match LedgerState.authorizeAddress baseCtx st who.toStrKey .current with
-  | .ok nextSt => (.ok (), nextSt)
-  | .error e => (.error e, st)
-
-private theorem nestedRequireAuth_elim {baseCtx : LedgerState.Context} {who : StellarAsset.Address}
-    {st nextSt : LedgerState.State}
-    (h : (nestedRequireAuth baseCtx who).run st = (.ok (), nextSt)) :
-    LedgerState.authorizeAddress baseCtx st who.toStrKey .current = .ok nextSt ∧
-    nextSt.events = st.events ∧
-    (∀ slot, slot.durability ≠ .temporary → nextSt.store slot = st.store slot) := by
-  dsimp only [ExceptT.run, nestedRequireAuth] at h
-  cases hA : LedgerState.authorizeAddress baseCtx st who.toStrKey .current with
-  | error => rw [hA] at h; cases (Prod.mk.inj h).1
-  | ok s =>
-    rw [hA] at h; obtain ⟨_, rfl⟩ := Prod.mk.inj h
-    exact ⟨rfl, LedgerState.authorizeAddress_preserves_events hA, fun slot hNT =>
-      LedgerState.authorizeAddress_preserves_non_nonce_slots hA slot fun key hKey =>
-        hNT (hKey ▸ LedgerState.nonceSlot_durability key)⟩
-
 private theorem commitAccountEmit_spec {addrs : ProtocolAddrs} {env eMid next : EnvState}
     {accountId : Nat} {nextAccount : AccountPositionState} {topic : String} {evData : RuntimeVal}
     (hSet : storageSetOn env addrs.controllerId controllerAccountCodec accountId nextAccount = ok eMid)
@@ -1350,29 +1318,6 @@ theorem swapClaimFeeBucket_unauthorized_rollback (addrs : ProtocolAddrs)
     HostBridge.runAtomic (fun e k => swapClaimFeeBucketFlow addrs (.account caller) e k tokenId recipient)
       env kind = (.fail .panic, env) :=
   HostBridge.runAtomic_unauthorized_rolls_back caller env kind _ noSigned nonempty wrong
-
-private theorem storageGetOn_eq_none_of_slot_none {Key Value DecodeError : Type}
-    {env : EnvState} {cid : Auth.ContractId}
-    {codec : Storage.Codec Key RuntimeVal Value RuntimeVal DecodeError} {k : Key} {opt : Option Value}
-    (hNone : env.state.store ⟨cid, .persistent, codec.encodeKey k⟩ = none)
-    (hGet : storageGetOn env cid codec k = ok opt) : opt = none := by
-  unfold storageGetOn HostBridge.storageGet Storage.get at hGet
-  cases hHas : Storage.has (withContractEnv env cid).ctx.storage (withContractEnv env cid).state.store .persistent codec k with
-  | error e => simp [hHas, Result.fail_eq_vis] at hGet
-  | ok b =>
-    cases b
-    · simp [hHas] at hGet; exact hGet.symm
-    · exfalso
-      unfold Storage.has at hHas
-      simp only [withContractEnv, withContractCtx, Storage.Context.slot,
-        SorobanLean.Host.Storage.has_contract_data_spec, SorobanLean.Host.Storage.valueAt, hNone,
-        Option.map_none, Option.isSome_none] at hHas
-      cases hEnf : SorobanLean.Host.Storage.enforce
-          { currentContract := cid, footprint := env.ctx.storage.footprint,
-            temporaryMinLiveUntil := env.ctx.storage.temporaryMinLiveUntil,
-            persistentMinLiveUntil := env.ctx.storage.persistentMinLiveUntil }
-          ⟨cid, .persistent, codec.encodeKey k⟩ .readOnly <;>
-        simp [hEnf, Except.map] at hHas
 
 theorem swapClaimFeeBucket_preserves_reserves_and_idempotent (addrs : ProtocolAddrs)
     (caller : StellarAsset.Address) (env next : EnvState) (kind : SwapFeeBucketKind)
@@ -2707,40 +2652,6 @@ theorem poolFlashLoanFlow_direct_push_rejected_rollback (addrs : ProtocolAddrs)
   rw [hPushEff.2.1] at hCbBal
   change sacBalOf req.tokenId stPay.store addrs.poolId + pushedAmt = _ at hCbBal; omega
 
-private theorem sacAllowance_read_after_write {ctx : LedgerState.StorageContext}
-    {time : SorobanLean.Host.Storage.LedgerTime} {store written : LedgerState.Store}
-    {owner spender : RuntimeVal} {amt allowed : Int} {liveUntil : UInt32}
-    (hW : SacAllowance.write ctx time store owner spender amt liveUntil = .ok written)
-    (hR : SacAllowance.read ctx time written owner spender = .ok allowed) :
-    (allowed = 0 ∨ allowed = amt) ∧ SacContractBalance.Fits allowed := by
-  have hValid : ¬(time.maxLiveUntil < liveUntil ∨ (0 < amt ∧ liveUntil < time.sequence)) := by
-    intro hInv; rw [SacAllowance.write_bad_deadline _ _ _ _ _ _ _ hInv] at hW; contradiction
-  obtain ⟨existing, hR0⟩ : ∃ existing, SacAllowance.readEntry ctx store owner spender = .ok existing := by
-    unfold SacAllowance.write at hW; simp only [hValid, ↓reduceIte, Bind.bind, Except.bind] at hW
-    obtain ⟨existing, hR0, _⟩ := SacContractBalance.successfulBind hW; exact ⟨existing, hR0⟩
-  by_cases hSkip : existing = none ∧ amt ≤ 0
-  · have hEqStore : written = store := by
-      unfold SacAllowance.write at hW
-      simp only [hValid, hR0, hSkip.1, hSkip.2, and_self, ↓reduceIte, Bind.bind, Except.bind,
-        Pure.pure, Except.pure, Except.ok.injEq] at hW; exact hW.symm
-    subst hEqStore
-    have hZero := SacAllowance.read_missing ctx time written owner spender (hSkip.1 ▸ hR0)
-    rw [hZero] at hR; simp only [Except.ok.injEq] at hR; subst allowed; exact ⟨Or.inl rfl, by decide⟩
-  · obtain ⟨hFits, hVal, _, _⟩ := SacAllowance.write_effect ctx time store written owner spender amt liveUntil existing hR0 hSkip hW
-    obtain ⟨opt, hEntry, hAvail⟩ := SacContractBalance.map_eq_ok hR
-    have hOpt : opt = some ⟨amt, liveUntil⟩ := by
-      unfold SacAllowance.readEntry SacContractBalance.readLedgerSlot at hEntry
-      obtain ⟨rawOpt, hRaw, hDec⟩ := SacContractBalance.successfulBind hEntry
-      obtain ⟨_, _, hPure⟩ := SacContractBalance.successfulBind hRaw
-      simp only [Pure.pure, Except.pure, Except.ok.injEq] at hPure
-      rw [hVal] at hPure; cases hPure
-      simp only [Option.mapM, Functor.map, Except.map, SacAllowance.decode_encode ⟨amt, liveUntil⟩ hFits,
-        Except.ok.injEq] at hDec; exact hDec.symm
-    subst hOpt; unfold SacAllowance.available at hAvail
-    by_cases hExp : liveUntil < time.sequence
-    · simp only [hExp, ↓reduceIte] at hAvail; subst allowed; exact ⟨Or.inl rfl, by decide⟩
-    · simp only [hExp, ↓reduceIte] at hAvail; subst allowed; exact ⟨Or.inr rfl, hFits⟩
-
 /-- Insufficient-allowance rejection (`contracts/pool/src/ops/flash.rs:176-180`). -/
 theorem poolFlashLoanFlow_insufficient_allowance_rollback (addrs : ProtocolAddrs)
     (caller : StellarAsset.Address) (env : EnvState) (req : PoolFlashLoanRequest)
@@ -2765,7 +2676,7 @@ theorem poolFlashLoanFlow_insufficient_allowance_rollback (addrs : ProtocolAddrs
       (withContractCtx e1.ctx req.tokenId).time stApp.store
       (StellarAsset.Address.contract req.receiverId).value
       (StellarAsset.Address.contract addrs.poolId).value = .ok rawQ := hRead
-  obtain ⟨hRawOr, hFitsRaw⟩ := sacAllowance_read_after_write hWrite hRead'
+  obtain ⟨hRawOr, hFitsRaw⟩ := SacAllowance.read_after_write hWrite hRead'
   have hAllowedEq : allowed = rawQ := by
     unfold StellarAsset.amount StellarAsset.intValue SacContractBalance.decodeSigned128 at hAmtDec
     simp only [Except.ok.injEq] at hAmtDec; rw [← hAmtDec]

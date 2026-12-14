@@ -827,59 +827,6 @@ def LiquidationHostPost
     [⟨env.ctx.contractId, [.symbol "liquidate".toUTF8],
       .int128 .signed req.receivedUsd.bv, false, true⟩]
 
-private theorem sacTransfer_contract_some_balances {env next : EnvState}
-    {lId pId : Auth.ContractId} {amt : Int}
-    {lBefore pBefore : SacContractBalance.BalanceValue}
-    (hNe : lId ≠ pId)
-    (hT : HostBridge.sacTransfer env (.contract lId) (.contract pId) amt = ok next)
-    (hReadL : SacContractBalance.read env.ctx.storage env.state.store lId = .ok (some lBefore))
-    (hReadP : SacContractBalance.read env.ctx.storage env.state.store pId = .ok (some pBefore)) :
-    0 ≤ amt ∧ amt ≤ lBefore.amount ∧
-    (∃ lAfter pAfter : SacContractBalance.BalanceValue,
-      SacContractBalance.read next.ctx.storage next.state.store lId = .ok (some lAfter) ∧
-      SacContractBalance.read next.ctx.storage next.state.store pId = .ok (some pAfter) ∧
-      lAfter.amount = lBefore.amount - amt ∧ pAfter.amount = pBefore.amount + amt ∧
-      lAfter.amount + pAfter.amount = lBefore.amount + pBefore.amount) ∧
-    (∀ other : Auth.ContractId, other ≠ lId → other ≠ pId →
-      next.state.store (env.ctx.storage.slot .persistent (SacContractBalance.key other)) =
-        env.state.store (env.ctx.storage.slot .persistent (SacContractBalance.key other))) := by
-  obtain ⟨hAmt0, lOpt', pOpt', hRL', hRP', hDiff, -, hCons⟩ :=
-    SacConservation.sacTransfer_contract_conserves_sum hT hReadL hReadP
-  have hAmtLe : amt ≤ lBefore.amount := by
-    simpa [SacConservation.sacBalanceVal] using SacConservation.sacTransfer_contract_amt_le hT hReadL
-  obtain ⟨st, hTr, rfl⟩ := HostBridge.sacTransfer_elim hT
-  obtain ⟨_, _, live, spent, received, _, hAuth, hExt, hSpend, hRec, _, rfl⟩ :=
-    StellarAsset.transfer_ok_elim hTr
-  obtain ⟨spentStore, hSpSt, hSpEq⟩ := SacContractBalance.map_eq_ok hSpend
-  obtain ⟨recStore, hRcSt, hRcEq⟩ := SacContractBalance.map_eq_ok hRec
-  have hSpStore : spent.store = spentStore := by rw [← hSpEq]
-  have hRcStore : received.store = recStore := by rw [← hRcEq]
-  rw [hSpStore] at hRcSt
-  have hLiveSlot : ∀ owner,
-      live.store (env.ctx.storage.slot .persistent (SacContractBalance.key owner)) =
-        env.state.store (env.ctx.storage.slot .persistent (SacContractBalance.key owner)) := fun owner => by
-    rw [congrFun (StellarAsset.extend_preserves_fields hExt).1]
-    exact (LedgerState.authorizeAddressOpt_default_preserves hAuth).2 _ fun k heq => by
-      have := congrArg Storage.Slot.durability heq
-      simp [Storage.Context.slot, LedgerState.nonceSlot_durability] at this
-  have hLiveL : SacContractBalance.read env.ctx.storage live.store lId = .ok (some lBefore) := by
-    rw [SacContractBalance.read_congr_slot (hLiveSlot lId)]; exact hReadL
-  obtain ⟨-, -, hFitsL, hValL, hSpOther⟩ :=
-    SacContractBalance.spend_existing_effect _ _ _ _ _ _ _ _ hLiveL hSpSt
-  obtain ⟨_, pAfter, _, hRecP, _, _, hRcOther⟩ := SacContractBalance.receive_bal_effect hRcSt
-  have hRecL : SacContractBalance.read env.ctx.storage recStore lId =
-      .ok (some { lBefore with amount := lBefore.amount - amt }) :=
-    SacContractBalance.read_of_valueAt_encode hLiveL
-      (by simpa [Storage.valueAt, hRcOther _ (SacConservation.sacSlot_ne_of_ne hNe env.ctx.storage)] using hValL) hFitsL
-  rw [← hRcStore] at hRecL hRecP
-  dsimp only at hRL' hRP'
-  cases hRL'.symm.trans hRecL; cases hRP'.symm.trans hRecP
-  obtain ⟨hLA, hPA⟩ := hDiff hNe
-  refine ⟨hAmt0, hAmtLe, ⟨_, _, hRecL, hRecP, hLA, hPA, hCons⟩, fun other hNeL hNeP => ?_⟩
-  change received.store _ = env.state.store _
-  rw [hRcStore, hRcOther _ (SacConservation.sacSlot_ne_of_ne hNeP _),
-    hSpOther _ (SacConservation.sacSlot_ne_of_ne hNeL _), hLiveSlot other]
-
 theorem liquidateExecutionFlow_sac_conserves_balance_and_isolated
     (lId pId : Auth.ContractId) (env next : EnvState)
     (req : LiquidationExecutionRequest) (out : LiquidationExecutionOutput)
@@ -909,7 +856,7 @@ theorem liquidateExecutionFlow_sac_conserves_balance_and_isolated
   have hReadP1 : SacContractBalance.read e1.ctx.storage e1.state.store pId = .ok (some pBefore) := by
     rw [hCtx1, SacContractBalance.read_congr_slot (hAuthNT pId)]; exact hReadP
   obtain ⟨-, hAmtLe, ⟨lAfter, pAfter, hReadL2, hReadP2, hLAmt, hPAmt, hCons⟩, hThird2⟩ :=
-    sacTransfer_contract_some_balances hNe h2 hReadL1 hReadP1
+    SacConservation.sacTransfer_contract_exact_effect hNe h2 hReadL1 hReadP1
   have hCtx2 := HostBridge.sacTransfer_preserves_ctx h2
   refine ⟨⟨hAmtFold, hAmtSum, hAmtEq, hAmtPos, hAmtLe,
       fun e he => ⟨hAllAsset e he, hAllPos e he⟩, hAmtWit⟩,
