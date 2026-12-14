@@ -12,7 +12,7 @@ open Aeneas Aeneas.Std Result
 open SorobanLean.Host
 open FixedPoint.Spec FixedPoint.HalfUpSpec
 open SorobanLeanAeneas.ResultLemmas
-open _root_.aeneas_oracle_shim
+open _root_.oracle_soroban_sdk_aeneas_shim
 open oracle_aeneas
 open OracleAeneas.Proofs
 
@@ -126,7 +126,7 @@ theorem u256_checked_mul_eq_sdk (lhs rhs : Math.Word) :
 
 theorem u256_partialEq_eq_host (lhs rhs : Math.Word) :
     U256.Insts.CoreCmpPartialEqU256.eq lhs.toNat rhs.toNat = ok (lhs == rhs) ∧
-    core.cmp.PartialEq.ne.trait_default oracle_aeneas.aeneas_oracle_shim.U256.Insts.CoreCmpPartialEqU256
+    core.cmp.PartialEq.ne.trait_default oracle_aeneas.oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialEqU256
       lhs.toNat rhs.toNat = ok (lhs != rhs) := by
   have heq : decide (lhs.toNat = rhs.toNat) = (lhs == rhs) := by
     by_cases h : lhs = rhs
@@ -140,13 +140,13 @@ theorem u256_partialEq_eq_host (lhs rhs : Math.Word) :
 theorem u256_partialOrd_eq_host (lhs rhs : Math.Word) :
     U256.Insts.CoreCmpPartialOrdU256.partial_cmp lhs.toNat rhs.toNat =
       ok (some (compare lhs.toNat rhs.toNat)) ∧
-    core.cmp.PartialOrd.lt.trait_default oracle_aeneas.aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256
+    core.cmp.PartialOrd.lt.trait_default oracle_aeneas.oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256
       lhs.toNat rhs.toNat = ok (lhs.ult rhs) ∧
-    core.cmp.PartialOrd.le.trait_default oracle_aeneas.aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256
+    core.cmp.PartialOrd.le.trait_default oracle_aeneas.oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256
       lhs.toNat rhs.toNat = ok (lhs.ule rhs) ∧
-    core.cmp.PartialOrd.gt.trait_default oracle_aeneas.aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256
+    core.cmp.PartialOrd.gt.trait_default oracle_aeneas.oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256
       lhs.toNat rhs.toNat = ok (rhs.ult lhs) ∧
-    core.cmp.PartialOrd.ge.trait_default oracle_aeneas.aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256
+    core.cmp.PartialOrd.ge.trait_default oracle_aeneas.oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256
       lhs.toNat rhs.toNat = ok (rhs.ule lhs) := by
   refine ⟨rfl, by rw [U256.lt_eq]; rfl, by rw [U256.le_eq]; rfl, ?_, by rw [U256.ge_eq]; rfl⟩
   simp only [core.cmp.PartialOrd.gt.trait_default, core.cmp.PartialOrd.gt.default,
@@ -164,7 +164,7 @@ theorem negative_i128_hcast_u128_wraps (i : Std.I128) (hneg : i.val < 0) :
   have := i.bv.isLt
   split at hval <;> omega
 
-theorem negative_i128_rejected_before_u256 (env : aeneas_oracle_shim.Env)
+theorem negative_i128_rejected_before_u256 (env : oracle_soroban_sdk_aeneas_shim.Env)
     (i : Std.I128) (hneg : i.val < 0) (dec : Std.U32)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply) (amp : Std.U128)
     (hdeg : a.reserve.val ≤ 0 ∨ b.reserve.val ≤ 0 ∨ a.price_wad.val ≤ 0 ∨
@@ -189,7 +189,7 @@ structure OracleTolerance where
   lower_ratio_bps : Std.U32
   upper_ratio_bps : Std.U32
 
-def withinToleranceBand (env : aeneas_oracle_shim.Env) (anchor primary : Std.I128)
+def withinToleranceBand (env : oracle_soroban_sdk_aeneas_shim.Env) (anchor primary : Std.I128)
     (tol : OracleTolerance) : Result Bool := do
   let opt ← math.fp.Bps.try_from_fraction env
     (core.cmp.impls.OrdI128.max anchor primary) (core.cmp.impls.OrdI128.min anchor primary)
@@ -199,7 +199,7 @@ def withinToleranceBand (env : aeneas_oracle_shim.Env) (anchor primary : Std.I12
     let tol_bps ← IScalar.tryMk .I128 (tol.upper_ratio_bps.val : Int)
     ok (decide (upper_ratio_bps.val ≤ tol_bps.val))
 
-theorem bps_try_from_fraction_spec (env : aeneas_oracle_shim.Env) (num den : Std.I128) :
+theorem bps_try_from_fraction_spec (env : oracle_soroban_sdk_aeneas_shim.Env) (num den : Std.I128) :
     math.fp.Bps.try_from_fraction env num den ⦃ o =>
       match o with
       | some b => 0 ≤ num.val ∧ 0 < den.val ∧ IsHalfUp (num.val * 10000) den.val b.val
@@ -223,7 +223,7 @@ theorem bps_try_from_fraction_spec (env : aeneas_oracle_shim.Env) (num den : Std
         bind_tc_ok, WP.spec_ok]
       rw [hB] at ho; exact ⟨by omega, by omega, ho⟩
 
-theorem withinToleranceBand_spec (env : aeneas_oracle_shim.Env) (anchor primary : Std.I128)
+theorem withinToleranceBand_spec (env : oracle_soroban_sdk_aeneas_shim.Env) (anchor primary : Std.I128)
     (tol : OracleTolerance) :
     withinToleranceBand env anchor primary tol ⦃ b =>
       (anchor.val ≤ 0 ∨ primary.val ≤ 0 → b = false) ∧
@@ -245,7 +245,7 @@ theorem withinToleranceBand_spec (env : aeneas_oracle_shim.Env) (anchor primary 
     refine ⟨fun _ => by omega, fun htrue => ⟨by omega, by omega, r.val, hhu, ?_⟩⟩
     have := of_decide_eq_true htrue; omega
 
-theorem withinToleranceBand_symm (env : aeneas_oracle_shim.Env) (anchor primary : Std.I128)
+theorem withinToleranceBand_symm (env : oracle_soroban_sdk_aeneas_shim.Env) (anchor primary : Std.I128)
     (tol : OracleTolerance) :
     withinToleranceBand env anchor primary tol = withinToleranceBand env primary anchor tol := by
   have hmax : core.cmp.impls.OrdI128.max anchor primary = core.cmp.impls.OrdI128.max primary anchor :=
@@ -348,7 +348,7 @@ def maxLegAgeSpreadSeconds : Nat := 3600
 def absDiffU64 (a b : Std.U64) : Nat :=
   if a.val ≥ b.val then a.val - b.val else b.val - a.val
 
-def blendTwo (env : aeneas_oracle_shim.Env) (oracle : AssetOracleBand)
+def blendTwo (env : oracle_soroban_sdk_aeneas_shim.Env) (oracle : AssetOracleBand)
     (primary anchor : Reading) : Result Outcome := do
   let spreadBounded := decide (primary.nature = .market ∧ anchor.nature = .market)
   let ageSpread := absDiffU64 primary.newest_timestamp anchor.newest_timestamp
@@ -396,7 +396,7 @@ theorem blendPartial_always_fails (r : Reading) (slot : Bool) (cfg : Option Asse
 theorem blendEmpty_always_fails (cfg : Option AssetOracleBand) :
     outcomeFailure blendEmpty cfg = some .NoLastPrice := rfl
 
-theorem blendTwo_safety (env : aeneas_oracle_shim.Env) (cfg : AssetOracleBand)
+theorem blendTwo_safety (env : oracle_soroban_sdk_aeneas_shim.Env) (cfg : AssetOracleBand)
     (primary anchor : Reading) :
     blendTwo env cfg primary anchor ⦃ out =>
       ((primary.stale = true ∨ anchor.stale = true ∨

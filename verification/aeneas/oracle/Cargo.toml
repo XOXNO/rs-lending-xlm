@@ -8,7 +8,7 @@ description = "Compiles the production LP-token oracle pricing in common/src/ora
 # Standalone workspace: never part of the root workspace, `make build`, or any
 # deployable Wasm.
 [workspace]
-members = [".", "shim"]
+members = [".", "sdk-shim"]
 
 [lib]
 path = "src/lib.rs"
@@ -16,7 +16,7 @@ path = "src/lib.rs"
 [dependencies]
 # The production files say `use soroban_sdk::...`; this rename points them at
 # the shim, whose items Charon leaves opaque (signatures only).
-soroban-sdk = { package = "aeneas-oracle-shim", path = "shim" }
+soroban-sdk = { package = "oracle-soroban-sdk-aeneas-shim", path = "sdk-shim" }
 
 [lints.rust]
 dead_code = "allow"

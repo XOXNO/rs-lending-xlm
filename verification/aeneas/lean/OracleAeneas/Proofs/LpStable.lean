@@ -34,7 +34,7 @@ theorem max_normalized_reserve_eq :
   | none => rw [ho] at hp; simp only [UScalar.inBounds, UScalarTy.numBits] at hp; norm_num at hp
   | some M => rw [ho] at hp; exact ⟨M, by simp [Result.ofOption], hp.1⟩
 
-theorem solve_stable_d_symmetric (env : aeneas_oracle_shim.Env) (xa xb : Std.I128) (amp : Std.U128) :
+theorem solve_stable_d_symmetric (env : oracle_soroban_sdk_aeneas_shim.Env) (xa xb : Std.I128) (amp : Std.U128) :
     oracle.lp_stable.solve_stable_d env xa xb amp = oracle.lp_stable.solve_stable_d env xb xa amp := by
   unfold oracle.lp_stable.solve_stable_d
   simp only [core.ops.range.RangeInclusive.new, bind_ok, amp_contains, lift]
@@ -46,7 +46,7 @@ theorem solve_stable_d_symmetric (env : aeneas_oracle_shim.Env) (xa xb : Std.I12
     simp only [h4, h5, ↓reduceIte]
   rw [i128_min_comm, i128_max_comm]
 
-theorem solve_stable_d_rejects_amp (env : aeneas_oracle_shim.Env) (xa xb : Std.I128)
+theorem solve_stable_d_rejects_amp (env : oracle_soroban_sdk_aeneas_shim.Env) (xa xb : Std.I128)
     (amp : Std.U128) (hamp : amp.val < 1 ∨ 1000000 < amp.val) :
     oracle.lp_stable.solve_stable_d env xa xb amp = ok (.Err .InvalidPrice) := by
   unfold oracle.lp_stable.solve_stable_d
@@ -54,7 +54,7 @@ theorem solve_stable_d_rejects_amp (env : aeneas_oracle_shim.Env) (xa xb : Std.I
     show ¬ (1 ≤ amp.val ∧ amp.val ≤ 1000000) by omega, decide_false, Bool.false_eq_true, ↓reduceIte]
   split <;> [rfl; split <;> rfl]
 
-theorem solve_stable_d_rejects_reserve (env : aeneas_oracle_shim.Env) (xa xb : Std.I128)
+theorem solve_stable_d_rejects_reserve (env : oracle_soroban_sdk_aeneas_shim.Env) (xa xb : Std.I128)
     (amp : Std.U128) (h : xa.val ≤ 0 ∨ xb.val ≤ 0 ∨ 10^34 < xa.val ∨ 10^34 < xb.val) :
     oracle.lp_stable.solve_stable_d env xa xb amp = ok (.Err .InvalidPrice) := by
   have h0 : (0#i128 : Std.I128).val = 0 := by simp
@@ -76,7 +76,7 @@ theorem solve_stable_d_rejects_reserve (env : aeneas_oracle_shim.Env) (xa xb : S
   · simp [h4]
   · simp [h4, show IScalar.hcast .U128 xb > M by simp only [gt_iff_lt, UScalar.lt_equiv] at h4 ⊢; omega]
 
-theorem fair_stable_lp_price_wad_rejects_degenerate (env : aeneas_oracle_shim.Env)
+theorem fair_stable_lp_price_wad_rejects_degenerate (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply) (amp : Std.U128)
     (h : a.reserve.val ≤ 0 ∨ b.reserve.val ≤ 0 ∨ a.price_wad.val ≤ 0 ∨ b.price_wad.val ≤ 0 ∨
       s.total_shares.val ≤ 0) :
@@ -85,7 +85,7 @@ theorem fair_stable_lp_price_wad_rejects_degenerate (env : aeneas_oracle_shim.En
   simp only [IScalar.le_equiv, show (0#i128 : Std.I128).val = 0 by simp]
   rcases h with h | h | h | h | h <;> simp [h]
 
-theorem fair_stable_lp_price_wad_rejects_amp (env : aeneas_oracle_shim.Env)
+theorem fair_stable_lp_price_wad_rejects_amp (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply) (amp : Std.U128)
     (hamp : amp.val < 1 ∨ 1000000 < amp.val) :
     oracle.lp_stable.fair_stable_lp_price_wad env a b s amp = ok (.Err .InvalidPrice) := by
@@ -101,7 +101,7 @@ theorem fair_stable_lp_price_wad_rejects_amp (env : aeneas_oracle_shim.Env)
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
       core.convert.FromSame.from, solve_stable_d_rejects_amp env _ _ amp hamp]
 
-theorem fair_stable_lp_price_wad_symmetric (env : aeneas_oracle_shim.Env)
+theorem fair_stable_lp_price_wad_symmetric (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply) (amp : Std.U128) :
     oracle.lp_stable.fair_stable_lp_price_wad env a b s amp =
       oracle.lp_stable.fair_stable_lp_price_wad env b a s amp := by
@@ -117,7 +117,7 @@ theorem fair_stable_lp_price_wad_symmetric (env : aeneas_oracle_shim.Env)
     simp only [ha, hb, bind_ok, core.result.Result.Insts.CoreOpsTry.branch]
   rw [solve_stable_d_symmetric env xa xb amp, i128_min_comm]
 
-theorem fair_stable_lp_price_wad_tracks_cheaper_leg (env : aeneas_oracle_shim.Env)
+theorem fair_stable_lp_price_wad_tracks_cheaper_leg (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (p₁ p₂ : Std.I128) (s : oracle.lp.LpSupply) (amp : Std.U128)
     (h₁ : a.price_wad.val ≤ p₁.val) (h₂ : a.price_wad.val ≤ p₂.val) :
     oracle.lp_stable.fair_stable_lp_price_wad env a { b with price_wad := p₁ } s amp =

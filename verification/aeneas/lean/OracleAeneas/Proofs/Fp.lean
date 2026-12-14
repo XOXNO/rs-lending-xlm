@@ -9,7 +9,7 @@ set_option maxRecDepth 20000
 
 namespace OracleAeneas.Proofs
 
-private theorem wad_map_half_up_spec {env : aeneas_oracle_shim.Env} {a b d : Std.I128}
+private theorem wad_map_half_up_spec {env : oracle_soroban_sdk_aeneas_shim.Env} {a b d : Std.I128}
     (ha : 0 ≤ a.val) (hb : 0 ≤ b.val) (hd : 0 < d.val) {Pre : Prop} (hP : Pre) :
     (do
       let o ← math.fp_core.try_mul_div_half_up env a b d
@@ -25,7 +25,7 @@ private theorem wad_map_half_up_spec {env : aeneas_oracle_shim.Env} {a b d : Std
       P.Insts.CoreOpsFunctionFnOnceTupleI128Wad.call_once, math.fp.Wad.constructor, bind_tc_ok, WP.spec_ok]
     exact ⟨hP, ho⟩
 
-theorem Wad_try_value_of_token_spec (p : math.fp.Wad) (env : aeneas_oracle_shim.Env)
+theorem Wad_try_value_of_token_spec (p : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a : Std.I128) (dec : Std.U32) :
     math.fp.Wad.try_value_of_token p env a dec ⦃ o =>
       match o with
@@ -101,7 +101,7 @@ theorem Wad_try_from_token_upscale_spec (a : Std.I128) (dec : Std.U32) :
         P.Insts.CoreOpsFunctionFnOnceTupleI128Wad.call_once, math.fp.Wad.constructor, bind_tc_ok, WP.spec_ok]
       exact ⟨by omega, by omega, by show r.val = _; rw [hr, hf]⟩
 
-theorem Wad_try_mul_spec (x : math.fp.Wad) (env : aeneas_oracle_shim.Env) (y : math.fp.Wad) :
+theorem Wad_try_mul_spec (x : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env) (y : math.fp.Wad) :
     math.fp.Wad.try_mul x env y ⦃ o =>
       match o with
       | some w => 0 ≤ x.val ∧ 0 ≤ y.val ∧ IsHalfUp (x.val * y.val) (10^18) w.val

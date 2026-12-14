@@ -27,20 +27,20 @@ theorem root_lt (n r : Nat) (hr1 : r * r ≤ n) (hn : n < 2^256) : r < 2^128 := 
   have h2 : (2:Nat)^128 * 2^128 = 2^256 := by norm_num
   omega
 
-theorem isqrt_loop_spec (n two : aeneas_oracle_shim.U256) (htwo : two.val = 2)
+theorem isqrt_loop_spec (n two : oracle_soroban_sdk_aeneas_shim.U256) (htwo : two.val = 2)
     (r : Nat) (hr1 : r * r ≤ n.val) (hr2 : n.val < (r + 1) * (r + 1)) (hr : 1 ≤ r)
     (hn : n.val < 2^256)
-    (x y : aeneas_oracle_shim.U256) (hx : r ≤ x.val) (hxb : x.val ≤ 2^128)
+    (x y : oracle_soroban_sdk_aeneas_shim.U256) (hx : r ≤ x.val) (hxb : x.val ≤ 2^128)
     (hy : y.val = (x.val + n.val / x.val) / 2) :
     oracle.lp.isqrt_of_product_loop n two x y ⦃ res => res.val = r ⦄ := by
   have hrb := root_lt n.val r hr1 hn
   unfold oracle.lp.isqrt_of_product_loop
-  apply loop.spec_decr_nat (fun p : aeneas_oracle_shim.U256 × aeneas_oracle_shim.U256 => p.1.val)
+  apply loop.spec_decr_nat (fun p : oracle_soroban_sdk_aeneas_shim.U256 × oracle_soroban_sdk_aeneas_shim.U256 => p.1.val)
     (fun p => r ≤ p.1.val ∧ p.1.val ≤ 2^128 ∧ p.2.val = (p.1.val + n.val / p.1.val) / 2)
   · rintro ⟨x, y⟩ ⟨hx, hxb, hy⟩
     simp only at hx hxb hy
     unfold oracle.lp.isqrt_of_product_loop.body
-    simp only [aeneas_oracle_shim.U256.lt_eq, bind_ok]
+    simp only [oracle_soroban_sdk_aeneas_shim.U256.lt_eq, bind_ok]
     have hyr : r ≤ y.val := by rw [hy]; exact newton_ge_root n.val r x.val hr1 (by omega)
     by_cases hlt : y.val < x.val
     · simp only [hlt, decide_true, ↓reduceIte]
@@ -57,14 +57,14 @@ theorem isqrt_loop_spec (n two : aeneas_oracle_shim.U256) (htwo : two.val = 2)
 theorem sqrt_u128_lt (a : Std.U128) : Nat.sqrt a.val < 2^64 := by
   have ha := a.hBounds; simp only [UScalarTy.numBits] at ha; exact Nat.sqrt_lt'.mpr (by omega)
 
-theorem isqrt_of_product_spec (env : aeneas_oracle_shim.Env) (a b : Std.U128) :
+theorem isqrt_of_product_spec (env : oracle_soroban_sdk_aeneas_shim.Env) (a b : Std.U128) :
     oracle.lp.isqrt_of_product env a b ⦃ r =>
       r.val * r.val ≤ a.val * b.val ∧ a.val * b.val < (r.val + 1) * (r.val + 1) ⦄ := by
   have habM : a.val * b.val < 2^256 := SorobanLeanAeneas.SdkModels.U256.u128_mul_fits_u256 a b
   unfold oracle.lp.isqrt_of_product
   step as ⟨u, hu⟩; step as ⟨u1, hu1⟩; step as ⟨n, hn⟩; rw [hu, hu1] at hn
   step as ⟨one, hone⟩
-  simp only [aeneas_oracle_shim.U256.le_eq, bind_ok]
+  simp only [oracle_soroban_sdk_aeneas_shim.U256.le_eq, bind_ok]
   by_cases h1 : n.val ≤ one.val
   · simp only [h1, decide_true, ↓reduceIte, WP.spec_ok]
     have hone1 : one.val = 1 := by rw [hone]

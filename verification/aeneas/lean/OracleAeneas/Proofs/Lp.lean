@@ -24,7 +24,7 @@ theorem IsFloorPos.unique {n d q₁ q₂ : Int} (hd : 0 < d)
 theorem floorPos_of_ediv {n d : Int} (hd : 0 < d) : IsFloorPos n d (n / d) :=
   SorobanLeanAeneas.Rounding.ediv_isFloor n hd
 
-theorem try_u256_to_i128_spec (v : aeneas_oracle_shim.U256) :
+theorem try_u256_to_i128_spec (v : oracle_soroban_sdk_aeneas_shim.U256) :
     oracle.observation.try_u256_to_i128 v ⦃ o =>
       match o with
       | some q => q.val = v.val ∧ v.val < 2^127
@@ -74,7 +74,7 @@ theorem try_amount_to_wad_spec (amount : Std.I128) (dec : Std.U32) :
   step with Wad_try_from_token_upscale_spec amount dec as ⟨o, ho⟩
   exact wad_ok_or_spec ho
 
-theorem reserve_value_wad_spec (env : aeneas_oracle_shim.Env) (leg : oracle.lp.LpLeg) :
+theorem reserve_value_wad_spec (env : oracle_soroban_sdk_aeneas_shim.Env) (leg : oracle.lp.LpLeg) :
     oracle.lp.reserve_value_wad env leg ⦃ r =>
       match r with
       | .Ok v => 0 ≤ leg.reserve.val ∧ 0 ≤ leg.price_wad.val ∧ (10 : Int)^leg.decimals.val < 2^127 ∧
@@ -90,22 +90,22 @@ theorem reserve_value_wad_spec (env : aeneas_oracle_shim.Env) (leg : oracle.lp.L
 
 abbrev spec_ok_eq := @SorobanLeanAeneas.ResultLemmas.spec_imp_eq_ok
 
-theorem isqrt_of_product_eq (env : aeneas_oracle_shim.Env) (a b : Std.U128) :
-    oracle.lp.isqrt_of_product env a b = ok (Nat.sqrt (a.val * b.val) : aeneas_oracle_shim.U256) := by
+theorem isqrt_of_product_eq (env : oracle_soroban_sdk_aeneas_shim.Env) (a b : Std.U128) :
+    oracle.lp.isqrt_of_product env a b = ok (Nat.sqrt (a.val * b.val) : oracle_soroban_sdk_aeneas_shim.U256) := by
   obtain ⟨r, hr, h1, h2⟩ := spec_ok_eq (isqrt_of_product_spec env a b)
   rw [hr]; exact congrArg ok (Nat.eq_sqrt.mpr ⟨h1, h2⟩)
 
-theorem isqrt_of_product_comm (env : aeneas_oracle_shim.Env) (a b : Std.U128) :
+theorem isqrt_of_product_comm (env : oracle_soroban_sdk_aeneas_shim.Env) (a b : Std.U128) :
     oracle.lp.isqrt_of_product env a b = oracle.lp.isqrt_of_product env b a := by
   rw [isqrt_of_product_eq, isqrt_of_product_eq, Nat.mul_comm]
 
-theorem reserve_value_wad_cases (env : aeneas_oracle_shim.Env) (leg : oracle.lp.LpLeg) :
+theorem reserve_value_wad_cases (env : oracle_soroban_sdk_aeneas_shim.Env) (leg : oracle.lp.LpLeg) :
     (∃ v, oracle.lp.reserve_value_wad env leg = ok (.Ok v)) ∨
       oracle.lp.reserve_value_wad env leg = ok (.Err .InvalidPrice) := by
   obtain ⟨r, hr, hP⟩ := spec_ok_eq (reserve_value_wad_spec env leg)
   rcases r with v | e <;> [exact Or.inl ⟨v, hr⟩; (right; rw [hr, hP.1])]
 
-theorem fair_lp_price_wad_rejects_degenerate (env : aeneas_oracle_shim.Env)
+theorem fair_lp_price_wad_rejects_degenerate (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply)
     (h : a.reserve.val ≤ 0 ∨ b.reserve.val ≤ 0 ∨ a.price_wad.val ≤ 0 ∨ b.price_wad.val ≤ 0 ∨
       s.total_shares.val ≤ 0) :
@@ -122,7 +122,7 @@ theorem lp_pos_guards {a b : oracle.lp.LpLeg} {s : oracle.lp.LpSupply}
   simp only [IScalar.le_equiv, show (0#i128 : Std.I128).val = 0 by simp]
   exact ⟨by omega, by omega, by omega, by omega, by omega⟩
 
-theorem fair_lp_price_wad_symmetric (env : aeneas_oracle_shim.Env)
+theorem fair_lp_price_wad_symmetric (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply) :
     oracle.lp.fair_lp_price_wad env a b s = oracle.lp.fair_lp_price_wad env b a s := by
   by_cases hdeg : a.reserve.val ≤ 0 ∨ b.reserve.val ≤ 0 ∨ a.price_wad.val ≤ 0 ∨
@@ -137,7 +137,7 @@ theorem fair_lp_price_wad_symmetric (env : aeneas_oracle_shim.Env)
       simp only [ha, hb, bind_ok, core.result.Result.Insts.CoreOpsTry.branch, lift]
     rw [isqrt_of_product_comm]
 
-theorem reserve_value_wad_nonneg (env : aeneas_oracle_shim.Env) (leg : oracle.lp.LpLeg)
+theorem reserve_value_wad_nonneg (env : oracle_soroban_sdk_aeneas_shim.Env) (leg : oracle.lp.LpLeg)
     (v : Std.I128) (h : oracle.lp.reserve_value_wad env leg = ok (.Ok v)) : 0 ≤ v.val := by
   have hs := reserve_value_wad_spec env leg; rw [h, WP.spec_ok] at hs
   exact IsHalfUp.nonneg (by positivity) (Int.mul_nonneg hs.1 hs.2.1) hs.2.2.2
@@ -161,11 +161,11 @@ private theorem sqrt_i128_prod_lt (va vb : Std.I128) (hva : 0 ≤ va.val) (hvb :
   have : 2^127 * 2^127 ≤ r * r := Nat.mul_le_mul (by omega) (by omega)
   omega
 
-theorem u256_div_to_i128_spec (env : aeneas_oracle_shim.Env)
-    (m : aeneas_oracle_shim.U256) (S : Std.I128) (hSpos : 0 < S.val) :
+theorem u256_div_to_i128_spec (env : oracle_soroban_sdk_aeneas_shim.Env)
+    (m : oracle_soroban_sdk_aeneas_shim.U256) (S : Std.I128) (hSpos : 0 < S.val) :
     (do
-      let sd ← aeneas_oracle_shim.U256.from_u128 env (IScalar.hcast .U128 S)
-      let f ← aeneas_oracle_shim.U256.div m sd
+      let sd ← oracle_soroban_sdk_aeneas_shim.U256.from_u128 env (IScalar.hcast .U128 S)
+      let f ← oracle_soroban_sdk_aeneas_shim.U256.div m sd
       let o ← oracle.observation.try_u256_to_i128 f
       core.option.Option.ok_or o errors.OracleError.InvalidPrice) ⦃ r =>
       match r with
@@ -186,7 +186,7 @@ theorem u256_div_to_i128_spec (env : aeneas_oracle_shim.Env)
   | some q =>
     simp only [core.option.Option.ok_or, WP.spec_ok]; rw [ho.1, hcastq]; exact hfl
 
-theorem fair_lp_price_wad_value (env : aeneas_oracle_shim.Env)
+theorem fair_lp_price_wad_value (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply)
     (hpos : 0 < a.reserve.val ∧ 0 < b.reserve.val ∧ 0 < a.price_wad.val ∧ 0 < b.price_wad.val ∧
       0 < s.total_shares.val)
@@ -213,8 +213,8 @@ theorem fair_lp_price_wad_value (env : aeneas_oracle_shim.Env)
   have hrlt := sqrt_i128_prod_lt va vb hva hvb; rw [← hr] at hrlt
   step as ⟨two, htwo⟩
   step as ⟨tv, htv⟩
-  · show r * aeneas_oracle_shim.U256.val two ≤ 2^256 - 1; rw [htwo]; omega
-  have hrr : aeneas_oracle_shim.U256.val r = r := rfl
+  · show r * oracle_soroban_sdk_aeneas_shim.U256.val two ≤ 2^256 - 1; rw [htwo]; omega
+  have hrr : oracle_soroban_sdk_aeneas_shim.U256.val r = r := rfl
   have hW : (IScalar.hcast .U128 constants.production.shared.WAD).val = 10^18 := by
     unfold constants.production.shared.WAD; simp [IScalar.hcast_val_eq]
   step as ⟨w, hw⟩; step as ⟨m, hm⟩
@@ -223,7 +223,7 @@ theorem fair_lp_price_wad_value (env : aeneas_oracle_shim.Env)
     rw [hm, htv, hrr, htwo, hw, hW, ← hrv]; push_cast; ring
   rwa [hcastn] at hdiv
 
-theorem fair_lp_price_wad_balanced (env : aeneas_oracle_shim.Env)
+theorem fair_lp_price_wad_balanced (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply)
     (hpos : 0 < a.reserve.val ∧ 0 < b.reserve.val ∧ 0 < a.price_wad.val ∧ 0 < b.price_wad.val ∧
       0 < s.total_shares.val)
@@ -252,7 +252,7 @@ theorem try_amount_to_wad_pos (amount : Std.I128) (dec : Std.U32)
     (h : oracle.observation.try_amount_to_wad amount dec = ok (.Ok S)) : 0 < S.val := by
   have hs := try_amount_to_wad_spec amount dec; rw [h, WP.spec_ok] at hs; rw [hs.2.2]; positivity
 
-private theorem fair_lp_err_a {env : aeneas_oracle_shim.Env} {a b : oracle.lp.LpLeg} {s : oracle.lp.LpSupply}
+private theorem fair_lp_err_a {env : oracle_soroban_sdk_aeneas_shim.Env} {a b : oracle.lp.LpLeg} {s : oracle.lp.LpSupply}
     (hpos : 0 < a.reserve.val ∧ 0 < b.reserve.val ∧ 0 < a.price_wad.val ∧ 0 < b.price_wad.val ∧
       0 < s.total_shares.val)
     (ha : oracle.lp.reserve_value_wad env a = ok (.Err .InvalidPrice)) :
@@ -261,7 +261,7 @@ private theorem fair_lp_err_a {env : aeneas_oracle_shim.Env} {a b : oracle.lp.Lp
   simp [g1, g2, g3, g4, g5, ha, core.result.Result.Insts.CoreOpsTry.branch,
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from]
 
-private theorem fair_lp_err_b {env : aeneas_oracle_shim.Env} {a b : oracle.lp.LpLeg} {s : oracle.lp.LpSupply}
+private theorem fair_lp_err_b {env : oracle_soroban_sdk_aeneas_shim.Env} {a b : oracle.lp.LpLeg} {s : oracle.lp.LpSupply}
     (hpos : 0 < a.reserve.val ∧ 0 < b.reserve.val ∧ 0 < a.price_wad.val ∧ 0 < b.price_wad.val ∧
       0 < s.total_shares.val) {va : Std.I128}
     (ha : oracle.lp.reserve_value_wad env a = ok (.Ok va))
@@ -271,7 +271,7 @@ private theorem fair_lp_err_b {env : aeneas_oracle_shim.Env} {a b : oracle.lp.Lp
   simp [g1, g2, g3, g4, g5, ha, hb, core.result.Result.Insts.CoreOpsTry.branch,
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from]
 
-theorem fair_lp_price_wad_share_err (env : aeneas_oracle_shim.Env)
+theorem fair_lp_price_wad_share_err (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply)
     (hpos : 0 < a.reserve.val ∧ 0 < b.reserve.val ∧ 0 < a.price_wad.val ∧ 0 < b.price_wad.val ∧
       0 < s.total_shares.val)
@@ -290,7 +290,7 @@ theorem fair_lp_price_wad_share_err (env : aeneas_oracle_shim.Env)
   · show Nat.sqrt _ * (two : Nat) ≤ 2^256 - 1; have : (two : Nat) = 2 := htwo; rw [this]; omega
   simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from]
 
-theorem fair_lp_price_wad_rejects_share_decimals (env : aeneas_oracle_shim.Env)
+theorem fair_lp_price_wad_rejects_share_decimals (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply) (hdec : 18 < s.decimals.val) :
     oracle.lp.fair_lp_price_wad env a b s ⦃ r => r = .Err .InvalidPrice ⦄ := by
   by_cases hdeg : a.reserve.val ≤ 0 ∨ b.reserve.val ≤ 0 ∨ a.price_wad.val ≤ 0 ∨
@@ -306,7 +306,7 @@ theorem fair_lp_price_wad_rejects_share_decimals (env : aeneas_oracle_shim.Env)
     · rw [fair_lp_err_b hpos ha hb]; simp
   · rw [fair_lp_err_a hpos ha]; simp
 
-theorem fair_lp_price_wad_fails_closed (env : aeneas_oracle_shim.Env)
+theorem fair_lp_price_wad_fails_closed (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply) :
     oracle.lp.fair_lp_price_wad env a b s ⦃ r =>
       match r with
@@ -327,7 +327,7 @@ theorem fair_lp_price_wad_fails_closed (env : aeneas_oracle_shim.Env)
     · rw [fair_lp_err_b hpos ha hb]; simp
   · rw [fair_lp_err_a hpos ha]; simp
 
-theorem fair_lp_ok_formula (env : aeneas_oracle_shim.Env)
+theorem fair_lp_ok_formula (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply) (p : Std.I128)
     (h : oracle.lp.fair_lp_price_wad env a b s = ok (.Ok p)) :
     ∃ va vb S : Std.I128, oracle.lp.reserve_value_wad env a = ok (.Ok va) ∧

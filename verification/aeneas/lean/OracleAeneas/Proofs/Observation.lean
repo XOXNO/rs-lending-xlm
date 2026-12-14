@@ -127,7 +127,7 @@ private theorem u64_checked_add_eq_spec (a b : Std.U64) :
 private theorem fail_ne_ok {α : Type _} (e : Error) (x : α) : fail e ≠ ok x := by
   intro h; exact (WP.spec_fail e).mp (by rw [h]; simp : (fail e : Result α) ⦃ _ => True ⦄)
 
-theorem check_not_future_at_iff (env : aeneas_oracle_shim.Env) (now_secs feed_ts : Std.U64) :
+theorem check_not_future_at_iff (env : oracle_soroban_sdk_aeneas_shim.Env) (now_secs feed_ts : Std.U64) :
     oracle.observation.check_not_future_at env now_secs feed_ts = ok () ↔
       now_secs.val + 60 ≤ U64.max ∧ feed_ts.val ≤ now_secs.val + 60 := by
   unfold oracle.observation.check_not_future_at; rw [max_future_skew_eq]
@@ -147,7 +147,7 @@ theorem check_not_future_at_iff (env : aeneas_oracle_shim.Env) (now_secs feed_ts
     · simp only [hle, ↓reduceIte]
       exact ⟨fun h => absurd h (fail_ne_ok .assertionFailure ()), fun _ => by omega⟩
 
-theorem check_not_future_at_overflow (env : aeneas_oracle_shim.Env) (now_secs feed_ts : Std.U64)
+theorem check_not_future_at_overflow (env : oracle_soroban_sdk_aeneas_shim.Env) (now_secs feed_ts : Std.U64)
     (hov : U64.max < now_secs.val + 60) :
     oracle.observation.check_not_future_at env now_secs feed_ts = fail .panic := by
   unfold oracle.observation.check_not_future_at; rw [max_future_skew_eq]
@@ -161,7 +161,7 @@ theorem check_not_future_at_overflow (env : aeneas_oracle_shim.Env) (now_secs fe
     congr 1; funext x; cases x
   | some _ => rw [hc] at hs; omega
 
-theorem check_not_future_at_rejects_future (env : aeneas_oracle_shim.Env)
+theorem check_not_future_at_rejects_future (env : oracle_soroban_sdk_aeneas_shim.Env)
     (now_secs feed_ts : Std.U64) (hle : now_secs.val + 60 ≤ U64.max)
     (hfut : now_secs.val + 60 < feed_ts.val) :
     oracle.observation.check_not_future_at env now_secs feed_ts = fail .assertionFailure := by
@@ -196,7 +196,7 @@ theorem is_future_at_mono {now₁ now₂ ts₁ ts₂ : Std.U64}
   have h1' : now₁.val + 60 < ts₁.val := of_decide_eq_true h1.symm
   rw [hb, h2, decide_eq_true (by omega)]
 
-theorem is_future_at_false_of_check_not_future_at {env : aeneas_oracle_shim.Env}
+theorem is_future_at_false_of_check_not_future_at {env : oracle_soroban_sdk_aeneas_shim.Env}
     {now_secs feed_ts : Std.U64}
     (h : oracle.observation.check_not_future_at env now_secs feed_ts = ok ()) :
     oracle.observation.is_future_at now_secs feed_ts = ok false := by
@@ -204,7 +204,7 @@ theorem is_future_at_false_of_check_not_future_at {env : aeneas_oracle_shim.Env}
   obtain ⟨b, hb, hspec⟩ := spec_imp_eq_ok (is_future_at_spec now_secs feed_ts)
   rw [hb, hspec, decide_eq_false (by omega)]
 
-theorem u256_to_i128_spec (env : aeneas_oracle_shim.Env) (value : aeneas_oracle_shim.U256) :
+theorem u256_to_i128_spec (env : oracle_soroban_sdk_aeneas_shim.Env) (value : oracle_soroban_sdk_aeneas_shim.U256) :
     (value.val < 2 ^ 127 →
       oracle.observation.u256_to_i128 env value ⦃ q => q.val = (value.val : Int) ∧ 0 ≤ q.val ⦄) ∧
     (2 ^ 127 ≤ value.val →
@@ -219,7 +219,7 @@ theorem u256_to_i128_spec (env : aeneas_oracle_shim.Env) (value : aeneas_oracle_
       [simp [core.option.Option.unwrap_or_else, oracle.observation.u256_to_i128.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once];
        omega]
 
-theorem u256_to_i128_eq_ok {env : aeneas_oracle_shim.Env} {value : aeneas_oracle_shim.U256}
+theorem u256_to_i128_eq_ok {env : oracle_soroban_sdk_aeneas_shim.Env} {value : oracle_soroban_sdk_aeneas_shim.U256}
     {q : Std.I128} (h : oracle.observation.u256_to_i128 env value = ok q) :
     q.val = (value.val : Int) ∧ 0 ≤ q.val ∧ value.val < 2 ^ 127 := by
   by_cases hlt : value.val < 2 ^ 127

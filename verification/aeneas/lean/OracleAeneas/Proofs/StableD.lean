@@ -145,7 +145,7 @@ theorem stableNewton_facts (x y a d : Nat) (hx : 1 ≤ x) (hxy : x ≤ y) (ha : 
     rw [hnumI, hdenI] at hst
     exact newton_stop_accuracy x y a d p hx' (by exact_mod_cast hxy) ha' (by exact_mod_cast hd2) (by exact_mod_cast hp2) hst
 
-def StableDPost (x y a : Nat) (r : core.result.Result aeneas_oracle_shim.U256 errors.OracleError) : Prop :=
+def StableDPost (x y a : Nat) (r : core.result.Result oracle_soroban_sdk_aeneas_shim.U256 errors.OracleError) : Prop :=
   match r with
   | .Ok D => 1 ≤ D.val ∧ D.val ≤ 2 * (x + y) ∧
       0 < stableG (4 * x * y) a (x + y) ((D.val : Int) + 1) ∧
@@ -157,17 +157,17 @@ theorem clone_u32 (v : Std.U32) : core.clone.CloneU32.clone v = ok v := rfl
 theorem lt_u32 (u v : Std.U32) : core.cmp.PartialOrdU32.lt u v = ok (decide (u.val < v.val)) := by
   simp [core.cmp.impls.PartialOrdU32.lt]
 
-theorem solve_stable_d_loop_spec (n one xs xl sum ann : aeneas_oracle_shim.U256)
+theorem solve_stable_d_loop_spec (n one xs xl sum ann : oracle_soroban_sdk_aeneas_shim.U256)
     (hn : n.val = 2) (hone : one.val = 1) (hx : 1 ≤ xs.val) (hxy : xs.val ≤ xl.val)
     (hxl : xl.val ≤ 10 ^ 34) (hsum : sum.val = xs.val + xl.val)
     (ha : 2 ≤ ann.val) (ha' : ann.val ≤ 2 * 10 ^ 6)
-    (iter : core.ops.range.Range Std.U32) (d : aeneas_oracle_shim.U256)
+    (iter : core.ops.range.Range Std.U32) (d : oracle_soroban_sdk_aeneas_shim.U256)
     (hd1 : 1 ≤ d.val) (hd2 : d.val ≤ 2 * sum.val) :
     oracle.lp_stable.solve_stable_d_loop iter n one xs xl sum ann d ⦃ r =>
       StableDPost xs.val xl.val ann.val r ⦄ := by
   unfold oracle.lp_stable.solve_stable_d_loop
   apply loop.spec_decr_nat
-    (fun st : core.ops.range.Range Std.U32 × aeneas_oracle_shim.U256 => st.1.end.val - st.1.start.val)
+    (fun st : core.ops.range.Range Std.U32 × oracle_soroban_sdk_aeneas_shim.U256 => st.1.end.val - st.1.start.val)
     (fun st => 1 ≤ st.2.val ∧ st.2.val ≤ 2 * sum.val)
   · rintro ⟨it, d⟩ ⟨hd1, hd2⟩
     simp only at hd1 hd2; unfold oracle.lp_stable.solve_stable_d_loop.body
@@ -204,13 +204,13 @@ theorem solve_stable_d_loop_spec (n one xs xl sum ann : aeneas_oracle_shim.U256)
             rw [hd1v, hc2, hden, hu5, hu3, hu4, hu7, hu9, hu6, hu8, hn, hone, hpv, hsum]; rfl
           obtain ⟨hD1, hD2, hDlow, hDacc⟩ := stableNewton_facts xs.val xl.val ann.val d.val hx hxy ha hd1 (by omega)
           rw [← hnewt] at hD1 hD2 hDlow hDacc; subst dprev
-          simp only [aeneas_oracle_shim.U256.ge_eq, bind_ok]
+          simp only [oracle_soroban_sdk_aeneas_shim.U256.ge_eq, bind_ok]
           have hpost : d.val ≤ d1.val + 1 → d1.val ≤ d.val + 1 → StableDPost xs.val xl.val ann.val (.Ok d1) :=
             fun h1 h2 => ⟨hD1, hD2, hDlow,
               le_trans (stableG_mono (by positivity) (by omega) (by omega)) (hDacc h1), d.val, hnewt, h1, h2⟩
           by_cases hb : d.val ≤ d1.val <;>
             simp only [hb, decide_true, decide_false, Bool.false_eq_true, ↓reduceIte] <;>
-            step as ⟨u10, hu10⟩ <;> simp only [aeneas_oracle_shim.U256.le_eq, bind_ok] <;>
+            step as ⟨u10, hu10⟩ <;> simp only [oracle_soroban_sdk_aeneas_shim.U256.le_eq, bind_ok] <;>
             by_cases hcv : u10.val ≤ one.val <;>
             simp only [hcv, decide_true, decide_false, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
           · rw [hu10, hone] at hcv; exact hpost (by omega) (by omega)
@@ -226,7 +226,7 @@ theorem solve_stable_d_loop_spec (n one xs xl sum ann : aeneas_oracle_shim.U256)
       subst ho; simp [StableDPost]
   · exact ⟨hd1, hd2⟩
 
-theorem solve_stable_d_spec (env : aeneas_oracle_shim.Env) (xa xb : Std.I128) (amp : Std.U128)
+theorem solve_stable_d_spec (env : oracle_soroban_sdk_aeneas_shim.Env) (xa xb : Std.I128) (amp : Std.U128)
     (ha0 : 0 < xa.val) (hb0 : 0 < xb.val) (ha1 : xa.val ≤ 10 ^ 34) (hb1 : xb.val ≤ 10 ^ 34)
     (hamp : 1 ≤ amp.val ∧ amp.val ≤ 1000000) :
     oracle.lp_stable.solve_stable_d env xa xb amp ⦃ r =>
@@ -250,9 +250,9 @@ theorem solve_stable_d_spec (env : aeneas_oracle_shim.Env) (xa xb : Std.I128) (a
   step as ⟨xs, hxs⟩; step as ⟨xl, hxl⟩
   have hxsv : xs.val = (min xa.val xb.val).toNat := by omega
   have hxlv : xl.val = (max xa.val xb.val).toNat := by omega
-  step with aeneas_oracle_shim.U256.add_spec xs xl (by omega) as ⟨sum, hsum⟩
+  step with oracle_soroban_sdk_aeneas_shim.U256.add_spec xs xl (by omega) as ⟨sum, hsum⟩
   step as ⟨u, hu⟩
-  step with aeneas_oracle_shim.U256.mul_spec u n (by rw [hu, hn, hN]; omega) as ⟨ann, hann⟩
+  step with oracle_soroban_sdk_aeneas_shim.U256.mul_spec u n (by rw [hu, hn, hN]; omega) as ⟨ann, hann⟩
   step as ⟨d, hd⟩; subst d
   have hn2 : n.val = 2 := by rw [hn]; exact hN
   have hannv : ann.val = 2 * amp.val := by rw [hann, hu, hn2]; ring
@@ -260,8 +260,8 @@ theorem solve_stable_d_spec (env : aeneas_oracle_shim.Env) (xa xb : Std.I128) (a
     (by omega) hsum (by omega) (by omega) _ sum (by omega) (by omega))
   intro r hr; rwa [hxsv, hxlv, hannv] at hr
 
-theorem solve_stable_d_ok_post (env : aeneas_oracle_shim.Env) (xa xb : Std.I128) (amp : Std.U128)
-    (D : aeneas_oracle_shim.U256) (h : oracle.lp_stable.solve_stable_d env xa xb amp = ok (.Ok D)) :
+theorem solve_stable_d_ok_post (env : oracle_soroban_sdk_aeneas_shim.Env) (xa xb : Std.I128) (amp : Std.U128)
+    (D : oracle_soroban_sdk_aeneas_shim.U256) (h : oracle.lp_stable.solve_stable_d env xa xb amp = ok (.Ok D)) :
     0 < xa.val ∧ 0 < xb.val ∧ xa.val ≤ 10 ^ 34 ∧ xb.val ≤ 10 ^ 34 ∧
       (1 ≤ amp.val ∧ amp.val ≤ 1000000) ∧
       StableDPost (min xa.val xb.val).toNat (max xa.val xb.val).toNat (2 * amp.val) (.Ok D) := by
@@ -273,7 +273,7 @@ theorem solve_stable_d_ok_post (env : aeneas_oracle_shim.Env) (xa xb : Std.I128)
   rw [h, WP.spec_ok] at hs
   exact ⟨by omega, by omega, by omega, by omega, by omega, hs⟩
 
-theorem solve_stable_d_fails_closed (env : aeneas_oracle_shim.Env) (xa xb : Std.I128) (amp : Std.U128) :
+theorem solve_stable_d_fails_closed (env : oracle_soroban_sdk_aeneas_shim.Env) (xa xb : Std.I128) (amp : Std.U128) :
     oracle.lp_stable.solve_stable_d env xa xb amp ⦃ r =>
       match r with
       | .Ok _ => True
@@ -285,11 +285,11 @@ theorem solve_stable_d_fails_closed (env : aeneas_oracle_shim.Env) (xa xb : Std.
   apply WP.spec_mono (solve_stable_d_spec env xa xb amp (by omega) (by omega) (by omega) (by omega) (by omega))
   rintro (_ | e) hr <;> [trivial; exact hr]
 
-theorem fair_stable_lp_price_wad_value (env : aeneas_oracle_shim.Env)
+theorem fair_stable_lp_price_wad_value (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply) (amp : Std.U128)
     (hpos : 0 < a.reserve.val ∧ 0 < b.reserve.val ∧ 0 < a.price_wad.val ∧ 0 < b.price_wad.val ∧
       0 < s.total_shares.val)
-    (xa xb S : Std.I128) (D : aeneas_oracle_shim.U256)
+    (xa xb S : Std.I128) (D : oracle_soroban_sdk_aeneas_shim.U256)
     (ha : oracle.observation.try_amount_to_wad a.reserve a.decimals = ok (.Ok xa))
     (hb : oracle.observation.try_amount_to_wad b.reserve b.decimals = ok (.Ok xb))
     (hD : oracle.lp_stable.solve_stable_d env xa xb amp = ok (.Ok D))
@@ -313,7 +313,7 @@ theorem fair_stable_lp_price_wad_value (env : aeneas_oracle_shim.Env)
   have hmin := core.cmp.impls.OrdI128.min_val a.price_wad b.price_wad
   have hcm := hcast_u128_val (core.cmp.impls.OrdI128.min a.price_wad b.price_wad) (by omega)
   step as ⟨mp, hmp⟩
-  step with aeneas_oracle_shim.U256.mul_spec D mp (by
+  step with oracle_soroban_sdk_aeneas_shim.U256.mul_spec D mp (by
     exact le_trans (Nat.mul_le_mul hDle (show mp.val ≤ 2 ^ 127 by omega))
       (by norm_num : 4 * 10 ^ 34 * 2 ^ 127 ≤ 2 ^ 256 - 1)) as ⟨m, hm⟩
   have hdiv := u256_div_to_i128_spec env m S hSpos
@@ -321,7 +321,7 @@ theorem fair_stable_lp_price_wad_value (env : aeneas_oracle_shim.Env)
     rw [hm]; push_cast; rw [show (mp.val : Int) = min a.price_wad.val b.price_wad.val by omega]
   rwa [hcastm] at hdiv
 
-theorem fair_stable_lp_price_wad_fails_closed (env : aeneas_oracle_shim.Env)
+theorem fair_stable_lp_price_wad_fails_closed (env : oracle_soroban_sdk_aeneas_shim.Env)
     (a b : oracle.lp.LpLeg) (s : oracle.lp.LpSupply) (amp : Std.U128) :
     oracle.lp_stable.fair_stable_lp_price_wad env a b s amp ⦃ r =>
       match r with
@@ -358,7 +358,7 @@ theorem stableG_strict {K a S u v : Int} (hK : 0 < K) (ha : 2 ≤ a) (huv : u < 
     nlinarith [sq_nonneg (u + v), sq_nonneg u, sq_nonneg v, mul_pos hK (by linarith : (0:Int) < a - 1)]
   nlinarith [mul_pos (sub_pos.2 huv) h1]
 
-theorem post_brackets (x y a : Nat) (D : aeneas_oracle_shim.U256) (hx : 1 ≤ x) (hy : 1 ≤ y)
+theorem post_brackets (x y a : Nat) (D : oracle_soroban_sdk_aeneas_shim.U256) (hx : 1 ≤ x) (hy : 1 ≤ y)
     (ha : 2 ≤ a) (h : StableDPost x y a (.Ok D)) :
     (∀ z : Int, stableG (4 * x * y) a (x + y) z ≤ 0 → z < (D.val : Int) + 1) ∧
     (∀ z : Int, 0 < stableG (4 * x * y) a (x + y) z → (D.val : Int) - 5 < z) := by

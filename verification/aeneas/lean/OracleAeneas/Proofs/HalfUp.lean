@@ -13,7 +13,7 @@ theorem i128_prod_bounds (x y : Std.I128) :
     -2^254 ≤ x.val * y.val ∧ x.val * y.val ≤ 2^254 :=
   SorobanLeanAeneas.SdkModels.I256.i128_mul_bound x y
 
-theorem try_mul_div_half_up_spec (env : aeneas_oracle_shim.Env) (x y d : Std.I128)
+theorem try_mul_div_half_up_spec (env : oracle_soroban_sdk_aeneas_shim.Env) (x y d : Std.I128)
     (hx : 0 ≤ x.val) (hy : 0 ≤ y.val) (hd : 0 < d.val) :
     math.fp_core.try_mul_div_half_up env x y d ⦃ o =>
       match o with
@@ -35,23 +35,23 @@ theorem try_mul_div_half_up_spec (env : aeneas_oracle_shim.Env) (x y d : Std.I12
   have hmul := core.num.checked_mul_IScalar_bv_spec x y
   have wide : (do
       let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
-      let i ← aeneas_oracle_shim.I256.mul x256 y256
-      let i1 ← aeneas_oracle_shim.I256.from_i128 env half
-      let i2 ← aeneas_oracle_shim.I256.add i i1
-      let i3 ← aeneas_oracle_shim.I256.div i2 d256
-      aeneas_oracle_shim.I256.to_i128 i3) ⦃ o =>
+      let i ← oracle_soroban_sdk_aeneas_shim.I256.mul x256 y256
+      let i1 ← oracle_soroban_sdk_aeneas_shim.I256.from_i128 env half
+      let i2 ← oracle_soroban_sdk_aeneas_shim.I256.add i i1
+      let i3 ← oracle_soroban_sdk_aeneas_shim.I256.div i2 d256
+      oracle_soroban_sdk_aeneas_shim.I256.to_i128 i3) ⦃ o =>
       match o with
       | some q => IsHalfUp (x.val * y.val) d.val q.val
       | none => ∀ q : Int, IsHalfUp (x.val * y.val) d.val q → 2^127 ≤ q ⦄ := by
     unfold math.fp_core.to_i256_operands
     step as ⟨a, ha⟩; step as ⟨b, hb2⟩; step as ⟨c, hc⟩
     step as ⟨i, hi⟩
-    · simp only [aeneas_oracle_shim.I256.InRange, ha, hb2, aeneas_oracle_shim.I256.MIN_eq,
-        aeneas_oracle_shim.I256.MAX_eq]; omega
+    · simp only [oracle_soroban_sdk_aeneas_shim.I256.InRange, ha, hb2, oracle_soroban_sdk_aeneas_shim.I256.MIN_eq,
+        oracle_soroban_sdk_aeneas_shim.I256.MAX_eq]; omega
     step as ⟨i1, hi1⟩
     step as ⟨i2, hi2⟩
-    · simp only [aeneas_oracle_shim.I256.InRange, hi, hi1, ha, hb2, hhalf',
-        aeneas_oracle_shim.I256.MIN_eq, aeneas_oracle_shim.I256.MAX_eq]; omega
+    · simp only [oracle_soroban_sdk_aeneas_shim.I256.InRange, hi, hi1, ha, hb2, hhalf',
+        oracle_soroban_sdk_aeneas_shim.I256.MIN_eq, oracle_soroban_sdk_aeneas_shim.I256.MAX_eq]; omega
     rw [hi, hi1, ha, hb2] at hi2
     have hsn : 0 ≤ x.val * y.val + half.val := by omega
     have hqle : Int.tdiv (x.val * y.val + half.val) d.val ≤ x.val * y.val + half.val := by
@@ -59,8 +59,8 @@ theorem try_mul_div_half_up_spec (env : aeneas_oracle_shim.Env) (x y d : Std.I12
     have hq0 : 0 ≤ Int.tdiv (x.val * y.val + half.val) d.val := by
       rw [Int.tdiv_eq_ediv_of_nonneg hsn]; exact Int.ediv_nonneg hsn (by omega)
     step as ⟨i3, hi3⟩
-    · simp only [aeneas_oracle_shim.I256.InRange, hi2, hc, aeneas_oracle_shim.I256.MIN_eq,
-        aeneas_oracle_shim.I256.MAX_eq]; omega
+    · simp only [oracle_soroban_sdk_aeneas_shim.I256.InRange, hi2, hc, oracle_soroban_sdk_aeneas_shim.I256.MIN_eq,
+        oracle_soroban_sdk_aeneas_shim.I256.MAX_eq]; omega
     rw [hi2, hc] at hi3
     step as ⟨o, ho⟩
     have htm := IScalar.tryMkOpt_eq .I128 (i3 : Int)
@@ -84,7 +84,7 @@ theorem try_mul_div_half_up_spec (env : aeneas_oracle_shim.Env) (x y d : Std.I12
       rw [ha] at hadd; obtain ⟨_, _, hs, _⟩ := hadd; simp only [bind_ok]
       step as ⟨q, hq⟩; show IsHalfUp _ _ q.val; rw [hq, hs, hm]; exact hhu
 
-theorem try_mul_div_half_up_rejects (env : aeneas_oracle_shim.Env) (x y d : Std.I128)
+theorem try_mul_div_half_up_rejects (env : oracle_soroban_sdk_aeneas_shim.Env) (x y d : Std.I128)
     (h : x.val < 0 ∨ y.val < 0 ∨ d.val ≤ 0) :
     math.fp_core.try_mul_div_half_up env x y d ⦃ o => o = none ⦄ := by
   unfold math.fp_core.try_mul_div_half_up
