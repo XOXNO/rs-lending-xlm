@@ -9,6 +9,6 @@ name = "defindex_strategy"
 path = "../../../../contracts/defindex-strategy/src/lib.rs"
 
 [dependencies]
-soroban-sdk = { package = "aeneas-entrypoints-shim", path = "../shim" }
+soroban-sdk = { package = "entrypoints-soroban-sdk-aeneas-shim", path = "../sdk-shim" }
 common = { package = "common-aeneas", path = "../common-crate" }
 controller-interface = { package = "controller-interface-aeneas", path = "../controller-interface" }

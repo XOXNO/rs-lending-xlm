@@ -32,33 +32,6 @@ structure core.num.nonzero.ZeroablePrimitive (Self : Type _) (Self_NonZeroInner
   markerCopyInst : core.marker.Copy Self
   markerCopyInst1 : core.marker.Copy Self_NonZeroInner
 
-/-- [aeneas_entrypoints_shim::Env]
-    Source: 'shim/src/lib.rs', lines 25:0-25:14
-    Name pattern: [aeneas_entrypoints_shim::Env]
-    Visibility: public -/
-@[reducible, rust_type "aeneas_entrypoints_shim::Env"]
-def aeneas_entrypoints_shim.Env := Unit
-
-/-- [aeneas_entrypoints_shim::Error]
-    Source: 'shim/src/lib.rs', lines 29:0-29:16
-    Name pattern: [aeneas_entrypoints_shim::Error]
-    Visibility: public -/
-@[rust_type "aeneas_entrypoints_shim::Error"]
-structure aeneas_entrypoints_shim.Error where
-  code : Std.U32
-
-/-- [aeneas_entrypoints_shim::Executable]
-    Source: 'shim/src/lib.rs', lines 202:0-202:19
-    Name pattern: [aeneas_entrypoints_shim::Executable]
-    Visibility: public -/
-@[discriminant isize, rust_type "aeneas_entrypoints_shim::Executable"]
-inductive aeneas_entrypoints_shim.Executable where
-| Wasm :
-  aeneas_entrypoints_shim.BytesN 32#usize →
-  aeneas_entrypoints_shim.Executable
-| StellarAsset : aeneas_entrypoints_shim.Executable
-| Account : aeneas_entrypoints_shim.Executable
-
 /-- [common::errors::GenericError]
     Source: 'common-crate/../../../../common/src/errors.rs', lines 10:0-10:21
     Name pattern: [common::errors::GenericError]
@@ -178,7 +151,8 @@ inductive common.errors.StrategyError where
     Source: 'common-crate/../../../../common/src/math/fp.rs', lines 20:24-20:26
     Name pattern: [common::math::fp::checked_add_raw::closure] -/
 @[reducible, rust_type "common::math::fp::checked_add_raw::closure"]
-def common.math.fp.checked_add_raw.closure := aeneas_entrypoints_shim.Env
+def common.math.fp.checked_add_raw.closure :=
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [common::math::fp::Ray]
     Source: 'common-crate/../../../../common/src/math/fp.rs', lines 35:0-35:14
@@ -197,7 +171,8 @@ def common.math.fp_core.try_mul_div_half_up.closure := Std.I128
     Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 117:24-117:26
     Name pattern: [common::math::fp_core::mul_div_half_up::closure] -/
 @[reducible, rust_type "common::math::fp_core::mul_div_half_up::closure"]
-def common.math.fp_core.mul_div_half_up.closure := aeneas_entrypoints_shim.Env
+def common.math.fp_core.mul_div_half_up.closure :=
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [common::math::fp_core::mul_div_floor_saturating::{closure}]
     Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 220:18-220:27
@@ -211,20 +186,22 @@ def common.math.fp_core.mul_div_floor_saturating.closure := Std.I128
     Name pattern: [common::math::fp::{common::math::fp::Ray}::mul_int::closure] -/
 @[reducible, rust_type
   "common::math::fp::{common::math::fp::Ray}::mul_int::closure"]
-def common.math.fp.Ray.mul_int.closure := aeneas_entrypoints_shim.Env
+def common.math.fp.Ray.mul_int.closure :=
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [common::math::fp_core::rescale_half_up::{closure}]
     Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 271:48-271:59
     Name pattern: [common::math::fp_core::rescale_half_up::closure] -/
 @[reducible, rust_type "common::math::fp_core::rescale_half_up::closure"]
-def common.math.fp_core.rescale_half_up.closure := aeneas_entrypoints_shim.Env
+def common.math.fp_core.rescale_half_up.closure :=
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [common::math::fp_core::rescale::{closure#1}]
     Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 259:28-259:30
     Name pattern: [common::math::fp_core::rescale::closure#1] -/
 @[reducible, rust_type "common::math::fp_core::rescale::closure#1"]
 def common.math.fp_core.rescale.closure_1 (T0 : Type _) :=
-  aeneas_entrypoints_shim.Env
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [common::math::fp_core::rescale::{closure}]
     Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 258:22-258:30
@@ -265,7 +242,7 @@ structure common.types.pool.MarketParams where
   reserve_factor : common.math.fp.Bps
   is_flashloanable : Bool
   flashloan_fee : Std.U32
-  asset_id : aeneas_entrypoints_shim.Address
+  asset_id : entrypoints_soroban_sdk_aeneas_shim.Address
   asset_decimals : Std.U32
 
 /-- [common::rates::simulate::AccrualStep]
@@ -284,7 +261,23 @@ structure common.rates.simulate.AccrualStep where
     Name pattern: [common::token::transfer_amount_measured::closure] -/
 @[reducible, rust_type "common::token::transfer_amount_measured::closure"]
 def common.token.transfer_amount_measured.closure :=
-  aeneas_entrypoints_shim.Env
+  entrypoints_soroban_sdk_aeneas_shim.Env
+
+/-- [entrypoints_soroban_sdk_aeneas_shim::storage::Storage]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 766:4-766:22
+    Name pattern: [entrypoints_soroban_sdk_aeneas_shim::storage::Storage]
+    Visibility: public -/
+@[rust_type "entrypoints_soroban_sdk_aeneas_shim::storage::Storage"]
+structure entrypoints_soroban_sdk_aeneas_shim.storage.Storage where
+  _opaque : Std.U64
+
+/-- [entrypoints_soroban_sdk_aeneas_shim::storage::Instance]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 769:4-769:23
+    Name pattern: [entrypoints_soroban_sdk_aeneas_shim::storage::Instance]
+    Visibility: public -/
+@[rust_type "entrypoints_soroban_sdk_aeneas_shim::storage::Instance"]
+structure entrypoints_soroban_sdk_aeneas_shim.storage.Instance where
+  _opaque : Std.U64
 
 /-- [common::types::shared::PositionMode]
     Source: 'common-crate/../../../../common/src/types/shared.rs', lines 36:0-36:21
@@ -304,7 +297,7 @@ inductive common.types.shared.PositionMode where
 @[rust_type "common::types::pool::HubAssetKey"]
 structure common.types.pool.HubAssetKey where
   hub_id : Std.U32
-  asset : aeneas_entrypoints_shim.Address
+  asset : entrypoints_soroban_sdk_aeneas_shim.Address
 
 /-- [common::types::pool::DebtPositionRaw]
     Source: 'common-crate/../../../../common/src/types/pool.rs', lines 364:0-364:26
@@ -332,13 +325,13 @@ structure common.types.pool.AccountPositionRaw where
     Visibility: public -/
 @[rust_type "common::types::controller::Account"]
 structure common.types.controller.Account where
-  owner : aeneas_entrypoints_shim.Address
+  owner : entrypoints_soroban_sdk_aeneas_shim.Address
   spoke_id : Std.U32
   mode : common.types.shared.PositionMode
-  supply_positions : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
-    common.types.pool.AccountPositionRaw
-  borrow_positions : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
-    common.types.pool.DebtPositionRaw
+  supply_positions : entrypoints_soroban_sdk_aeneas_shim.Map
+    common.types.pool.HubAssetKey common.types.pool.AccountPositionRaw
+  borrow_positions : entrypoints_soroban_sdk_aeneas_shim.Map
+    common.types.pool.HubAssetKey common.types.pool.DebtPositionRaw
 
 /-- [common::types::controller::ControllerKey]
     Source: 'common-crate/../../../../common/src/types/controller.rs', lines 538:0-538:22
@@ -367,10 +360,10 @@ inductive common.types.controller.ControllerKey where
   common.types.pool.HubAssetKey →
   common.types.controller.ControllerKey
 | PositionManager :
-  aeneas_entrypoints_shim.Address →
+  entrypoints_soroban_sdk_aeneas_shim.Address →
   common.types.controller.ControllerKey
 | BlendPoolAllowed :
-  aeneas_entrypoints_shim.Address →
+  entrypoints_soroban_sdk_aeneas_shim.Address →
   common.types.controller.ControllerKey
 | AccountMeta : Std.U64 → common.types.controller.ControllerKey
 | Delegates : Std.U64 → common.types.controller.ControllerKey
@@ -398,7 +391,7 @@ structure common.types.pool.MarketParamsRaw where
   reserve_factor : Std.U32
   is_flashloanable : Bool
   flashloan_fee : Std.U32
-  asset_id : aeneas_entrypoints_shim.Address
+  asset_id : entrypoints_soroban_sdk_aeneas_shim.Address
   asset_decimals : Std.U32
 
 /-- [common::types::pool::InterestRateModel]
@@ -565,7 +558,45 @@ structure common.types.pool.PoolState where
     Name pattern: [common::validation::expect_invariant::closure] -/
 @[reducible, rust_type "common::validation::expect_invariant::closure"]
 def common.validation.expect_invariant.closure (T : Type _) :=
-  aeneas_entrypoints_shim.Env
+  entrypoints_soroban_sdk_aeneas_shim.Env
+
+/-- [entrypoints_soroban_sdk_aeneas_shim::Executable]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 372:0-372:19
+    Name pattern: [entrypoints_soroban_sdk_aeneas_shim::Executable]
+    Visibility: public -/
+@[discriminant isize, rust_type
+  "entrypoints_soroban_sdk_aeneas_shim::Executable"]
+inductive entrypoints_soroban_sdk_aeneas_shim.Executable where
+| Wasm :
+  entrypoints_soroban_sdk_aeneas_shim.BytesN 32#usize →
+  entrypoints_soroban_sdk_aeneas_shim.Executable
+| StellarAsset : entrypoints_soroban_sdk_aeneas_shim.Executable
+| Account : entrypoints_soroban_sdk_aeneas_shim.Executable
+
+/-- [entrypoints_soroban_sdk_aeneas_shim::InvokeError]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 40:0-40:20
+    Name pattern: [entrypoints_soroban_sdk_aeneas_shim::InvokeError]
+    Visibility: public -/
+@[discriminant isize, rust_type
+  "entrypoints_soroban_sdk_aeneas_shim::InvokeError"]
+inductive entrypoints_soroban_sdk_aeneas_shim.InvokeError where
+| Abort : entrypoints_soroban_sdk_aeneas_shim.InvokeError
+| Contract : Std.U32 → entrypoints_soroban_sdk_aeneas_shim.InvokeError
+
+/-- [entrypoints_soroban_sdk_aeneas_shim::ConversionError]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 36:0-36:26
+    Name pattern: [entrypoints_soroban_sdk_aeneas_shim::ConversionError]
+    Visibility: public -/
+@[reducible, rust_type "entrypoints_soroban_sdk_aeneas_shim::ConversionError"]
+def entrypoints_soroban_sdk_aeneas_shim.ConversionError := Unit
+
+/-- [entrypoints_soroban_sdk_aeneas_shim::Error]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 24:0-24:16
+    Name pattern: [entrypoints_soroban_sdk_aeneas_shim::Error]
+    Visibility: public -/
+@[rust_type "entrypoints_soroban_sdk_aeneas_shim::Error"]
+structure entrypoints_soroban_sdk_aeneas_shim.Error where
+  code : Std.U32
 
 /-- [ctrl_strat_aeneas::events::PositionAction]
     Source: 'ctrl-strat/src/../../../../../contracts/controller/src/events/mod.rs', lines 45:0-45:23
@@ -592,15 +623,15 @@ inductive ctrl_strat_aeneas.events.PositionAction where
 | FlashPos : ctrl_strat_aeneas.events.PositionAction
 
 /-- [ctrl_strat_aeneas::events::FlashLoanEvent]
-    Source: 'ctrl-strat/src/../../../../../contracts/controller/src/events/mod.rs', lines 201:0-201:53
+    Source: 'ctrl-strat/src/../../../../../contracts/controller/src/events/mod.rs', lines 203:0-203:25
     Name pattern: [ctrl_strat_aeneas::events::FlashLoanEvent]
     Visibility: public -/
 @[rust_type "ctrl_strat_aeneas::events::FlashLoanEvent"]
 structure ctrl_strat_aeneas.events.FlashLoanEvent where
   hub_id : Std.U32
-  asset : aeneas_entrypoints_shim.Address
-  receiver : aeneas_entrypoints_shim.Address
-  caller : aeneas_entrypoints_shim.Address
+  asset : entrypoints_soroban_sdk_aeneas_shim.Address
+  receiver : entrypoints_soroban_sdk_aeneas_shim.Address
+  caller : entrypoints_soroban_sdk_aeneas_shim.Address
   amount : Std.I128
   fee : Std.I128
 
@@ -610,7 +641,7 @@ structure ctrl_strat_aeneas.events.FlashLoanEvent where
 @[reducible, rust_type
   "ctrl_strat_aeneas::payments::balance_delta_since::closure"]
 def ctrl_strat_aeneas.payments.balance_delta_since.closure :=
-  aeneas_entrypoints_shim.Env
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [ctrl_strat_aeneas::payments::aggregate_payment_amount::{closure}]
     Source: 'ctrl-strat/src/../../../../../contracts/controller/src/payments.rs', lines 89:24-89:26
@@ -618,7 +649,7 @@ def ctrl_strat_aeneas.payments.balance_delta_since.closure :=
 @[reducible, rust_type
   "ctrl_strat_aeneas::payments::aggregate_payment_amount::closure"]
 def ctrl_strat_aeneas.payments.aggregate_payment_amount.closure :=
-  aeneas_entrypoints_shim.Env
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [ctrl_strat_aeneas::strategies::flash_loan::process_flash_loan::{closure}]
     Source: 'ctrl-strat/src/../../../../../contracts/controller/src/strategies/flash_loan.rs', lines 31:45-31:47
@@ -626,9 +657,11 @@ def ctrl_strat_aeneas.payments.aggregate_payment_amount.closure :=
 @[rust_type
   "ctrl_strat_aeneas::strategies::flash_loan::process_flash_loan::closure"]
 def ctrl_strat_aeneas.strategies.flash_loan.process_flash_loan.closure :=
-  aeneas_entrypoints_shim.Env × aeneas_entrypoints_shim.Address ×
-  common.types.pool.HubAssetKey × aeneas_entrypoints_shim.Address ×
-  aeneas_entrypoints_shim.Address × Std.I128 × aeneas_entrypoints_shim.Bytes
+  entrypoints_soroban_sdk_aeneas_shim.Env ×
+  entrypoints_soroban_sdk_aeneas_shim.Address × common.types.pool.HubAssetKey
+  × entrypoints_soroban_sdk_aeneas_shim.Address ×
+  entrypoints_soroban_sdk_aeneas_shim.Address × Std.I128 ×
+  entrypoints_soroban_sdk_aeneas_shim.Bytes
 
 /-- [ctrl_strat_aeneas::strategies::legs::StrategyRepay]
     Source: 'ctrl-strat/src/../../../../../contracts/controller/src/strategies/legs.rs', lines 23:0-23:35
@@ -708,7 +741,7 @@ inductive ctrl_strat_aeneas.positions.FreezePolicy where
 @[reducible, rust_type
   "ctrl_strat_aeneas::positions::get_debt_position_or_panic::closure"]
 def ctrl_strat_aeneas.positions.get_debt_position_or_panic.closure :=
-  aeneas_entrypoints_shim.Env
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [ctrl_strat_aeneas::positions::get_supply_position_or_panic::{closure}]
     Source: 'ctrl-strat/src/positions.rs', lines 83:24-83:26
@@ -716,7 +749,7 @@ def ctrl_strat_aeneas.positions.get_debt_position_or_panic.closure :=
 @[reducible, rust_type
   "ctrl_strat_aeneas::positions::get_supply_position_or_panic::closure"]
 def ctrl_strat_aeneas.positions.get_supply_position_or_panic.closure :=
-  aeneas_entrypoints_shim.Env
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [ctrl_strat_aeneas::strategies::swap::swap_tokens::{closure}]
     Source: 'ctrl-strat/src/../../../../../contracts/controller/src/strategies/swap.rs', lines 36:35-36:37
@@ -724,7 +757,16 @@ def ctrl_strat_aeneas.positions.get_supply_position_or_panic.closure :=
 @[rust_type "ctrl_strat_aeneas::strategies::swap::swap_tokens::closure"]
 def ctrl_strat_aeneas.strategies.swap.swap_tokens.closure :=
   swap_aggregator_interface.SwapAggregatorClient ×
-  aeneas_entrypoints_shim.Address × Std.I128 × aeneas_entrypoints_shim.Bytes
+  entrypoints_soroban_sdk_aeneas_shim.Address × Std.I128 ×
+  entrypoints_soroban_sdk_aeneas_shim.Bytes
+
+/-- [entrypoints_soroban_sdk_aeneas_shim::storage::Persistent]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 772:4-772:25
+    Name pattern: [entrypoints_soroban_sdk_aeneas_shim::storage::Persistent]
+    Visibility: public -/
+@[rust_type "entrypoints_soroban_sdk_aeneas_shim::storage::Persistent"]
+structure entrypoints_soroban_sdk_aeneas_shim.storage.Persistent where
+  _opaque : Std.U64
 
 /-- [ctrl_strat_aeneas::positions::PositionSides]
     Source: 'ctrl-strat/src/positions.rs', lines 39:0-39:29
@@ -746,7 +788,7 @@ structure ctrl_strat_aeneas.strategies.repay_debt_with_collateral.RepayWithColla
   collateral : common.types.pool.HubAssetKey
   collateral_amount : Std.I128
   debt : common.types.pool.HubAssetKey
-  swap : aeneas_entrypoints_shim.Bytes
+  swap : entrypoints_soroban_sdk_aeneas_shim.Bytes
   close_position : Bool
 
 /-- [ctrl_strat_aeneas::strategies::swap_collateral::SwapCollateralParams]
@@ -760,7 +802,7 @@ structure ctrl_strat_aeneas.strategies.swap_collateral.SwapCollateralParams
   current : common.types.pool.HubAssetKey
   from_amount : Std.I128
   new : common.types.pool.HubAssetKey
-  swap : aeneas_entrypoints_shim.Bytes
+  swap : entrypoints_soroban_sdk_aeneas_shim.Bytes
 
 /-- [ctrl_strat_aeneas::strategies::swap_debt::SwapDebtParams]
     Source: 'ctrl-strat/src/../../../../../contracts/controller/src/strategies/swap_debt.rs', lines 18:0-18:36
@@ -771,7 +813,7 @@ structure ctrl_strat_aeneas.strategies.swap_debt.SwapDebtParams where
   existing_debt : common.types.pool.HubAssetKey
   new_debt_amount : Std.I128
   new_debt : common.types.pool.HubAssetKey
-  swap : aeneas_entrypoints_shim.Bytes
+  swap : entrypoints_soroban_sdk_aeneas_shim.Bytes
 
 /-- [ctrl_strat_aeneas::account::update_or_remove_supply_position::{closure}]
     Source: 'ctrl-strat/src/account.rs', lines 65:51-65:53
@@ -810,9 +852,9 @@ inductive defindex_strategy.DeFindexStrategyError where
 structure defindex_strategy.Config where
   hub_id : Std.U32
   spoke_id : Std.U32
-  asset : aeneas_entrypoints_shim.Address
-  controller : aeneas_entrypoints_shim.Address
-  pool : aeneas_entrypoints_shim.Address
+  asset : entrypoints_soroban_sdk_aeneas_shim.Address
+  controller : entrypoints_soroban_sdk_aeneas_shim.Address
+  pool : entrypoints_soroban_sdk_aeneas_shim.Address
 
 /-- [defindex_strategy::DataKey]
     Source: 'defindex/../../../../contracts/defindex-strategy/src/lib.rs', lines 72:0-72:16
@@ -821,14 +863,16 @@ structure defindex_strategy.Config where
 @[discriminant isize, rust_type "defindex_strategy::DataKey"]
 inductive defindex_strategy.DataKey where
 | Config : defindex_strategy.DataKey
-| VaultAccount : aeneas_entrypoints_shim.Address → defindex_strategy.DataKey
+| VaultAccount :
+  entrypoints_soroban_sdk_aeneas_shim.Address →
+  defindex_strategy.DataKey
 
 /-- [pool_ops_aeneas::market_cache::Cache]
     Source: 'pool-ops/src/../../../../../contracts/pool/src/cache/mod.rs', lines 31:0-31:23
     Name pattern: [pool_ops_aeneas::market_cache::Cache] -/
 @[rust_type "pool_ops_aeneas::market_cache::Cache"]
 structure pool_ops_aeneas.market_cache.Cache where
-  env : aeneas_entrypoints_shim.Env
+  env : entrypoints_soroban_sdk_aeneas_shim.Env
   hub_asset : common.types.pool.HubAssetKey
   params : common.types.pool.MarketParams
   last_timestamp : Std.U64
@@ -846,13 +890,14 @@ structure pool_ops_aeneas.market_cache.Cache where
 @[reducible, rust_type
   "pool_ops_aeneas::market_cache::cash::{pool_ops_aeneas::market_cache::Cache}::credit_cash::closure"]
 def pool_ops_aeneas.market_cache.cash.Cache.credit_cash.closure :=
-  aeneas_entrypoints_shim.Env
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_ops_aeneas::storage::read_state::{closure}]
     Source: 'pool-ops/src/../../../../../contracts/pool/src/storage.rs', lines 37:24-37:26
     Name pattern: [pool_ops_aeneas::storage::read_state::closure] -/
 @[reducible, rust_type "pool_ops_aeneas::storage::read_state::closure"]
-def pool_ops_aeneas.storage.read_state.closure := aeneas_entrypoints_shim.Env
+def pool_ops_aeneas.storage.read_state.closure :=
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_ops_aeneas::ops::flash::FlashTerms]
     Source: 'pool-ops/src/../../../../../contracts/pool/src/ops/flash.rs', lines 25:0-25:28
@@ -868,19 +913,22 @@ structure pool_ops_aeneas.ops.flash.FlashTerms where
     Source: 'pool-ops/src/../../../../../contracts/pool/src/ops/flash.rs', lines 119:28-119:30
     Name pattern: [pool_ops_aeneas::ops::flash::terms::closure#2] -/
 @[reducible, rust_type "pool_ops_aeneas::ops::flash::terms::closure#2"]
-def pool_ops_aeneas.ops.flash.terms.closure_2 := aeneas_entrypoints_shim.Env
+def pool_ops_aeneas.ops.flash.terms.closure_2 :=
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_ops_aeneas::ops::flash::terms::{closure#1}]
     Source: 'pool-ops/src/../../../../../contracts/pool/src/ops/flash.rs', lines 116:28-116:30
     Name pattern: [pool_ops_aeneas::ops::flash::terms::closure#1] -/
 @[reducible, rust_type "pool_ops_aeneas::ops::flash::terms::closure#1"]
-def pool_ops_aeneas.ops.flash.terms.closure_1 := aeneas_entrypoints_shim.Env
+def pool_ops_aeneas.ops.flash.terms.closure_1 :=
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_ops_aeneas::ops::flash::terms::{closure}]
     Source: 'pool-ops/src/../../../../../contracts/pool/src/ops/flash.rs', lines 113:28-113:30
     Name pattern: [pool_ops_aeneas::ops::flash::terms::closure] -/
 @[reducible, rust_type "pool_ops_aeneas::ops::flash::terms::closure"]
-def pool_ops_aeneas.ops.flash.terms.closure := aeneas_entrypoints_shim.Env
+def pool_ops_aeneas.ops.flash.terms.closure :=
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [swap_agg_aeneas::errors::Error]
     Source: 'swap-agg/src/../../../../../contracts/swap-aggregator/src/errors.rs', lines 11:0-11:14
@@ -926,13 +974,15 @@ inductive swap_agg_aeneas.types.DataKey where
 | ReferralCounter : swap_agg_aeneas.types.DataKey
 | Referral : Std.U64 → swap_agg_aeneas.types.DataKey
 | WhitelistedTokens : swap_agg_aeneas.types.DataKey
-| AdminFee : aeneas_entrypoints_shim.Address → swap_agg_aeneas.types.DataKey
+| AdminFee :
+  entrypoints_soroban_sdk_aeneas_shim.Address →
+  swap_agg_aeneas.types.DataKey
 | ReferralFee :
   Std.U64 →
-  aeneas_entrypoints_shim.Address →
+  entrypoints_soroban_sdk_aeneas_shim.Address →
   swap_agg_aeneas.types.DataKey
 | ReservedTotal :
-  aeneas_entrypoints_shim.Address →
+  entrypoints_soroban_sdk_aeneas_shim.Address →
   swap_agg_aeneas.types.DataKey
 
 /-- [swap_agg_aeneas::fees::checked_protocol_fee_bps::{closure}]
@@ -941,24 +991,25 @@ inductive swap_agg_aeneas.types.DataKey where
 @[reducible, rust_type
   "swap_agg_aeneas::fees::checked_protocol_fee_bps::closure"]
 def swap_agg_aeneas.fees.checked_protocol_fee_bps.closure :=
-  aeneas_entrypoints_shim.Env
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [swap_agg_aeneas::vault::Vault]
     Source: 'swap-agg/src/../../../../../contracts/swap-aggregator/src/vault.rs', lines 11:0-11:27
     Name pattern: [swap_agg_aeneas::vault::Vault] -/
 @[rust_type "swap_agg_aeneas::vault::Vault"]
 structure swap_agg_aeneas.vault.Vault where
-  env : aeneas_entrypoints_shim.Env
-  balances : aeneas_entrypoints_shim.Map aeneas_entrypoints_shim.Address
-    Std.I128
-  credited : aeneas_entrypoints_shim.Map aeneas_entrypoints_shim.Address
-    Std.I128
+  env : entrypoints_soroban_sdk_aeneas_shim.Env
+  balances : entrypoints_soroban_sdk_aeneas_shim.Map
+    entrypoints_soroban_sdk_aeneas_shim.Address Std.I128
+  credited : entrypoints_soroban_sdk_aeneas_shim.Map
+    entrypoints_soroban_sdk_aeneas_shim.Address Std.I128
 
 /-- [swap_agg_aeneas::math::checked_add::{closure}]
     Source: 'swap-agg/src/../../../../../contracts/swap-aggregator/src/math.rs', lines 12:24-12:26
     Name pattern: [swap_agg_aeneas::math::checked_add::closure] -/
 @[reducible, rust_type "swap_agg_aeneas::math::checked_add::closure"]
-def swap_agg_aeneas.math.checked_add.closure := aeneas_entrypoints_shim.Env
+def swap_agg_aeneas.math.checked_add.closure :=
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [swap_aggregator_interface::ReferralConfig]
     Source: 'swap-agg-interface/../../../../interfaces/swap-aggregator/src/lib.rs', lines 8:0-8:25
@@ -966,7 +1017,7 @@ def swap_agg_aeneas.math.checked_add.closure := aeneas_entrypoints_shim.Env
     Visibility: public -/
 @[rust_type "swap_aggregator_interface::ReferralConfig"]
 structure swap_aggregator_interface.ReferralConfig where
-  owner : aeneas_entrypoints_shim.Address
+  owner : entrypoints_soroban_sdk_aeneas_shim.Address
   fee_bps : Std.U32
   active : Bool
   protocol_fee_bps : Option Std.U32
@@ -975,7 +1026,8 @@ structure swap_aggregator_interface.ReferralConfig where
     Source: 'swap-agg/src/../../../../../contracts/swap-aggregator/src/math.rs', lines 18:24-18:26
     Name pattern: [swap_agg_aeneas::math::checked_mul::closure] -/
 @[reducible, rust_type "swap_agg_aeneas::math::checked_mul::closure"]
-def swap_agg_aeneas.math.checked_mul.closure := aeneas_entrypoints_shim.Env
+def swap_agg_aeneas.math.checked_mul.closure :=
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [swap_agg_aeneas::fees::fee_amounts::{closure}]
     Source: 'swap-agg/src/../../../../../contracts/swap-aggregator/src/fees.rs', lines 109:72-109:77
@@ -988,13 +1040,14 @@ def swap_agg_aeneas.fees.fee_amounts.closure := Unit
     Name pattern: [swap_agg_aeneas::storage::load_referral::closure] -/
 @[reducible, rust_type "swap_agg_aeneas::storage::load_referral::closure"]
 def swap_agg_aeneas.storage.load_referral.closure :=
-  aeneas_entrypoints_shim.Env
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [swap_agg_aeneas::math::scale_amount::{closure}]
     Source: 'swap-agg/src/../../../../../contracts/swap-aggregator/src/math.rs', lines 35:24-35:26
     Name pattern: [swap_agg_aeneas::math::scale_amount::closure] -/
 @[reducible, rust_type "swap_agg_aeneas::math::scale_amount::closure"]
-def swap_agg_aeneas.math.scale_amount.closure := aeneas_entrypoints_shim.Env
+def swap_agg_aeneas.math.scale_amount.closure :=
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::deposit::{closure#1}]
     Source: 'swap-agg/src/../../../../../contracts/swap-aggregator/src/vault.rs', lines 62:28-62:30
@@ -1002,13 +1055,14 @@ def swap_agg_aeneas.math.scale_amount.closure := aeneas_entrypoints_shim.Env
 @[reducible, rust_type
   "swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::deposit::closure#1"]
 def swap_agg_aeneas.vault.Vault.deposit.closure_1 :=
-  aeneas_entrypoints_shim.Env
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 /-- [swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::deposit::{closure}]
     Source: 'swap-agg/src/../../../../../contracts/swap-aggregator/src/vault.rs', lines 57:28-57:30
     Name pattern: [swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::deposit::closure] -/
 @[reducible, rust_type
   "swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::deposit::closure"]
-def swap_agg_aeneas.vault.Vault.deposit.closure := aeneas_entrypoints_shim.Env
+def swap_agg_aeneas.vault.Vault.deposit.closure :=
+  entrypoints_soroban_sdk_aeneas_shim.Env
 
 end entrypoints_aeneas

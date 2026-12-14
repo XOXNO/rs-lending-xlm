@@ -9,5 +9,5 @@ name = "controller_interface"
 path = "../../../../interfaces/controller/src/lib.rs"
 
 [dependencies]
-soroban-sdk = { package = "aeneas-entrypoints-shim", path = "../shim" }
+soroban-sdk = { package = "entrypoints-soroban-sdk-aeneas-shim", path = "../sdk-shim" }
 common = { package = "common-aeneas", path = "../common-crate" }

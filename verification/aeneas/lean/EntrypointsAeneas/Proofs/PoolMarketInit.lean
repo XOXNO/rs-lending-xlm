@@ -43,7 +43,7 @@ private theorem ray_le_true_iff (a b : Std.I128) :
   · exact le_of_eq ((compare_eq_iff_eq ..).mp hcmp)
   · have := (compare_gt_iff_gt ..).mp hcmp; omega
 
-private theorem mul_div_floor_saturating_nonneg (env : aeneas_entrypoints_shim.Env)
+private theorem mul_div_floor_saturating_nonneg (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (x y d res : Std.I128) (hx : 0 ≤ x.val) (hy : 0 ≤ y.val) (hd : 0 < d.val)
     (h : common.math.fp_core.mul_div_floor_saturating env x y d = ok res) :
     0 ≤ res.val ∧ res.val = min ((x.val * y.val) / d.val) core.num.I128.MAX.val := by
@@ -113,7 +113,7 @@ private theorem mul_div_floor_saturating_nonneg (env : aeneas_entrypoints_shim.E
       simp only [core.option.Option.unwrap_or, hmax, ← hqEq]
       exact ⟨by decide, (min_eq_right (by omega)).symm⟩
 
-theorem steepness_does_not_fall_spec (env : aeneas_entrypoints_shim.Env)
+theorem steepness_does_not_fall_spec (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (rise width next_rise next_width : Std.I128)
     (_hr : 0 ≤ rise.val) (hnr : 0 ≤ next_rise.val)
     (hw : 0 < width.val) (hnw : 0 < next_width.val)
@@ -130,7 +130,7 @@ theorem steepness_does_not_fall_spec (env : aeneas_entrypoints_shim.Env)
   exact (Int.le_ediv_iff_mul_le hnw).mp (le_trans (by rw [← hqVal]; exact hle') (min_le_left _ _))
 
 theorem interest_rate_model_verify_full_bounds
-    (m : common.types.pool.InterestRateModel) (env : aeneas_entrypoints_shim.Env)
+    (m : common.types.pool.InterestRateModel) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (h : common.types.pool.InterestRateModel.verify m env = ok ()) :
     0 ≤ m.base_borrow_rate.val ∧
     0 ≤ m.slope1.val ∧ 0 ≤ m.slope2.val ∧ 0 ≤ m.slope3.val ∧
@@ -182,7 +182,7 @@ theorem interest_rate_model_verify_full_bounds
     hb.2.2.2.2.2.2.2.2.2.2.2.2.1, hb.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
 
 theorem market_params_verify_full_bounds
-    (p : common.types.pool.MarketParamsRaw) (env : aeneas_entrypoints_shim.Env)
+    (p : common.types.pool.MarketParamsRaw) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (h : common.types.pool.MarketParamsRaw.verify p env = ok ()) :
     p.asset_decimals.val ≤ 18 ∧
     (p.is_flashloanable = true → 3 ≤ p.asset_decimals.val) ∧
@@ -211,7 +211,7 @@ theorem market_params_verify_full_bounds
     hc1, hc2, hrf, hff⟩
 
 theorem market_params_verify_rejects_excess_decimals
-    (p : common.types.pool.MarketParamsRaw) (env : aeneas_entrypoints_shim.Env)
+    (p : common.types.pool.MarketParamsRaw) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (hgt : 18 < p.asset_decimals.val) :
     common.types.pool.MarketParamsRaw.verify p env = fail .assertionFailure := by
   unfold common.types.pool.MarketParamsRaw.verify common.constants.shared.WAD_DECIMALS
@@ -219,7 +219,7 @@ theorem market_params_verify_rejects_excess_decimals
   simp [massert, hnot]
 
 theorem market_params_verify_rejects_low_flashloan_decimals
-    (p : common.types.pool.MarketParamsRaw) (env : aeneas_entrypoints_shim.Env)
+    (p : common.types.pool.MarketParamsRaw) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (hdec : p.asset_decimals.val ≤ 18) (hfl : p.is_flashloanable = true)
     (hlt : p.asset_decimals.val < 3) :
     common.types.pool.MarketParamsRaw.verify p env = fail .assertionFailure := by
@@ -260,7 +260,7 @@ theorem initialPoolState_satisfies_PoolInv (now : Std.U64) :
     simp [initialPoolState, hray]
 
 theorem market_create_establishes_PoolInv_and_bounds
-    (env : aeneas_entrypoints_shim.Env) (hub_id : Std.U32)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (hub_id : Std.U32)
     (params : common.types.pool.MarketParamsRaw)
     (h : pool_ops_aeneas.ops.market.create env hub_id params = ok ()) :
     common.types.pool.MarketParamsRaw.verify params env = ok () ∧
@@ -280,14 +280,14 @@ theorem market_create_establishes_PoolInv_and_bounds
   exact ⟨hver, huniq, ⟨ts, hts, (initialPoolState_satisfies_PoolInv ts).1⟩, hdec, hflDec, hmaxR, hrf, hff⟩
 
 theorem market_create_rejects_invalid_params
-    (env : aeneas_entrypoints_shim.Env) (hub_id : Std.U32)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (hub_id : Std.U32)
     (params : common.types.pool.MarketParamsRaw) (e : Error)
     (hfail : common.types.pool.MarketParamsRaw.verify params env = fail e) :
     pool_ops_aeneas.ops.market.create env hub_id params = fail e := by
   unfold pool_ops_aeneas.ops.market.create; simp [renew_instance_ok, hfail]
 
 theorem market_replace_rate_model_spec
-    (env : aeneas_entrypoints_shim.Env) (hub_asset : common.types.pool.HubAssetKey)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (hub_asset : common.types.pool.HubAssetKey)
     (model : common.types.pool.InterestRateModel)
     (h : pool_ops_aeneas.ops.market.replace_rate_model env hub_asset model = ok ()) :
     ∃ oldCache snap params,
@@ -312,7 +312,7 @@ theorem market_replace_rate_model_spec
   exact ⟨oldCache, snap, params, hren, hcomm, hwrite, hver, hdec, hflDec, hmaxR, hrf, hff, hc1, hc2⟩
 
 theorem market_replace_rate_model_rejects_invalid_model
-    (env : aeneas_entrypoints_shim.Env) (hub_asset : common.types.pool.HubAssetKey)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (hub_asset : common.types.pool.HubAssetKey)
     (model : common.types.pool.InterestRateModel)
     (oldCache : pool_ops_aeneas.market_cache.Cache)
     (snap : common.types.pool.MarketStateSnapshot)
@@ -326,7 +326,7 @@ theorem market_replace_rate_model_rejects_invalid_model
 
 /-! ## 3. `ops::flash::{prepare, apply}` & Fee Accounting -/
 
-theorem flash_prepare_iff (env : aeneas_entrypoints_shim.Env)
+theorem flash_prepare_iff (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (hub_asset : common.types.pool.HubAssetKey) (amount : Std.I128)
     (cache : pool_ops_aeneas.market_cache.Cache) :
     pool_ops_aeneas.ops.flash.prepare env hub_asset amount = ok cache ↔
@@ -349,41 +349,41 @@ theorem flash_prepare_iff (env : aeneas_entrypoints_shim.Env)
     simp [(require_positive_amount_iff env amount).mpr hpos, hmkt, hfl, massert, ge_iff_le,
       IScalar.le_equiv, hres]
 
-theorem flash_prepare_rejects_nonpos (env : aeneas_entrypoints_shim.Env)
+theorem flash_prepare_rejects_nonpos (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (hub_asset : common.types.pool.HubAssetKey) (amount : Std.I128) (hle : amount.val ≤ 0) :
     pool_ops_aeneas.ops.flash.prepare env hub_asset amount = fail .assertionFailure := by
   unfold pool_ops_aeneas.ops.flash.prepare common.validation.require_positive_amount
   have hnot : ¬ (0 < amount.val) := by omega
   simp [massert, gt_iff_lt, IScalar.lt_equiv, hnot]
 
-theorem flash_apply_rejects_i128_min (env : aeneas_entrypoints_shim.Env)
+theorem flash_apply_rejects_i128_min (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (hub_asset : common.types.pool.HubAssetKey)
-    (initiator receiver : aeneas_entrypoints_shim.Address)
-    (data : aeneas_entrypoints_shim.Bytes) :
+    (initiator receiver : entrypoints_soroban_sdk_aeneas_shim.Address)
+    (data : entrypoints_soroban_sdk_aeneas_shim.Bytes) :
     pool_ops_aeneas.ops.flash.apply env hub_asset initiator receiver core.num.I128.MIN data =
       fail .assertionFailure :=
   flash_apply_rejects_nonpos_amount env hub_asset initiator receiver core.num.I128.MIN data (by decide)
 
 theorem flash_apply_rejects_stateless_balance_mismatch
-    (env : aeneas_entrypoints_shim.Env) (hub_asset : common.types.pool.HubAssetKey)
-    (initiator receiver pool : aeneas_entrypoints_shim.Address)
-    (amount pre_balance : Std.I128) (data : aeneas_entrypoints_shim.Bytes)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (hub_asset : common.types.pool.HubAssetKey)
+    (initiator receiver pool : entrypoints_soroban_sdk_aeneas_shim.Address)
+    (amount pre_balance : Std.I128) (data : entrypoints_soroban_sdk_aeneas_shim.Bytes)
     (cache : pool_ops_aeneas.market_cache.Cache) (t : pool_ops_aeneas.ops.flash.FlashTerms)
     (hprep : pool_ops_aeneas.ops.flash.prepare env hub_asset amount = ok cache)
     (hwasm : common.validation.require_wasm_receiver env receiver = ok ())
     (hpool : hostCurrentContractAddress = ok pool)
     (hbalPre : hostTokenBalance cache.params.asset_id pool = ok pre_balance)
     (hterms : pool_ops_aeneas.ops.flash.terms env amount cache.params.flashloan_fee pre_balance = ok t)
-    (htx : aeneas_entrypoints_shim.token.Client.transfer cache.params.asset_id pool receiver amount = ok ())
+    (htx : hostTokenTransfer cache.params.asset_id pool receiver amount = ok ())
     (hmis : pre_balance ≠ t.balance_after_payout) :
     pool_ops_aeneas.ops.flash.apply env hub_asset initiator receiver amount data =
       fail .assertionFailure := by
   unfold pool_ops_aeneas.ops.flash.apply pool_ops_aeneas.ops.flash.require_balance
-  simp [hprep, hwasm, aeneas_entrypoints_shim.Env.current_contract_address, hpool,
-    pool_ops_aeneas.market_cache.Cache.impl.params, aeneas_entrypoints_shim.token.Client.new,
-    aeneas_entrypoints_shim.token.Client.balance, hbalPre, hterms, htx, hmis, massert]
+  simp [hprep, hwasm, entrypoints_soroban_sdk_aeneas_shim.Env.current_contract_address, hpool,
+    pool_ops_aeneas.market_cache.Cache.impl.params, entrypoints_soroban_sdk_aeneas_shim.token.Client.new,
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.balance, hbalPre, hterms, htx, hmis, massert]
 
-theorem ray_from_asset_nonneg (env : aeneas_entrypoints_shim.Env) (a r : Std.I128) (d : Std.U32)
+theorem ray_from_asset_nonneg (env : entrypoints_soroban_sdk_aeneas_shim.Env) (a r : Std.I128) (d : Std.U32)
     (ha : 0 ≤ a.val) (h : common.math.fp.Ray.from_asset env a d = ok r) : 0 ≤ r.val := by
   unfold common.math.fp.Ray.from_asset common.math.fp_core.rescale_half_up
     common.math.fp_core.rescale common.constants.shared.RAY_DECIMALS at h
@@ -446,7 +446,7 @@ theorem ray_from_asset_nonneg (env : aeneas_entrypoints_shim.Env) (a r : Std.I12
           have hnle : ¬ (rem ≤ nh) := by rw [IScalar.le_equiv]; omega
           simp only [hnle, ↓reduceIte, ok.injEq] at h; subst h; exact hqNN
 
-theorem protocol_fee_shares_nonneg_and_bounded (env : aeneas_entrypoints_shim.Env)
+theorem protocol_fee_shares_nonneg_and_bounded (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (fee supply_index supplied fee_scaled : common.math.fp.Ray)
     (hfee : 0 ≤ fee.val) (hsi : 0 < supply_index.val) (hsup : 0 ≤ supplied.val)
     (h : common.rates.index.protocol_fee_shares env fee supply_index supplied = ok fee_scaled) :
@@ -526,7 +526,7 @@ theorem flash_book_fee_preserves_reserves_inv
   exact ⟨hspec.1, hspec.2.1, by omega, hrev_inc, hspec.2.2.1, by omega, by omega,
     hspec.2.2.2.1, hspec.2.2.2.2.1, hspec.2.2.2.2.2.1, hspec.2.2.2.2.2.2⟩
 
-theorem flash_finalize_preserves_reserves_inv (env : aeneas_entrypoints_shim.Env)
+theorem flash_finalize_preserves_reserves_inv (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (cache cache' : pool_ops_aeneas.market_cache.Cache) (fee : Std.I128)
     (hcashNN : 0 ≤ cache.cash.val) (hrevNN : 0 ≤ cache.revenue.val)
     (hrevLe : cache.revenue.val ≤ cache.supplied.val) (hsiPos : 0 < cache.supply_index.val)
@@ -560,7 +560,7 @@ private def sampleValidMarketParams : common.types.pool.MarketParamsRaw :=
     reserve_factor := 1000#u32, is_flashloanable := true, flashloan_fee := 9#u32,
     asset_id := 10, asset_decimals := 7#u32 }
 
-private theorem steepness_does_not_fall_of_large (env : aeneas_entrypoints_shim.Env)
+private theorem steepness_does_not_fall_of_large (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (rise width next_rise next_width : Std.I128)
     (hw : 0 ≤ width.val) (hnr : 0 ≤ next_rise.val) (hnw : 0 < next_width.val)
     (hov : core.num.I128.MAX.val < next_rise.val * width.val)
@@ -595,7 +595,7 @@ private theorem steepness_does_not_fall_of_large (env : aeneas_entrypoints_shim.
     h256mul, hnonneg, h256div, SdkModels.I256.to_i128, hmk, hneg, core.option.Option.unwrap_or]
   exact (ray_le_true_iff rise q).mpr (by omega)
 
-theorem market_create_nonvacuous (env : aeneas_entrypoints_shim.Env)
+theorem market_create_nonvacuous (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (huniq : pool_ops_aeneas.storage.market_exists env { hub_id := 1#u32, asset := 10 } = ok false)
     (hts : pool_ops_aeneas.time.now_ms env = ok 1000#u64) :
     pool_ops_aeneas.ops.market.create env 1#u32 sampleValidMarketParams = ok () ∧
@@ -641,13 +641,13 @@ theorem market_create_nonvacuous (env : aeneas_entrypoints_shim.Env)
   refine ⟨?_, (initialPoolState_satisfies_PoolInv 1000#u64).1⟩
   unfold pool_ops_aeneas.ops.market.create
   rw [renew_instance_ok, bind_ok, hver, bind_ok]
-  simp [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
+  simp [entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone,
     sampleValidMarketParams, huniq, pool_ops_aeneas.storage.write_params, hts,
     pool_ops_aeneas.storage.write_state, pool_ops_aeneas.storage.renew_market,
     pool_ops_aeneas.events.emit_market_params,
-    aeneas_entrypoints_shim.Env.storage,
-    aeneas_entrypoints_shim.Storage.persistent,
-    aeneas_entrypoints_shim.Persistent.set,
+    entrypoints_soroban_sdk_aeneas_shim.Env.storage,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set,
     common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone,
     core.clone.impls.CloneU32.clone, lift]
 

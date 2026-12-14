@@ -9,4 +9,4 @@ name = "swap_aggregator_interface"
 path = "../../../../interfaces/swap-aggregator/src/lib.rs"
 
 [dependencies]
-soroban-sdk = { package = "aeneas-entrypoints-shim", path = "../shim" }
+soroban-sdk = { package = "entrypoints-soroban-sdk-aeneas-shim", path = "../sdk-shim" }

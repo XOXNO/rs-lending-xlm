@@ -16,26 +16,26 @@ private theorem ttl_user_ok :
 
 open Lean.Parser.Tactic in
 local macro "simp_defindex" "[" extra:simpLemma,* "]" : tactic =>
-  `(tactic| simp [aeneas_entrypoints_shim.Env.storage, aeneas_entrypoints_shim.Storage.instance,
-    aeneas_entrypoints_shim.Storage.persistent, aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
-    aeneas_entrypoints_shim.Instance.get, aeneas_entrypoints_shim.Persistent.get,
-    aeneas_entrypoints_shim.Persistent.has, aeneas_entrypoints_shim.Persistent.set,
-    aeneas_entrypoints_shim.Persistent.remove, aeneas_entrypoints_shim.Persistent.extend_ttl,
+  `(tactic| simp [entrypoints_soroban_sdk_aeneas_shim.Env.storage, entrypoints_soroban_sdk_aeneas_shim.storage.Storage.instance,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent, entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Instance.get, entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.has, entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.remove, entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.extend_ttl,
     controller_interface.ControllerClient.try_account_exists,
     core.option.Option.ok_or, core.option.Option.unwrap_or,
     ttl_user_ok.1, ttl_user_ok.2, lift, $extra,*])
 
-theorem config_missing_returns_not_initialized (env : aeneas_entrypoints_shim.Env)
+theorem config_missing_returns_not_initialized (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (hNone : hostInstanceGet defindex_strategy.Config defindex_strategy.DataKey.Config = ok none) :
     defindex_strategy.config env = ok (.Err defindex_strategy.DeFindexStrategyError.NotInitialized) := by
   unfold defindex_strategy.config; simp_defindex [hNone]
 
-theorem config_present_returns_ok (env : aeneas_entrypoints_shim.Env) (cfg : defindex_strategy.Config)
+theorem config_present_returns_ok (env : entrypoints_soroban_sdk_aeneas_shim.Env) (cfg : defindex_strategy.Config)
     (hSome : hostInstanceGet defindex_strategy.Config defindex_strategy.DataKey.Config = ok (some cfg)) :
     defindex_strategy.config env = ok (.Ok cfg) := by
   unfold defindex_strategy.config; simp_defindex [hSome]
 
-theorem strategy_asset_uninitialized (env : aeneas_entrypoints_shim.Env)
+theorem strategy_asset_uninitialized (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (hNone : hostInstanceGet defindex_strategy.Config defindex_strategy.DataKey.Config = ok none) :
     defindex_strategy.Strategy.Insts.Defindex_strategyDeFindexStrategyTrait.asset env =
       ok (.Err defindex_strategy.DeFindexStrategyError.NotInitialized) := by
@@ -44,23 +44,23 @@ theorem strategy_asset_uninitialized (env : aeneas_entrypoints_shim.Env)
     core.result.Result.Insts.CoreOpsTry.branch,
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 
-theorem strategy_asset_initialized (env : aeneas_entrypoints_shim.Env) (cfg : defindex_strategy.Config)
+theorem strategy_asset_initialized (env : entrypoints_soroban_sdk_aeneas_shim.Env) (cfg : defindex_strategy.Config)
     (hSome : hostInstanceGet defindex_strategy.Config defindex_strategy.DataKey.Config = ok (some cfg)) :
     defindex_strategy.Strategy.Insts.Defindex_strategyDeFindexStrategyTrait.asset env =
       ok (.Ok cfg.asset) := by
   unfold defindex_strategy.Strategy.Insts.Defindex_strategyDeFindexStrategyTrait.asset
   simp [renew_instance_ok, config_present_returns_ok env cfg hSome, core.result.Result.Insts.CoreOpsTry.branch]
 
-theorem resolve_vault_account_missing_returns_zero (env : aeneas_entrypoints_shim.Env)
+theorem resolve_vault_account_missing_returns_zero (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (controller : controller_interface.ControllerClient)
-    (vault : aeneas_entrypoints_shim.Address) (clear_if_gone : Bool)
+    (vault : entrypoints_soroban_sdk_aeneas_shim.Address) (clear_if_gone : Bool)
     (hNone : hostPersistentGet Std.U64 (defindex_strategy.DataKey.VaultAccount vault) = ok none) :
     defindex_strategy.resolve_vault_account env controller vault clear_if_gone = ok 0#u64 := by
   unfold defindex_strategy.resolve_vault_account; simp_defindex [hNone]
 
-theorem resolve_vault_account_exists_returns_id (env : aeneas_entrypoints_shim.Env)
+theorem resolve_vault_account_exists_returns_id (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (controller : controller_interface.ControllerClient)
-    (vault : aeneas_entrypoints_shim.Address) (clear_if_gone : Bool)
+    (vault : entrypoints_soroban_sdk_aeneas_shim.Address) (clear_if_gone : Bool)
     (stored : Std.U64) (hNz : stored ≠ 0#u64)
     (hGet : hostPersistentGet Std.U64 (defindex_strategy.DataKey.VaultAccount vault) = ok (some stored))
     (hExists : hostControllerTryAccountExists controller stored = ok (.Ok (.Ok true)))
@@ -69,9 +69,9 @@ theorem resolve_vault_account_exists_returns_id (env : aeneas_entrypoints_shim.E
   unfold defindex_strategy.resolve_vault_account defindex_strategy.extend_vault_account_ttl
   cases bHas <;> simp_defindex [hGet, hExists, hHas, hNz]
 
-theorem resolve_vault_account_gone_returns_zero (env : aeneas_entrypoints_shim.Env)
+theorem resolve_vault_account_gone_returns_zero (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (controller : controller_interface.ControllerClient)
-    (vault : aeneas_entrypoints_shim.Address) (clear_if_gone : Bool)
+    (vault : entrypoints_soroban_sdk_aeneas_shim.Address) (clear_if_gone : Bool)
     (stored : Std.U64) (hNz : stored ≠ 0#u64)
     (hGet : hostPersistentGet Std.U64 (defindex_strategy.DataKey.VaultAccount vault) = ok (some stored))
     (hGone : hostControllerTryAccountExists controller stored = ok (.Ok (.Ok false))) :
@@ -79,20 +79,20 @@ theorem resolve_vault_account_gone_returns_zero (env : aeneas_entrypoints_shim.E
   unfold defindex_strategy.resolve_vault_account defindex_strategy.clear_vault_account
   cases clear_if_gone <;> simp_defindex [hGet, hGone, hNz]
 
-theorem resolve_vault_account_lookup_decode_error_fails_closed (env : aeneas_entrypoints_shim.Env)
+theorem resolve_vault_account_lookup_decode_error_fails_closed (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (controller : controller_interface.ControllerClient)
-    (vault : aeneas_entrypoints_shim.Address) (clear_if_gone : Bool)
-    (stored : Std.U64) (hNz : stored ≠ 0#u64) (err : aeneas_entrypoints_shim.Error)
+    (vault : entrypoints_soroban_sdk_aeneas_shim.Address) (clear_if_gone : Bool)
+    (stored : Std.U64) (hNz : stored ≠ 0#u64) (err : entrypoints_soroban_sdk_aeneas_shim.ConversionError)
     (hGet : hostPersistentGet Std.U64 (defindex_strategy.DataKey.VaultAccount vault) = ok (some stored))
     (hErr : hostControllerTryAccountExists controller stored = ok (.Ok (.Err err))) :
     defindex_strategy.resolve_vault_account env controller vault clear_if_gone = fail .panic := by
   unfold defindex_strategy.resolve_vault_account; simp_defindex [hGet, hErr, hNz]
 
-theorem resolve_vault_account_lookup_invoke_error_fails_closed (env : aeneas_entrypoints_shim.Env)
+theorem resolve_vault_account_lookup_invoke_error_fails_closed (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (controller : controller_interface.ControllerClient)
-    (vault : aeneas_entrypoints_shim.Address) (clear_if_gone : Bool)
+    (vault : entrypoints_soroban_sdk_aeneas_shim.Address) (clear_if_gone : Bool)
     (stored : Std.U64) (hNz : stored ≠ 0#u64)
-    (err : core.result.Result aeneas_entrypoints_shim.Error aeneas_entrypoints_shim.Error)
+    (err : core.result.Result entrypoints_soroban_sdk_aeneas_shim.Error entrypoints_soroban_sdk_aeneas_shim.InvokeError)
     (hGet : hostPersistentGet Std.U64 (defindex_strategy.DataKey.VaultAccount vault) = ok (some stored))
     (hErr : hostControllerTryAccountExists controller stored = ok (.Err err)) :
     defindex_strategy.resolve_vault_account env controller vault clear_if_gone = fail .panic := by

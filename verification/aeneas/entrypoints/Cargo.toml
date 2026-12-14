@@ -8,8 +8,7 @@ description = "Verbatim production Rust extraction of swap-aggregator, controlle
 [workspace]
 members = [
   ".",
-  "shim-macros",
-  "shim",
+  "sdk-shim",
   "common-crate",
   "swap-agg-interface",
   "controller-interface",
@@ -23,7 +22,7 @@ members = [
 path = "src/lib.rs"
 
 [dependencies]
-soroban-sdk = { package = "aeneas-entrypoints-shim", path = "shim" }
+soroban-sdk = { package = "entrypoints-soroban-sdk-aeneas-shim", path = "sdk-shim" }
 common = { package = "common-aeneas", path = "common-crate" }
 swap-agg-aeneas = { path = "swap-agg" }
 pool-ops-aeneas = { path = "pool-ops" }

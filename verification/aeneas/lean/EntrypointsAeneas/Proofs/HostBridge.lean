@@ -8,43 +8,50 @@ open Aeneas Aeneas.Std Result
 open SorobanLean.Host SorobanLean.SDK SorobanLeanAeneas SorobanLeanAeneas.Tactics
 open entrypoints_aeneas
 
+/-- `token::Client::transfer` to a plain address is the host transfer to that address. -/
+@[simp] theorem entrypoints_soroban_sdk_aeneas_shim.token.Client.transfer_address (tok : entrypoints_soroban_sdk_aeneas_shim.token.Client) (src dst : entrypoints_soroban_sdk_aeneas_shim.Address) (amount : Std.I128) :
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.transfer (core.convert.IntoFrom entrypoints_soroban_sdk_aeneas_shim.MuxedAddress.Insts.CoreConvertFromShared0Address) tok src dst amount =
+      hostTokenTransfer tok src dst amount := by
+  simp [entrypoints_soroban_sdk_aeneas_shim.token.Client.transfer, core.convert.IntoFrom, entrypoints_soroban_sdk_aeneas_shim.MuxedAddress.Insts.CoreConvertFromShared0Address,
+    entrypoints_soroban_sdk_aeneas_shim.MuxedAddress.Insts.CoreConvertFromShared0Address.from]
+
 namespace EntrypointsAeneas.Proofs.HostBridge
 
 /-! ## 1. Bit-for-Bit Host I256 Correspondence -/
 
 theorem i256_from_i128_eq_sdk (env : Unit) (i : Std.I128) :
-    aeneas_entrypoints_shim.I256.from_i128 env i =
+    entrypoints_soroban_sdk_aeneas_shim.I256.from_i128 env i =
       ok (SorobanLean.SDK.Int256.I256.from_i128 i.bv).toInt :=
   SorobanLeanAeneas.HostBridge.I256.from_i128_eq_sdk i
 
 theorem i256_to_i128_eq_bridge (v : Int) :
-    aeneas_entrypoints_shim.I256.to_i128 v =
+    entrypoints_soroban_sdk_aeneas_shim.I256.to_i128 v =
       SorobanLeanAeneas.HostBridge.I256.to_i128 v := rfl
 
 theorem i256_add_eq_host (lhs rhs : Math.Word) :
-    aeneas_entrypoints_shim.I256.add lhs.toInt rhs.toInt =
+    entrypoints_soroban_sdk_aeneas_shim.I256.add lhs.toInt rhs.toInt =
       SorobanLeanAeneas.HostBridge.I256.hostResult ((Math.i256_add lhs rhs).map BitVec.toInt) :=
   SorobanLeanAeneas.HostBridge.I256.add_eq_host lhs rhs
 
 theorem i256_sub_eq_host (lhs rhs : Math.Word) :
-    aeneas_entrypoints_shim.I256.sub lhs.toInt rhs.toInt =
+    entrypoints_soroban_sdk_aeneas_shim.I256.sub lhs.toInt rhs.toInt =
       SorobanLeanAeneas.HostBridge.I256.hostResult ((Math.i256_sub lhs rhs).map BitVec.toInt) :=
   SorobanLeanAeneas.HostBridge.I256.sub_eq_host lhs rhs
 
 theorem i256_mul_eq_host (lhs rhs : Math.Word) :
-    aeneas_entrypoints_shim.I256.mul lhs.toInt rhs.toInt =
+    entrypoints_soroban_sdk_aeneas_shim.I256.mul lhs.toInt rhs.toInt =
       SorobanLeanAeneas.HostBridge.I256.hostResult ((Math.i256_mul lhs rhs).map BitVec.toInt) :=
   SorobanLeanAeneas.HostBridge.I256.mul_eq_host lhs rhs
 
 theorem i256_div_eq_host (lhs rhs : Math.Word) :
-    aeneas_entrypoints_shim.I256.div lhs.toInt rhs.toInt =
+    entrypoints_soroban_sdk_aeneas_shim.I256.div lhs.toInt rhs.toInt =
       SorobanLeanAeneas.HostBridge.I256.hostResult
         ((Math.i256_div lhs rhs).map BitVec.toInt)
         (SorobanLeanAeneas.HostBridge.I256.divisionError rhs.toInt) :=
   SorobanLeanAeneas.HostBridge.I256.div_eq_host lhs rhs
 
 theorem i256_rem_euclid_eq_host (lhs rhs : Math.Word) :
-    aeneas_entrypoints_shim.I256.rem_euclid lhs.toInt rhs.toInt =
+    entrypoints_soroban_sdk_aeneas_shim.I256.rem_euclid lhs.toInt rhs.toInt =
       SorobanLeanAeneas.HostBridge.I256.hostResult
         ((Math.i256_rem_euclid lhs rhs).map BitVec.toInt)
         (SorobanLeanAeneas.HostBridge.I256.divisionError rhs.toInt) :=
@@ -62,13 +69,13 @@ export SorobanLeanAeneas.ResultLemmas (
   i128_from_u32_eq_ok i128_from_u32_ok i128_from_u32_spec
 )
 
-theorem renew_instance_ok (env : aeneas_entrypoints_shim.Env) :
+theorem renew_instance_ok (env : entrypoints_soroban_sdk_aeneas_shim.Env) :
     common.ttl.renew_instance env = ok () := by
   unfold common.ttl.renew_instance common.constants.shared.TTL_THRESHOLD_INSTANCE
     common.constants.shared.TTL_BUMP_INSTANCE common.constants.shared.TTL_THRESHOLD_SAFETY_DAYS
     common.constants.shared.TTL_BUMP_INSTANCE_DAYS common.constants.shared.ONE_DAY_LEDGERS
-  simp [aeneas_entrypoints_shim.Env.storage, aeneas_entrypoints_shim.Storage.instance,
-    aeneas_entrypoints_shim.Instance.extend_ttl,
+  simp [entrypoints_soroban_sdk_aeneas_shim.Env.storage, entrypoints_soroban_sdk_aeneas_shim.storage.Storage.instance,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Instance.extend_ttl,
     u32_mul_ok 17280#u32 30#u32 518400#u32 (by decide),
     u32_mul_ok 17280#u32 180#u32 3110400#u32 (by decide)]
 

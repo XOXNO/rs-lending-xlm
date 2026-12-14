@@ -19,36 +19,36 @@ def commitRaw (cache : pool_ops_aeneas.market_cache.Cache) :
 /-- The extracted production state reader selects the persistent `State`
 key for this market. Its generic SDK get remains an external read. -/
 theorem read_state_of_persistent_get
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (key : common.types.pool.HubAssetKey)
     (raw : common.types.pool.PoolStateRaw)
     (hGet : hostPersistentGet common.types.pool.PoolStateRaw
       (common.types.pool.PoolKey.State key) = ok (some raw)) :
     pool_ops_aeneas.storage.read_state env key = ok raw := by
   simp [pool_ops_aeneas.storage.read_state,
-    aeneas_entrypoints_shim.Env.storage,
-    aeneas_entrypoints_shim.Storage.persistent,
+    entrypoints_soroban_sdk_aeneas_shim.Env.storage,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent,
     common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone,
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone,
     core.clone.impls.CloneU32.clone, lift,
-    aeneas_entrypoints_shim.Persistent.get, hGet,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get, hGet,
     core.option.Option.unwrap_or_else]
 
 /-- The extracted production writer forwards the unchanged raw payload to
 the persistent `State` key for this market. This equality does not interpret
 the SDK set as a ledger mutation. -/
 theorem write_state_routes_to_state_slot
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (key : common.types.pool.HubAssetKey)
     (raw : common.types.pool.PoolStateRaw) :
     pool_ops_aeneas.storage.write_state env key raw =
-      aeneas_entrypoints_shim.Persistent.set ()
+      entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set ⟨0#u64⟩
         (common.types.pool.PoolKey.State key) raw := by
   simp only [pool_ops_aeneas.storage.write_state,
-    aeneas_entrypoints_shim.Env.storage,
-    aeneas_entrypoints_shim.Storage.persistent,
+    entrypoints_soroban_sdk_aeneas_shim.Env.storage,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent,
     common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone,
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone,
     core.clone.impls.CloneU32.clone, lift, bind_ok]
 
 /-- Factor the generated commit into its raw storage payload and event
@@ -69,7 +69,7 @@ theorem commit_eq_persistent_set_then_snapshot
     (cache : pool_ops_aeneas.market_cache.Cache) :
     pool_ops_aeneas.market_cache.Cache.commit cache =
       (do
-        aeneas_entrypoints_shim.Persistent.set ()
+        entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set ⟨0#u64⟩
           (common.types.pool.PoolKey.State cache.hub_asset)
           (commitRaw cache)
         pool_ops_aeneas.market_cache.report.Cache.snapshot cache) := by
@@ -90,7 +90,7 @@ theorem commitRaw_fields (cache : pool_ops_aeneas.market_cache.Cache) :
 /-- Once external storage and time reads are interpreted, the generated
 `Cache.load` builds its cache from those exact values. -/
 theorem load_eq_of_external_reads
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (key : common.types.pool.HubAssetKey)
     (rawParams : common.types.pool.MarketParamsRaw)
     (rawState : common.types.pool.PoolStateRaw)
@@ -114,9 +114,9 @@ theorem load_eq_of_external_reads
   simp [pool_ops_aeneas.market_cache.Cache.load, hParams, hState,
     hParamsDecode, hStateDecode, hTime,
     pool_ops_aeneas.storage.renew_market,
-    aeneas_entrypoints_shim.Env.Insts.CoreCloneClone.clone,
+    entrypoints_soroban_sdk_aeneas_shim.Env.Insts.CoreCloneClone.clone,
     common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone,
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone,
     Aeneas.Std.lift]
 
 /-- The production raw-state conversion used by `Cache.load` preserves all
@@ -136,22 +136,22 @@ theorem decodePoolState_eq (raw : common.types.pool.PoolStateRaw) :
 
 /-- The exact accounting and event sequence in one generated `ops::market::accrue`
 iteration. Storage and event effects retain their external interpretations. -/
-def marketAccrueStep (env : aeneas_entrypoints_shim.Env)
+def marketAccrueStep (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (key : common.types.pool.HubAssetKey) : Result Unit := do
   let cache ← pool_ops_aeneas.market_cache.Cache.load env key
   let synced ← pool_ops_aeneas.interest.global_sync env cache
   let snapshot ← pool_ops_aeneas.market_cache.Cache.commit synced
   pool_ops_aeneas.events.emit_market_state env snapshot
 
-theorem accrue_loop_nil (env : aeneas_entrypoints_shim.Env) :
+theorem accrue_loop_nil (env : entrypoints_soroban_sdk_aeneas_shim.Env) :
     pool_ops_aeneas.ops.market.accrue_loop [] env = ok () := by
   unfold pool_ops_aeneas.ops.market.accrue_loop
   rw [loop]
   simp [pool_ops_aeneas.ops.market.accrue_loop.body,
-    aeneas_entrypoints_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+    entrypoints_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
     SorobanLeanAeneas.SdkModels.Vec.iter_next]
 
-theorem accrue_loop_cons (env : aeneas_entrypoints_shim.Env)
+theorem accrue_loop_cons (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (key : common.types.pool.HubAssetKey)
     (rest : List common.types.pool.HubAssetKey) :
     pool_ops_aeneas.ops.market.accrue_loop (key :: rest) env =
@@ -165,21 +165,21 @@ theorem accrue_loop_cons (env : aeneas_entrypoints_shim.Env)
         let _ ← marketAccrueStep env key
         ok (ControlFlow.cont rest)) := by
     simp [pool_ops_aeneas.ops.market.accrue_loop.body, marketAccrueStep,
-      aeneas_entrypoints_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+      entrypoints_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
       SorobanLeanAeneas.SdkModels.Vec.iter_next, Std.bind_assoc]
   rw [loop]
   rw [hBody]
   simp only [Std.bind_assoc, bind_ok]
   rfl
 
-def runMarketAccrue (env : aeneas_entrypoints_shim.Env) :
+def runMarketAccrue (env : entrypoints_soroban_sdk_aeneas_shim.Env) :
     List common.types.pool.HubAssetKey → Result Unit
   | [] => ok ()
   | key :: rest => do
       let _ ← marketAccrueStep env key
       runMarketAccrue env rest
 
-theorem accrue_loop_eq_runMarketAccrue (env : aeneas_entrypoints_shim.Env)
+theorem accrue_loop_eq_runMarketAccrue (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (keys : List common.types.pool.HubAssetKey) :
     pool_ops_aeneas.ops.market.accrue_loop keys env = runMarketAccrue env keys := by
   induction keys with
@@ -188,7 +188,7 @@ theorem accrue_loop_eq_runMarketAccrue (env : aeneas_entrypoints_shim.Env)
 
 /-- A successful source iteration obtained a cache, synchronized it, committed
 the resulting snapshot, and emitted the market event in that order. -/
-theorem marketAccrueStep_success (env : aeneas_entrypoints_shim.Env)
+theorem marketAccrueStep_success (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (key : common.types.pool.HubAssetKey)
     (h : marketAccrueStep env key = ok ()) :
     ∃ cache synced snapshot,
@@ -202,7 +202,7 @@ theorem marketAccrueStep_success (env : aeneas_entrypoints_shim.Env)
   obtain ⟨snapshot, hCommit, hEvent⟩ := bind_eq_ok h
   exact ⟨cache, synced, snapshot, hLoad, hSync, hCommit, hEvent⟩
 
-theorem runMarketAccrue_success_each (env : aeneas_entrypoints_shim.Env) :
+theorem runMarketAccrue_success_each (env : entrypoints_soroban_sdk_aeneas_shim.Env) :
     ∀ (keys : List common.types.pool.HubAssetKey),
       runMarketAccrue env keys = ok () →
       ∀ key ∈ keys, marketAccrueStep env key = ok () := by
@@ -221,14 +221,14 @@ theorem runMarketAccrue_success_each (env : aeneas_entrypoints_shim.Env) :
 /-- Successful execution of the extracted production `ops::market::accrue`
 loop processes every requested key, including repeated keys. The external
 storage model does not itself carry inter-iteration host state. -/
-theorem market_accrue_success_each (env : aeneas_entrypoints_shim.Env)
+theorem market_accrue_success_each (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (keys : List common.types.pool.HubAssetKey)
     (h : pool_ops_aeneas.ops.market.accrue env keys = ok ()) :
     ∀ key ∈ keys, marketAccrueStep env key = ok () := by
   unfold pool_ops_aeneas.ops.market.accrue at h
   obtain ⟨u, _, hTail⟩ := bind_eq_ok h
   cases u
-  simp only [aeneas_entrypoints_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter,
+  simp only [entrypoints_soroban_sdk_aeneas_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter,
     bind_ok] at hTail
   rw [accrue_loop_eq_runMarketAccrue] at hTail
   exact runMarketAccrue_success_each env keys hTail

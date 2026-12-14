@@ -3,37 +3,26 @@
 version = 4
 
 [[package]]
-name = "aeneas-entrypoints-shim"
-version = "0.0.0"
-dependencies = [
- "aeneas-entrypoints-shim-macros",
-]
-
-[[package]]
-name = "aeneas-entrypoints-shim-macros"
-version = "0.0.0"
-
-[[package]]
 name = "common-aeneas"
 version = "0.0.0"
 dependencies = [
- "aeneas-entrypoints-shim",
+ "entrypoints-soroban-sdk-aeneas-shim",
 ]
 
 [[package]]
 name = "controller-interface-aeneas"
 version = "0.0.0"
 dependencies = [
- "aeneas-entrypoints-shim",
  "common-aeneas",
+ "entrypoints-soroban-sdk-aeneas-shim",
 ]
 
 [[package]]
 name = "ctrl-strat-aeneas"
 version = "0.0.0"
 dependencies = [
- "aeneas-entrypoints-shim",
  "common-aeneas",
+ "entrypoints-soroban-sdk-aeneas-shim",
  "swap-agg-interface-aeneas",
 ]
 
@@ -41,37 +30,48 @@ dependencies = [
 name = "defindex-aeneas"
 version = "0.0.0"
 dependencies = [
- "aeneas-entrypoints-shim",
  "common-aeneas",
  "controller-interface-aeneas",
+ "entrypoints-soroban-sdk-aeneas-shim",
 ]
 
 [[package]]
 name = "entrypoints-aeneas"
 version = "0.0.0"
 dependencies = [
- "aeneas-entrypoints-shim",
  "common-aeneas",
  "ctrl-strat-aeneas",
  "defindex-aeneas",
+ "entrypoints-soroban-sdk-aeneas-shim",
  "pool-ops-aeneas",
  "swap-agg-aeneas",
+]
+
+[[package]]
+name = "entrypoints-soroban-sdk-aeneas-shim"
+version = "0.0.0"
+dependencies = [
+ "soroban-sdk-aeneas-macros",
 ]
 
 [[package]]
 name = "pool-ops-aeneas"
 version = "0.0.0"
 dependencies = [
- "aeneas-entrypoints-shim",
  "common-aeneas",
+ "entrypoints-soroban-sdk-aeneas-shim",
 ]
+
+[[package]]
+name = "soroban-sdk-aeneas-macros"
+version = "0.1.0"
 
 [[package]]
 name = "swap-agg-aeneas"
 version = "0.0.0"
 dependencies = [
- "aeneas-entrypoints-shim",
  "common-aeneas",
+ "entrypoints-soroban-sdk-aeneas-shim",
  "swap-agg-interface-aeneas",
 ]
 
@@ -79,5 +79,5 @@ dependencies = [
 name = "swap-agg-interface-aeneas"
 version = "0.0.0"
 dependencies = [
- "aeneas-entrypoints-shim",
+ "entrypoints-soroban-sdk-aeneas-shim",
 ]

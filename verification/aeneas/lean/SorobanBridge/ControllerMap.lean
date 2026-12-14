@@ -46,12 +46,12 @@ def debtRaw (p : common.types.pool.DebtPositionRaw) : RawDebtPosition :=
   { scaledAmount := p.scaled_amount }
 
 def supplyMap (encodeAddress : Nat → RuntimeVal)
-    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (m : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.AccountPositionRaw) : RawSupplyMap :=
   m.map fun (key, p) => (encodedKey encodeAddress key, supplyRaw p)
 
 def debtMap (encodeAddress : Nat → RuntimeVal)
-    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (m : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.DebtPositionRaw) : RawDebtMap :=
   m.map fun (key, p) => (encodedKey encodeAddress key, debtRaw p)
 
@@ -81,7 +81,7 @@ private theorem find_mapped {K V W : Type _} [DecidableEq K] (f : K → RuntimeV
 
 def encodedShares {V : Type _} (encodeAddress : Nat → RuntimeVal)
     (scaled : V → Std.I128)
-    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V) : PositionMap :=
+    (m : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey V) : PositionMap :=
   m.map fun (key, value) => (encodedKey encodeAddress key, scaled value)
 
 /-- Every key's projected host share equals the share in the extracted
@@ -91,7 +91,7 @@ theorem encoded_share_eq_lookup {V : Type _}
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
     (scaled : V → Std.I128)
-    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+    (m : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey V)
     (key : common.types.pool.HubAssetKey) :
     projectedShare (encodedKey encodeAddress key)
       (encodedShares encodeAddress scaled m) =
@@ -107,20 +107,20 @@ theorem encoded_share_after_upsert {V : Type _}
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
     (scaled : V → Std.I128)
-    (m updated : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+    (m updated : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey V)
     (key : common.types.pool.HubAssetKey) (value : V)
     (hRun : ctrl_strat_aeneas.account.upsert_or_remove_position m key (some value) =
       ok updated) :
     projectedShare (encodedKey encodeAddress key)
       (encodedShares encodeAddress scaled updated) = (scaled value).val := by
   classical
-  have hGet : aeneas_entrypoints_shim.Map.get updated key = ok (some value) := by
+  have hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get updated key = ok (some value) := by
     have h := upsert_raw_position_reads_written_value m key value
     rw [hRun] at h
     simpa using h
   have hLookup : (updated.find? (fun p => decide (p.1 = key))).map Prod.snd =
       some value := by
-    simpa only [aeneas_entrypoints_shim.Map.get, SdkModels.Map.get,
+    simpa only [entrypoints_soroban_sdk_aeneas_shim.Map.get, SdkModels.Map.get,
       ok.injEq] using hGet
   have hScaled : (updated.find? (fun p => decide (p.1 = key))).map
       (fun p => scaled p.2) = some (scaled value) := by
@@ -134,20 +134,20 @@ theorem encoded_share_after_remove {V : Type _}
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
     (scaled : V → Std.I128)
-    (m updated : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+    (m updated : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey V)
     (key : common.types.pool.HubAssetKey)
     (hRun : ctrl_strat_aeneas.account.upsert_or_remove_position m key none =
       ok updated) :
     projectedShare (encodedKey encodeAddress key)
       (encodedShares encodeAddress scaled updated) = 0 := by
   classical
-  have hGet : aeneas_entrypoints_shim.Map.get updated key = ok none := by
+  have hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get updated key = ok none := by
     have h := remove_raw_position_reads_none m key (V := V)
     rw [hRun] at h
     simpa using h
   have hLookup : (updated.find? (fun p => decide (p.1 = key))).map Prod.snd =
       none := by
-    simpa only [aeneas_entrypoints_shim.Map.get, SdkModels.Map.get,
+    simpa only [entrypoints_soroban_sdk_aeneas_shim.Map.get, SdkModels.Map.get,
       ok.injEq] using hGet
   have hScaled : (updated.find? (fun p => decide (p.1 = key))).map
       (fun p => scaled p.2) = none := by
@@ -161,7 +161,7 @@ theorem encoded_share_after_upsert_other {V : Type _}
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
     (scaled : V → Std.I128)
-    (m updated : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+    (m updated : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey V)
     (key other : common.types.pool.HubAssetKey) (value : V)
     (hNe : other ≠ key)
     (hRun : ctrl_strat_aeneas.account.upsert_or_remove_position m key (some value) =
@@ -173,7 +173,7 @@ theorem encoded_share_after_upsert_other {V : Type _}
   classical
   have hGet := upsert_raw_position_frames_other m key other value hNe
   rw [hRun] at hGet
-  simp [aeneas_entrypoints_shim.Map.get, SdkModels.Map.get] at hGet
+  simp [entrypoints_soroban_sdk_aeneas_shim.Map.get, SdkModels.Map.get] at hGet
   rw [encoded_share_eq_lookup encodeAddress hEncode scaled updated other,
     encoded_share_eq_lookup encodeAddress hEncode scaled m other]
   simpa [Option.map_map, Function.comp_def] using
@@ -183,7 +183,7 @@ theorem encoded_share_after_remove_other {V : Type _}
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
     (scaled : V → Std.I128)
-    (m updated : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+    (m updated : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey V)
     (key other : common.types.pool.HubAssetKey)
     (hNe : other ≠ key)
     (hRun : ctrl_strat_aeneas.account.upsert_or_remove_position m key none =
@@ -195,7 +195,7 @@ theorem encoded_share_after_remove_other {V : Type _}
   classical
   have hGet := remove_raw_position_frames_other m key other hNe (V := V)
   rw [hRun] at hGet
-  simp [aeneas_entrypoints_shim.Map.get, SdkModels.Map.get] at hGet
+  simp [entrypoints_soroban_sdk_aeneas_shim.Map.get, SdkModels.Map.get] at hGet
   rw [encoded_share_eq_lookup encodeAddress hEncode scaled updated other,
     encoded_share_eq_lookup encodeAddress hEncode scaled m other]
   simpa [Option.map_map, Function.comp_def] using
@@ -203,7 +203,7 @@ theorem encoded_share_after_remove_other {V : Type _}
 
 private theorem projected_supply_map_eq_encoded_shares
     (encodeAddress : Nat → RuntimeVal)
-    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (m : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.AccountPositionRaw) :
     projectRawSupply (supplyMap encodeAddress m) =
       encodedShares encodeAddress (fun p => p.scaled_amount) m := by
@@ -212,7 +212,7 @@ private theorem projected_supply_map_eq_encoded_shares
 
 private theorem projected_debt_map_eq_encoded_shares
     (encodeAddress : Nat → RuntimeVal)
-    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (m : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.DebtPositionRaw) :
     projectRawDebt (debtMap encodeAddress m) =
       encodedShares encodeAddress (fun p => p.scaled_amount) m := by
@@ -224,7 +224,7 @@ unrelated-market frame as the production-shaped storage projection. -/
 theorem supply_update_projected_shares
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (before after : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (before after : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.AccountPositionRaw)
     (key : common.types.pool.HubAssetKey)
     (value : Option common.types.pool.AccountPositionRaw)
@@ -268,7 +268,7 @@ theorem supply_update_projected_shares
 theorem debt_update_projected_shares
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (before after : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (before after : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.DebtPositionRaw)
     (key : common.types.pool.HubAssetKey)
     (value : Option common.types.pool.DebtPositionRaw)
@@ -325,7 +325,7 @@ maps and the Lean replacement list can order entries differently. -/
 theorem supply_update_matches_raw_replacement_shares
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (before after : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (before after : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.AccountPositionRaw)
     (key query : common.types.pool.HubAssetKey)
     (value : Option common.types.pool.AccountPositionRaw)
@@ -350,7 +350,7 @@ theorem supply_update_matches_raw_replacement_shares
 theorem debt_update_matches_raw_replacement_shares
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (before after : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (before after : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.DebtPositionRaw)
     (key query : common.types.pool.HubAssetKey)
     (value : Option common.types.pool.DebtPositionRaw)
@@ -375,7 +375,7 @@ theorem debt_update_matches_raw_replacement_shares
 /-- Extensional share correspondence tolerates different list orderings in
 the extracted SDK map and the modeled host map. -/
 def SupplySharesMatch (encodeAddress : Nat → RuntimeVal)
-    (source : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (source : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.AccountPositionRaw)
     (host : RawSupplyMap) : Prop :=
   ∀ key, projectedShare (encodedKey encodeAddress key)
@@ -383,7 +383,7 @@ def SupplySharesMatch (encodeAddress : Nat → RuntimeVal)
     projectedShare (encodedKey encodeAddress key) (projectRawSupply host)
 
 def DebtSharesMatch (encodeAddress : Nat → RuntimeVal)
-    (source : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (source : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.DebtPositionRaw)
     (host : RawDebtMap) : Prop :=
   ∀ key, projectedShare (encodedKey encodeAddress key)
@@ -393,7 +393,7 @@ def DebtSharesMatch (encodeAddress : Nat → RuntimeVal)
 theorem supply_match_after_update
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (source updated : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (source updated : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.AccountPositionRaw)
     (host : RawSupplyMap) (key : common.types.pool.HubAssetKey)
     (value : Option common.types.pool.AccountPositionRaw)
@@ -418,7 +418,7 @@ theorem supply_match_after_update
 theorem debt_match_after_update
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (source updated : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (source updated : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.DebtPositionRaw)
     (host : RawDebtMap) (key : common.types.pool.HubAssetKey)
     (value : Option common.types.pool.DebtPositionRaw)
@@ -441,11 +441,11 @@ theorem debt_match_after_update
     simp [projectedShare, lookup_other_after_replace, hEncoded]
 
 abbrev ControllerSupplyMap :=
-  aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+  entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
     common.types.pool.AccountPositionRaw
 
 abbrev ControllerDebtMap :=
-  aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+  entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
     common.types.pool.DebtPositionRaw
 
 /-- A finite sequence of actual extracted raw-map helper calls, paired with
@@ -526,17 +526,17 @@ theorem debt_trace_preserves_match
 
 theorem supply_share_of_extracted_get (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (m : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.AccountPositionRaw)
     (key : common.types.pool.HubAssetKey)
     (raw : common.types.pool.AccountPositionRaw)
-    (hGet : aeneas_entrypoints_shim.Map.get m key = ok (some raw)) :
+    (hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get m key = ok (some raw)) :
     projectedShare (encodedKey encodeAddress key)
       (projectRawSupply (supplyMap encodeAddress m)) = raw.scaled_amount.val := by
   classical
   have hLookup := find_mapped (encodedKey encodeAddress) hEncode
     (fun p : common.types.pool.AccountPositionRaw => p.scaled_amount) m key
-  simp only [aeneas_entrypoints_shim.Map.get, SdkModels.Map.get,
+  simp only [entrypoints_soroban_sdk_aeneas_shim.Map.get, SdkModels.Map.get,
     ok.injEq] at hGet
   simpa [projectedShare, lookup, projectRawSupply, supplyMap,
     supplyRaw, List.map_map, Function.comp_def, hGet] using
@@ -544,17 +544,17 @@ theorem supply_share_of_extracted_get (encodeAddress : Nat → RuntimeVal)
 
 theorem debt_share_of_extracted_get (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    (m : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.DebtPositionRaw)
     (key : common.types.pool.HubAssetKey)
     (raw : common.types.pool.DebtPositionRaw)
-    (hGet : aeneas_entrypoints_shim.Map.get m key = ok (some raw)) :
+    (hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get m key = ok (some raw)) :
     projectedShare (encodedKey encodeAddress key)
       (projectRawDebt (debtMap encodeAddress m)) = raw.scaled_amount.val := by
   classical
   have hLookup := find_mapped (encodedKey encodeAddress) hEncode
     (fun p : common.types.pool.DebtPositionRaw => p.scaled_amount) m key
-  simp only [aeneas_entrypoints_shim.Map.get, SdkModels.Map.get,
+  simp only [entrypoints_soroban_sdk_aeneas_shim.Map.get, SdkModels.Map.get,
     ok.injEq] at hGet
   simpa [projectedShare, lookup, projectRawDebt, debtMap,
     debtRaw, List.map_map, Function.comp_def, hGet] using
@@ -565,7 +565,7 @@ controller supply action reads the share in the current modeled host map. -/
 theorem supply_action_matches_host_share_of_match
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account : common.types.controller.Account)
     (key : common.types.pool.HubAssetKey)
     (productionKey : ProductionMarketKey)
@@ -576,7 +576,7 @@ theorem supply_action_matches_host_share_of_match
     (submitted : pool_aeneas.types.pool.PoolAction)
     (hKey : productionPositionKey productionKey = encodedKey encodeAddress key)
     (hMatch : SupplySharesMatch encodeAddress account.supply_positions host)
-    (hGet : aeneas_entrypoints_shim.Map.get account.supply_positions key = ok (some raw))
+    (hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get account.supply_positions key = ok (some raw))
     (hPosition : ctrl_strat_aeneas.positions.get_supply_position_or_panic env account key =
       ok position)
     (hAction : ctrl_strat_aeneas.positions.make_pool_action
@@ -596,7 +596,7 @@ theorem supply_action_matches_host_share_of_match
 theorem debt_action_matches_host_share_of_match
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account : common.types.controller.Account)
     (key : common.types.pool.HubAssetKey)
     (productionKey : ProductionMarketKey)
@@ -607,7 +607,7 @@ theorem debt_action_matches_host_share_of_match
     (submitted : pool_aeneas.types.pool.PoolAction)
     (hKey : productionPositionKey productionKey = encodedKey encodeAddress key)
     (hMatch : DebtSharesMatch encodeAddress account.borrow_positions host)
-    (hGet : aeneas_entrypoints_shim.Map.get account.borrow_positions key = ok (some raw))
+    (hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get account.borrow_positions key = ok (some raw))
     (hPosition : ctrl_strat_aeneas.positions.get_debt_position_or_panic env account key =
       ok position)
     (hAction : ctrl_strat_aeneas.positions.make_pool_action
@@ -630,7 +630,7 @@ the trace. -/
 theorem supply_action_after_updates_matches_host_share
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (initial : ControllerSupplyMap) (initialHost finalHost : RawSupplyMap)
     (steps : List (common.types.pool.HubAssetKey ×
       Option common.types.pool.AccountPositionRaw))
@@ -645,7 +645,7 @@ theorem supply_action_after_updates_matches_host_share
       account.supply_positions finalHost)
     (hInitial : SupplySharesMatch encodeAddress initial initialHost)
     (hKey : productionPositionKey productionKey = encodedKey encodeAddress key)
-    (hGet : aeneas_entrypoints_shim.Map.get account.supply_positions key = ok (some raw))
+    (hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get account.supply_positions key = ok (some raw))
     (hPosition : ctrl_strat_aeneas.positions.get_supply_position_or_panic env account key =
       ok position)
     (hAction : ctrl_strat_aeneas.positions.make_pool_action
@@ -664,7 +664,7 @@ theorem supply_action_after_updates_matches_host_share
 theorem debt_action_after_updates_matches_host_share
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (initial : ControllerDebtMap) (initialHost finalHost : RawDebtMap)
     (steps : List (common.types.pool.HubAssetKey ×
       Option common.types.pool.DebtPositionRaw))
@@ -679,7 +679,7 @@ theorem debt_action_after_updates_matches_host_share
       account.borrow_positions finalHost)
     (hInitial : DebtSharesMatch encodeAddress initial initialHost)
     (hKey : productionPositionKey productionKey = encodedKey encodeAddress key)
-    (hGet : aeneas_entrypoints_shim.Map.get account.borrow_positions key = ok (some raw))
+    (hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get account.borrow_positions key = ok (some raw))
     (hPosition : ctrl_strat_aeneas.positions.get_debt_position_or_panic env account key =
       ok position)
     (hAction : ctrl_strat_aeneas.positions.make_pool_action
@@ -702,7 +702,7 @@ map is the encoding of that controller account map. -/
 theorem supply_action_matches_host_share
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account : common.types.controller.Account)
     (key : common.types.pool.HubAssetKey)
     (productionKey : ProductionMarketKey)
@@ -713,7 +713,7 @@ theorem supply_action_matches_host_share
     (submitted : pool_aeneas.types.pool.PoolAction)
     (hKey : productionPositionKey productionKey = encodedKey encodeAddress key)
     (hHost : oldSupply = supplyMap encodeAddress account.supply_positions)
-    (hGet : aeneas_entrypoints_shim.Map.get account.supply_positions key = ok (some raw))
+    (hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get account.supply_positions key = ok (some raw))
     (hPosition : ctrl_strat_aeneas.positions.get_supply_position_or_panic env account key =
       ok position)
     (hAction : ctrl_strat_aeneas.positions.make_pool_action
@@ -734,7 +734,7 @@ the production-shaped host map under the same explicit map relation. -/
 theorem debt_action_matches_host_share
     (encodeAddress : Nat → RuntimeVal)
     (hEncode : Function.Injective (encodedKey encodeAddress))
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account : common.types.controller.Account)
     (key : common.types.pool.HubAssetKey)
     (productionKey : ProductionMarketKey)
@@ -745,7 +745,7 @@ theorem debt_action_matches_host_share
     (submitted : pool_aeneas.types.pool.PoolAction)
     (hKey : productionPositionKey productionKey = encodedKey encodeAddress key)
     (hHost : oldDebt = debtMap encodeAddress account.borrow_positions)
-    (hGet : aeneas_entrypoints_shim.Map.get account.borrow_positions key = ok (some raw))
+    (hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get account.borrow_positions key = ok (some raw))
     (hPosition : ctrl_strat_aeneas.positions.get_debt_position_or_panic env account key =
       ok position)
     (hAction : ctrl_strat_aeneas.positions.make_pool_action
@@ -801,7 +801,7 @@ def creditReceiverSupplyMap (encodeAddress : Nat → RuntimeVal)
 
 def creditReceiverEntrypointSupply
     (receiver : controller_aeneas.types.Account) :
-    aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.AccountPositionRaw :=
   receiver.supply_positions.map fun (key, raw) =>
     ({ hub_id := key.hub_id, asset := key.asset },
@@ -813,7 +813,7 @@ def creditReceiverEntrypointSupply
 
 def creditReceiverEntrypointDebt
     (receiver : controller_aeneas.types.Account) :
-    aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+    entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
       common.types.pool.DebtPositionRaw :=
   receiver.borrow_positions.map fun (key, raw) =>
     ({ hub_id := key.hub_id, asset := key.asset },
@@ -843,7 +843,7 @@ empty-map removal or nonempty-map set branch, with corresponding payloads.
 The SDK `Persistent.set/remove` effect is still a trusted boundary. -/
 theorem credit_receiver_setter_host_dispatch_matches
     (encodeAddress : Nat → RuntimeVal)
-    (sourceEnv : aeneas_entrypoints_shim.Env)
+    (sourceEnv : entrypoints_soroban_sdk_aeneas_shim.Env)
     (hostEnv : EnvState) (controller : Auth.ContractId)
     (receiverId : Std.U64)
     (receiver : controller_aeneas.types.Account) :
@@ -851,7 +851,7 @@ theorem credit_receiver_setter_host_dispatch_matches
     | [] =>
         ctrl_strat_aeneas.storage.set_supply_positions sourceEnv receiverId
           (creditReceiverEntrypointSupply receiver) =
-            aeneas_entrypoints_shim.Persistent.remove ()
+            entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.remove ⟨0#u64⟩
               (common.types.controller.ControllerKey.SupplyPositions receiverId) ∧
         writeRawSupply hostEnv controller receiverId
           (creditReceiverSupplyMap encodeAddress receiver) =
@@ -859,7 +859,7 @@ theorem credit_receiver_setter_host_dispatch_matches
     | _ :: _ =>
         ctrl_strat_aeneas.storage.set_supply_positions sourceEnv receiverId
           (creditReceiverEntrypointSupply receiver) =
-            aeneas_entrypoints_shim.Persistent.set ()
+            entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set ⟨0#u64⟩
               (common.types.controller.ControllerKey.SupplyPositions receiverId)
               (creditReceiverEntrypointSupply receiver) ∧
         writeRawSupply hostEnv controller receiverId
@@ -886,7 +886,7 @@ entire raw map to the production setter. This identifies the precise source
 argument before any claim about the Soroban host effect. -/
 theorem credit_receiver_finalizer_setter_argument
     (encodeAddress : Nat → RuntimeVal)
-    (env : aeneas_entrypoints_shim.Env) (receiverId : Std.U64)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (receiverId : Std.U64)
     (receiver : controller_aeneas.types.Account)
     (mode : common.types.shared.PositionMode)
     (cache cache2 : ctrl_strat_aeneas.context.Context)
@@ -979,7 +979,7 @@ theorem credit_receiver_source_setter_reconciles
     (hApply : controller_aeneas.positions.liquidation.apply.apply_liquidation_share_credit
       creditEnv account receiver seized creditCache =
         ok (account1, receiver1, creditCache1))
-    (entryEnv : aeneas_entrypoints_shim.Env) (receiverId : Std.U64)
+    (entryEnv : entrypoints_soroban_sdk_aeneas_shim.Env) (receiverId : Std.U64)
     (mode : common.types.shared.PositionMode)
     (entryCache entryCache1 : ctrl_strat_aeneas.context.Context)
     (hFinal : ctrl_strat_aeneas.positions.finalize_position_flow entryEnv
@@ -1091,7 +1091,7 @@ theorem credit_receiver_source_to_fresh_call_reconciles
     (hApply : controller_aeneas.positions.liquidation.apply.apply_liquidation_share_credit
       creditEnv account receiver seized creditCache =
         ok (account1, receiver1, creditCache1))
-    (entryEnv : aeneas_entrypoints_shim.Env) (receiverId : Std.U64)
+    (entryEnv : entrypoints_soroban_sdk_aeneas_shim.Env) (receiverId : Std.U64)
     (mode : common.types.shared.PositionMode)
     (entryCache entryCache1 : ctrl_strat_aeneas.context.Context)
     (hFinal : ctrl_strat_aeneas.positions.finalize_position_flow entryEnv

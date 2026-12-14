@@ -48,14 +48,14 @@ private theorem checked_mul_none_iff (a b : Std.I128) :
     rw [hc] at hs; have := i128_bounds z; have := hs.2.2.1
     exact ⟨fun h => by simp at h, fun _ => by omega⟩
 
-theorem checked_add_overflow_fails (env : aeneas_entrypoints_shim.Env) (a b : Std.I128)
+theorem checked_add_overflow_fails (env : entrypoints_soroban_sdk_aeneas_shim.Env) (a b : Std.I128)
     (hout : a.val + b.val < -2^127 ∨ 2^127 ≤ a.val + b.val) :
     swap_agg_aeneas.math.checked_add env a b = fail .panic := by
   unfold swap_agg_aeneas.math.checked_add
   simp [(checked_add_none_iff a b).mpr hout, lift, core.option.Option.unwrap_or_else,
     swap_agg_aeneas.math.checked_add.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once]
 
-theorem checked_add_ok_iff (env : aeneas_entrypoints_shim.Env) (a b : Std.I128) :
+theorem checked_add_ok_iff (env : entrypoints_soroban_sdk_aeneas_shim.Env) (a b : Std.I128) :
     (∃ r, swap_agg_aeneas.math.checked_add env a b = ok r ∧ r.val = a.val + b.val) ↔
       (-2^127 ≤ a.val + b.val ∧ a.val + b.val < 2^127) := by
   refine ⟨fun ⟨r, _, hval⟩ => by have := i128_bounds r; omega, fun ⟨hlo, hhi⟩ => ?_⟩
@@ -64,7 +64,7 @@ theorem checked_add_ok_iff (env : aeneas_entrypoints_shim.Env) (a b : Std.I128) 
   unfold swap_agg_aeneas.math.checked_add
   simp [i128_checked_add_some a b c hcv.symm, lift, core.option.Option.unwrap_or_else]
 
-private theorem checked_add_cases (env : aeneas_entrypoints_shim.Env) (a b : Std.I128) :
+private theorem checked_add_cases (env : entrypoints_soroban_sdk_aeneas_shim.Env) (a b : Std.I128) :
     (∃ r, swap_agg_aeneas.math.checked_add env a b = ok r) ∨
       swap_agg_aeneas.math.checked_add env a b = fail .panic := by
   by_cases h : -2^127 ≤ a.val + b.val ∧ a.val + b.val < 2^127
@@ -81,21 +81,21 @@ private theorem i128_sub_cases (a b : Std.I128) :
     | none => exact Or.inr (by change IScalar.tryMk .I128 _ = _; simp [IScalar.tryMk, ho, Result.ofOption])
     | some z => rw [ho] at hopt; have := i128_bounds z; omega
 
-theorem checked_add_i128_min_neg_fails (env : aeneas_entrypoints_shim.Env) (b : Std.I128)
+theorem checked_add_i128_min_neg_fails (env : entrypoints_soroban_sdk_aeneas_shim.Env) (b : Std.I128)
     (hb : b.val < 0) :
     swap_agg_aeneas.math.checked_add env core.num.I128.MIN b = fail .panic := by
   apply checked_add_overflow_fails
   have : (core.num.I128.MIN).val = -2^127 := by simp [core.num.I128.MIN, I128.rMin]
   omega
 
-theorem checked_mul_overflow_fails (env : aeneas_entrypoints_shim.Env) (a b : Std.I128)
+theorem checked_mul_overflow_fails (env : entrypoints_soroban_sdk_aeneas_shim.Env) (a b : Std.I128)
     (hout : a.val * b.val < -2^127 ∨ 2^127 ≤ a.val * b.val) :
     swap_agg_aeneas.math.checked_mul env a b = fail .panic := by
   unfold swap_agg_aeneas.math.checked_mul
   simp [(checked_mul_none_iff a b).mpr hout, lift, core.option.Option.unwrap_or_else,
     swap_agg_aeneas.math.checked_mul.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once]
 
-theorem checked_mul_ok_iff (env : aeneas_entrypoints_shim.Env) (a b : Std.I128) :
+theorem checked_mul_ok_iff (env : entrypoints_soroban_sdk_aeneas_shim.Env) (a b : Std.I128) :
     (∃ r, swap_agg_aeneas.math.checked_mul env a b = ok r ∧ r.val = a.val * b.val) ↔
       (-2^127 ≤ a.val * b.val ∧ a.val * b.val < 2^127) := by
   refine ⟨fun ⟨r, _, hval⟩ => by have := i128_bounds r; omega, fun ⟨hlo, hhi⟩ => ?_⟩
@@ -104,14 +104,14 @@ theorem checked_mul_ok_iff (env : aeneas_entrypoints_shim.Env) (a b : Std.I128) 
   unfold swap_agg_aeneas.math.checked_mul
   simp [i128_checked_mul_some a b c hcv.symm, lift, core.option.Option.unwrap_or_else]
 
-theorem checked_mul_i128_min_neg_one_fails (env : aeneas_entrypoints_shim.Env)
+theorem checked_mul_i128_min_neg_one_fails (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (negOne : Std.I128) (hneg1 : negOne.val = -1) :
     swap_agg_aeneas.math.checked_mul env core.num.I128.MIN negOne = fail .panic := by
   apply checked_mul_overflow_fails
   have hmin : (core.num.I128.MIN).val = -2^127 := by simp [core.num.I128.MIN, I128.rMin]
   rw [hmin, hneg1]; omega
 
-theorem checked_mul_i128_min_neg_fails (env : aeneas_entrypoints_shim.Env) (b : Std.I128)
+theorem checked_mul_i128_min_neg_fails (env : entrypoints_soroban_sdk_aeneas_shim.Env) (b : Std.I128)
     (hb : b.val < 0) :
     swap_agg_aeneas.math.checked_mul env core.num.I128.MIN b = fail .panic := by
   apply checked_mul_overflow_fails
@@ -201,7 +201,7 @@ private theorem div_ceil_i128_nonneg_pos (p d : Std.I128) (hp : 0 ≤ p.val) (hd
     simp [lift, core.option.Option.Insts.CoreOpsTry_traitTry.branch, hrem, hrem_nz, hnp, hnd, hadd1]
 
 private theorem checked_scale_nonneg_pos_spec
-    (env : aeneas_entrypoints_shim.Env) (amount num den : Std.I128)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (amount num den : Std.I128)
     (ha : 0 ≤ amount.val) (hn : 0 ≤ num.val) (hd : 0 < den.val)
     (rnd : common.math.RatioRounding) :
     (scaleExact rnd amount.val num.val den.val < 2^127 → ∃ r : Std.I128,
@@ -260,28 +260,28 @@ private theorem checked_scale_nonneg_pos_spec
         q = scaleExact rnd amount.val num.val den.val →
         0 ≤ q →
         (do
-          let product ← aeneas_entrypoints_shim.I256.mul amount.val num.val
+          let product ← entrypoints_soroban_sdk_aeneas_shim.I256.mul amount.val num.val
           let i ← match rnd with
             | .Floor => common.math.fp_core.div_floor_i256 env product den.val true
             | .Ceil => common.math.fp_core.div_ceil_i256 env product den.val true
-          aeneas_entrypoints_shim.I256.to_i128 i) = ok (IScalar.tryMkOpt .I128 q) →
+          entrypoints_soroban_sdk_aeneas_shim.I256.to_i128 i) = ok (IScalar.tryMkOpt .I128 q) →
         (scaleExact rnd amount.val num.val den.val < 2^127 → ∃ r : Std.I128,
           (do
-            let product ← aeneas_entrypoints_shim.I256.mul amount.val num.val
+            let product ← entrypoints_soroban_sdk_aeneas_shim.I256.mul amount.val num.val
             let i ← match rnd with
               | .Floor => common.math.fp_core.div_floor_i256 env product den.val true
               | .Ceil => common.math.fp_core.div_ceil_i256 env product den.val true
-            aeneas_entrypoints_shim.I256.to_i128 i) = ok (some r) ∧
+            entrypoints_soroban_sdk_aeneas_shim.I256.to_i128 i) = ok (some r) ∧
           r.val = scaleExact rnd amount.val num.val den.val ∧ 0 ≤ r.val ∧
           (rnd = .Floor → IsFloor (amount.val * num.val) den.val r.val) ∧
           (rnd = .Ceil → IsCeil (amount.val * num.val) den.val r.val)) ∧
         (2^127 ≤ scaleExact rnd amount.val num.val den.val →
           (do
-            let product ← aeneas_entrypoints_shim.I256.mul amount.val num.val
+            let product ← entrypoints_soroban_sdk_aeneas_shim.I256.mul amount.val num.val
             let i ← match rnd with
               | .Floor => common.math.fp_core.div_floor_i256 env product den.val true
               | .Ceil => common.math.fp_core.div_ceil_i256 env product den.val true
-            aeneas_entrypoints_shim.I256.to_i128 i) = ok none) := by
+            entrypoints_soroban_sdk_aeneas_shim.I256.to_i128 i) = ok none) := by
       intro q hq hqnn heval
       refine ⟨fun hlt => ?_, fun hge => ?_⟩
       · obtain ⟨r, hr, hrv⟩ := ResultLemmas.tryMkOpt_i128_of_bounds (v := q) (by omega) (by omega)
@@ -320,7 +320,7 @@ private theorem checked_scale_nonneg_pos_spec
           simp [hm, hadd256, ← ceil_ite_eq (p := amount.val * num.val) hd]
       simp [hi256_prod, hceil256, SdkModels.I256.to_i128]
 
-private theorem scale_amount_eval_of_valid (env : aeneas_entrypoints_shim.Env)
+private theorem scale_amount_eval_of_valid (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (amount num den : Std.I128) (rnd : common.math.RatioRounding)
     (ha : 0 ≤ amount.val) (hn : 0 ≤ num.val) (hd : 0 < den.val) :
     swap_agg_aeneas.math.scale_amount env amount num den rnd = (do
@@ -333,7 +333,7 @@ private theorem scale_amount_eval_of_valid (env : aeneas_entrypoints_shim.Env)
   have h3 : ¬ (den ≤ 0#i128) := by rw [IScalar.le_equiv]; simp; omega
   simp [massert, h1, h2, h3]
 
-private theorem scale_amount_spec_aux (env : aeneas_entrypoints_shim.Env)
+private theorem scale_amount_spec_aux (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (amount num den r : Std.I128) (rnd : common.math.RatioRounding)
     (h : swap_agg_aeneas.math.scale_amount env amount num den rnd = ok r) :
     0 ≤ amount.val ∧ 0 ≤ num.val ∧ 0 < den.val ∧ 0 ≤ r.val ∧
@@ -355,7 +355,7 @@ private theorem scale_amount_spec_aux (env : aeneas_entrypoints_shim.Env)
     exact ⟨ha, hn, hd, hnn, hrv, hfl, hcl⟩
   · rw [hs.2 (by omega)] at ho; simp at ho
 
-theorem scale_amount_floor_spec (env : aeneas_entrypoints_shim.Env)
+theorem scale_amount_floor_spec (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (amount num den r : Std.I128)
     (h : swap_agg_aeneas.math.scale_amount env amount num den .Floor = ok r) :
     0 ≤ amount.val ∧ 0 ≤ num.val ∧ 0 < den.val ∧ 0 ≤ r.val ∧
@@ -364,7 +364,7 @@ theorem scale_amount_floor_spec (env : aeneas_entrypoints_shim.Env)
   have ⟨ha, hn, hd, hnn, hrv, hfl, _⟩ := scale_amount_spec_aux env amount num den r .Floor h
   exact ⟨ha, hn, hd, hnn, hfl rfl, hrv⟩
 
-theorem scale_amount_ceil_spec (env : aeneas_entrypoints_shim.Env)
+theorem scale_amount_ceil_spec (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (amount num den r : Std.I128)
     (h : swap_agg_aeneas.math.scale_amount env amount num den .Ceil = ok r) :
     0 ≤ amount.val ∧ 0 ≤ num.val ∧ 0 < den.val ∧ 0 ≤ r.val ∧
@@ -373,7 +373,7 @@ theorem scale_amount_ceil_spec (env : aeneas_entrypoints_shim.Env)
   have ⟨ha, hn, hd, hnn, hrv, _, hcl⟩ := scale_amount_spec_aux env amount num den r .Ceil h
   exact ⟨ha, hn, hd, hnn, hcl rfl, hrv⟩
 
-theorem scale_amount_floor_le_ceil (env : aeneas_entrypoints_shim.Env)
+theorem scale_amount_floor_le_ceil (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (amount num den rf rc : Std.I128)
     (hf : swap_agg_aeneas.math.scale_amount env amount num den .Floor = ok rf)
     (hc : swap_agg_aeneas.math.scale_amount env amount num den .Ceil = ok rc) :
@@ -386,7 +386,7 @@ theorem scale_amount_floor_le_ceil (env : aeneas_entrypoints_shim.Env)
   have := Rounding.isCeil_sub_isFloor_le_one hd hfl' hcl'
   omega
 
-theorem scale_amount_zero_operand (env : aeneas_entrypoints_shim.Env)
+theorem scale_amount_zero_operand (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (amount num den : Std.I128) (rnd : common.math.RatioRounding)
     (ha : 0 ≤ amount.val) (hn : 0 ≤ num.val) (hd : 0 < den.val)
     (hz : amount.val = 0 ∨ num.val = 0) :
@@ -401,7 +401,7 @@ theorem scale_amount_zero_operand (env : aeneas_entrypoints_shim.Env)
   rw [scale_amount_eval_of_valid env amount num den rnd ha hn hd]
   simp [hr, core.option.Option.unwrap_or_else]
 
-theorem scale_amount_rejects_invalid_or_i128_min (env : aeneas_entrypoints_shim.Env)
+theorem scale_amount_rejects_invalid_or_i128_min (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (amount num den : Std.I128) (rnd : common.math.RatioRounding)
     (hbad : amount.val < 0 ∨ num.val < 0 ∨ den.val ≤ 0) :
     swap_agg_aeneas.math.scale_amount env amount num den rnd = fail .assertionFailure := by
@@ -411,7 +411,7 @@ theorem scale_amount_rejects_invalid_or_i128_min (env : aeneas_entrypoints_shim.
     · exact scale_amount_rejects_neg_numerator env amount num den rnd (by omega) hn
     · exact scale_amount_rejects_nonpos_denominator env amount num den rnd (by omega) (by omega) (by omega)
 
-theorem scale_amount_overflow_fails (env : aeneas_entrypoints_shim.Env)
+theorem scale_amount_overflow_fails (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (amount num den : Std.I128) (rnd : common.math.RatioRounding)
     (ha : 0 ≤ amount.val) (hn : 0 ≤ num.val) (hd : 0 < den.val)
     (hover : 2^127 ≤ match rnd with
@@ -424,7 +424,7 @@ theorem scale_amount_overflow_fails (env : aeneas_entrypoints_shim.Env)
   simp [hnone, core.option.Option.unwrap_or_else,
     swap_agg_aeneas.math.scale_amount.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once]
 
-theorem scale_amount_ok_iff (env : aeneas_entrypoints_shim.Env)
+theorem scale_amount_ok_iff (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (amount num den : Std.I128) (rnd : common.math.RatioRounding) :
     (∃ r, swap_agg_aeneas.math.scale_amount env amount num den rnd = ok r) ↔
       (0 ≤ amount.val ∧ 0 ≤ num.val ∧ 0 < den.val ∧
@@ -467,18 +467,18 @@ theorem readI128_val (s : FeeStorageState) (k : swap_agg_aeneas.types.DataKey) :
     (s.readI128 k).val = s.readVal k := by
   unfold readI128 readVal; cases s.get k <;> simp
 
-def adminFee (s : FeeStorageState) (tok : aeneas_entrypoints_shim.Address) : Int :=
+def adminFee (s : FeeStorageState) (tok : entrypoints_soroban_sdk_aeneas_shim.Address) : Int :=
   s.readVal (.AdminFee tok)
 
-def referralFee (s : FeeStorageState) (id : Std.U64) (tok : aeneas_entrypoints_shim.Address) :
+def referralFee (s : FeeStorageState) (id : Std.U64) (tok : entrypoints_soroban_sdk_aeneas_shim.Address) :
     Int :=
   s.readVal (.ReferralFee id tok)
 
-def reservedTotal (s : FeeStorageState) (tok : aeneas_entrypoints_shim.Address) : Int :=
+def reservedTotal (s : FeeStorageState) (tok : entrypoints_soroban_sdk_aeneas_shim.Address) : Int :=
   s.readVal (.ReservedTotal tok)
 
 noncomputable def totalReferralFee (s : FeeStorageState)
-    (tok : aeneas_entrypoints_shim.Address) : Int :=
+    (tok : entrypoints_soroban_sdk_aeneas_shim.Address) : Int :=
   ∑ᶠ id : Std.U64, s.referralFee id tok
 
 theorem readVal_set_same (s : FeeStorageState) (k : swap_agg_aeneas.types.DataKey) (v : Std.I128) :
@@ -563,7 +563,7 @@ private theorem single_le_finsum_of_nonneg {α : Type _} [DecidableEq α] (f : �
 
 /-- Reusable delta-preservation combinator for `ReserveAccountingInv`. -/
 private theorem reserveInv_of_deltas {s s' : FeeStorageState} (hinv : ReserveAccountingInv s)
-    (t0 : aeneas_entrypoints_shim.Address) (id0 : Std.U64) (da dr : Int)
+    (t0 : entrypoints_soroban_sdk_aeneas_shim.Address) (id0 : Std.U64) (da dr : Int)
     (hadm_nn : 0 ≤ s.adminFee t0 + da) (href_nn : 0 ≤ s.referralFee id0 t0 + dr)
     (hadm : ∀ t, s'.adminFee t = if t = t0 then s.adminFee t0 + da else s.adminFee t)
     (href : ∀ id t, s'.referralFee id t =
@@ -606,7 +606,7 @@ private theorem unwrap_or_get_eq (s : FeeStorageState) (k : swap_agg_aeneas.type
     core.option.Option.unwrap_or (s.get k) 0#i128 = s.readI128 k := by
   unfold FeeStorageState.readI128; cases s.get k <;> rfl
 
-private theorem extend_persistent_ok (env : aeneas_entrypoints_shim.Env)
+private theorem extend_persistent_ok (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (key : swap_agg_aeneas.types.DataKey) :
     swap_agg_aeneas.storage.extend_persistent env key = ok () := by
   unfold swap_agg_aeneas.storage.extend_persistent
@@ -618,22 +618,22 @@ private theorem extend_persistent_ok (env : aeneas_entrypoints_shim.Env)
     unfold common.constants.shared.TTL_BUMP_SHARED common.constants.shared.TTL_BUMP_SHARED_DAYS
       common.constants.shared.ONE_DAY_LEDGERS
     exact u32_mul_ok _ _ _ (by decide)
-  simp [aeneas_entrypoints_shim.Env.storage, aeneas_entrypoints_shim.Storage.persistent,
-    aeneas_entrypoints_shim.Persistent.extend_ttl, h1, h2]
+  simp [entrypoints_soroban_sdk_aeneas_shim.Env.storage, entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.extend_ttl, h1, h2]
 
 def bucketTokenPure (key : swap_agg_aeneas.types.DataKey) :
-    Result aeneas_entrypoints_shim.Address :=
+    Result entrypoints_soroban_sdk_aeneas_shim.Address :=
   match key with
   | .AdminFee tok => ok tok
   | .ReferralFee _ tok => ok tok
   | _ => fail .panic
 
-theorem bucket_token_eq_pure (env : aeneas_entrypoints_shim.Env)
+theorem bucket_token_eq_pure (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (key : swap_agg_aeneas.types.DataKey) :
     swap_agg_aeneas.storage.bucket_token env key = bucketTokenPure key := by
   cases key <;>
     simp [swap_agg_aeneas.storage.bucket_token, bucketTokenPure,
-      aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone]
+      entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone]
 
 noncomputable def creditBucketStep (s : FeeStorageState) (key : swap_agg_aeneas.types.DataKey)
     (amount : Std.I128) : Result FeeStorageState := do
@@ -641,7 +641,7 @@ noncomputable def creditBucketStep (s : FeeStorageState) (key : swap_agg_aeneas.
   let next ← swap_agg_aeneas.math.checked_add () cur amount
   ok (s.set key next)
 
-noncomputable def reserveStep (s : FeeStorageState) (tok : aeneas_entrypoints_shim.Address)
+noncomputable def reserveStep (s : FeeStorageState) (tok : entrypoints_soroban_sdk_aeneas_shim.Address)
     (amount : Std.I128) : Result FeeStorageState := do
   massert (¬ (amount < 0#i128))
   if amount = 0#i128 then ok s
@@ -651,7 +651,7 @@ noncomputable def reserveStep (s : FeeStorageState) (tok : aeneas_entrypoints_sh
     ok (s.set (.ReservedTotal tok) next)
 
 noncomputable def accumulateSwapFeesStep (s : FeeStorageState)
-    (tok : aeneas_entrypoints_shim.Address) (referral_id : Std.U64)
+    (tok : entrypoints_soroban_sdk_aeneas_shim.Address) (referral_id : Std.U64)
     (static_amount referral_amount : Std.I128) : Result FeeStorageState := do
   let p1 ←
     if static_amount > 0#i128 then
@@ -667,7 +667,7 @@ noncomputable def accumulateSwapFeesStep (s : FeeStorageState)
     else ok p1
   reserveStep p2.1 tok p2.2
 
-noncomputable def releaseStep (s : FeeStorageState) (tok : aeneas_entrypoints_shim.Address)
+noncomputable def releaseStep (s : FeeStorageState) (tok : entrypoints_soroban_sdk_aeneas_shim.Address)
     (amount : Std.I128) : Result FeeStorageState := do
   let cur := s.readI128 (.ReservedTotal tok)
   massert (¬ (cur < amount))
@@ -705,13 +705,13 @@ theorem credit_bucket_corresponds_of_key (s : FeeStorageState)
     swap_agg_aeneas.storage.credit_bucket () key amount =
       eraseResult (creditBucketStep s key amount) := by
   unfold swap_agg_aeneas.storage.credit_bucket creditBucketStep eraseResult
-  simp only [aeneas_entrypoints_shim.Env.storage, aeneas_entrypoints_shim.Storage.persistent,
-    aeneas_entrypoints_shim.Persistent.get, hk, bind_ok, unwrap_or_get_eq, lift,
-    aeneas_entrypoints_shim.Persistent.set, extend_persistent_ok]
+  simp only [entrypoints_soroban_sdk_aeneas_shim.Env.storage, entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get, hk, bind_ok, unwrap_or_get_eq, lift,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set, extend_persistent_ok]
   rcases checked_add_cases () (s.readI128 key) amount with ⟨r, hr⟩ | hf <;> simp [*]
 
 theorem reserve_corresponds_of_key (s : FeeStorageState)
-    (tok : aeneas_entrypoints_shim.Address) (amount : Std.I128)
+    (tok : entrypoints_soroban_sdk_aeneas_shim.Address) (amount : Std.I128)
     (hk : hostPersistentGet Std.I128 (swap_agg_aeneas.types.DataKey.ReservedTotal tok) =
       ok (s.get (.ReservedTotal tok))) :
     swap_agg_aeneas.storage.reserve () tok amount =
@@ -722,38 +722,38 @@ theorem reserve_corresponds_of_key (s : FeeStorageState)
   · simp only [massert, hneg, not_false_eq_true, ↓reduceIte, bind_ok]
     by_cases hz : amount = 0#i128
     · simp [hz]
-    · simp only [hz, ↓reduceIte, aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
-        aeneas_entrypoints_shim.Env.storage, aeneas_entrypoints_shim.Storage.persistent,
-        aeneas_entrypoints_shim.Persistent.get, hk, bind_ok, unwrap_or_get_eq, lift,
-        aeneas_entrypoints_shim.Persistent.set, extend_persistent_ok]
+    · simp only [hz, ↓reduceIte, entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone,
+        entrypoints_soroban_sdk_aeneas_shim.Env.storage, entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent,
+        entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get, hk, bind_ok, unwrap_or_get_eq, lift,
+        entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set, extend_persistent_ok]
       rcases checked_add_cases () (s.readI128 (.ReservedTotal tok)) amount with ⟨r, hr⟩ | hf <;> simp [*]
 
 theorem release_corresponds_of_key (s : FeeStorageState)
-    (tok : aeneas_entrypoints_shim.Address) (amount : Std.I128)
+    (tok : entrypoints_soroban_sdk_aeneas_shim.Address) (amount : Std.I128)
     (hk : hostPersistentGet Std.I128 (swap_agg_aeneas.types.DataKey.ReservedTotal tok) =
       ok (s.get (.ReservedTotal tok))) :
     swap_agg_aeneas.storage.release () tok amount =
       eraseResult (releaseStep s tok amount) := by
   unfold swap_agg_aeneas.storage.release releaseStep eraseResult
-  simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone,
-    aeneas_entrypoints_shim.Env.storage, aeneas_entrypoints_shim.Storage.persistent,
-    aeneas_entrypoints_shim.Persistent.get, hk, bind_ok, unwrap_or_get_eq, lift]
+  simp only [entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone,
+    entrypoints_soroban_sdk_aeneas_shim.Env.storage, entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get, hk, bind_ok, unwrap_or_get_eq, lift]
   by_cases hlt : s.readI128 (.ReservedTotal tok) < amount
   · simp [massert, hlt]
   · simp only [massert, hlt, not_false_eq_true, ↓reduceIte, bind_ok]
     rcases i128_sub_cases (s.readI128 (.ReservedTotal tok)) amount with ⟨next, hsub⟩ | hfail
     · by_cases hnz : next = 0#i128 <;>
-        simp [hsub, hnz, aeneas_entrypoints_shim.Persistent.remove,
-          aeneas_entrypoints_shim.Persistent.set, extend_persistent_ok]
+        simp [hsub, hnz, entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.remove,
+          entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set, extend_persistent_ok]
     · simp [hfail]
 
 theorem accumulate_swap_fees_corresponds (s : FeeStorageState) (hmatch : HostMatchesFeeStorage s)
-    (tok : aeneas_entrypoints_shim.Address) (referral_id : Std.U64)
+    (tok : entrypoints_soroban_sdk_aeneas_shim.Address) (referral_id : Std.U64)
     (static_amount referral_amount : Std.I128) :
     swap_agg_aeneas.storage.accumulate_swap_fees () tok referral_id static_amount referral_amount =
       eraseResult (accumulateSwapFeesStep s tok referral_id static_amount referral_amount) := by
   unfold swap_agg_aeneas.storage.accumulate_swap_fees accumulateSwapFeesStep eraseResult
-  simp only [aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, bind_ok]
+  simp only [entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone, bind_ok]
   by_cases hs : static_amount > 0#i128
   · simp only [hs, ↓reduceIte,
       credit_bucket_corresponds_of_key s (.AdminFee tok) static_amount (hmatch (.AdminFee tok))]
@@ -808,9 +808,9 @@ theorem take_fee_bucket_corresponds (s : FeeStorageState) (hmatch : HostMatchesF
     swap_agg_aeneas.storage.take_fee_bucket () key =
       mapFst (takeFeeBucketStep s key) := by
   unfold swap_agg_aeneas.storage.take_fee_bucket takeFeeBucketStep mapFst
-  simp only [aeneas_entrypoints_shim.Env.storage, aeneas_entrypoints_shim.Storage.persistent,
-    aeneas_entrypoints_shim.Persistent.get, hmatch key, bind_ok, unwrap_or_get_eq, lift,
-    aeneas_entrypoints_shim.Persistent.remove, bucket_token_eq_pure]
+  simp only [entrypoints_soroban_sdk_aeneas_shim.Env.storage, entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get, hmatch key, bind_ok, unwrap_or_get_eq, lift,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.remove, bucket_token_eq_pure]
   by_cases hpos : s.readI128 key > 0#i128
   · simp only [hpos, ↓reduceIte]
     have hbt : (∃ tok, bucketTokenPure key = ok tok ∧
@@ -848,7 +848,7 @@ theorem credit_bucket_ok_iff (s : FeeStorageState) (key : swap_agg_aeneas.types.
   · obtain ⟨r, hr, _⟩ := (checked_add_ok_iff () (s.readI128 key) amount).mpr hrange
     simp [hr]
 
-theorem reserveStep_spec {s s' : FeeStorageState} {tok : aeneas_entrypoints_shim.Address}
+theorem reserveStep_spec {s s' : FeeStorageState} {tok : entrypoints_soroban_sdk_aeneas_shim.Address}
     {amt : Std.I128} (h : reserveStep s tok amt = ok s') :
     0 ≤ amt.val ∧
     s'.reservedTotal tok = s.reservedTotal tok + amt.val ∧
@@ -870,14 +870,14 @@ theorem reserveStep_spec {s s' : FeeStorageState} {tok : aeneas_entrypoints_shim
     refine ⟨hge0, ?_, ?_, ?_, fun k hk => FeeStorageState.get_set_other s _ k next hk⟩ <;>
       simp [FeeStorageState.readVal_set_same, hnv] <;> omega
 
-theorem reserveStep_rejects_negative (s : FeeStorageState) (tok : aeneas_entrypoints_shim.Address)
+theorem reserveStep_rejects_negative (s : FeeStorageState) (tok : entrypoints_soroban_sdk_aeneas_shim.Address)
     (amt : Std.I128) (hneg : amt.val < 0) :
     reserveStep s tok amt = fail .assertionFailure := by
   unfold reserveStep
   have hlt : amt < 0#i128 := by rw [IScalar.lt_equiv]; simpa using hneg
   simp [massert, hlt]
 
-theorem releaseStep_spec {s s' : FeeStorageState} {tok : aeneas_entrypoints_shim.Address}
+theorem releaseStep_spec {s s' : FeeStorageState} {tok : entrypoints_soroban_sdk_aeneas_shim.Address}
     {amt : Std.I128} (h : releaseStep s tok amt = ok s') :
     amt.val ≤ s.reservedTotal tok ∧
     0 ≤ s.reservedTotal tok - amt.val ∧
@@ -903,7 +903,7 @@ theorem releaseStep_spec {s s' : FeeStorageState} {tok : aeneas_entrypoints_shim
     refine ⟨hle', by omega, ?_, ?_, ?_, fun k hk => FeeStorageState.get_set_other s _ k next hk⟩ <;>
       simp [FeeStorageState.readVal_set_same] <;> omega
 
-theorem releaseStep_rejects_underflow (s : FeeStorageState) (tok : aeneas_entrypoints_shim.Address)
+theorem releaseStep_rejects_underflow (s : FeeStorageState) (tok : entrypoints_soroban_sdk_aeneas_shim.Address)
     (amt : Std.I128) (hunder : s.reservedTotal tok < amt.val) :
     releaseStep s tok amt = fail .assertionFailure := by
   unfold releaseStep
@@ -917,7 +917,7 @@ private theorem readVal_eq_of_get_eq {s1 s2 : FeeStorageState} {k : swap_agg_aen
 
 theorem accumulateSwapFeesStep_preserves_inv
     (s s' : FeeStorageState) (hinv : ReserveAccountingInv s)
-    (tok : aeneas_entrypoints_shim.Address) (referral_id : Std.U64)
+    (tok : entrypoints_soroban_sdk_aeneas_shim.Address) (referral_id : Std.U64)
     (static_amount referral_amount : Std.I128)
     (h : accumulateSwapFeesStep s tok referral_id static_amount referral_amount = ok s') :
     ReserveAccountingInv s' ∧
@@ -1012,7 +1012,7 @@ theorem accumulateSwapFeesStep_preserves_inv
   · simp [href' referral_id tok, dr]
 
 private theorem bucket_bounds_of_inv {s : FeeStorageState} (hinv : ReserveAccountingInv s)
-    {key : swap_agg_aeneas.types.DataKey} {tok : aeneas_entrypoints_shim.Address}
+    {key : swap_agg_aeneas.types.DataKey} {tok : entrypoints_soroban_sdk_aeneas_shim.Address}
     (hbt : bucketTokenPure key = ok tok) :
     0 ≤ s.readVal key ∧ s.readVal key ≤ s.reservedTotal tok := by
   cases key with
@@ -1226,7 +1226,7 @@ theorem accumulateFeeStep_preserves_inv
   | _ => simp [bucketTokenPure] at hbt
 
 inductive FeeStorageOp where
-  | accumulateSwapFees (tok : aeneas_entrypoints_shim.Address) (referralId : Std.U64)
+  | accumulateSwapFees (tok : entrypoints_soroban_sdk_aeneas_shim.Address) (referralId : Std.U64)
       (staticAmount referralAmount : Std.I128)
   | takeFeeBucket (key : swap_agg_aeneas.types.DataKey)
   | accumulateFee (key : swap_agg_aeneas.types.DataKey) (amount : Std.I128)
@@ -1269,7 +1269,7 @@ theorem runFeeStorageOps_from_empty_preserves_inv (ops : List FeeStorageOp) (s' 
 
 /-! ## 3. Fee Caps, Negative/Extreme Input Rejection & Conservation (`fees.rs`) -/
 
-theorem set_static_fee_rejects_above_cap (env : aeneas_entrypoints_shim.Env) (fee_bps : Std.U32)
+theorem set_static_fee_rejects_above_cap (env : entrypoints_soroban_sdk_aeneas_shim.Env) (fee_bps : Std.U32)
     (hgt : 1000 < fee_bps.val) :
     swap_agg_aeneas.fees.set_static_fee env fee_bps = fail .assertionFailure := by
   unfold swap_agg_aeneas.fees.set_static_fee swap_agg_aeneas.constants.FEE_CAP
@@ -1285,7 +1285,7 @@ private theorem u32_saturating_add_gt_cap (a b : Std.U32) (hgt : 1000 < a.val + 
   rw [hsatv]; omega
 
 theorem checked_protocol_fee_bps_rejects_some_above_cap
-    (env : aeneas_entrypoints_shim.Env) (referral_bps p : Std.U32)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (referral_bps p : Std.U32)
     (hgt : 1000 < referral_bps.val + p.val) :
     swap_agg_aeneas.fees.checked_protocol_fee_bps env referral_bps (some p) =
       fail .assertionFailure := by
@@ -1293,7 +1293,7 @@ theorem checked_protocol_fee_bps_rejects_some_above_cap
   simp [core.option.Option.unwrap_or_else, lift, massert, u32_saturating_add_gt_cap referral_bps p hgt]
 
 theorem checked_protocol_fee_bps_rejects_none_above_cap
-    (env : aeneas_entrypoints_shim.Env) (referral_bps : Std.U32) (o : Option Std.U32)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (referral_bps : Std.U32) (o : Option Std.U32)
     (ho : hostInstanceGet Std.U32 swap_agg_aeneas.types.DataKey.StaticFeeBps = ok o)
     (hgt : 1000 < referral_bps.val + (o.getD 0#u32).val) :
     swap_agg_aeneas.fees.checked_protocol_fee_bps env referral_bps none =
@@ -1302,17 +1302,17 @@ theorem checked_protocol_fee_bps_rejects_none_above_cap
   have huw : core.option.Option.unwrap_or o 0#u32 = o.getD 0#u32 := by cases o <;> rfl
   simp [core.option.Option.unwrap_or_else,
     swap_agg_aeneas.fees.checked_protocol_fee_bps.closure.Insts.CoreOpsFunctionFnOnceTupleU32.call_once,
-    swap_agg_aeneas.storage.static_fee_bps, aeneas_entrypoints_shim.Env.storage,
-    aeneas_entrypoints_shim.Storage.instance, aeneas_entrypoints_shim.Instance.get,
+    swap_agg_aeneas.storage.static_fee_bps, entrypoints_soroban_sdk_aeneas_shim.Env.storage,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Storage.instance, entrypoints_soroban_sdk_aeneas_shim.storage.Instance.get,
     ho, lift, huw, massert, u32_saturating_add_gt_cap referral_bps (o.getD 0#u32) hgt]
 
-theorem fee_amount_zero_balance (env : aeneas_entrypoints_shim.Env) (fee_bps : Std.U32) :
+theorem fee_amount_zero_balance (env : entrypoints_soroban_sdk_aeneas_shim.Env) (fee_bps : Std.U32) :
     swap_agg_aeneas.fees.fee_amount env 0#i128 fee_bps = ok 0#i128 := by
   unfold swap_agg_aeneas.fees.fee_amount swap_agg_aeneas.math.checked_mul common.constants.shared.BPS
   simp [lift, i128_checked_mul_some 0#i128 (UScalar.hcast .I128 fee_bps) 0#i128 (by simp),
     core.option.Option.unwrap_or_else, i128_div_ok 0#i128 10000#i128 0#i128 (by decide) (by decide) (by decide)]
 
-theorem fee_amount_overflow_fails (env : aeneas_entrypoints_shim.Env)
+theorem fee_amount_overflow_fails (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (balance : Std.I128) (fee_bps : Std.U32)
     (hout : balance.val * fee_bps.val < -2^127 ∨ 2^127 ≤ balance.val * fee_bps.val) :
     swap_agg_aeneas.fees.fee_amount env balance fee_bps = fail .panic := by
@@ -1320,7 +1320,7 @@ theorem fee_amount_overflow_fails (env : aeneas_entrypoints_shim.Env)
   simp [lift, checked_mul_overflow_fails env balance (UScalar.hcast .I128 fee_bps)
     (by simpa [u32_hcast_i128_val fee_bps] using hout)]
 
-theorem fee_amount_nonpos_balance (env : aeneas_entrypoints_shim.Env)
+theorem fee_amount_nonpos_balance (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (balance f : Std.I128) (fee_bps : Std.U32)
     (hnp : balance.val ≤ 0)
     (h : swap_agg_aeneas.fees.fee_amount env balance fee_bps = ok f) :
@@ -1340,12 +1340,12 @@ theorem fee_amount_nonpos_balance (env : aeneas_entrypoints_shim.Env)
   have := Int.ediv_nonneg (a := -prod.val) (b := 10000) (by omega) (by decide)
   omega
 
-theorem fee_amounts_rejects_neg_and_i128_min (env : aeneas_entrypoints_shim.Env)
+theorem fee_amounts_rejects_neg_and_i128_min (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (amount : Std.I128) (referral_id : Std.U64) (hle : amount.val ≤ 0) :
     swap_agg_aeneas.fees.fee_amounts env amount referral_id = ok (0#i128, 0#i128) :=
   fee_amounts_zero_when_nonpos env amount referral_id hle
 
-theorem fee_amounts_rejects_cap_exceeded (env : aeneas_entrypoints_shim.Env)
+theorem fee_amounts_rejects_cap_exceeded (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (amount : Std.I128) (referral_id : Std.U64)
     (cfg : swap_aggregator_interface.ReferralConfig)
     (hpos : 0 < amount.val) (hnz : referral_id ≠ 0#u64)
@@ -1360,7 +1360,7 @@ theorem fee_amounts_rejects_cap_exceeded (env : aeneas_entrypoints_shim.Env)
     swap_agg_aeneas.fees.fee_amounts.closure.Insts.CoreOpsFunctionFnOnceTupleShared0ReferralConfigBool.call_once,
     hact, hcap]
 
-theorem fee_amounts_rejects_overflow (env : aeneas_entrypoints_shim.Env)
+theorem fee_amounts_rejects_overflow (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (amount : Std.I128) (referral_id : Std.U64)
     (cfg : swap_aggregator_interface.ReferralConfig) (sbps : Std.U32)
     (hpos : 0 < amount.val) (hnz : referral_id ≠ 0#u64)
@@ -1389,8 +1389,8 @@ theorem fee_amounts_rejects_overflow (env : aeneas_entrypoints_shim.Env)
       simp [hqOk, fee_amount_overflow_fails env amount cfg.fee_bps (Or.inr hr_over)]
     · simp [fee_amount_overflow_fails env amount sbps (Or.inr (by omega))]
 
-theorem apply_fees_on_token_nonpos_vault_noop (env : aeneas_entrypoints_shim.Env)
-    (vault : swap_agg_aeneas.vault.Vault) (token : aeneas_entrypoints_shim.Address)
+theorem apply_fees_on_token_nonpos_vault_noop (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (vault : swap_agg_aeneas.vault.Vault) (token : entrypoints_soroban_sdk_aeneas_shim.Address)
     (referral_id : Std.U64) (hle : (vaultBal vault token).val ≤ 0) :
     swap_agg_aeneas.fees.apply_fees_on_token env vault token referral_id =
       ok ((0#i128, 0#i128), vault) := by
@@ -1401,9 +1401,9 @@ theorem apply_fees_on_token_nonpos_vault_noop (env : aeneas_entrypoints_shim.Env
   simp [vault_balance_of_eq, fee_amounts_zero_when_nonpos env _ referral_id hle, hadd0]
 
 theorem apply_fees_on_token_ten_percent_conservation
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (vault vault' : swap_agg_aeneas.vault.Vault)
-    (token : aeneas_entrypoints_shim.Address) (referral_id : Std.U64)
+    (token : entrypoints_soroban_sdk_aeneas_shim.Address) (referral_id : Std.U64)
     (sf rf : Std.I128)
     (hgross : 0 ≤ (vaultBal vault token).val)
     (h : swap_agg_aeneas.fees.apply_fees_on_token env vault token referral_id =
@@ -1433,8 +1433,8 @@ theorem apply_fees_on_token_ten_percent_conservation
       simp [h0, this]
   exact ⟨hcons.1, hcons.2.1, hten, hcons.2.2.2.1, hcons.2.2.2.2.1, hcons.2.2.2.2.2⟩
 
-theorem apply_fees_on_token_fails_on_fee_error (env : aeneas_entrypoints_shim.Env)
-    (vault : swap_agg_aeneas.vault.Vault) (token : aeneas_entrypoints_shim.Address)
+theorem apply_fees_on_token_fails_on_fee_error (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (vault : swap_agg_aeneas.vault.Vault) (token : entrypoints_soroban_sdk_aeneas_shim.Address)
     (referral_id : Std.U64) (e : Error)
     (hfail : swap_agg_aeneas.fees.fee_amounts env (vaultBal vault token) referral_id = fail e) :
     swap_agg_aeneas.fees.apply_fees_on_token env vault token referral_id = fail e := by
@@ -1443,7 +1443,7 @@ theorem apply_fees_on_token_fails_on_fee_error (env : aeneas_entrypoints_shim.En
 theorem apply_fees_on_token_preserves_reserves
     (s : FeeStorageState) (hmatch : HostMatchesFeeStorage s) (hinv : ReserveAccountingInv s)
     (vault vault' : swap_agg_aeneas.vault.Vault)
-    (token : aeneas_entrypoints_shim.Address) (referral_id : Std.U64)
+    (token : entrypoints_soroban_sdk_aeneas_shim.Address) (referral_id : Std.U64)
     (sf rf : Std.I128)
     (hgross : 0 ≤ (vaultBal vault token).val)
     (h : swap_agg_aeneas.fees.apply_fees_on_token () vault token referral_id =
@@ -1480,8 +1480,8 @@ theorem apply_fees_on_token_preserves_reserves
       (have := hcons.1; have := hcons.2.1; simp only [hsf0, hrf0, ↓reduceIte]; try omega)
 
 theorem accrue_fixed_output_fees_rejects_overflow_fees
-    (env : aeneas_entrypoints_shim.Env) (vault : swap_agg_aeneas.vault.Vault)
-    (token : aeneas_entrypoints_shim.Address) (referral_id : Std.U64)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (vault : swap_agg_aeneas.vault.Vault)
+    (token : entrypoints_soroban_sdk_aeneas_shim.Address) (referral_id : Std.U64)
     (payout sf rf : Std.I128)
     (hover : sf.val + rf.val < -2^127 ∨ 2^127 ≤ sf.val + rf.val) :
     swap_agg_aeneas.fees.accrue_fixed_output_fees env vault token referral_id payout (sf, rf) =
@@ -1490,8 +1490,8 @@ theorem accrue_fixed_output_fees_rejects_overflow_fees
   simp [checked_add_overflow_fails env sf rf hover]
 
 theorem accrue_fixed_output_fees_rejects_sub_overflow
-    (env : aeneas_entrypoints_shim.Env) (vault : swap_agg_aeneas.vault.Vault)
-    (token : aeneas_entrypoints_shim.Address) (referral_id : Std.U64)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (vault : swap_agg_aeneas.vault.Vault)
+    (token : entrypoints_soroban_sdk_aeneas_shim.Address) (referral_id : Std.U64)
     (payout sf rf cfg : Std.I128)
     (hcfg : swap_agg_aeneas.math.checked_add env sf rf = ok cfg)
     (hover : (vaultBal vault token).val - payout.val < -2^127 ∨
@@ -1513,8 +1513,8 @@ theorem accrue_fixed_output_fees_rejects_sub_overflow
     simp [hcfg, vault_balance_of_eq, hsub]
 
 theorem accrue_fixed_output_fees_rejects_slippage
-    (env : aeneas_entrypoints_shim.Env) (vault : swap_agg_aeneas.vault.Vault)
-    (token : aeneas_entrypoints_shim.Address) (referral_id : Std.U64)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (vault : swap_agg_aeneas.vault.Vault)
+    (token : entrypoints_soroban_sdk_aeneas_shim.Address) (referral_id : Std.U64)
     (payout sf rf cfg rev : Std.I128)
     (hcfg : swap_agg_aeneas.math.checked_add env sf rf = ok cfg)
     (hrev : vaultBal vault token - payout = ok rev)
@@ -1526,8 +1526,8 @@ theorem accrue_fixed_output_fees_rejects_slippage
   simp [hcfg, vault_balance_of_eq, hrev, massert, hnotle]
 
 theorem accrue_fixed_output_fees_rejects_neg_revenue
-    (env : aeneas_entrypoints_shim.Env) (vault : swap_agg_aeneas.vault.Vault)
-    (token : aeneas_entrypoints_shim.Address) (referral_id : Std.U64)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (vault : swap_agg_aeneas.vault.Vault)
+    (token : entrypoints_soroban_sdk_aeneas_shim.Address) (referral_id : Std.U64)
     (payout sf rf : Std.I128)
     (hlt : (vaultBal vault token).val < payout.val) :
     ∀ res, swap_agg_aeneas.fees.accrue_fixed_output_fees env vault token referral_id payout (sf, rf) ≠
@@ -1543,7 +1543,7 @@ theorem accrue_fixed_output_fees_rejects_neg_revenue
 theorem accrue_fixed_output_fees_conservation_and_reserves
     (s : FeeStorageState) (hmatch : HostMatchesFeeStorage s) (hinv : ReserveAccountingInv s)
     (vault vault' : swap_agg_aeneas.vault.Vault)
-    (token : aeneas_entrypoints_shim.Address) (referral_id : Std.U64)
+    (token : entrypoints_soroban_sdk_aeneas_shim.Address) (referral_id : Std.U64)
     (payout sf rf proto_rev ref_fee : Std.I128)
     (hsf : 0 ≤ sf.val) (hrf : 0 ≤ rf.val)
     (h : swap_agg_aeneas.fees.accrue_fixed_output_fees () vault token referral_id payout (sf, rf) =
@@ -1605,7 +1605,7 @@ private theorem checked_add_val_ok (a b c : Std.I128) (h : a.val + b.val = c.val
   exact (IScalar.eq_of_val_eq (by omega) : r = c) ▸ hr
 
 private theorem accumulateSwapFeesStep_pos_ok (s : FeeStorageState)
-    (tok : aeneas_entrypoints_shim.Address) (id : Std.U64)
+    (tok : entrypoints_soroban_sdk_aeneas_shim.Address) (id : Std.U64)
     (sf rf admNext refNext tot resNext : Std.I128)
     (hsf : sf > 0#i128) (hrf : rf > 0#i128) (htotPos : 0 < tot.val)
     (hadm : (s.readI128 (.AdminFee tok)).val + sf.val = admNext.val)

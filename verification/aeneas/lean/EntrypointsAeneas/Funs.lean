@@ -70,66 +70,6 @@ impl_def core.option.Option.Insts.CoreCmpPartialEqOption {T : Type _}
     (core.option.Option.Insts.CoreCmpPartialEqOption cmpPartialEqInst)
 }
 
-/-- Trait implementation: [aeneas_entrypoints_shim::{impl core::cmp::PartialEq<aeneas_entrypoints_shim::I256> for aeneas_entrypoints_shim::I256}]
-    Source: 'shim/src/lib.rs', lines 110:0-110:23
-    Name pattern: [core::cmp::PartialEq<aeneas_entrypoints_shim::I256, aeneas_entrypoints_shim::I256>] -/
-@[reducible, rust_trait_impl
-  "core::cmp::PartialEq<aeneas_entrypoints_shim::I256, aeneas_entrypoints_shim::I256>"]
-impl_def aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialEqI256 :
-  core.cmp.PartialEq aeneas_entrypoints_shim.I256 aeneas_entrypoints_shim.I256
-  := {
-  eq := aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialEqI256.eq
-  ne := core.cmp.PartialEq.ne.trait_default
-    aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialEqI256
-}
-
-/-- Trait implementation: [aeneas_entrypoints_shim::{impl core::cmp::PartialOrd<aeneas_entrypoints_shim::I256> for aeneas_entrypoints_shim::I256}]
-    Source: 'shim/src/lib.rs', lines 116:0-116:24
-    Name pattern: [core::cmp::PartialOrd<aeneas_entrypoints_shim::I256, aeneas_entrypoints_shim::I256>] -/
-@[reducible, rust_trait_impl
-  "core::cmp::PartialOrd<aeneas_entrypoints_shim::I256, aeneas_entrypoints_shim::I256>"]
-impl_def aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256 :
-  core.cmp.PartialOrd aeneas_entrypoints_shim.I256 aeneas_entrypoints_shim.I256
-  := {
-  partialEqInst := aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialEqI256
-  partial_cmp :=
-    aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256.partial_cmp
-  lt := core.cmp.PartialOrd.lt.trait_default
-    aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256
-  le := core.cmp.PartialOrd.le.trait_default
-    aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256
-  gt := core.cmp.PartialOrd.gt.trait_default
-    aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256
-  ge := core.cmp.PartialOrd.ge.trait_default
-    aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256
-}
-
-/-- Trait implementation: [aeneas_entrypoints_shim::{impl core::cmp::PartialEq<aeneas_entrypoints_shim::Address> for aeneas_entrypoints_shim::Address}]
-    Source: 'shim/src/lib.rs', lines 184:0-184:26
-    Name pattern: [core::cmp::PartialEq<aeneas_entrypoints_shim::Address, aeneas_entrypoints_shim::Address>] -/
-@[reducible, rust_trait_impl
-  "core::cmp::PartialEq<aeneas_entrypoints_shim::Address, aeneas_entrypoints_shim::Address>"]
-impl_def aeneas_entrypoints_shim.Address.Insts.CoreCmpPartialEqAddress :
-  core.cmp.PartialEq aeneas_entrypoints_shim.Address
-  aeneas_entrypoints_shim.Address := {
-  eq := aeneas_entrypoints_shim.Address.Insts.CoreCmpPartialEqAddress.eq
-  ne := core.cmp.PartialEq.ne.trait_default
-    aeneas_entrypoints_shim.Address.Insts.CoreCmpPartialEqAddress
-}
-
-/-- Trait implementation: [aeneas_entrypoints_shim::{impl core::cmp::PartialEq<aeneas_entrypoints_shim::Executable> for aeneas_entrypoints_shim::Executable}]
-    Source: 'shim/src/lib.rs', lines 201:23-201:32
-    Name pattern: [core::cmp::PartialEq<aeneas_entrypoints_shim::Executable, aeneas_entrypoints_shim::Executable>] -/
-@[reducible, rust_trait_impl
-  "core::cmp::PartialEq<aeneas_entrypoints_shim::Executable, aeneas_entrypoints_shim::Executable>"]
-impl_def aeneas_entrypoints_shim.Executable.Insts.CoreCmpPartialEqExecutable :
-  core.cmp.PartialEq aeneas_entrypoints_shim.Executable
-  aeneas_entrypoints_shim.Executable := {
-  eq := aeneas_entrypoints_shim.Executable.Insts.CoreCmpPartialEqExecutable.eq
-  ne := core.cmp.PartialEq.ne.trait_default
-    aeneas_entrypoints_shim.Executable.Insts.CoreCmpPartialEqExecutable
-}
-
 /-- [common::constants::shared::RAY]
     Source: 'common-crate/../../../../common/src/constants/shared.rs', lines 5:0-5:19
     Name pattern: [common::constants::shared::RAY]
@@ -369,7 +309,8 @@ def common.math.fp.checked_add_raw.closure.Insts.CoreOpsFunctionFnOnceTupleI128
     Name pattern: [common::math::fp::checked_add_raw] -/
 @[rust_fun "common::math::fp::checked_add_raw"]
 def common.math.fp.checked_add_raw
-  (env : aeneas_entrypoints_shim.Env) (a : Std.I128) (b : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (a : Std.I128) (b : Std.I128)
+  :
   Result Std.I128
   := do
   let o ← lift (I128.checked_add a b)
@@ -382,7 +323,8 @@ def common.math.fp.checked_add_raw
     Name pattern: [common::math::fp::checked_sub_nonneg] -/
 @[rust_fun "common::math::fp::checked_sub_nonneg"]
 def common.math.fp.checked_sub_nonneg
-  (env : aeneas_entrypoints_shim.Env) (a : Std.I128) (b : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (a : Std.I128) (b : Std.I128)
+  :
   Result Std.I128
   := do
   massert (¬ (a < 0#i128))
@@ -585,14 +527,15 @@ def
     Name pattern: [common::math::fp_core::to_i256_operands] -/
 @[rust_fun "common::math::fp_core::to_i256_operands"]
 def common.math.fp_core.to_i256_operands
-  (env : aeneas_entrypoints_shim.Env) (x : Std.I128) (y : Std.I128)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
   (d : Std.I128) :
-  Result (aeneas_entrypoints_shim.I256 × aeneas_entrypoints_shim.I256 ×
-    aeneas_entrypoints_shim.I256)
+  Result (entrypoints_soroban_sdk_aeneas_shim.I256 ×
+    entrypoints_soroban_sdk_aeneas_shim.I256 ×
+    entrypoints_soroban_sdk_aeneas_shim.I256)
   := do
-  let i ← aeneas_entrypoints_shim.I256.from_i128 env x
-  let i1 ← aeneas_entrypoints_shim.I256.from_i128 env y
-  let i2 ← aeneas_entrypoints_shim.I256.from_i128 env d
+  let i ← entrypoints_soroban_sdk_aeneas_shim.I256.from_i128 env x
+  let i1 ← entrypoints_soroban_sdk_aeneas_shim.I256.from_i128 env y
+  let i2 ← entrypoints_soroban_sdk_aeneas_shim.I256.from_i128 env d
   ok (i, i1, i2)
 
 /-- [common::math::fp_core::try_mul_div_half_up]:
@@ -601,7 +544,7 @@ def common.math.fp_core.to_i256_operands
     Visibility: public -/
 @[rust_fun "common::math::fp_core::try_mul_div_half_up"]
 def common.math.fp_core.try_mul_div_half_up
-  (env : aeneas_entrypoints_shim.Env) (x : Std.I128) (y : Std.I128)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
   (d : Std.I128) :
   Result (Option Std.I128)
   := do
@@ -624,11 +567,12 @@ def common.math.fp_core.try_mul_div_half_up
         | none =>
           let (x256, y256, d256) ←
             common.math.fp_core.to_i256_operands env x y d
-          let i ← aeneas_entrypoints_shim.I256.mul x256 y256
-          let i1 ← aeneas_entrypoints_shim.I256.from_i128 env half
-          let i2 ← aeneas_entrypoints_shim.I256.add i i1
-          let i3 ← aeneas_entrypoints_shim.I256.div i2 d256
-          aeneas_entrypoints_shim.I256.to_i128 i3
+          let i ← entrypoints_soroban_sdk_aeneas_shim.I256.mul x256 y256
+          let i1 ←
+            entrypoints_soroban_sdk_aeneas_shim.I256.from_i128 env half
+          let i2 ← entrypoints_soroban_sdk_aeneas_shim.I256.add i i1
+          let i3 ← entrypoints_soroban_sdk_aeneas_shim.I256.div i2 d256
+          entrypoints_soroban_sdk_aeneas_shim.I256.to_i128 i3
         | some biased => let i ← biased / d
                          ok (some i)
 
@@ -662,7 +606,9 @@ def
     Name pattern: [common::math::fp_core::require_nonzero_divisor] -/
 @[rust_fun "common::math::fp_core::require_nonzero_divisor"]
 def common.math.fp_core.require_nonzero_divisor
-  (env : aeneas_entrypoints_shim.Env) (d : Std.I128) : Result Unit := do
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (d : Std.I128) :
+  Result Unit
+  := do
   massert (¬ (d = 0#i128))
 
 /-- [common::math::fp_core::mul_div_half_up]:
@@ -671,7 +617,7 @@ def common.math.fp_core.require_nonzero_divisor
     Visibility: public -/
 @[rust_fun "common::math::fp_core::mul_div_half_up"]
 def common.math.fp_core.mul_div_half_up
-  (env : aeneas_entrypoints_shim.Env) (x : Std.I128) (y : Std.I128)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
   (d : Std.I128) :
   Result Std.I128
   := do
@@ -690,7 +636,7 @@ def common.math.fp_core.mul_div_half_up
     Visibility: public -/
 @[rust_fun "common::math::fp::{common::math::fp::Ray}::mul"]
 def common.math.fp.Ray.mul
-  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (self : common.math.fp.Ray) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (other : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
@@ -705,7 +651,7 @@ def common.math.fp.Ray.mul
     Visibility: public -/
 @[rust_fun "common::math::fp::{common::math::fp::Ray}::try_mul"]
 def common.math.fp.Ray.try_mul
-  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (self : common.math.fp.Ray) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (other : common.math.fp.Ray) :
   Result (Option common.math.fp.Ray)
   := do
@@ -721,7 +667,7 @@ def common.math.fp.Ray.try_mul
     Visibility: public -/
 @[rust_fun "common::math::fp::{common::math::fp::Ray}::div"]
 def common.math.fp.Ray.div
-  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (self : common.math.fp.Ray) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (other : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
@@ -800,36 +746,76 @@ def common.math.fp_core.quotient_is_nonnegative
   let b ← common.math.fp_core.quotient_is_negative x y d
   ok (¬ b)
 
+/-- Trait implementation: [entrypoints_soroban_sdk_aeneas_shim::{impl core::cmp::PartialEq<entrypoints_soroban_sdk_aeneas_shim::I256> for entrypoints_soroban_sdk_aeneas_shim::I256}]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 204:0-204:23
+    Name pattern: [core::cmp::PartialEq<entrypoints_soroban_sdk_aeneas_shim::I256, entrypoints_soroban_sdk_aeneas_shim::I256>] -/
+@[reducible, rust_trait_impl
+  "core::cmp::PartialEq<entrypoints_soroban_sdk_aeneas_shim::I256, entrypoints_soroban_sdk_aeneas_shim::I256>"]
+impl_def entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256 :
+  core.cmp.PartialEq entrypoints_soroban_sdk_aeneas_shim.I256
+  entrypoints_soroban_sdk_aeneas_shim.I256 := {
+  eq := entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256
+}
+
+/-- Trait implementation: [entrypoints_soroban_sdk_aeneas_shim::{impl core::cmp::PartialOrd<entrypoints_soroban_sdk_aeneas_shim::I256> for entrypoints_soroban_sdk_aeneas_shim::I256}]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 211:0-211:24
+    Name pattern: [core::cmp::PartialOrd<entrypoints_soroban_sdk_aeneas_shim::I256, entrypoints_soroban_sdk_aeneas_shim::I256>] -/
+@[reducible, rust_trait_impl
+  "core::cmp::PartialOrd<entrypoints_soroban_sdk_aeneas_shim::I256, entrypoints_soroban_sdk_aeneas_shim::I256>"]
+impl_def entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 :
+  core.cmp.PartialOrd entrypoints_soroban_sdk_aeneas_shim.I256
+  entrypoints_soroban_sdk_aeneas_shim.I256 := {
+  partialEqInst :=
+    entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256
+  partial_cmp :=
+    entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256.partial_cmp
+  lt := core.cmp.PartialOrd.lt.trait_default
+    entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
+  le := core.cmp.PartialOrd.le.trait_default
+    entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
+  gt := core.cmp.PartialOrd.gt.trait_default
+    entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
+  ge := core.cmp.PartialOrd.ge.trait_default
+    entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
+}
+
 /-- [common::math::fp_core::div_floor_i256]:
     Source: 'common-crate/../../../../common/src/math/fp_core.rs', lines 69:0-69:81
     Name pattern: [common::math::fp_core::div_floor_i256] -/
 @[rust_fun "common::math::fp_core::div_floor_i256"]
 def common.math.fp_core.div_floor_i256
-  (env : aeneas_entrypoints_shim.Env) (p : aeneas_entrypoints_shim.I256)
-  (d : aeneas_entrypoints_shim.I256) (nonneg : Bool) :
-  Result aeneas_entrypoints_shim.I256
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (p : entrypoints_soroban_sdk_aeneas_shim.I256)
+  (d : entrypoints_soroban_sdk_aeneas_shim.I256) (nonneg : Bool) :
+  Result entrypoints_soroban_sdk_aeneas_shim.I256
   := do
   if nonneg
-  then aeneas_entrypoints_shim.I256.div p d
+  then entrypoints_soroban_sdk_aeneas_shim.I256.div p d
   else
-    let zero ← aeneas_entrypoints_shim.I256.from_i128 env 0#i128
-    let quotient ← aeneas_entrypoints_shim.I256.div p d
-    let i ← aeneas_entrypoints_shim.I256.rem_euclid p d
+    let zero ← entrypoints_soroban_sdk_aeneas_shim.I256.from_i128 env 0#i128
+    let quotient ← entrypoints_soroban_sdk_aeneas_shim.I256.div p d
+    let i ← entrypoints_soroban_sdk_aeneas_shim.I256.rem_euclid p d
     let b ←
       core.cmp.PartialEq.ne.trait_default
-        aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialEqI256 i zero
+        entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256 i
+        zero
     if b
     then
       let b1 ←
         core.cmp.PartialOrd.lt.trait_default
-          aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256 p zero
+          entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
+          p zero
       let b2 ←
         core.cmp.PartialOrd.lt.trait_default
-          aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256 d zero
+          entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
+          d zero
       if b1 != b2
       then
-        let i1 ← aeneas_entrypoints_shim.I256.from_i128 env 1#i128
-        aeneas_entrypoints_shim.I256.sub quotient i1
+        let i1 ←
+          entrypoints_soroban_sdk_aeneas_shim.I256.from_i128 env 1#i128
+        entrypoints_soroban_sdk_aeneas_shim.I256.sub quotient i1
       else ok quotient
     else ok quotient
 
@@ -839,7 +825,7 @@ def common.math.fp_core.div_floor_i256
     Visibility: public -/
 @[rust_fun "common::math::fp_core::mul_div_floor_saturating"]
 def common.math.fp_core.mul_div_floor_saturating
-  (env : aeneas_entrypoints_shim.Env) (x : Std.I128) (y : Std.I128)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
   (d : Std.I128) :
   Result Std.I128
   := do
@@ -852,10 +838,10 @@ def common.math.fp_core.mul_div_floor_saturating
   match o1 with
   | none =>
     let (x256, y256, d256) ← common.math.fp_core.to_i256_operands env x y d
-    let i ← aeneas_entrypoints_shim.I256.mul x256 y256
+    let i ← entrypoints_soroban_sdk_aeneas_shim.I256.mul x256 y256
     let b ← common.math.fp_core.quotient_is_nonnegative x y d
     let i1 ← common.math.fp_core.div_floor_i256 env i d256 b
-    let o2 ← aeneas_entrypoints_shim.I256.to_i128 i1
+    let o2 ← entrypoints_soroban_sdk_aeneas_shim.I256.to_i128 i1
     let b1 ← common.math.fp_core.quotient_is_negative x y d
     let i2 ← if b1
                then ok core.num.I128.MIN
@@ -869,7 +855,7 @@ def common.math.fp_core.mul_div_floor_saturating
     Visibility: public -/
 @[rust_fun "common::math::fp::{common::math::fp::Ray}::div_floor_saturating"]
 def common.math.fp.Ray.div_floor_saturating
-  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (self : common.math.fp.Ray) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (other : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
@@ -906,7 +892,7 @@ def common.math.fp.Ray.mul_int.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
     Visibility: public -/
 @[rust_fun "common::math::fp::{common::math::fp::Ray}::mul_int"]
 def common.math.fp.Ray.mul_int
-  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (self : common.math.fp.Ray) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (multiplier : Std.I128) :
   Result common.math.fp.Ray
   := do
@@ -923,7 +909,7 @@ def common.math.fp.Ray.mul_int
     Visibility: public -/
 @[rust_fun "common::math::fp::{common::math::fp::Ray}::mul_ray_ratio"]
 def common.math.fp.Ray.mul_ray_ratio
-  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (self : common.math.fp.Ray) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (numerator : common.math.fp.Ray) (denominator : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
@@ -937,7 +923,7 @@ def common.math.fp.Ray.mul_ray_ratio
 @[rust_fun
   "common::math::fp::{common::math::fp::Ray}::mul_ray_ratio_floor_saturating"]
 def common.math.fp.Ray.mul_ray_ratio_floor_saturating
-  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (self : common.math.fp.Ray) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (numerator : common.math.fp.Ray) (denominator : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
@@ -951,7 +937,8 @@ def common.math.fp.Ray.mul_ray_ratio_floor_saturating
     Visibility: public -/
 @[rust_fun "common::math::fp_core::div_by_int_half_up"]
 def common.math.fp_core.div_by_int_half_up
-  (env : aeneas_entrypoints_shim.Env) (a : Std.I128) (b : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (a : Std.I128) (b : Std.I128)
+  :
   Result Std.I128
   := do
   common.math.fp_core.require_nonzero_divisor env b
@@ -975,7 +962,7 @@ def common.math.fp_core.div_by_int_half_up
     Visibility: public -/
 @[rust_fun "common::math::fp::{common::math::fp::Ray}::div_by_int"]
 def common.math.fp.Ray.div_by_int
-  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (self : common.math.fp.Ray) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (n : Std.I128) :
   Result common.math.fp.Ray
   := do
@@ -1139,8 +1126,8 @@ def
 def common.math.fp_core.rescale
   {T0 : Type _} (coreopsfunctionFnT0PairI128OptionI128I128Inst :
   core.ops.function.Fn T0 (Std.I128 × (Option Std.I128)) Std.I128)
-  (env : aeneas_entrypoints_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) (round_down : T0) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) (round_down : T0) :
   Result Std.I128
   := do
   if from_decimals = to_decimals
@@ -1166,8 +1153,8 @@ def common.math.fp_core.rescale
     Visibility: public -/
 @[rust_fun "common::math::fp_core::rescale_half_up"]
 def common.math.fp_core.rescale_half_up
-  (env : aeneas_entrypoints_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) :
   Result Std.I128
   := do
   common.math.fp_core.rescale
@@ -1180,7 +1167,7 @@ def common.math.fp_core.rescale_half_up
     Visibility: public -/
 @[rust_fun "common::math::fp::{common::math::fp::Ray}::from_asset"]
 def common.math.fp.Ray.from_asset
-  (env : aeneas_entrypoints_shim.Env) (amount : Std.I128)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
   (asset_decimals : Std.U32) :
   Result common.math.fp.Ray
   := do
@@ -1195,7 +1182,7 @@ def common.math.fp.Ray.from_asset
     Visibility: public -/
 @[rust_fun "common::math::fp::{common::math::fp::Ray}::checked_sub"]
 def common.math.fp.Ray.checked_sub
-  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (self : common.math.fp.Ray) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (rhs : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
@@ -1208,7 +1195,7 @@ def common.math.fp.Ray.checked_sub
     Visibility: public -/
 @[rust_fun "common::math::fp::{common::math::fp::Ray}::checked_add"]
 def common.math.fp.Ray.checked_add
-  (self : common.math.fp.Ray) (env : aeneas_entrypoints_shim.Env)
+  (self : common.math.fp.Ray) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (rhs : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
@@ -1242,7 +1229,7 @@ def common.math.fp.Bps.raw (self : common.math.fp.Bps) : Result Std.I128 := do
     Visibility: public -/
 @[rust_fun "common::math::fp::{common::math::fp::Bps}::apply_to"]
 def common.math.fp.Bps.apply_to
-  (self : common.math.fp.Bps) (env : aeneas_entrypoints_shim.Env)
+  (self : common.math.fp.Bps) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (amount : Std.I128) :
   Result Std.I128
   := do
@@ -1255,7 +1242,7 @@ def common.math.fp.Bps.apply_to
     Visibility: public -/
 @[rust_fun "common::math::fp::{common::math::fp::Bps}::flash_loan_fee_on"]
 def common.math.fp.Bps.flash_loan_fee_on
-  (self : common.math.fp.Bps) (env : aeneas_entrypoints_shim.Env)
+  (self : common.math.fp.Bps) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (amount : Std.I128) :
   Result Std.I128
   := do
@@ -1273,7 +1260,7 @@ def common.math.fp.Bps.flash_loan_fee_on
     Visibility: public -/
 @[rust_fun "common::math::fp::{common::math::fp::Bps}::apply_to_ray"]
 def common.math.fp.Bps.apply_to_ray
-  (self : common.math.fp.Bps) (env : aeneas_entrypoints_shim.Env)
+  (self : common.math.fp.Bps) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (value : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
@@ -1308,16 +1295,18 @@ def common.math.fp_core.div_ceil_i128
     Name pattern: [common::math::fp_core::div_ceil_i256] -/
 @[rust_fun "common::math::fp_core::div_ceil_i256"]
 def common.math.fp_core.div_ceil_i256
-  (env : aeneas_entrypoints_shim.Env) (p : aeneas_entrypoints_shim.I256)
-  (d : aeneas_entrypoints_shim.I256) (nonneg : Bool) :
-  Result aeneas_entrypoints_shim.I256
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (p : entrypoints_soroban_sdk_aeneas_shim.I256)
+  (d : entrypoints_soroban_sdk_aeneas_shim.I256) (nonneg : Bool) :
+  Result entrypoints_soroban_sdk_aeneas_shim.I256
   := do
-  let zero ← aeneas_entrypoints_shim.I256.from_i128 env 0#i128
-  let quotient ← aeneas_entrypoints_shim.I256.div p d
-  let i ← aeneas_entrypoints_shim.I256.rem_euclid p d
+  let zero ← entrypoints_soroban_sdk_aeneas_shim.I256.from_i128 env 0#i128
+  let quotient ← entrypoints_soroban_sdk_aeneas_shim.I256.div p d
+  let i ← entrypoints_soroban_sdk_aeneas_shim.I256.rem_euclid p d
   let remainder_is_nonzero ←
     core.cmp.PartialEq.ne.trait_default
-      aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialEqI256 i zero
+      entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256 i
+      zero
   let round_up ←
     if nonneg
     then ok remainder_is_nonzero
@@ -1327,16 +1316,18 @@ def common.math.fp_core.div_ceil_i256
         do
         let b ←
           core.cmp.PartialOrd.lt.trait_default
-            aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256 p zero
+            entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
+            p zero
         let b1 ←
           core.cmp.PartialOrd.lt.trait_default
-            aeneas_entrypoints_shim.I256.Insts.CoreCmpPartialOrdI256 d zero
+            entrypoints_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
+            d zero
         ok (b = b1)
       else ok false
   if round_up
   then
-    let i1 ← aeneas_entrypoints_shim.I256.from_i128 env 1#i128
-    aeneas_entrypoints_shim.I256.add quotient i1
+    let i1 ← entrypoints_soroban_sdk_aeneas_shim.I256.from_i128 env 1#i128
+    entrypoints_soroban_sdk_aeneas_shim.I256.add quotient i1
   else ok quotient
 
 /-- [common::math::{common::math::RatioRounding}::checked_scale]:
@@ -1345,8 +1336,9 @@ def common.math.fp_core.div_ceil_i256
     Visibility: public -/
 @[rust_fun "common::math::{common::math::RatioRounding}::checked_scale"]
 def common.math.RatioRounding.checked_scale
-  (self : common.math.RatioRounding) (env : aeneas_entrypoints_shim.Env)
-  (amount : Std.I128) (numerator : Std.I128) (denominator : Std.I128) :
+  (self : common.math.RatioRounding)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (numerator : Std.I128) (denominator : Std.I128) :
   Result (Option Std.I128)
   := do
   if denominator = 0#i128
@@ -1357,7 +1349,7 @@ def common.math.RatioRounding.checked_scale
     | none =>
       let (x, y, d) ←
         common.math.fp_core.to_i256_operands env amount numerator denominator
-      let product ← aeneas_entrypoints_shim.I256.mul x y
+      let product ← entrypoints_soroban_sdk_aeneas_shim.I256.mul x y
       let nonneg ←
         common.math.fp_core.quotient_is_nonnegative amount numerator
           denominator
@@ -1367,7 +1359,7 @@ def common.math.RatioRounding.checked_scale
           common.math.fp_core.div_floor_i256 env product d nonneg
         | common.math.RatioRounding.Ceil =>
           common.math.fp_core.div_ceil_i256 env product d nonneg
-      aeneas_entrypoints_shim.I256.to_i128 i
+      entrypoints_soroban_sdk_aeneas_shim.I256.to_i128 i
     | some product =>
       match self with
       | common.math.RatioRounding.Floor =>
@@ -1389,7 +1381,7 @@ def common.rates.compound.MAX_COMPOUND_DELTA_MS : Std.U64 := 31556926000#u64
     Visibility: public -/
 @[rust_loop_body, rust_fun "common::rates::compound::compound_interest"]
 def common.rates.compound.compound_interest_loop.body
-  (env : aeneas_entrypoints_shim.Env) (x : common.math.fp.Ray)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (x : common.math.fp.Ray)
   (iter : core.array.iter.IntoIter Std.I128 7#usize) (sum : common.math.fp.Ray)
   (pow : common.math.fp.Ray) :
   Result (ControlFlow ((core.array.iter.IntoIter Std.I128 7#usize) ×
@@ -1412,7 +1404,7 @@ def common.rates.compound.compound_interest_loop.body
 @[rust_loop, rust_fun "common::rates::compound::compound_interest"]
 def common.rates.compound.compound_interest_loop
   (iter : core.array.iter.IntoIter Std.I128 7#usize)
-  (env : aeneas_entrypoints_shim.Env) (x : common.math.fp.Ray)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (x : common.math.fp.Ray)
   (sum : common.math.fp.Ray) (pow : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
@@ -1427,7 +1419,7 @@ def common.rates.compound.compound_interest_loop
     Visibility: public -/
 @[rust_fun "common::rates::compound::compound_interest"]
 def common.rates.compound.compound_interest
-  (env : aeneas_entrypoints_shim.Env) (rate : common.math.fp.Ray)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (rate : common.math.fp.Ray)
   (delta_ms : Std.U64) :
   Result common.math.fp.Ray
   := do
@@ -1449,7 +1441,7 @@ def common.rates.compound.compound_interest
     Name pattern: [common::rates::curve::slope_contribution] -/
 @[rust_fun "common::rates::curve::slope_contribution"]
 def common.rates.curve.slope_contribution
-  (env : aeneas_entrypoints_shim.Env) (excess : common.math.fp.Ray)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (excess : common.math.fp.Ray)
   (slope : common.math.fp.Ray) (range : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
@@ -1461,8 +1453,9 @@ def common.rates.curve.slope_contribution
     Visibility: public -/
 @[rust_fun "common::rates::curve::calculate_annual_borrow_rate"]
 def common.rates.curve.calculate_annual_borrow_rate
-  (env : aeneas_entrypoints_shim.Env) (utilization : common.math.fp.Ray)
-  (params : common.types.pool.MarketParams) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (utilization : common.math.fp.Ray) (params : common.types.pool.MarketParams)
+  :
   Result common.math.fp.Ray
   := do
   let b ←
@@ -1532,8 +1525,9 @@ def common.rates.curve.calculate_annual_borrow_rate
     Visibility: public -/
 @[rust_fun "common::rates::curve::calculate_borrow_rate"]
 def common.rates.curve.calculate_borrow_rate
-  (env : aeneas_entrypoints_shim.Env) (utilization : common.math.fp.Ray)
-  (params : common.types.pool.MarketParams) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (utilization : common.math.fp.Ray) (params : common.types.pool.MarketParams)
+  :
   Result common.math.fp.Ray
   := do
   let r ←
@@ -1548,8 +1542,8 @@ def common.rates.curve.calculate_borrow_rate
     Visibility: public -/
 @[rust_fun "common::rates::curve::utilization"]
 def common.rates.curve.utilization
-  (env : aeneas_entrypoints_shim.Env) (borrowed : common.math.fp.Ray)
-  (supplied : common.math.fp.Ray) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (borrowed : common.math.fp.Ray) (supplied : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
   let b ←
@@ -1581,8 +1575,8 @@ def common.rates.curve.utilization
     Visibility: public -/
 @[rust_fun "common::rates::index::update_borrow_index"]
 def common.rates.index.update_borrow_index
-  (env : aeneas_entrypoints_shim.Env) (old_index : common.math.fp.Ray)
-  (interest_factor : common.math.fp.Ray) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (old_index : common.math.fp.Ray) (interest_factor : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
   let new_index ← common.math.fp.Ray.mul old_index env interest_factor
@@ -1599,8 +1593,9 @@ def common.rates.index.update_borrow_index
     Visibility: public -/
 @[rust_fun "common::rates::index::update_supply_index"]
 def common.rates.index.update_supply_index
-  (env : aeneas_entrypoints_shim.Env) (supplied : common.math.fp.Ray)
-  (old_index : common.math.fp.Ray) (rewards_increase : common.math.fp.Ray) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (supplied : common.math.fp.Ray) (old_index : common.math.fp.Ray)
+  (rewards_increase : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
   let b ←
@@ -1645,9 +1640,9 @@ def common.rates.index.update_supply_index
     Visibility: public -/
 @[rust_fun "common::rates::index::supply_index_reward_shortfall"]
 def common.rates.index.supply_index_reward_shortfall
-  (env : aeneas_entrypoints_shim.Env) (supplied : common.math.fp.Ray)
-  (old_index : common.math.fp.Ray) (new_index : common.math.fp.Ray)
-  (rewards_increase : common.math.fp.Ray) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (supplied : common.math.fp.Ray) (old_index : common.math.fp.Ray)
+  (new_index : common.math.fp.Ray) (rewards_increase : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
   let r ← common.math.fp.Ray.mul supplied env new_index
@@ -1661,8 +1656,9 @@ def common.rates.index.supply_index_reward_shortfall
     Visibility: public -/
 @[rust_fun "common::rates::index::calculate_supplier_rewards"]
 def common.rates.index.calculate_supplier_rewards
-  (env : aeneas_entrypoints_shim.Env) (params : common.types.pool.MarketParams)
-  (borrowed : common.math.fp.Ray) (new_borrow_index : common.math.fp.Ray)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (params : common.types.pool.MarketParams) (borrowed : common.math.fp.Ray)
+  (new_borrow_index : common.math.fp.Ray)
   (old_borrow_index : common.math.fp.Ray) :
   Result (common.math.fp.Ray × common.math.fp.Ray)
   := do
@@ -1682,7 +1678,7 @@ def common.rates.index.calculate_supplier_rewards
     Visibility: public -/
 @[rust_fun "common::rates::index::protocol_fee_shares"]
 def common.rates.index.protocol_fee_shares
-  (env : aeneas_entrypoints_shim.Env) (fee : common.math.fp.Ray)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (fee : common.math.fp.Ray)
   (supply_index : common.math.fp.Ray) (supplied : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
@@ -1699,9 +1695,9 @@ def common.rates.index.protocol_fee_shares
     Name pattern: [common::rates::simulate::cap_borrow_index] -/
 @[rust_fun "common::rates::simulate::cap_borrow_index"]
 def common.rates.simulate.cap_borrow_index
-  (env : aeneas_entrypoints_shim.Env) (borrowed : common.math.fp.Ray)
-  (old_index : common.math.fp.Ray) (grown_index : common.math.fp.Ray)
-  (room : common.math.fp.Ray) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (borrowed : common.math.fp.Ray) (old_index : common.math.fp.Ray)
+  (grown_index : common.math.fp.Ray) (room : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
   let b ←
@@ -1731,8 +1727,8 @@ def common.rates.simulate.cap_borrow_index
     Name pattern: [common::rates::simulate::value_room] -/
 @[rust_fun "common::rates::simulate::value_room"]
 def common.rates.simulate.value_room
-  (env : aeneas_entrypoints_shim.Env) (debt_value : common.math.fp.Ray)
-  (supply_value : common.math.fp.Ray) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (debt_value : common.math.fp.Ray) (supply_value : common.math.fp.Ray) :
   Result common.math.fp.Ray
   := do
   let i ← common.constants.pool.MAX_MARKET_VALUE_RAY
@@ -1754,7 +1750,7 @@ def common.rates.simulate.value_room
     Name pattern: [common::rates::simulate::market_value] -/
 @[rust_fun "common::rates::simulate::market_value"]
 def common.rates.simulate.market_value
-  (env : aeneas_entrypoints_shim.Env) (scaled : common.math.fp.Ray)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (scaled : common.math.fp.Ray)
   (index : common.math.fp.Ray) :
   Result (Option common.math.fp.Ray)
   := do
@@ -1776,10 +1772,10 @@ def common.rates.simulate.market_value
     Visibility: public -/
 @[rust_fun "common::rates::simulate::accrue_step"]
 def common.rates.simulate.accrue_step
-  (env : aeneas_entrypoints_shim.Env) (params : common.types.pool.MarketParams)
-  (borrowed : common.math.fp.Ray) (supplied : common.math.fp.Ray)
-  (borrow_index : common.math.fp.Ray) (supply_index : common.math.fp.Ray)
-  (delta_ms : Std.U64) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (params : common.types.pool.MarketParams) (borrowed : common.math.fp.Ray)
+  (supplied : common.math.fp.Ray) (borrow_index : common.math.fp.Ray)
+  (supply_index : common.math.fp.Ray) (delta_ms : Std.U64) :
   Result common.rates.simulate.AccrualStep
   := do
   let o ← common.rates.simulate.market_value env borrowed borrow_index
@@ -1858,6 +1854,19 @@ def common.rates.simulate.accrue_step
           value_capped := b1
         }
 
+/-- Trait implementation: [entrypoints_soroban_sdk_aeneas_shim::{impl core::convert::From<&'_0 entrypoints_soroban_sdk_aeneas_shim::Address> for entrypoints_soroban_sdk_aeneas_shim::MuxedAddress}]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 454:0-454:36
+    Name pattern: [core::convert::From<entrypoints_soroban_sdk_aeneas_shim::MuxedAddress, &'0 entrypoints_soroban_sdk_aeneas_shim::Address>] -/
+@[reducible, rust_trait_impl
+  "core::convert::From<entrypoints_soroban_sdk_aeneas_shim::MuxedAddress, &'0 entrypoints_soroban_sdk_aeneas_shim::Address>"]
+def
+  entrypoints_soroban_sdk_aeneas_shim.MuxedAddress.Insts.CoreConvertFromShared0Address
+  : core.convert.From entrypoints_soroban_sdk_aeneas_shim.MuxedAddress
+  entrypoints_soroban_sdk_aeneas_shim.Address := {
+  «from» :=
+    entrypoints_soroban_sdk_aeneas_shim.MuxedAddress.Insts.CoreConvertFromShared0Address.from
+}
+
 /-- [common::token::transfer_amount_measured::{impl core::ops::function::FnOnce<(), i128> for common::token::transfer_amount_measured::{closure}<'_0, '_1>}::call_once]:
     Source: 'common-crate/../../../../common/src/token.rs', lines 30:24-30:26
     Name pattern: [common::token::transfer_amount_measured::{core::ops::function::FnOnce<common::token::transfer_amount_measured::closure<'0, '1>, (), i128>}::call_once] -/
@@ -1889,16 +1898,21 @@ def
     Visibility: public -/
 @[rust_fun "common::token::transfer_amount_measured"]
 def common.token.transfer_amount_measured
-  (env : aeneas_entrypoints_shim.Env) (asset : aeneas_entrypoints_shim.Address)
-  («from» : aeneas_entrypoints_shim.Address)
-  («to» : aeneas_entrypoints_shim.Address) (amount : Std.I128)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (asset : entrypoints_soroban_sdk_aeneas_shim.Address)
+  («from» : entrypoints_soroban_sdk_aeneas_shim.Address)
+  («to» : entrypoints_soroban_sdk_aeneas_shim.Address) (amount : Std.I128)
   (non_positive_error : common.errors.GenericError) :
   Result Std.I128
   := do
   massert (amount > 0#i128)
-  let tok ← aeneas_entrypoints_shim.token.Client.new env asset
-  let pre ← aeneas_entrypoints_shim.token.Client.balance tok «to»
-  aeneas_entrypoints_shim.token.Client.transfer tok «from» «to» amount
+  let tok ← entrypoints_soroban_sdk_aeneas_shim.token.Client.new env asset
+  let pre ←
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.balance tok «to»
+  entrypoints_soroban_sdk_aeneas_shim.token.Client.transfer
+    (core.convert.IntoFrom
+    entrypoints_soroban_sdk_aeneas_shim.MuxedAddress.Insts.CoreConvertFromShared0Address)
+    tok «from» «to» amount
   let o ← lift (I128.checked_sub pre pre)
   core.option.Option.unwrap_or_else
     common.token.transfer_amount_measured.closure.Insts.CoreOpsFunctionFnOnceTupleI128
@@ -1910,12 +1924,12 @@ def common.token.transfer_amount_measured
     Visibility: public -/
 @[rust_fun "common::ttl::renew_instance"]
 def common.ttl.renew_instance
-  (env : aeneas_entrypoints_shim.Env) : Result Unit := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let i ← aeneas_entrypoints_shim.Storage.instance s
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) : Result Unit := do
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let i ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.instance s
   let i1 ← common.constants.shared.TTL_THRESHOLD_INSTANCE
   let i2 ← common.constants.shared.TTL_BUMP_INSTANCE
-  aeneas_entrypoints_shim.Instance.extend_ttl i i1 i2
+  entrypoints_soroban_sdk_aeneas_shim.storage.Instance.extend_ttl i i1 i2
 
 /-- [common::types::controller::{common::types::controller::Account}::is_empty]:
     Source: 'common-crate/../../../../common/src/types/controller.rs', lines 355:4-355:34
@@ -1925,9 +1939,10 @@ def common.ttl.renew_instance
   "common::types::controller::{common::types::controller::Account}::is_empty"]
 def common.types.controller.Account.is_empty
   (self : common.types.controller.Account) : Result Bool := do
-  let b ← aeneas_entrypoints_shim.Map.is_empty self.supply_positions
+  let b ←
+    entrypoints_soroban_sdk_aeneas_shim.Map.is_empty self.supply_positions
   if b
-  then aeneas_entrypoints_shim.Map.is_empty self.borrow_positions
+  then entrypoints_soroban_sdk_aeneas_shim.Map.is_empty self.borrow_positions
   else ok false
 
 /-- [common::types::controller::{common::types::controller::Account}::debt_free]:
@@ -1938,7 +1953,7 @@ def common.types.controller.Account.is_empty
   "common::types::controller::{common::types::controller::Account}::debt_free"]
 def common.types.controller.Account.debt_free
   (self : common.types.controller.Account) : Result Bool := do
-  aeneas_entrypoints_shim.Map.is_empty self.borrow_positions
+  entrypoints_soroban_sdk_aeneas_shim.Map.is_empty self.borrow_positions
 
 /-- [common::types::pool::{common::types::pool::MarketParamsRaw}::rate_model_view]:
     Source: 'common-crate/../../../../common/src/types/pool.rs', lines 48:4-48:54
@@ -1970,8 +1985,8 @@ def common.types.pool.MarketParamsRaw.rate_model_view
     Name pattern: [common::types::pool::steepness_does_not_fall] -/
 @[rust_fun "common::types::pool::steepness_does_not_fall"]
 def common.types.pool.steepness_does_not_fall
-  (env : aeneas_entrypoints_shim.Env) (rise : Std.I128) (width : Std.I128)
-  (next_rise : Std.I128) (next_width : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (rise : Std.I128)
+  (width : Std.I128) (next_rise : Std.I128) (next_width : Std.I128) :
   Result Bool
   := do
   let r ←
@@ -1998,7 +2013,7 @@ def common.types.pool.steepness_does_not_fall
   "common::types::pool::{common::types::pool::InterestRateModel}::verify"]
 def common.types.pool.InterestRateModel.verify
   (self : common.types.pool.InterestRateModel)
-  (env : aeneas_entrypoints_shim.Env) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) :
   Result Unit
   := do
   massert (self.base_borrow_rate >= 0#i128)
@@ -2043,7 +2058,7 @@ def common.types.pool.InterestRateModel.verify
   "common::types::pool::{common::types::pool::MarketParamsRaw}::verify"]
 def common.types.pool.MarketParamsRaw.verify
   (self : common.types.pool.MarketParamsRaw)
-  (env : aeneas_entrypoints_shim.Env) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) :
   Result Unit
   := do
   massert (self.asset_decimals <= common.constants.shared.WAD_DECIMALS)
@@ -2092,7 +2107,8 @@ def
     common.math.fp.Bps.from (core.convert.IntoFrom (core.convert.FromSame
       Std.I128)) i
   let a ←
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone r.asset_id
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      r.asset_id
   ok
     {
       max_borrow_rate := r1,
@@ -2338,7 +2354,8 @@ def common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone
   := do
   let i ← lift (core.clone.impls.CloneU32.clone self.hub_id)
   let a ←
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone self.asset
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      self.asset
   ok { hub_id := i, asset := a }
 
 /-- [common::types::pool::{impl core::cmp::PartialEq<common::types::pool::HubAssetKey> for common::types::pool::HubAssetKey}::eq]:
@@ -2354,7 +2371,7 @@ def common.types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq
   := do
   if self.hub_id = other.hub_id
   then
-    aeneas_entrypoints_shim.Address.Insts.CoreCmpPartialEqAddress.eq 
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCmpPartialEqAddress.eq
       self.asset other.asset
   else ok false
 
@@ -2413,7 +2430,9 @@ def common.types.pool.PoolState.Insts.CoreConvertFromShared0PoolStateRaw.from
     Visibility: public -/
 @[rust_fun "common::validation::require_positive_amount"]
 def common.validation.require_positive_amount
-  (env : aeneas_entrypoints_shim.Env) (amount : Std.I128) : Result Unit := do
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (amount : Std.I128) :
+  Result Unit
+  := do
   massert (amount > 0#i128)
 
 /-- [common::validation::require_nonneg_amount]:
@@ -2422,7 +2441,9 @@ def common.validation.require_positive_amount
     Visibility: public -/
 @[rust_fun "common::validation::require_nonneg_amount"]
 def common.validation.require_nonneg_amount
-  (env : aeneas_entrypoints_shim.Env) (amount : Std.I128) : Result Unit := do
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (amount : Std.I128) :
+  Result Unit
+  := do
   massert (amount >= 0#i128)
 
 /-- [common::validation::expect_invariant::{impl core::ops::function::FnOnce<(), T> for common::validation::expect_invariant::{closure}<'_0, '_1, T>}::call_once]:
@@ -2456,7 +2477,8 @@ def
     Visibility: public -/
 @[rust_fun "common::validation::expect_invariant"]
 def common.validation.expect_invariant
-  {T : Type _} (env : aeneas_entrypoints_shim.Env) (opt : Option T) :
+  {T : Type _} (env : entrypoints_soroban_sdk_aeneas_shim.Env) (opt : Option T)
+  :
   Result T
   := do
   core.option.Option.unwrap_or_else
@@ -2469,11 +2491,11 @@ def common.validation.expect_invariant
     Visibility: public -/
 @[rust_fun "common::validation::require_non_empty_payments"]
 def common.validation.require_non_empty_payments
-  {T : Type _} (env : aeneas_entrypoints_shim.Env)
-  (payments : aeneas_entrypoints_shim.Vec T) :
+  {T : Type _} (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (payments : entrypoints_soroban_sdk_aeneas_shim.Vec T) :
   Result Unit
   := do
-  let b ← aeneas_entrypoints_shim.Vec.is_empty payments
+  let b ← entrypoints_soroban_sdk_aeneas_shim.Vec.is_empty payments
   massert (¬ b)
 
 /-- [common::validation::require_wasm_receiver]:
@@ -2482,19 +2504,19 @@ def common.validation.require_non_empty_payments
     Visibility: public -/
 @[rust_fun "common::validation::require_wasm_receiver"]
 def common.validation.require_wasm_receiver
-  (env : aeneas_entrypoints_shim.Env)
-  (receiver : aeneas_entrypoints_shim.Address) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (receiver : entrypoints_soroban_sdk_aeneas_shim.Address) :
   Result Unit
   := do
-  let o ← aeneas_entrypoints_shim.Address.executable receiver
+  let o ← entrypoints_soroban_sdk_aeneas_shim.Address.executable receiver
   let b ←
     match o with
     | none => ok false
     | some e =>
       match e with
-      | aeneas_entrypoints_shim.Executable.Wasm _ => ok true
-      | aeneas_entrypoints_shim.Executable.StellarAsset => ok false
-      | aeneas_entrypoints_shim.Executable.Account => ok false
+      | entrypoints_soroban_sdk_aeneas_shim.Executable.Wasm _ => ok true
+      | entrypoints_soroban_sdk_aeneas_shim.Executable.StellarAsset => ok false
+      | entrypoints_soroban_sdk_aeneas_shim.Executable.Account => ok false
   massert b
 
 /-- [ctrl_strat_aeneas::constants::WITHDRAW_ALL_SENTINEL]
@@ -2513,8 +2535,7 @@ def ctrl_strat_aeneas.constants.WITHDRAW_ALL_SENTINEL : Std.I128 :=
 @[rust_fun
   "ctrl_strat_aeneas::events::{ctrl_strat_aeneas::events::FlashLoanEvent}::publish"]
 def ctrl_strat_aeneas.events.FlashLoanEvent.publish
-  (self : ctrl_strat_aeneas.events.FlashLoanEvent)
-  (_env : aeneas_entrypoints_shim.Env) :
+  {E : Type _} (self : ctrl_strat_aeneas.events.FlashLoanEvent) (_env : E) :
   Result Unit
   := do
   ok ()
@@ -2549,12 +2570,13 @@ def
     Name pattern: [ctrl_strat_aeneas::payments::balance_delta_since] -/
 @[rust_fun "ctrl_strat_aeneas::payments::balance_delta_since"]
 def ctrl_strat_aeneas.payments.balance_delta_since
-  (env : aeneas_entrypoints_shim.Env) (asset : aeneas_entrypoints_shim.Address)
-  (holder : aeneas_entrypoints_shim.Address) (before : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (asset : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (holder : entrypoints_soroban_sdk_aeneas_shim.Address) (before : Std.I128) :
   Result Std.I128
   := do
-  let c ← aeneas_entrypoints_shim.token.Client.new env asset
-  let i ← aeneas_entrypoints_shim.token.Client.balance c holder
+  let c ← entrypoints_soroban_sdk_aeneas_shim.token.Client.new env asset
+  let i ← entrypoints_soroban_sdk_aeneas_shim.token.Client.balance c holder
   let o ← lift (I128.checked_sub i before)
   core.option.Option.unwrap_or_else
     ctrl_strat_aeneas.payments.balance_delta_since.closure.Insts.CoreOpsFunctionFnOnceTupleI128
@@ -2565,18 +2587,24 @@ def ctrl_strat_aeneas.payments.balance_delta_since
     Name pattern: [ctrl_strat_aeneas::payments::refund_controller_balance_delta] -/
 @[rust_fun "ctrl_strat_aeneas::payments::refund_controller_balance_delta"]
 def ctrl_strat_aeneas.payments.refund_controller_balance_delta
-  (env : aeneas_entrypoints_shim.Env) (asset : aeneas_entrypoints_shim.Address)
-  (balance_before : Std.I128) (refund_to : aeneas_entrypoints_shim.Address) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (asset : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (balance_before : Std.I128)
+  (refund_to : entrypoints_soroban_sdk_aeneas_shim.Address) :
   Result Unit
   := do
-  let controller ← aeneas_entrypoints_shim.Env.current_contract_address env
+  let controller ←
+    entrypoints_soroban_sdk_aeneas_shim.Env.current_contract_address env
   let excess ←
     ctrl_strat_aeneas.payments.balance_delta_since env asset controller
       balance_before
   if excess > 0#i128
   then
-    let c ← aeneas_entrypoints_shim.token.Client.new env asset
-    aeneas_entrypoints_shim.token.Client.transfer c controller refund_to excess
+    let c ← entrypoints_soroban_sdk_aeneas_shim.token.Client.new env asset
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.transfer
+      (core.convert.IntoFrom
+      entrypoints_soroban_sdk_aeneas_shim.MuxedAddress.Insts.CoreConvertFromShared0Address)
+      c controller refund_to excess
   else ok ()
 
 /-- [ctrl_strat_aeneas::payments::aggregate_payment_amount::{impl core::ops::function::FnOnce<(), i128> for ctrl_strat_aeneas::payments::aggregate_payment_amount::{closure}<'_0, '_1>}::call_once]:
@@ -2611,7 +2639,7 @@ def
     Name pattern: [ctrl_strat_aeneas::payments::aggregate_payment_amount] -/
 @[rust_fun "ctrl_strat_aeneas::payments::aggregate_payment_amount"]
 def ctrl_strat_aeneas.payments.aggregate_payment_amount
-  (env : aeneas_entrypoints_shim.Env) (previous : Option Std.I128)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (previous : Option Std.I128)
   (amount : Std.I128) :
   Result Std.I128
   := do
@@ -2628,21 +2656,23 @@ def ctrl_strat_aeneas.payments.aggregate_payment_amount
 @[rust_loop_body, rust_fun
   "ctrl_strat_aeneas::payments::aggregate_positive_payments"]
 def ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0.body
-  (env : aeneas_entrypoints_shim.Env)
-  (iter : aeneas_entrypoints_shim.VecIter (common.types.pool.HubAssetKey ×
-  Std.I128))
-  (order : aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey)
-  (totals : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128)
-  :
-  Result (ControlFlow ((aeneas_entrypoints_shim.VecIter
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (iter : entrypoints_soroban_sdk_aeneas_shim.VecIter
+  (common.types.pool.HubAssetKey × Std.I128))
+  (order : entrypoints_soroban_sdk_aeneas_shim.Vec
+  common.types.pool.HubAssetKey)
+  (totals : entrypoints_soroban_sdk_aeneas_shim.Map
+  common.types.pool.HubAssetKey Std.I128) :
+  Result (ControlFlow ((entrypoints_soroban_sdk_aeneas_shim.VecIter
     (common.types.pool.HubAssetKey × Std.I128)) ×
-    (aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey) ×
-    (aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128))
-    ((aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey) ×
-    (aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128)))
+    (entrypoints_soroban_sdk_aeneas_shim.Vec common.types.pool.HubAssetKey) ×
+    (entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
+    Std.I128)) ((entrypoints_soroban_sdk_aeneas_shim.Vec
+    common.types.pool.HubAssetKey) × (entrypoints_soroban_sdk_aeneas_shim.Map
+    common.types.pool.HubAssetKey Std.I128)))
   := do
   let (o, iter1) ←
-    aeneas_entrypoints_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next
+    entrypoints_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next
       iter
   match o with
   | none => ok (done (order, totals))
@@ -2650,15 +2680,16 @@ def ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0.body
     let (hub_asset, amount) := p
     let hak ←
       common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-    let previous ← aeneas_entrypoints_shim.Map.get totals hak
+    let previous ← entrypoints_soroban_sdk_aeneas_shim.Map.get totals hak
     let next ←
       ctrl_strat_aeneas.payments.aggregate_payment_amount env previous amount
     let b := core.option.Option.is_none previous
     let order1 ←
       if b
-      then aeneas_entrypoints_shim.Vec.push_back order hak
+      then entrypoints_soroban_sdk_aeneas_shim.Vec.push_back order hak
       else ok order
-    let totals1 ← aeneas_entrypoints_shim.Map.set totals hub_asset next
+    let totals1 ←
+      entrypoints_soroban_sdk_aeneas_shim.Map.set totals hub_asset next
     ok (cont (iter1, order1, totals1))
 
 /-- [ctrl_strat_aeneas::payments::aggregate_positive_payments]: loop 0:
@@ -2667,13 +2698,16 @@ def ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0.body
 @[rust_loop, rust_fun
   "ctrl_strat_aeneas::payments::aggregate_positive_payments"]
 def ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0
-  (iter : aeneas_entrypoints_shim.VecIter (common.types.pool.HubAssetKey ×
-  Std.I128)) (env : aeneas_entrypoints_shim.Env)
-  (order : aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey)
-  (totals : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128)
-  :
-  Result ((aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey) ×
-    (aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128))
+  (iter : entrypoints_soroban_sdk_aeneas_shim.VecIter
+  (common.types.pool.HubAssetKey × Std.I128))
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (order : entrypoints_soroban_sdk_aeneas_shim.Vec
+  common.types.pool.HubAssetKey)
+  (totals : entrypoints_soroban_sdk_aeneas_shim.Map
+  common.types.pool.HubAssetKey Std.I128) :
+  Result ((entrypoints_soroban_sdk_aeneas_shim.Vec
+    common.types.pool.HubAssetKey) × (entrypoints_soroban_sdk_aeneas_shim.Map
+    common.types.pool.HubAssetKey Std.I128))
   := do
   loop
     (fun (iter1, order1, totals1) =>
@@ -2687,28 +2721,32 @@ def ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0
 @[rust_loop_body, rust_fun
   "ctrl_strat_aeneas::payments::aggregate_positive_payments"]
 def ctrl_strat_aeneas.payments.aggregate_positive_payments_loop1.body
-  (env : aeneas_entrypoints_shim.Env)
-  (totals : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128)
-  (iter : aeneas_entrypoints_shim.VecIter common.types.pool.HubAssetKey)
-  (result : aeneas_entrypoints_shim.Vec (common.types.pool.HubAssetKey ×
-  Std.I128)) :
-  Result (ControlFlow ((aeneas_entrypoints_shim.VecIter
-    common.types.pool.HubAssetKey) × (aeneas_entrypoints_shim.Vec
-    (common.types.pool.HubAssetKey × Std.I128))) (aeneas_entrypoints_shim.Vec
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (totals : entrypoints_soroban_sdk_aeneas_shim.Map
+  common.types.pool.HubAssetKey Std.I128)
+  (iter : entrypoints_soroban_sdk_aeneas_shim.VecIter
+  common.types.pool.HubAssetKey)
+  (result : entrypoints_soroban_sdk_aeneas_shim.Vec
+  (common.types.pool.HubAssetKey × Std.I128)) :
+  Result (ControlFlow ((entrypoints_soroban_sdk_aeneas_shim.VecIter
+    common.types.pool.HubAssetKey) × (entrypoints_soroban_sdk_aeneas_shim.Vec
     (common.types.pool.HubAssetKey × Std.I128)))
+    (entrypoints_soroban_sdk_aeneas_shim.Vec (common.types.pool.HubAssetKey ×
+    Std.I128)))
   := do
   let (o, iter1) ←
-    aeneas_entrypoints_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next
+    entrypoints_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next
       iter
   match o with
   | none => ok (done result)
   | some hub_asset =>
     let hak ←
       common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-    let o1 ← aeneas_entrypoints_shim.Map.get totals hak
+    let o1 ← entrypoints_soroban_sdk_aeneas_shim.Map.get totals hak
     let amount ← common.validation.expect_invariant env o1
     let result1 ←
-      aeneas_entrypoints_shim.Vec.push_back result (hub_asset, amount)
+      entrypoints_soroban_sdk_aeneas_shim.Vec.push_back result (hub_asset,
+        amount)
     ok (cont (iter1, result1))
 
 /-- [ctrl_strat_aeneas::payments::aggregate_positive_payments]: loop 1:
@@ -2717,13 +2755,15 @@ def ctrl_strat_aeneas.payments.aggregate_positive_payments_loop1.body
 @[rust_loop, rust_fun
   "ctrl_strat_aeneas::payments::aggregate_positive_payments"]
 def ctrl_strat_aeneas.payments.aggregate_positive_payments_loop1
-  (iter : aeneas_entrypoints_shim.VecIter common.types.pool.HubAssetKey)
-  (env : aeneas_entrypoints_shim.Env)
-  (totals : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128)
-  (result : aeneas_entrypoints_shim.Vec (common.types.pool.HubAssetKey ×
-  Std.I128)) :
-  Result (aeneas_entrypoints_shim.Vec (common.types.pool.HubAssetKey ×
-    Std.I128))
+  (iter : entrypoints_soroban_sdk_aeneas_shim.VecIter
+  common.types.pool.HubAssetKey)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (totals : entrypoints_soroban_sdk_aeneas_shim.Map
+  common.types.pool.HubAssetKey Std.I128)
+  (result : entrypoints_soroban_sdk_aeneas_shim.Vec
+  (common.types.pool.HubAssetKey × Std.I128)) :
+  Result (entrypoints_soroban_sdk_aeneas_shim.Vec
+    (common.types.pool.HubAssetKey × Std.I128))
   := do
   loop
     (fun (iter1, result1) =>
@@ -2736,17 +2776,19 @@ def ctrl_strat_aeneas.payments.aggregate_positive_payments_loop1
     Name pattern: [ctrl_strat_aeneas::payments::aggregate_positive_payments] -/
 @[rust_fun "ctrl_strat_aeneas::payments::aggregate_positive_payments"]
 def ctrl_strat_aeneas.payments.aggregate_positive_payments
-  (env : aeneas_entrypoints_shim.Env)
-  (payments : aeneas_entrypoints_shim.Vec (common.types.pool.HubAssetKey ×
-  Std.I128)) :
-  Result (aeneas_entrypoints_shim.Vec (common.types.pool.HubAssetKey ×
-    Std.I128))
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (payments : entrypoints_soroban_sdk_aeneas_shim.Vec
+  (common.types.pool.HubAssetKey × Std.I128)) :
+  Result (entrypoints_soroban_sdk_aeneas_shim.Vec
+    (common.types.pool.HubAssetKey × Std.I128))
   := do
   common.validation.require_non_empty_payments env payments
   let order ←
-    aeneas_entrypoints_shim.Vec.new common.types.pool.HubAssetKey env
+    entrypoints_soroban_sdk_aeneas_shim.Vec.new common.types.pool.HubAssetKey
+      env
   let totals ←
-    aeneas_entrypoints_shim.Map.new common.types.pool.HubAssetKey Std.I128 env
+    entrypoints_soroban_sdk_aeneas_shim.Map.new common.types.pool.HubAssetKey
+      Std.I128 env
   let iter ←
     Shared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
       payments
@@ -2754,10 +2796,10 @@ def ctrl_strat_aeneas.payments.aggregate_positive_payments
     ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0 iter env order
       totals
   let result ←
-    aeneas_entrypoints_shim.Vec.new (common.types.pool.HubAssetKey × Std.I128)
-      env
+    entrypoints_soroban_sdk_aeneas_shim.Vec.new (common.types.pool.HubAssetKey
+      × Std.I128) env
   let iter1 ←
-    aeneas_entrypoints_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
+    entrypoints_soroban_sdk_aeneas_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter
       order1
   ctrl_strat_aeneas.payments.aggregate_positive_payments_loop1 iter1 env
     totals1 result
@@ -2768,8 +2810,8 @@ def ctrl_strat_aeneas.payments.aggregate_positive_payments
 @[rust_fun "ctrl_strat_aeneas::storage::with_flash_guard"]
 def ctrl_strat_aeneas.storage.with_flash_guard
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleTInst :
-  core.ops.function.FnOnce T1 Unit T) (env : aeneas_entrypoints_shim.Env)
-  (f : T1) :
+  core.ops.function.FnOnce T1 Unit T)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (f : T1) :
   Result T
   := do
   let prev ← ctrl_strat_aeneas.storage.is_flash_loan_ongoing env
@@ -2785,7 +2827,7 @@ def ctrl_strat_aeneas.storage.with_flash_guard
     Name pattern: [ctrl_strat_aeneas::risk::validation::require_not_flash_loaning] -/
 @[rust_fun "ctrl_strat_aeneas::risk::validation::require_not_flash_loaning"]
 def ctrl_strat_aeneas.risk.validation.require_not_flash_loaning
-  (env : aeneas_entrypoints_shim.Env) : Result Unit := do
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) : Result Unit := do
   let b ← ctrl_strat_aeneas.storage.is_flash_loan_ongoing env
   massert (¬ b)
 
@@ -2794,11 +2836,11 @@ def ctrl_strat_aeneas.risk.validation.require_not_flash_loaning
     Name pattern: [ctrl_strat_aeneas::risk::validation::require_authorized_caller] -/
 @[rust_fun "ctrl_strat_aeneas::risk::validation::require_authorized_caller"]
 def ctrl_strat_aeneas.risk.validation.require_authorized_caller
-  (env : aeneas_entrypoints_shim.Env)
-  (caller : aeneas_entrypoints_shim.Address) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (caller : entrypoints_soroban_sdk_aeneas_shim.Address) :
   Result Unit
   := do
-  aeneas_entrypoints_shim.Address.require_auth caller
+  entrypoints_soroban_sdk_aeneas_shim.Address.require_auth caller
   ctrl_strat_aeneas.risk.validation.require_not_flash_loaning env
 
 /-- [ctrl_strat_aeneas::strategies::flash_loan::process_flash_loan::{impl core::ops::function::FnOnce<(), i128> for ctrl_strat_aeneas::strategies::flash_loan::process_flash_loan::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6>}::call_once]:
@@ -2834,11 +2876,11 @@ def
     Name pattern: [ctrl_strat_aeneas::strategies::flash_loan::process_flash_loan] -/
 @[rust_fun "ctrl_strat_aeneas::strategies::flash_loan::process_flash_loan"]
 def ctrl_strat_aeneas.strategies.flash_loan.process_flash_loan
-  (env : aeneas_entrypoints_shim.Env)
-  (caller : aeneas_entrypoints_shim.Address)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
   (hub_asset : common.types.pool.HubAssetKey) (amount : Std.I128)
-  (receiver : aeneas_entrypoints_shim.Address)
-  (data : aeneas_entrypoints_shim.Bytes) :
+  (receiver : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (data : entrypoints_soroban_sdk_aeneas_shim.Bytes) :
   Result Unit
   := do
   ctrl_strat_aeneas.risk.validation.require_authorized_caller env caller
@@ -2853,10 +2895,14 @@ def ctrl_strat_aeneas.strategies.flash_loan.process_flash_loan
       ctrl_strat_aeneas.strategies.flash_loan.process_flash_loan.closure.Insts.CoreOpsFunctionFnOnceTupleI128
       env (env, pool_addr, hub_asset, caller, receiver, amount, data)
   let a ←
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone hub_asset.asset
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      hub_asset.asset
   let a1 ←
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone receiver
-  let a2 ← aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone caller
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      receiver
+  let a2 ←
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      caller
   ctrl_strat_aeneas.events.FlashLoanEvent.publish
     {
       hub_id := hub_asset.hub_id,
@@ -2874,7 +2920,7 @@ def ctrl_strat_aeneas.strategies.flash_loan.process_flash_loan
   "ctrl_strat_aeneas::strategies::flash_position::require_flash_position_still_open"]
 def
   ctrl_strat_aeneas.strategies.flash_position.require_flash_position_still_open
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (account : common.types.controller.Account)
   (debt : common.types.pool.HubAssetKey) :
   Result Unit
@@ -2884,12 +2930,14 @@ def
   let b1 ← common.types.controller.Account.debt_free account
   massert (¬ b1)
   let hak ← common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone debt
-  let o ← aeneas_entrypoints_shim.Map.get account.borrow_positions hak
+  let o ←
+    entrypoints_soroban_sdk_aeneas_shim.Map.get account.borrow_positions hak
   match o with
   | none => fail panic
   | some pos =>
     massert (pos.scaled_amount > 0#i128)
-    let b2 ← aeneas_entrypoints_shim.Map.is_empty account.supply_positions
+    let b2 ←
+      entrypoints_soroban_sdk_aeneas_shim.Map.is_empty account.supply_positions
     massert (¬ b2)
 
 /-- [ctrl_strat_aeneas::strategies::legs::repay_debt_from_controller]:
@@ -2897,22 +2945,24 @@ def
     Name pattern: [ctrl_strat_aeneas::strategies::legs::repay_debt_from_controller] -/
 @[rust_fun "ctrl_strat_aeneas::strategies::legs::repay_debt_from_controller"]
 def ctrl_strat_aeneas.strategies.legs.repay_debt_from_controller
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (account : common.types.controller.Account)
   (cache : ctrl_strat_aeneas.context.Context)
-  (caller : aeneas_entrypoints_shim.Address)
+  (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
   (req : ctrl_strat_aeneas.strategies.legs.StrategyRepay) :
   Result (common.types.controller.Account × ctrl_strat_aeneas.context.Context)
   := do
   let (debt_pool_addr, cache1) ←
     ctrl_strat_aeneas.context.Context.cached_pool_address cache
-  let debt_tok ← aeneas_entrypoints_shim.token.Client.new env req.debt.asset
-  let a ← aeneas_entrypoints_shim.Env.current_contract_address env
+  let debt_tok ←
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.new env req.debt.asset
+  let a ←
+    entrypoints_soroban_sdk_aeneas_shim.Env.current_contract_address env
   let received ←
     common.token.transfer_amount_measured env req.debt.asset a debt_pool_addr
       req.debt_available common.errors.GenericError.InternalError
   let controller_balance_before_repay ←
-    aeneas_entrypoints_shim.token.Client.balance debt_tok a
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.balance debt_tok a
   let (_, account1, cache2) ←
     ctrl_strat_aeneas.positions.repay_prefunded_position env account a
       req.action
@@ -2928,25 +2978,26 @@ def ctrl_strat_aeneas.strategies.legs.repay_debt_from_controller
 @[rust_loop_body, rust_fun
   "ctrl_strat_aeneas::strategies::legs::execute_withdraw_all"]
 def ctrl_strat_aeneas.strategies.legs.execute_withdraw_all_loop.body
-  (env : aeneas_entrypoints_shim.Env)
-  (destination : aeneas_entrypoints_shim.Address)
-  (iter : aeneas_entrypoints_shim.VecIter common.types.pool.HubAssetKey)
-  (account : common.types.controller.Account)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (destination : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (iter : entrypoints_soroban_sdk_aeneas_shim.VecIter
+  common.types.pool.HubAssetKey) (account : common.types.controller.Account)
   (cache : ctrl_strat_aeneas.context.Context) :
-  Result (ControlFlow ((aeneas_entrypoints_shim.VecIter
+  Result (ControlFlow ((entrypoints_soroban_sdk_aeneas_shim.VecIter
     common.types.pool.HubAssetKey) × common.types.controller.Account ×
     ctrl_strat_aeneas.context.Context) (common.types.controller.Account ×
     ctrl_strat_aeneas.context.Context))
   := do
   let (o, iter1) ←
-    aeneas_entrypoints_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next
+    entrypoints_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next
       iter
   match o with
   | none => ok (done (account, cache))
   | some hub_asset =>
     let hak ←
       common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-    let o1 ← aeneas_entrypoints_shim.Map.get account.supply_positions hak
+    let o1 ←
+      entrypoints_soroban_sdk_aeneas_shim.Map.get account.supply_positions hak
     match o1 with
     | none => ok (cont (iter1, account, cache))
     | some pos =>
@@ -2970,10 +3021,11 @@ def ctrl_strat_aeneas.strategies.legs.execute_withdraw_all_loop.body
 @[rust_loop, rust_fun
   "ctrl_strat_aeneas::strategies::legs::execute_withdraw_all"]
 def ctrl_strat_aeneas.strategies.legs.execute_withdraw_all_loop
-  (iter : aeneas_entrypoints_shim.VecIter common.types.pool.HubAssetKey)
-  (env : aeneas_entrypoints_shim.Env)
+  (iter : entrypoints_soroban_sdk_aeneas_shim.VecIter
+  common.types.pool.HubAssetKey)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (account : common.types.controller.Account)
-  (destination : aeneas_entrypoints_shim.Address)
+  (destination : entrypoints_soroban_sdk_aeneas_shim.Address)
   (cache : ctrl_strat_aeneas.context.Context) :
   Result (common.types.controller.Account × ctrl_strat_aeneas.context.Context)
   := do
@@ -2988,9 +3040,9 @@ def ctrl_strat_aeneas.strategies.legs.execute_withdraw_all_loop
     Name pattern: [ctrl_strat_aeneas::strategies::legs::execute_withdraw_all] -/
 @[rust_fun "ctrl_strat_aeneas::strategies::legs::execute_withdraw_all"]
 def ctrl_strat_aeneas.strategies.legs.execute_withdraw_all
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (account : common.types.controller.Account)
-  (destination : aeneas_entrypoints_shim.Address)
+  (destination : entrypoints_soroban_sdk_aeneas_shim.Address)
   (cache : ctrl_strat_aeneas.context.Context)
   (repaid_collateral : common.types.pool.HubAssetKey) :
   Result (common.types.controller.Account × ctrl_strat_aeneas.context.Context)
@@ -2998,7 +3050,8 @@ def ctrl_strat_aeneas.strategies.legs.execute_withdraw_all
   let hak ←
     common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone repaid_collateral
   let b ←
-    aeneas_entrypoints_shim.Map.contains_key account.supply_positions hak
+    entrypoints_soroban_sdk_aeneas_shim.Map.contains_key
+      account.supply_positions hak
   let cache1 ←
     if b
     then ok cache
@@ -3007,9 +3060,10 @@ def ctrl_strat_aeneas.strategies.legs.execute_withdraw_all
       let (a, cache2) ←
         ctrl_strat_aeneas.context.Context.cached_pool_address cache
       let v ←
-        aeneas_entrypoints_shim.Vec.new common.types.pool.PoolWithdrawEntry env
+        entrypoints_soroban_sdk_aeneas_shim.Vec.new
+          common.types.pool.PoolWithdrawEntry env
       let v1 ←
-        aeneas_entrypoints_shim.Vec.push_back v
+        entrypoints_soroban_sdk_aeneas_shim.Vec.push_back v
           ({
              action :=
                {
@@ -3024,8 +3078,8 @@ def ctrl_strat_aeneas.strategies.legs.execute_withdraw_all
           false v1
       ok cache2
   let deposit_keys ←
-    aeneas_entrypoints_shim.Map.keys account.supply_positions
-  let iter ← aeneas_entrypoints_shim.Vec.iter deposit_keys
+    entrypoints_soroban_sdk_aeneas_shim.Map.keys account.supply_positions
+  let iter ← entrypoints_soroban_sdk_aeneas_shim.Vec.iter deposit_keys
   ctrl_strat_aeneas.strategies.legs.execute_withdraw_all_loop iter env account
     destination cache1
 
@@ -3061,14 +3115,15 @@ def
     Name pattern: [ctrl_strat_aeneas::positions::get_debt_position_or_panic] -/
 @[rust_fun "ctrl_strat_aeneas::positions::get_debt_position_or_panic"]
 def ctrl_strat_aeneas.positions.get_debt_position_or_panic
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (account : common.types.controller.Account)
   (hub_asset : common.types.pool.HubAssetKey) :
   Result common.types.pool.DebtPosition
   := do
   let hak ←
     common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-  let o ← aeneas_entrypoints_shim.Map.get account.borrow_positions hak
+  let o ←
+    entrypoints_soroban_sdk_aeneas_shim.Map.get account.borrow_positions hak
   let dpr ←
     core.option.Option.unwrap_or_else
       ctrl_strat_aeneas.positions.get_debt_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw
@@ -3109,14 +3164,15 @@ def
     Name pattern: [ctrl_strat_aeneas::positions::get_supply_position_or_panic] -/
 @[rust_fun "ctrl_strat_aeneas::positions::get_supply_position_or_panic"]
 def ctrl_strat_aeneas.positions.get_supply_position_or_panic
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (account : common.types.controller.Account)
   (hub_asset : common.types.pool.HubAssetKey) :
   Result common.types.pool.AccountPosition
   := do
   let hak ←
     common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-  let o ← aeneas_entrypoints_shim.Map.get account.supply_positions hak
+  let o ←
+    entrypoints_soroban_sdk_aeneas_shim.Map.get account.supply_positions hak
   let apr ←
     core.option.Option.unwrap_or_else
       ctrl_strat_aeneas.positions.get_supply_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRaw
@@ -3131,7 +3187,7 @@ def ctrl_strat_aeneas.positions.get_supply_position_or_panic
 @[rust_fun
   "ctrl_strat_aeneas::strategies::legs::net_settle_collateral_against_debt"]
 def ctrl_strat_aeneas.strategies.legs.net_settle_collateral_against_debt
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (account : common.types.controller.Account)
   (cache : ctrl_strat_aeneas.context.Context)
   (hub_asset : common.types.pool.HubAssetKey) (amount : Std.I128)
@@ -3187,16 +3243,33 @@ def ctrl_strat_aeneas.strategies.legs.net_settle_collateral_against_debt
       } cache3
   ok (result.settled_amount, account2, cache4)
 
+/-- Trait implementation: [entrypoints_soroban_sdk_aeneas_shim::{impl core::cmp::PartialEq<entrypoints_soroban_sdk_aeneas_shim::Address> for entrypoints_soroban_sdk_aeneas_shim::Address}]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 409:0-409:26
+    Name pattern: [core::cmp::PartialEq<entrypoints_soroban_sdk_aeneas_shim::Address, entrypoints_soroban_sdk_aeneas_shim::Address>] -/
+@[reducible, rust_trait_impl
+  "core::cmp::PartialEq<entrypoints_soroban_sdk_aeneas_shim::Address, entrypoints_soroban_sdk_aeneas_shim::Address>"]
+impl_def
+  entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCmpPartialEqAddress :
+  core.cmp.PartialEq entrypoints_soroban_sdk_aeneas_shim.Address
+  entrypoints_soroban_sdk_aeneas_shim.Address := {
+  eq :=
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCmpPartialEqAddress.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCmpPartialEqAddress
+}
+
 /-- [ctrl_strat_aeneas::strategies::swap::verify_router_output]:
     Source: 'ctrl-strat/src/../../../../../contracts/controller/src/strategies/swap.rs', lines 75:0-75:85
     Name pattern: [ctrl_strat_aeneas::strategies::swap::verify_router_output] -/
 @[rust_fun "ctrl_strat_aeneas::strategies::swap::verify_router_output"]
 def ctrl_strat_aeneas.strategies.swap.verify_router_output
-  (env : aeneas_entrypoints_shim.Env)
-  (token_out : aeneas_entrypoints_shim.Address) (balance_before : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (token_out : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (balance_before : Std.I128) :
   Result Std.I128
   := do
-  let a ← aeneas_entrypoints_shim.Env.current_contract_address env
+  let a ←
+    entrypoints_soroban_sdk_aeneas_shim.Env.current_contract_address env
   let received ←
     ctrl_strat_aeneas.payments.balance_delta_since env token_out a
       balance_before
@@ -3236,25 +3309,30 @@ def
     Name pattern: [ctrl_strat_aeneas::strategies::swap::swap_tokens] -/
 @[rust_fun "ctrl_strat_aeneas::strategies::swap::swap_tokens"]
 def ctrl_strat_aeneas.strategies.swap.swap_tokens
-  (env : aeneas_entrypoints_shim.Env)
-  (refund_to : aeneas_entrypoints_shim.Address)
-  (token_in : aeneas_entrypoints_shim.Address) (amount_in : Std.I128)
-  (token_out : aeneas_entrypoints_shim.Address)
-  (swap : aeneas_entrypoints_shim.Bytes) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (refund_to : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (token_in : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (amount_in : Std.I128)
+  (token_out : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (swap : entrypoints_soroban_sdk_aeneas_shim.Bytes) :
   Result Std.I128
   := do
   common.validation.require_positive_amount env amount_in
-  let b ← aeneas_entrypoints_shim.Bytes.is_empty swap
+  let b ← entrypoints_soroban_sdk_aeneas_shim.Bytes.is_empty swap
   massert (¬ b)
-  let controller ← aeneas_entrypoints_shim.Env.current_contract_address env
+  let controller ←
+    entrypoints_soroban_sdk_aeneas_shim.Env.current_contract_address env
   let router_addr ← ctrl_strat_aeneas.storage.get_swap_aggregator env
   let router ←
     swap_aggregator_interface.SwapAggregatorClient.new env router_addr
-  let token_in_client ← aeneas_entrypoints_shim.token.Client.new env token_in
+  let token_in_client ←
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.new env token_in
   let in_before ←
-    aeneas_entrypoints_shim.token.Client.balance token_in_client controller
-  let c ← aeneas_entrypoints_shim.token.Client.new env token_out
-  let out_before ← aeneas_entrypoints_shim.token.Client.balance c controller
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.balance token_in_client
+      controller
+  let c ← entrypoints_soroban_sdk_aeneas_shim.token.Client.new env token_out
+  let out_before ←
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.balance c controller
   common.token.authorize_transfer_as_current env token_in controller
     router_addr amount_in
   ctrl_strat_aeneas.storage.with_flash_guard
@@ -3266,8 +3344,10 @@ def ctrl_strat_aeneas.strategies.swap.swap_tokens
   let leftover ← amount_in - actual_spent
   if leftover > 0#i128
   then
-    aeneas_entrypoints_shim.token.Client.transfer token_in_client controller
-      refund_to leftover
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.transfer
+      (core.convert.IntoFrom
+      entrypoints_soroban_sdk_aeneas_shim.MuxedAddress.Insts.CoreConvertFromShared0Address)
+      token_in_client controller refund_to leftover
   else ok ()
   ctrl_strat_aeneas.strategies.swap.verify_router_output env token_out
     out_before
@@ -3277,19 +3357,20 @@ def ctrl_strat_aeneas.strategies.swap.swap_tokens
     Name pattern: [ctrl_strat_aeneas::strategies::swap::swap_tokens_or_passthrough] -/
 @[rust_fun "ctrl_strat_aeneas::strategies::swap::swap_tokens_or_passthrough"]
 def ctrl_strat_aeneas.strategies.swap.swap_tokens_or_passthrough
-  (env : aeneas_entrypoints_shim.Env)
-  (refund_to : aeneas_entrypoints_shim.Address)
-  (token_in : aeneas_entrypoints_shim.Address) (amount_in : Std.I128)
-  (token_out : aeneas_entrypoints_shim.Address)
-  (swap : aeneas_entrypoints_shim.Bytes) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (refund_to : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (token_in : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (amount_in : Std.I128)
+  (token_out : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (swap : entrypoints_soroban_sdk_aeneas_shim.Bytes) :
   Result Std.I128
   := do
   let b ←
-    aeneas_entrypoints_shim.Address.Insts.CoreCmpPartialEqAddress.eq token_in
-      token_out
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCmpPartialEqAddress.eq
+      token_in token_out
   if b
   then
-    let b1 ← aeneas_entrypoints_shim.Bytes.is_empty swap
+    let b1 ← entrypoints_soroban_sdk_aeneas_shim.Bytes.is_empty swap
     massert b1
     ok amount_in
   else
@@ -3302,13 +3383,13 @@ def ctrl_strat_aeneas.strategies.swap.swap_tokens_or_passthrough
 @[rust_fun
   "ctrl_strat_aeneas::strategies::legs::withdraw_and_swap_from_supply"]
 def ctrl_strat_aeneas.strategies.legs.withdraw_and_swap_from_supply
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (account : common.types.controller.Account)
   (cache : ctrl_strat_aeneas.context.Context)
-  (caller : aeneas_entrypoints_shim.Address)
+  (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
   («from» : common.types.pool.HubAssetKey) (amount : Std.I128)
-  (token_out : aeneas_entrypoints_shim.Address)
-  (swap : aeneas_entrypoints_shim.Bytes)
+  (token_out : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (swap : entrypoints_soroban_sdk_aeneas_shim.Bytes)
   (action : ctrl_strat_aeneas.events.PositionAction) :
   Result (Std.I128 × common.types.controller.Account ×
     ctrl_strat_aeneas.context.Context)
@@ -3332,8 +3413,8 @@ def ctrl_strat_aeneas.strategies.legs.withdraw_and_swap_from_supply
 def ctrl_strat_aeneas.strategies.prefetch_strategy_prices
   (cache : ctrl_strat_aeneas.context.Context)
   (account : common.types.controller.Account)
-  (extra_assets : aeneas_entrypoints_shim.Vec aeneas_entrypoints_shim.Address)
-  :
+  (extra_assets : entrypoints_soroban_sdk_aeneas_shim.Vec
+  entrypoints_soroban_sdk_aeneas_shim.Address) :
   Result ctrl_strat_aeneas.context.Context
   := do
   let e ← ctrl_strat_aeneas.context.Context.env cache
@@ -3346,25 +3427,31 @@ def ctrl_strat_aeneas.strategies.prefetch_strategy_prices
     Name pattern: [ctrl_strat_aeneas::storage::write_side_map] -/
 @[rust_fun "ctrl_strat_aeneas::storage::write_side_map"]
 def ctrl_strat_aeneas.storage.write_side_map
-  {V : Type _} (env : aeneas_entrypoints_shim.Env)
+  {V : Type _} (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (key : common.types.controller.ControllerKey)
-  (map : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V) :
+  (map : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
+  V) :
   Result Unit
   := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let persistent ← aeneas_entrypoints_shim.Storage.persistent s
-  let b ← aeneas_entrypoints_shim.Map.is_empty map
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let persistent ←
+    entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
+  let b ← entrypoints_soroban_sdk_aeneas_shim.Map.is_empty map
   if b
-  then aeneas_entrypoints_shim.Persistent.remove persistent key
-  else aeneas_entrypoints_shim.Persistent.set persistent key map
+  then
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.remove persistent
+      key
+  else
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set persistent key
+      map
 
 /-- [ctrl_strat_aeneas::storage::set_debt_positions]:
     Source: 'ctrl-strat/src/storage.rs', lines 21:0-25:1
     Name pattern: [ctrl_strat_aeneas::storage::set_debt_positions] -/
 @[rust_fun "ctrl_strat_aeneas::storage::set_debt_positions"]
 def ctrl_strat_aeneas.storage.set_debt_positions
-  (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
-  (map : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (account_id : Std.U64)
+  (map : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
   common.types.pool.DebtPositionRaw) :
   Result Unit
   := do
@@ -3376,8 +3463,8 @@ def ctrl_strat_aeneas.storage.set_debt_positions
     Name pattern: [ctrl_strat_aeneas::storage::set_supply_positions] -/
 @[rust_fun "ctrl_strat_aeneas::storage::set_supply_positions"]
 def ctrl_strat_aeneas.storage.set_supply_positions
-  (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
-  (map : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (account_id : Std.U64)
+  (map : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
   common.types.pool.AccountPositionRaw) :
   Result Unit
   := do
@@ -3420,7 +3507,7 @@ impl_def
     Name pattern: [ctrl_strat_aeneas::positions::persist_account_positions] -/
 @[rust_fun "ctrl_strat_aeneas::positions::persist_account_positions"]
 def ctrl_strat_aeneas.positions.persist_account_positions
-  (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (account_id : Std.U64)
   (account : common.types.controller.Account)
   (sides : ctrl_strat_aeneas.positions.PositionSides) (remove_if_empty : Bool)
   :
@@ -3461,7 +3548,7 @@ def ctrl_strat_aeneas.positions.persist_account_positions
     Name pattern: [ctrl_strat_aeneas::positions::finalize_position_flow] -/
 @[rust_fun "ctrl_strat_aeneas::positions::finalize_position_flow"]
 def ctrl_strat_aeneas.positions.finalize_position_flow
-  (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (account_id : Std.U64)
   (account : common.types.controller.Account)
   (cache : ctrl_strat_aeneas.context.Context)
   (sides : ctrl_strat_aeneas.positions.PositionSides) (remove_if_empty : Bool)
@@ -3479,7 +3566,7 @@ def ctrl_strat_aeneas.positions.finalize_position_flow
     Name pattern: [ctrl_strat_aeneas::strategies::strategy_finalize] -/
 @[rust_fun "ctrl_strat_aeneas::strategies::strategy_finalize"]
 def ctrl_strat_aeneas.strategies.strategy_finalize
-  (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (account_id : Std.U64)
   (account : common.types.controller.Account)
   (cache : ctrl_strat_aeneas.context.Context) :
   Result (common.types.controller.Account × ctrl_strat_aeneas.context.Context)
@@ -3498,13 +3585,13 @@ def ctrl_strat_aeneas.strategies.strategy_finalize
   "ctrl_strat_aeneas::strategies::repay_debt_with_collateral::repay_via_collateral_swap"]
 def
   ctrl_strat_aeneas.strategies.repay_debt_with_collateral.repay_via_collateral_swap
-  (env : aeneas_entrypoints_shim.Env)
-  (caller : aeneas_entrypoints_shim.Address)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
   (account : common.types.controller.Account)
   (cache : ctrl_strat_aeneas.context.Context)
   (collateral : common.types.pool.HubAssetKey) (collateral_amount : Std.I128)
-  (debt : common.types.pool.HubAssetKey) (swap : aeneas_entrypoints_shim.Bytes)
-  :
+  (debt : common.types.pool.HubAssetKey)
+  (swap : entrypoints_soroban_sdk_aeneas_shim.Bytes) :
   Result (common.types.controller.Account × ctrl_strat_aeneas.context.Context)
   := do
   let debt_pos ←
@@ -3529,8 +3616,8 @@ def
   "ctrl_strat_aeneas::strategies::repay_debt_with_collateral::process_repay_debt_with_collateral"]
 def
   ctrl_strat_aeneas.strategies.repay_debt_with_collateral.process_repay_debt_with_collateral
-  (env : aeneas_entrypoints_shim.Env)
-  (caller : aeneas_entrypoints_shim.Address)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
   (params :
   ctrl_strat_aeneas.strategies.repay_debt_with_collateral.RepayWithCollateralParams)
   :
@@ -3544,15 +3631,17 @@ def
   ctrl_strat_aeneas.account.require_owner_or_delegate env params.account_id
     caller account.owner
   let cache ← ctrl_strat_aeneas.context.Context.new env
-  let v ← aeneas_entrypoints_shim.Vec.new aeneas_entrypoints_shim.Address env
+  let v ←
+    entrypoints_soroban_sdk_aeneas_shim.Vec.new
+      entrypoints_soroban_sdk_aeneas_shim.Address env
   let a ←
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
       params.collateral.asset
-  let v1 ← aeneas_entrypoints_shim.Vec.push_back v a
+  let v1 ← entrypoints_soroban_sdk_aeneas_shim.Vec.push_back v a
   let a1 ←
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
       params.debt.asset
-  let v2 ← aeneas_entrypoints_shim.Vec.push_back v1 a1
+  let v2 ← entrypoints_soroban_sdk_aeneas_shim.Vec.push_back v1 a1
   let cache1 ←
     ctrl_strat_aeneas.strategies.prefetch_strategy_prices cache account v2
   let b ←
@@ -3562,7 +3651,7 @@ def
     if b
     then
       do
-      let b1 ← aeneas_entrypoints_shim.Bytes.is_empty params.swap
+      let b1 ← entrypoints_soroban_sdk_aeneas_shim.Bytes.is_empty params.swap
       massert b1
       let (_, account2, cache3) ←
         ctrl_strat_aeneas.strategies.legs.net_settle_collateral_against_debt
@@ -3577,7 +3666,9 @@ def
     if params.close_position
     then
       do
-      let b1 ← aeneas_entrypoints_shim.Map.is_empty account1.borrow_positions
+      let b1 ←
+        entrypoints_soroban_sdk_aeneas_shim.Map.is_empty
+          account1.borrow_positions
       massert b1
       ctrl_strat_aeneas.strategies.legs.execute_withdraw_all env account1
         caller cache2 params.collateral
@@ -3593,8 +3684,8 @@ def
 @[rust_fun
   "ctrl_strat_aeneas::strategies::swap_collateral::process_swap_collateral"]
 def ctrl_strat_aeneas.strategies.swap_collateral.process_swap_collateral
-  (env : aeneas_entrypoints_shim.Env)
-  (caller : aeneas_entrypoints_shim.Address)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
   (params : ctrl_strat_aeneas.strategies.swap_collateral.SwapCollateralParams)
   :
   Result Unit
@@ -3614,14 +3705,17 @@ def ctrl_strat_aeneas.strategies.swap_collateral.process_swap_collateral
   let cache1 ←
     ctrl_strat_aeneas.positions.require_can_supply env cache account.spoke_id
       params.new
-  let v ← aeneas_entrypoints_shim.Vec.new aeneas_entrypoints_shim.Address env
+  let v ←
+    entrypoints_soroban_sdk_aeneas_shim.Vec.new
+      entrypoints_soroban_sdk_aeneas_shim.Address env
   let a ←
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
       params.current.asset
-  let v1 ← aeneas_entrypoints_shim.Vec.push_back v a
+  let v1 ← entrypoints_soroban_sdk_aeneas_shim.Vec.push_back v a
   let a1 ←
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone params.new.asset
-  let v2 ← aeneas_entrypoints_shim.Vec.push_back v1 a1
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      params.new.asset
+  let v2 ← entrypoints_soroban_sdk_aeneas_shim.Vec.push_back v1 a1
   let cache2 ←
     ctrl_strat_aeneas.strategies.prefetch_strategy_prices cache1 account v2
   let (swapped_amount, account1, cache3) ←
@@ -3629,12 +3723,14 @@ def ctrl_strat_aeneas.strategies.swap_collateral.process_swap_collateral
       cache2 caller params.current params.from_amount params.new.asset
       params.swap ctrl_strat_aeneas.events.PositionAction.SwColWd
   let v3 ←
-    aeneas_entrypoints_shim.Vec.new (common.types.pool.HubAssetKey × Std.I128)
-      env
+    entrypoints_soroban_sdk_aeneas_shim.Vec.new (common.types.pool.HubAssetKey
+      × Std.I128) env
   let hak ←
     common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone params.new
-  let v4 ← aeneas_entrypoints_shim.Vec.push_back v3 (hak, swapped_amount)
-  let a2 ← aeneas_entrypoints_shim.Env.current_contract_address env
+  let v4 ←
+    entrypoints_soroban_sdk_aeneas_shim.Vec.push_back v3 (hak, swapped_amount)
+  let a2 ←
+    entrypoints_soroban_sdk_aeneas_shim.Env.current_contract_address env
   let (account2, cache4) ←
     ctrl_strat_aeneas.positions.supply.process_deposit env a2 account1 v4
       cache3
@@ -3648,8 +3744,8 @@ def ctrl_strat_aeneas.strategies.swap_collateral.process_swap_collateral
     Name pattern: [ctrl_strat_aeneas::strategies::swap_debt::process_swap_debt] -/
 @[rust_fun "ctrl_strat_aeneas::strategies::swap_debt::process_swap_debt"]
 def ctrl_strat_aeneas.strategies.swap_debt.process_swap_debt
-  (env : aeneas_entrypoints_shim.Env)
-  (caller : aeneas_entrypoints_shim.Address)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
   (params : ctrl_strat_aeneas.strategies.swap_debt.SwapDebtParams) :
   Result Unit
   := do
@@ -3668,15 +3764,17 @@ def ctrl_strat_aeneas.strategies.swap_debt.process_swap_debt
   let existing_pos ←
     ctrl_strat_aeneas.positions.get_debt_position_or_panic env account
       params.existing_debt
-  let v ← aeneas_entrypoints_shim.Vec.new aeneas_entrypoints_shim.Address env
+  let v ←
+    entrypoints_soroban_sdk_aeneas_shim.Vec.new
+      entrypoints_soroban_sdk_aeneas_shim.Address env
   let a ←
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
       params.existing_debt.asset
-  let v1 ← aeneas_entrypoints_shim.Vec.push_back v a
+  let v1 ← entrypoints_soroban_sdk_aeneas_shim.Vec.push_back v a
   let a1 ←
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
       params.new_debt.asset
-  let v2 ← aeneas_entrypoints_shim.Vec.push_back v1 a1
+  let v2 ← entrypoints_soroban_sdk_aeneas_shim.Vec.push_back v1 a1
   let cache1 ←
     ctrl_strat_aeneas.strategies.prefetch_strategy_prices cache account v2
   let (amount_received, account1, cache2) ←
@@ -3707,20 +3805,21 @@ def ctrl_strat_aeneas.strategies.swap_debt.process_swap_debt
 @[rust_fun "ctrl_strat_aeneas::account::upsert_or_remove_position"]
 def ctrl_strat_aeneas.account.upsert_or_remove_position
   {V : Type _}
-  (map : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
-  (hub_asset : common.types.pool.HubAssetKey) (value : Option V) :
-  Result (aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+  (map : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
+  V) (hub_asset : common.types.pool.HubAssetKey) (value : Option V) :
+  Result (entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey
+    V)
   := do
   match value with
   | none =>
     let hak ←
       common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-    let (_, map1) ← aeneas_entrypoints_shim.Map.remove map hak
+    let (_, map1) ← entrypoints_soroban_sdk_aeneas_shim.Map.remove map hak
     ok map1
   | some value1 =>
     let hak ←
       common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-    aeneas_entrypoints_shim.Map.set map hak value1
+    entrypoints_soroban_sdk_aeneas_shim.Map.set map hak value1
 
 /-- [ctrl_strat_aeneas::account::update_or_remove_supply_position::{impl core::ops::function::FnOnce<(), common::types::pool::AccountPositionRaw> for ctrl_strat_aeneas::account::update_or_remove_supply_position::{closure}<'_0>}::call_once]:
     Source: 'ctrl-strat/src/account.rs', lines 65:51-65:53
@@ -3798,15 +3897,15 @@ def ctrl_strat_aeneas.positions.make_pool_action
     Name pattern: [defindex_strategy::config] -/
 @[rust_fun "defindex_strategy::config"]
 def defindex_strategy.config
-  (env : aeneas_entrypoints_shim.Env) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) :
   Result (core.result.Result defindex_strategy.Config
     defindex_strategy.DeFindexStrategyError)
   := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let i ← aeneas_entrypoints_shim.Storage.instance s
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let i ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.instance s
   let o ←
-    aeneas_entrypoints_shim.Instance.get defindex_strategy.Config i
-      defindex_strategy.DataKey.Config
+    entrypoints_soroban_sdk_aeneas_shim.storage.Instance.get
+      defindex_strategy.Config i defindex_strategy.DataKey.Config
   core.option.Option.ok_or o
     defindex_strategy.DeFindexStrategyError.NotInitialized
 
@@ -3818,8 +3917,8 @@ def defindex_strategy.config
   "defindex_strategy::{defindex_strategy::DeFindexStrategyTrait<defindex_strategy::Strategy>}::asset"]
 def
   defindex_strategy.Strategy.Insts.Defindex_strategyDeFindexStrategyTrait.asset
-  (env : aeneas_entrypoints_shim.Env) :
-  Result (core.result.Result aeneas_entrypoints_shim.Address
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) :
+  Result (core.result.Result entrypoints_soroban_sdk_aeneas_shim.Address
     defindex_strategy.DeFindexStrategyError)
   := do
   common.ttl.renew_instance env
@@ -3830,7 +3929,7 @@ def
     ok (core.result.Result.Ok val.asset)
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-      aeneas_entrypoints_shim.Address (core.convert.FromSame
+      entrypoints_soroban_sdk_aeneas_shim.Address (core.convert.FromSame
       defindex_strategy.DeFindexStrategyError) residual
 
 /-- [defindex_strategy::set_vault_account]:
@@ -3838,18 +3937,22 @@ def
     Name pattern: [defindex_strategy::set_vault_account] -/
 @[rust_fun "defindex_strategy::set_vault_account"]
 def defindex_strategy.set_vault_account
-  (env : aeneas_entrypoints_shim.Env) (vault : aeneas_entrypoints_shim.Address)
-  (account_id : Std.U64) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (vault : entrypoints_soroban_sdk_aeneas_shim.Address) (account_id : Std.U64)
+  :
   Result Unit
   := do
-  let a ← aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone vault
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let storage ← aeneas_entrypoints_shim.Storage.persistent s
-  aeneas_entrypoints_shim.Persistent.set storage
+  let a ←
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      vault
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let storage ←
+    entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
+  entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set storage
     (defindex_strategy.DataKey.VaultAccount a) account_id
   let i ← common.constants.shared.TTL_THRESHOLD_USER
   let i1 ← common.constants.shared.TTL_BUMP_USER
-  aeneas_entrypoints_shim.Persistent.extend_ttl storage
+  entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.extend_ttl storage
     (defindex_strategy.DataKey.VaultAccount a) i i1
 
 /-- [defindex_strategy::clear_vault_account]:
@@ -3857,14 +3960,16 @@ def defindex_strategy.set_vault_account
     Name pattern: [defindex_strategy::clear_vault_account] -/
 @[rust_fun "defindex_strategy::clear_vault_account"]
 def defindex_strategy.clear_vault_account
-  (env : aeneas_entrypoints_shim.Env) (vault : aeneas_entrypoints_shim.Address)
-  :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (vault : entrypoints_soroban_sdk_aeneas_shim.Address) :
   Result Unit
   := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let p ← aeneas_entrypoints_shim.Storage.persistent s
-  let a ← aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone vault
-  aeneas_entrypoints_shim.Persistent.remove p
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let p ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
+  let a ←
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      vault
+  entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.remove p
     (defindex_strategy.DataKey.VaultAccount a)
 
 /-- [defindex_strategy::extend_vault_account_ttl]:
@@ -3872,21 +3977,24 @@ def defindex_strategy.clear_vault_account
     Name pattern: [defindex_strategy::extend_vault_account_ttl] -/
 @[rust_fun "defindex_strategy::extend_vault_account_ttl"]
 def defindex_strategy.extend_vault_account_ttl
-  (env : aeneas_entrypoints_shim.Env) (vault : aeneas_entrypoints_shim.Address)
-  :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (vault : entrypoints_soroban_sdk_aeneas_shim.Address) :
   Result Unit
   := do
-  let a ← aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone vault
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let storage ← aeneas_entrypoints_shim.Storage.persistent s
+  let a ←
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      vault
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let storage ←
+    entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
   let b ←
-    aeneas_entrypoints_shim.Persistent.has storage
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.has storage
       (defindex_strategy.DataKey.VaultAccount a)
   if b
   then
     let i ← common.constants.shared.TTL_THRESHOLD_USER
     let i1 ← common.constants.shared.TTL_BUMP_USER
-    aeneas_entrypoints_shim.Persistent.extend_ttl storage
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.extend_ttl storage
       (defindex_strategy.DataKey.VaultAccount a) i i1
   else ok ()
 
@@ -3895,16 +4003,19 @@ def defindex_strategy.extend_vault_account_ttl
     Name pattern: [defindex_strategy::resolve_vault_account] -/
 @[rust_fun "defindex_strategy::resolve_vault_account"]
 def defindex_strategy.resolve_vault_account
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (controller : controller_interface.ControllerClient)
-  (vault : aeneas_entrypoints_shim.Address) (clear_if_gone : Bool) :
+  (vault : entrypoints_soroban_sdk_aeneas_shim.Address) (clear_if_gone : Bool)
+  :
   Result Std.U64
   := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let p ← aeneas_entrypoints_shim.Storage.persistent s
-  let a ← aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone vault
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let p ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
+  let a ←
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      vault
   let o ←
-    aeneas_entrypoints_shim.Persistent.get Std.U64 p
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get Std.U64 p
       (defindex_strategy.DataKey.VaultAccount a)
   let stored ← lift (core.option.Option.unwrap_or o 0#u64)
   if stored = 0#u64
@@ -3927,6 +4038,21 @@ def defindex_strategy.resolve_vault_account
           else ok 0#u64
       | core.result.Result.Err _ => fail panic
     | core.result.Result.Err _ => fail panic
+
+/-- Trait implementation: [entrypoints_soroban_sdk_aeneas_shim::{impl core::cmp::PartialEq<entrypoints_soroban_sdk_aeneas_shim::Executable> for entrypoints_soroban_sdk_aeneas_shim::Executable}]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 371:23-371:32
+    Name pattern: [core::cmp::PartialEq<entrypoints_soroban_sdk_aeneas_shim::Executable, entrypoints_soroban_sdk_aeneas_shim::Executable>] -/
+@[reducible, rust_trait_impl
+  "core::cmp::PartialEq<entrypoints_soroban_sdk_aeneas_shim::Executable, entrypoints_soroban_sdk_aeneas_shim::Executable>"]
+impl_def
+  entrypoints_soroban_sdk_aeneas_shim.Executable.Insts.CoreCmpPartialEqExecutable
+  : core.cmp.PartialEq entrypoints_soroban_sdk_aeneas_shim.Executable
+  entrypoints_soroban_sdk_aeneas_shim.Executable := {
+  eq :=
+    entrypoints_soroban_sdk_aeneas_shim.Executable.Insts.CoreCmpPartialEqExecutable.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    entrypoints_soroban_sdk_aeneas_shim.Executable.Insts.CoreCmpPartialEqExecutable
+}
 
 /-- [pool_ops_aeneas::market_cache::cash::{pool_ops_aeneas::market_cache::Cache}::require_reserves]:
     Source: 'pool-ops/src/../../../../../contracts/pool/src/cache/cash.rs', lines 15:4-15:55
@@ -4013,17 +4139,17 @@ def
     Name pattern: [pool_ops_aeneas::storage::read_state] -/
 @[rust_fun "pool_ops_aeneas::storage::read_state"]
 def pool_ops_aeneas.storage.read_state
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (hub_asset : common.types.pool.HubAssetKey) :
   Result common.types.pool.PoolStateRaw
   := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let p ← aeneas_entrypoints_shim.Storage.persistent s
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let p ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
   let hak ←
     common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
   let o ←
-    aeneas_entrypoints_shim.Persistent.get common.types.pool.PoolStateRaw p
-      (common.types.pool.PoolKey.State hak)
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get
+      common.types.pool.PoolStateRaw p (common.types.pool.PoolKey.State hak)
   core.option.Option.unwrap_or_else
     pool_ops_aeneas.storage.read_state.closure.Insts.CoreOpsFunctionFnOnceTuplePoolStateRaw
     o env
@@ -4034,7 +4160,7 @@ def pool_ops_aeneas.storage.read_state
 @[rust_fun
   "pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::load"]
 def pool_ops_aeneas.market_cache.Cache.load
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (hub_asset : common.types.pool.HubAssetKey) :
   Result pool_ops_aeneas.market_cache.Cache
   := do
@@ -4048,7 +4174,8 @@ def pool_ops_aeneas.market_cache.Cache.load
     common.types.pool.MarketParams.Insts.CoreConvertFromShared0MarketParamsRaw.from
       raw_params
   let time ← pool_ops_aeneas.time.now_ms env
-  let e ← aeneas_entrypoints_shim.Env.Insts.CoreCloneClone.clone env
+  let e ←
+    entrypoints_soroban_sdk_aeneas_shim.Env.Insts.CoreCloneClone.clone env
   let hak ←
     common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
   ok
@@ -4071,17 +4198,17 @@ def pool_ops_aeneas.market_cache.Cache.load
     Name pattern: [pool_ops_aeneas::storage::write_state] -/
 @[rust_fun "pool_ops_aeneas::storage::write_state"]
 def pool_ops_aeneas.storage.write_state
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (hub_asset : common.types.pool.HubAssetKey)
   (state : common.types.pool.PoolStateRaw) :
   Result Unit
   := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let p ← aeneas_entrypoints_shim.Storage.persistent s
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let p ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
   let hak ←
     common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
-  aeneas_entrypoints_shim.Persistent.set p (common.types.pool.PoolKey.State
-    hak) state
+  entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set p
+    (common.types.pool.PoolKey.State hak) state
 
 /-- [pool_ops_aeneas::market_cache::report::{pool_ops_aeneas::market_cache::Cache}::snapshot]:
     Source: 'pool-ops/src/../../../../../contracts/pool/src/cache/report.rs', lines 34:4-34:56
@@ -4144,7 +4271,7 @@ def pool_ops_aeneas.market_cache.Cache.commit
   "pool_ops_aeneas::market_cache::{pool_ops_aeneas::market_cache::Cache}::env"]
 def pool_ops_aeneas.market_cache.Cache.impl.env
   (self : pool_ops_aeneas.market_cache.Cache) :
-  Result aeneas_entrypoints_shim.Env
+  Result entrypoints_soroban_sdk_aeneas_shim.Env
   := do
   ok self.env
 
@@ -4276,7 +4403,7 @@ def pool_ops_aeneas.market_cache.shares.Cache.accrue_revenue
     Name pattern: [pool_ops_aeneas::guards::fits_entry_ceiling] -/
 @[rust_fun "pool_ops_aeneas::guards::fits_entry_ceiling"]
 def pool_ops_aeneas.guards.fits_entry_ceiling
-  (env : aeneas_entrypoints_shim.Env) (scaled : common.math.fp.Ray)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (scaled : common.math.fp.Ray)
   (index : common.math.fp.Ray) :
   Result Bool
   := do
@@ -4302,7 +4429,7 @@ def pool_ops_aeneas.guards.fits_entry_ceiling
     Name pattern: [pool_ops_aeneas::guards::require_within_entry_ceiling] -/
 @[rust_fun "pool_ops_aeneas::guards::require_within_entry_ceiling"]
 def pool_ops_aeneas.guards.require_within_entry_ceiling
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (cache : pool_ops_aeneas.market_cache.Cache) :
   Result Unit
   := do
@@ -4320,7 +4447,7 @@ def pool_ops_aeneas.guards.require_within_entry_ceiling
     Name pattern: [pool_ops_aeneas::interest::accrue_chunk] -/
 @[rust_fun "pool_ops_aeneas::interest::accrue_chunk"]
 def pool_ops_aeneas.interest.accrue_chunk
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (cache : pool_ops_aeneas.market_cache.Cache) (delta_ms : Std.U64) :
   Result (Bool × pool_ops_aeneas.market_cache.Cache)
   := do
@@ -4346,7 +4473,7 @@ def pool_ops_aeneas.interest.accrue_chunk
     Name pattern: [pool_ops_aeneas::interest::global_sync] -/
 @[rust_loop_body, rust_fun "pool_ops_aeneas::interest::global_sync"]
 def pool_ops_aeneas.interest.global_sync_loop.body
-  (env : aeneas_entrypoints_shim.Env) (remaining : Std.U64)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (remaining : Std.U64)
   (cache : pool_ops_aeneas.market_cache.Cache) (value_capped : Bool) :
   Result (ControlFlow (Std.U64 × pool_ops_aeneas.market_cache.Cache × Bool)
     (pool_ops_aeneas.market_cache.Cache × Bool))
@@ -4375,7 +4502,7 @@ def pool_ops_aeneas.interest.global_sync_loop.body
     Name pattern: [pool_ops_aeneas::interest::global_sync] -/
 @[rust_loop, rust_fun "pool_ops_aeneas::interest::global_sync"]
 def pool_ops_aeneas.interest.global_sync_loop
-  (remaining : Std.U64) (env : aeneas_entrypoints_shim.Env)
+  (remaining : Std.U64) (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (cache : pool_ops_aeneas.market_cache.Cache) (value_capped : Bool) :
   Result (pool_ops_aeneas.market_cache.Cache × Bool)
   := do
@@ -4390,7 +4517,7 @@ def pool_ops_aeneas.interest.global_sync_loop
     Name pattern: [pool_ops_aeneas::interest::global_sync] -/
 @[rust_fun "pool_ops_aeneas::interest::global_sync"]
 def pool_ops_aeneas.interest.global_sync
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (cache : pool_ops_aeneas.market_cache.Cache) :
   Result pool_ops_aeneas.market_cache.Cache
   := do
@@ -4433,12 +4560,12 @@ def pool_ops_aeneas.interest.add_protocol_revenue
     Name pattern: [pool_ops_aeneas::ops::flash::require_balance] -/
 @[rust_fun "pool_ops_aeneas::ops::flash::require_balance"]
 def pool_ops_aeneas.ops.flash.require_balance
-  (env : aeneas_entrypoints_shim.Env)
-  (asset : aeneas_entrypoints_shim.token.Client)
-  (pool : aeneas_entrypoints_shim.Address) (expected : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (asset : entrypoints_soroban_sdk_aeneas_shim.token.Client)
+  (pool : entrypoints_soroban_sdk_aeneas_shim.Address) (expected : Std.I128) :
   Result Unit
   := do
-  let i ← aeneas_entrypoints_shim.token.Client.balance asset pool
+  let i ← entrypoints_soroban_sdk_aeneas_shim.token.Client.balance asset pool
   massert (i = expected)
 
 /-- [pool_ops_aeneas::ops::flash::collect_repayment]:
@@ -4446,17 +4573,19 @@ def pool_ops_aeneas.ops.flash.require_balance
     Name pattern: [pool_ops_aeneas::ops::flash::collect_repayment] -/
 @[rust_fun "pool_ops_aeneas::ops::flash::collect_repayment"]
 def pool_ops_aeneas.ops.flash.collect_repayment
-  (env : aeneas_entrypoints_shim.Env)
-  (asset : aeneas_entrypoints_shim.token.Client)
-  (pool : aeneas_entrypoints_shim.Address)
-  (receiver : aeneas_entrypoints_shim.Address)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (asset : entrypoints_soroban_sdk_aeneas_shim.token.Client)
+  (pool : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (receiver : entrypoints_soroban_sdk_aeneas_shim.Address)
   (terms : pool_ops_aeneas.ops.flash.FlashTerms) :
   Result Unit
   := do
-  let i ← aeneas_entrypoints_shim.token.Client.allowance asset receiver pool
+  let i ←
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.allowance asset receiver
+      pool
   massert (i >= terms.total_repayment)
-  aeneas_entrypoints_shim.token.Client.transfer_from asset pool receiver pool
-    terms.total_repayment
+  entrypoints_soroban_sdk_aeneas_shim.token.Client.transfer_from asset pool
+    receiver pool terms.total_repayment
   pool_ops_aeneas.ops.flash.require_balance env asset pool
     terms.balance_after_repayment
 
@@ -4465,23 +4594,27 @@ def pool_ops_aeneas.ops.flash.collect_repayment
     Name pattern: [pool_ops_aeneas::ops::flash::invoke_receiver] -/
 @[rust_fun "pool_ops_aeneas::ops::flash::invoke_receiver"]
 def pool_ops_aeneas.ops.flash.invoke_receiver
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (cache : pool_ops_aeneas.market_cache.Cache)
-  (receiver : aeneas_entrypoints_shim.Address)
-  (initiator : aeneas_entrypoints_shim.Address) (amount : Std.I128)
-  (fee : Std.I128) (pool : aeneas_entrypoints_shim.Address)
-  (data : aeneas_entrypoints_shim.Bytes) :
+  (receiver : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (initiator : entrypoints_soroban_sdk_aeneas_shim.Address) (amount : Std.I128)
+  (fee : Std.I128) (pool : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (data : entrypoints_soroban_sdk_aeneas_shim.Bytes) :
   Result Unit
   := do
-  let s ← aeneas_entrypoints_shim.Symbol.new env (toStr "execute_flash_loan")
+  let s ←
+    entrypoints_soroban_sdk_aeneas_shim.Symbol.new env (toStr
+      "execute_flash_loan")
   let mp ← pool_ops_aeneas.market_cache.Cache.impl.params cache
   let a ←
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone mp.asset_id
-  let a1 ← aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone pool
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      mp.asset_id
+  let a1 ←
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone pool
   let v ←
-    TupleABCDE2F.Insts.Aeneas_entrypoints_shimIntoValEnvVecVal.into_val
+    TupleT0T1T2T3T4T5.Insts.Entrypoints_soroban_sdk_aeneas_shimIntoValEnvVecVal.into_val
       (initiator, a, amount, fee, a1, data) env
-  aeneas_entrypoints_shim.Env.invoke_contract Unit env receiver s v
+  entrypoints_soroban_sdk_aeneas_shim.Env.invoke_contract Unit env receiver s v
 
 /-- [pool_ops_aeneas::ops::flash::book_fee]:
     Source: 'pool-ops/src/../../../../../contracts/pool/src/ops/flash.rs', lines 124:0-124:52
@@ -4503,7 +4636,7 @@ def pool_ops_aeneas.ops.flash.book_fee
     Name pattern: [pool_ops_aeneas::ops::flash::finalize] -/
 @[rust_fun "pool_ops_aeneas::ops::flash::finalize"]
 def pool_ops_aeneas.ops.flash.finalize
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (cache : pool_ops_aeneas.market_cache.Cache) (fee : Std.I128) :
   Result pool_ops_aeneas.market_cache.Cache
   := do
@@ -4593,8 +4726,8 @@ def
     Name pattern: [pool_ops_aeneas::ops::flash::terms] -/
 @[rust_fun "pool_ops_aeneas::ops::flash::terms"]
 def pool_ops_aeneas.ops.flash.terms
-  (env : aeneas_entrypoints_shim.Env) (amount : Std.I128) (fee_bps : Std.U32)
-  (pre_balance : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (fee_bps : Std.U32) (pre_balance : Std.I128) :
   Result pool_ops_aeneas.ops.flash.FlashTerms
   := do
   let i ← I128.Insts.CoreConvertFromU32.from fee_bps
@@ -4630,7 +4763,7 @@ def pool_ops_aeneas.ops.flash.terms
     Name pattern: [pool_ops_aeneas::ops::renewed_market] -/
 @[rust_fun "pool_ops_aeneas::ops::renewed_market"]
 def pool_ops_aeneas.ops.renewed_market
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (hub_asset : common.types.pool.HubAssetKey) :
   Result pool_ops_aeneas.market_cache.Cache
   := do
@@ -4642,7 +4775,7 @@ def pool_ops_aeneas.ops.renewed_market
     Name pattern: [pool_ops_aeneas::ops::flash::prepare] -/
 @[rust_fun "pool_ops_aeneas::ops::flash::prepare"]
 def pool_ops_aeneas.ops.flash.prepare
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (hub_asset : common.types.pool.HubAssetKey) (amount : Std.I128) :
   Result pool_ops_aeneas.market_cache.Cache
   := do
@@ -4658,21 +4791,26 @@ def pool_ops_aeneas.ops.flash.prepare
     Name pattern: [pool_ops_aeneas::ops::flash::apply] -/
 @[rust_fun "pool_ops_aeneas::ops::flash::apply"]
 def pool_ops_aeneas.ops.flash.apply
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (hub_asset : common.types.pool.HubAssetKey)
-  (initiator : aeneas_entrypoints_shim.Address)
-  (receiver : aeneas_entrypoints_shim.Address) (amount : Std.I128)
-  (data : aeneas_entrypoints_shim.Bytes) :
+  (initiator : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (receiver : entrypoints_soroban_sdk_aeneas_shim.Address) (amount : Std.I128)
+  (data : entrypoints_soroban_sdk_aeneas_shim.Bytes) :
   Result Std.I128
   := do
   let cache ← pool_ops_aeneas.ops.flash.prepare env hub_asset amount
   common.validation.require_wasm_receiver env receiver
-  let pool ← aeneas_entrypoints_shim.Env.current_contract_address env
+  let pool ←
+    entrypoints_soroban_sdk_aeneas_shim.Env.current_contract_address env
   let mp ← pool_ops_aeneas.market_cache.Cache.impl.params cache
-  let asset ← aeneas_entrypoints_shim.token.Client.new env mp.asset_id
-  let i ← aeneas_entrypoints_shim.token.Client.balance asset pool
+  let asset ←
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.new env mp.asset_id
+  let i ← entrypoints_soroban_sdk_aeneas_shim.token.Client.balance asset pool
   let terms ← pool_ops_aeneas.ops.flash.terms env amount mp.flashloan_fee i
-  aeneas_entrypoints_shim.token.Client.transfer asset pool receiver amount
+  entrypoints_soroban_sdk_aeneas_shim.token.Client.transfer
+    (core.convert.IntoFrom
+    entrypoints_soroban_sdk_aeneas_shim.MuxedAddress.Insts.CoreConvertFromShared0Address)
+    asset pool receiver amount
   pool_ops_aeneas.ops.flash.require_balance env asset pool
     terms.balance_after_payout
   pool_ops_aeneas.ops.flash.invoke_receiver env cache receiver initiator amount
@@ -4688,14 +4826,15 @@ def pool_ops_aeneas.ops.flash.apply
     Name pattern: [pool_ops_aeneas::ops::market::create] -/
 @[rust_fun "pool_ops_aeneas::ops::market::create"]
 def pool_ops_aeneas.ops.market.create
-  (env : aeneas_entrypoints_shim.Env) (hub_id : Std.U32)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (hub_id : Std.U32)
   (params : common.types.pool.MarketParamsRaw) :
   Result Unit
   := do
   common.ttl.renew_instance env
   common.types.pool.MarketParamsRaw.verify params env
   let a ←
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone params.asset_id
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      params.asset_id
   let b ← pool_ops_aeneas.storage.market_exists env { hub_id, asset := a }
   massert (¬ b)
   pool_ops_aeneas.storage.write_params env { hub_id, asset := a } params
@@ -4718,7 +4857,7 @@ def pool_ops_aeneas.ops.market.create
     Name pattern: [pool_ops_aeneas::ops::market::replace_rate_model] -/
 @[rust_fun "pool_ops_aeneas::ops::market::replace_rate_model"]
 def pool_ops_aeneas.ops.market.replace_rate_model
-  (env : aeneas_entrypoints_shim.Env)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
   (hub_asset : common.types.pool.HubAssetKey)
   (model : common.types.pool.InterestRateModel) :
   Result Unit
@@ -4735,13 +4874,14 @@ def pool_ops_aeneas.ops.market.replace_rate_model
     Name pattern: [pool_ops_aeneas::ops::market::accrue] -/
 @[rust_loop_body, rust_fun "pool_ops_aeneas::ops::market::accrue"]
 def pool_ops_aeneas.ops.market.accrue_loop.body
-  (env : aeneas_entrypoints_shim.Env)
-  (iter : aeneas_entrypoints_shim.VecIter common.types.pool.HubAssetKey) :
-  Result (ControlFlow (aeneas_entrypoints_shim.VecIter
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (iter : entrypoints_soroban_sdk_aeneas_shim.VecIter
+  common.types.pool.HubAssetKey) :
+  Result (ControlFlow (entrypoints_soroban_sdk_aeneas_shim.VecIter
     common.types.pool.HubAssetKey) Unit)
   := do
   let (o, iter1) ←
-    aeneas_entrypoints_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next
+    entrypoints_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next
       iter
   match o with
   | none => ok (done ())
@@ -4757,8 +4897,9 @@ def pool_ops_aeneas.ops.market.accrue_loop.body
     Name pattern: [pool_ops_aeneas::ops::market::accrue] -/
 @[rust_loop, rust_fun "pool_ops_aeneas::ops::market::accrue"]
 def pool_ops_aeneas.ops.market.accrue_loop
-  (iter : aeneas_entrypoints_shim.VecIter common.types.pool.HubAssetKey)
-  (env : aeneas_entrypoints_shim.Env) :
+  (iter : entrypoints_soroban_sdk_aeneas_shim.VecIter
+  common.types.pool.HubAssetKey)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) :
   Result Unit
   := do
   loop
@@ -4770,12 +4911,13 @@ def pool_ops_aeneas.ops.market.accrue_loop
     Name pattern: [pool_ops_aeneas::ops::market::accrue] -/
 @[rust_fun "pool_ops_aeneas::ops::market::accrue"]
 def pool_ops_aeneas.ops.market.accrue
-  (env : aeneas_entrypoints_shim.Env)
-  (hub_assets : aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (hub_assets : entrypoints_soroban_sdk_aeneas_shim.Vec
+  common.types.pool.HubAssetKey) :
   Result Unit
   := do
   common.ttl.renew_instance env
-  let iter ← aeneas_entrypoints_shim.Vec.iter hub_assets
+  let iter ← entrypoints_soroban_sdk_aeneas_shim.Vec.iter hub_assets
   pool_ops_aeneas.ops.market.accrue_loop iter env
 
 /-- [swap_agg_aeneas::constants::RESIDUAL_DUST_FLOOR]
@@ -4813,22 +4955,26 @@ def swap_agg_aeneas.constants.residual_allowance
     Name pattern: [swap_agg_aeneas::execute::ensure_trustline] -/
 @[rust_fun "swap_agg_aeneas::execute::ensure_trustline"]
 def swap_agg_aeneas.execute.ensure_trustline
-  (env : aeneas_entrypoints_shim.Env) (token : aeneas_entrypoints_shim.Address)
-  (receiver : aeneas_entrypoints_shim.Address) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (token : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (receiver : entrypoints_soroban_sdk_aeneas_shim.Address) :
   Result Unit
   := do
-  let o ← aeneas_entrypoints_shim.Address.executable token
+  let o ← entrypoints_soroban_sdk_aeneas_shim.Address.executable token
   let b ←
     core.cmp.PartialEq.ne.trait_default
       (core.option.Option.Insts.CoreCmpPartialEqOption
-      aeneas_entrypoints_shim.Executable.Insts.CoreCmpPartialEqExecutable) o
-      (some aeneas_entrypoints_shim.Executable.StellarAsset)
+      entrypoints_soroban_sdk_aeneas_shim.Executable.Insts.CoreCmpPartialEqExecutable)
+      o (some entrypoints_soroban_sdk_aeneas_shim.Executable.StellarAsset)
   if b
   then ok ()
   else
-    let sac ← aeneas_entrypoints_shim.token.StellarAssetClient.new env token
+    let sac ←
+      entrypoints_soroban_sdk_aeneas_shim.token.StellarAssetClient.new env
+        token
     let _ ←
-      aeneas_entrypoints_shim.token.StellarAssetClient.try_trust sac receiver
+      entrypoints_soroban_sdk_aeneas_shim.StellarAssetClient.try_trust sac
+        receiver
     ok ()
 
 /-- [swap_agg_aeneas::fees::{swap_agg_aeneas::fees::FeeBucket}::key]:
@@ -4837,7 +4983,7 @@ def swap_agg_aeneas.execute.ensure_trustline
 @[rust_fun "swap_agg_aeneas::fees::{swap_agg_aeneas::fees::FeeBucket}::key"]
 def swap_agg_aeneas.fees.FeeBucket.key
   (self : swap_agg_aeneas.fees.FeeBucket)
-  (token : aeneas_entrypoints_shim.Address) :
+  (token : entrypoints_soroban_sdk_aeneas_shim.Address) :
   Result swap_agg_aeneas.types.DataKey
   := do
   match self with
@@ -4851,10 +4997,12 @@ def swap_agg_aeneas.fees.FeeBucket.key
     Name pattern: [swap_agg_aeneas::storage::set_static_fee_bps] -/
 @[rust_fun "swap_agg_aeneas::storage::set_static_fee_bps"]
 def swap_agg_aeneas.storage.set_static_fee_bps
-  (env : aeneas_entrypoints_shim.Env) (fee_bps : Std.U32) : Result Unit := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let i ← aeneas_entrypoints_shim.Storage.instance s
-  aeneas_entrypoints_shim.Instance.set i
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (fee_bps : Std.U32) :
+  Result Unit
+  := do
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let i ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.instance s
+  entrypoints_soroban_sdk_aeneas_shim.storage.Instance.set i
     swap_agg_aeneas.types.DataKey.StaticFeeBps fee_bps
 
 /-- [swap_agg_aeneas::fees::set_static_fee]:
@@ -4862,7 +5010,9 @@ def swap_agg_aeneas.storage.set_static_fee_bps
     Name pattern: [swap_agg_aeneas::fees::set_static_fee] -/
 @[rust_fun "swap_agg_aeneas::fees::set_static_fee"]
 def swap_agg_aeneas.fees.set_static_fee
-  (env : aeneas_entrypoints_shim.Env) (fee_bps : Std.U32) : Result Unit := do
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (fee_bps : Std.U32) :
+  Result Unit
+  := do
   massert (¬ (fee_bps > swap_agg_aeneas.constants.FEE_CAP))
   swap_agg_aeneas.storage.set_static_fee_bps env fee_bps
 
@@ -4871,11 +5021,11 @@ def swap_agg_aeneas.fees.set_static_fee
     Name pattern: [swap_agg_aeneas::storage::static_fee_bps] -/
 @[rust_fun "swap_agg_aeneas::storage::static_fee_bps"]
 def swap_agg_aeneas.storage.static_fee_bps
-  (env : aeneas_entrypoints_shim.Env) : Result Std.U32 := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let i ← aeneas_entrypoints_shim.Storage.instance s
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) : Result Std.U32 := do
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let i ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.instance s
   let o ←
-    aeneas_entrypoints_shim.Instance.get Std.U32 i
+    entrypoints_soroban_sdk_aeneas_shim.storage.Instance.get Std.U32 i
       swap_agg_aeneas.types.DataKey.StaticFeeBps
   ok (core.option.Option.unwrap_or o 0#u32)
 
@@ -4909,7 +5059,7 @@ def
     Name pattern: [swap_agg_aeneas::fees::checked_protocol_fee_bps] -/
 @[rust_fun "swap_agg_aeneas::fees::checked_protocol_fee_bps"]
 def swap_agg_aeneas.fees.checked_protocol_fee_bps
-  (env : aeneas_entrypoints_shim.Env) (referral_bps : Std.U32)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (referral_bps : Std.U32)
   (protocol_bps : Option Std.U32) :
   Result Std.U32
   := do
@@ -4929,11 +5079,13 @@ def swap_agg_aeneas.fees.checked_protocol_fee_bps
   "swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::balance_of"]
 def swap_agg_aeneas.vault.Vault.balance_of
   (self : swap_agg_aeneas.vault.Vault)
-  (token : aeneas_entrypoints_shim.Address) :
+  (token : entrypoints_soroban_sdk_aeneas_shim.Address) :
   Result Std.I128
   := do
-  let a ← aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone token
-  let o ← aeneas_entrypoints_shim.Map.get self.balances a
+  let a ←
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      token
+  let o ← entrypoints_soroban_sdk_aeneas_shim.Map.get self.balances a
   ok (core.option.Option.unwrap_or o 0#i128)
 
 /-- [swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::withdraw]:
@@ -4944,7 +5096,7 @@ def swap_agg_aeneas.vault.Vault.balance_of
   "swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::withdraw"]
 def swap_agg_aeneas.vault.Vault.withdraw
   (self : swap_agg_aeneas.vault.Vault)
-  (token : aeneas_entrypoints_shim.Address) (amount : Std.I128) :
+  (token : entrypoints_soroban_sdk_aeneas_shim.Address) (amount : Std.I128) :
   Result swap_agg_aeneas.vault.Vault
   := do
   massert ((amount = 0#i128) || (¬ (amount < 0#i128)))
@@ -4953,9 +5105,11 @@ def swap_agg_aeneas.vault.Vault.withdraw
   else
     let current ← swap_agg_aeneas.vault.Vault.balance_of self token
     massert (¬ (current < amount))
-    let a ← aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone token
+    let a ←
+      entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+        token
     let i ← current - amount
-    let m ← aeneas_entrypoints_shim.Map.set self.balances a i
+    let m ← entrypoints_soroban_sdk_aeneas_shim.Map.set self.balances a i
     ok { self with balances := m }
 
 /-- [swap_agg_aeneas::storage::extend_persistent]:
@@ -4963,14 +5117,15 @@ def swap_agg_aeneas.vault.Vault.withdraw
     Name pattern: [swap_agg_aeneas::storage::extend_persistent] -/
 @[rust_fun "swap_agg_aeneas::storage::extend_persistent"]
 def swap_agg_aeneas.storage.extend_persistent
-  (env : aeneas_entrypoints_shim.Env) (key : swap_agg_aeneas.types.DataKey) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (key : swap_agg_aeneas.types.DataKey) :
   Result Unit
   := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let p ← aeneas_entrypoints_shim.Storage.persistent s
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let p ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
   let i ← common.constants.shared.TTL_THRESHOLD_SHARED
   let i1 ← common.constants.shared.TTL_BUMP_SHARED
-  aeneas_entrypoints_shim.Persistent.extend_ttl p key i i1
+  entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.extend_ttl p key i i1
 
 /-- [swap_agg_aeneas::math::checked_add::{impl core::ops::function::FnOnce<(), i128> for swap_agg_aeneas::math::checked_add::{closure}<'_0, '_1>}::call_once]:
     Source: 'swap-agg/src/../../../../../contracts/swap-aggregator/src/math.rs', lines 12:24-12:26
@@ -5002,7 +5157,8 @@ def
     Name pattern: [swap_agg_aeneas::math::checked_add] -/
 @[rust_fun "swap_agg_aeneas::math::checked_add"]
 def swap_agg_aeneas.math.checked_add
-  (env : aeneas_entrypoints_shim.Env) (lhs : Std.I128) (rhs : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (lhs : Std.I128)
+  (rhs : Std.I128) :
   Result Std.I128
   := do
   let o ← lift (I128.checked_add lhs rhs)
@@ -5015,24 +5171,26 @@ def swap_agg_aeneas.math.checked_add
     Name pattern: [swap_agg_aeneas::storage::reserve] -/
 @[rust_fun "swap_agg_aeneas::storage::reserve"]
 def swap_agg_aeneas.storage.reserve
-  (env : aeneas_entrypoints_shim.Env) (token : aeneas_entrypoints_shim.Address)
-  (amount : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (token : entrypoints_soroban_sdk_aeneas_shim.Address) (amount : Std.I128) :
   Result Unit
   := do
   massert (¬ (amount < 0#i128))
   if amount = 0#i128
   then ok ()
   else
-    let a ← aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone token
-    let s ← aeneas_entrypoints_shim.Env.storage env
-    let p ← aeneas_entrypoints_shim.Storage.persistent s
+    let a ←
+      entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+        token
+    let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+    let p ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
     let o ←
-      aeneas_entrypoints_shim.Persistent.get Std.I128 p
+      entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get Std.I128 p
         (swap_agg_aeneas.types.DataKey.ReservedTotal a)
     let current ← lift (core.option.Option.unwrap_or o 0#i128)
     let next ← swap_agg_aeneas.math.checked_add env current amount
-    let p1 ← aeneas_entrypoints_shim.Storage.persistent s
-    aeneas_entrypoints_shim.Persistent.set p1
+    let p1 ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set p1
       (swap_agg_aeneas.types.DataKey.ReservedTotal a) next
     swap_agg_aeneas.storage.extend_persistent env
       (swap_agg_aeneas.types.DataKey.ReservedTotal a)
@@ -5042,17 +5200,18 @@ def swap_agg_aeneas.storage.reserve
     Name pattern: [swap_agg_aeneas::storage::credit_bucket] -/
 @[rust_fun "swap_agg_aeneas::storage::credit_bucket"]
 def swap_agg_aeneas.storage.credit_bucket
-  (env : aeneas_entrypoints_shim.Env) (key : swap_agg_aeneas.types.DataKey)
-  (amount : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (key : swap_agg_aeneas.types.DataKey) (amount : Std.I128) :
   Result Unit
   := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let p ← aeneas_entrypoints_shim.Storage.persistent s
-  let o ← aeneas_entrypoints_shim.Persistent.get Std.I128 p key
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let p ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
+  let o ←
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get Std.I128 p key
   let cur ← lift (core.option.Option.unwrap_or o 0#i128)
   let next ← swap_agg_aeneas.math.checked_add env cur amount
-  let p1 ← aeneas_entrypoints_shim.Storage.persistent s
-  aeneas_entrypoints_shim.Persistent.set p1 key next
+  let p1 ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
+  entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set p1 key next
   swap_agg_aeneas.storage.extend_persistent env key
 
 /-- [swap_agg_aeneas::storage::accumulate_swap_fees]:
@@ -5060,9 +5219,9 @@ def swap_agg_aeneas.storage.credit_bucket
     Name pattern: [swap_agg_aeneas::storage::accumulate_swap_fees] -/
 @[rust_fun "swap_agg_aeneas::storage::accumulate_swap_fees"]
 def swap_agg_aeneas.storage.accumulate_swap_fees
-  (env : aeneas_entrypoints_shim.Env) (token : aeneas_entrypoints_shim.Address)
-  (referral_id : Std.U64) (static_amount : Std.I128)
-  (referral_amount : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (token : entrypoints_soroban_sdk_aeneas_shim.Address) (referral_id : Std.U64)
+  (static_amount : Std.I128) (referral_amount : Std.I128) :
   Result Unit
   := do
   let reserved ←
@@ -5070,7 +5229,8 @@ def swap_agg_aeneas.storage.accumulate_swap_fees
     then
       do
       let a ←
-        aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone token
+        entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+          token
       swap_agg_aeneas.storage.credit_bucket env
         (swap_agg_aeneas.types.DataKey.AdminFee a) static_amount
       swap_agg_aeneas.math.checked_add env 0#i128 static_amount
@@ -5080,7 +5240,8 @@ def swap_agg_aeneas.storage.accumulate_swap_fees
     then
       do
       let a ←
-        aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone token
+        entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+          token
       swap_agg_aeneas.storage.credit_bucket env
         (swap_agg_aeneas.types.DataKey.ReferralFee referral_id a)
         referral_amount
@@ -5093,13 +5254,13 @@ def swap_agg_aeneas.storage.accumulate_swap_fees
     Name pattern: [swap_agg_aeneas::storage::try_load_referral] -/
 @[rust_fun "swap_agg_aeneas::storage::try_load_referral"]
 def swap_agg_aeneas.storage.try_load_referral
-  (env : aeneas_entrypoints_shim.Env) (id : Std.U64) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (id : Std.U64) :
   Result (Option swap_aggregator_interface.ReferralConfig)
   := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let p ← aeneas_entrypoints_shim.Storage.persistent s
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let p ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
   let v ←
-    aeneas_entrypoints_shim.Persistent.get
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get
       swap_aggregator_interface.ReferralConfig p
       (swap_agg_aeneas.types.DataKey.Referral id)
   let b := core.option.Option.is_some v
@@ -5140,7 +5301,8 @@ def
     Name pattern: [swap_agg_aeneas::math::checked_mul] -/
 @[rust_fun "swap_agg_aeneas::math::checked_mul"]
 def swap_agg_aeneas.math.checked_mul
-  (env : aeneas_entrypoints_shim.Env) (lhs : Std.I128) (rhs : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (lhs : Std.I128)
+  (rhs : Std.I128) :
   Result Std.I128
   := do
   let o ← lift (I128.checked_mul lhs rhs)
@@ -5153,8 +5315,8 @@ def swap_agg_aeneas.math.checked_mul
     Name pattern: [swap_agg_aeneas::fees::fee_amount] -/
 @[rust_fun "swap_agg_aeneas::fees::fee_amount"]
 def swap_agg_aeneas.fees.fee_amount
-  (env : aeneas_entrypoints_shim.Env) (balance : Std.I128) (fee_bps : Std.U32)
-  :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (balance : Std.I128)
+  (fee_bps : Std.U32) :
   Result Std.I128
   := do
   let i ← lift (UScalar.hcast .I128 fee_bps)
@@ -5192,7 +5354,7 @@ def
     Name pattern: [swap_agg_aeneas::fees::fee_amounts] -/
 @[rust_fun "swap_agg_aeneas::fees::fee_amounts"]
 def swap_agg_aeneas.fees.fee_amounts
-  (env : aeneas_entrypoints_shim.Env) (amount : Std.I128)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
   (referral_id : Std.U64) :
   Result (Std.I128 × Std.I128)
   := do
@@ -5222,8 +5384,10 @@ def swap_agg_aeneas.fees.fee_amounts
     Name pattern: [swap_agg_aeneas::fees::apply_fees_on_token] -/
 @[rust_fun "swap_agg_aeneas::fees::apply_fees_on_token"]
 def swap_agg_aeneas.fees.apply_fees_on_token
-  (env : aeneas_entrypoints_shim.Env) (vault : swap_agg_aeneas.vault.Vault)
-  (token : aeneas_entrypoints_shim.Address) (referral_id : Std.U64) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (vault : swap_agg_aeneas.vault.Vault)
+  (token : entrypoints_soroban_sdk_aeneas_shim.Address) (referral_id : Std.U64)
+  :
   Result ((Std.I128 × Std.I128) × swap_agg_aeneas.vault.Vault)
   := do
   let i ← swap_agg_aeneas.vault.Vault.balance_of vault token
@@ -5243,8 +5407,9 @@ def swap_agg_aeneas.fees.apply_fees_on_token
     Name pattern: [swap_agg_aeneas::fees::accrue_fixed_output_fees] -/
 @[rust_fun "swap_agg_aeneas::fees::accrue_fixed_output_fees"]
 def swap_agg_aeneas.fees.accrue_fixed_output_fees
-  (env : aeneas_entrypoints_shim.Env) (vault : swap_agg_aeneas.vault.Vault)
-  (token : aeneas_entrypoints_shim.Address) (referral_id : Std.U64)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (vault : swap_agg_aeneas.vault.Vault)
+  (token : entrypoints_soroban_sdk_aeneas_shim.Address) (referral_id : Std.U64)
   (payout : Std.I128) (p : (Std.I128 × Std.I128)) :
   Result ((Std.I128 × Std.I128) × swap_agg_aeneas.vault.Vault)
   := do
@@ -5265,27 +5430,29 @@ def swap_agg_aeneas.fees.accrue_fixed_output_fees
     Name pattern: [swap_agg_aeneas::storage::release] -/
 @[rust_fun "swap_agg_aeneas::storage::release"]
 def swap_agg_aeneas.storage.release
-  (env : aeneas_entrypoints_shim.Env) (token : aeneas_entrypoints_shim.Address)
-  (amount : Std.I128) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (token : entrypoints_soroban_sdk_aeneas_shim.Address) (amount : Std.I128) :
   Result Unit
   := do
-  let a ← aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone token
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let p ← aeneas_entrypoints_shim.Storage.persistent s
+  let a ←
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      token
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let p ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
   let o ←
-    aeneas_entrypoints_shim.Persistent.get Std.I128 p
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get Std.I128 p
       (swap_agg_aeneas.types.DataKey.ReservedTotal a)
   let current ← lift (core.option.Option.unwrap_or o 0#i128)
   massert (¬ (current < amount))
   let next ← current - amount
   if next = 0#i128
   then
-    let p1 ← aeneas_entrypoints_shim.Storage.persistent s
-    aeneas_entrypoints_shim.Persistent.remove p1
+    let p1 ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.remove p1
       (swap_agg_aeneas.types.DataKey.ReservedTotal a)
   else
-    let p1 ← aeneas_entrypoints_shim.Storage.persistent s
-    aeneas_entrypoints_shim.Persistent.set p1
+    let p1 ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set p1
       (swap_agg_aeneas.types.DataKey.ReservedTotal a) next
     swap_agg_aeneas.storage.extend_persistent env
       (swap_agg_aeneas.types.DataKey.ReservedTotal a)
@@ -5295,8 +5462,9 @@ def swap_agg_aeneas.storage.release
     Name pattern: [swap_agg_aeneas::storage::bucket_token] -/
 @[rust_fun "swap_agg_aeneas::storage::bucket_token"]
 def swap_agg_aeneas.storage.bucket_token
-  (env : aeneas_entrypoints_shim.Env) (key : swap_agg_aeneas.types.DataKey) :
-  Result aeneas_entrypoints_shim.Address
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (key : swap_agg_aeneas.types.DataKey) :
+  Result entrypoints_soroban_sdk_aeneas_shim.Address
   := do
   let token ←
     match key with
@@ -5307,24 +5475,26 @@ def swap_agg_aeneas.storage.bucket_token
     | swap_agg_aeneas.types.DataKey.AdminFee token1 => ok token1
     | swap_agg_aeneas.types.DataKey.ReferralFee _ token1 => ok token1
     | swap_agg_aeneas.types.DataKey.ReservedTotal _ => fail panic
-  aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone token
+  entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone token
 
 /-- [swap_agg_aeneas::storage::take_fee_bucket]:
     Source: 'swap-agg/src/../../../../../contracts/swap-aggregator/src/storage.rs', lines 147:0-147:63
     Name pattern: [swap_agg_aeneas::storage::take_fee_bucket] -/
 @[rust_fun "swap_agg_aeneas::storage::take_fee_bucket"]
 def swap_agg_aeneas.storage.take_fee_bucket
-  (env : aeneas_entrypoints_shim.Env) (key : swap_agg_aeneas.types.DataKey) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (key : swap_agg_aeneas.types.DataKey) :
   Result Std.I128
   := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let p ← aeneas_entrypoints_shim.Storage.persistent s
-  let o ← aeneas_entrypoints_shim.Persistent.get Std.I128 p key
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let p ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
+  let o ←
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get Std.I128 p key
   let amount ← lift (core.option.Option.unwrap_or o 0#i128)
   if amount > 0#i128
   then
-    let p1 ← aeneas_entrypoints_shim.Storage.persistent s
-    aeneas_entrypoints_shim.Persistent.remove p1 key
+    let p1 ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.remove p1 key
     let a ← swap_agg_aeneas.storage.bucket_token env key
     swap_agg_aeneas.storage.release env a amount
     ok amount
@@ -5335,10 +5505,11 @@ def swap_agg_aeneas.storage.take_fee_bucket
     Name pattern: [swap_agg_aeneas::fees::claim_fee_bucket] -/
 @[rust_loop_body, rust_fun "swap_agg_aeneas::fees::claim_fee_bucket"]
 def swap_agg_aeneas.fees.claim_fee_bucket_loop.body
-  (env : aeneas_entrypoints_shim.Env)
-  (router : aeneas_entrypoints_shim.Address)
-  (recipient : aeneas_entrypoints_shim.Address)
-  (tokens : aeneas_entrypoints_shim.Vec aeneas_entrypoints_shim.Address)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (router : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (recipient : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (tokens : entrypoints_soroban_sdk_aeneas_shim.Vec
+  entrypoints_soroban_sdk_aeneas_shim.Address)
   (bucket : swap_agg_aeneas.fees.FeeBucket)
   (iter : core.ops.range.Range Std.U32) :
   Result (ControlFlow (core.ops.range.Range Std.U32) Unit)
@@ -5348,15 +5519,21 @@ def swap_agg_aeneas.fees.claim_fee_bucket_loop.body
   match o with
   | none => ok (done ())
   | some i =>
-    let token ← aeneas_entrypoints_shim.Vec.get_unchecked tokens i
-    let a ← aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone token
+    let token ←
+      entrypoints_soroban_sdk_aeneas_shim.Vec.get_unchecked tokens i
+    let a ←
+      entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+        token
     let key ← swap_agg_aeneas.fees.FeeBucket.key bucket a
     let amount ← swap_agg_aeneas.storage.take_fee_bucket env key
     if amount > 0#i128
     then
       swap_agg_aeneas.execute.ensure_trustline env token recipient
-      let c ← aeneas_entrypoints_shim.token.Client.new env token
-      aeneas_entrypoints_shim.token.Client.transfer c router recipient amount
+      let c ← entrypoints_soroban_sdk_aeneas_shim.token.Client.new env token
+      entrypoints_soroban_sdk_aeneas_shim.token.Client.transfer
+        (core.convert.IntoFrom
+        entrypoints_soroban_sdk_aeneas_shim.MuxedAddress.Insts.CoreConvertFromShared0Address)
+        c router recipient amount
       ok (cont iter1)
     else ok (cont iter1)
 
@@ -5365,10 +5542,12 @@ def swap_agg_aeneas.fees.claim_fee_bucket_loop.body
     Name pattern: [swap_agg_aeneas::fees::claim_fee_bucket] -/
 @[rust_loop, rust_fun "swap_agg_aeneas::fees::claim_fee_bucket"]
 def swap_agg_aeneas.fees.claim_fee_bucket_loop
-  (iter : core.ops.range.Range Std.U32) (env : aeneas_entrypoints_shim.Env)
-  (router : aeneas_entrypoints_shim.Address)
-  (recipient : aeneas_entrypoints_shim.Address)
-  (tokens : aeneas_entrypoints_shim.Vec aeneas_entrypoints_shim.Address)
+  (iter : core.ops.range.Range Std.U32)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (router : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (recipient : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (tokens : entrypoints_soroban_sdk_aeneas_shim.Vec
+  entrypoints_soroban_sdk_aeneas_shim.Address)
   (bucket : swap_agg_aeneas.fees.FeeBucket) :
   Result Unit
   := do
@@ -5382,14 +5561,15 @@ def swap_agg_aeneas.fees.claim_fee_bucket_loop
     Name pattern: [swap_agg_aeneas::fees::claim_fee_bucket] -/
 @[rust_fun "swap_agg_aeneas::fees::claim_fee_bucket"]
 def swap_agg_aeneas.fees.claim_fee_bucket
-  (env : aeneas_entrypoints_shim.Env)
-  (router : aeneas_entrypoints_shim.Address)
-  (recipient : aeneas_entrypoints_shim.Address)
-  (tokens : aeneas_entrypoints_shim.Vec aeneas_entrypoints_shim.Address)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (router : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (recipient : entrypoints_soroban_sdk_aeneas_shim.Address)
+  (tokens : entrypoints_soroban_sdk_aeneas_shim.Vec
+  entrypoints_soroban_sdk_aeneas_shim.Address)
   (bucket : swap_agg_aeneas.fees.FeeBucket) :
   Result Unit
   := do
-  let n ← aeneas_entrypoints_shim.Vec.len tokens
+  let n ← entrypoints_soroban_sdk_aeneas_shim.Vec.len tokens
   swap_agg_aeneas.fees.claim_fee_bucket_loop { start := 0#u32, «end» := n }
     env router recipient tokens bucket
 
@@ -5423,13 +5603,13 @@ def
     Name pattern: [swap_agg_aeneas::storage::load_referral] -/
 @[rust_fun "swap_agg_aeneas::storage::load_referral"]
 def swap_agg_aeneas.storage.load_referral
-  (env : aeneas_entrypoints_shim.Env) (id : Std.U64) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (id : Std.U64) :
   Result swap_aggregator_interface.ReferralConfig
   := do
-  let s ← aeneas_entrypoints_shim.Env.storage env
-  let p ← aeneas_entrypoints_shim.Storage.persistent s
+  let s ← entrypoints_soroban_sdk_aeneas_shim.Env.storage env
+  let p ← entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent s
   let o ←
-    aeneas_entrypoints_shim.Persistent.get
+    entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.get
       swap_aggregator_interface.ReferralConfig p
       (swap_agg_aeneas.types.DataKey.Referral id)
   let v ←
@@ -5445,9 +5625,10 @@ def swap_agg_aeneas.storage.load_referral
     Name pattern: [swap_agg_aeneas::fees::claim_referral_fees] -/
 @[rust_fun "swap_agg_aeneas::fees::claim_referral_fees"]
 def swap_agg_aeneas.fees.claim_referral_fees
-  (env : aeneas_entrypoints_shim.Env)
-  (router : aeneas_entrypoints_shim.Address) (id : Std.U64)
-  (tokens : aeneas_entrypoints_shim.Vec aeneas_entrypoints_shim.Address) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+  (router : entrypoints_soroban_sdk_aeneas_shim.Address) (id : Std.U64)
+  (tokens : entrypoints_soroban_sdk_aeneas_shim.Vec
+  entrypoints_soroban_sdk_aeneas_shim.Address) :
   Result Unit
   := do
   let cfg ← swap_agg_aeneas.storage.load_referral env id
@@ -5484,7 +5665,7 @@ def
     Name pattern: [swap_agg_aeneas::math::scale_amount] -/
 @[rust_fun "swap_agg_aeneas::math::scale_amount"]
 def swap_agg_aeneas.math.scale_amount
-  (env : aeneas_entrypoints_shim.Env) (amount : Std.I128)
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
   (numerator : Std.I128) (denominator : Std.I128)
   (rounding : common.math.RatioRounding) :
   Result Std.I128
@@ -5505,12 +5686,12 @@ def swap_agg_aeneas.math.scale_amount
     Visibility: public -/
 @[rust_fun "swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::new"]
 def swap_agg_aeneas.vault.Vault.new
-  (env : aeneas_entrypoints_shim.Env) :
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) :
   Result swap_agg_aeneas.vault.Vault
   := do
   let m ←
-    aeneas_entrypoints_shim.Map.new aeneas_entrypoints_shim.Address Std.I128
-      env
+    entrypoints_soroban_sdk_aeneas_shim.Map.new
+      entrypoints_soroban_sdk_aeneas_shim.Address Std.I128 env
   ok { env, balances := m, credited := m }
 
 /-- [swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::credited_of]:
@@ -5521,11 +5702,13 @@ def swap_agg_aeneas.vault.Vault.new
   "swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::credited_of"]
 def swap_agg_aeneas.vault.Vault.credited_of
   (self : swap_agg_aeneas.vault.Vault)
-  (token : aeneas_entrypoints_shim.Address) :
+  (token : entrypoints_soroban_sdk_aeneas_shim.Address) :
   Result Std.I128
   := do
-  let a ← aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone token
-  let o ← aeneas_entrypoints_shim.Map.get self.credited a
+  let a ←
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+      token
+  let o ← entrypoints_soroban_sdk_aeneas_shim.Map.get self.credited a
   ok (core.option.Option.unwrap_or o 0#i128)
 
 /-- [swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::deposit::{impl core::ops::function::FnOnce<(), i128> for swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::deposit::{closure#1}<'a, '_1, '_2, '_3>}::call_once]:
@@ -5586,7 +5769,7 @@ def
   "swap_agg_aeneas::vault::{swap_agg_aeneas::vault::Vault<'a>}::deposit"]
 def swap_agg_aeneas.vault.Vault.deposit
   (self : swap_agg_aeneas.vault.Vault)
-  (token : aeneas_entrypoints_shim.Address) (amount : Std.I128) :
+  (token : entrypoints_soroban_sdk_aeneas_shim.Address) (amount : Std.I128) :
   Result swap_agg_aeneas.vault.Vault
   := do
   massert ((amount = 0#i128) || (¬ (amount < 0#i128)))
@@ -5599,8 +5782,10 @@ def swap_agg_aeneas.vault.Vault.deposit
       core.option.Option.unwrap_or_else
         swap_agg_aeneas.vault.Vault.deposit.closure.Insts.CoreOpsFunctionFnOnceTupleI128
         o self.env
-    let a ← aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone token
-    let m ← aeneas_entrypoints_shim.Map.set self.balances a new
+    let a ←
+      entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone
+        token
+    let m ← entrypoints_soroban_sdk_aeneas_shim.Map.set self.balances a new
     let i ←
       swap_agg_aeneas.vault.Vault.credited_of { self with balances := m } token
     let o1 ← lift (I128.checked_add i amount)
@@ -5608,15 +5793,16 @@ def swap_agg_aeneas.vault.Vault.deposit
       core.option.Option.unwrap_or_else
         swap_agg_aeneas.vault.Vault.deposit.closure_1.Insts.CoreOpsFunctionFnOnceTupleI128
         o1 self.env
-    let m1 ← aeneas_entrypoints_shim.Map.set self.credited a credited
+    let m1 ←
+      entrypoints_soroban_sdk_aeneas_shim.Map.set self.credited a credited
     ok { self with balances := m, credited := m1 }
 
 /-- [entrypoints_aeneas::roots::defindex_asset]:
     Source: 'src/lib.rs', lines 22:4-24:5
     Visibility: public -/
 def roots.defindex_asset
-  (env : aeneas_entrypoints_shim.Env) :
-  Result (core.result.Result aeneas_entrypoints_shim.Address
+  (env : entrypoints_soroban_sdk_aeneas_shim.Env) :
+  Result (core.result.Result entrypoints_soroban_sdk_aeneas_shim.Address
     defindex_strategy.DeFindexStrategyError)
   := do
   defindex_strategy.Strategy.Insts.Defindex_strategyDeFindexStrategyTrait.asset

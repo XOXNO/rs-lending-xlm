@@ -17,7 +17,7 @@ namespace EntrypointsAeneas.Proofs.PaymentsAndLegs
 private theorem hub_asset_key_clone_ok (k : common.types.pool.HubAssetKey) :
     common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone k = ok k := by
   cases k; simp [common.types.pool.HubAssetKey.Insts.CoreCloneClone.clone,
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, lift]
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone, lift]
 
 noncomputable def keySum (k : common.types.pool.HubAssetKey)
     (ps : List (common.types.pool.HubAssetKey × Std.I128)) : Int :=
@@ -55,34 +55,34 @@ noncomputable def dedupFirstSeen (ks : List common.types.pool.HubAssetKey) :
 
 /-! ## 2. `aggregate_positive_payments` (`payments.rs`) -/
 
-private theorem loop0_nil (env : aeneas_entrypoints_shim.Env)
-    (order : aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey)
-    (totals : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128) :
+private theorem loop0_nil (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (order : entrypoints_soroban_sdk_aeneas_shim.Vec common.types.pool.HubAssetKey)
+    (totals : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey Std.I128) :
     ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0 [] env order totals = ok (order, totals) := by
   unfold ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0
   rw [loop]; simp [ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0.body, SdkModels.Vec.iter_next]
 
-private theorem loop0_cons (env : aeneas_entrypoints_shim.Env)
+private theorem loop0_cons (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (k : common.types.pool.HubAssetKey) (a : Std.I128)
     (rest : List (common.types.pool.HubAssetKey × Std.I128))
-    (order : aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey)
-    (totals : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128) :
+    (order : entrypoints_soroban_sdk_aeneas_shim.Vec common.types.pool.HubAssetKey)
+    (totals : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey Std.I128) :
     ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0 ((k, a) :: rest) env order totals =
       (do
-        let previous ← aeneas_entrypoints_shim.Map.get totals k
+        let previous ← entrypoints_soroban_sdk_aeneas_shim.Map.get totals k
         let next ← ctrl_strat_aeneas.payments.aggregate_payment_amount env previous a
-        let order1 ← if previous.isNone then aeneas_entrypoints_shim.Vec.push_back order k else ok order
-        let totals1 ← aeneas_entrypoints_shim.Map.set totals k next
+        let order1 ← if previous.isNone then entrypoints_soroban_sdk_aeneas_shim.Vec.push_back order k else ok order
+        let totals1 ← entrypoints_soroban_sdk_aeneas_shim.Map.set totals k next
         ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0 rest env order1 totals1) := by
   conv => lhs; unfold ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0; rw [loop]
   simp [ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0.body,
     SdkModels.Vec.iter_next, hub_asset_key_clone_ok,
     ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0]
 
-private theorem loop0_append (env : aeneas_entrypoints_shim.Env)
+private theorem loop0_append (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (rem1 rem2 : List (common.types.pool.HubAssetKey × Std.I128))
-    (ord ord1 : aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey)
-    (tot tot1 : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128)
+    (ord ord1 : entrypoints_soroban_sdk_aeneas_shim.Vec common.types.pool.HubAssetKey)
+    (tot tot1 : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey Std.I128)
     (h1 : ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0 rem1 env ord tot = ok (ord1, tot1)) :
     ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0 (rem1 ++ rem2) env ord tot =
       ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0 rem2 env ord1 tot1 := by
@@ -95,22 +95,22 @@ private theorem loop0_append (env : aeneas_entrypoints_shim.Env)
     obtain ⟨ord', hpush, h1⟩ := bind_eq_ok h1; obtain ⟨tot', hset, h1⟩ := bind_eq_ok h1
     rw [hget, bind_ok, hagg, bind_ok, hpush, bind_ok, hset, bind_ok]; exact ih _ _ h1
 
-private theorem loop1_nil (env : aeneas_entrypoints_shim.Env)
-    (totals : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128)
-    (result : aeneas_entrypoints_shim.Vec (common.types.pool.HubAssetKey × Std.I128)) :
+private theorem loop1_nil (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (totals : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey Std.I128)
+    (result : entrypoints_soroban_sdk_aeneas_shim.Vec (common.types.pool.HubAssetKey × Std.I128)) :
     ctrl_strat_aeneas.payments.aggregate_positive_payments_loop1 [] env totals result = ok result := by
   unfold ctrl_strat_aeneas.payments.aggregate_positive_payments_loop1
   rw [loop]; simp [ctrl_strat_aeneas.payments.aggregate_positive_payments_loop1.body, SdkModels.Vec.iter_next]
 
-private theorem loop1_cons (env : aeneas_entrypoints_shim.Env)
-    (totals : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128)
+private theorem loop1_cons (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (totals : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey Std.I128)
     (k : common.types.pool.HubAssetKey) (rest : List common.types.pool.HubAssetKey)
-    (result : aeneas_entrypoints_shim.Vec (common.types.pool.HubAssetKey × Std.I128)) :
+    (result : entrypoints_soroban_sdk_aeneas_shim.Vec (common.types.pool.HubAssetKey × Std.I128)) :
     ctrl_strat_aeneas.payments.aggregate_positive_payments_loop1 (k :: rest) env totals result =
       (do
-        let o1 ← aeneas_entrypoints_shim.Map.get totals k
+        let o1 ← entrypoints_soroban_sdk_aeneas_shim.Map.get totals k
         let amount ← common.validation.expect_invariant env o1
-        let result1 ← aeneas_entrypoints_shim.Vec.push_back result (k, amount)
+        let result1 ← entrypoints_soroban_sdk_aeneas_shim.Vec.push_back result (k, amount)
         ctrl_strat_aeneas.payments.aggregate_positive_payments_loop1 rest env totals result1) := by
   conv => lhs; unfold ctrl_strat_aeneas.payments.aggregate_positive_payments_loop1; rw [loop]
   simp [ctrl_strat_aeneas.payments.aggregate_positive_payments_loop1.body,
@@ -120,13 +120,13 @@ private theorem loop1_cons (env : aeneas_entrypoints_shim.Env)
 private def Loop0Inv
     (prefixList : List (common.types.pool.HubAssetKey × Std.I128))
     (order : List common.types.pool.HubAssetKey)
-    (totals : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128) : Prop :=
+    (totals : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey Std.I128) : Prop :=
   order.Nodup ∧
   order = dedupFirstSeen (prefixList.map Prod.fst) ∧
   (∀ k, k ∈ order ↔ ∃ p ∈ prefixList, p.1 = k) ∧
-  (∀ k, (aeneas_entrypoints_shim.Map.get totals k = ok none ↔ k ∉ order) ∧
+  (∀ k, (entrypoints_soroban_sdk_aeneas_shim.Map.get totals k = ok none ↔ k ∉ order) ∧
         (k ∈ order → ∃ v : Std.I128,
-          aeneas_entrypoints_shim.Map.get totals k = ok (some v) ∧
+          entrypoints_soroban_sdk_aeneas_shim.Map.get totals k = ok (some v) ∧
           v.val = keySum k prefixList ∧ 0 < v.val))
 
 private theorem loop0Inv_init : Loop0Inv [] [] [] :=
@@ -179,13 +179,13 @@ private theorem dedupFirstSeen_concat (l : List common.types.pool.HubAssetKey)
     have hm'' : k ∉ dedupKeysAux [] l := by simpa [dedupFirstSeen] using hm
     simp [hm'', hm']
 
-private theorem loop0_invariant_step (env : aeneas_entrypoints_shim.Env)
+private theorem loop0_invariant_step (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (pref : List (common.types.pool.HubAssetKey × Std.I128))
     (k : common.types.pool.HubAssetKey) (a nxt : Std.I128)
-    (order : aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey)
-    (totals : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128)
+    (order : entrypoints_soroban_sdk_aeneas_shim.Vec common.types.pool.HubAssetKey)
+    (totals : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey Std.I128)
     (hinv : Loop0Inv pref order totals) (prev : Option Std.I128)
-    (hget : aeneas_entrypoints_shim.Map.get totals k = ok prev)
+    (hget : entrypoints_soroban_sdk_aeneas_shim.Map.get totals k = ok prev)
     (hagg : ctrl_strat_aeneas.payments.aggregate_payment_amount env prev a = ok nxt) :
     Loop0Inv (pref ++ [(k, a)]) (if prev.isNone then order ++ [k] else order) (mapSetAux k nxt totals) := by
   obtain ⟨hnodup, hdedup, hmem, hmap⟩ := hinv
@@ -246,10 +246,10 @@ private theorem loop0_invariant_step (env : aeneas_entrypoints_shim.Env)
         obtain ⟨v, hv, hvval, hvpos⟩ := (hmap x).2 (hmemx.mp hx)
         exact ⟨v, hv, by rw [hks]; exact hvval, hvpos⟩⟩
 
-private theorem loop0_spec_aux (env : aeneas_entrypoints_shim.Env)
+private theorem loop0_spec_aux (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (rem pref : List (common.types.pool.HubAssetKey × Std.I128))
-    (order orderOut : aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey)
-    (totals totalsOut : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128)
+    (order orderOut : entrypoints_soroban_sdk_aeneas_shim.Vec common.types.pool.HubAssetKey)
+    (totals totalsOut : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey Std.I128)
     (hinv : Loop0Inv pref order totals)
     (hloop : ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0 rem env order totals =
       ok (orderOut, totalsOut)) :
@@ -273,15 +273,15 @@ private theorem loop0_spec_aux (env : aeneas_entrypoints_shim.Env)
     exact ⟨fun p hp => by rcases List.mem_cons.mp hp with rfl | hp; exacts [hapos, htlpos p hp],
       by simpa [List.append_assoc] using hinv2⟩
 
-private theorem loop1_spec_aux (env : aeneas_entrypoints_shim.Env)
-    (totals : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128)
+private theorem loop1_spec_aux (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (totals : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey Std.I128)
     (keys : List common.types.pool.HubAssetKey)
-    (acc res : aeneas_entrypoints_shim.Vec (common.types.pool.HubAssetKey × Std.I128))
-    (hall : ∀ k ∈ keys, ∃ v : Std.I128, aeneas_entrypoints_shim.Map.get totals k = ok (some v))
+    (acc res : entrypoints_soroban_sdk_aeneas_shim.Vec (common.types.pool.HubAssetKey × Std.I128))
+    (hall : ∀ k ∈ keys, ∃ v : Std.I128, entrypoints_soroban_sdk_aeneas_shim.Map.get totals k = ok (some v))
     (hloop : ctrl_strat_aeneas.payments.aggregate_positive_payments_loop1 keys env totals acc = ok res) :
     ∃ suffix : List (common.types.pool.HubAssetKey × Std.I128),
       res = acc ++ suffix ∧ suffix.map Prod.fst = keys ∧
-      ∀ k v, (k, v) ∈ suffix → aeneas_entrypoints_shim.Map.get totals k = ok (some v) := by
+      ∀ k v, (k, v) ∈ suffix → entrypoints_soroban_sdk_aeneas_shim.Map.get totals k = ok (some v) := by
   induction keys generalizing acc with
   | nil =>
     rw [loop1_nil] at hloop; cases unwrap_ok_inj hloop
@@ -303,13 +303,13 @@ private theorem loop1_spec_aux (env : aeneas_entrypoints_shim.Env)
     · obtain ⟨rfl, rfl⟩ := Prod.mk.inj h1; exact hv0
     · exact hvals k v hmem
 
-theorem aggregate_positive_payments_rejects_empty (env : aeneas_entrypoints_shim.Env) :
+theorem aggregate_positive_payments_rejects_empty (env : entrypoints_soroban_sdk_aeneas_shim.Env) :
     ctrl_strat_aeneas.payments.aggregate_positive_payments env [] = fail .assertionFailure :=
   ControllerStrategies.aggregate_positive_payments_rejects_empty env
 
 theorem aggregate_positive_payments_rejects_nonpositive_entry
-    (env : aeneas_entrypoints_shim.Env)
-    (payments : aeneas_entrypoints_shim.Vec (common.types.pool.HubAssetKey × Std.I128))
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (payments : entrypoints_soroban_sdk_aeneas_shim.Vec (common.types.pool.HubAssetKey × Std.I128))
     (k : common.types.pool.HubAssetKey) (a : Std.I128)
     (hmem : (k, a) ∈ payments) (hle : a.val ≤ 0) :
     ∀ res, ctrl_strat_aeneas.payments.aggregate_positive_payments env payments ≠ ok res := by
@@ -322,19 +322,19 @@ theorem aggregate_positive_payments_rejects_nonpositive_entry
   dsimp at hp; omega
 
 theorem aggregate_positive_payments_rejects_i128_min
-    (env : aeneas_entrypoints_shim.Env)
-    (payments : aeneas_entrypoints_shim.Vec (common.types.pool.HubAssetKey × Std.I128))
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (payments : entrypoints_soroban_sdk_aeneas_shim.Vec (common.types.pool.HubAssetKey × Std.I128))
     (k : common.types.pool.HubAssetKey)
     (hmem : (k, core.num.I128.MIN) ∈ payments) :
     ∀ res, ctrl_strat_aeneas.payments.aggregate_positive_payments env payments ≠ ok res :=
   aggregate_positive_payments_rejects_nonpositive_entry env payments k core.num.I128.MIN hmem (by decide)
 
 theorem aggregate_positive_payments_rejects_first_nonpos
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (pref rest : List (common.types.pool.HubAssetKey × Std.I128))
     (k : common.types.pool.HubAssetKey) (a : Std.I128)
-    (order1 : aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey)
-    (totals1 : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128)
+    (order1 : entrypoints_soroban_sdk_aeneas_shim.Vec common.types.pool.HubAssetKey)
+    (totals1 : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey Std.I128)
     (hpref : ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0 pref env [] [] =
       ok (order1, totals1))
     (hle : a.val ≤ 0) :
@@ -345,17 +345,17 @@ theorem aggregate_positive_payments_rejects_first_nonpos
   unfold ctrl_strat_aeneas.payments.aggregate_positive_payments
   simp only [hneOk, SdkModels.Vec.new, SdkModels.Map.new, SdkModels.Vec.iter, bind_ok]
   rw [loop0_append env pref ((k, a) :: rest) [] order1 [] totals1 hpref, loop0_cons]
-  obtain ⟨prev, hget⟩ : ∃ prev, aeneas_entrypoints_shim.Map.get totals1 k = ok prev := ⟨_, rfl⟩
+  obtain ⟨prev, hget⟩ : ∃ prev, entrypoints_soroban_sdk_aeneas_shim.Map.get totals1 k = ok prev := ⟨_, rfl⟩
   have hnot : ¬ (0 < a.val) := by omega
   simp [hget, ctrl_strat_aeneas.payments.aggregate_payment_amount,
     common.validation.require_positive_amount, massert, gt_iff_lt, IScalar.lt_equiv, hnot]
 
 theorem aggregate_positive_payments_rejects_overflow
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (pref rest : List (common.types.pool.HubAssetKey × Std.I128))
     (k : common.types.pool.HubAssetKey) (a : Std.I128)
-    (order1 : aeneas_entrypoints_shim.Vec common.types.pool.HubAssetKey)
-    (totals1 : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey Std.I128)
+    (order1 : entrypoints_soroban_sdk_aeneas_shim.Vec common.types.pool.HubAssetKey)
+    (totals1 : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey Std.I128)
     (hpref : ctrl_strat_aeneas.payments.aggregate_positive_payments_loop0 pref env [] [] =
       ok (order1, totals1))
     (hpos : 0 < a.val) (hov : core.num.I128.MAX.val < keySum k pref + a.val) :
@@ -366,7 +366,7 @@ theorem aggregate_positive_payments_rejects_overflow
   have ⟨_, hinv⟩ := loop0_spec_aux env pref [] [] order1 [] totals1 loop0Inv_init hpref
   simp only [List.nil_append] at hinv
   obtain ⟨_, _, hmem, hmap⟩ := hinv
-  obtain ⟨prev, hget⟩ : ∃ prev, aeneas_entrypoints_shim.Map.get totals1 k = ok prev := ⟨_, rfl⟩
+  obtain ⟨prev, hget⟩ : ∃ prev, entrypoints_soroban_sdk_aeneas_shim.Map.get totals1 k = ok prev := ⟨_, rfl⟩
   have hprevVal : (prev.getD 0#i128).val = keySum k pref := by
     cases prev with
     | none =>
@@ -444,8 +444,8 @@ private theorem sum_map_eq_sum_keys (ks : List common.types.pool.HubAssetKey) (h
           · exact htl)
       simp only [List.map_cons, List.sum_cons]; omega
 
-theorem aggregate_positive_payments_spec (env : aeneas_entrypoints_shim.Env)
-    (payments res : aeneas_entrypoints_shim.Vec (common.types.pool.HubAssetKey × Std.I128))
+theorem aggregate_positive_payments_spec (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (payments res : entrypoints_soroban_sdk_aeneas_shim.Vec (common.types.pool.HubAssetKey × Std.I128))
     (h : ctrl_strat_aeneas.payments.aggregate_positive_payments env payments = ok res) :
     payments ≠ [] ∧
     res ≠ [] ∧
@@ -541,9 +541,9 @@ theorem postRefundControllerBalance_no_transfer_of_le {bal before : Int} (h : ba
     max 0 (bal - before) = 0 ∧ postRefundControllerBalance bal before = bal := by
   unfold postRefundControllerBalance; rw [max_eq_left (by omega)]; omega
 
-theorem refund_controller_balance_delta_spec (env : aeneas_entrypoints_shim.Env)
-    (asset : aeneas_entrypoints_shim.Address) (balance_before : Std.I128)
-    (refund_to : aeneas_entrypoints_shim.Address)
+theorem refund_controller_balance_delta_spec (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (asset : entrypoints_soroban_sdk_aeneas_shim.Address) (balance_before : Std.I128)
+    (refund_to : entrypoints_soroban_sdk_aeneas_shim.Address)
     (h : ctrl_strat_aeneas.payments.refund_controller_balance_delta
       env asset balance_before refund_to = ok ()) :
     ∃ ctrl bal excess,
@@ -554,20 +554,21 @@ theorem refund_controller_balance_delta_spec (env : aeneas_entrypoints_shim.Env)
       (balance_before.val < bal.val →
         excess.val = max 0 (bal.val - balance_before.val) ∧
         bal.val - excess.val = balance_before.val ∧
-        aeneas_entrypoints_shim.token.Client.transfer asset ctrl refund_to excess = ok ()) := by
+        hostTokenTransfer asset ctrl refund_to excess = ok ()) := by
   unfold ctrl_strat_aeneas.payments.refund_controller_balance_delta at h
-  simp only [aeneas_entrypoints_shim.Env.current_contract_address] at h
+  simp only [entrypoints_soroban_sdk_aeneas_shim.Env.current_contract_address] at h
   obtain ⟨ctrl, hctrl, h⟩ := bind_eq_ok h
   obtain ⟨excess, hdelta, hbranch⟩ := bind_eq_ok h
   obtain ⟨bal, hbal, hexVal⟩ := balance_delta_since_eq_ok env asset ctrl balance_before excess hdelta
   refine ⟨ctrl, bal, excess, hctrl, hbal, hexVal, fun _ => by omega, fun hlt => ?_⟩
   have hgt : excess > 0#i128 := by change 0#i128 < excess; rw [IScalar.lt_equiv]; simp; omega
-  simp only [hgt, ↓reduceIte, aeneas_entrypoints_shim.token.Client.new, bind_ok] at hbranch
+  simp only [hgt, ↓reduceIte, entrypoints_soroban_sdk_aeneas_shim.token.Client.new, bind_ok,
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.transfer_address] at hbranch
   exact ⟨by omega, by omega, hbranch⟩
 
-theorem refund_controller_balance_delta_skips_nonpositive (env : aeneas_entrypoints_shim.Env)
-    (asset : aeneas_entrypoints_shim.Address) (balance_before bal : Std.I128)
-    (refund_to ctrl : aeneas_entrypoints_shim.Address)
+theorem refund_controller_balance_delta_skips_nonpositive (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (asset : entrypoints_soroban_sdk_aeneas_shim.Address) (balance_before bal : Std.I128)
+    (refund_to ctrl : entrypoints_soroban_sdk_aeneas_shim.Address)
     (hctrl : hostCurrentContractAddress = ok ctrl)
     (hbal : hostTokenBalance asset ctrl = ok bal)
     (hle : bal.val ≤ balance_before.val)
@@ -580,13 +581,13 @@ theorem refund_controller_balance_delta_skips_nonpositive (env : aeneas_entrypoi
   have hnot : ¬ (0 < diff.val) := by omega
   unfold ctrl_strat_aeneas.payments.refund_controller_balance_delta
     ctrl_strat_aeneas.payments.balance_delta_since
-  simp [aeneas_entrypoints_shim.Env.current_contract_address, hctrl,
-    aeneas_entrypoints_shim.token.Client.new, aeneas_entrypoints_shim.token.Client.balance,
+  simp [entrypoints_soroban_sdk_aeneas_shim.Env.current_contract_address, hctrl,
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.new, entrypoints_soroban_sdk_aeneas_shim.token.Client.balance,
     hbal, lift, hdiffEq, core.option.Option.unwrap_or_else, gt_iff_lt, IScalar.lt_equiv, hnot]
 
-theorem refund_controller_balance_delta_rejects_underflow (env : aeneas_entrypoints_shim.Env)
-    (asset : aeneas_entrypoints_shim.Address) (balance_before bal : Std.I128)
-    (refund_to ctrl : aeneas_entrypoints_shim.Address)
+theorem refund_controller_balance_delta_rejects_underflow (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (asset : entrypoints_soroban_sdk_aeneas_shim.Address) (balance_before bal : Std.I128)
+    (refund_to ctrl : entrypoints_soroban_sdk_aeneas_shim.Address)
     (hctrl : hostCurrentContractAddress = ok ctrl)
     (hbal : hostTokenBalance asset ctrl = ok bal)
     (hunder : bal.val - balance_before.val < core.num.I128.MIN.val) :
@@ -601,23 +602,23 @@ theorem refund_controller_balance_delta_rejects_underflow (env : aeneas_entrypoi
     | some d => rw [hc] at hspec; have := i128_bounds d; omega
   unfold ctrl_strat_aeneas.payments.refund_controller_balance_delta
     ctrl_strat_aeneas.payments.balance_delta_since
-  simp [aeneas_entrypoints_shim.Env.current_contract_address, hctrl,
-    aeneas_entrypoints_shim.token.Client.new, aeneas_entrypoints_shim.token.Client.balance,
+  simp [entrypoints_soroban_sdk_aeneas_shim.Env.current_contract_address, hctrl,
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.new, entrypoints_soroban_sdk_aeneas_shim.token.Client.balance,
     hbal, lift, hnone, core.option.Option.unwrap_or_else,
     ctrl_strat_aeneas.payments.balance_delta_since.closure.Insts.CoreOpsFunctionFnOnceTupleI128.call_once]
 
 /-! ## 4. Strategy Legs (`strategies/legs.rs`) & `strategy_finalize` (`strategies/mod.rs`) -/
 
-theorem transfer_amount_measured_rejects_nonpos (env : aeneas_entrypoints_shim.Env)
-    (asset fromAddr toAddr : aeneas_entrypoints_shim.Address)
+theorem transfer_amount_measured_rejects_nonpos (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (asset fromAddr toAddr : entrypoints_soroban_sdk_aeneas_shim.Address)
     (amount : Std.I128) (err : common.errors.GenericError) (hle : amount.val ≤ 0) :
     common.token.transfer_amount_measured env asset fromAddr toAddr amount err = fail .assertionFailure := by
   unfold common.token.transfer_amount_measured
   have hnot : ¬ (0 < amount.val) := by omega
   simp [massert, gt_iff_lt, IScalar.lt_equiv, hnot]
 
-theorem transfer_amount_measured_pos_of_ok (env : aeneas_entrypoints_shim.Env)
-    (asset fromAddr toAddr : aeneas_entrypoints_shim.Address)
+theorem transfer_amount_measured_pos_of_ok (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (asset fromAddr toAddr : entrypoints_soroban_sdk_aeneas_shim.Address)
     (amount received : Std.I128) (err : common.errors.GenericError)
     (h : common.token.transfer_amount_measured env asset fromAddr toAddr amount err = ok received) :
     0 < amount.val := by
@@ -625,10 +626,10 @@ theorem transfer_amount_measured_pos_of_ok (env : aeneas_entrypoints_shim.Env)
   obtain ⟨_, hpos, _⟩ := bind_eq_ok h
   simpa [gt_iff_lt, IScalar.lt_equiv] using massert_eq_ok hpos
 
-theorem repay_debt_from_controller_rejects_nonpos (env : aeneas_entrypoints_shim.Env)
+theorem repay_debt_from_controller_rejects_nonpos (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account : common.types.controller.Account)
     (cache c1 : ctrl_strat_aeneas.context.Context)
-    (caller poolAddr ctrl : aeneas_entrypoints_shim.Address)
+    (caller poolAddr ctrl : entrypoints_soroban_sdk_aeneas_shim.Address)
     (req : ctrl_strat_aeneas.strategies.legs.StrategyRepay)
     (hpool : ctrl_strat_aeneas.context.Context.cached_pool_address cache = ok (poolAddr, c1))
     (hctrl : hostCurrentContractAddress = ok ctrl)
@@ -636,14 +637,14 @@ theorem repay_debt_from_controller_rejects_nonpos (env : aeneas_entrypoints_shim
     ctrl_strat_aeneas.strategies.legs.repay_debt_from_controller
       env account cache caller req = fail .assertionFailure := by
   unfold ctrl_strat_aeneas.strategies.legs.repay_debt_from_controller
-  simp [hpool, aeneas_entrypoints_shim.token.Client.new,
-    aeneas_entrypoints_shim.Env.current_contract_address, hctrl,
+  simp [hpool, entrypoints_soroban_sdk_aeneas_shim.token.Client.new,
+    entrypoints_soroban_sdk_aeneas_shim.Env.current_contract_address, hctrl,
     transfer_amount_measured_rejects_nonpos _ _ _ _ _ _ hle]
 
-theorem repay_debt_from_controller_spec (env : aeneas_entrypoints_shim.Env)
+theorem repay_debt_from_controller_spec (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account account1 : common.types.controller.Account)
     (cache cache2 : ctrl_strat_aeneas.context.Context)
-    (caller : aeneas_entrypoints_shim.Address)
+    (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
     (req : ctrl_strat_aeneas.strategies.legs.StrategyRepay)
     (h : ctrl_strat_aeneas.strategies.legs.repay_debt_from_controller
       env account cache caller req = ok (account1, cache2)) :
@@ -661,9 +662,9 @@ theorem repay_debt_from_controller_spec (env : aeneas_entrypoints_shim.Env)
         env req.debt.asset balBefore caller = ok () := by
   unfold ctrl_strat_aeneas.strategies.legs.repay_debt_from_controller at h
   obtain ⟨⟨poolAddr, c1⟩, hpool, h⟩ := bind_eq_ok h
-  simp only [aeneas_entrypoints_shim.token.Client.new,
-    aeneas_entrypoints_shim.Env.current_contract_address,
-    aeneas_entrypoints_shim.token.Client.balance, bind_ok] at h
+  simp only [entrypoints_soroban_sdk_aeneas_shim.token.Client.new,
+    entrypoints_soroban_sdk_aeneas_shim.Env.current_contract_address,
+    entrypoints_soroban_sdk_aeneas_shim.token.Client.balance, bind_ok] at h
   obtain ⟨ctrl, hctrl, h⟩ := bind_eq_ok h; obtain ⟨received, hmeas, h⟩ := bind_eq_ok h
   obtain ⟨balBefore, hbal, h⟩ := bind_eq_ok h; obtain ⟨⟨posMut, acc1', c2'⟩, hrep, h⟩ := bind_eq_ok h
   obtain ⟨_, href, hret⟩ := bind_eq_ok h
@@ -672,22 +673,22 @@ theorem repay_debt_from_controller_spec (env : aeneas_entrypoints_shim.Env)
   exact ⟨transfer_amount_measured_pos_of_ok env _ _ _ _ _ _ hmeas,
     poolAddr, ctrl, c1, received, balBefore, posMut, hpool, hctrl, hmeas, hbal, hrep, href⟩
 
-theorem execute_withdraw_all_loop_nil (env : aeneas_entrypoints_shim.Env)
-    (account : common.types.controller.Account) (destination : aeneas_entrypoints_shim.Address)
+theorem execute_withdraw_all_loop_nil (env : entrypoints_soroban_sdk_aeneas_shim.Env)
+    (account : common.types.controller.Account) (destination : entrypoints_soroban_sdk_aeneas_shim.Address)
     (cache : ctrl_strat_aeneas.context.Context) :
     ctrl_strat_aeneas.strategies.legs.execute_withdraw_all_loop [] env account destination cache =
       ok (account, cache) := by
   unfold ctrl_strat_aeneas.strategies.legs.execute_withdraw_all_loop
   rw [loop]; simp [ctrl_strat_aeneas.strategies.legs.execute_withdraw_all_loop.body, SdkModels.Vec.iter_next]
 
-theorem execute_withdraw_all_loop_cons (env : aeneas_entrypoints_shim.Env)
+theorem execute_withdraw_all_loop_cons (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (k : common.types.pool.HubAssetKey) (rest : List common.types.pool.HubAssetKey)
-    (account : common.types.controller.Account) (destination : aeneas_entrypoints_shim.Address)
+    (account : common.types.controller.Account) (destination : entrypoints_soroban_sdk_aeneas_shim.Address)
     (cache : ctrl_strat_aeneas.context.Context) :
     ctrl_strat_aeneas.strategies.legs.execute_withdraw_all_loop
       (k :: rest) env account destination cache =
       (do
-        let o1 ← aeneas_entrypoints_shim.Map.get account.supply_positions k
+        let o1 ← entrypoints_soroban_sdk_aeneas_shim.Map.get account.supply_positions k
         match o1 with
         | none =>
           ctrl_strat_aeneas.strategies.legs.execute_withdraw_all_loop rest env account destination cache
@@ -718,7 +719,7 @@ section
 open Classical
 
 theorem process_repay_debt_with_collateral_rejects_close_with_debt
-    (env : aeneas_entrypoints_shim.Env) (caller : aeneas_entrypoints_shim.Address)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
     (params : ctrl_strat_aeneas.strategies.repay_debt_with_collateral.RepayWithCollateralParams)
     (account account1 : common.types.controller.Account)
     (cache1 cache2 : ctrl_strat_aeneas.context.Context)
@@ -731,7 +732,7 @@ theorem process_repay_debt_with_collateral_rejects_close_with_debt
     (hpref : ctrl_strat_aeneas.strategies.prefetch_strategy_prices () account
       [params.collateral.asset, params.debt.asset] = ok cache1)
     (hbranch : (if params.collateral = params.debt then do
-        let b1 ← aeneas_entrypoints_shim.Bytes.is_empty params.swap
+        let b1 ← entrypoints_soroban_sdk_aeneas_shim.Bytes.is_empty params.swap
         massert b1
         let (_, account2, cache3) ←
           ctrl_strat_aeneas.strategies.legs.net_settle_collateral_against_debt
@@ -749,11 +750,11 @@ theorem process_repay_debt_with_collateral_rejects_close_with_debt
   obtain ⟨b, hb⟩ : ∃ b, common.types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq
       params.collateral params.debt = ok b := by
     unfold common.types.pool.HubAssetKey.Insts.CoreCmpPartialEqHubAssetKey.eq
-      aeneas_entrypoints_shim.Address.Insts.CoreCmpPartialEqAddress.eq
+      entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCmpPartialEqAddress.eq
     split <;> exact ⟨_, rfl⟩
   have hbeq := hub_asset_key_eq_true_iff _ _ b hb
   have hbranch' : (if b then do
-        let b1 ← aeneas_entrypoints_shim.Bytes.is_empty params.swap
+        let b1 ← entrypoints_soroban_sdk_aeneas_shim.Bytes.is_empty params.swap
         massert b1
         let (_, account2, cache3) ←
           ctrl_strat_aeneas.strategies.legs.net_settle_collateral_against_debt
@@ -772,7 +773,7 @@ theorem process_repay_debt_with_collateral_rejects_close_with_debt
   unfold ctrl_strat_aeneas.strategies.repay_debt_with_collateral.process_repay_debt_with_collateral
   simp only [hauth, (require_positive_amount_iff env params.collateral_amount).mpr hpos,
     hhub1, hhub2, hacc, hdel, ctrl_strat_aeneas.context.Context.new, SdkModels.Vec.new,
-    aeneas_entrypoints_shim.Address.Insts.CoreCloneClone.clone, SdkModels.Vec.push_back,
+    entrypoints_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone, SdkModels.Vec.push_back,
     List.nil_append, List.cons_append, bind_ok]
   rw [hpref, bind_ok, hb, bind_ok, hbranch', bind_ok, hcl]
   simp [hneEmpty, massert]
@@ -780,7 +781,7 @@ theorem process_repay_debt_with_collateral_rejects_close_with_debt
 end
 
 theorem process_repay_debt_with_collateral_close_requires_zero_debt
-    (env : aeneas_entrypoints_shim.Env) (caller : aeneas_entrypoints_shim.Address)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
     (params : ctrl_strat_aeneas.strategies.repay_debt_with_collateral.RepayWithCollateralParams)
     (hcl : params.close_position = true)
     (hok : ctrl_strat_aeneas.strategies.repay_debt_with_collateral.process_repay_debt_with_collateral
@@ -810,7 +811,7 @@ theorem process_repay_debt_with_collateral_close_requires_zero_debt
 /-- The extracted same-market branch loads the account, passes it to net
 settlement, and finalizes that settlement's updated account when close is false. -/
 theorem same_market_settlement_finalizes_returned_account
-    (env : aeneas_entrypoints_shim.Env) (caller : aeneas_entrypoints_shim.Address)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
     (params : ctrl_strat_aeneas.strategies.repay_debt_with_collateral.RepayWithCollateralParams)
     (hMarket : params.collateral = params.debt) (hClose : params.close_position = false)
     (h : ctrl_strat_aeneas.strategies.repay_debt_with_collateral.process_repay_debt_with_collateral
@@ -846,7 +847,7 @@ theorem same_market_settlement_finalizes_returned_account
   exact ⟨account, updated, committed, cache, settledCache, finalCache, amount, hAccount, hSettle, hFinalize⟩
 
 theorem net_settle_collateral_against_debt_spec
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account account2 : common.types.controller.Account)
     (cache cache4 : ctrl_strat_aeneas.context.Context)
     (hub_asset : common.types.pool.HubAssetKey)
@@ -892,14 +893,14 @@ theorem net_settle_collateral_against_debt_spec
   cases cache4; cases c4
   exact ⟨c1, c2, c3, paddr, sup, deb, res, acc1, hc1, hsup, hdeb, hpool, hres, rfl, hm1, hm2⟩
 
-theorem net_settle_rejects_missing_supply (env : aeneas_entrypoints_shim.Env)
+theorem net_settle_rejects_missing_supply (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account : common.types.controller.Account)
     (cache c1 : ctrl_strat_aeneas.context.Context)
     (hub_asset : common.types.pool.HubAssetKey) (amount : Std.I128)
     (action : ctrl_strat_aeneas.events.PositionAction)
     (hflags : ctrl_strat_aeneas.positions.enforce_spoke_asset_flags env cache
       account.spoke_id hub_asset ctrl_strat_aeneas.positions.FreezePolicy.AllowOnExit = ok c1)
-    (hnone : aeneas_entrypoints_shim.Map.get account.supply_positions hub_asset = ok none) :
+    (hnone : entrypoints_soroban_sdk_aeneas_shim.Map.get account.supply_positions hub_asset = ok none) :
     ctrl_strat_aeneas.strategies.legs.net_settle_collateral_against_debt
       env account cache hub_asset amount action = fail .panic := by
   unfold ctrl_strat_aeneas.strategies.legs.net_settle_collateral_against_debt
@@ -908,7 +909,7 @@ theorem net_settle_rejects_missing_supply (env : aeneas_entrypoints_shim.Env)
   simp [hflags, hub_asset_key_clone_ok, hnone', core.option.Option.unwrap_or_else,
     ctrl_strat_aeneas.positions.get_supply_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleAccountPositionRaw.call_once]
 
-theorem net_settle_rejects_missing_debt (env : aeneas_entrypoints_shim.Env)
+theorem net_settle_rejects_missing_debt (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account : common.types.controller.Account)
     (cache c1 : ctrl_strat_aeneas.context.Context)
     (hub_asset : common.types.pool.HubAssetKey) (amount : Std.I128)
@@ -917,7 +918,7 @@ theorem net_settle_rejects_missing_debt (env : aeneas_entrypoints_shim.Env)
     (hflags : ctrl_strat_aeneas.positions.enforce_spoke_asset_flags env cache
       account.spoke_id hub_asset ctrl_strat_aeneas.positions.FreezePolicy.AllowOnExit = ok c1)
     (hsup : ctrl_strat_aeneas.positions.get_supply_position_or_panic env account hub_asset = ok sup)
-    (hnone : aeneas_entrypoints_shim.Map.get account.borrow_positions hub_asset = ok none) :
+    (hnone : entrypoints_soroban_sdk_aeneas_shim.Map.get account.borrow_positions hub_asset = ok none) :
     ctrl_strat_aeneas.strategies.legs.net_settle_collateral_against_debt
       env account cache hub_asset amount action = fail .panic := by
   unfold ctrl_strat_aeneas.strategies.legs.net_settle_collateral_against_debt
@@ -926,12 +927,12 @@ theorem net_settle_rejects_missing_debt (env : aeneas_entrypoints_shim.Env)
   simp [hflags, hsup, hub_asset_key_clone_ok, hnone', core.option.Option.unwrap_or_else,
     ctrl_strat_aeneas.positions.get_debt_position_or_panic.closure.Insts.CoreOpsFunctionFnOnceTupleDebtPositionRaw.call_once]
 
-theorem withdraw_and_swap_from_supply_spec (env : aeneas_entrypoints_shim.Env)
+theorem withdraw_and_swap_from_supply_spec (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account account1 : common.types.controller.Account)
     (cache cache1 : ctrl_strat_aeneas.context.Context)
-    (caller : aeneas_entrypoints_shim.Address)
+    (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
     («from» : common.types.pool.HubAssetKey) (amount out : Std.I128)
-    (token_out : aeneas_entrypoints_shim.Address) (swap : aeneas_entrypoints_shim.Bytes)
+    (token_out : entrypoints_soroban_sdk_aeneas_shim.Address) (swap : entrypoints_soroban_sdk_aeneas_shim.Bytes)
     (action : ctrl_strat_aeneas.events.PositionAction)
     (h : ctrl_strat_aeneas.strategies.legs.withdraw_and_swap_from_supply
       env account cache caller «from» amount token_out swap action = ok (out, account1, cache1)) :
@@ -964,12 +965,12 @@ theorem withdraw_and_swap_from_supply_spec (env : aeneas_entrypoints_shim.Env)
       simp at ho
 
 theorem withdraw_and_swap_from_supply_rejects_nonpos_withdrawn
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account account1 : common.types.controller.Account)
     (cache cache1 : ctrl_strat_aeneas.context.Context)
-    (caller : aeneas_entrypoints_shim.Address)
+    (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
     («from» : common.types.pool.HubAssetKey) (amount actual_withdrawn : Std.I128)
-    (token_out : aeneas_entrypoints_shim.Address) (swap : aeneas_entrypoints_shim.Bytes)
+    (token_out : entrypoints_soroban_sdk_aeneas_shim.Address) (swap : entrypoints_soroban_sdk_aeneas_shim.Bytes)
     (action : ctrl_strat_aeneas.events.PositionAction)
     (sup : common.types.pool.AccountPosition) (hne : «from».asset ≠ token_out)
     (hsup : ctrl_strat_aeneas.positions.get_supply_position_or_panic env account «from» = ok sup)
@@ -1016,12 +1017,12 @@ theorem make_pool_action_debt_scaled
 /-- A successful supply-position lookup preserves the raw stored share amount
 through the extracted raw-to-typed conversion. -/
 theorem get_supply_position_scaled_of_raw
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account : common.types.controller.Account)
     (key : common.types.pool.HubAssetKey)
     (raw : common.types.pool.AccountPositionRaw)
     (position : common.types.pool.AccountPosition)
-    (hGet : aeneas_entrypoints_shim.Map.get account.supply_positions key = ok (some raw))
+    (hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get account.supply_positions key = ok (some raw))
     (hCall : ctrl_strat_aeneas.positions.get_supply_position_or_panic env account key =
       ok position) :
     position.scaled_amount = raw.scaled_amount := by
@@ -1043,12 +1044,12 @@ theorem get_supply_position_scaled_of_raw
 /-- A successful debt-position lookup preserves the raw stored share amount
 through the extracted raw-to-typed conversion. -/
 theorem get_debt_position_scaled_of_raw
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account : common.types.controller.Account)
     (key : common.types.pool.HubAssetKey)
     (raw : common.types.pool.DebtPositionRaw)
     (position : common.types.pool.DebtPosition)
-    (hGet : aeneas_entrypoints_shim.Map.get account.borrow_positions key = ok (some raw))
+    (hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get account.borrow_positions key = ok (some raw))
     (hCall : ctrl_strat_aeneas.positions.get_debt_position_or_panic env account key =
       ok position) :
     position.scaled_amount = raw.scaled_amount := by
@@ -1062,13 +1063,13 @@ theorem get_debt_position_scaled_of_raw
 /-- Composing the extracted storage lookup, typed conversion, and production
 action constructor yields the stored supply share in the pool request. -/
 theorem supply_action_uses_stored_raw_share
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account : common.types.controller.Account)
     (key : common.types.pool.HubAssetKey)
     (raw : common.types.pool.AccountPositionRaw)
     (position : common.types.pool.AccountPosition)
     (amount : Std.I128) (action : common.types.pool.PoolAction)
-    (hGet : aeneas_entrypoints_shim.Map.get account.supply_positions key = ok (some raw))
+    (hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get account.supply_positions key = ok (some raw))
     (hPosition : ctrl_strat_aeneas.positions.get_supply_position_or_panic env account key =
       ok position)
     (hAction : ctrl_strat_aeneas.positions.make_pool_action
@@ -1086,13 +1087,13 @@ theorem supply_action_uses_stored_raw_share
 /-- The debt action submitted to the pool carries the scaled share read from
 the selected account's stored debt map. -/
 theorem debt_action_uses_stored_raw_share
-    (env : aeneas_entrypoints_shim.Env)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account : common.types.controller.Account)
     (key : common.types.pool.HubAssetKey)
     (raw : common.types.pool.DebtPositionRaw)
     (position : common.types.pool.DebtPosition)
     (amount : Std.I128) (action : common.types.pool.PoolAction)
-    (hGet : aeneas_entrypoints_shim.Map.get account.borrow_positions key = ok (some raw))
+    (hGet : entrypoints_soroban_sdk_aeneas_shim.Map.get account.borrow_positions key = ok (some raw))
     (hPosition : ctrl_strat_aeneas.positions.get_debt_position_or_panic env account key =
       ok position)
     (hAction : ctrl_strat_aeneas.positions.make_pool_action
@@ -1169,58 +1170,58 @@ theorem debt_action_and_raw_record_same_scaled
   subst action
   exact debt_typed_to_raw_preserves_scaled position raw hRaw
 
-theorem write_side_map_empty_routes_to_remove (env : aeneas_entrypoints_shim.Env)
+theorem write_side_map_empty_routes_to_remove (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (key : common.types.controller.ControllerKey) {V : Type _} :
     ctrl_strat_aeneas.storage.write_side_map env key
-      ([] : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V) =
-      aeneas_entrypoints_shim.Persistent.remove () key := by
-  simp [ctrl_strat_aeneas.storage.write_side_map, aeneas_entrypoints_shim.Map.is_empty,
-    SdkModels.Map.is_empty, aeneas_entrypoints_shim.Env.storage,
-    aeneas_entrypoints_shim.Storage.persistent]
+      ([] : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey V) =
+      entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.remove ⟨0#u64⟩ key := by
+  simp [ctrl_strat_aeneas.storage.write_side_map, entrypoints_soroban_sdk_aeneas_shim.Map.is_empty,
+    SdkModels.Map.is_empty, entrypoints_soroban_sdk_aeneas_shim.Env.storage,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent]
 
-theorem write_side_map_nonempty_routes_to_set (env : aeneas_entrypoints_shim.Env)
+theorem write_side_map_nonempty_routes_to_set (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (key : common.types.controller.ControllerKey) {V : Type _}
     (head : common.types.pool.HubAssetKey × V)
-    (tail : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V) :
+    (tail : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey V) :
     ctrl_strat_aeneas.storage.write_side_map env key (head :: tail) =
-      aeneas_entrypoints_shim.Persistent.set () key (head :: tail) := by
-  simp [ctrl_strat_aeneas.storage.write_side_map, aeneas_entrypoints_shim.Map.is_empty,
-    SdkModels.Map.is_empty, aeneas_entrypoints_shim.Env.storage,
-    aeneas_entrypoints_shim.Storage.persistent]
+      entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set ⟨0#u64⟩ key (head :: tail) := by
+  simp [ctrl_strat_aeneas.storage.write_side_map, entrypoints_soroban_sdk_aeneas_shim.Map.is_empty,
+    SdkModels.Map.is_empty, entrypoints_soroban_sdk_aeneas_shim.Env.storage,
+    entrypoints_soroban_sdk_aeneas_shim.storage.Storage.persistent]
 
-theorem set_supply_positions_empty_removes_slot (env : aeneas_entrypoints_shim.Env)
+theorem set_supply_positions_empty_removes_slot (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account_id : Std.U64) :
     ctrl_strat_aeneas.storage.set_supply_positions env account_id [] =
-      aeneas_entrypoints_shim.Persistent.remove ()
+      entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.remove ⟨0#u64⟩
         (common.types.controller.ControllerKey.SupplyPositions account_id) := by
   exact write_side_map_empty_routes_to_remove env _
 
-theorem set_debt_positions_empty_removes_slot (env : aeneas_entrypoints_shim.Env)
+theorem set_debt_positions_empty_removes_slot (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account_id : Std.U64) :
     ctrl_strat_aeneas.storage.set_debt_positions env account_id [] =
-      aeneas_entrypoints_shim.Persistent.remove ()
+      entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.remove ⟨0#u64⟩
         (common.types.controller.ControllerKey.BorrowPositions account_id) := by
   exact write_side_map_empty_routes_to_remove env _
 
-theorem set_supply_positions_nonempty_writes_slot (env : aeneas_entrypoints_shim.Env)
+theorem set_supply_positions_nonempty_writes_slot (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account_id : Std.U64)
     (head : common.types.pool.HubAssetKey × common.types.pool.AccountPositionRaw)
-    (tail : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey common.types.pool.AccountPositionRaw) :
+    (tail : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey common.types.pool.AccountPositionRaw) :
     ctrl_strat_aeneas.storage.set_supply_positions env account_id (head :: tail) =
-      aeneas_entrypoints_shim.Persistent.set ()
+      entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set ⟨0#u64⟩
         (common.types.controller.ControllerKey.SupplyPositions account_id) (head :: tail) := by
   exact write_side_map_nonempty_routes_to_set env _ head tail
 
-theorem set_debt_positions_nonempty_writes_slot (env : aeneas_entrypoints_shim.Env)
+theorem set_debt_positions_nonempty_writes_slot (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account_id : Std.U64)
     (head : common.types.pool.HubAssetKey × common.types.pool.DebtPositionRaw)
-    (tail : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey common.types.pool.DebtPositionRaw) :
+    (tail : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey common.types.pool.DebtPositionRaw) :
     ctrl_strat_aeneas.storage.set_debt_positions env account_id (head :: tail) =
-      aeneas_entrypoints_shim.Persistent.set ()
+      entrypoints_soroban_sdk_aeneas_shim.storage.Persistent.set ⟨0#u64⟩
         (common.types.controller.ControllerKey.BorrowPositions account_id) (head :: tail) := by
   exact write_side_map_nonempty_routes_to_set env _ head tail
 
-theorem persist_both_writes (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+theorem persist_both_writes (env : entrypoints_soroban_sdk_aeneas_shim.Env) (account_id : Std.U64)
     (account : common.types.controller.Account) (remove_if_empty : Bool)
     (h : ctrl_strat_aeneas.positions.persist_account_positions env account_id account
       .Both remove_if_empty = ok ()) :
@@ -1236,7 +1237,7 @@ theorem persist_both_writes (env : aeneas_entrypoints_shim.Env) (account_id : St
 
 /-- The extracted one-sided supply finalizer writes the supply map and renews
 the account; the debt-map setter is absent from this branch. -/
-theorem persist_supply_routes_one_side (env : aeneas_entrypoints_shim.Env)
+theorem persist_supply_routes_one_side (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account_id : Std.U64) (account : common.types.controller.Account)
     (remove_if_empty : Bool) :
     ctrl_strat_aeneas.positions.persist_account_positions env account_id account
@@ -1254,7 +1255,7 @@ theorem persist_supply_routes_one_side (env : aeneas_entrypoints_shim.Env)
 
 /-- The extracted one-sided debt finalizer writes the debt map and renews the
 account; the supply-map setter is absent from this branch. -/
-theorem persist_debt_routes_one_side (env : aeneas_entrypoints_shim.Env)
+theorem persist_debt_routes_one_side (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account_id : Std.U64) (account : common.types.controller.Account)
     (remove_if_empty : Bool) :
     ctrl_strat_aeneas.positions.persist_account_positions env account_id account
@@ -1273,7 +1274,7 @@ theorem persist_debt_routes_one_side (env : aeneas_entrypoints_shim.Env)
 /-- A successful supply-side finalizer necessarily completed the raw supply
 map setter. The same branch does not invoke the debt-map setter. -/
 theorem finalize_supply_writes_returned_map
-    (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (account_id : Std.U64)
     (account : common.types.controller.Account)
     (cache cache2 : ctrl_strat_aeneas.context.Context)
     (remove_if_empty : Bool)
@@ -1291,7 +1292,7 @@ theorem finalize_supply_writes_returned_map
 /-- A successful debt-side finalizer necessarily completed the raw debt
 map setter. The same branch does not invoke the supply-map setter. -/
 theorem finalize_debt_writes_returned_map
-    (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (account_id : Std.U64)
     (account : common.types.controller.Account)
     (cache cache2 : ctrl_strat_aeneas.context.Context)
     (remove_if_empty : Bool)
@@ -1310,24 +1311,24 @@ theorem finalize_debt_writes_returned_map
 record at the selected market key. -/
 theorem upsert_raw_position_reads_written_value
     {V : Type _}
-    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+    (m : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey V)
     (key : common.types.pool.HubAssetKey) (value : V) :
     (do
       let updated ← ctrl_strat_aeneas.account.upsert_or_remove_position m key (some value)
-      aeneas_entrypoints_shim.Map.get updated key) = ok (some value) := by
+      entrypoints_soroban_sdk_aeneas_shim.Map.get updated key) = ok (some value) := by
   simp [ctrl_strat_aeneas.account.upsert_or_remove_position,
-    hub_asset_key_clone_ok, aeneas_entrypoints_shim.Map.set,
-    aeneas_entrypoints_shim.Map.get, SdkModels.Map.get_set_same]
+    hub_asset_key_clone_ok, entrypoints_soroban_sdk_aeneas_shim.Map.set,
+    entrypoints_soroban_sdk_aeneas_shim.Map.get, SdkModels.Map.get_set_same]
 
 /-- The zero-share branch of the extracted generic updater deletes the
 selected market entry, whether it was present or absent before. -/
 theorem remove_raw_position_reads_none
     {V : Type _}
-    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+    (m : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey V)
     (key : common.types.pool.HubAssetKey) :
     (do
       let updated ← ctrl_strat_aeneas.account.upsert_or_remove_position m key none
-      aeneas_entrypoints_shim.Map.get updated key) = ok none := by
+      entrypoints_soroban_sdk_aeneas_shim.Map.get updated key) = ok none := by
   classical
   have hFilter : ((m.filter (fun e => !decide (e.1 = key))).find?
       (fun e => decide (e.1 = key))) = none := by
@@ -1352,8 +1353,8 @@ theorem remove_raw_position_reads_none
         exact h p (by simp [hp]))]
   by_cases h : ∃ x, (key, x) ∈ m
   · simp [ctrl_strat_aeneas.account.upsert_or_remove_position,
-      hub_asset_key_clone_ok, aeneas_entrypoints_shim.Map.remove,
-      aeneas_entrypoints_shim.Map.get, SdkModels.Map.remove, h,
+      hub_asset_key_clone_ok, entrypoints_soroban_sdk_aeneas_shim.Map.remove,
+      entrypoints_soroban_sdk_aeneas_shim.Map.get, SdkModels.Map.remove, h,
       SdkModels.Map.get, hFilter]
   · have hNone : m.find? (fun e => decide (e.1 = key)) = none :=
       hAbsent m (by
@@ -1363,35 +1364,35 @@ theorem remove_raw_position_reads_none
         rw [heq] at hp
         exact h ⟨v, hp⟩)
     simp [ctrl_strat_aeneas.account.upsert_or_remove_position,
-      hub_asset_key_clone_ok, aeneas_entrypoints_shim.Map.remove,
-      aeneas_entrypoints_shim.Map.get, SdkModels.Map.remove, h,
+      hub_asset_key_clone_ok, entrypoints_soroban_sdk_aeneas_shim.Map.remove,
+      entrypoints_soroban_sdk_aeneas_shim.Map.get, SdkModels.Map.remove, h,
       SdkModels.Map.get, hNone]
 
 /-- Updating one raw position preserves every distinct market entry in the
 controller's in-memory map. -/
 theorem upsert_raw_position_frames_other
     {V : Type _}
-    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+    (m : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey V)
     (key other : common.types.pool.HubAssetKey) (value : V)
     (hNe : other ≠ key) :
     (do
       let updated ← ctrl_strat_aeneas.account.upsert_or_remove_position m key (some value)
-      aeneas_entrypoints_shim.Map.get updated other) =
-      aeneas_entrypoints_shim.Map.get m other := by
+      entrypoints_soroban_sdk_aeneas_shim.Map.get updated other) =
+      entrypoints_soroban_sdk_aeneas_shim.Map.get m other := by
   simpa [ctrl_strat_aeneas.account.upsert_or_remove_position,
-    hub_asset_key_clone_ok, aeneas_entrypoints_shim.Map.set,
-    aeneas_entrypoints_shim.Map.get] using
+    hub_asset_key_clone_ok, entrypoints_soroban_sdk_aeneas_shim.Map.set,
+    entrypoints_soroban_sdk_aeneas_shim.Map.get] using
     (SdkModels.Map.get_set_ne m key other value hNe)
 
 /-- Removing one raw position also preserves every distinct market entry. -/
 theorem remove_raw_position_frames_other
     {V : Type _}
-    (m : aeneas_entrypoints_shim.Map common.types.pool.HubAssetKey V)
+    (m : entrypoints_soroban_sdk_aeneas_shim.Map common.types.pool.HubAssetKey V)
     (key other : common.types.pool.HubAssetKey) (hNe : other ≠ key) :
     (do
       let updated ← ctrl_strat_aeneas.account.upsert_or_remove_position m key none
-      aeneas_entrypoints_shim.Map.get updated other) =
-      aeneas_entrypoints_shim.Map.get m other := by
+      entrypoints_soroban_sdk_aeneas_shim.Map.get updated other) =
+      entrypoints_soroban_sdk_aeneas_shim.Map.get m other := by
   classical
   have hFilter : ((m.filter (fun e => !decide (e.1 = key))).find?
       (fun e => decide (e.1 = other))) =
@@ -1410,14 +1411,14 @@ theorem remove_raw_position_frames_other
         · simp [List.find?, hk, hOther, ih]
   by_cases h : ∃ x, (key, x) ∈ m
   · simp [ctrl_strat_aeneas.account.upsert_or_remove_position,
-      hub_asset_key_clone_ok, aeneas_entrypoints_shim.Map.remove,
-      aeneas_entrypoints_shim.Map.get, SdkModels.Map.remove, h,
+      hub_asset_key_clone_ok, entrypoints_soroban_sdk_aeneas_shim.Map.remove,
+      entrypoints_soroban_sdk_aeneas_shim.Map.get, SdkModels.Map.remove, h,
       SdkModels.Map.get, hFilter]
   · simp [ctrl_strat_aeneas.account.upsert_or_remove_position,
-      hub_asset_key_clone_ok, aeneas_entrypoints_shim.Map.remove,
-      aeneas_entrypoints_shim.Map.get, SdkModels.Map.remove, h]
+      hub_asset_key_clone_ok, entrypoints_soroban_sdk_aeneas_shim.Map.remove,
+      entrypoints_soroban_sdk_aeneas_shim.Map.get, SdkModels.Map.remove, h]
 
-theorem finalize_both_writes (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+theorem finalize_both_writes (env : entrypoints_soroban_sdk_aeneas_shim.Env) (account_id : Std.U64)
     (account : common.types.controller.Account) (cache cache2 : ctrl_strat_aeneas.context.Context)
     (h : ctrl_strat_aeneas.positions.finalize_position_flow env account_id account cache
       .Both true = ok cache2) :
@@ -1428,7 +1429,7 @@ theorem finalize_both_writes (env : aeneas_entrypoints_shim.Env) (account_id : S
   obtain ⟨_, hpositions, _⟩ := bind_eq_ok h
   exact persist_both_writes env account_id account true hpositions
 
-theorem strategy_finalize_success_requires_solvency (env : aeneas_entrypoints_shim.Env) (account_id : Std.U64)
+theorem strategy_finalize_success_requires_solvency (env : entrypoints_soroban_sdk_aeneas_shim.Env) (account_id : Std.U64)
     (account account1 : common.types.controller.Account)
     (cache cache2 : ctrl_strat_aeneas.context.Context) :
     ctrl_strat_aeneas.strategies.strategy_finalize env account_id account cache = ok (account1, cache2) →
@@ -1446,7 +1447,7 @@ theorem strategy_finalize_success_requires_solvency (env : aeneas_entrypoints_sh
   cases hc
   exact ⟨b, c1, hsol, hfinal⟩
 
-theorem strategy_finalize_success_writes_both (env : aeneas_entrypoints_shim.Env)
+theorem strategy_finalize_success_writes_both (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account_id : Std.U64) (account account1 : common.types.controller.Account)
     (cache cache2 : ctrl_strat_aeneas.context.Context)
     (h : ctrl_strat_aeneas.strategies.strategy_finalize env account_id account cache =
@@ -1458,7 +1459,7 @@ theorem strategy_finalize_success_writes_both (env : aeneas_entrypoints_shim.Env
   exact finalize_both_writes env account_id account1 cache1 cache2 hfinal
 
 theorem same_market_settlement_writes_returned_positions
-    (env : aeneas_entrypoints_shim.Env) (caller : aeneas_entrypoints_shim.Address)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
     (params : ctrl_strat_aeneas.strategies.repay_debt_with_collateral.RepayWithCollateralParams)
     (hMarket : params.collateral = params.debt) (hClose : params.close_position = false)
     (h : ctrl_strat_aeneas.strategies.repay_debt_with_collateral.process_repay_debt_with_collateral
@@ -1472,7 +1473,7 @@ theorem same_market_settlement_writes_returned_positions
     strategy_finalize_success_writes_both env params.account_id updated committed
       settledCache finalCache hfin⟩
 
-theorem strategy_finalize_fails_of_solvency_fail (env : aeneas_entrypoints_shim.Env)
+theorem strategy_finalize_fails_of_solvency_fail (env : entrypoints_soroban_sdk_aeneas_shim.Env)
     (account_id : Std.U64) (account : common.types.controller.Account)
     (cache : ctrl_strat_aeneas.context.Context) (e : Error)
     (hfail : ctrl_strat_aeneas.positions.enforce_post_pool_solvency env cache account = fail e) :
@@ -1480,7 +1481,7 @@ theorem strategy_finalize_fails_of_solvency_fail (env : aeneas_entrypoints_shim.
   unfold ctrl_strat_aeneas.strategies.strategy_finalize; simp [hfail]
 
 theorem process_repay_debt_with_collateral_enforces_solvency
-    (env : aeneas_entrypoints_shim.Env) (caller : aeneas_entrypoints_shim.Address)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
     (params : ctrl_strat_aeneas.strategies.repay_debt_with_collateral.RepayWithCollateralParams)
     (h : ctrl_strat_aeneas.strategies.repay_debt_with_collateral.process_repay_debt_with_collateral
       env caller params = ok ()) :
@@ -1494,7 +1495,7 @@ theorem process_repay_debt_with_collateral_enforces_solvency
   exact ⟨_, _, b, accFin, cacheFinal, hsol⟩
 
 theorem process_swap_collateral_enforces_solvency
-    (env : aeneas_entrypoints_shim.Env) (caller : aeneas_entrypoints_shim.Address)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
     (params : ctrl_strat_aeneas.strategies.swap_collateral.SwapCollateralParams)
     (h : ctrl_strat_aeneas.strategies.swap_collateral.process_swap_collateral env caller params = ok ()) :
     ∃ account2 cache4 b accountFinal cacheFinal,
@@ -1507,7 +1508,7 @@ theorem process_swap_collateral_enforces_solvency
   exact ⟨_, _, b, accFin, cacheFinal, hsol⟩
 
 theorem process_swap_debt_enforces_solvency
-    (env : aeneas_entrypoints_shim.Env) (caller : aeneas_entrypoints_shim.Address)
+    (env : entrypoints_soroban_sdk_aeneas_shim.Env) (caller : entrypoints_soroban_sdk_aeneas_shim.Address)
     (params : ctrl_strat_aeneas.strategies.swap_debt.SwapDebtParams)
     (h : ctrl_strat_aeneas.strategies.swap_debt.process_swap_debt env caller params = ok ()) :
     ∃ account2 cache3 b accountFinal cacheFinal,

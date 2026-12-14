@@ -8100,7 +8100,7 @@ theorem two_entrypoint_commit_payloads_same_market_read_last
 generated production `Cache.load` returns a cache matching the pool-model
 financial state. This isolates the remaining external-read interpretation. -/
 theorem entrypoint_load_matches_host_cache
-    (sourceEnv : entrypoints_aeneas.aeneas_entrypoints_shim.Env)
+    (sourceEnv : entrypoints_soroban_sdk_aeneas_shim.Env)
     (sourceKey : entrypoints_aeneas.common.types.pool.HubAssetKey)
     (rawParams : entrypoints_aeneas.common.types.pool.MarketParamsRaw)
     (rawState : entrypoints_aeneas.common.types.pool.PoolStateRaw)
