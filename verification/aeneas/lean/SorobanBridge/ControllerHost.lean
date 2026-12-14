@@ -1,4 +1,5 @@
 import SorobanLean.SDK.StorageCodecs
+import SorobanLean.OpenZeppelin.NonFungibleToken
 import SorobanLeanAeneas.HostBridge
 import SorobanLeanAeneas.SacConservation
 import SorobanLeanAeneas.ConcreteWitness
@@ -2224,8 +2225,11 @@ def nftControllerCodec : Storage.Codec Unit RuntimeVal Auth.ContractId RuntimeVa
   encodeValue c := .contractAddress c
   decodeValue | .contractAddress c => .ok c | _ => .error HostError.unexpectedType
 
+/-- Position-NFT owner entry: OpenZeppelin `NFTStorageKey::Owner(u32)` (`stellar_tokens`
+v0.8.0), the key soroban-lean models as `NonFungibleToken.ownerKey` (`nftOwnerCodec_key_eq_oz`).
+Token ids are production `u32` account ids. -/
 def nftOwnerCodec : Storage.Codec Nat RuntimeVal Auth.ContractId RuntimeVal HostError where
-  encodeKey tokenId := StorageCodecs.taggedKey "NftOwner" [.u64 (BitVec.ofNat 64 tokenId)]
+  encodeKey tokenId := StorageCodecs.taggedKey "Owner" [.u32 (BitVec.ofNat 32 tokenId)]
   encodeValue owner := .contractAddress owner
   decodeValue | .contractAddress owner => .ok owner | _ => .error HostError.unexpectedType
 
@@ -2276,6 +2280,10 @@ theorem delegateCodec_roundtrip (g : DelegateGrantVal) :
     (fun | .contractAddress d => Except.ok d | _ => Except.error HostError.unexpectedType)
     (fun _ => True) (fun _ _ => rfl) g.delegates (fun _ _ => trivial)
   rcases g with ⟨gb, ds⟩; simp only [delegateCodec] at hMap ⊢; rw [hMap]; rfl
+
+theorem nftOwnerCodec_key_eq_oz (tokenId : Nat) :
+    nftOwnerCodec.encodeKey tokenId =
+      SorobanLean.OpenZeppelin.NonFungibleToken.ownerKey (UInt32.ofNat tokenId) := rfl
 
 theorem nftOwnerCodec_key_ne_accountCodec_key (tokenId accountId : Nat) :
     nftOwnerCodec.encodeKey tokenId ≠ accountCodec.encodeKey accountId :=
@@ -3175,7 +3183,7 @@ theorem bad_debt_gates_host_nonvacuous :
     rw [storageGet_frame_of_storageRemove (durR := .persistent) (codecR := nftControllerCodec) (keyR := ()) hRemAcc
         (fun h => (StorageCodecs.tagged_ne_of_tag_ne (tag1 := "NftCtrl") (tag2 := "Account") _ _ (by decide)) (congrArg Storage.Slot.key h)),
       storageGet_frame_of_storageSet (durR := .persistent) (codecR := nftControllerCodec) (keyR := ()) hSetOwn
-        (fun h => (StorageCodecs.tagged_ne_of_tag_ne (tag1 := "NftCtrl") (tag2 := "NftOwner") _ _ (by decide)) (congrArg Storage.Slot.key h)),
+        (fun h => (StorageCodecs.tagged_ne_of_tag_ne (tag1 := "NftCtrl") (tag2 := "Owner") _ _ (by decide)) (congrArg Storage.Slot.key h)),
       wBase_get_ctrl cleanAuth]
   have hCtrlAuth : HostBridge.requireAuth eRemAcc (.contract wCtrlId) = ok eRemAcc :=
     ConcreteWitness.requireAuth_direct_invoker eRemAcc wCtrlId (by rw [hSignRA, hSign0]; rfl)
@@ -3264,7 +3272,7 @@ theorem position_nft_and_delegates_host_nonvacuous :
   have hOwnE1A : HostBridge.storageGet e1A .persistent nftOwnerCodec 1 = ok (some wOwnerA) := by
     change HostBridge.storageGet e1 .persistent nftOwnerCodec 1 = ok (some wOwnerA)
     rw [storageGet_frame_of_storageSet (durR := .persistent) (codecR := nftOwnerCodec) (keyR := 1) hSetNxt1
-        (fun h => (StorageCodecs.tagged_ne_of_tag_ne (tag1 := "NftOwner") (tag2 := "NftNextId") _ _ (by decide)) (congrArg Storage.Slot.key h)),
+        (fun h => (StorageCodecs.tagged_ne_of_tag_ne (tag1 := "Owner") (tag2 := "NftNextId") _ _ (by decide)) (congrArg Storage.Slot.key h)),
       HostBridge.storageGet_after_set hSetOwn1 (nftOwnerCodec_roundtrip _)]
   have hNoDelE1A : HostBridge.storageGet e1A .persistent delegateCodec 1 = ok none := by
     have hNoDelM : HostBridge.storageGet mEnv .persistent delegateCodec 1 = ok none := by
