@@ -29,26 +29,26 @@ set_option linter.internalConstructors false
 `RatesAeneas/TypesExternal.lean`). Every value the verified code builds comes
 from `from_i128` or from an operation in `FunsExternal.lean` that traps
 (fails) unless its exact result lies in `[-2^255, 2^255)`. -/
-@[reducible, rust_type "aeneas_soroban_shim::I256"]
-def aeneas_soroban_shim.I256 : Type := Int
+@[reducible, rust_type "aeneas_controller_shim::I256"]
+def aeneas_controller_shim.I256 : Type := Int
 
 /-- A contract address: an opaque host handle, here a number. The verified
 functions only copy addresses (clone is the identity). -/
-@[reducible, rust_type "aeneas_soroban_shim::Address"]
-def aeneas_soroban_shim.Address : Type := Nat
+@[reducible, rust_type "aeneas_controller_shim::Address"]
+def aeneas_controller_shim.Address : Type := Nat
 
 /-- `soroban_sdk::Vec<T>`: the sequence of its elements, front first. -/
-@[reducible, rust_type "aeneas_soroban_shim::Vec"]
-def aeneas_soroban_shim.Vec (T : Type _) : Type _ := List T
+@[reducible, rust_type "aeneas_controller_shim::Vec"]
+def aeneas_controller_shim.Vec (T : Type _) : Type _ := List T
 
 /-- The iterator `Vec::iter()` returns: the elements not yet yielded, in order. -/
-@[reducible, rust_type "aeneas_soroban_shim::VecIter"]
-def aeneas_soroban_shim.VecIter (T : Type _) : Type _ := List T
+@[reducible, rust_type "aeneas_controller_shim::VecIter"]
+def aeneas_controller_shim.VecIter (T : Type _) : Type _ := List T
 
 /-- `soroban_sdk::Map<K, V>`: its entries as (key, value) pairs, in iteration
 order. Production maps iterate in ascending key order with unique keys; the
 model does not record either fact, and no theorem assumes them (every theorem
 about a map holds for any entry list, so in particular for the host's). -/
-@[reducible, rust_type "aeneas_soroban_shim::Map"]
-def aeneas_soroban_shim.Map (K : Type _) (V : Type _) : Type _ := List (K × V)
+@[reducible, rust_type "aeneas_controller_shim::Map"]
+def aeneas_controller_shim.Map (K : Type _) (V : Type _) : Type _ := List (K × V)
 

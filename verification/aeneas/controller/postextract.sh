@@ -19,16 +19,18 @@ import sys
 p = sys.argv[1]
 lines = open(p).read().split("\n")
 out, fixed, i = [], 0, 0
-head = "impl_def aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator "
+head = "impl_def aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator "
 while i < len(lines):
     line = lines[i]
     out.append(line)
     i += 1
     if line.startswith(head):
         # copy up to and including the `next := ...` field
-        while not lines[i].startswith("  next := "):
+        while not lines[i].startswith("  next :="):
             out.append(lines[i]); i += 1
         out.append(lines[i]); i += 1
+        while lines[i].startswith("    "):  # `next` value wrapped onto its own lines
+            out.append(lines[i]); i += 1
         # drop the `all := ...` / `find := ...` fields (each continues on
         # lines indented by 4) up to the closing brace
         while lines[i].startswith("  all := ") or lines[i].startswith("  find := "):

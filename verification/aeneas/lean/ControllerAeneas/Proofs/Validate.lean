@@ -40,7 +40,7 @@ theorem sum_repaid_usd_loop_ok_val (env : Env) :
 theorem sum_repaid_usd_ok_val (env : Env) (l : List types.RepayEntry) (r : math.fp.Wad)
     (h : positions.liquidation.math.sum_repaid_usd env l = ok r) : r.val = usdSum l := by
   unfold positions.liquidation.math.sum_repaid_usd at h
-  simp only [aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok] at h
+  simp only [aeneas_controller_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok] at h
   simpa [show (math.fp.Wad.ZERO : Std.I128).val = 0 by unfold math.fp.Wad.ZERO; rfl] using
     sum_repaid_usd_loop_ok_val env l math.fp.Wad.ZERO r h
 
@@ -182,7 +182,7 @@ theorem normalized_repayment_plan_validate_spec_iff
     simp [show w ≠ self.repay_usd from fun heq => hne (by rw [← heq, hwv]), massert]
 
 theorem normalized_repayment_plan_validate_of_normalize (env : Env) (acc : types.Account)
-    (raw : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
     (snap : positions.liquidation.curve.LiquidationSnapshot)
     (bb : positions.liquidation.curve.BonusBounds)
     (curve : positions.liquidation.curve.LiquidationCurve) (ctx : context.Context)
@@ -225,7 +225,7 @@ theorem validate_loop_nil :
     positions.liquidation.math.LiquidationPlan.validate_loop [] = ok () := by
   unfold positions.liquidation.math.LiquidationPlan.validate_loop; rw [loop]
   simp [positions.liquidation.math.LiquidationPlan.validate_loop.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 
 private theorem fail_bind_eq {α β : Type} (err : Error) (k : α → Result β) :
     Std.bind (fail err) k = fail err := by
@@ -244,7 +244,7 @@ theorem validate_loop_body_cons (e : types.SeizeEntry) (l : List types.SeizeEntr
     positions.liquidation.math.LiquidationPlan.validate_loop.body (e :: l) =
       if SeizeEntryValid e then ok (ControlFlow.cont l) else fail .assertionFailure := by
   unfold positions.liquidation.math.LiquidationPlan.validate_loop.body
-  rw [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
+  rw [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
   have hZ : (math.fp.Ray.ZERO : Std.I128).val = 0 := by unfold math.fp.Ray.ZERO; rfl
   have hB : (math.fp.Bps.ONE : Std.I128).val = 10^4 := by unfold math.fp.Bps.ONE; exact BPS_val
   obtain ⟨b3, hbps, hb3v⟩ := spec_imp_eq_ok (bps_from_u32_spec e.liquidation_fees)
@@ -286,11 +286,11 @@ theorem liquidation_plan_validate_ok_iff
   unfold positions.liquidation.math.LiquidationPlan.validate
   refine ⟨fun h => ?_, fun ⟨hrep, hsz⟩ => ?_⟩
   · obtain ⟨⟨⟩, hrep, hrest⟩ := pl_bind_ok h
-    simp only [aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok] at hrest
+    simp only [aeneas_controller_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok] at hrest
     exact ⟨(normalized_repayment_plan_validate_ok_iff plan.repayment env).mp hrep,
       (liquidation_plan_validate_loop_ok_iff plan.seized).mp hrest⟩
   · simp [(normalized_repayment_plan_validate_ok_iff plan.repayment env).mpr hrep,
-      aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, (liquidation_plan_validate_loop_ok_iff plan.seized).mpr hsz]
+      aeneas_controller_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, (liquidation_plan_validate_loop_ok_iff plan.seized).mpr hsz]
 
 theorem liquidation_plan_validate_spec_iff
     (plan : positions.liquidation.math.LiquidationPlan) (env : Env)
@@ -308,7 +308,7 @@ theorem liquidation_plan_validate_spec_iff
     fun hnot => ?_⟩
   unfold positions.liquidation.math.LiquidationPlan.validate
   by_cases hsum : plan.repayment.repay_usd.val = usdSum plan.repayment.repaid
-  · simp [hrepSpec.1.mpr hsum, aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, liquidation_plan_validate_loop_eq,
+  · simp [hrepSpec.1.mpr hsum, aeneas_controller_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, liquidation_plan_validate_loop_eq,
       show ¬ ∀ e ∈ (plan.seized : List types.SeizeEntry), SeizeEntryValid e from fun hs => hnot ⟨hsum, hs⟩]
   · rw [hrepSpec.2 hsum, fail_bind_eq]
 
@@ -342,7 +342,7 @@ theorem liquidation_plan_validate_ok_invariants
   exact ⟨c, hc, hc0, hcle⟩
 
 theorem build_liquidation_plan_valid (env : Env) (acc : types.Account)
-    (pays : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) (ctx ctx' : context.Context)
+    (pays : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128)) (ctx ctx' : context.Context)
     (plan : positions.liquidation.math.LiquidationPlan)
     (hret : positions.liquidation.plan.build_liquidation_plan env acc pays ctx = ok (plan, ctx')) :
     positions.liquidation.math.LiquidationPlan.validate plan env = ok () ∧

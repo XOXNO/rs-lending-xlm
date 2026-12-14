@@ -16,7 +16,7 @@ path = "src/lib.rs"
 [dependencies]
 # The production files say `use soroban_sdk::...`; this rename points them at
 # the shim, whose items Charon leaves opaque (signatures only).
-soroban-sdk = { package = "aeneas-soroban-shim", path = "shim" }
+soroban-sdk = { package = "aeneas-controller-shim", path = "shim" }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("certora", "certora-health-rules", "certora-solvency-rules"))'] }

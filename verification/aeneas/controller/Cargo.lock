@@ -3,12 +3,12 @@
 version = 4
 
 [[package]]
-name = "aeneas-soroban-shim"
+name = "aeneas-controller-shim"
 version = "0.0.0"
 
 [[package]]
 name = "controller-aeneas"
 version = "0.0.0"
 dependencies = [
- "aeneas-soroban-shim",
+ "aeneas-controller-shim",
 ]

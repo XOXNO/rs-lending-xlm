@@ -34,7 +34,7 @@ theorem check_bad_debt_after_liquidation_eq (env : Env) (ctx : context.Context) 
         positions.liquidation.bad_debt.execute_bad_debt_cleanup env ctx id acc totals
       else ok ctx := by
   unfold positions.liquidation.apply.check_bad_debt_after_liquidation
-  simp only [aeneas_soroban_shim.Map.is_empty, SorobanLeanAeneas.SdkModels.Map.is_empty, bind_ok, List.isEmpty_iff]
+  simp only [aeneas_controller_shim.Map.is_empty, SorobanLeanAeneas.SdkModels.Map.is_empty, bind_ok, List.isEmpty_iff]
   by_cases he : (acc.borrow_positions : List _) = []
   · simp [he]
   · obtain ⟨b, hb, hs⟩ := SorobanLeanAeneas.ResultLemmas.spec_imp_eq_ok
@@ -47,15 +47,15 @@ theorem check_bad_debt_after_liquidation_eq (env : Env) (ctx : context.Context) 
       | false => rw [ite_eq_right hc]; rfl
       | true => exact absurd (hs.mp rfl) hc
 
-noncomputable def rcvOf (liq : aeneas_soroban_shim.Address) (e : types.RepayEntry) : Std.I128 :=
+noncomputable def rcvOf (liq : aeneas_controller_shim.Address) (e : types.RepayEntry) : Std.I128 :=
   transferReceived e.hub_asset.asset liq poolAddress e.amount
 
 def recvLeg (usd amount rcv : Int) : Int := if amount ≤ rcv then usd else usd * rcv / amount
 
-noncomputable def legRecv (liq : aeneas_soroban_shim.Address) (e : types.RepayEntry) : Int :=
+noncomputable def legRecv (liq : aeneas_controller_shim.Address) (e : types.RepayEntry) : Int :=
   recvLeg e.usd_wad.val e.amount.val (rcvOf liq e).val
 
-def ApplyLegOK (acc : types.Account) (liq : aeneas_soroban_shim.Address) (e : types.RepayEntry) : Prop :=
+def ApplyLegOK (acc : types.Account) (liq : aeneas_controller_shim.Address) (e : types.RepayEntry) : Prop :=
   spokeFlagsAllow acc.spoke_id e.hub_asset .AllowOnExit = true ∧ 0 < e.amount.val ∧
   0 ≤ e.usd_wad.val ∧ 0 ≤ (rcvOf liq e).val ∧
   ∃ d, mapLookup acc.borrow_positions e.hub_asset = some d
@@ -69,19 +69,19 @@ theorem recvLeg_bounds (usd amount rcv : Int) (hu : 0 ≤ usd) (ha : 0 < amount)
       fun _ => Int.ediv_mul_le _ (by omega)⟩
     nlinarith [mul_le_mul_of_nonneg_left (by omega : rcv ≤ amount) hu]
 
-def ActionOf (liq : aeneas_soroban_shim.Address) (e : types.RepayEntry) (a : types.PoolAction) : Prop :=
+def ActionOf (liq : aeneas_controller_shim.Address) (e : types.RepayEntry) (a : types.PoolAction) : Prop :=
   a.hub_asset = e.hub_asset ∧ a.amount = rcvOf liq e
 
-theorem apply_repay_loop_nil (env : Env) (liq : aeneas_soroban_shim.Address) (acc : types.Account)
-    (ctx : context.Context) (pool : aeneas_soroban_shim.Address) (acts : List types.PoolAction)
+theorem apply_repay_loop_nil (env : Env) (liq : aeneas_controller_shim.Address) (acc : types.Account)
+    (ctx : context.Context) (pool : aeneas_controller_shim.Address) (acts : List types.PoolAction)
     (u : math.fp.Wad) :
     positions.liquidation.apply.apply_liquidation_repayments_loop [] env liq acc none ctx pool acts u =
       ok (acc, ctx, acts, u) := by
   unfold positions.liquidation.apply.apply_liquidation_repayments_loop; rw [loop]
   simp [positions.liquidation.apply.apply_liquidation_repayments_loop.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 
-theorem apply_repay_loop_spec (env : Env) (liq : aeneas_soroban_shim.Address) (acc : types.Account)
+theorem apply_repay_loop_spec (env : Env) (liq : aeneas_controller_shim.Address) (acc : types.Account)
     (ctx : context.Context) :
     ∀ (L : List types.RepayEntry) (acts : List types.PoolAction) (u : math.fp.Wad),
       (∀ e ∈ L, ApplyLegOK acc liq e) → 0 ≤ u.val →
@@ -103,30 +103,30 @@ theorem apply_repay_loop_spec (env : Env) (liq : aeneas_soroban_shim.Address) (a
     have lbu' : legRecv liq e ≤ e.usd_wad.val := lbu
     unfold positions.liquidation.apply.apply_liquidation_repayments_loop; rw [loop]; dsimp only
     rw [positions.liquidation.apply.apply_liquidation_repayments_loop.body]
-    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
+    simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
     simp [positions.enforce_spoke_asset_flags, hflag, core.option.Option.map_or,
       payment_legs.transfer_amount_measured, ha, wad_from_same]
     rw [show transferReceived e.hub_asset.asset liq poolAddress e.amount = rcvOf liq e from rfl]
     have hpush : ∀ (u1 : math.fp.Wad), u1.val = u.val + legRecv liq e →
         (do let x_1 ← types.HubAssetKey.Insts.CoreCloneClone.clone e.hub_asset
-            let x_2 ← aeneas_soroban_shim.Map.get acc.borrow_positions x_1
+            let x_2 ← aeneas_controller_shim.Map.get acc.borrow_positions x_1
             let x_3 ← validation.expect_invariant env x_2
             let x_4 ← types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from x_3
             let x_5 ← positions.make_pool_action
               (core.convert.IntoFrom types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition) x_4
               (rcvOf liq e) e.hub_asset
-            let x_6 ← aeneas_soroban_shim.Vec.push_back acts x_5
+            let x_6 ← aeneas_controller_shim.Vec.push_back acts x_5
             loop (fun x => positions.liquidation.apply.apply_liquidation_repayments_loop.body env liq acc none
               poolAddress x.1 x.2.1 x.2.2.1 x.2.2.2) (L, ctx, x_6, u1)) ⦃ r =>
           r.1 = acc ∧ r.2.1 = ctx ∧ r.2.2.2.val = u.val + (legRecv liq e + lsum (legRecv liq) L) ∧
           ∃ xs, r.2.2.1 = acts ++ xs ∧ List.Forall₂ (ActionOf liq) (e :: L) xs ⦄ := by
       intro u1 hu1
       simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift, core.clone.impls.CloneU32.clone,
-        aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone, map_get_eq, hd,
+        aeneas_controller_shim.Address.Insts.CoreCloneClone.clone, map_get_eq, hd,
         validation.expect_invariant, core.option.Option.unwrap_or_else,
         types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from, positions.make_pool_action,
         core.convert.IntoFrom.into, types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from,
-        math.fp.Ray.raw, aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back]
+        math.fp.Ray.raw, aeneas_controller_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back]
       let pa : types.PoolAction :=
         { position := { scaled_amount := d.scaled_amount }, amount := rcvOf liq e, hub_asset := e.hub_asset }
       have hih := ih (acts ++ [pa]) u1 hrest (by omega) (by omega)
@@ -149,7 +149,7 @@ theorem apply_repay_loop_spec (env : Env) (liq : aeneas_soroban_shim.Address) (a
       step with checked_add_raw_spec env u w (by rw [hwv]; constructor <;> omega) as ⟨u1, hu1⟩
       exact hpush u1 (by rw [hu1, hwv])
 
-theorem apply_liquidation_repayments_eq (env : Env) (liq : aeneas_soroban_shim.Address)
+theorem apply_liquidation_repayments_eq (env : Env) (liq : aeneas_controller_shim.Address)
     (acc : types.Account) (repaid : List types.RepayEntry) (ctx : context.Context)
     (hok : ∀ e ∈ repaid, ApplyLegOK acc liq e)
     (hfit : lsum (fun e : types.RepayEntry => e.usd_wad.val) repaid < 2^127) :
@@ -165,10 +165,10 @@ theorem apply_liquidation_repayments_eq (env : Env) (liq : aeneas_soroban_shim.A
   simp only at ha hc hu hxs
   refine ⟨u1, xs, by rw [hu, h0, zero_add], hf, ?_⟩
   unfold positions.liquidation.apply.apply_liquidation_repayments
-  simp [context.Context.cached_pool_address, aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new,
-    aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, hr, ha, hc, hxs]
+  simp [context.Context.cached_pool_address, aeneas_controller_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new,
+    aeneas_controller_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, hr, ha, hc, hxs]
 
-theorem legRecv_le_planned (liq : aeneas_soroban_shim.Address) (acc : types.Account)
+theorem legRecv_le_planned (liq : aeneas_controller_shim.Address) (acc : types.Account)
     (repaid : List types.RepayEntry) (hok : ∀ e ∈ repaid, ApplyLegOK acc liq e) :
     0 ≤ lsum (legRecv liq) repaid ∧
     lsum (legRecv liq) repaid ≤ lsum (fun e : types.RepayEntry => e.usd_wad.val) repaid := by
@@ -180,7 +180,7 @@ theorem legRecv_le_planned (liq : aeneas_soroban_shim.Address) (acc : types.Acco
     have hih := ih fun x hx => hok x (by simp [hx])
     simp only [lsum_cons]; change 0 ≤ legRecv liq e ∧ legRecv liq e ≤ _ ∧ _ at hb; omega
 
-theorem underdelivery_scales_seizures (env : Env) (liq : aeneas_soroban_shim.Address)
+theorem underdelivery_scales_seizures (env : Env) (liq : aeneas_controller_shim.Address)
     (acc : types.Account) (repaid : List types.RepayEntry) (seized : List types.SeizeEntry)
     (hok : ∀ e ∈ repaid, ApplyLegOK acc liq e) (u planned : math.fp.Wad)
     (hu : u.val = lsum (legRecv liq) repaid)

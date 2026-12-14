@@ -40,13 +40,13 @@ theorem one_unit_leg_loop_cons (env : Env) (e : types.RepayEntry) (l : List type
       positions.liquidation.math.one_unit_per_leg_usd_loop l env t) := by
   conv => lhs; unfold positions.liquidation.math.one_unit_per_leg_usd_loop; rw [loop]
   simp [positions.liquidation.math.one_unit_per_leg_usd_loop.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
+    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
     positions.liquidation.math.one_unit_per_leg_usd_loop]
 theorem one_unit_leg_loop_nil (env : Env) (acc : math.fp.Wad) :
     positions.liquidation.math.one_unit_per_leg_usd_loop [] env acc = ok acc := by
   unfold positions.liquidation.math.one_unit_per_leg_usd_loop; rw [loop]
   simp [positions.liquidation.math.one_unit_per_leg_usd_loop.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 theorem one_unit_leg_loop_spec (env : Env) : ∀ (l : List types.RepayEntry) (acc : math.fp.Wad),
       (∀ e ∈ l, e.feed.asset_decimals.val ≤ 18 ∧ 0 ≤ e.feed.price_wad.val) →
       0 ≤ acc.val → acc.val + lsum legUnit l < 2^127 → positions.liquidation.math.one_unit_per_leg_usd_loop l env acc
@@ -67,10 +67,10 @@ theorem one_unit_per_leg_usd_spec (env : Env) (l : List types.RepayEntry)
     (hok : ∀ e ∈ l, e.feed.asset_decimals.val ≤ 18 ∧ 0 ≤ e.feed.price_wad.val) (hfit : lsum legUnit l < 2^127) :
     positions.liquidation.math.one_unit_per_leg_usd env l ⦃ r => r.val = lsum legUnit l ⦄ := by
   unfold positions.liquidation.math.one_unit_per_leg_usd
-  simp only [aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok]
+  simp only [aeneas_controller_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok]
   exact WP.spec_mono (one_unit_leg_loop_spec env l math.fp.Wad.ZERO hok (by rw [rp_zero_val])
     (by simpa [rp_zero_val] using hfit)) fun r hr => by rw [hr, rp_zero_val, zero_add]
-theorem rp_cached_price_spec (ctx : context.Context) (a : aeneas_soroban_shim.Address)
+theorem rp_cached_price_spec (ctx : context.Context) (a : aeneas_controller_shim.Address)
     (raw : types.PriceFeedRaw) (h : mapLookup ctx.token_prices a = some raw) :
     context.Context.cached_price ctx a ⦃ r =>
       r = (types.PriceFeed.mk raw.price_wad raw.asset_decimals raw.timestamp, ctx) ⦄ := by
@@ -96,7 +96,7 @@ theorem one_unit_debt_loop_spec (env : Env) (ctx : context.Context) :
   | [], acc, _, _, _ => by
     unfold positions.liquidation.math.one_unit_per_debt_leg_usd_loop; rw [loop]
     simp [positions.liquidation.math.one_unit_per_debt_leg_usd_loop.body,
-      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+      aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
   | k :: l, acc, hok, h0, hfit => by
     obtain ⟨r, hr, hdec, hp⟩ := hok k (by simp)
     have hu0 : 0 ≤ keyUnit ctx k := keyUnit_nonneg ctx k ⟨r, hr, hdec, hp⟩
@@ -106,7 +106,7 @@ theorem one_unit_debt_loop_spec (env : Env) (ctx : context.Context) :
     rw [lsum_cons] at hfit
     unfold positions.liquidation.math.one_unit_per_debt_leg_usd_loop; rw [loop]; dsimp only
     rw [positions.liquidation.math.one_unit_per_debt_leg_usd_loop.body]
-    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
+    simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
     step with rp_cached_price_spec ctx k.asset r hr as ⟨fc, hfc⟩; subst hfc
     obtain ⟨w, u, hw, hmul, hu⟩ := unit_value_ok env r.asset_decimals r.price_wad hdec hp
     simp only [Std.uncurry_apply_pair, hw, hmul, bind_ok]; unfold math.fp.Wad.checked_add
@@ -121,8 +121,8 @@ theorem one_unit_per_debt_leg_usd_spec (env : Env) (acc : types.Account) (ctx : 
     positions.liquidation.math.one_unit_per_debt_leg_usd env acc ctx ⦃ r =>
       r.1.val = lsum (keyUnit ctx) ((acc.borrow_positions : List _).map Prod.fst) ∧ r.2 = ctx ⦄ := by
   unfold positions.liquidation.math.one_unit_per_debt_leg_usd
-  simp only [aeneas_soroban_shim.Map.keys, SorobanLeanAeneas.SdkModels.Map.keys, bind_ok,
-    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter]
+  simp only [aeneas_controller_shim.Map.keys, SorobanLeanAeneas.SdkModels.Map.keys, bind_ok,
+    aeneas_controller_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter]
   exact WP.spec_mono (one_unit_debt_loop_spec env ctx _ math.fp.Wad.ZERO hok (by rw [rp_zero_val])
     (by simpa [rp_zero_val] using hfit)) fun r ⟨hr, hc⟩ => ⟨by rw [hr, rp_zero_val, zero_add], hc⟩
 theorem rp_ray_mul_spec (env : Env) (a b : math.fp.Ray) (ha : 0 ≤ a.val) (hb : 0 ≤ b.val)
@@ -179,7 +179,7 @@ theorem whole_unit_repayment_spec (env : Env) (acc : types.Account)
           (unitUsd pr.asset_decimals.val pr.price_wad.val) (10^18 + b.val * 10^14) r.1.val) ⦄ := by
   obtain ⟨hq0, hqD, hDmax, hb0, hbmax, hslen, hsup, hbor, hqfit, hufit⟩ := hd
   unfold positions.liquidation.math.whole_unit_repayment
-  simp only [aeneas_soroban_shim.Map.len, SorobanLeanAeneas.SdkModels.Map.len, UScalar.tryMk]
+  simp only [aeneas_controller_shim.Map.len, SorobanLeanAeneas.SdkModels.Map.len, UScalar.tryMk]
   have hk := UScalar.tryMkOpt_eq .U32
     (acc.supply_positions : List (types.HubAssetKey × types.AccountPositionRaw)).length
   cases hko : UScalar.tryMkOpt .U32
@@ -200,7 +200,7 @@ theorem whole_unit_repayment_spec (env : Env) (acc : types.Account)
   obtain ⟨⟨k', pos⟩, rfl, hkk, hsc, -⟩ : ∃ t, vi = [t] ∧ TypedOf (k, raw) t := by
     cases hvi with | cons h1 h2 => cases h2; exact ⟨_, rfl, h1⟩
   simp only at hkk hsc; subst hkk
-  simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok,
+  simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok,
     Std.uncurry_apply_pair, cached_price_ok ctx k'.asset pr hpr]
   by_cases hd3 : 3 ≤ pr.asset_decimals.val
   · simp only [show pr.asset_decimals >= constants.production.shared.MIN_BORROWABLE_ASSET_DECIMALS by

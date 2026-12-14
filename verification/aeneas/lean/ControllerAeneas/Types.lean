@@ -21,12 +21,12 @@ set_option maxRecDepth 2048
 
 namespace controller_aeneas
 
-/-- [aeneas_soroban_shim::Env]
+/-- [aeneas_controller_shim::Env]
     Source: 'shim/src/lib.rs', lines 17:0-17:14
-    Name pattern: [aeneas_soroban_shim::Env]
+    Name pattern: [aeneas_controller_shim::Env]
     Visibility: public -/
-@[reducible, rust_type "aeneas_soroban_shim::Env"]
-def aeneas_soroban_shim.Env := Unit
+@[reducible, rust_type "aeneas_controller_shim::Env"]
+def aeneas_controller_shim.Env := Unit
 
 /-- [controller_aeneas::errors::GenericError]
     Source: 'src/errors.rs', lines 10:0-16:1
@@ -42,7 +42,7 @@ inductive errors.ControllerGenericError where
 /-- [controller_aeneas::math::fp::checked_add_raw::{closure}]
     Source: 'src/../../../../common/src/math/fp.rs', lines 20:24-20:77 -/
 @[reducible]
-def math.fp.checked_add_raw.closure := aeneas_soroban_shim.Env
+def math.fp.checked_add_raw.closure := aeneas_controller_shim.Env
 
 /-- [controller_aeneas::math::fp::Ray]
     Source: 'src/../../../../common/src/math/fp.rs', lines 35:0-35:21
@@ -58,12 +58,12 @@ def math.fp_core.try_mul_div_half_up.closure := Std.I128
 /-- [controller_aeneas::math::fp_core::mul_div_half_up::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 117:24-117:77 -/
 @[reducible]
-def math.fp_core.mul_div_half_up.closure := aeneas_soroban_shim.Env
+def math.fp_core.mul_div_half_up.closure := aeneas_controller_shim.Env
 
 /-- [controller_aeneas::math::fp_core::to_i128::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 338:24-338:77 -/
 @[reducible]
-def math.fp_core.to_i128.closure := aeneas_soroban_shim.Env
+def math.fp_core.to_i128.closure := aeneas_controller_shim.Env
 
 /-- [controller_aeneas::math::fp_core::mul_div_floor::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 152:18-152:54 -/
@@ -84,12 +84,12 @@ def math.fp_core.mul_div_ceil.closure := Std.I128
 /-- [controller_aeneas::math::fp_core::rescale_half_up::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 271:48-275:5 -/
 @[reducible]
-def math.fp_core.rescale_half_up.closure := aeneas_soroban_shim.Env
+def math.fp_core.rescale_half_up.closure := aeneas_controller_shim.Env
 
 /-- [controller_aeneas::math::fp_core::rescale::{closure#1}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 259:28-259:81 -/
 @[reducible]
-def math.fp_core.rescale.closure_1 (T0 : Type _) := aeneas_soroban_shim.Env
+def math.fp_core.rescale.closure_1 (T0 : Type _) := aeneas_controller_shim.Env
 
 /-- [controller_aeneas::math::fp_core::rescale::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 258:22-258:52 -/
@@ -143,17 +143,17 @@ structure types.AccountPositionRaw where
     Visibility: public -/
 structure types.HubAssetKey where
   hub_id : Std.U32
-  asset : aeneas_soroban_shim.Address
+  asset : aeneas_controller_shim.Address
 
 /-- [controller_aeneas::types::Account]
     Source: 'src/types.rs', lines 292:0-297:1
     Visibility: public -/
 structure types.Account where
-  owner : aeneas_soroban_shim.Address
+  owner : aeneas_controller_shim.Address
   spoke_id : Std.U32
-  supply_positions : aeneas_soroban_shim.Map types.HubAssetKey
+  supply_positions : aeneas_controller_shim.Map types.HubAssetKey
     types.AccountPositionRaw
-  borrow_positions : aeneas_soroban_shim.Map types.HubAssetKey
+  borrow_positions : aeneas_controller_shim.Map types.HubAssetKey
     types.DebtPositionRaw
 
 /-- [controller_aeneas::types::AccountPosition]
@@ -185,10 +185,10 @@ structure types.PriceFeedRaw where
     Source: 'src/context.rs', lines 34:0-38:1
     Visibility: public -/
 structure context.Context where
-  env : aeneas_soroban_shim.Env
-  token_prices : aeneas_soroban_shim.Map aeneas_soroban_shim.Address
+  env : aeneas_controller_shim.Env
+  token_prices : aeneas_controller_shim.Map aeneas_controller_shim.Address
     types.PriceFeedRaw
-  market_indexes : aeneas_soroban_shim.Map types.HubAssetKey
+  market_indexes : aeneas_controller_shim.Map types.HubAssetKey
     types.MarketIndexRaw
 
 /-- [controller_aeneas::types::MarketIndex]
@@ -252,7 +252,7 @@ inductive errors.OracleError where
 /-- [controller_aeneas::context::{controller_aeneas::context::Context}::cached_price::{closure}]
     Source: 'src/context.rs', lines 101:28-101:93 -/
 @[reducible]
-def context.Context.cached_price.closure := aeneas_soroban_shim.Env
+def context.Context.cached_price.closure := aeneas_controller_shim.Env
 
 /-- [controller_aeneas::errors::CollateralError]
     Source: 'src/errors.rs', lines 26:0-30:1
@@ -295,12 +295,13 @@ structure types.PoolSeizeEntry where
 /-- [controller_aeneas::validation::expect_invariant::{closure}]
     Source: 'src/validation.rs', lines 19:23-19:77 -/
 @[reducible]
-def validation.expect_invariant.closure (T : Type _) := aeneas_soroban_shim.Env
+def validation.expect_invariant.closure (T : Type _) :=
+  aeneas_controller_shim.Env
 
 /-- [controller_aeneas::payment_legs::aggregate_payment_amount::{closure}]
     Source: 'src/payment_legs.rs', lines 48:24-48:77 -/
 @[reducible]
-def payment_legs.aggregate_payment_amount.closure := aeneas_soroban_shim.Env
+def payment_legs.aggregate_payment_amount.closure := aeneas_controller_shim.Env
 
 /-- [controller_aeneas::types::RepayEntry]
     Source: 'src/types.rs', lines 272:0-278:1
@@ -348,7 +349,7 @@ def positions.liquidation.apply.offered_amount.closure := types.HubAssetKey
 /-- [controller_aeneas::positions::liquidation::apply::apply_liquidation_repayments::{closure}]
     Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/apply.rs', lines 53:48-55:9 -/
 def positions.liquidation.apply.apply_liquidation_repayments.closure :=
-  aeneas_soroban_shim.Env × types.HubAssetKey
+  aeneas_controller_shim.Env × types.HubAssetKey
 
 /-- [controller_aeneas::types::SeizeEntry]
     Source: 'src/types.rs', lines 259:0-268:1
@@ -380,7 +381,8 @@ inductive positions.ControllerWithdrawKind where
 /-- [controller_aeneas::positions::get_supply_position_or_panic::{closure}]
     Source: 'src/positions/mod.rs', lines 98:24-98:94 -/
 @[reducible]
-def positions.get_supply_position_or_panic.closure := aeneas_soroban_shim.Env
+def positions.get_supply_position_or_panic.closure :=
+  aeneas_controller_shim.Env
 
 /-- [controller_aeneas::types::{controller_aeneas::types::Account}::get_or_create_supply_position::{closure}]
     Source: 'src/types.rs', lines 308:17-308:50 -/
@@ -431,14 +433,14 @@ structure positions.liquidation.curve.LiquidationCurve where
     Source: 'src/types.rs', lines 252:0-255:1
     Visibility: public -/
 structure types.PaymentTuple where
-  asset : aeneas_soroban_shim.Address
+  asset : aeneas_controller_shim.Address
   amount : Std.I128
 
 /-- [controller_aeneas::positions::liquidation::math::NormalizedRepaymentPlan]
     Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 23:0-35:1 -/
 structure positions.liquidation.math.NormalizedRepaymentPlan where
-  repaid : aeneas_soroban_shim.Vec types.RepayEntry
-  refunds : aeneas_soroban_shim.Vec types.PaymentTuple
+  repaid : aeneas_controller_shim.Vec types.RepayEntry
+  refunds : aeneas_controller_shim.Vec types.PaymentTuple
   repay_usd : math.fp.Wad
   bonus : math.fp.Bps
   full_close : Bool
@@ -449,13 +451,13 @@ structure positions.liquidation.math.NormalizedRepaymentPlan where
     Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 46:0-49:1 -/
 structure positions.liquidation.math.LiquidationPlan where
   repayment : positions.liquidation.math.NormalizedRepaymentPlan
-  seized : aeneas_soroban_shim.Vec types.SeizeEntry
+  seized : aeneas_controller_shim.Vec types.SeizeEntry
 
 /-- [controller_aeneas::positions::liquidation::math::calculate_repayment_amounts::{closure}]
     Source: 'src/positions/liquidation/../../../../../../contracts/controller/src/positions/liquidation/math.rs', lines 133:28-133:92 -/
 @[reducible]
 def positions.liquidation.math.calculate_repayment_amounts.closure :=
-  aeneas_soroban_shim.Env
+  aeneas_controller_shim.Env
 
 /-- [controller_aeneas::risk::totals::DebtValue]
     Source: 'src/risk/totals.rs', lines 228:0-233:1 -/

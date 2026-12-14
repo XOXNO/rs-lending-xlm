@@ -29,9 +29,9 @@ theorem require_positive_amount_i128_min_fail (env : Env) (amount : Std.I128)
   require_positive_amount_nonpos_fail env amount (by omega)
 
 theorem require_non_empty_payments_nil_fail {T : Type _} (env : Env) :
-    ∀ r, validation.require_non_empty_payments env ([] : aeneas_soroban_shim.Vec T) ≠ ok r := by
+    ∀ r, validation.require_non_empty_payments env ([] : aeneas_controller_shim.Vec T) ≠ ok r := by
   intro r hr
-  simp [validation.require_non_empty_payments, aeneas_soroban_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, massert, Result.fail_eq_vis] at hr
+  simp [validation.require_non_empty_payments, aeneas_controller_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, massert, Result.fail_eq_vis] at hr
 
 theorem aggregate_payment_amount_nonpos_fail (env : Env) (previous : Option Std.I128)
     (amount : Std.I128) (h : amount.val ≤ 0) :
@@ -87,11 +87,11 @@ private theorem find_map_upd_ne {K V : Type} (l : List (K × V)) (k k' : K) (v :
     · simp [hyk, Ne.symm hne, ih]
     · simp only [hyk, ↓reduceIte]; cases decide (y.1 = k') <;> simp [ih]
 
-theorem mapLookup_set {K V : Type} (m : aeneas_soroban_shim.Map K V) (k k' : K) (v : V)
-    (m' : aeneas_soroban_shim.Map K V)
-    (hSet : aeneas_soroban_shim.Map.set m k v = ok m') :
+theorem mapLookup_set {K V : Type} (m : aeneas_controller_shim.Map K V) (k k' : K) (v : V)
+    (m' : aeneas_controller_shim.Map K V)
+    (hSet : aeneas_controller_shim.Map.set m k v = ok m') :
     mapLookup m' k' = if k' = k then some v else mapLookup m k' := by
-  unfold aeneas_soroban_shim.Map.set at hSet
+  unfold aeneas_controller_shim.Map.set at hSet
   split at hSet <;> rename_i hAny <;> simp only [ok.injEq] at hSet <;> subst hSet <;> unfold mapLookup
   · by_cases hk'k : k' = k
     · subst hk'k
@@ -113,29 +113,29 @@ theorem mapLookup_set {K V : Type} (m : aeneas_soroban_shim.Map K V) (k k' : K) 
     · simp only [hk'k, ↓reduceIte]; cases m.find? (fun e => decide (e.1 = k')) <;> simp [Ne.symm hk'k]
 
 private theorem aggregate_loop0_cons (env : Env) (p : types.HubAssetKey × Std.I128)
-    (rest : List (types.HubAssetKey × Std.I128)) (order : aeneas_soroban_shim.Vec types.HubAssetKey)
-    (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128) :
+    (rest : List (types.HubAssetKey × Std.I128)) (order : aeneas_controller_shim.Vec types.HubAssetKey)
+    (totals : aeneas_controller_shim.Map types.HubAssetKey Std.I128) :
     payment_legs.aggregate_positive_payments_loop0 (p :: rest) env order totals = (do
-      let previous ← aeneas_soroban_shim.Map.get totals p.1
+      let previous ← aeneas_controller_shim.Map.get totals p.1
       let next ← payment_legs.aggregate_payment_amount env previous p.2
       let order1 ← if core.option.Option.is_none previous
-        then aeneas_soroban_shim.Vec.push_back order p.1 else ok order
-      let totals1 ← aeneas_soroban_shim.Map.set totals p.1 next
+        then aeneas_controller_shim.Vec.push_back order p.1 else ok order
+      let totals1 ← aeneas_controller_shim.Map.set totals p.1 next
       payment_legs.aggregate_positive_payments_loop0 rest env order1 totals1) := by
   rcases p with ⟨hub_asset, amount⟩
   conv => lhs; unfold payment_legs.aggregate_positive_payments_loop0; rw [loop]
   dsimp only; rw [payment_legs.aggregate_positive_payments_loop0.body]
-  simp [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
+  simp [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
     types.HubAssetKey.Insts.CoreCloneClone.clone, lift, core.clone.impls.CloneU32.clone,
-    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone, Std.bind_assoc]
+    aeneas_controller_shim.Address.Insts.CoreCloneClone.clone, Std.bind_assoc]
   rfl
 
-private theorem aggregate_loop0_nil (env : Env) (order : aeneas_soroban_shim.Vec types.HubAssetKey)
-    (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128) :
+private theorem aggregate_loop0_nil (env : Env) (order : aeneas_controller_shim.Vec types.HubAssetKey)
+    (totals : aeneas_controller_shim.Map types.HubAssetKey Std.I128) :
     payment_legs.aggregate_positive_payments_loop0 [] env order totals = ok (order, totals) := by
   unfold payment_legs.aggregate_positive_payments_loop0; rw [loop]
   simp [payment_legs.aggregate_positive_payments_loop0.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 
 noncomputable def keyPaymentSum (ps : List (types.HubAssetKey × Std.I128)) (k : types.HubAssetKey) : Int :=
   ((ps.filter (fun p => decide (p.1 = k))).map (fun p => p.2.val)).sum
@@ -145,13 +145,13 @@ theorem keyPaymentSum_cons (p : types.HubAssetKey × Std.I128)
     keyPaymentSum (p :: rest) k = (if p.1 = k then p.2.val else 0) + keyPaymentSum rest k := by
   unfold keyPaymentSum; by_cases h : p.1 = k <;> simp [h]
 
-private noncomputable def lkVal (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128)
+private noncomputable def lkVal (totals : aeneas_controller_shim.Map types.HubAssetKey Std.I128)
     (k : types.HubAssetKey) : Int :=
   match mapLookup totals k with | some v => v.val | none => 0
 
 private theorem loop0_val_inv (env : Env) :
     ∀ (ps : List (types.HubAssetKey × Std.I128)) (order : List types.HubAssetKey)
-      (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128) {r},
+      (totals : aeneas_controller_shim.Map types.HubAssetKey Std.I128) {r},
       payment_legs.aggregate_positive_payments_loop0 ps env order totals = ok r →
       (∀ p ∈ ps, 0 < p.2.val) ∧ (∀ k, lkVal r.2 k = lkVal totals k + keyPaymentSum ps k) := by
   intro ps; induction ps with
@@ -175,16 +175,16 @@ private theorem loop0_val_inv (env : Env) :
 
 theorem aggregate_loop0_nonpos_fail (env : Env) :
     ∀ (ps : List (types.HubAssetKey × Std.I128))
-      (order : aeneas_soroban_shim.Vec types.HubAssetKey)
-      (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128),
+      (order : aeneas_controller_shim.Vec types.HubAssetKey)
+      (totals : aeneas_controller_shim.Map types.HubAssetKey Std.I128),
       (∃ p ∈ ps, p.2.val ≤ 0) →
       ∀ r, payment_legs.aggregate_positive_payments_loop0 ps env order totals ≠ ok r :=
   fun _ _ _ ⟨q, hq, hqle⟩ _ hr => absurd ((loop0_val_inv env _ _ _ hr).1 q hq) (by omega)
 
 theorem aggregate_loop0_overflow_fail (env : Env) :
     ∀ (ps : List (types.HubAssetKey × Std.I128))
-      (order : aeneas_soroban_shim.Vec types.HubAssetKey)
-      (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128),
+      (order : aeneas_controller_shim.Vec types.HubAssetKey)
+      (totals : aeneas_controller_shim.Map types.HubAssetKey Std.I128),
       (∀ k v, mapLookup totals k = some v → 0 < v.val) →
       (∃ k, (match mapLookup totals k with | some v => v.val | none => 0) + keyPaymentSum ps k ≥ 2^127) →
       ∀ r, payment_legs.aggregate_positive_payments_loop0 ps env order totals ≠ ok r := by
@@ -202,7 +202,7 @@ theorem aggregate_positive_payments_nil_fail (env : Env) :
   exact require_non_empty_payments_nil_fail env _ ‹_›
 
 theorem aggregate_positive_payments_nonpos_fail (env : Env)
-    (payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+    (payments : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
     (h : ∃ p ∈ (payments : List _), p.2.val ≤ 0) :
     ∀ r, payment_legs.aggregate_positive_payments env payments ≠ ok r := by
   intro r hr; unfold payment_legs.aggregate_positive_payments at hr; aeneas_unwrap
@@ -210,17 +210,17 @@ theorem aggregate_positive_payments_nonpos_fail (env : Env)
   aeneas_unwrap; exact aggregate_loop0_nonpos_fail env payments _ _ h _ ‹_›
 
 theorem aggregate_positive_payments_i128_min_fail (env : Env)
-    (payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+    (payments : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
     (hmin : ∃ p ∈ (payments : List _), p.2.val = -2^127) :
     ∀ r, payment_legs.aggregate_positive_payments env payments ≠ ok r :=
   aggregate_positive_payments_nonpos_fail env payments (let ⟨p, hp, hv⟩ := hmin; ⟨p, hp, by omega⟩)
 
 theorem aggregate_positive_payments_overflow_fail (env : Env)
-    (payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+    (payments : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
     (hOverflow : ∃ k, keyPaymentSum payments k ≥ 2^127) :
     ∀ r, payment_legs.aggregate_positive_payments env payments ≠ ok r := by
   intro r hr; unfold payment_legs.aggregate_positive_payments at hr; aeneas_unwrap
-  simp only [aeneas_soroban_shim.Map.new, SorobanLeanAeneas.SdkModels.Map.new,
+  simp only [aeneas_controller_shim.Map.new, SorobanLeanAeneas.SdkModels.Map.new,
     ControllerShared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter] at *
   aeneas_unwrap
   obtain ⟨k, hk⟩ := hOverflow
@@ -228,33 +228,33 @@ theorem aggregate_positive_payments_overflow_fail (env : Env)
     ⟨k, by simpa [mapLookup] using hk⟩ _ ‹_›
 
 private theorem aggregate_loop1_cons (env : Env)
-    (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128)
+    (totals : aeneas_controller_shim.Map types.HubAssetKey Std.I128)
     (k : types.HubAssetKey) (rest : List types.HubAssetKey)
-    (res : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+    (res : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128)) :
     payment_legs.aggregate_positive_payments_loop1 (k :: rest) env totals res = (do
-      let o ← aeneas_soroban_shim.Map.get totals k
+      let o ← aeneas_controller_shim.Map.get totals k
       let amount ← validation.expect_invariant env o
-      let res1 ← aeneas_soroban_shim.Vec.push_back res (k, amount)
+      let res1 ← aeneas_controller_shim.Vec.push_back res (k, amount)
       payment_legs.aggregate_positive_payments_loop1 rest env totals res1) := by
   conv => lhs; unfold payment_legs.aggregate_positive_payments_loop1; rw [loop]
   dsimp only; rw [payment_legs.aggregate_positive_payments_loop1.body]
-  simp [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
+  simp [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
     types.HubAssetKey.Insts.CoreCloneClone.clone, lift, core.clone.impls.CloneU32.clone,
-    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone, Std.bind_assoc]
+    aeneas_controller_shim.Address.Insts.CoreCloneClone.clone, Std.bind_assoc]
   rfl
 
 private theorem aggregate_loop1_nil (env : Env)
-    (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128)
-    (res : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) :
+    (totals : aeneas_controller_shim.Map types.HubAssetKey Std.I128)
+    (res : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128)) :
     payment_legs.aggregate_positive_payments_loop1 [] env totals res = ok res := by
   unfold payment_legs.aggregate_positive_payments_loop1; rw [loop]
   simp [payment_legs.aggregate_positive_payments_loop1.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 
 private theorem aggregate_loop0_ok_inv (env : Env) :
     ∀ (ps : List (types.HubAssetKey × Std.I128))
       (order order' : List types.HubAssetKey)
-      (totals totals' : aeneas_soroban_shim.Map types.HubAssetKey Std.I128),
+      (totals totals' : aeneas_controller_shim.Map types.HubAssetKey Std.I128),
       order.Nodup → (∀ k, k ∈ order ↔ (mapLookup totals k).isSome) →
       (∀ k v, mapLookup totals k = some v → 0 < v.val) →
       payment_legs.aggregate_positive_payments_loop0 ps env order totals = ok (order', totals') →
@@ -278,7 +278,7 @@ private theorem aggregate_loop0_ok_inv (env : Env) :
       cases hLk : mapLookup totals p.1 with
       | none =>
         simp only [show core.option.Option.is_none (mapLookup totals p.1) = true by simp [hLk],
-          ↓reduceIte, aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, ok.injEq] at hOrd1
+          ↓reduceIte, aeneas_controller_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, ok.injEq] at hOrd1
         subst hOrd1; refine ⟨?_, fun k => ?_⟩
         · rw [List.nodup_append]; refine ⟨hNod, List.nodup_singleton _, fun x hx y hy => ?_⟩
           simp only [List.mem_singleton] at hy; subst hy
@@ -303,7 +303,7 @@ private theorem aggregate_loop0_ok_inv (env : Env) :
     exact ih order1 order' totals1 totals' hOrdMem.1 hOrdMem.2 hPos1 hLoop
 
 private theorem aggregate_loop1_ok_inv (env : Env)
-    (totals : aeneas_soroban_shim.Map types.HubAssetKey Std.I128) :
+    (totals : aeneas_controller_shim.Map types.HubAssetKey Std.I128) :
     ∀ (ks : List types.HubAssetKey) (res res' : List (types.HubAssetKey × Std.I128)),
       (∀ k ∈ ks, (mapLookup totals k).isSome) →
       payment_legs.aggregate_positive_payments_loop1 ks env totals res = ok res' →
@@ -324,7 +324,7 @@ private theorem aggregate_loop1_ok_inv (env : Env)
           Result.fail_eq_vis] at hamt
       | some v => simp [hLk, validation.expect_invariant, core.option.Option.unwrap_or_else] at hamt; subst hamt; rfl
     obtain ⟨res1, hres1, hLoop⟩ := pl_bind_ok hLoop
-    simp only [aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, ok.injEq] at hres1; subst hres1
+    simp only [aeneas_controller_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, ok.injEq] at hres1; subst hres1
     obtain ⟨tail, hTailEq, hMap, hMem⟩ :=
       ih (res ++ [(k, amt)]) res' (fun x hx => hSome x (by simp [hx])) hLoop
     exact ⟨(k, amt) :: tail, by simp [hTailEq], by simp [hMap],
@@ -344,8 +344,8 @@ private theorem nodup_filter_eq_singleton {l : List (types.HubAssetKey × Std.I1
     · simp [show hd.1 ≠ k from fun h => hNod.1 (h ▸ List.mem_map_of_mem htl), ih hNod.2 htl]
 
 theorem aggregate_positive_payments_ok_spec (env : Env)
-    (payments : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
-    (res : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+    (payments : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
+    (res : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
     (h : payment_legs.aggregate_positive_payments env payments = ok res) :
     (payments : List _) ≠ [] ∧ (res : List _) ≠ [] ∧
     (∀ p ∈ (payments : List _), 0 < p.2.val) ∧
@@ -359,14 +359,14 @@ theorem aggregate_positive_payments_ok_spec (env : Env)
   obtain ⟨order, hord0, h⟩ := pl_bind_ok h
   obtain ⟨totals, htot0, h⟩ := pl_bind_ok h
   obtain ⟨iter, hiter, h⟩ := pl_bind_ok h
-  simp only [aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, aeneas_soroban_shim.Map.new, SorobanLeanAeneas.SdkModels.Map.new,
+  simp only [aeneas_controller_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, aeneas_controller_shim.Map.new, SorobanLeanAeneas.SdkModels.Map.new,
     ControllerShared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter, ok.injEq] at hord0 htot0 hiter
   subst hord0 htot0 hiter
   obtain ⟨⟨order1, totals1⟩, hloop0, h⟩ := pl_bind_ok h
   obtain ⟨res0, hres0, h⟩ := pl_bind_ok h
   obtain ⟨iter1, hiter1, h⟩ := pl_bind_ok h
-  simp only [aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new,
-    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter, ok.injEq] at hres0 hiter1
+  simp only [aeneas_controller_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new,
+    aeneas_controller_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter, ok.injEq] at hres0 hiter1
   subst hres0 hiter1
   obtain ⟨hInPos, hSum⟩ := loop0_val_inv env payments [] [] hloop0
   obtain ⟨hNod, hMem, hPos⟩ := aggregate_loop0_ok_inv env payments [] order1 [] totals1
@@ -377,7 +377,7 @@ theorem aggregate_positive_payments_ok_spec (env : Env)
   have hResNod : ((res : List _).map Prod.fst).Nodup := hMap.symm ▸ hNod
   have hSumCons : ∀ k, keyPaymentSum res k = keyPaymentSum payments k := fun k => by
     have hK := hSum k
-    simp only [lkVal, show mapLookup ([] : aeneas_soroban_shim.Map types.HubAssetKey Std.I128) k = none from rfl,
+    simp only [lkVal, show mapLookup ([] : aeneas_controller_shim.Map types.HubAssetKey Std.I128) k = none from rfl,
       zero_add] at hK
     rw [← hK]
     by_cases hkMem : k ∈ order1
@@ -413,15 +413,15 @@ theorem aggregate_positive_payments_ok_spec (env : Env)
   exact ⟨hNe, hResNe, hInPos, fun q hq => hPos q.1 q.2 (hLk q hq), hResNod, hSumCons⟩
 
 private theorem calc_repay_agg_fail (env : Env)
-    (raw : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
-    (acc : types.Account) (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
+    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
+    (acc : types.Account) (refunds : aeneas_controller_shim.Vec types.PaymentTuple)
     (ctx : context.Context) (hFail : ∀ m, payment_legs.aggregate_positive_payments env raw ≠ ok m) :
     ∀ r, positions.liquidation.math.calculate_repayment_amounts env raw acc refunds ctx ≠ ok r := by
   intro r hr; unfold positions.liquidation.math.calculate_repayment_amounts at hr
   aeneas_unwrap; exact hFail _ ‹_›
 
 private theorem norm_repay_agg_fail (env : Env) (acc : types.Account)
-    (raw : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
     (snap : positions.liquidation.curve.LiquidationSnapshot)
     (bb : positions.liquidation.curve.BonusBounds)
     (curve : positions.liquidation.curve.LiquidationCurve) (ctx : context.Context)
@@ -431,7 +431,7 @@ private theorem norm_repay_agg_fail (env : Env) (acc : types.Account)
   aeneas_unwrap; exact calc_repay_agg_fail env raw acc _ ctx hFail _ ‹_›
 
 private theorem build_plan_agg_fail (env : Env) (acc : types.Account)
-    (raw : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) (ctx : context.Context)
+    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128)) (ctx : context.Context)
     (hFail : ∀ m, payment_legs.aggregate_positive_payments env raw ≠ ok m) :
     ∀ r, positions.liquidation.plan.build_liquidation_plan env acc raw ctx ≠ ok r := by
   intro r hr; unfold positions.liquidation.plan.build_liquidation_plan at hr
@@ -440,28 +440,28 @@ private theorem build_plan_agg_fail (env : Env) (acc : types.Account)
   exact norm_repay_agg_fail env acc raw _ _ _ _ hFail resNorm hNorm
 
 private theorem raw_empty_or_nonpos_agg_fail (env : Env)
-    (raw : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
     (h : (raw : List _) = [] ∨ ∃ p ∈ (raw : List _), p.2.val ≤ 0) :
     ∀ m, payment_legs.aggregate_positive_payments env raw ≠ ok m :=
   h.elim (fun hNil => hNil ▸ aggregate_positive_payments_nil_fail env)
     (aggregate_positive_payments_nonpos_fail env raw)
 
 theorem calculate_repayment_amounts_empty_or_nonpos_fail (env : Env)
-    (raw : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
-    (acc : types.Account) (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
+    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
+    (acc : types.Account) (refunds : aeneas_controller_shim.Vec types.PaymentTuple)
     (ctx : context.Context) (h : (raw : List _) = [] ∨ ∃ p ∈ (raw : List _), p.2.val ≤ 0) :
     ∀ r, positions.liquidation.math.calculate_repayment_amounts env raw acc refunds ctx ≠ ok r :=
   calc_repay_agg_fail env raw acc refunds ctx (raw_empty_or_nonpos_agg_fail env raw h)
 
 theorem calculate_repayment_amounts_overflow_fail (env : Env)
-    (raw : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
-    (acc : types.Account) (refunds : aeneas_soroban_shim.Vec types.PaymentTuple)
+    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
+    (acc : types.Account) (refunds : aeneas_controller_shim.Vec types.PaymentTuple)
     (ctx : context.Context) (h : ∃ k, keyPaymentSum raw k ≥ 2^127) :
     ∀ r, positions.liquidation.math.calculate_repayment_amounts env raw acc refunds ctx ≠ ok r :=
   calc_repay_agg_fail env raw acc refunds ctx (aggregate_positive_payments_overflow_fail env raw h)
 
 theorem normalize_repayment_plan_empty_or_nonpos_fail (env : Env) (acc : types.Account)
-    (raw : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
     (snap : positions.liquidation.curve.LiquidationSnapshot)
     (bb : positions.liquidation.curve.BonusBounds)
     (curve : positions.liquidation.curve.LiquidationCurve) (ctx : context.Context)
@@ -470,7 +470,7 @@ theorem normalize_repayment_plan_empty_or_nonpos_fail (env : Env) (acc : types.A
   norm_repay_agg_fail env acc raw snap bb curve ctx (raw_empty_or_nonpos_agg_fail env raw h)
 
 theorem normalize_repayment_plan_overflow_fail (env : Env) (acc : types.Account)
-    (raw : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128))
+    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
     (snap : positions.liquidation.curve.LiquidationSnapshot)
     (bb : positions.liquidation.curve.BonusBounds)
     (curve : positions.liquidation.curve.LiquidationCurve) (ctx : context.Context)
@@ -479,27 +479,27 @@ theorem normalize_repayment_plan_overflow_fail (env : Env) (acc : types.Account)
   norm_repay_agg_fail env acc raw snap bb curve ctx (aggregate_positive_payments_overflow_fail env raw h)
 
 theorem build_liquidation_plan_empty_debt_fail (env : Env) (acc : types.Account)
-    (raw : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) (ctx : context.Context)
+    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128)) (ctx : context.Context)
     (hEmpty : (acc.borrow_positions : List _) = []) :
     ∀ r, positions.liquidation.plan.build_liquidation_plan env acc raw ctx ≠ ok r := by
   intro r hr; unfold positions.liquidation.plan.build_liquidation_plan at hr
-  simp [aeneas_soroban_shim.Map.is_empty, SorobanLeanAeneas.SdkModels.Map.is_empty, hEmpty, massert, Result.fail_eq_vis] at hr
+  simp [aeneas_controller_shim.Map.is_empty, SorobanLeanAeneas.SdkModels.Map.is_empty, hEmpty, massert, Result.fail_eq_vis] at hr
 
 theorem build_liquidation_plan_empty_or_nonpos_fail (env : Env) (acc : types.Account)
-    (raw : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) (ctx : context.Context)
+    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128)) (ctx : context.Context)
     (h : (raw : List _) = [] ∨ ∃ p ∈ (raw : List _), p.2.val ≤ 0) :
     ∀ r, positions.liquidation.plan.build_liquidation_plan env acc raw ctx ≠ ok r :=
   build_plan_agg_fail env acc raw ctx (raw_empty_or_nonpos_agg_fail env raw h)
 
 theorem build_liquidation_plan_overflow_fail (env : Env) (acc : types.Account)
-    (raw : aeneas_soroban_shim.Vec (types.HubAssetKey × Std.I128)) (ctx : context.Context)
+    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128)) (ctx : context.Context)
     (h : ∃ k, keyPaymentSum raw k ≥ 2^127) :
     ∀ r, positions.liquidation.plan.build_liquidation_plan env acc raw ctx ≠ ok r :=
   build_plan_agg_fail env acc raw ctx (aggregate_positive_payments_overflow_fail env raw h)
 
 end Aggregation
 
-theorem transfer_amount_measured_nonpos_fail (env : Env) (asset src dst : aeneas_soroban_shim.Address)
+theorem transfer_amount_measured_nonpos_fail (env : Env) (asset src dst : aeneas_controller_shim.Address)
     (amount : Std.I128) (err : errors.ControllerGenericError) (h : amount.val ≤ 0) :
     payment_legs.transfer_amount_measured env asset src dst amount err = fail .panic := by
   unfold payment_legs.transfer_amount_measured; rw [ite_eq_right (by omega)]
@@ -575,14 +575,14 @@ theorem credit_loop_body_zero_fee_no_fee_entry (env : Env)
     (e : types.SeizeEntry) (rest : List types.SeizeEntry)
     (account receiver account1 receiver1 : types.Account)
     (cache cache1 : context.Context)
-    (fee_entries fee_entries1 : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (fee_entries fee_entries1 : aeneas_controller_shim.Vec types.PoolSeizeEntry)
     (hFees : e.liquidation_fees.val = 0)
     (hBody : positions.liquidation.apply.apply_liquidation_share_credit_loop.body
       env (e :: rest) account receiver cache fee_entries =
         ok (ControlFlow.cont (rest, account1, receiver1, cache1, fee_entries1))) :
     fee_entries1 = fee_entries := by
   unfold positions.liquidation.apply.apply_liquidation_share_credit_loop.body at hBody
-  simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
+  simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
     bind_ok] at hBody
   obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody
   simp only [ray_from_same, bind_ok] at hBody
@@ -601,7 +601,7 @@ theorem credit_loop_body_positive_fee_entry_accounted (env : Env)
     (e : types.SeizeEntry) (rest : List types.SeizeEntry)
     (account receiver account1 receiver1 : types.Account)
     (cache cache1 : context.Context)
-    (fee_entries fee_entries1 : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (fee_entries fee_entries1 : aeneas_controller_shim.Vec types.PoolSeizeEntry)
     (hBonus : 0 < e.bonus_scaled.val)
     (hFees : 0 < e.liquidation_fees.val)
     (hBody : positions.liquidation.apply.apply_liquidation_share_credit_loop.body
@@ -614,7 +614,7 @@ theorem credit_loop_body_positive_fee_entry_accounted (env : Env)
       0 < entry.position.scaled_amount.val ∧
       entry.position.scaled_amount.val + credited.val = e.scaled_amount.val := by
   unfold positions.liquidation.apply.apply_liquidation_share_credit_loop.body at hBody
-  simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
+  simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
     bind_ok] at hBody
   obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody
   simp only [ray_from_same, bind_ok] at hBody
@@ -633,9 +633,9 @@ theorem credit_loop_body_positive_fee_entry_accounted (env : Env)
   simp only [ok.injEq, ControlFlow.cont.injEq, Prod.mk.injEq] at hBody
   simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
     core.clone.impls.CloneU32.clone,
-    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone] at hClone
+    aeneas_controller_shim.Address.Insts.CoreCloneClone.clone] at hClone
   simp [math.fp.Ray.raw] at hRaw
-  simp [aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back] at hPush
+  simp [aeneas_controller_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back] at hPush
   refine ⟨credited, {
     hub_asset := assetKey,
     side := types.ControllerAccountPositionType.Deposit,
@@ -648,14 +648,14 @@ theorem credit_loop_body_positive_fee_entry_accounted (env : Env)
 private theorem credit_loop_body_cons_shape (env : Env)
     (e : types.SeizeEntry) (rest : List types.SeizeEntry)
     (account receiver : types.Account) (cache : context.Context)
-    (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (fee_entries : aeneas_controller_shim.Vec types.PoolSeizeEntry)
     (flow : ControlFlow _ _)
     (hBody : positions.liquidation.apply.apply_liquidation_share_credit_loop.body
       env (e :: rest) account receiver cache fee_entries = ok flow) :
     ∃ account1 receiver1 cache1 fee_entries1,
       flow = ControlFlow.cont (rest, account1, receiver1, cache1, fee_entries1) := by
   unfold positions.liquidation.apply.apply_liquidation_share_credit_loop.body at hBody
-  simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
+  simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
     bind_ok] at hBody
   obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody
   simp only [ray_from_same, bind_ok] at hBody
@@ -708,7 +708,7 @@ theorem credit_loop_body_fee_chunk_accounted (env : Env)
     (e : types.SeizeEntry) (rest : List types.SeizeEntry)
     (account receiver account1 receiver1 : types.Account)
     (cache cache1 : context.Context)
-    (fee_entries fee_entries1 : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (fee_entries fee_entries1 : aeneas_controller_shim.Vec types.PoolSeizeEntry)
     (hBody : positions.liquidation.apply.apply_liquidation_share_credit_loop.body
       env (e :: rest) account receiver cache fee_entries =
         ok (ControlFlow.cont (rest, account1, receiver1, cache1, fee_entries1))) :
@@ -716,7 +716,7 @@ theorem credit_loop_body_fee_chunk_accounted (env : Env)
       fee_entries1 = fee_entries ++ chunk ∧
       CreditFeeEntryChunk env e chunk := by
   unfold positions.liquidation.apply.apply_liquidation_share_credit_loop.body at hBody
-  simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
+  simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
     bind_ok] at hBody
   obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody
   simp only [ray_from_same, bind_ok] at hBody
@@ -735,9 +735,9 @@ theorem credit_loop_body_fee_chunk_accounted (env : Env)
     simp only [ok.injEq, ControlFlow.cont.injEq, Prod.mk.injEq] at hBody
     simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
       core.clone.impls.CloneU32.clone,
-      aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone] at hClone
+      aeneas_controller_shim.Address.Insts.CoreCloneClone.clone] at hClone
     simp [math.fp.Ray.raw] at hRaw
-    simp [aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back] at hPush
+    simp [aeneas_controller_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back] at hPush
     let entry : types.PoolSeizeEntry := {
       hub_asset := assetKey,
       side := types.ControllerAccountPositionType.Deposit,
@@ -758,7 +758,7 @@ append one exact, accounted pool fee entry per seized leg, in source order. -/
 theorem credit_loop_positive_fee_entries_accounted (env : Env)
     (L : List types.SeizeEntry) (account receiver : types.Account)
     (cache : context.Context)
-    (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (fee_entries : aeneas_controller_shim.Vec types.PoolSeizeEntry)
     (hPositive : ∀ e ∈ L,
       0 < e.bonus_scaled.val ∧ 0 < e.liquidation_fees.val) :
     ∀ account1 receiver1 cache1 fee_entries1,
@@ -774,7 +774,7 @@ theorem credit_loop_positive_fee_entries_accounted (env : Env)
       unfold positions.liquidation.apply.apply_liquidation_share_credit_loop at hLoop
       rw [loop] at hLoop
       simp [positions.liquidation.apply.apply_liquidation_share_credit_loop.body,
-        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next] at hLoop
+        aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next] at hLoop
       exact ⟨[], by simpa using hLoop.2.2.2.symm, .nil⟩
   | cons e rest ih =>
       intro account1 receiver1 cache1 fee_entries1 hLoop
@@ -811,7 +811,7 @@ order. This covers arbitrary mixtures of zero and positive split fees. -/
 theorem credit_loop_mixed_fee_entries_accounted (env : Env)
     (L : List types.SeizeEntry) (account receiver : types.Account)
     (cache : context.Context)
-    (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry) :
+    (fee_entries : aeneas_controller_shim.Vec types.PoolSeizeEntry) :
     ∀ account1 receiver1 cache1 fee_entries1,
       positions.liquidation.apply.apply_liquidation_share_credit_loop L env
         account receiver cache fee_entries =
@@ -825,7 +825,7 @@ theorem credit_loop_mixed_fee_entries_accounted (env : Env)
       unfold positions.liquidation.apply.apply_liquidation_share_credit_loop at hLoop
       rw [loop] at hLoop
       simp [positions.liquidation.apply.apply_liquidation_share_credit_loop.body,
-        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next] at hLoop
+        aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next] at hLoop
       exact ⟨[], by simpa using hLoop.2.2.2.symm, .nil⟩
   | cons e rest ih =>
       intro account1 receiver1 cache1 fee_entries1 hLoop
@@ -889,7 +889,7 @@ theorem CreditFeeEntryChunk.batch_amount_reconciles (env : Env)
 theorem credit_loop_zero_fee_no_fee_entries (env : Env)
     (L : List types.SeizeEntry) (account receiver : types.Account)
     (cache : context.Context)
-    (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (fee_entries : aeneas_controller_shim.Vec types.PoolSeizeEntry)
     (hFees : ∀ e ∈ L, e.liquidation_fees.val = 0) :
     ∀ account1 receiver1 cache1 fee_entries1,
       positions.liquidation.apply.apply_liquidation_share_credit_loop L env
@@ -902,7 +902,7 @@ theorem credit_loop_zero_fee_no_fee_entries (env : Env)
       unfold positions.liquidation.apply.apply_liquidation_share_credit_loop at hLoop
       rw [loop] at hLoop
       simp [positions.liquidation.apply.apply_liquidation_share_credit_loop.body,
-        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next] at hLoop
+        aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next] at hLoop
       exact hLoop.2.2.2.symm
   | cons e rest ih =>
       intro account1 receiver1 cache1 fee_entries1 hLoop
@@ -928,8 +928,8 @@ depend on the opaque pool fee-seizure call. -/
 theorem apply_liquidation_share_credit_zero_fee_direct (env : Env)
     (account receiver account1 receiver1 : types.Account)
     (cache cache1 : context.Context)
-    (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
-    (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (seized : aeneas_controller_shim.Vec types.SeizeEntry)
+    (fee_entries : aeneas_controller_shim.Vec types.PoolSeizeEntry)
     (hFees : ∀ e ∈ (seized : List _), e.liquidation_fees.val = 0)
     (hLoop : positions.liquidation.apply.apply_liquidation_share_credit_loop
       (seized : List _) env account receiver cache [] =
@@ -941,15 +941,15 @@ theorem apply_liquidation_share_credit_zero_fee_direct (env : Env)
     account1 receiver1 cache1 fee_entries hLoop
   subst fee_entries
   unfold positions.liquidation.apply.apply_liquidation_share_credit
-  simp [aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter,
-    aeneas_soroban_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, hLoop]
+  simp [aeneas_controller_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, aeneas_controller_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter,
+    aeneas_controller_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, hLoop]
 
 /-- A successful extracted zero-fee credit result came from a loop with no
 pool fee-seizure entries, and returns exactly that loop's account/cache maps. -/
 theorem apply_liquidation_share_credit_zero_fee_observation (env : Env)
     (account receiver account1 receiver1 : types.Account)
     (cache cache1 : context.Context)
-    (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+    (seized : aeneas_controller_shim.Vec types.SeizeEntry)
     (hFees : ∀ e ∈ (seized : List _), e.liquidation_fees.val = 0)
     (hApply : positions.liquidation.apply.apply_liquidation_share_credit env
       account receiver seized cache = ok (account1, receiver1, cache1)) :
@@ -957,15 +957,15 @@ theorem apply_liquidation_share_credit_zero_fee_observation (env : Env)
       (seized : List _) env account receiver cache [] =
         ok (account1, receiver1, cache1, []) := by
   unfold positions.liquidation.apply.apply_liquidation_share_credit at hApply
-  simp only [aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new,
-    aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok] at hApply
+  simp only [aeneas_controller_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new,
+    aeneas_controller_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok] at hApply
   obtain ⟨⟨accountAfter, receiverAfter, cacheAfter, feeAfter⟩,
     hLoop, hApply⟩ := pl_bind_ok hApply
   have hEmpty := credit_loop_zero_fee_no_fee_entries env
     (seized : List types.SeizeEntry) account receiver cache [] hFees
     accountAfter receiverAfter cacheAfter feeAfter hLoop
   subst feeAfter
-  simp [aeneas_soroban_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty] at hApply
+  simp [aeneas_controller_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty] at hApply
   rcases hApply with ⟨rfl, rfl, rfl⟩
   exact hLoop
 
@@ -975,20 +975,20 @@ contains the exact split fee, complementary to the calculated receiver credit. -
 theorem apply_liquidation_share_credit_positive_fee_observation (env : Env)
     (account receiver account1 receiver1 : types.Account)
     (cache cache1 : context.Context)
-    (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+    (seized : aeneas_controller_shim.Vec types.SeizeEntry)
     (hNeEmpty : (seized : List _) ≠ [])
     (hPositive : ∀ e ∈ (seized : List _),
       0 < e.bonus_scaled.val ∧ 0 < e.liquidation_fees.val)
     (hApply : positions.liquidation.apply.apply_liquidation_share_credit env
       account receiver seized cache = ok (account1, receiver1, cache1)) :
     ∃ (feeEntries : List types.PoolSeizeEntry)
-        (poolAddr : aeneas_soroban_shim.Address),
+        (poolAddr : aeneas_controller_shim.Address),
       feeEntries ≠ [] ∧
       List.Forall₂ PositiveFeeEntryAccounts (seized : List _) feeEntries ∧
       external.pool.pool_seize_positions_call env poolAddr feeEntries = ok () := by
   unfold positions.liquidation.apply.apply_liquidation_share_credit at hApply
-  simp only [aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new,
-    aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok] at hApply
+  simp only [aeneas_controller_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new,
+    aeneas_controller_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok] at hApply
   obtain ⟨⟨accountAfter, receiverAfter, cacheAfter, feeAfter⟩,
     hLoop, hApply⟩ := pl_bind_ok hApply
   obtain ⟨appended, hAppended, hRelated⟩ :=
@@ -1002,7 +1002,7 @@ theorem apply_liquidation_share_credit_positive_fee_observation (env : Env)
     | nil => exact hNeEmpty hs
     | cons e rest => rw [hs] at hRelated; cases hRelated
   subst feeAfter
-  simp [aeneas_soroban_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, hNonempty] at hApply
+  simp [aeneas_controller_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, hNonempty] at hApply
   obtain ⟨⟨poolAddr, cacheFinal⟩, hAddress, hApply⟩ := pl_bind_ok hApply
   obtain ⟨_, hCall, hApply⟩ := pl_bind_ok hApply
   exact ⟨appended, poolAddr, hNonempty, hRelated, hCall⟩
@@ -1013,7 +1013,7 @@ positive fee chunks; when there are none the controller returns directly. -/
 theorem apply_liquidation_share_credit_mixed_fee_observation (env : Env)
     (account receiver account1 receiver1 : types.Account)
     (cache cache1 : context.Context)
-    (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+    (seized : aeneas_controller_shim.Vec types.SeizeEntry)
     (hApply : positions.liquidation.apply.apply_liquidation_share_credit env
       account receiver seized cache = ok (account1, receiver1, cache1)) :
     ∃ (chunks : List (List types.PoolSeizeEntry))
@@ -1030,12 +1030,12 @@ theorem apply_liquidation_share_credit_mixed_fee_observation (env : Env)
           (seized : List _) env account receiver cache [] =
             ok (account1, receiver1, cache1, [])) ∧
       (chunks.flatten ≠ [] →
-        ∃ poolAddr : aeneas_soroban_shim.Address,
+        ∃ poolAddr : aeneas_controller_shim.Address,
           external.pool.pool_seize_positions_call env poolAddr
             chunks.flatten = ok ()) := by
   unfold positions.liquidation.apply.apply_liquidation_share_credit at hApply
-  simp only [aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new,
-    aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok] at hApply
+  simp only [aeneas_controller_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new,
+    aeneas_controller_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok] at hApply
   obtain ⟨⟨accountAfter, receiverAfter, cacheAfter, feeAfter⟩,
     hLoop, hApply⟩ := pl_bind_ok hApply
   obtain ⟨chunks, hFee, hRelated⟩ :=
@@ -1050,11 +1050,11 @@ theorem apply_liquidation_share_credit_mixed_fee_observation (env : Env)
   refine ⟨chunks, totalCredit, hRelated, hCreditNonneg,
     hShareEquation, ?_, ?_⟩
   · intro hEmpty
-    simp [aeneas_soroban_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, hEmpty] at hApply
+    simp [aeneas_controller_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, hEmpty] at hApply
     rcases hApply with ⟨rfl, rfl, rfl⟩
     simpa only [hEmpty] using hLoop
   · intro hNonempty
-    simp [aeneas_soroban_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, hNonempty] at hApply
+    simp [aeneas_controller_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, hNonempty] at hApply
     obtain ⟨⟨poolAddr, cacheFinal⟩, hAddress, hApply⟩ := pl_bind_ok hApply
     obtain ⟨_, hCall, hApply⟩ := pl_bind_ok hApply
     exact ⟨poolAddr, hCall⟩
@@ -1171,7 +1171,7 @@ private theorem get_or_create_fresh_supply_scaled_zero
   unfold types.Account.get_or_create_supply_position at hGet
   simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
     core.clone.impls.CloneU32.clone,
-    aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone,
+    aeneas_controller_shim.Address.Insts.CoreCloneClone.clone,
     map_get_eq, hNone, core.option.Option.map,
     core.option.Option.unwrap_or, math.fp.Ray.ZERO] at hGet
   subst position
@@ -1239,7 +1239,7 @@ theorem credit_supply_shares_existing_position_delta (env : Env)
   have hCloneEq : cloned = key := by
     simpa [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
       core.clone.impls.CloneU32.clone,
-      aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone] using hClone.symm
+      aeneas_controller_shim.Address.Insts.CoreCloneClone.clone] using hClone.symm
   subst cloned
   obtain ⟨oldOption, hGet, hCredit⟩ := pl_bind_ok hCredit
   rw [map_get_eq, hExisting] at hGet
@@ -1295,7 +1295,7 @@ theorem credit_supply_shares_fresh_position_delta (env : Env)
   have hCloneEq : cloned = key := by
     simpa [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
       core.clone.impls.CloneU32.clone,
-      aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone] using hClone.symm
+      aeneas_controller_shim.Address.Insts.CoreCloneClone.clone] using hClone.symm
   subst cloned
   obtain ⟨oldOption, hGet, hCredit⟩ := pl_bind_ok hCredit
   rw [map_get_eq, hNone] at hGet
@@ -1406,7 +1406,7 @@ theorem credit_loop_body_receiver_map_effect (env : Env)
     (e : types.SeizeEntry) (rest : List types.SeizeEntry)
     (account receiver account1 receiver1 : types.Account)
     (cache cache1 : context.Context)
-    (fee_entries fee_entries1 : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (fee_entries fee_entries1 : aeneas_controller_shim.Vec types.PoolSeizeEntry)
     (hOldNonneg : ∀ raw,
       mapLookup receiver.supply_positions e.hub_asset = some raw →
         0 ≤ raw.scaled_amount.val)
@@ -1425,7 +1425,7 @@ theorem credit_loop_body_receiver_map_effect (env : Env)
         mapLookup receiver1.supply_positions other =
           mapLookup receiver.supply_positions other) := by
   unfold positions.liquidation.apply.apply_liquidation_share_credit_loop.body at hBody
-  simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
+  simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
     bind_ok] at hBody
   obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody
   simp only [ray_from_same, bind_ok] at hBody
@@ -1473,7 +1473,7 @@ private theorem receiver_nonnegative_after_credit_body (env : Env)
     (e : types.SeizeEntry) (rest : List types.SeizeEntry)
     (account receiver account1 receiver1 : types.Account)
     (cache cache1 : context.Context)
-    (fee_entries fee_entries1 : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (fee_entries fee_entries1 : aeneas_controller_shim.Vec types.PoolSeizeEntry)
     (hNonneg : ∀ key raw,
       mapLookup receiver.supply_positions key = some raw →
         0 ≤ raw.scaled_amount.val)
@@ -1565,7 +1565,7 @@ credited repeatedly; other markets are unchanged. -/
 theorem credit_loop_receiver_map_balance (env : Env)
     (L : List types.SeizeEntry) (account receiver : types.Account)
     (cache : context.Context)
-    (fee_entries : aeneas_soroban_shim.Vec types.PoolSeizeEntry)
+    (fee_entries : aeneas_controller_shim.Vec types.PoolSeizeEntry)
     (hNonneg : ∀ key raw,
       mapLookup receiver.supply_positions key = some raw →
         0 ≤ raw.scaled_amount.val) :
@@ -1584,7 +1584,7 @@ theorem credit_loop_receiver_map_balance (env : Env)
       unfold positions.liquidation.apply.apply_liquidation_share_credit_loop at hLoop
       rw [loop] at hLoop
       simp [positions.liquidation.apply.apply_liquidation_share_credit_loop.body,
-        aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next] at hLoop
+        aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next] at hLoop
       rcases hLoop with ⟨_, hReceiver, _, _⟩
       subst receiver1
       simp
@@ -1644,7 +1644,7 @@ receiver map in both the no-fee and pool-fee-hook branches. -/
 theorem apply_liquidation_share_credit_receiver_map_balance (env : Env)
     (account receiver account1 receiver1 : types.Account)
     (cache cache1 : context.Context)
-    (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+    (seized : aeneas_controller_shim.Vec types.SeizeEntry)
     (hNonneg : ∀ key raw,
       mapLookup receiver.supply_positions key = some raw →
         0 ≤ raw.scaled_amount.val)
@@ -1656,19 +1656,19 @@ theorem apply_liquidation_share_credit_receiver_map_balance (env : Env)
           (((seized : List types.SeizeEntry).filter
             (fun e => e.hub_asset = key)).map (receiverCreditValue env)).sum := by
   unfold positions.liquidation.apply.apply_liquidation_share_credit at hApply
-  simp only [aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new,
-    aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok] at hApply
+  simp only [aeneas_controller_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new,
+    aeneas_controller_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok] at hApply
   obtain ⟨⟨accountAfter, receiverAfter, cacheAfter, feeAfter⟩,
     hLoop, hApply⟩ := pl_bind_ok hApply
   have hBalance := credit_loop_receiver_map_balance env
     (seized : List types.SeizeEntry) account receiver cache [] hNonneg
     accountAfter receiverAfter cacheAfter feeAfter hLoop
   by_cases hEmpty : feeAfter = []
-  · simp [aeneas_soroban_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, hEmpty] at hApply
+  · simp [aeneas_controller_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, hEmpty] at hApply
     rcases hApply with ⟨_, hReceiver, _⟩
     subst receiver1
     exact hBalance
-  · simp [aeneas_soroban_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, hEmpty] at hApply
+  · simp [aeneas_controller_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, hEmpty] at hApply
     obtain ⟨⟨poolAddr, cacheFinal⟩, hAddress, hApply⟩ := pl_bind_ok hApply
     obtain ⟨_, hCall, hApply⟩ := pl_bind_ok hApply
     simp only [ok.injEq, Prod.mk.injEq] at hApply
@@ -1682,7 +1682,7 @@ receiver's returned in-memory supply-map increase. -/
 theorem apply_liquidation_share_credit_same_market_receiver_reconciles
     (env : Env) (account receiver account1 receiver1 : types.Account)
     (cache cache1 : context.Context)
-    (seized : aeneas_soroban_shim.Vec types.SeizeEntry)
+    (seized : aeneas_controller_shim.Vec types.SeizeEntry)
     (key : types.HubAssetKey)
     (hSame : ∀ e ∈ (seized : List types.SeizeEntry), e.hub_asset = key)
     (hNonneg : ∀ market raw,
@@ -1720,7 +1720,7 @@ end ReceiverMap
 
 theorem apply_liquidation_share_credit_spoke_mismatch_fail (env : Env)
     (account receiver : types.Account)
-    (seized : aeneas_soroban_shim.Vec types.SeizeEntry) (cache : context.Context)
+    (seized : aeneas_controller_shim.Vec types.SeizeEntry) (cache : context.Context)
     (hNeEmpty : (seized : List _) ≠ []) (hMismatch : receiver.spoke_id ≠ account.spoke_id) :
     ∀ r, positions.liquidation.apply.apply_liquidation_share_credit
       env account receiver seized cache ≠ ok r := by
@@ -1728,7 +1728,7 @@ theorem apply_liquidation_share_credit_spoke_mismatch_fail (env : Env)
   unfold positions.liquidation.apply.apply_liquidation_share_credit at hr
   obtain ⟨fee0, _, hr⟩ := pl_bind_ok hr
   obtain ⟨iter0, hiter0, hr⟩ := pl_bind_ok hr
-  simp only [aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, ok.injEq] at hiter0; subst hiter0
+  simp only [aeneas_controller_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, ok.injEq] at hiter0; subst hiter0
   obtain ⟨loopRes, hLoop, _⟩ := pl_bind_ok hr
   cases hs : (seized : List types.SeizeEntry) with
   | nil => exact hNeEmpty hs
@@ -1738,7 +1738,7 @@ theorem apply_liquidation_share_credit_spoke_mismatch_fail (env : Env)
     rw [loop] at hLoop; dsimp only at hLoop
     obtain ⟨cf, hBody, _⟩ := pl_bind_ok hLoop
     unfold positions.liquidation.apply.apply_liquidation_share_credit_loop.body at hBody
-    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok] at hBody
+    simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok] at hBody
     iterate 3 (obtain ⟨_, _, hBody⟩ := pl_bind_ok hBody)
     obtain ⟨⟨_, _⟩, _, hBody⟩ := pl_bind_ok hBody
     simp [massert, hMismatch, Result.fail_eq_vis] at hBody

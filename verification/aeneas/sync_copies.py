@@ -64,7 +64,7 @@ SPECS = {
     ),
     "ControllerAeneas": (
         "controller_aeneas",
-        "aeneas_soroban_shim",
+        "aeneas_controller_shim",
         [],
         [
             ("Host", "Host", "proofs"),

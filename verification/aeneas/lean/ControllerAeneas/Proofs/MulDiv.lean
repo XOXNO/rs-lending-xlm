@@ -12,7 +12,7 @@ open controller_aeneas
 
 namespace ControllerAeneas.Proofs
 
-abbrev Env := aeneas_soroban_shim.Env
+abbrev Env := aeneas_controller_shim.Env
 
 theorem ray_val : IScalar.val (ty := .I128) constants.production.shared.RAY = 10^27 := by
   unfold constants.production.shared.RAY; simp
@@ -48,26 +48,26 @@ theorem ordI128Newtype_max_spec {ord : core.cmp.Ord Std.I128}
   simp only [core.cmp.Ord.max.trait_default, core.cmp.Ord.max.default, core.cmp.Ord.max_body, hlt, bind_ok]
   by_cases h : y.val < x.val <;> simp [h] <;> omega
 
-theorem i256_lt_eq (a b : aeneas_soroban_shim.I256) :
-    core.cmp.PartialOrd.lt.trait_default aeneas_soroban_shim.I256.Insts.CoreCmpPartialOrdI256 a b
+theorem i256_lt_eq (a b : aeneas_controller_shim.I256) :
+    core.cmp.PartialOrd.lt.trait_default aeneas_controller_shim.I256.Insts.CoreCmpPartialOrdI256 a b
       = ok (decide ((a : Int) < b)) := by
   change (do let cmp ← SorobanLeanAeneas.SdkModels.I256.partial_cmp a b; ok (decide (cmp = some Ordering.lt))) = _
   simp [SorobanLeanAeneas.SdkModels.I256.partial_cmp, compare_lt_iff_lt]
 
 theorem div_floor_i256_spec (env : Env) (n d : Int) (hd : d ≠ 0)
-    (hn : aeneas_soroban_shim.I256.MIN < n ∧ n ≤ aeneas_soroban_shim.I256.MAX)
+    (hn : aeneas_controller_shim.I256.MIN < n ∧ n ≤ aeneas_controller_shim.I256.MAX)
     (nonneg : Bool) (hnn : nonneg = true → n = 0 ∨ ((n < 0) = (d < 0))) :
     math.fp_core.div_floor_i256 env n d nonneg ⦃ c => IsFloor n d c ⦄ := by
   have hle : (Int.tdiv n d).natAbs ≤ n.natAbs := Int.natAbs_tdiv n d ▸ Nat.div_le_self _ _
   have hfl := truncFloor_isFloor n d hd (decide (Int.emod n d ≠ 0)) (emod_flag n d)
-  have hMIN : aeneas_soroban_shim.I256.MIN = -2^255 := rfl
-  have hMAX : aeneas_soroban_shim.I256.MAX = 2^255 - 1 := rfl
+  have hMIN : aeneas_controller_shim.I256.MIN = -2^255 := rfl
+  have hMAX : aeneas_controller_shim.I256.MAX = 2^255 - 1 := rfl
   rw [hMIN, hMAX] at hn
   unfold truncFloor at hfl; unfold math.fp_core.div_floor_i256
   cases nonneg with
   | true =>
     simp only [↓reduceIte]
-    step as ⟨q, hq⟩; · simp only [aeneas_soroban_shim.I256.InRange, hMIN, hMAX]; omega
+    step as ⟨q, hq⟩; · simp only [aeneas_controller_shim.I256.InRange, hMIN, hMAX]; omega
     rw [hq]; rcases hnn rfl with rfl | hs
     · have hzero : Int.emod 0 d = 0 := Int.zero_emod d
       simpa [hzero] using hfl
@@ -75,9 +75,9 @@ theorem div_floor_i256_spec (env : Env) (n d : Int) (hd : d ≠ 0)
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte]
     step as ⟨z, hz⟩
-    step as ⟨q, hq⟩; · simp only [aeneas_soroban_shim.I256.InRange, hMIN, hMAX]; omega
+    step as ⟨q, hq⟩; · simp only [aeneas_controller_shim.I256.InRange, hMIN, hMAX]; omega
     step as ⟨r, hr⟩
-    step as ⟨b, hb⟩; · exact aeneas_soroban_shim.I256.eq_spec _ _
+    step as ⟨b, hb⟩; · exact aeneas_controller_shim.I256.eq_spec _ _
     subst hz hq hr
     by_cases hex : Int.emod n d = 0
     · have hbf : b = false := Bool.eq_false_iff.mpr fun ht => absurd (hb.mp ht) (by simp [hex])
@@ -92,7 +92,7 @@ theorem div_floor_i256_spec (env : Env) (n d : Int) (hd : d ≠ 0)
           by_cases hn0 : n < 0 <;> by_cases hd0 : d < 0 <;> simp_all
         simp only [hne, ↓reduceIte]
         step as ⟨one, hone⟩
-        step as ⟨c, hc⟩; · simp only [aeneas_soroban_shim.I256.InRange, hMIN, hMAX, hone]; omega
+        step as ⟨c, hc⟩; · simp only [aeneas_controller_shim.I256.InRange, hMIN, hMAX, hone]; omega
         rw [hc, hone]; rw [ite_eq_left (by simp [hex, hs])] at hfl; simpa using hfl
 
 theorem div_floor_i128_spec (p d : Std.I128) (hd : d.val ≠ 0) :
@@ -150,12 +150,12 @@ theorem mul_div_floor_spec (env : Env) (x y d : Std.I128) (hd : d.val ≠ 0)
   obtain ⟨qf, hqf, hlo, hhi⟩ := hfit
   have hbounds := i128_prod_bounds x y
   have hd' : ¬ (d = 0#i128) := fun h => hd (by simp [h])
-  have hMIN : aeneas_soroban_shim.I256.MIN = -2^255 := rfl
-  have hMAX : aeneas_soroban_shim.I256.MAX = 2^255 - 1 := rfl
+  have hMIN : aeneas_controller_shim.I256.MIN = -2^255 := rfl
+  have hMAX : aeneas_controller_shim.I256.MAX = 2^255 - 1 := rfl
   have wide : (do
       let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
       let nonneg ← math.fp_core.quotient_is_nonnegative x y d
-      let i ← aeneas_soroban_shim.I256.mul x256 y256
+      let i ← aeneas_controller_shim.I256.mul x256 y256
       let i1 ← math.fp_core.div_floor_i256 env i d256 nonneg
       math.fp_core.to_i128 env i1) ⦃ q => IsFloor (x.val * y.val) d.val q.val ⦄ := by
     unfold math.fp_core.to_i256_operands

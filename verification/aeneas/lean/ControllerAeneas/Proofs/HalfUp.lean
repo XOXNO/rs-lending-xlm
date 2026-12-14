@@ -35,8 +35,8 @@ theorem try_mul_div_half_up_spec (env : Env) (x y d : Std.I128) :
   have hpn : 0 ≤ x.val * y.val := Int.mul_nonneg (by omega) (by omega)
   have hbounds := SorobanLeanAeneas.SdkModels.I256.i128_mul_bound x y
   have hdb := SorobanLeanAeneas.ResultLemmas.i128_bounds d
-  have hMIN : aeneas_soroban_shim.I256.MIN = -2^255 := rfl
-  have hMAX : aeneas_soroban_shim.I256.MAX = 2^255 - 1 := rfl
+  have hMIN : aeneas_controller_shim.I256.MIN = -2^255 := rfl
+  have hMAX : aeneas_controller_shim.I256.MAX = 2^255 - 1 := rfl
   suffices key : (do
       let half ← d / 2#i128
       let o ← lift (I128.checked_mul x y)
@@ -45,11 +45,11 @@ theorem try_mul_div_half_up_spec (env : Env) (x y d : Std.I128) :
       match o1 with
       | none => do
         let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
-        let i ← aeneas_soroban_shim.I256.mul x256 y256
-        let i1 ← aeneas_soroban_shim.I256.from_i128 env half
-        let i2 ← aeneas_soroban_shim.I256.add i i1
-        let i3 ← aeneas_soroban_shim.I256.div i2 d256
-        aeneas_soroban_shim.I256.to_i128 i3
+        let i ← aeneas_controller_shim.I256.mul x256 y256
+        let i1 ← aeneas_controller_shim.I256.from_i128 env half
+        let i2 ← aeneas_controller_shim.I256.add i i1
+        let i3 ← aeneas_controller_shim.I256.div i2 d256
+        aeneas_controller_shim.I256.to_i128 i3
       | some biased => do let i ← biased / d; ok (some i))
         ⦃ o => HalfUpResult (x.val * y.val) d.val o ⦄ from
     WP.spec_mono key fun o ho => ⟨fun _ => by omega, fun _ => ho⟩
@@ -59,23 +59,23 @@ theorem try_mul_div_half_up_spec (env : Env) (x y d : Std.I128) :
   rw [Int.tdiv_eq_ediv_of_nonneg (by omega)] at hhalf
   have wide : (do
       let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
-      let i ← aeneas_soroban_shim.I256.mul x256 y256
-      let i1 ← aeneas_soroban_shim.I256.from_i128 env half
-      let i2 ← aeneas_soroban_shim.I256.add i i1
-      let i3 ← aeneas_soroban_shim.I256.div i2 d256
-      aeneas_soroban_shim.I256.to_i128 i3) ⦃ o => HalfUpResult (x.val * y.val) d.val o ⦄ := by
+      let i ← aeneas_controller_shim.I256.mul x256 y256
+      let i1 ← aeneas_controller_shim.I256.from_i128 env half
+      let i2 ← aeneas_controller_shim.I256.add i i1
+      let i3 ← aeneas_controller_shim.I256.div i2 d256
+      aeneas_controller_shim.I256.to_i128 i3) ⦃ o => HalfUpResult (x.val * y.val) d.val o ⦄ := by
     unfold math.fp_core.to_i256_operands
     step as ⟨a, ha⟩; step as ⟨b, hb⟩; step as ⟨c, hc⟩
     step as ⟨i, hi⟩
     step as ⟨h1, hh1⟩
-    step as ⟨s, hs⟩; · simp only [aeneas_soroban_shim.I256.InRange, hi, hh1, ha, hb, hMIN, hMAX]; omega
+    step as ⟨s, hs⟩; · simp only [aeneas_controller_shim.I256.InRange, hi, hh1, ha, hb, hMIN, hMAX]; omega
     rw [hi, hh1, ha, hb] at hs
     have hsn : 0 ≤ x.val * y.val + half.val := by omega
     have hq0 : 0 ≤ Int.tdiv (x.val * y.val + half.val) d.val :=
       Int.tdiv_eq_ediv_of_nonneg hsn ▸ Int.ediv_nonneg hsn hdp.le
     have hq1 : Int.tdiv (x.val * y.val + half.val) d.val ≤ x.val * y.val + half.val :=
       Int.tdiv_eq_ediv_of_nonneg hsn ▸ Int.ediv_le_self _ hsn
-    step as ⟨t, ht⟩; · simp only [aeneas_soroban_shim.I256.InRange, hs, hc, hMIN, hMAX]; omega
+    step as ⟨t, ht⟩; · simp only [aeneas_controller_shim.I256.InRange, hs, hc, hMIN, hMAX]; omega
     rw [hs, hc] at ht; step as ⟨o, ho⟩
     have htm := IScalar.tryMkOpt_eq .I128 t; rw [← ho] at htm
     cases o with

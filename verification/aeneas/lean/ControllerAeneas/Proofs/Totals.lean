@@ -73,7 +73,7 @@ theorem chains_bounds (s i p : Std.I128) (h : VD s.val i.val p.val) :
     Int.ediv_nonneg (mul_nonneg (Int.ediv_nonneg (Int.ediv_nonneg (mul_nonneg hs hi) (by norm_num)) (by norm_num)) hp) (by norm_num)
   exact ⟨f0, by omega, by omega, by omega, hf ▸ x1, hc ▸ x2⟩
 
-noncomputable def priceOf (ctx : context.Context) (a : aeneas_soroban_shim.Address) : Int :=
+noncomputable def priceOf (ctx : context.Context) (a : aeneas_controller_shim.Address) : Int :=
   match mapLookup ctx.token_prices a with | some r => r.price_wad.val | none => 0
 
 noncomputable def supplyIndexOf (ctx : context.Context) (k : types.HubAssetKey) : Int :=
@@ -110,7 +110,7 @@ private theorem lsum_nonneg_of {α : Type} {f : α → Int} {l : List α} (h : �
     0 ≤ lsum f l :=
   List.sum_nonneg fun _ hx => let ⟨y, hy, hfy⟩ := List.mem_map.mp hx; hfy ▸ h y hy
 
-theorem cached_price_served (ctx : context.Context) (a : aeneas_soroban_shim.Address)
+theorem cached_price_served (ctx : context.Context) (a : aeneas_controller_shim.Address)
     (h : ∃ p, mapLookup ctx.token_prices a = some p) :
     ∃ f, context.Context.cached_price ctx a = ok (f, ctx) ∧ f.price.val = priceOf ctx a :=
   let ⟨p, hp⟩ := h; ⟨_, cached_price_ok ctx a p hp, by simp [priceOf, hp]⟩
@@ -178,7 +178,7 @@ theorem totals_loop_nil (env : Env) (ctx : context.Context) (t l w : math.fp.Wad
     risk.totals.calculate_account_risk_totals_body_loop [] env ctx t l w = ok (ctx, t, l, w) := by
   unfold risk.totals.calculate_account_risk_totals_body_loop; rw [loop]
   simp [risk.totals.calculate_account_risk_totals_body_loop.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 
 theorem totals_loop_spec (env : Env) (ctx : context.Context) :
     ∀ (L : List (types.HubAssetKey × types.AccountPosition)) (t l w : math.fp.Wad),
@@ -206,7 +206,7 @@ theorem totals_loop_spec (env : Env) (ctx : context.Context) :
       by simp [collCeil, hms, hfp]] at bt bl bw
     unfold risk.totals.calculate_account_risk_totals_body_loop; rw [loop]; dsimp only
     rw [risk.totals.calculate_account_risk_totals_body_loop.body]
-    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
+    simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
     simp [hfeed, hmi, math.fp.Wad.checked_add]
     step with pv_val env pos.scaled_amount mi.supply_index feed.price hvd' as ⟨v, hv⟩
     step with pvf_val env pos.scaled_amount mi.supply_index feed.price hvd' as ⟨g, hg⟩
@@ -228,7 +228,7 @@ theorem totals_loop_nil' (env : Env) (ctx : context.Context) (a : math.fp.Wad) :
     risk.totals.calculate_ltv_collateral_wad_loop [] env ctx a = ok (a, ctx) := by
   unfold risk.totals.calculate_ltv_collateral_wad_loop; rw [loop]
   simp [risk.totals.calculate_ltv_collateral_wad_loop.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 
 theorem ltv_loop_spec (env : Env) (ctx : context.Context) :
     ∀ (L : List (types.HubAssetKey × types.AccountPosition)) (a : math.fp.Wad),
@@ -250,7 +250,7 @@ theorem ltv_loop_spec (env : Env) (ctx : context.Context) :
       by simp [collCeil, hms, hfp]] at ba
     unfold risk.totals.calculate_ltv_collateral_wad_loop; rw [loop]; dsimp only
     rw [risk.totals.calculate_ltv_collateral_wad_loop.body]
-    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
+    simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
     simp [hfeed, hmi, math.fp.Wad.checked_add]
     step with pvf_val env pos.scaled_amount mi.supply_index feed.price hvd' as ⟨g, hg⟩
     obtain ⟨hmin0, hminB, hminv⟩ := min_lt_ltv_props pos hlt0 hltB hltv0 hltvB
@@ -284,7 +284,7 @@ theorem debt_loop_nil (env : Env) (ctx : context.Context) (v : risk.totals.DebtV
     risk.totals.sum_debt_usd_loaded_loop [] env ctx v a = ok (a, ctx) := by
   unfold risk.totals.sum_debt_usd_loaded_loop; rw [loop]
   simp [risk.totals.sum_debt_usd_loaded_loop.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 
 theorem debt_loop_spec (env : Env) (ctx : context.Context) (v : risk.totals.DebtValue) :
     ∀ (L : List (types.HubAssetKey × types.DebtPosition)) (a : math.fp.Wad),
@@ -311,7 +311,7 @@ theorem debt_loop_spec (env : Env) (ctx : context.Context) (v : risk.totals.Debt
       by simp [debtLeg, debtVal, hmb, hfp]] at ba
     unfold risk.totals.sum_debt_usd_loaded_loop; rw [loop]; dsimp only
     rw [risk.totals.sum_debt_usd_loaded_loop.body]
-    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
+    simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
     simp [hfeed, hmi, math.fp.Wad.checked_add]
     step with debtVal_spec env v pos.scaled_amount mi.borrow_index feed.price hvd' as ⟨d, hd⟩
     step with checked_add_raw_spec env a d (by omega) as ⟨a1, ha1⟩
@@ -471,8 +471,8 @@ theorem debt_leg_bounds (ctx : context.Context) (e : types.HubAssetKey × types.
   simp only [rDebtExact, rDebt, debtVal, hb, hp]; exact ⟨cx, by omega, hc⟩
 
 theorem calculate_account_risk_totals_spec (env : Env) (ctx : context.Context)
-    (supply : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw)
-    (borrow : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw)
+    (supply : aeneas_controller_shim.Map types.HubAssetKey types.AccountPositionRaw)
+    (borrow : aeneas_controller_shim.Map types.HubAssetKey types.DebtPositionRaw)
     (hs : ∀ e ∈ supply, RawSupplyOK ctx e) (hb : ∀ e ∈ borrow, RawDebtOK ctx e)
     (hsfit : lsum (rCeil ctx) supply < 2^127) (hbfit : lsum (rDebt .Ceil ctx) borrow < 2^127) :
     risk.totals.calculate_account_risk_totals env ctx supply borrow ⦃ r =>
@@ -484,8 +484,8 @@ theorem calculate_account_risk_totals_spec (env : Env) (ctx : context.Context)
       r.1.health_factor.val = (if lsum (rDebt .Ceil ctx) borrow = 0 then 2^127 - 1
         else min (2^127 - 1) (lsum (rLt ctx) supply * 10^18 / lsum (rDebt .Ceil ctx) borrow)) ⦄ := by
   unfold risk.totals.calculate_account_risk_totals risk.totals.calculate_account_risk_totals_body
-  simp only [aeneas_soroban_shim.Map.keys, SorobanLeanAeneas.SdkModels.Map.keys, risk.totals.portfolio_hub_keys,
-    aeneas_soroban_shim.Vec.append, SorobanLeanAeneas.SdkModels.Vec.append, bind_ok]
+  simp only [aeneas_controller_shim.Map.keys, SorobanLeanAeneas.SdkModels.Map.keys, risk.totals.portfolio_hub_keys,
+    aeneas_controller_shim.Vec.append, SorobanLeanAeneas.SdkModels.Vec.append, bind_ok]
   rw [load_markets_cached ctx _ fun k hk => (List.mem_append.mp hk).elim
     (mem_keys_serves hs (fun _ h => h.1) k) (mem_keys_serves hb (fun _ h => h.1) k)]
   simp only [bind_ok]
@@ -517,8 +517,8 @@ theorem calculate_account_risk_totals_spec (env : Env) (ctx : context.Context)
     exact ⟨htc, hlc, hwc, htd, by rw [ite_eq_right hz, hhf, hwc, htd]; norm_num⟩
 
 theorem calculate_account_risk_totals_conservative (env : Env) (ctx : context.Context)
-    (supply : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw)
-    (borrow : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw)
+    (supply : aeneas_controller_shim.Map types.HubAssetKey types.AccountPositionRaw)
+    (borrow : aeneas_controller_shim.Map types.HubAssetKey types.DebtPositionRaw)
     (hs : ∀ e ∈ supply, RawSupplyOK ctx e) (hb : ∀ e ∈ borrow, RawDebtOK ctx e)
     (hsfit : lsum (rCeil ctx) supply < 2^127) (hbfit : lsum (rDebt .Ceil ctx) borrow < 2^127) :
     risk.totals.calculate_account_risk_totals env ctx supply borrow ⦃ r =>
@@ -544,12 +544,12 @@ theorem calculate_account_risk_totals_conservative (env : Env) (ctx : context.Co
     by rw [htd, lsum_mul_right]; exact lsum_le fun e he => (D e he).1⟩
 
 theorem calculate_ltv_collateral_wad_spec (env : Env) (ctx : context.Context)
-    (supply : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw)
+    (supply : aeneas_controller_shim.Map types.HubAssetKey types.AccountPositionRaw)
     (hs : ∀ e ∈ supply, RawSupplyOK ctx e) (hsfit : lsum (rCeil ctx) supply < 2^127) :
     risk.totals.calculate_ltv_collateral_wad env ctx supply ⦃ r =>
       r.2 = ctx ∧ r.1.val = lsum (rLtv ctx) supply ⦄ := by
   unfold risk.totals.calculate_ltv_collateral_wad
-  simp only [aeneas_soroban_shim.Map.keys, SorobanLeanAeneas.SdkModels.Map.keys, bind_ok]
+  simp only [aeneas_controller_shim.Map.keys, SorobanLeanAeneas.SdkModels.Map.keys, bind_ok]
   rw [load_markets_cached ctx _ (mem_keys_serves hs (fun _ h => h.1))]; simp only [bind_ok]
   step with iter_typed_positions_spec supply as ⟨L, hL⟩
   obtain ⟨-, e2, e3, -⟩ := typed_sums (ctx := ctx) hL
@@ -559,13 +559,13 @@ theorem calculate_ltv_collateral_wad_spec (env : Env) (ctx : context.Context)
   rintro ⟨a, c⟩ ⟨hc, ha⟩; exact ⟨hc, by rw [ha, h0, e3, zero_add]⟩
 
 theorem sum_debt_usd_spec (env : Env) (ctx : context.Context)
-    (borrow : aeneas_soroban_shim.Map types.HubAssetKey types.DebtPositionRaw)
+    (borrow : aeneas_controller_shim.Map types.HubAssetKey types.DebtPositionRaw)
     (hb : ∀ e ∈ borrow, RawDebtOK ctx e) (hbfit : lsum (rDebt .Ceil ctx) borrow < 2^127) :
     risk.totals.sum_debt_usd env ctx borrow ⦃ r =>
       r.2 = ctx ∧ r.1.val = lsum (rDebt .HalfUp ctx) borrow ∧
       r.1.val ≤ lsum (rDebt .Ceil ctx) borrow ⦄ := by
   unfold risk.totals.sum_debt_usd
-  simp only [aeneas_soroban_shim.Map.keys, SorobanLeanAeneas.SdkModels.Map.keys, bind_ok]
+  simp only [aeneas_controller_shim.Map.keys, SorobanLeanAeneas.SdkModels.Map.keys, bind_ok]
   rw [load_markets_cached ctx _ (mem_keys_serves hb (fun _ h => h.1))]; simp only [bind_ok]
   unfold risk.totals.sum_debt_usd_loaded
   step with iter_debt_positions_spec borrow as ⟨D, hD⟩; subst hD

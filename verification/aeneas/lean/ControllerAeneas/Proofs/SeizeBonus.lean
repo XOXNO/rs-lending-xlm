@@ -22,7 +22,7 @@ private theorem huv_nonneg_of_vd {s i p : Int} (h : VD s i p) : 0 ≤ huv s i p 
   exact sz_huD_nonneg _ _ (by norm_num) (mul_nonneg (sz_huD_nonneg _ _ (by norm_num)
     (sz_huD_nonneg _ _ (by norm_num) (mul_nonneg hs hi))) hp)
 
-theorem bonus_to_i128_spec (env : Env) (v : aeneas_soroban_shim.I256)
+theorem bonus_to_i128_spec (env : Env) (v : aeneas_controller_shim.I256)
     (hlo : -2^127 ≤ (v : Int)) (hhi : (v : Int) < 2^127) :
     math.fp_core.to_i128 env v ⦃ r => r.val = (v : Int) ⦄ := by
   unfold math.fp_core.to_i128; step as ⟨o, ho⟩
@@ -47,19 +47,19 @@ theorem mul_add_div_rem_nonnegative_spec (env : Env) (x y carry d : Std.I128)
   have hprod_le : x.val * y.val ≤ 2^254 := by
     nlinarith [mul_nonneg (show 0 ≤ 2^127 - x.val by omega) hy,
       mul_nonneg (show 0 ≤ 2^127 - y.val by omega) (show (0 : Int) ≤ 2^127 by norm_num)]
-  have inR256 : ∀ z : Int, 0 ≤ z → z ≤ 2^254 + 2^127 → aeneas_soroban_shim.I256.InRange z := fun z h1 h2 => by
-    simp only [aeneas_soroban_shim.I256.InRange, show aeneas_soroban_shim.I256.MIN = -2^255 from rfl,
-      show aeneas_soroban_shim.I256.MAX = 2^255 - 1 from rfl]; omega
+  have inR256 : ∀ z : Int, 0 ≤ z → z ≤ 2^254 + 2^127 → aeneas_controller_shim.I256.InRange z := fun z h1 h2 => by
+    simp only [aeneas_controller_shim.I256.InRange, show aeneas_controller_shim.I256.MIN = -2^255 from rfl,
+      show aeneas_controller_shim.I256.MAX = 2^255 - 1 from rfl]; omega
   have wide : (do
-      let i ← aeneas_soroban_shim.I256.from_i128 env x
-      let i1 ← aeneas_soroban_shim.I256.from_i128 env y
-      let i2 ← aeneas_soroban_shim.I256.mul i i1
-      let i3 ← aeneas_soroban_shim.I256.from_i128 env carry
-      let numerator ← aeneas_soroban_shim.I256.add i2 i3
-      let divisor ← aeneas_soroban_shim.I256.from_i128 env d
-      let i4 ← aeneas_soroban_shim.I256.div numerator divisor
+      let i ← aeneas_controller_shim.I256.from_i128 env x
+      let i1 ← aeneas_controller_shim.I256.from_i128 env y
+      let i2 ← aeneas_controller_shim.I256.mul i i1
+      let i3 ← aeneas_controller_shim.I256.from_i128 env carry
+      let numerator ← aeneas_controller_shim.I256.add i2 i3
+      let divisor ← aeneas_controller_shim.I256.from_i128 env d
+      let i4 ← aeneas_controller_shim.I256.div numerator divisor
       let i5 ← math.fp_core.to_i128 env i4
-      let i6 ← aeneas_soroban_shim.I256.rem_euclid numerator divisor
+      let i6 ← aeneas_controller_shim.I256.rem_euclid numerator divisor
       let i7 ← math.fp_core.to_i128 env i6
       ok (i5, i7)) ⦃ qr => qr.1.val = n / d.val ∧ qr.2.val = n % d.val ⦄ := by
     step as ⟨ix, hix⟩; step as ⟨iy, hiy⟩
@@ -71,10 +71,10 @@ theorem mul_add_div_rem_nonnegative_spec (env : Env) (x y carry d : Std.I128)
     have hnum : (inum : Int) = n := by rw [hinum, hip, hic, hix, hiy]
     have htdiv : Int.tdiv n d.val = n / d.val := Int.tdiv_eq_ediv_of_nonneg hn
     have hqfit' : n / d.val < 2^127 := hqfit
-    step with aeneas_soroban_shim.I256.div_spec inum id (by rw [hid]; exact ne_of_gt hd)
-      (by simp only [aeneas_soroban_shim.I256.InRange, hnum, hid, htdiv,
-            show aeneas_soroban_shim.I256.MIN = -2^255 from rfl,
-            show aeneas_soroban_shim.I256.MAX = 2^255 - 1 from rfl]; omega) as ⟨iq, hiq⟩
+    step with aeneas_controller_shim.I256.div_spec inum id (by rw [hid]; exact ne_of_gt hd)
+      (by simp only [aeneas_controller_shim.I256.InRange, hnum, hid, htdiv,
+            show aeneas_controller_shim.I256.MIN = -2^255 from rfl,
+            show aeneas_controller_shim.I256.MAX = 2^255 - 1 from rfl]; omega) as ⟨iq, hiq⟩
     rw [hnum, hid, htdiv] at hiq
     step with bonus_to_i128_spec env iq (by rw [hiq]; exact le_trans (by norm_num) hq0)
       (by rw [hiq]; exact hqfit') as ⟨q, hq⟩
@@ -112,7 +112,7 @@ theorem bonus_loop_nil (env : Env) (ctx : context.Context) (c : math.fp.Wad)
     positions.liquidation.math.get_account_bonus_params_loop [] env ctx c a r = ok (ctx, a, r) := by
   unfold positions.liquidation.math.get_account_bonus_params_loop; rw [loop]
   simp [positions.liquidation.math.get_account_bonus_params_loop.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 
 theorem bonus_loop_spec (env : Env) (ctx : context.Context) (c : math.fp.Wad) (hcpos : 0 < c.val) :
     ∀ (L : List (types.HubAssetKey × types.AccountPosition)) (a : math.fp.Bps) (r : math.fp.Wad),
@@ -141,7 +141,7 @@ theorem bonus_loop_spec (env : Env) (ctx : context.Context) (c : math.fp.Wad) (h
     rw [lsum_cons] at hfit
     unfold positions.liquidation.math.get_account_bonus_params_loop; rw [loop]; dsimp only
     rw [positions.liquidation.math.get_account_bonus_params_loop.body]
-    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
+    simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
     simp [hfeed, hmi]
     step with pv_val env pos.scaled_amount mi.supply_index feed.price hvd' as ⟨v, hv⟩
     have hprod' : pos.liquidation_bonus.val * v.val = bonW ctx (k, pos) := by rw [mul_comm, hv, ← hch]; rfl
@@ -204,7 +204,7 @@ theorem round_weighted_remainder_spec (env : Env) (a : math.fp.Bps)
     unfold IsHalfUp; constructor <;> nlinarith
 
 theorem get_account_bonus_params_spec (env : Env) (ctx : context.Context)
-    (supply : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw)
+    (supply : aeneas_controller_shim.Map types.HubAssetKey types.AccountPositionRaw)
     (tc p : math.fp.Wad) (htc : 0 ≤ tc.val)
     (hs : ∀ e ∈ supply, Serves ctx e.1 ∧ VD e.2.scaled_amount.val (supplyIndexOf ctx e.1) (priceOf ctx e.1.asset))
     (hfit : 0 < tc.val → lsum (rBonW ctx) supply < (2^127 - 1) * tc.val) :
