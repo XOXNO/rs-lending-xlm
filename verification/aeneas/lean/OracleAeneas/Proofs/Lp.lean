@@ -1,6 +1,7 @@
 import OracleAeneas.Proofs.Isqrt
 import OracleAeneas.Proofs.HalfUp
 import OracleAeneas.Proofs.Fp
+import SorobanLeanAeneas.Rounding
 
 open Aeneas Aeneas.Std Result
 open FixedPoint.Spec FixedPoint.HalfUpSpec
@@ -13,17 +14,15 @@ namespace OracleAeneas.Proofs
 
 abbrev OErr := errors.OracleError
 
-def IsFloorPos (n d q : Int) : Prop := q * d ≤ n ∧ n < q * d + d
-
-private theorem isFloorPos_iff {n d q : Int} (hd : 0 < d) :
-    IsFloorPos n d q ↔ IsFloor n d q := by simp [IsFloorPos, IsFloor, hd]
+/-- `q = ⌊n / d⌋` for a positive divisor: the library's `Rounding.IsFloor`. -/
+abbrev IsFloorPos := SorobanLeanAeneas.Rounding.IsFloor
 
 theorem IsFloorPos.unique {n d q₁ q₂ : Int} (hd : 0 < d)
     (h₁ : IsFloorPos n d q₁) (h₂ : IsFloorPos n d q₂) : q₁ = q₂ :=
-  IsFloor.unique (by omega) ((isFloorPos_iff hd).1 h₁) ((isFloorPos_iff hd).1 h₂)
+  SorobanLeanAeneas.Rounding.isFloor_unique hd h₁ h₂
 
-theorem floorPos_of_ediv {n d : Int} (hd : 0 < d) (hn : 0 ≤ n) : IsFloorPos n d (n / d) := by
-  rw [isFloorPos_iff hd, ← Int.tdiv_eq_ediv_of_nonneg hn]; exact tdiv_isFloor_of_nonneg n d hd hn
+theorem floorPos_of_ediv {n d : Int} (hd : 0 < d) : IsFloorPos n d (n / d) :=
+  SorobanLeanAeneas.Rounding.ediv_isFloor n hd
 
 theorem try_u256_to_i128_spec (v : aeneas_oracle_shim.U256) :
     oracle.observation.try_u256_to_i128 v ⦃ o =>
@@ -177,7 +176,7 @@ theorem u256_div_to_i128_spec (env : aeneas_oracle_shim.Env)
   step as ⟨sd, hsd⟩; step as ⟨f, hf⟩
   step with try_u256_to_i128_spec f as ⟨o, ho⟩
   have hsdI : (sd.val : Int) = S.val := by omega
-  have hfl := floorPos_of_ediv (n := (m.val : Int)) hSpos (Int.natCast_nonneg _)
+  have hfl := floorPos_of_ediv (n := (m.val : Int)) hSpos
   have hcastq : (f.val : Int) = (m.val : Int) / S.val := by rw [hf, ← hsdI]; push_cast; rfl
   cases o with
   | none =>
