@@ -10,7 +10,7 @@ require aeneas from git
   "https://github.com/AeneasVerif/aeneas.git" @ "0d21a9ec7bbbb110110cacc14464a47fd71c8705" / "backends" / "lean"
 
 require soroban_lean_aeneas from git
-  "https://github.com/mihaieremia/soroban-lean.git" @ "172d115cac19dc06055dc308d204b0cc38c66883" / "aeneas-bridge"
+  "https://github.com/mihaieremia/soroban-lean.git" @ "2b81d8242f680c2a8652745cbdb7bd557a3f1c52" / "aeneas-bridge"
 
 package «lending-aeneas» where
   leanOptions := #[⟨`weak.linter.dupNamespace, false⟩]
