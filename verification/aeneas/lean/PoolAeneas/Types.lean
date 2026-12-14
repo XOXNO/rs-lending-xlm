@@ -2,6 +2,7 @@
 -- [pool_aeneas]: type definitions
 module
 public import Aeneas
+public meta import SorobanLeanAeneas.Discriminant
 public import PoolAeneas.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -42,6 +43,7 @@ def aeneas_pool_shim.Env := Unit
 /-- [pool_aeneas::errors::GenericError]
     Source: 'src/../../../../common/src/errors.rs', lines 10:0-97:1
     Visibility: public -/
+@[soroban_discriminant u32 [1,2,3,5,6,7,8,10,11,12,13,14,16,18,24,25,27,29,30,32,33,34,36,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55]]
 inductive errors.GenericError where
 | AssetNotSupported : errors.GenericError
 | AssetAlreadySupported : errors.GenericError
@@ -88,6 +90,7 @@ inductive errors.GenericError where
 /-- [pool_aeneas::errors::CollateralError]
     Source: 'src/../../../../common/src/errors.rs', lines 104:0-168:1
     Visibility: public -/
+@[soroban_discriminant u32 [100,101,102,104,107,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,126,127,128,129,130,131,132,133,134,135,136]]
 inductive errors.CollateralError where
 | InsufficientCollateral : errors.CollateralError
 | HealthFactorTooHigh : errors.CollateralError
@@ -124,6 +127,7 @@ inductive errors.CollateralError where
 /-- [pool_aeneas::errors::FlashLoanError]
     Source: 'src/../../../../common/src/errors.rs', lines 285:0-295:1
     Visibility: public -/
+@[soroban_discriminant u32 [400,401,402,409,412]]
 inductive errors.FlashLoanError where
 | FlashLoanOngoing : errors.FlashLoanError
 | FlashloanNotEnabled : errors.FlashLoanError
@@ -355,7 +359,7 @@ structure types.pool.PoolWithdrawEntry where
 /-- [pool_aeneas::types::shared::AccountPositionType]
     Source: 'src/../../../../common/src/types/shared.rs', lines 26:0-29:1
     Visibility: public -/
-@[discriminant u32 [1,2]]
+@[soroban_discriminant u32 [1,2]]
 inductive types.shared.AccountPositionType where
 | Deposit : types.shared.AccountPositionType
 | Borrow : types.shared.AccountPositionType
@@ -511,100 +515,5 @@ structure ops.withdraw.WithdrawOutcome where
     Source: 'src/../../../../contracts/pool/src/ops/withdraw.rs', lines 145:24-145:77 -/
 @[reducible]
 def ops.withdraw.withhold_liquidation_fee.closure := aeneas_pool_shim.Env
-
-public def errors.GenericError.read_discriminant (value : errors.GenericError) : Std.U32 :=
-  match value with
-  | .AssetNotSupported => 1#u32
-  | .AssetAlreadySupported => 2#u32
-  | .InvalidTicker => 3#u32
-  | .PoolAlreadyDeployed => 5#u32
-  | .InvalidAsset => 6#u32
-  | .AssetsAreTheSame => 7#u32
-  | .WrongToken => 8#u32
-  | .InvalidWasmHash => 10#u32
-  | .InvalidExchangeSrc => 11#u32
-  | .PairNotActive => 12#u32
-  | .AccountNotInMarket => 13#u32
-  | .AmountMustBePositive => 14#u32
-  | .InvalidPayments => 16#u32
-  | .NotSmartContract => 18#u32
-  | .AccountNotFound => 24#u32
-  | .AccountModeMismatch => 25#u32
-  | .AggregatorNotSet => 27#u32
-  | .PositionLimitsNotSet => 29#u32
-  | .PoolNotInitialized => 30#u32
-  | .OwnerNotSet => 32#u32
-  | .MathOverflow => 33#u32
-  | .InternalError => 34#u32
-  | .InvalidPositionLimits => 36#u32
-  | .SpotOnlyNotProductionSafe => 38#u32
-  | .InvalidTimelockDelay => 39#u32
-  | .TimelockOperationExpired => 40#u32
-  | .InvalidRole => 41#u32
-  | .BlendPoolNotApproved => 42#u32
-  | .HubNotActive => 43#u32
-  | .NotAuthorized => 44#u32
-  | .RegistryCapReached => 45#u32
-  | .OperationNotCancellable => 46#u32
-  | .BorrowRoundsToZeroShares => 47#u32
-  | .CannotRemoveLastProposer => 48#u32
-  | .WithdrawRoundsToZeroShares => 49#u32
-  | .NetSettleRoundsToZeroShares => 50#u32
-  | .SupplyRoundsToZeroShares => 51#u32
-  | .RepayRoundsToZeroShares => 52#u32
-  | .PositionNftNotSet => 53#u32
-  | .PositionNftAlreadyDeployed => 54#u32
-  | .DivisionByZero => 55#u32
-
-public instance poolGenericErrorDiscriminant : Aeneas.Std.Discriminant errors.GenericError Std.U32 where
-  read_discriminant := errors.GenericError.read_discriminant
-
-public def errors.CollateralError.read_discriminant (value : errors.CollateralError) : Std.U32 :=
-  match value with
-  | .InsufficientCollateral => 100#u32
-  | .HealthFactorTooHigh => 101#u32
-  | .HealthFactorTooLow => 102#u32
-  | .NotCollateral => 104#u32
-  | .AssetNotBorrowable => 107#u32
-  | .PositionLimitExceeded => 109#u32
-  | .PositionNotFound => 110#u32
-  | .InvalidPositionMode => 111#u32
-  | .InsufficientLiquidity => 112#u32
-  | .InvalidLiqThreshold => 113#u32
-  | .CannotCleanBadDebt => 114#u32
-  | .WithdrawLessThanFee => 115#u32
-  | .InvalidBorrowParams => 116#u32
-  | .InvalidUtilRange => 117#u32
-  | .OptUtilTooHigh => 118#u32
-  | .InvalidReserveFactor => 119#u32
-  | .DebtPositionNotFound => 120#u32
-  | .CollateralPositionNotFound => 121#u32
-  | .CannotCloseWithRemainingDebt => 122#u32
-  | .PoolInsolvent => 123#u32
-  | .MinBorrowCollateralNotMet => 126#u32
-  | .UtilizationAboveMax => 127#u32
-  | .BaseRateNegative => 128#u32
-  | .SlopeNonMonotonic => 129#u32
-  | .MaxRateBelowBase => 130#u32
-  | .MaxBorrowRateTooHigh => 131#u32
-  | .AssetDecimalsTooHigh => 132#u32
-  | .SelfLiquidationNotAllowed => 133#u32
-  | .InvalidLiquidationCurve => 134#u32
-  | .FullCloseRequired => 135#u32
-  | .MarketCeilingReached => 136#u32
-
-public instance poolCollateralErrorDiscriminant : Aeneas.Std.Discriminant errors.CollateralError Std.U32 where
-  read_discriminant := errors.CollateralError.read_discriminant
-
-public def errors.FlashLoanError.read_discriminant (value : errors.FlashLoanError) : Std.U32 :=
-  match value with
-  | .FlashLoanOngoing => 400#u32
-  | .FlashloanNotEnabled => 401#u32
-  | .InvalidFlashloanRepay => 402#u32
-  | .StrategyFeeExceeds => 409#u32
-  | .InvalidFlashloanReceiver => 412#u32
-
-public instance poolFlashLoanErrorDiscriminant : Aeneas.Std.Discriminant errors.FlashLoanError Std.U32 where
-  read_discriminant := errors.FlashLoanError.read_discriminant
 
 end pool_aeneas
