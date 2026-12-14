@@ -2,6 +2,7 @@
 -- [rates_aeneas]: type definitions
 module
 public import Aeneas
+public meta import SorobanLeanAeneas.Discriminant
 public import RatesAeneas.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -39,7 +40,7 @@ structure aeneas_soroban_shim.Error where
 /-- [rates_aeneas::errors::GenericError]
     Source: 'src/errors.rs', lines 8:0-11:1
     Visibility: public -/
-@[discriminant u32 [33,55]]
+@[soroban_discriminant u32 [33,55]]
 inductive errors.GenericError where
 | MathOverflow : errors.GenericError
 | DivisionByZero : errors.GenericError

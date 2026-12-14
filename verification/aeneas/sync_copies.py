@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Regenerates the proof files that are copies of RatesAeneas proofs.
+"""Regenerates the proof file that is still a text copy of a RatesAeneas proof.
 
 Each extraction crate generates its own copy of the `common` math, under its
 own namespace, so a proof about that math has to exist once per library
-(WRITING-PROOFS.md, last section). The files listed here are the RatesAeneas
-proof with only the names of the library, the crate, the shim, and (for Pool
-`RatesProofs` modules) the sub-namespace changed.
-They are written by this script, never by hand: edit the RatesAeneas
-original and re-run.
+(WRITING-PROOFS.md, last section). Those proofs are carried over by
+soroban-lean's `transport_theorems`, which the kernel re-checks. The one file
+listed here declares a `structure`, which transport does not copy, so it is
+still the RatesAeneas proof with the library, crate and shim names changed.
+It is written by this script, never by hand: edit the RatesAeneas original
+and re-run.
 
 Usage: ./sync_copies.py           rewrite the copies
        ./sync_copies.py --check   exit status 1 if a copy is out of date (run.sh)
@@ -42,38 +43,10 @@ SPECS = {
         "aeneas_pool_shim",
         POOL_COMMON_RENAMES,
         [
-            ("Host", "Host", "proofs"),
-            ("MulDiv", "MulDiv", "proofs"),
-            ("Scaling", "Scaling", "proofs"),
-            ("FloorCeilCore", "FloorCeilCore", "proofs"),
-            ("FloorCeilRescale", "FloorCeilRescale", "proofs"),
-            ("RayFloorCeil", "RayFloorCeil", "proofs"),
-            ("FloorCeilScaling", "FloorCeilScaling", "proofs"),
-            ("FloorCeilRoundTrip", "FloorCeilRoundTrip", "proofs"),
-            ("FloorCeilResolve", "FloorCeilResolve", "proofs"),
-            ("HalfUp", "HalfUp", "proofs"),
-            ("HalfUpDivInt", "HalfUpDivInt", "proofs"),
-            ("Withdrawal", "Withdrawal", "withdrawal"),
-            ("RatesHalfUpWrappers", "HalfUpWrappers", "rates"),
-            ("RatesCurveBase", "CurveBase", "rates"),
-            ("RatesTypedWrappers", "RayRatio", "rates"),
+            # `transport_theorems` copies only definitions and theorems; `Curve` declares the
+            # `ValidRateModel` structure, so it stays a text copy. Every other former copy is a
+            # `transport_theorems` file checked by the kernel (PoolAeneas/ControllerAeneas Proofs).
             ("RatesCurve", "Curve", "rates"),
-            ("RatesCurveRates", "CurveRates", "rates"),
-            ("RatesIndex", "Index", "rates"),
-        ],
-    ),
-    "ControllerAeneas": (
-        "controller_aeneas",
-        "aeneas_controller_shim",
-        [],
-        [
-            ("Host", "Host", "proofs"),
-            ("MulDiv", "MulDiv", "proofs"),
-            ("FloorCeilCore", "FloorCeilCore", "proofs"),
-            ("FloorCeilRescale", "FloorCeilRescale", "proofs"),
-            ("Scaling", "RayFloorCeil", "proofs"),
-            ("HalfUp", "HalfUp", "proofs"),
-            ("HalfUpDivInt", "HalfUpDivInt", "proofs"),
         ],
     ),
 }

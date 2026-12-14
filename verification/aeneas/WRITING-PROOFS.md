@@ -16,7 +16,7 @@ This guide covers the day-to-day workflow for adding or updating Lean 4 proofs i
 | `lean/FixedPoint/` | Pure-integer rounding predicates (`IsFloor`, `IsCeil`, `IsHalfUp`) shared across libraries |
 | `lean/Audit.lean` | `#assert_standard_axioms` and `#assert_module_standard_axioms` |
 | `check_standins.py` | Verifies that any copied or stubbed Rust items still match production (manifest `standins.json`, checker from soroban-lean) |
-| `sync_copies.py` | Syncs shared `RatesAeneas` math proofs into `PoolAeneas` and `ControllerAeneas` (`--check` in CI) |
+| `sync_copies.py` | Regenerates `PoolAeneas/Proofs/RatesCurve.lean`, the one shared `RatesAeneas` proof still copied as text (`--check` in CI) |
 | `docs/*.md` | Human-readable theorem guides for each protocol area |
 
 ---
@@ -76,5 +76,5 @@ See [README.md](README.md#setup) for setting up `AENEAS_HOME`, Charon's Rust nig
 Because `RatesAeneas`, `PoolAeneas`, and `ControllerAeneas` each extract their own copy of `common/src/math` and `common/src/rates`, the generated definitions live in separate Lean namespaces (`rates_aeneas`, `pool_aeneas`, `controller_aeneas`).
 
 * **Pure math specs live once:** Anything that doesn't mention generated Rust functions belongs in `lean/FixedPoint/` or `soroban-lean` (`SorobanLeanAeneas`), imported everywhere without duplication.
-* **Identical crate-level proofs use `sync_copies.py`:** When a `RatesAeneas/Proofs/*.lean` file carries over to `PoolAeneas` or `ControllerAeneas` via simple namespace renaming, register it in `sync_copies.py`. Always edit the `RatesAeneas` source file and re-run `./sync_copies.py` (`./run.sh` fails if a generated copy is stale).
+* **Identical crate-level proofs use `transport_theorems`:** When a `RatesAeneas/Proofs/*.lean` file carries over to `PoolAeneas` or `ControllerAeneas` by namespace renaming, add a file that imports it and runs soroban-lean's `transport_theorems` with prefix rules (see `PoolAeneas/Proofs/MulDiv.lean`); the kernel re-checks every copy. A module that declares a `structure` cannot be transported: register it in `sync_copies.py` instead, edit the `RatesAeneas` source and re-run `./sync_copies.py` (`./run.sh` fails if the copy is stale).
 * **Divergent extractions get a local adaptation:** When a crate extracts a slightly different subset of functions, keep a focused local file under `<Lib>/Proofs/` and note its `RatesAeneas` provenance at the top.
