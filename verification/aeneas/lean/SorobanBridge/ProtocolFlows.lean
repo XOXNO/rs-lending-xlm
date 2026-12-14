@@ -7,6 +7,7 @@ import SorobanLeanAeneas.ResultLemmas
 import SorobanLeanAeneas.Rounding
 import SorobanLeanAeneas.Tactics
 import SorobanLeanAeneas.Patterns
+import SorobanLeanAeneas.OzGuards
 import FixedPoint
 import Audit
 
@@ -235,6 +236,44 @@ private theorem commitAccountEmit_spec {addrs : ProtocolAddrs} {env eMid next : 
 
 end ProtocolModel
 
+/-! ### `#[when_not_paused]` (`stellar_contract_utils::pausable`, controller `lib.rs`)
+
+OZ `when_not_paused` runs before the entrypoint body and reads `Paused` from the controller's
+instance storage; `withdraw`, `repay` and `liquidate` are not gated. -/
+
+/-- The controller's `#[when_not_paused]` guard: `OzGuards.whenNotPaused` in the controller's
+context. -/
+def requireNotPaused (addrs : ProtocolAddrs) (env : EnvState) : Result Unit := do
+  let _ ← OzGuards.whenNotPaused (withContractEnv env addrs.controllerId)
+  ok ()
+
+/-- The `Paused` slot of the controller's instance storage. -/
+abbrev controllerPausedSlot (ctrl : Auth.ContractId) : Storage.Slot Auth.ContractId RuntimeVal :=
+  ⟨ctrl, .instance, SorobanLean.OpenZeppelin.Pausable.pausedKey⟩
+
+/-- While the controller is paused, every gated entrypoint aborts before any effect. -/
+theorem requireNotPaused_blocked (addrs : ProtocolAddrs) (env : EnvState)
+    (hPaused : SorobanLean.OpenZeppelin.Pausable.paused
+      (withContractEnv env addrs.controllerId).ctx env.state = .ok true) :
+    requireNotPaused addrs env = fail .panic := by
+  unfold requireNotPaused
+  simp [OzGuards.whenNotPaused_fail_of_paused hPaused]
+
+theorem requireNotPaused_of_absent {addrs : ProtocolAddrs} {env : EnvState}
+    (hAbsent : env.state.store (controllerPausedSlot addrs.controllerId) = none) :
+    requireNotPaused addrs env = ok () := by
+  unfold requireNotPaused
+  rw [OzGuards.whenNotPaused_of_absent (by
+    simp [Storage.valueAt, withContractEnv, withContractCtx, Storage.Context.slot, hAbsent]), bind_ok]
+
+private theorem okOrPanic_requireNotPaused (addrs : ProtocolAddrs) (env : EnvState) :
+    OkOrPanic (requireNotPaused addrs env) := by
+  unfold requireNotPaused OzGuards.whenNotPaused HostBridge.liftHost
+  split <;> simp [OkOrPanic]
+
+
+local macro "step_notpaused" : tactic =>
+  `(tactic| refine okOrPanic_bind_fail_panic (okOrPanic_requireNotPaused _ _) (fun _ => ?_))
 local macro "step_auth" : tactic => `(tactic| refine okOrPanic_bind_fail_panic (okOrPanic_requireAuth _ _) (fun _ => ?_))
 local macro "step_cond" : tactic => `(tactic| refine okOrPanic_bind_fail_panic (okOrPanic_requireCond _) (fun _ => ?_))
 local macro "step_sac" : tactic => `(tactic| refine okOrPanic_bind_fail_panic (okOrPanic_sacTransferOn _ _ _ _ _) (fun _ => ?_))
@@ -260,6 +299,7 @@ structure SupplyRequest where
 def controllerSupplyFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : SupplyRequest) :
     Result ((PoolMarketState × AccountPositionState) × EnvState) := do
+  let () ← requireNotPaused addrs env
   let e1 ← HostBridge.requireAuth env caller
   let () ← requireCond (decide (0 < req.amount))
   let e2 ← sacTransferOn e1 req.tokenId caller (.contract addrs.poolId) req.amount
@@ -276,8 +316,9 @@ theorem controllerSupplyFlow_unauthorized_rollback (addrs : ProtocolAddrs)
     (caller : SourceAccountAuth.Account) (env : EnvState) (req : SupplyRequest)
     (noSigned : env.state.signedAuthorization = none)
     (nonempty : env.state.auth.frames ≠ []) (wrong : caller ≠ env.state.auth.source) :
-    HostBridge.runAtomic (controllerSupplyFlow addrs (.account caller)) env req = (.fail .panic, env) :=
-  HostBridge.runAtomic_unauthorized_rolls_back caller env req _ noSigned nonempty wrong
+    HostBridge.runAtomic (controllerSupplyFlow addrs (.account caller)) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back; unfold controllerSupplyFlow; step_notpaused
+  simp [HostBridge.requireAuth_source_wrong_account noSigned nonempty wrong]
 
 theorem controllerSupplyFlow_conservation_and_isolation (addrs : ProtocolAddrs)
     (env next : EnvState) (req : SupplyRequest) (mOut : PoolMarketState) (aOut : AccountPositionState)
@@ -298,6 +339,7 @@ theorem controllerSupplyFlow_conservation_and_isolation (addrs : ProtocolAddrs)
     ∃ prior, next.state.events.toList = prior ++
       [⟨addrs.controllerId, [.symbol "ctrl_supply".toUTF8], StellarAsset.intValue req.amount, false, true⟩] := by
   unfold controllerSupplyFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, hPos, hFlow⟩ := result_bind_ok hFlow
   have hAmtPos : 0 < req.amount := of_decide_eq_true (requireCond_eq_ok hPos)
   obtain ⟨e2, h2, hFlow⟩ := result_bind_ok hFlow; obtain ⟨e3, h3, hFlow⟩ := result_bind_ok hFlow
@@ -450,7 +492,8 @@ structure BorrowRequest where
 
 def controllerBorrowFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : BorrowRequest) :
-    Result ((PoolMarketState × AccountPositionState) × EnvState) :=
+    Result ((PoolMarketState × AccountPositionState) × EnvState) := do
+  let () ← requireNotPaused addrs env
   poolOutControllerFlow addrs caller env
     (decide (0 < req.amount ∧ req.amount ≤ req.market.cash))
     req.accountId req.hubId req.tokenId req.recipient req.amount "borrow" "pool_borrow" "ctrl_borrow"
@@ -462,15 +505,17 @@ theorem controllerBorrowFlow_unauthorized_rollback (addrs : ProtocolAddrs)
     (noSigned : env.state.signedAuthorization = none)
     (nonempty : env.state.auth.frames ≠ []) (wrong : caller ≠ env.state.auth.source) :
     HostBridge.runAtomic (controllerBorrowFlow addrs (.account caller)) env req = (.fail .panic, env) := by
-  unfold controllerBorrowFlow poolOutControllerFlow
-  exact HostBridge.runAtomic_unauthorized_rolls_back caller env req _ noSigned nonempty wrong
+  apply HostBridge.runAtomic_fail_rolls_back; unfold controllerBorrowFlow poolOutControllerFlow; step_notpaused
+  simp [HostBridge.requireAuth_source_wrong_account noSigned nonempty wrong]
 
 theorem controllerBorrowFlow_unhealthy_rollback (addrs : ProtocolAddrs)
     (caller : StellarAsset.Address) (env : EnvState) (req : BorrowRequest)
     (hUnhealthy : ({ req.account with debt := req.account.debt + req.amount } :
       AccountPositionState).isHealthyLtv = false) :
-    HostBridge.runAtomic (controllerBorrowFlow addrs caller) env req = (.fail .panic, env) :=
-  poolOutControllerFlow_unhealthy_rollback addrs caller env req _ _ _ _ _ _ _ _ _ _ _ hUnhealthy
+    HostBridge.runAtomic (controllerBorrowFlow addrs caller) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back
+  unfold controllerBorrowFlow poolOutControllerFlow; step_notpaused; step_auth; step_cond; step_twe
+  simp [hUnhealthy]
 
 theorem controllerBorrowFlow_conservation_and_isolation (addrs : ProtocolAddrs)
     (caller : StellarAsset.Address) (env next : EnvState) (req : BorrowRequest)
@@ -487,6 +532,8 @@ theorem controllerBorrowFlow_conservation_and_isolation (addrs : ProtocolAddrs)
       next.state.store slot = env.state.store slot) ∧
     ∃ prior, next.state.events.toList = prior ++
       [⟨addrs.controllerId, [.symbol "ctrl_borrow".toUTF8], StellarAsset.intValue req.amount, false, true⟩] := by
+  unfold controllerBorrowFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨hGuard, _, rfl, hH, hSum, hIso, hEv, _⟩ := poolOutControllerFlow_spec hDist hTok hRecIn hFlow
   have ⟨h1, h2⟩ := of_decide_eq_true hGuard; exact ⟨h1, h2, hH, hSum, hIso, hEv⟩
 
@@ -2001,6 +2048,7 @@ structure MultiplyRequest where
 
 def multiplyFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : MultiplyRequest) : Result ((AccountPositionState × Int × Int) × EnvState) := do
+  let () ← requireNotPaused addrs env
   let e1 ← HostBridge.requireAuth env caller
   let () ← requireCond (decide (req.debtTokenId ≠ req.colTokenId ∧ 0 ≤ req.initialCol ∧
     0 < req.debtAmount ∧ 0 ≤ req.strategyFee ∧ req.strategyFee < req.debtAmount))
@@ -2024,21 +2072,22 @@ def multiplyFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
 theorem multiplyFlow_unauthorized_rollback (addrs : ProtocolAddrs)
     (caller : SourceAccountAuth.Account) (env : EnvState) (req : MultiplyRequest)
     (noSigned : env.state.signedAuthorization = none) (nonempty : env.state.auth.frames ≠ []) (wrong : caller ≠ env.state.auth.source) :
-    HostBridge.runAtomic (multiplyFlow addrs (.account caller)) env req = (.fail .panic, env) :=
-  HostBridge.runAtomic_unauthorized_rolls_back caller env req _ noSigned nonempty wrong
+    HostBridge.runAtomic (multiplyFlow addrs (.account caller)) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back; unfold multiplyFlow; step_notpaused
+  simp [HostBridge.requireAuth_source_wrong_account noSigned nonempty wrong]
 
 theorem multiplyFlow_slippage_rollback (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : MultiplyRequest) (hSlip : req.swappedColOut < req.minColOut) :
     HostBridge.runAtomic (multiplyFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold multiplyFlow
-  step_auth; step_cond; step_cond; step_sac; step_twe; rw [swapLeg_slippage_fails hSlip]; simp
+  step_notpaused; step_auth; step_cond; step_cond; step_sac; step_twe; rw [swapLeg_slippage_fails hSlip]; simp
 
 theorem multiplyFlow_unhealthy_rollback (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : MultiplyRequest)
     (hUnhealthy : ({ req.account with collateral := req.account.collateral + (req.initialCol + req.swappedColOut), debt := req.account.debt + req.debtAmount } : AccountPositionState).isHealthyLtv = false) :
     HostBridge.runAtomic (multiplyFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold multiplyFlow
-  step_auth; step_cond; step_cond; step_sac; step_twe
+  step_notpaused; step_auth; step_cond; step_cond; step_sac; step_twe
   rcases okOrPanic_swapLeg_exact addrs _ req.debtTokenId req.colTokenId _ req.minColOut
       req.swappedColOut req.swapFeeBps req.prevSwapFeeAccrued with ⟨e5, hSwap⟩ | hSwap
   · rw [hSwap, bind_ok]; dsimp only; rw [supplyToPoolCommitLeg_unhealthy_fails hUnhealthy]; simp
@@ -2066,6 +2115,7 @@ theorem multiplyFlow_conservation_no_stranded_and_isolation (addrs : ProtocolAdd
     ∃ prior, next.state.events.toList = prior ++
       [⟨addrs.controllerId, [.symbol "multiply".toUTF8], StellarAsset.intValue totalCol, false, true⟩] := by
   unfold multiplyFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, hC1, hFlow⟩ := result_bind_ok hFlow
   have ⟨hTokNe, _⟩ := of_decide_eq_true (requireCond_eq_ok hC1)
   obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow; obtain ⟨e2, h2, hFlow⟩ := result_bind_ok hFlow
@@ -2108,6 +2158,7 @@ structure RepayWithCollateralRequest where
 def repayWithCollateralFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : RepayWithCollateralRequest) :
     Result ((AccountPositionState × Int × Int) × EnvState) := do
+  let () ← requireNotPaused addrs env
   let e1 ← HostBridge.requireAuth env caller
   let () ← requireCond (decide (req.colTokenId ≠ req.debtTokenId ∧ 0 < req.colAmount ∧
     req.colAmount ≤ req.account.collateral ∧ req.colAmount ≤ req.colMarket.cash ∧ 0 < req.account.debt))
@@ -2139,8 +2190,9 @@ theorem repayWithCollateralFlow_unauthorized_rollback (addrs : ProtocolAddrs)
     (noSigned : env.state.signedAuthorization = none)
     (nonempty : env.state.auth.frames ≠ []) (wrong : caller ≠ env.state.auth.source) :
     HostBridge.runAtomic (repayWithCollateralFlow addrs (.account caller)) env req =
-      (.fail .panic, env) :=
-  HostBridge.runAtomic_unauthorized_rolls_back caller env req _ noSigned nonempty wrong
+      (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back; unfold repayWithCollateralFlow; step_notpaused
+  simp [HostBridge.requireAuth_source_wrong_account noSigned nonempty wrong]
 
 theorem repayWithCollateralFlow_slippage_rollback (addrs : ProtocolAddrs)
     (caller : StellarAsset.Address) (env : EnvState) (req : RepayWithCollateralRequest)
@@ -2148,7 +2200,7 @@ theorem repayWithCollateralFlow_slippage_rollback (addrs : ProtocolAddrs)
     HostBridge.runAtomic (repayWithCollateralFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back
   unfold repayWithCollateralFlow
-  step_auth; step_cond; step_twe
+  step_notpaused; step_auth; step_cond; step_twe
   rw [swapLeg_slippage_fails hSlip]; simp
 
 theorem repayWithCollateralFlow_unhealthy_rollback (addrs : ProtocolAddrs)
@@ -2160,7 +2212,7 @@ theorem repayWithCollateralFlow_unhealthy_rollback (addrs : ProtocolAddrs)
     HostBridge.runAtomic (repayWithCollateralFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back
   unfold repayWithCollateralFlow
-  step_auth; step_cond; step_twe
+  step_notpaused; step_auth; step_cond; step_twe
   rcases okOrPanic_swapLeg_exact addrs _ req.colTokenId req.debtTokenId _ req.minDebtOut
       req.swappedDebtOut req.swapFeeBps req.prevSwapFeeAccrued with ⟨e4, hSwap⟩ | hSwap
   · rw [hSwap, bind_ok]; dsimp only
@@ -2189,6 +2241,7 @@ theorem repayWithCollateralFlow_conservation_no_stranded_and_isolation (addrs : 
       [⟨addrs.controllerId, [.symbol "repay_with_collateral".toUTF8],
         StellarAsset.intValue (min req.swappedDebtOut req.account.debt), false, true⟩] := by
   unfold repayWithCollateralFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, hC1, hFlow⟩ := result_bind_ok hFlow
   have ⟨hTokNe, _⟩ := of_decide_eq_true (requireCond_eq_ok hC1)
   obtain ⟨e2, h2, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟨sf, dOut⟩, e4⟩, h34, hFlow⟩ := result_bind_ok hFlow
@@ -2223,6 +2276,7 @@ structure SwapCollateralRequest where
 
 def swapCollateralFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : SwapCollateralRequest) : Result ((AccountPositionState × Int × Int) × EnvState) := do
+  let () ← requireNotPaused addrs env
   let e1 ← HostBridge.requireAuth env caller
   let () ← requireCond (decide (req.oldColTokenId ≠ req.newColTokenId ∧ 0 < req.fromAmount ∧
     req.fromAmount ≤ req.account.collateral ∧ req.fromAmount ≤ req.oldColMarket.cash))
@@ -2240,21 +2294,22 @@ def swapCollateralFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
 theorem swapCollateralFlow_unauthorized_rollback (addrs : ProtocolAddrs)
     (caller : SourceAccountAuth.Account) (env : EnvState) (req : SwapCollateralRequest)
     (noSigned : env.state.signedAuthorization = none) (nonempty : env.state.auth.frames ≠ []) (wrong : caller ≠ env.state.auth.source) :
-    HostBridge.runAtomic (swapCollateralFlow addrs (.account caller)) env req = (.fail .panic, env) :=
-  HostBridge.runAtomic_unauthorized_rolls_back caller env req _ noSigned nonempty wrong
+    HostBridge.runAtomic (swapCollateralFlow addrs (.account caller)) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back; unfold swapCollateralFlow; step_notpaused
+  simp [HostBridge.requireAuth_source_wrong_account noSigned nonempty wrong]
 
 theorem swapCollateralFlow_slippage_rollback (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : SwapCollateralRequest) (hSlip : req.swappedNewColOut < req.minNewColOut) :
     HostBridge.runAtomic (swapCollateralFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold swapCollateralFlow
-  step_auth; step_cond; step_twe; rw [swapLeg_slippage_fails hSlip]; simp
+  step_notpaused; step_auth; step_cond; step_twe; rw [swapLeg_slippage_fails hSlip]; simp
 
 theorem swapCollateralFlow_unhealthy_rollback (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : SwapCollateralRequest)
     (hUnhealthy : ({ req.account with collateral := req.account.collateral - req.fromAmount, collateralAlt := req.account.collateralAlt + req.swappedNewColOut } : AccountPositionState).isHealthyLtv = false) :
     HostBridge.runAtomic (swapCollateralFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold swapCollateralFlow
-  step_auth; step_cond; step_twe
+  step_notpaused; step_auth; step_cond; step_twe
   rcases okOrPanic_swapLeg_exact addrs _ req.oldColTokenId req.newColTokenId _ req.minNewColOut
       req.swappedNewColOut req.swapFeeBps req.prevSwapFeeAccrued with ⟨e4, hSwap⟩ | hSwap
   · rw [hSwap, bind_ok]; dsimp only; rw [supplyToPoolCommitLeg_unhealthy_fails hUnhealthy]; simp
@@ -2281,6 +2336,7 @@ theorem swapCollateralFlow_conservation_no_stranded_and_isolation (addrs : Proto
     ∃ prior, next.state.events.toList = prior ++
       [⟨addrs.controllerId, [.symbol "swap_collateral".toUTF8], StellarAsset.intValue newColOut, false, true⟩] := by
   unfold swapCollateralFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, hC1, hFlow⟩ := result_bind_ok hFlow
   have ⟨hTokNe, _⟩ := of_decide_eq_true (requireCond_eq_ok hC1)
   obtain ⟨e2, h2, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟨sf, nOut⟩, e4⟩, h34, hFlow⟩ := result_bind_ok hFlow
@@ -2316,6 +2372,7 @@ structure SwapDebtRequest where
 
 def swapDebtFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : SwapDebtRequest) : Result ((AccountPositionState × Int × Int) × EnvState) := do
+  let () ← requireNotPaused addrs env
   let e1 ← HostBridge.requireAuth env caller
   let () ← requireCond (decide (req.oldDebtTokenId ≠ req.newDebtTokenId ∧ 0 < req.newDebtAmount ∧
     0 ≤ req.strategyFee ∧ req.strategyFee < req.newDebtAmount ∧ 0 < req.account.debt))
@@ -2339,21 +2396,22 @@ def swapDebtFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
 theorem swapDebtFlow_unauthorized_rollback (addrs : ProtocolAddrs)
     (caller : SourceAccountAuth.Account) (env : EnvState) (req : SwapDebtRequest)
     (noSigned : env.state.signedAuthorization = none) (nonempty : env.state.auth.frames ≠ []) (wrong : caller ≠ env.state.auth.source) :
-    HostBridge.runAtomic (swapDebtFlow addrs (.account caller)) env req = (.fail .panic, env) :=
-  HostBridge.runAtomic_unauthorized_rolls_back caller env req _ noSigned nonempty wrong
+    HostBridge.runAtomic (swapDebtFlow addrs (.account caller)) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back; unfold swapDebtFlow; step_notpaused
+  simp [HostBridge.requireAuth_source_wrong_account noSigned nonempty wrong]
 
 theorem swapDebtFlow_slippage_rollback (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : SwapDebtRequest) (hSlip : req.swappedOldDebtOut < req.minOldDebtOut) :
     HostBridge.runAtomic (swapDebtFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold swapDebtFlow
-  step_auth; step_cond; step_cond; step_twe; rw [swapLeg_slippage_fails hSlip]; simp
+  step_notpaused; step_auth; step_cond; step_cond; step_twe; rw [swapLeg_slippage_fails hSlip]; simp
 
 theorem swapDebtFlow_unhealthy_rollback (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : SwapDebtRequest)
     (hUnhealthy : ({ req.account with debt := req.account.debt - min req.swappedOldDebtOut req.account.debt, debtAlt := req.account.debtAlt + req.newDebtAmount } : AccountPositionState).isHealthyLtv = false) :
     HostBridge.runAtomic (swapDebtFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold swapDebtFlow
-  step_auth; step_cond; step_cond; step_twe
+  step_notpaused; step_auth; step_cond; step_cond; step_twe
   rcases okOrPanic_swapLeg_exact addrs _ req.newDebtTokenId req.oldDebtTokenId _ req.minOldDebtOut
       req.swappedOldDebtOut req.swapFeeBps req.prevSwapFeeAccrued with ⟨e4, hSwap⟩ | hSwap
   · rw [hSwap, bind_ok]; dsimp only; rw [repayPoolCommitLeg_unhealthy_fails hUnhealthy]; simp
@@ -2381,6 +2439,7 @@ theorem swapDebtFlow_conservation_no_stranded_and_isolation (addrs : ProtocolAdd
       [⟨addrs.controllerId, [.symbol "swap_debt".toUTF8],
         StellarAsset.intValue (min req.swappedOldDebtOut req.account.debt), false, true⟩] := by
   unfold swapDebtFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, hC1, hFlow⟩ := result_bind_ok hFlow
   have ⟨hTokNe, _⟩ := of_decide_eq_true (requireCond_eq_ok hC1)
   obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow; obtain ⟨e2, h2, hFlow⟩ := result_bind_ok hFlow
@@ -2580,6 +2639,7 @@ private theorem flashCallback_unfold {addrs : ProtocolAddrs} {baseCtx : LedgerSt
 def poolFlashLoanFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : PoolFlashLoanRequest) :
     Result ((PoolMarketState × Int) × EnvState) := do
+  let () ← requireNotPaused addrs env
   let e1 ← HostBridge.requireAuth env caller
   let () ← requireCond (req.market.isFlashloanable &&
     decide (0 < req.amount ∧ req.amount ≤ req.market.cash ∧
@@ -2593,14 +2653,15 @@ theorem poolFlashLoanFlow_unauthorized_rollback (addrs : ProtocolAddrs)
     (caller : SourceAccountAuth.Account) (env : EnvState) (req : PoolFlashLoanRequest)
     (noSigned : env.state.signedAuthorization = none)
     (nonempty : env.state.auth.frames ≠ []) (wrong : caller ≠ env.state.auth.source) :
-    HostBridge.runAtomic (poolFlashLoanFlow addrs (.account caller)) env req = (.fail .panic, env) :=
-  HostBridge.runAtomic_unauthorized_rolls_back caller env req _ noSigned nonempty wrong
+    HostBridge.runAtomic (poolFlashLoanFlow addrs (.account caller)) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back; unfold poolFlashLoanFlow; step_notpaused
+  simp [HostBridge.requireAuth_source_wrong_account noSigned nonempty wrong]
 
 theorem poolFlashLoanFlow_not_flashloanable_rollback (addrs : ProtocolAddrs)
     (caller : StellarAsset.Address) (env : EnvState) (req : PoolFlashLoanRequest)
     (hDisabled : req.market.isFlashloanable = false) :
     HostBridge.runAtomic (poolFlashLoanFlow addrs caller) env req = (.fail .panic, env) := by
-  apply HostBridge.runAtomic_fail_rolls_back; unfold poolFlashLoanFlow; step_auth; simp [hDisabled]
+  apply HostBridge.runAtomic_fail_rolls_back; unfold poolFlashLoanFlow; step_notpaused; step_auth; simp [hDisabled]
 
 private theorem poolFlashLoan_fail_of_body_impossible (addrs : ProtocolAddrs)
     (caller : StellarAsset.Address) (env : EnvState) (req : PoolFlashLoanRequest)
@@ -2613,6 +2674,7 @@ private theorem poolFlashLoan_fail_of_body_impossible (addrs : ProtocolAddrs)
         (.ok val, childSt) → False) :
     HostBridge.runAtomic (poolFlashLoanFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold poolFlashLoanFlow
+  step_notpaused
   apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env caller); intro e1
   by_cases hCond : (req.market.isFlashloanable &&
       decide (0 < req.amount ∧ req.amount ≤ req.market.cash ∧
@@ -2714,6 +2776,7 @@ theorem poolFlashLoanFlow_reconciliation_and_conservation (addrs : ProtocolAddrs
     ∃ prior, next.state.events.toList = prior ++
       [⟨addrs.poolId, [.symbol "flash_loan".toUTF8], StellarAsset.intValue fee, false, true⟩] := by
   unfold poolFlashLoanFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨⟨⟩, hC, hFlow⟩ := result_bind_ok hFlow
   have hCond := requireCond_eq_ok hC; rw [Bool.and_eq_true] at hCond
@@ -2811,6 +2874,7 @@ deposit ≥ `minCollateral`, open-position + WAD USD health checks, account comm
 def flashPositionFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : FlashPositionRequest) :
     Result ((AccountPositionState × PoolMarketState × PoolMarketState × Int × Int) × EnvState) := do
+  let () ← requireNotPaused addrs env
   let e1 ← HostBridge.requireAuth env caller
   let () ← requireCond (req.debtMarket.isFlashloanable &&
     decide (0 < req.amount ∧ req.amount ≤ req.debtMarket.cash ∧
@@ -2878,14 +2942,15 @@ theorem flashPositionFlow_unauthorized_rollback (addrs : ProtocolAddrs)
     (caller : SourceAccountAuth.Account) (env : EnvState) (req : FlashPositionRequest)
     (noSigned : env.state.signedAuthorization = none)
     (nonempty : env.state.auth.frames ≠ []) (wrong : caller ≠ env.state.auth.source) :
-    HostBridge.runAtomic (flashPositionFlow addrs (.account caller)) env req = (.fail .panic, env) :=
-  HostBridge.runAtomic_unauthorized_rolls_back caller env req _ noSigned nonempty wrong
+    HostBridge.runAtomic (flashPositionFlow addrs (.account caller)) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back; unfold flashPositionFlow; step_notpaused
+  simp [HostBridge.requireAuth_source_wrong_account noSigned nonempty wrong]
 
 theorem flashPositionFlow_not_flashloanable_rollback (addrs : ProtocolAddrs)
     (caller : StellarAsset.Address) (env : EnvState) (req : FlashPositionRequest)
     (hDisabled : req.debtMarket.isFlashloanable = false) :
     HostBridge.runAtomic (flashPositionFlow addrs caller) env req = (.fail .panic, env) := by
-  apply HostBridge.runAtomic_fail_rolls_back; unfold flashPositionFlow; step_auth; simp [hDisabled]
+  apply HostBridge.runAtomic_fail_rolls_back; unfold flashPositionFlow; step_notpaused; step_auth; simp [hDisabled]
 
 private theorem flashPosition_prefix_fail (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : FlashPositionRequest)
@@ -2912,6 +2977,7 @@ private theorem flashPosition_prefix_fail (addrs : ProtocolAddrs) (caller : Stel
         ok ((nextAccount, { req.debtMarket with cash := req.debtMarket.cash - req.amount, totalBorrowed := req.debtMarket.totalBorrowed + req.amount }, colMarket1, colDeposit, (0 : Int)), e8)) = fail .panic) :
     HostBridge.runAtomic (flashPositionFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold flashPositionFlow
+  step_notpaused
   apply okOrPanic_bind_fail_panic (okOrPanic_requireAuth env caller); intro e1
   by_cases hCond : (req.debtMarket.isFlashloanable &&
       decide (0 < req.amount ∧ req.amount ≤ req.debtMarket.cash ∧
@@ -3003,6 +3069,7 @@ theorem flashPositionFlow_accounting_conservation_and_isolation (addrs : Protoco
     ∃ prior, next.state.events.toList = prior ++
       [⟨addrs.controllerId, [.symbol "flash_position".toUTF8], StellarAsset.intValue 0, false, true⟩] := by
   unfold flashPositionFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨⟨⟩, hC, hFlow⟩ := result_bind_ok hFlow
   have hCond := requireCond_eq_ok hC; rw [Bool.and_eq_true] at hCond
@@ -3678,6 +3745,7 @@ WAD USD solvency finalization, and `"migrate_blend"` event emission. -/
 def migrateBlendFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : MigrateBlendRequest) :
     Result ((AccountPositionState × List PoolMarketState × List PoolMarketState) × EnvState) := do
+  let () ← requireNotPaused addrs env
   let e1 ← HostBridge.requireAuth env caller
   let () ← requireNotFlashLoaning addrs e1
   let () ← requireCond (decide ((req.debtLegs ≠ [] ∨ req.withdrawLegs ≠ []) ∧
@@ -3703,15 +3771,16 @@ theorem migrateBlendFlow_unauthorized_rollback (addrs : ProtocolAddrs)
     (caller : SourceAccountAuth.Account) (env : EnvState) (req : MigrateBlendRequest)
     (noSigned : env.state.signedAuthorization = none)
     (nonempty : env.state.auth.frames ≠ []) (wrong : caller ≠ env.state.auth.source) :
-    HostBridge.runAtomic (migrateBlendFlow addrs (.account caller)) env req = (.fail .panic, env) :=
-  HostBridge.runAtomic_unauthorized_rolls_back caller env req _ noSigned nonempty wrong
+    HostBridge.runAtomic (migrateBlendFlow addrs (.account caller)) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back; unfold migrateBlendFlow; step_notpaused
+  simp [HostBridge.requireAuth_source_wrong_account noSigned nonempty wrong]
 
 theorem migrateBlendFlow_empty_request_rollback (addrs : ProtocolAddrs)
     (caller : StellarAsset.Address) (env : EnvState) (req : MigrateBlendRequest)
     (hDebtEmpty : req.debtLegs = []) (hWithdrawEmpty : req.withdrawLegs = []) :
     HostBridge.runAtomic (migrateBlendFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold migrateBlendFlow
-  step_auth; step_noflash
+  step_notpaused; step_auth; step_noflash
   simp [hDebtEmpty, hWithdrawEmpty]
 
 theorem migrateBlendFlow_nonpos_cap_rollback (addrs : ProtocolAddrs)
@@ -3719,7 +3788,7 @@ theorem migrateBlendFlow_nonpos_cap_rollback (addrs : ProtocolAddrs)
     (leg : BlendDebtLeg) (hMem : leg ∈ req.debtLegs) (hNonPos : leg.cap ≤ 0) :
     HostBridge.runAtomic (migrateBlendFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold migrateBlendFlow
-  step_auth; step_noflash
+  step_notpaused; step_auth; step_noflash
   have hEx : decide (∀ x ∈ req.debtLegs, 0 < x.cap) = false := by
     simp only [decide_eq_false_iff_not, not_forall]; exact ⟨leg, hMem, by omega⟩
   simp [hEx]
@@ -3729,6 +3798,7 @@ theorem migrateBlendFlow_unapproved_pool_rollback (addrs : ProtocolAddrs)
     (hNotApp : env.state.store ⟨addrs.controllerId, .persistent, blendPoolApprovedCodec.encodeKey req.blendPoolId⟩ = none) :
     HostBridge.runAtomic (migrateBlendFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold migrateBlendFlow
+  step_notpaused
   rcases okOrPanic_requireAuth env caller with ⟨e1, h1⟩ | h1
   · rw [h1, bind_ok]; step_noflash; step_cond
     rcases okOrPanic_storageGetOn e1 addrs.controllerId blendPoolApprovedCodec req.blendPoolId with ⟨opt, hGet⟩ | hGet
@@ -4053,6 +4123,7 @@ theorem migrateBlendFlow_conservation_and_isolation (addrs : ProtocolAddrs)
       [⟨addrs.controllerId, [.symbol "migrate_blend".toUTF8],
         StellarAsset.intValue (req.withdrawLegs.map (·.sweptAmount)).sum, false, true⟩] := by
   unfold migrateBlendFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨⟨⟩, hC1, hFlow⟩ := result_bind_ok hFlow
@@ -4206,6 +4277,7 @@ supports multiple collaterals, `refund_assets` disjoint from `collaterals` (expl
 def flashPositionMultiFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : FlashPositionMultiRequest) :
     Result ((AccountPositionState × PoolMarketState × List PoolMarketState × Int) × EnvState) := do
+  let () ← requireNotPaused addrs env
   let e1 ← HostBridge.requireAuth env caller
   let () ← requireNotFlashLoaning addrs e1
   let () ← requireCond (req.debtMarket.isFlashloanable &&
@@ -4248,14 +4320,15 @@ theorem flashPositionMultiFlow_unauthorized_rollback (addrs : ProtocolAddrs)
     (caller : SourceAccountAuth.Account) (env : EnvState) (req : FlashPositionMultiRequest)
     (noSigned : env.state.signedAuthorization = none)
     (nonempty : env.state.auth.frames ≠ []) (wrong : caller ≠ env.state.auth.source) :
-    HostBridge.runAtomic (flashPositionMultiFlow addrs (.account caller)) env req = (.fail .panic, env) :=
-  HostBridge.runAtomic_unauthorized_rolls_back caller env req _ noSigned nonempty wrong
+    HostBridge.runAtomic (flashPositionMultiFlow addrs (.account caller)) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back; unfold flashPositionMultiFlow; step_notpaused
+  simp [HostBridge.requireAuth_source_wrong_account noSigned nonempty wrong]
 
 theorem flashPositionMultiFlow_refund_col_overlap_rollback (addrs : ProtocolAddrs)
     (caller : StellarAsset.Address) (env : EnvState) (req : FlashPositionMultiRequest)
     (c : FlashColLeg) (hCol : c ∈ req.collaterals) (hOverlap : c.tokenId ∈ req.refundAssets.map (·.tokenId)) :
     HostBridge.runAtomic (flashPositionMultiFlow addrs caller) env req = (.fail .panic, env) := by
-  apply HostBridge.runAtomic_fail_rolls_back; unfold flashPositionMultiFlow; step_auth; step_noflash
+  apply HostBridge.runAtomic_fail_rolls_back; unfold flashPositionMultiFlow; step_notpaused; step_auth; step_noflash
   cases hC : (req.debtMarket.isFlashloanable &&
       decide (0 < req.debtAmount ∧ req.debtAmount ≤ req.debtMarket.cash ∧
         req.receiverId ≠ addrs.poolId ∧ req.receiverId ≠ addrs.controllerId ∧
@@ -4417,6 +4490,7 @@ theorem flashPositionMultiFlow_conservation_and_refund_isolation (addrs : Protoc
     (∀ c ∈ req.collaterals, sumBalances c.tokenId next.state.store parties = sumBalances c.tokenId env.state.store parties) ∧
     (∀ r ∈ req.refundAssets, sumBalances r.tokenId next.state.store parties = sumBalances r.tokenId env.state.store parties) := by
   unfold flashPositionMultiFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨⟨⟩, hC, hFlow⟩ := result_bind_ok hFlow
@@ -4590,6 +4664,7 @@ adds faithful same-market `net_settle_collateral_against_debt` (`colTokenId = de
 def repayWithCollateralExpandedFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : RepayWithCollateralExpandedRequest) :
     Result ((AccountPositionState × PoolMarketState × PoolMarketState × Int) × EnvState) := do
+  let () ← requireNotPaused addrs env
   let e1 ← HostBridge.requireAuth env caller
   let () ← requireCond (decide (0 < req.colAmount ∧ req.colAmount ≤ req.account.collateral ∧ 0 < req.account.debt))
   if req.isSameMarket then
@@ -4658,15 +4733,16 @@ theorem repayWithCollateralExpanded_unauthorized_rollback (addrs : ProtocolAddrs
     (caller : SourceAccountAuth.Account) (env : EnvState) (req : RepayWithCollateralExpandedRequest)
     (noSigned : env.state.signedAuthorization = none)
     (nonempty : env.state.auth.frames ≠ []) (wrong : caller ≠ env.state.auth.source) :
-    HostBridge.runAtomic (repayWithCollateralExpandedFlow addrs (.account caller)) env req = (.fail .panic, env) :=
-  HostBridge.runAtomic_unauthorized_rolls_back caller env req _ noSigned nonempty wrong
+    HostBridge.runAtomic (repayWithCollateralExpandedFlow addrs (.account caller)) env req = (.fail .panic, env) := by
+  apply HostBridge.runAtomic_fail_rolls_back; unfold repayWithCollateralExpandedFlow; step_notpaused
+  simp [HostBridge.requireAuth_source_wrong_account noSigned nonempty wrong]
 
 theorem repayWithCollateralExpanded_same_market_nonzero_swap_rollback (addrs : ProtocolAddrs)
     (caller : StellarAsset.Address) (env : EnvState) (req : RepayWithCollateralExpandedRequest)
     (hSame : req.isSameMarket = true) (hSwap : req.swapRequested = true) :
     HostBridge.runAtomic (repayWithCollateralExpandedFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold repayWithCollateralExpandedFlow
-  step_auth; step_cond
+  step_notpaused; step_auth; step_cond
   simp [hSame, hSwap]
 
 theorem repayWithCollateralExpanded_close_position_nonzero_debt_rollback (addrs : ProtocolAddrs)
@@ -4675,7 +4751,7 @@ theorem repayWithCollateralExpanded_close_position_nonzero_debt_rollback (addrs 
     (hResidualDebt : req.account.debt - min req.colAmount req.account.debt > 0) :
     HostBridge.runAtomic (repayWithCollateralExpandedFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold repayWithCollateralExpandedFlow
-  step_auth; step_cond
+  step_notpaused; step_auth; step_cond
   simp only [hSame, ↓reduceIte]
   step_cond; step_cond
   simp only [hClose, ↓reduceIte]
@@ -4697,6 +4773,7 @@ theorem repayWithCollateralExpanded_same_market_zero_transfer_and_close_conserva
     sumBalances req.colTokenId next.state.store addrs.fiveParties =
       sumBalances req.colTokenId env.state.store addrs.fiveParties := by
   unfold repayWithCollateralExpandedFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨⟨⟩, hC1, hFlow⟩ := result_bind_ok hFlow
   have ⟨hColPos, hColLe, hDebtPos⟩ := of_decide_eq_true (requireCond_eq_ok hC1)
@@ -5233,6 +5310,7 @@ private theorem controllerSupply_router_bal {addrs : ProtocolAddrs}
     sacBalOf req.tokenId next.state.store addrs.swapAggregatorId =
       sacBalOf req.tokenId env.state.store addrs.swapAggregatorId := by
   unfold controllerSupplyFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e2, h2, hFlow⟩ := result_bind_ok hFlow; obtain ⟨e3, h3, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e4, h4, hFlow⟩ := result_bind_ok hFlow; obtain ⟨e5, h5, hRet⟩ := result_bind_ok hFlow
@@ -5682,6 +5760,7 @@ private theorem flashPositionFlow_pool_and_router_bals {addrs : ProtocolAddrs}
     sacBalOf req.debtTokenId next.state.store addrs.swapAggregatorId = sacBalOf req.debtTokenId env.state.store addrs.swapAggregatorId ∧
     sacBalOf req.colTokenId next.state.store addrs.swapAggregatorId = sacBalOf req.colTokenId env.state.store addrs.swapAggregatorId := by
   unfold flashPositionFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, hC, hFlow⟩ := result_bind_ok hFlow
   have hCB := requireCond_eq_ok hC; rw [Bool.and_eq_true] at hCB
   have ⟨_, _, hRP, hRC, _, _, _⟩ := of_decide_eq_true hCB.2
@@ -5742,6 +5821,7 @@ private theorem multiplyFlow_pool_and_router_bals {addrs : ProtocolAddrs}
     sacBalOf req.colTokenId next.state.store addrs.swapAggregatorId =
       sacBalOf req.colTokenId env.state.store addrs.swapAggregatorId - req.swappedColOut := by
   unfold multiplyFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, hC1, hFlow⟩ := result_bind_ok hFlow
   have ⟨hTokDiff, hInitPos, hDebtPos, hFeeNN, hFeeLt⟩ := of_decide_eq_true (requireCond_eq_ok hC1)
   obtain ⟨⟨⟩, hC2, hFlow⟩ := result_bind_ok hFlow; have hLeCash := of_decide_eq_true (requireCond_eq_ok hC2)
@@ -5776,6 +5856,7 @@ private theorem repayWithCollateralFlow_pool_and_router_bals {addrs : ProtocolAd
     sacBalOf req.debtTokenId next.state.store addrs.swapAggregatorId =
       sacBalOf req.debtTokenId env.state.store addrs.swapAggregatorId - req.swappedDebtOut := by
   unfold repayWithCollateralFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, hC, hFlow⟩ := result_bind_ok hFlow
   have ⟨hTokDiff, hColPos, hColLeA, hColLeCash, _⟩ := of_decide_eq_true (requireCond_eq_ok hC)
   obtain ⟨e2, h2, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟨sf, dOut⟩, e4⟩, hSw, hFlow⟩ := result_bind_ok hFlow
@@ -5806,6 +5887,7 @@ private theorem swapCollateralFlow_pool_and_router_bals {addrs : ProtocolAddrs} 
     sacBalOf req.newColTokenId next.state.store addrs.swapAggregatorId =
       sacBalOf req.newColTokenId env.state.store addrs.swapAggregatorId - req.swappedNewColOut := by
   unfold swapCollateralFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, hC, hFlow⟩ := result_bind_ok hFlow
   have ⟨hTokDiff, hFromPos, hFromLeA, hFromLeCash⟩ := of_decide_eq_true (requireCond_eq_ok hC)
   obtain ⟨e2, h2, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟨sf, nOut⟩, e4⟩, hSw, hFlow⟩ := result_bind_ok hFlow
@@ -5837,6 +5919,7 @@ private theorem swapDebtFlow_pool_and_router_bals {addrs : ProtocolAddrs}
     sacBalOf req.oldDebtTokenId next.state.store addrs.swapAggregatorId =
       sacBalOf req.oldDebtTokenId env.state.store addrs.swapAggregatorId - req.swappedOldDebtOut := by
   unfold swapDebtFlow at hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, hC1, hFlow⟩ := result_bind_ok hFlow
   have ⟨hTokDiff, hNewPos, hFeeNN, hFeeLt, _⟩ := of_decide_eq_true (requireCond_eq_ok hC1)
   obtain ⟨⟨⟩, hC2, hFlow⟩ := result_bind_ok hFlow; have hLeCash := of_decide_eq_true (requireCond_eq_ok hC2)
@@ -6275,6 +6358,7 @@ theorem stepProtocol_preserves_inv (st st' : ProtocolState) (s : ProtocolStep)
     have hMA : mOut = { req.market with cash := req.market.cash + req.amount, totalSupplied := req.market.totalSupplied + req.amount } ∧
         aOut = { req.account with collateral := req.account.collateral + req.amount } := by
       unfold controllerSupplyFlow at hFlow
+      obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
       obtain ⟨_, _, hF⟩ := result_bind_ok hFlow; obtain ⟨_, _, hF⟩ := result_bind_ok hF
       obtain ⟨_, _, hF⟩ := result_bind_ok hF; obtain ⟨_, _, hF⟩ := result_bind_ok hF
       obtain ⟨_, _, hF⟩ := result_bind_ok hF; obtain ⟨_, _, hR⟩ := result_bind_ok hF
@@ -6295,6 +6379,7 @@ theorem stepProtocol_preserves_inv (st st' : ProtocolState) (s : ProtocolStep)
     have ⟨hIn, hHub, hAidLt, hMktEq, hAcctEq, hRecP, hRecC, hRecS, hRec5⟩ := of_decide_eq_true (requireCond_eq_ok hC)
     obtain ⟨⟨⟨mOut, aOut⟩, nextEnv⟩, hFlow, hRet⟩ := result_bind_ok hStep; have hRet' := ok.injEq.mp hRet; subst hRet'
     have hTok := hTokDisj req.tokenId hIn
+    unfold controllerBorrowFlow at hFlow; obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
     obtain ⟨hGuard, rfl, rfl, _, _, hSlot, _, hBals⟩ := poolOutControllerFlow_spec hDist hTok hRec5 hFlow
     have ⟨hPos, hLeCash⟩ := of_decide_eq_true hGuard
     have ⟨hPool, hCtrl, hSw⟩ := hBals hRecP hRecC hRecS
@@ -6414,6 +6499,7 @@ theorem stepProtocol_preserves_inv (st st' : ProtocolState) (s : ProtocolStep)
         sacBalOf req.tokenId nextEnv.state.store st.addrs.swapAggregatorId =
         sacBalOf req.tokenId st.env.state.store st.addrs.swapAggregatorId := by
       unfold poolFlashLoanFlow at hFlow
+      obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
       obtain ⟨e1, h1, hF⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, hC1, hF⟩ := result_bind_ok hF
       have hCond1 := requireCond_eq_ok hC1; rw [Bool.and_eq_true] at hCond1
       have hRecvP := (of_decide_eq_true hCond1.2).2.2.1
@@ -6450,6 +6536,7 @@ theorem stepProtocol_preserves_inv (st st' : ProtocolState) (s : ProtocolStep)
         hParty st.addrs.swapAggregatorId hRecvS.symm (dist_pairs hDist).2.1.2.1.symm⟩
     have hMOutEq : mOut = { req.market with cash := req.market.cash + fee, revenue := req.market.revenue + fee } := by
       unfold poolFlashLoanFlow at hFlow
+      obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
       obtain ⟨_, _, hF⟩ := result_bind_ok hFlow; obtain ⟨_, _, hF⟩ := result_bind_ok hF
       obtain ⟨_, _, hR⟩ := result_bind_ok hF; simp only [ok.injEq, Prod.mk.injEq] at hR
       rw [← hR.1.2]; exact hR.1.1.symm
@@ -6499,6 +6586,7 @@ theorem stepProtocol_preserves_inv (st st' : ProtocolState) (s : ProtocolStep)
         colMktOut.totalBorrowed = req.colMarket.totalBorrowed ∧
         aOut.collateralAlt = req.account.collateralAlt ∧ aOut.debtAlt = req.account.debtAlt := by
       unfold flashPositionFlow at hFlow
+      obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
       obtain ⟨_, _, hF⟩ := result_bind_ok hFlow; obtain ⟨_, _, hF⟩ := result_bind_ok hF
       obtain ⟨_, _, hF⟩ := result_bind_ok hF; obtain ⟨_, _, hF⟩ := result_bind_ok hF
       obtain ⟨_, _, hF⟩ := result_bind_ok hF; obtain ⟨_, _, hF⟩ := result_bind_ok hF
@@ -6539,6 +6627,7 @@ theorem stepProtocol_preserves_inv (st st' : ProtocolState) (s : ProtocolStep)
     have hOldA := hAcctInv req.accountId
     have hAOutEq : aOut = { req.account with collateral := req.account.collateral + totalCol, debt := req.account.debt + req.debtAmount } := by
       unfold multiplyFlow at hFlow
+      obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
       obtain ⟨_, _, hF⟩ := result_bind_ok hFlow; obtain ⟨_, _, hF⟩ := result_bind_ok hF
       obtain ⟨_, _, hF⟩ := result_bind_ok hF; obtain ⟨_, _, hF⟩ := result_bind_ok hF
       obtain ⟨_, _, hF⟩ := result_bind_ok hF; obtain ⟨_, _, hF⟩ := result_bind_ok hF
@@ -6579,6 +6668,7 @@ theorem stepProtocol_preserves_inv (st st' : ProtocolState) (s : ProtocolStep)
     have hMinNN : 0 ≤ min req.swappedDebtOut req.account.debt := le_min hSwDNN.le (hAcctEq ▸ hOldA.2.1)
     have hAOutEq : aOut = { req.account with collateral := req.account.collateral - req.colAmount, debt := req.account.debt - min req.swappedDebtOut req.account.debt } := by
       unfold repayWithCollateralFlow at hFlow
+      obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
       obtain ⟨_, _, hF⟩ := result_bind_ok hFlow; obtain ⟨_, _, hF⟩ := result_bind_ok hF
       obtain ⟨_, _, hF⟩ := result_bind_ok hF; obtain ⟨⟨⟨_, dOut⟩, _⟩, hSw, hF⟩ := result_bind_ok hF
       have hDO := (swapLeg_spec hDist hColTok hDebtTok hTokDiff hSw).2.2.2.1
@@ -6618,6 +6708,7 @@ theorem stepProtocol_preserves_inv (st st' : ProtocolState) (s : ProtocolStep)
     have hOldA := hAcctInv req.accountId
     have hAOutEq : aOut = { req.account with collateral := req.account.collateral - req.fromAmount, collateralAlt := req.account.collateralAlt + req.swappedNewColOut } := by
       unfold swapCollateralFlow at hFlow
+      obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
       obtain ⟨_, _, hF⟩ := result_bind_ok hFlow; obtain ⟨_, _, hF⟩ := result_bind_ok hF
       obtain ⟨_, _, hF⟩ := result_bind_ok hF; obtain ⟨⟨⟨_, nOut⟩, _⟩, hSw, hF⟩ := result_bind_ok hF
       have hNO := (swapLeg_spec hDist hOldTok hNewTok hTokDiff hSw).2.2.2.1
@@ -6658,6 +6749,7 @@ theorem stepProtocol_preserves_inv (st st' : ProtocolState) (s : ProtocolStep)
     have hMinNN : 0 ≤ min req.swappedOldDebtOut req.account.debt := le_min hSwONN.le (hAcctEq ▸ hOldA.2.1)
     have hAOutEq : aOut = { req.account with debt := req.account.debt - min req.swappedOldDebtOut req.account.debt, debtAlt := req.account.debtAlt + req.newDebtAmount } := by
       unfold swapDebtFlow at hFlow
+      obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
       obtain ⟨_, _, hF⟩ := result_bind_ok hFlow; obtain ⟨_, _, hF⟩ := result_bind_ok hF
       obtain ⟨_, _, hF⟩ := result_bind_ok hF; obtain ⟨_, _, hF⟩ := result_bind_ok hF
       obtain ⟨⟨⟨_, oOut⟩, _⟩, hSw, hF⟩ := result_bind_ok hF
@@ -6688,6 +6780,7 @@ theorem stepProtocol_preserves_inv (st st' : ProtocolState) (s : ProtocolStep)
     obtain ⟨⟨⟨aOut, debtMkts, colMkts⟩, nextEnv⟩, hFlow, hRet⟩ := result_bind_ok hStep
     dsimp only at hRet; have hRet' := ok.injEq.mp hRet; subst hRet'
     unfold migrateBlendFlow at hFlow
+    obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
     obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
     obtain ⟨_, _, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
     obtain ⟨⟨dm, e2⟩, hDebt, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨cm, e3⟩, hCol, hFlow⟩ := result_bind_ok hFlow
@@ -7651,6 +7744,7 @@ theorem controller_pool_supply_nonvacuous :
   obtain ⟨e5, h5, hI5, _⟩ := hI4.stepEmitEventOn wCtrl [.symbol "ctrl_supply".toUTF8] (StellarAsset.intValue 1000)
   have hFlow : controllerSupplyFlow wAddrs (.contract wUser) env req = ok ((mOut, aOut), e5) := by
     unfold controllerSupplyFlow
+    rw [requireNotPaused_of_absent (by simp (config := { zetaDelta := true }) [wAddrs, wEnv, wStore, wCtrl, wTokA, wTokB]), bind_ok]
     rw [h0.requireAuth wUser rfl (by decide) rfl, bind_ok]
     simp only [req, wAddrs, show decide ((0 : Int) < 1000) = true by decide, requireCond_true, bind_ok]
     rw [h2, bind_ok, h3, bind_ok, h4, bind_ok, h5, bind_ok]
@@ -7727,6 +7821,7 @@ theorem strategy_multiply_with_swap_nonvacuous :
   obtain ⟨e9, h9, hI9, _⟩ := hI8.stepEmitEventOn wCtrl [.symbol "multiply".toUTF8] (StellarAsset.intValue (1000 + 2000))
   have hFlow : multiplyFlow wAddrs (.contract wUser) env req = ok ((aOut, 10, 3000), e9) := by
     unfold multiplyFlow swapLeg supplyToPoolCommitLeg
+    rw [requireNotPaused_of_absent (by simp (config := { zetaDelta := true }) [wAddrs, wEnv, wStore, wCtrl, wTokA, wTokB]), bind_ok]
     have hC1 : decide (wTokA ≠ wTokB ∧ (0 : Int) ≤ 1000 ∧ (0 : Int) < 2000 ∧ (0 : Int) ≤ 0 ∧ (0 : Int) < 2000) = true := by unfold wTokA wTokB; decide
     have hC2 : decide ((2000 : Int) - 0 ≤ wMarket.cash) = true := by unfold wMarket; decide
     rw [h0.requireAuth wUser rfl (by decide) rfl, bind_ok]
@@ -7904,6 +7999,7 @@ theorem pool_flash_loan_pull_nonvacuous :
       simp only [req, wAddrs, hFeeOne]; rfl) hISFin
   have hFlow : poolFlashLoanFlow wAddrs (.contract wUser) env req = ok ((nextMkt, 1), nextEnv) := by
     unfold poolFlashLoanFlow
+    rw [requireNotPaused_of_absent (by simp (config := { zetaDelta := true }) [wAddrs, wFlashStore, Storage.updateSlot, wStore, wCtrl, wTokA, wTokB]), bind_ok]
     have hC : (req.market.isFlashloanable && decide (0 < req.amount ∧ req.amount ≤ req.market.cash ∧
         req.receiverId ≠ wAddrs.poolId ∧ req.receiverId ≠ wAddrs.controllerId)) = true := by
       unfold req wAddrs wMarket wSwap wPool wCtrl; decide
@@ -7954,6 +8050,7 @@ theorem flashPositionFlow_concrete_nonvacuous :
   obtain ⟨e8, h8, hI8, _⟩ := hI7.stepEmitEventOn wCtrl [.symbol "flash_position".toUTF8] (StellarAsset.intValue 0)
   have hFlow : flashPositionFlow wAddrs (.contract wUser) env req = ok ((aOut, debtMkt1, colMkt1, 2000, 0), e8) := by
     unfold flashPositionFlow
+    rw [requireNotPaused_of_absent (by simp (config := { zetaDelta := true }) [wAddrs, wEnv, wStore, wCtrl, wTokA, wTokB]), bind_ok]
     have hC : (req.debtMarket.isFlashloanable && decide (0 < req.amount ∧ req.amount ≤ req.debtMarket.cash ∧
         req.receiverId ≠ wAddrs.poolId ∧ req.receiverId ≠ wAddrs.controllerId ∧
         0 < req.minCollateral ∧ 0 < req.colPriceWad ∧ 0 < req.debtPriceWad)) = true := by
@@ -8281,8 +8378,12 @@ theorem migrateBlendFlow_concrete_nonvacuous :
   have hNF0 : requireNotFlashLoaning wAddrs env0 = ok () := by
     unfold requireNotFlashLoaning
     rw [show wAddrs.controllerId = wCtrl from rfl, hI0.flagGet_none hFg0, bind_ok]; rfl
+  have hP0 : env0.state.store (controllerPausedSlot wCtrl) = none := by
+    rw [hO0 _ (by simp [controllerPausedSlot, blendPoolApprovedCodec]), hOSetup _ (by decide)]
+    simp [wEnv, wStore, wCtrl, wTokA, wTokB]
   have hFlow : migrateBlendFlow wAddrs (.contract wUser) env0 req = ok ((aOut, [dm1], [cm1]), e6) := by
     unfold migrateBlendFlow
+    rw [requireNotPaused_of_absent hP0, bind_ok]
     have hC0 : decide ((req.debtLegs ≠ [] ∨ req.withdrawLegs ≠ []) ∧
         (req.debtLegs.map (·.tokenId)).Nodup ∧ req.debtLegs.all (fun d => decide (0 < d.cap)) ∧
         req.blendPoolId ≠ wAddrs.poolId ∧ req.blendPoolId ≠ wAddrs.controllerId ∧
@@ -8394,8 +8495,11 @@ theorem flashPositionMultiFlow_debt_refund_concrete_nonvacuous :
   have hNF0 : requireNotFlashLoaning wAddrs env0 = ok () := by
     unfold requireNotFlashLoaning
     rw [show wAddrs.controllerId = wCtrl from rfl, hI0.flagGet_none hFg0, bind_ok]; rfl
+  have hP0 : env0.state.store (controllerPausedSlot wCtrl) = none := by
+    rw [hO0 _ (by decide)]; simp [wEnv, wStore, wCtrl, wTokA, wTokB]
   have hFlow : flashPositionMultiFlow wAddrs (.contract wUser) env0 req = ok ((aOut, debtMkt1, [colMkt1], 2000), e8) := by
     unfold flashPositionMultiFlow
+    rw [requireNotPaused_of_absent hP0, bind_ok]
     have hC0 : (req.debtMarket.isFlashloanable &&
         decide (0 < req.debtAmount ∧ req.debtAmount ≤ req.debtMarket.cash ∧
           req.receiverId ≠ wAddrs.poolId ∧ req.receiverId ≠ wAddrs.controllerId ∧
@@ -8452,6 +8556,7 @@ theorem repayWithCollateralExpanded_same_market_close_nonvacuous :
   obtain ⟨e3, h3, hI3, _⟩ := hI2.stepEmitEventOn wCtrl [.symbol "repay_with_collateral".toUTF8] (StellarAsset.intValue 400)
   have hFlow : repayWithCollateralExpandedFlow wAddrs (.contract wUser) env req = ok ((aFinal, colMkt2, debtMkt1, 400), e3) := by
     unfold repayWithCollateralExpandedFlow
+    rw [requireNotPaused_of_absent (by simp (config := { zetaDelta := true }) [wAddrs, wEnv, wStore, wCtrl, wTokA, wTokB]), bind_ok]
     have hC1 : decide (0 < req.colAmount ∧ req.colAmount ≤ req.account.collateral ∧ 0 < req.account.debt) = true := by unfold req a0 wAccount; decide
     have hClose : decide (req.colTokenId = req.debtTokenId ∧ req.swapRequested = false) = true := by decide
     have hHeal : ({ req.account with collateral := req.account.collateral - 400, debt := req.account.debt - 400 } : AccountPositionState).isHealthyLtv = true := by
@@ -8531,14 +8636,18 @@ theorem noExternalDrain_multistep_nonvacuous :
       stN.accounts 99 = st0.accounts 99 := by
   intro env0 st0 reqS m1 a1 reqB steps
   have h0 : WitnessEnvInv env0 _ _ _ _ _ := WitnessEnvInv.ofWEnv wCtrl wUser "protocol" [wTransferGrant wTokB wUser wPool 1000]
-  obtain ⟨s1, hS1, hIS1, _⟩ := h0.stepSacTransferGrantB wUser wPool 1000 rfl rfl (by decide) (by decide) rfl rfl
+  obtain ⟨s1, hS1, hIS1, hF1⟩ := h0.stepSacTransferGrantB wUser wPool 1000 rfl rfl (by decide) (by decide) rfl rfl
     (by w_party) (by w_party) (by decide) (by decide) (by w_fits) (by w_fits) (by w_fits)
-  obtain ⟨s2, hS2, hIS2, _⟩ := hIS1.stepInvokeWriteEmit wPool "supply" [StellarAsset.intValue 1000]
+  obtain ⟨s2, hS2, hIS2, hF2⟩ := hIS1.stepInvokeWriteEmit wPool "supply" [StellarAsset.intValue 1000]
     poolMarketCodec ⟨1, wTokB⟩ m1 "pool_supply" (StellarAsset.intValue 1000) (by decide) (by decide) rfl rfl (fun _ => by simp [poolMarketCodec])
-  obtain ⟨s3, hS3, hIS3, _, _⟩ := hIS2.stepStorageSetOn wCtrl controllerAccountCodec 1 a1 (by decide) (by decide) (fun _ => by simp [controllerAccountCodec])
-  obtain ⟨env1, hS4, hIE1, _⟩ := hIS3.stepEmitEventOn wCtrl [.symbol "ctrl_supply".toUTF8] (StellarAsset.intValue 1000)
+  obtain ⟨s3, hS3, hIS3, _, hF3⟩ := hIS2.stepStorageSetOn wCtrl controllerAccountCodec 1 a1 (by decide) (by decide) (fun _ => by simp [controllerAccountCodec])
+  obtain ⟨env1, hS4, hIE1, hF4⟩ := hIS3.stepEmitEventOn wCtrl [.symbol "ctrl_supply".toUTF8] (StellarAsset.intValue 1000)
+  have hP1 : env1.state.store (controllerPausedSlot wCtrl) = none := by
+    rw [hF4, hF3 _ (by simp [controllerPausedSlot, controllerAccountCodec]), hF2 _ (by decide), hF1 _ (by decide)]
+    simp [env0, wEnv, wStore, wCtrl, wTokA, wTokB, SacMetadata.assetKey, SacMetadata.metadataKey, SacMetadata.symbolValue]
   have hSup : controllerSupplyFlow wAddrs (.contract wUser) env0 reqS = ok ((m1, a1), env1) := by
     unfold controllerSupplyFlow
+    rw [requireNotPaused_of_absent (by simp (config := { zetaDelta := true }) [wAddrs, wEnv, wStore, wCtrl, wTokA, wTokB]), bind_ok]
     rw [h0.requireAuth wUser rfl (by decide) rfl, bind_ok, show decide ((0 : Int) < reqS.amount) = true by unfold reqS; decide, requireCond_true, bind_ok]
     dsimp only [reqS, wAddrs] at hS1 hS2 hS3 hS4 ⊢
     rw [hS1, bind_ok, hS2, bind_ok, hS3, bind_ok, hS4, bind_ok]
@@ -8556,6 +8665,7 @@ theorem noExternalDrain_multistep_nonvacuous :
   obtain ⟨env2, hB4, hIE2, _⟩ := hIB3.stepEmitEventOn wCtrl [.symbol "ctrl_borrow".toUTF8] (StellarAsset.intValue 500)
   have hBor : controllerBorrowFlow wAddrs (.contract wUser) env1 reqB = ok ((m2, a2), env2) := by
     unfold controllerBorrowFlow poolOutControllerFlow
+    rw [requireNotPaused_of_absent hP1, bind_ok]
     have hC : decide ((0 : Int) < reqB.amount ∧ reqB.amount ≤ reqB.market.cash) = true := by unfold reqB m1 wMarket; decide
     have hHeal : a2.isHealthyLtv = true := by unfold AccountPositionState.isHealthyLtv a2 a1 wAccount BPS; decide
     rw [hIE1.requireAuth wUser rfl (by decide) rfl, bind_ok, hC, requireCond_true, bind_ok]

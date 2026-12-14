@@ -1,5 +1,6 @@
 import SorobanLean.SDK.StorageCodecs
 import SorobanLean.OpenZeppelin.NonFungibleToken
+import SorobanLeanAeneas.OzGuards
 import SorobanLeanAeneas.HostBridge
 import SorobanLeanAeneas.SacConservation
 import SorobanLeanAeneas.ConcreteWitness
@@ -2595,6 +2596,7 @@ def isOwnerOrDelegate (env : EnvState) (accountId : Nat)
 def addDelegateFlow (caller : Auth.ContractId) (env : EnvState)
     (accountId : Nat) (delegate : Auth.ContractId) (isActiveManager : Bool) :
     Result EnvState := do
+  let _ ← OzGuards.whenNotPaused env
   let e1 ← HostBridge.requireAuth env (.contract caller)
   let optOwner ← HostBridge.storageGet e1 .persistent nftOwnerCodec accountId
   match optOwner with
@@ -2610,6 +2612,7 @@ def addDelegateFlow (caller : Auth.ContractId) (env : EnvState)
 
 def removeDelegateFlow (caller : Auth.ContractId) (env : EnvState)
     (accountId : Nat) (delegate : Auth.ContractId) : Result EnvState := do
+  let _ ← OzGuards.whenNotPaused env
   let e1 ← HostBridge.requireAuth env (.contract caller)
   let optOwner ← HostBridge.storageGet e1 .persistent nftOwnerCodec accountId
   match optOwner with
@@ -2662,6 +2665,7 @@ theorem nft_transfer_invalidates_prior_owner_delegates
     isOwnerOrDelegate env2 accountId ownerA ownerB true = ok false := by
   unfold addDelegateFlow at hAdd
   obtain ⟨_, _, hAdd⟩ := ControllerAeneas.Proofs.pl_bind_ok hAdd
+  obtain ⟨_, _, hAdd⟩ := ControllerAeneas.Proofs.pl_bind_ok hAdd
   obtain ⟨optOwner, _, hAdd⟩ := ControllerAeneas.Proofs.pl_bind_ok hAdd
   cases optOwner with
   | none => simp [Result.fail_eq_vis] at hAdd
@@ -2693,6 +2697,7 @@ theorem removeDelegate_clears_stale_grant_prevents_reactivation
     HostBridge.storageGet env1 .persistent delegateCodec accountId = ok none ∧
     dels = [] := by
   unfold removeDelegateFlow at hRem
+  obtain ⟨_, _, hRem⟩ := ControllerAeneas.Proofs.pl_bind_ok hRem
   obtain ⟨e1, hAuth, hRem⟩ := ControllerAeneas.Proofs.pl_bind_ok hRem
   obtain ⟨optOwn, hGetOwn, hRem⟩ := ControllerAeneas.Proofs.pl_bind_ok hRem
   have hCtx1 := HostBridge.requireAuth_preserves_ctx hAuth
@@ -3238,8 +3243,22 @@ theorem position_nft_and_delegates_host_nonvacuous :
   obtain ⟨e2, hSetDel, hCtxDel, hAuthDel, hSignDel⟩ :=
     storageSet_exists e1A .persistent delegateCodec 1 { grantedBy := wOwnerA, delegates := [wDelegateD] }
       (fun slot => by rw [hCtxM2, hCtxM1]; rfl)
+  have hUnpausedE1A : OzGuards.whenNotPaused e1A = ok e1A := by
+    apply OzGuards.whenNotPaused_of_absent
+    change Storage.valueAt e1.state.store (SorobanLean.OpenZeppelin.Pausable.pausedSlot e1.ctx) = none
+    simp only [Storage.valueAt]
+    rw [HostBridge.storageSet_preserves_other_slots hSetNxt1 _ (by
+          rw [hCtxM2, hCtxM1]; simp [Storage.Context.slot, SorobanLean.OpenZeppelin.Pausable.pausedSlot]),
+        HostBridge.storageSet_preserves_other_slots hSetOwn1 _ (by
+          rw [hCtxM2, hCtxM1]; simp [Storage.Context.slot, SorobanLean.OpenZeppelin.Pausable.pausedSlot])]
+    rw [hCtxM2, hCtxM1]
+    simp [mEnv, emptyCtrlEnv, wBaseEnv, wBaseStore, wCtx, wStorageCtx, Storage.Context.slot,
+      SorobanLean.OpenZeppelin.Pausable.pausedSlot, SorobanLean.OpenZeppelin.Pausable.pausedKey,
+      SacMetadata.assetKey, SacMetadata.metadataKey, SacMetadata.symbolValue, nftControllerCodec,
+      StorageCodecs.taggedKey]
+    all_goals decide
   have hAddOk : addDelegateFlow wOwnerA e1A 1 wDelegateD true = ok e2 := by
-    simp [addDelegateFlow, hAuthA, hOwnE1A, getDelegates, hNoDelE1A, hSetDel]
+    simp [addDelegateFlow, hUnpausedE1A, hAuthA, hOwnE1A, getDelegates, hNoDelE1A, hSetDel]
   have hAuthE2 : HostBridge.requireAuth e2 (.contract wOwnerA) = ok e2 :=
     ConcreteWitness.requireAuth_direct_invoker e2 wOwnerA
       (by rw [hSignDel]; change e1.state.signedAuthorization = none; rw [hSignM2, hSignM1]; rfl)
