@@ -15,14 +15,14 @@ def core.array.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.next {T : Type
   match it with | [] => ok (none, []) | x :: xs => ok (some x, xs)
 
 namespace aeneas_pool_shim.I256
-def MIN : Int := -2^255
-def MAX : Int := 2^255 - 1
-def checked (v : Int) : Result aeneas_pool_shim.I256 := if MIN ≤ v ∧ v ≤ MAX then ok v else fail .integerOverflow
-def from_i128 (_ : aeneas_pool_shim.Env) (i : Std.I128) : Result aeneas_pool_shim.I256 := ok (i.val : Int)
-def to_i128 (v : aeneas_pool_shim.I256) : Result (Option Std.I128) := ok (IScalar.tryMkOpt .I128 v)
+abbrev MIN : Int := SorobanLeanAeneas.SdkModels.I256.MIN
+abbrev MAX : Int := SorobanLeanAeneas.SdkModels.I256.MAX
+abbrev checked : Int → Result aeneas_pool_shim.I256 := SorobanLeanAeneas.SdkModels.I256.checked
+abbrev from_i128 : aeneas_pool_shim.Env → Std.I128 → Result aeneas_pool_shim.I256 := SorobanLeanAeneas.SdkModels.I256.from_i128
+abbrev to_i128 : aeneas_pool_shim.I256 → Result (Option Std.I128) := SorobanLeanAeneas.SdkModels.I256.to_i128
 abbrev add : aeneas_pool_shim.I256 → aeneas_pool_shim.I256 → Result aeneas_pool_shim.I256 := SorobanLeanAeneas.SdkModels.I256.add
 abbrev sub : aeneas_pool_shim.I256 → aeneas_pool_shim.I256 → Result aeneas_pool_shim.I256 := SorobanLeanAeneas.SdkModels.I256.sub
-def mul (a b : aeneas_pool_shim.I256) : Result aeneas_pool_shim.I256 := checked ((a : Int) * b)
+abbrev mul : aeneas_pool_shim.I256 → aeneas_pool_shim.I256 → Result aeneas_pool_shim.I256 := SorobanLeanAeneas.SdkModels.I256.mul
 abbrev div : aeneas_pool_shim.I256 → aeneas_pool_shim.I256 → Result aeneas_pool_shim.I256 := SorobanLeanAeneas.SdkModels.I256.div
 abbrev rem_euclid : aeneas_pool_shim.I256 → aeneas_pool_shim.I256 → Result aeneas_pool_shim.I256 := SorobanLeanAeneas.SdkModels.I256.rem_euclid
 abbrev Insts.CoreCmpPartialEqI256.eq : aeneas_pool_shim.I256 → aeneas_pool_shim.I256 → Result Bool := SorobanLeanAeneas.SdkModels.I256.eq

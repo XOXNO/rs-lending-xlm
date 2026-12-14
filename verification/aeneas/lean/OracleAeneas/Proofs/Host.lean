@@ -98,17 +98,19 @@ theorem MAX_eq : MAX = 2^255 - 1 := rfl
 @[step] theorem mul_spec (a b : aeneas_oracle_shim.I256) (h : InRange ((a : Int) * b)) :
     mul a b ⦃ c => (c : Int) = (a : Int) * b ⦄ := by
   unfold mul SorobanLeanAeneas.SdkModels.I256.mul SorobanLeanAeneas.SdkModels.I256.checked
-  rw [ite_eq_left (by unfold InRange MIN MAX at h; unfold SorobanLeanAeneas.SdkModels.I256.MIN SorobanLeanAeneas.SdkModels.I256.MAX; omega)]
+  rw [ite_eq_left (by simp only [InRange, MIN, MAX, SorobanLeanAeneas.SdkModels.I256.MIN, SorobanLeanAeneas.SdkModels.I256.MAX] at h ⊢; omega)]
   simp
 
 @[step] theorem add_spec (a b : aeneas_oracle_shim.I256) (h : InRange ((a : Int) + b)) :
     add a b ⦃ c => (c : Int) = (a : Int) + b ⦄ := by
   unfold add SorobanLeanAeneas.SdkModels.I256.add SorobanLeanAeneas.SdkModels.I256.checked
-  rw [ite_eq_left (by unfold InRange MIN MAX at h; unfold SorobanLeanAeneas.SdkModels.I256.MIN SorobanLeanAeneas.SdkModels.I256.MAX; omega)]
+  rw [ite_eq_left (by simp only [InRange, MIN, MAX, SorobanLeanAeneas.SdkModels.I256.MIN, SorobanLeanAeneas.SdkModels.I256.MAX] at h ⊢; omega)]
   simp
 
 @[step] theorem div_spec (a b : aeneas_oracle_shim.I256) (hb : (b : Int) ≠ 0) (h : InRange (Int.tdiv a b)) :
-    div a b ⦃ q => (q : Int) = Int.tdiv a b ⦄ := by simp [div, checked, hb, h.1, h.2]
+    div a b ⦃ q => (q : Int) = Int.tdiv a b ⦄ := by
+    simp [div, SorobanLeanAeneas.SdkModels.I256.div, checked, SorobanLeanAeneas.SdkModels.I256.checked, hb,
+      show MIN = SorobanLeanAeneas.SdkModels.I256.MIN from rfl, show MAX = SorobanLeanAeneas.SdkModels.I256.MAX from rfl, h.1, h.2]
 
 @[step] theorem to_i128_spec (v : aeneas_oracle_shim.I256) :
     to_i128 v ⦃ o => o = IScalar.tryMkOpt .I128 v ⦄ := by simp [to_i128, SorobanLeanAeneas.SdkModels.I256.to_i128]

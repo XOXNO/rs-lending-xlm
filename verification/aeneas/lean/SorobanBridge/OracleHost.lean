@@ -55,12 +55,16 @@ theorem i256_rem_eq_host (lhs rhs : Math.Word) :
 theorem i256_div_zero_error (lhs : Math.Word) :
     I256.div lhs.toInt 0 = fail .divisionByZero ∧
     Math.i256_div lhs 0#256 = .error .arithDomain :=
-  ⟨by simp [I256.div], Math.i256_div_zero rfl⟩
+  ⟨by simp [I256.div, SorobanLeanAeneas.SdkModels.I256.div], Math.i256_div_zero rfl⟩
 
 theorem i256_div_overflow_error :
     I256.div I256.MIN (-1) = fail .integerOverflow ∧
     Math.i256_div (BitVec.intMin 256) (-1#256) = .error .arithDomain :=
-  ⟨by unfold I256.div I256.checked I256.MIN I256.MAX; norm_num, Math.i256_div_overflow rfl rfl⟩
+  ⟨by
+    simp only [I256.div, I256.MIN, SorobanLeanAeneas.SdkModels.I256.div,
+      SorobanLeanAeneas.SdkModels.I256.checked, SorobanLeanAeneas.SdkModels.I256.MIN,
+      SorobanLeanAeneas.SdkModels.I256.MAX]; norm_num,
+    Math.i256_div_overflow rfl rfl⟩
 
 /-! ## 2. Complete U256 Host Correspondence -/
 

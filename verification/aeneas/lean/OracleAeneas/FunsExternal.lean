@@ -19,15 +19,15 @@ set_option linter.internalConstructors false
 def aeneas_oracle_shim.Error.from_contract_error (code : Std.U32) : Result aeneas_oracle_shim.Error := ok { code }
 
 namespace aeneas_oracle_shim.I256
-def MIN : Int := -2^255
-def MAX : Int := 2^255 - 1
-def checked (v : Int) : Result aeneas_oracle_shim.I256 := if MIN ≤ v ∧ v ≤ MAX then ok v else fail .integerOverflow
+abbrev MIN : Int := SdkModels.I256.MIN
+abbrev MAX : Int := SdkModels.I256.MAX
+abbrev checked : Int → Result aeneas_oracle_shim.I256 := SdkModels.I256.checked
 abbrev from_i128 : aeneas_oracle_shim.Env → Std.I128 → Result aeneas_oracle_shim.I256 := SdkModels.I256.from_i128
 abbrev to_i128 : aeneas_oracle_shim.I256 → Result (Option Std.I128) := SdkModels.I256.to_i128
 abbrev add : aeneas_oracle_shim.I256 → aeneas_oracle_shim.I256 → Result aeneas_oracle_shim.I256 := SdkModels.I256.add
 abbrev sub : aeneas_oracle_shim.I256 → aeneas_oracle_shim.I256 → Result aeneas_oracle_shim.I256 := SdkModels.I256.sub
 abbrev mul : aeneas_oracle_shim.I256 → aeneas_oracle_shim.I256 → Result aeneas_oracle_shim.I256 := SdkModels.I256.mul
-def div (a b : aeneas_oracle_shim.I256) : Result aeneas_oracle_shim.I256 := if (b : Int) = 0 then fail .divisionByZero else checked (Int.tdiv a b)
+abbrev div : aeneas_oracle_shim.I256 → aeneas_oracle_shim.I256 → Result aeneas_oracle_shim.I256 := SdkModels.I256.div
 abbrev rem_euclid : aeneas_oracle_shim.I256 → aeneas_oracle_shim.I256 → Result aeneas_oracle_shim.I256 := SdkModels.I256.rem_euclid
 abbrev Insts.CoreCmpPartialEqI256.eq : aeneas_oracle_shim.I256 → aeneas_oracle_shim.I256 → Result Bool := SdkModels.I256.eq
 abbrev Insts.CoreCmpPartialOrdI256.partial_cmp : aeneas_oracle_shim.I256 → aeneas_oracle_shim.I256 → Result (Option Ordering) := SdkModels.I256.partial_cmp

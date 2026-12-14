@@ -76,10 +76,10 @@ private theorem checked_overflow {v : Int}
   unfold SorobanLeanAeneas.HostBridge.I256.checked; split_ifs <;> [omega; rfl]
 
 theorem i256_div_zero_fails (a : Int) :
-    I256.div a 0 = .fail .divisionByZero := by simp [I256.div]
+    I256.div a 0 = .fail .divisionByZero := by simp [I256.div, SorobanLeanAeneas.SdkModels.I256.div]
 
 theorem i256_rem_euclid_zero_fails (a : Int) :
-    I256.rem_euclid a 0 = .fail .divisionByZero := by simp [I256.rem_euclid]
+    I256.rem_euclid a 0 = .fail .divisionByZero := by simp [I256.rem_euclid, SorobanLeanAeneas.SdkModels.I256.rem_euclid]
 
 theorem i256_div_min_neg_one_fails :
     I256.div SorobanLeanAeneas.HostBridge.I256.MIN (-1) = .fail .integerOverflow := by

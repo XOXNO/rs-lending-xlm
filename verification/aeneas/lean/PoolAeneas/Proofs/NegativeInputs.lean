@@ -20,19 +20,20 @@ theorem mul_div_floor_eq_ok (env : Env) (x y d q : Std.I128) (hd : d.val ≠ 0)
       math.fp_core.to_i128 env i1) = ok v → IsFloor (x.val * y.val) d.val v.val := by
     intro v hv
     unfold math.fp_core.to_i256_operands at hv
-    simp only [aeneas_pool_shim.I256.from_i128, bind_ok] at hv
+    simp only [aeneas_pool_shim.I256.from_i128, SorobanLeanAeneas.SdkModels.I256.from_i128, bind_ok] at hv
     obtain ⟨nn, hnn_eq, hv⟩ := bind_eq_ok hv
     have hnn := spec_ok_eq (quotient_is_nonnegative_spec x y d hd) hnn_eq
     obtain ⟨i, hi_eq, hv⟩ := bind_eq_ok hv
     have hi : (i : Int) = x.val * y.val := by
-      unfold aeneas_pool_shim.I256.mul aeneas_pool_shim.I256.checked at hi_eq
+      unfold aeneas_pool_shim.I256.mul SorobanLeanAeneas.SdkModels.I256.mul
+        SorobanLeanAeneas.SdkModels.I256.checked at hi_eq
       split at hi_eq <;> simp at hi_eq; exact hi_eq.symm
     obtain ⟨f, hf_eq, hv⟩ := bind_eq_ok hv
     have hf := spec_ok_eq (div_floor_i256_spec env i d.val hd (by
-        rw [hi]; simp only [aeneas_pool_shim.I256.MIN, aeneas_pool_shim.I256.MAX]; omega)
+        rw [hi]; simp only [aeneas_pool_shim.I256.MIN, SorobanLeanAeneas.SdkModels.I256.MIN, aeneas_pool_shim.I256.MAX, SorobanLeanAeneas.SdkModels.I256.MAX]; omega)
         nn (by rw [hi]; exact hnn)) hf_eq
     rw [hi] at hf; unfold math.fp_core.to_i128 at hv
-    simp only [aeneas_pool_shim.I256.to_i128, bind_ok] at hv
+    simp only [aeneas_pool_shim.I256.to_i128, SorobanLeanAeneas.SdkModels.I256.to_i128, bind_ok] at hv
     have htm := IScalar.tryMkOpt_eq .I128 f
     cases ho : IScalar.tryMkOpt .I128 f with
     | none =>
