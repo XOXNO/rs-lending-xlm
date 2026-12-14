@@ -19,50 +19,6 @@ open Aeneas Aeneas.Std Result
 open SorobanLean.Host SorobanLean.SDK SorobanLeanAeneas SorobanLeanAeneas.Tactics
 open controller_aeneas
 
-section I256Equiv
-
-theorem from_i128_eq_sdk (env : Unit) (i : Std.I128) :
-    aeneas_soroban_shim.I256.from_i128 env i =
-      ok (SorobanLean.SDK.Int256.I256.from_i128 i.bv).toInt := HostBridge.I256.from_i128_eq_sdk i
-
-theorem to_i128_eq_bridge (v : Int) :
-    aeneas_soroban_shim.I256.to_i128 v = HostBridge.I256.to_i128 v := rfl
-
-theorem add_eq_host (lhs rhs : Math.Word) :
-    aeneas_soroban_shim.I256.add lhs.toInt rhs.toInt =
-      HostBridge.I256.hostResult ((Math.i256_add lhs rhs).map BitVec.toInt) :=
-  HostBridge.I256.add_eq_host lhs rhs
-
-theorem sub_eq_host (lhs rhs : Math.Word) :
-    aeneas_soroban_shim.I256.sub lhs.toInt rhs.toInt =
-      HostBridge.I256.hostResult ((Math.i256_sub lhs rhs).map BitVec.toInt) :=
-  HostBridge.I256.sub_eq_host lhs rhs
-
-theorem mul_eq_host (lhs rhs : Math.Word) :
-    aeneas_soroban_shim.I256.mul lhs.toInt rhs.toInt =
-      HostBridge.I256.hostResult ((Math.i256_mul lhs rhs).map BitVec.toInt) :=
-  HostBridge.I256.mul_eq_host lhs rhs
-
-theorem div_eq_host (lhs rhs : Math.Word) :
-    aeneas_soroban_shim.I256.div lhs.toInt rhs.toInt =
-      HostBridge.I256.hostResult ((Math.i256_div lhs rhs).map BitVec.toInt)
-        (HostBridge.I256.divisionError rhs.toInt) := HostBridge.I256.div_eq_host lhs rhs
-
-theorem rem_eq_host (lhs rhs : Math.Word) :
-    aeneas_soroban_shim.I256.rem_euclid lhs.toInt rhs.toInt =
-      HostBridge.I256.hostResult ((Math.i256_rem_euclid lhs rhs).map BitVec.toInt)
-        (HostBridge.I256.divisionError rhs.toInt) := HostBridge.I256.rem_eq_host lhs rhs
-
-end I256Equiv
-
-theorem sacTransfer_self_preserves_balance {env next : EnvState}
-    {who : StellarAsset.Address} {amt before : Int}
-    (hTransfer : HostBridge.sacTransfer env who who amt = ok next)
-    (hBefore : StellarAsset.rawBalance env.ctx env.state who = .ok (before, env.state)) :
-    0 ≤ amt ∧ 0 ≤ before ∧
-      ∃ afterState, StellarAsset.rawBalance next.ctx next.state who = .ok (before, afterState) :=
-  SacConservation.sacTransfer_self_preserves_balance hTransfer hBefore
-
 private def encodeSupplyPos (p : types.HubAssetKey × types.AccountPositionRaw) : RuntimeVal :=
   .vector [ .u32 p.1.hub_id.bv, .u64 (BitVec.ofNat 64 p.1.asset),
     .int128 .signed p.2.scaled_amount.bv, .u32 p.2.liquidation_threshold.bv,
