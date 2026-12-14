@@ -2211,8 +2211,11 @@ end CreditAndFullClose
 
 section BadDebtNftDelegates
 
+/-- Production `SessionKey::FlashLoanOngoing` (`storage/account.rs`), read from controller
+temporary storage by `require_not_flash_loaning`; the same key as
+`SorobanBridge.ProtocolFlows.flashGuardCodec`. -/
 def flashLoanFlagCodec : Storage.Codec Unit RuntimeVal Bool RuntimeVal HostError where
-  encodeKey _ := StorageCodecs.taggedKey "FlashLoan" []
+  encodeKey _ := StorageCodecs.taggedKey "FlashLoanOngoing" []
   encodeValue b := .bool b
   decodeValue | .bool b => .ok b | _ => .error HostError.unexpectedType
 

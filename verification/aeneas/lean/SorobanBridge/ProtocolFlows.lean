@@ -171,8 +171,11 @@ def blendPoolApprovedCodec : Storage.Codec Auth.ContractId RuntimeVal Bool Runti
   encodeValue approved := .bool approved
   decodeValue | .bool b => .ok b | _ => .error HostError.unexpectedType
 
+/-- Production `SessionKey::FlashLoanOngoing` (`contracts/controller/src/storage/account.rs`): a
+unit `#[contracttype]` variant, encoded as a one-symbol vector, kept in controller **temporary**
+storage. -/
 def flashGuardCodec : Storage.Codec Unit RuntimeVal Bool RuntimeVal HostError where
-  encodeKey _ := .symbol "FlashLoanOngoing".toUTF8
+  encodeKey _ := StorageCodecs.taggedKey "FlashLoanOngoing" []
   encodeValue active := .bool active
   decodeValue | .bool b => .ok b | _ => .error HostError.unexpectedType
 
@@ -3421,58 +3424,235 @@ def BLEND_POOL_NOT_APPROVED_ERR : UInt32 := 2002
 def MIGRATE_EMPTY_REQUEST_ERR : UInt32 := 2003
 def MIGRATE_INVALID_CAP_ERR : UInt32 := 2004
 
-/-- Execute `action` bracketed by the persistent `FlashLoanOngoing` reentry guard,
-rejecting if already active and clearing it on exit (`contracts/controller/src/external/blend.rs`). -/
+/-! ### Flash-loan flag (`storage/account.rs`, `risk/validation.rs`) -/
+
+/-- The controller's `FlashLoanOngoing` slot in temporary storage. -/
+abbrev flashFlagSlot (ctrl : Auth.ContractId) : Storage.Slot Auth.ContractId RuntimeVal :=
+  ⟨ctrl, .temporary, flashGuardCodec.encodeKey ()⟩
+
+theorem flashFlagSlot_ne_nonce (ctrl : Auth.ContractId) (key : AuthNonce.Key) :
+    flashFlagSlot ctrl ≠ LedgerState.nonceSlot key := fun h =>
+  StorageCodecs.tagged_ne_nonceKeyVal "FlashLoanOngoing" [] key (by decide)
+    (congrArg Storage.Slot.key h)
+
+/-- `is_flash_loan_ongoing` before `unwrap_or(false)`: the raw temporary read. -/
+def flagGet (env : EnvState) (ctrl : Auth.ContractId) : Result (Option Bool) :=
+  HostBridge.storageGet (withContractEnv env ctrl) .temporary flashGuardCodec ()
+
+/-- `set_flash_loan_ongoing(env, true)`. -/
+def flagSet (env : EnvState) (ctrl : Auth.ContractId) : Result EnvState := do
+  let next ← HostBridge.storageSet (withContractEnv env ctrl) .temporary flashGuardCodec () true
+  ok { env with state := next.state }
+
+/-- `set_flash_loan_ongoing(env, false)`: removes the temporary entry. -/
+def flagRemove (env : EnvState) (ctrl : Auth.ContractId) : Result EnvState := do
+  let next ← HostBridge.storageRemove (withContractEnv env ctrl) .temporary flashGuardCodec ()
+  ok { env with state := next.state }
+
+/-- `require_not_flash_loaning`: rejects while the flag reads `true`. -/
+def requireNotFlashLoaning (addrs : ProtocolAddrs) (env : EnvState) : Result Unit := do
+  let fg ← flagGet env addrs.controllerId
+  requireCond (decide (fg.getD false = false))
+
+/-- `with_flash_guard`: sets the flag, runs `action`, and removes the flag only when it was not
+already set, so an outer guard stays active. It never rejects by itself; reentry is blocked by
+`requireNotFlashLoaning` at the guarded entrypoints. -/
 def withFlashGuard {α : Type} (addrs : ProtocolAddrs) (env : EnvState)
     (action : EnvState → Result (α × EnvState)) : Result (α × EnvState) := do
-  let fgOpt ← storageGetOn env addrs.controllerId flashGuardCodec ()
-  let () ← requireCond (decide (fgOpt.getD false = false))
-  let e1 ← storageSetOn env addrs.controllerId flashGuardCodec () true
-  let (res, e2) ← action e1
-  let e3 ← storageRemoveOn e2 addrs.controllerId flashGuardCodec ()
-  ok (res, e3)
+  let prev ← flagGet env addrs.controllerId
+  let e1 ← flagSet env addrs.controllerId
+  let out ← action e1
+  if prev.getD false then ok out
+  else do
+    let e3 ← flagRemove out.2 addrs.controllerId
+    ok (out.1, e3)
 
-theorem withFlashGuard_reentry_blocked {α : Type} (addrs : ProtocolAddrs) (env : EnvState)
-    (action : EnvState → Result (α × EnvState))
-    (hActive : storageGetOn env addrs.controllerId flashGuardCodec () = ok (some true)) :
-    withFlashGuard addrs env action = fail .panic := by
-  unfold withFlashGuard
-  rw [hActive, bind_ok]
-  simp
+/-- While the flag is set, every guarded entrypoint aborts at `require_not_flash_loaning`. -/
+theorem requireNotFlashLoaning_blocked (addrs : ProtocolAddrs) (env : EnvState)
+    (hActive : flagGet env addrs.controllerId = ok (some true)) :
+    requireNotFlashLoaning addrs env = fail .panic := by
+  simp [requireNotFlashLoaning, hActive]
+
+private theorem flagSet_elim {env next : EnvState} {ctrl : Auth.ContractId}
+    (h : flagSet env ctrl = ok next) :
+    next.ctx = env.ctx ∧
+    (∀ slot, slot ≠ flashFlagSlot ctrl → next.state.store slot = env.state.store slot) := by
+  unfold flagSet at h
+  obtain ⟨mid, hSet, hRet⟩ := result_bind_ok h
+  simp only [ok.injEq] at hRet; subst hRet
+  refine ⟨rfl, fun slot hNe => ?_⟩
+  exact HostBridge.storageSet_preserves_other_slots hSet slot (by
+    simpa [withContractEnv, withContractCtx, Storage.Context.slot] using hNe)
+
+private theorem flagRemove_elim {env next : EnvState} {ctrl : Auth.ContractId}
+    (h : flagRemove env ctrl = ok next) :
+    next.ctx = env.ctx ∧ next.state.store (flashFlagSlot ctrl) = none ∧
+    (∀ slot, slot ≠ flashFlagSlot ctrl → next.state.store slot = env.state.store slot) := by
+  unfold flagRemove at h
+  obtain ⟨mid, hRem, hRet⟩ := result_bind_ok h
+  simp only [ok.injEq] at hRet; subst hRet
+  refine ⟨rfl, ?_, fun slot hNe => ?_⟩
+  · simpa [withContractEnv, withContractCtx, Storage.Context.slot] using
+      HostBridge.storageRemove_clears_slot hRem
+  · exact HostBridge.storageRemove_preserves_other_slots hRem slot (by
+      simpa [withContractEnv, withContractCtx, Storage.Context.slot] using hNe)
+
+private theorem flagGet_congr {env1 env2 : EnvState} {ctrl : Auth.ContractId}
+    (hCtx : env2.ctx = env1.ctx)
+    (hSlot : env2.state.store (flashFlagSlot ctrl) = env1.state.store (flashFlagSlot ctrl)) :
+    flagGet env2 ctrl = flagGet env1 ctrl := by
+  unfold flagGet
+  apply HostBridge.storageGet_congr_slot
+  · simp [withContractEnv, hCtx]
+  · simpa [withContractEnv, withContractCtx, Storage.Context.slot] using hSlot
 
 private theorem withFlashGuard_ok_elim {α : Type} {addrs : ProtocolAddrs} {env next : EnvState}
     {action : EnvState → Result (α × EnvState)} {res : α}
     (hGuard : withFlashGuard addrs env action = ok (res, next)) :
-    ∃ fgOpt e1 e2,
-      storageGetOn env addrs.controllerId flashGuardCodec () = ok fgOpt ∧
-      fgOpt.getD false = false ∧
-      storageSetOn env addrs.controllerId flashGuardCodec () true = ok e1 ∧
+    ∃ prev e1 e2,
+      flagGet env addrs.controllerId = ok prev ∧
+      flagSet env addrs.controllerId = ok e1 ∧
       action e1 = ok (res, e2) ∧
-      storageRemoveOn e2 addrs.controllerId flashGuardCodec () = ok next := by
+      (prev.getD false = true → next = e2) ∧
+      (prev.getD false = false → flagRemove e2 addrs.controllerId = ok next) := by
   unfold withFlashGuard at hGuard
-  obtain ⟨fgOpt, hGet, hGuard⟩ := result_bind_ok hGuard
-  obtain ⟨⟨⟩, hFg, hGuard⟩ := result_bind_ok hGuard
+  obtain ⟨prev, hGet, hGuard⟩ := result_bind_ok hGuard
   obtain ⟨e1, hSet, hGuard⟩ := result_bind_ok hGuard
   obtain ⟨⟨r, e2⟩, hAct, hGuard⟩ := result_bind_ok hGuard
-  obtain ⟨e3, hRem, hRet⟩ := result_bind_ok hGuard
-  simp only [ok.injEq, Prod.mk.injEq] at hRet
-  obtain ⟨rfl, rfl⟩ := hRet
-  exact ⟨fgOpt, e1, e2, hGet, of_decide_eq_true (requireCond_eq_ok hFg), hSet, hAct, hRem⟩
+  by_cases hP : prev.getD false = true
+  · rw [if_pos hP] at hGuard
+    simp only [ok.injEq, Prod.mk.injEq] at hGuard
+    obtain ⟨rfl, rfl⟩ := hGuard
+    exact ⟨prev, e1, e2, hGet, hSet, hAct, fun _ => rfl, fun h => by rw [h] at hP; cases hP⟩
+  · rw [ite_cond_eq_false _ _ (eq_false hP)] at hGuard
+    obtain ⟨e3, hRem, hRet⟩ := result_bind_ok hGuard
+    simp only [ok.injEq, Prod.mk.injEq] at hRet
+    obtain ⟨rfl, rfl⟩ := hRet
+    exact ⟨prev, e1, e2, hGet, hSet, hAct, fun h => absurd h hP, fun _ => hRem⟩
+
+/-- A nested guard (flag already `true`) leaves the flag in place: the call is `flagSet` followed
+by `action`, with no removal. -/
+theorem withFlashGuard_nested_keeps_flag {α : Type} {addrs : ProtocolAddrs} {env next : EnvState}
+    {action : EnvState → Result (α × EnvState)} {res : α}
+    (hActive : flagGet env addrs.controllerId = ok (some true))
+    (hGuard : withFlashGuard addrs env action = ok (res, next)) :
+    ∃ e1, flagSet env addrs.controllerId = ok e1 ∧ action e1 = ok (res, next) := by
+  obtain ⟨prev, e1, e2, hGet, hSet, hAct, hOn, _⟩ := withFlashGuard_ok_elim hGuard
+  rw [hActive, ok.injEq] at hGet; subst hGet
+  exact ⟨e1, hSet, by rw [hAct, hOn rfl]⟩
+
+/-- Frame of a successful guarded call: outside the flag slot, entry and `flagSet` agree, and
+the exit agrees with the state `action` returned. -/
+private theorem withFlashGuard_frame {α : Type} {addrs : ProtocolAddrs} {env next : EnvState}
+    {action : EnvState → Result (α × EnvState)} {res : α}
+    (hGuard : withFlashGuard addrs env action = ok (res, next)) :
+    ∃ e1 e2, action e1 = ok (res, e2) ∧ e1.ctx = env.ctx ∧
+      (∀ slot, slot ≠ flashFlagSlot addrs.controllerId → e1.state.store slot = env.state.store slot) ∧
+      next.ctx = e2.ctx ∧
+      (∀ slot, slot ≠ flashFlagSlot addrs.controllerId → next.state.store slot = e2.state.store slot) := by
+  obtain ⟨prev, e1, e2, _, hSet, hAct, hOn, hOff⟩ := withFlashGuard_ok_elim hGuard
+  obtain ⟨hC1, hF1⟩ := flagSet_elim hSet
+  refine ⟨e1, e2, hAct, hC1, hF1, ?_⟩
+  cases hP : prev.getD false
+  · obtain ⟨hC, _, hF⟩ := flagRemove_elim (hOff hP); exact ⟨hC, hF⟩
+  · rw [hOn hP]; exact ⟨rfl, fun _ _ => rfl⟩
+
+theorem requireNotFlashLoaning_congr {addrs : ProtocolAddrs} {env1 env2 : EnvState}
+    (hCtx : env2.ctx = env1.ctx)
+    (hSlot : env2.state.store (flashFlagSlot addrs.controllerId) =
+      env1.state.store (flashFlagSlot addrs.controllerId)) :
+    requireNotFlashLoaning addrs env2 = requireNotFlashLoaning addrs env1 := by
+  unfold requireNotFlashLoaning; rw [flagGet_congr hCtx hSlot]
+
+private theorem okOrPanic_flagGet (env : EnvState) (ctrl : Auth.ContractId) :
+    OkOrPanic (flagGet env ctrl) := by
+  dsimp only [flagGet, HostBridge.storageGet]; split <;> [exact Or.inl ⟨_, rfl⟩; exact Or.inr rfl]
+
+private theorem okOrPanic_requireNotFlashLoaning (addrs : ProtocolAddrs) (env : EnvState) :
+    OkOrPanic (requireNotFlashLoaning addrs env) :=
+  okOrPanic_bind (okOrPanic_flagGet _ _) (fun _ => okOrPanic_requireCond _)
+
+local macro "step_noflash" : tactic =>
+  `(tactic| refine okOrPanic_bind_fail_panic (okOrPanic_requireNotFlashLoaning _ _) (fun _ => ?_))
+
+/-- When the flag is off on entry, a successful guarded call leaves it cleared. -/
+theorem withFlashGuard_clears_flag {α : Type} {addrs : ProtocolAddrs} {env next : EnvState}
+    {action : EnvState → Result (α × EnvState)} {res : α}
+    (hOff : requireNotFlashLoaning addrs env = ok ())
+    (hGuard : withFlashGuard addrs env action = ok (res, next)) :
+    next.state.store (flashFlagSlot addrs.controllerId) = none := by
+  obtain ⟨prev, _, e2, hGet, _, _, _, hRem⟩ := withFlashGuard_ok_elim hGuard
+  unfold requireNotFlashLoaning at hOff
+  rw [hGet, bind_ok] at hOff
+  have hP : prev.getD false = false := of_decide_eq_true (requireCond_eq_ok hOff)
+  exact (flagRemove_elim (hRem hP)).2.1
 
 private theorem withFlashGuard_ok {α : Type} {addrs : ProtocolAddrs} {env e1 e2 e3 : EnvState}
-    {action : EnvState → Result (α × EnvState)} {res : α} {fgOpt : Option Bool}
-    (hGet : storageGetOn env addrs.controllerId flashGuardCodec () = ok fgOpt)
-    (hFalse : fgOpt.getD false = false)
-    (hSet : storageSetOn env addrs.controllerId flashGuardCodec () true = ok e1)
+    {action : EnvState → Result (α × EnvState)} {res : α}
+    (hGet : flagGet env addrs.controllerId = ok none)
+    (hSet : flagSet env addrs.controllerId = ok e1)
     (hAct : action e1 = ok (res, e2))
-    (hRem : storageRemoveOn e2 addrs.controllerId flashGuardCodec () = ok e3) :
+    (hRem : flagRemove e2 addrs.controllerId = ok e3) :
     withFlashGuard addrs env action = ok (res, e3) := by
   unfold withFlashGuard
-  rw [hGet, bind_ok]
-  have hReq : requireCond (decide (fgOpt.getD false = false)) = ok () := by simp [hFalse, requireCond]
-  rw [hReq, bind_ok, hSet, bind_ok, hAct, bind_ok]
-  change (do let e3 ← storageRemoveOn e2 addrs.controllerId flashGuardCodec (); ok (res, e3)) = ok (res, e3)
-  rw [hRem, bind_ok]
+  simp only [hGet, hSet, hAct, bind_ok, Option.getD_none, Bool.false_eq_true, ↓reduceIte, hRem]
+
+/-! Temporary-slot frames for the cross-contract steps around the guard. The soroban-lean frames
+cover non-temporary slots only; these follow from its non-nonce SAC transfer frame. -/
+
+private theorem nestedSacTransfer_preserves_non_nonce {baseCtx : LedgerState.Context}
+    {tokenId : Auth.ContractId} {sender dest : StellarAsset.Address} {amt : Int}
+    {st nextSt : LedgerState.State}
+    (h : (nestedSacTransfer baseCtx tokenId sender dest amt).run st = (.ok (), nextSt))
+    (slot : Storage.Slot Auth.ContractId RuntimeVal) (hOut : slot.contract ≠ tokenId)
+    (hNN : ∀ key, slot ≠ LedgerState.nonceSlot key) :
+    nextSt.store slot = st.store slot := by
+  obtain ⟨childSt, hT, _, hSt, _⟩ := nestedSacTransfer_elim h
+  rw [hSt]
+  have hFr := StellarAsset.transfer_preserves_non_nonce_slots hT slot (fun owner hEq => hOut (by
+    have hc := congrArg Storage.Slot.contract hEq
+    simpa [withContractCtx, Storage.Context.slot] using hc)) hNN
+  simpa [LedgerState.pushAuthFrame] using hFr
+
+private theorem sacTransferOn_preserves_non_nonce {env next : EnvState} {tokenId : Auth.ContractId}
+    {sender dest : StellarAsset.Address} {amt : Int}
+    (h : sacTransferOn env tokenId sender dest amt = ok next)
+    (slot : Storage.Slot Auth.ContractId RuntimeVal) (hOut : slot.contract ≠ tokenId)
+    (hNN : ∀ key, slot ≠ LedgerState.nonceSlot key) :
+    next.state.store slot = env.state.store slot := by
+  obtain ⟨_, childSt, hT, _, hSt, _⟩ := sacTransferOn_elim h
+  rw [hSt]
+  have hFr := StellarAsset.transfer_preserves_non_nonce_slots hT slot (fun owner hEq => hOut (by
+    have hc := congrArg Storage.Slot.contract hEq
+    simpa [withContractCtx, Storage.Context.slot] using hc)) hNN
+  simpa [LedgerState.pushAuthFrame] using hFr
+
+private theorem invokeTransferWriteEmit_preserves_non_nonce {Key Value DecodeError : Type}
+    {env next : EnvState} {calleeId : Auth.ContractId} {func : String} {args : List RuntimeVal}
+    {tokenId : Auth.ContractId} {sender dest : StellarAsset.Address} {amt : Int}
+    {codec : Storage.Codec Key RuntimeVal Value RuntimeVal DecodeError}
+    {key : Key} {value : Value} {topic : String} {evData : RuntimeVal}
+    (h : invokeTransferWriteEmit env calleeId func args tokenId sender dest amt
+      codec key value topic evData = ok next)
+    (slot : Storage.Slot Auth.ContractId RuntimeVal) (hOutTok : slot.contract ≠ tokenId)
+    (hOutCallee : slot.contract ≠ calleeId) (hNN : ∀ key, slot ≠ LedgerState.nonceSlot key) :
+    next.ctx = env.ctx ∧ next.state.store slot = env.state.store slot := by
+  unfold invokeTransferWriteEmit at h
+  obtain ⟨⟨_, mid⟩, hInv, hRet⟩ := result_bind_ok h
+  simp only [ok.injEq] at hRet; subst next
+  obtain ⟨childSt, _, hRun, rfl⟩ := HostBridge.invokeContract_elim hInv
+  obtain ⟨⟨⟩, s1, hTr, hRun⟩ := exceptState_bind_ok hRun
+  obtain ⟨⟨⟩, s2, hSet, hRun⟩ := exceptState_bind_ok hRun
+  obtain ⟨⟨⟩, s3, hEv, hPure⟩ := exceptState_bind_ok hRun
+  dsimp only [ExceptT.run, nestedEmitEvent, Pure.pure, ExceptT.pure, StateT.pure] at hEv hPure
+  have hS3 : { s2 with events := Events.publish s2.events calleeId [.symbol topic.toUTF8] evData } = s3 :=
+    (Prod.mk.inj hEv).2
+  have hCh : s3 = childSt := (Prod.mk.inj hPure).2
+  subst hCh; subst hS3
+  refine ⟨rfl, ?_⟩
+  change s2.store slot = _
+  rw [(nestedStorageSet_elim hSet).2 slot (fun hEq => hOutCallee (congrArg Storage.Slot.contract hEq))]
+  exact nestedSacTransfer_preserves_non_nonce hTr slot hOutTok hNN
 
 private theorem bind_ok_pair {α β δ : Type} (x : α) (y : β) (f : α → β → Result δ) :
     (do let (a, b) ← ok (x, y); f a b) = f x y := by
@@ -3581,13 +3761,14 @@ def migrateWithdrawLegs (addrs : ProtocolAddrs) (blendPoolId : Auth.ContractId) 
     ok (stepRes.1 :: restRes.1, restRes.2)
 
 /-- Full Controller `migrate_blend` flow (`contracts/controller/src/strategies/migrate_blend.rs`):
-requires caller auth, non-empty request, allowlisted `blendPoolId`, unique debt assets,
+requires caller auth and no active flash loan (`require_authorized_caller`), non-empty request, allowlisted `blendPoolId`, unique debt assets,
 positive debt caps, debt-leg execution + refund reconciliation, withdraw-leg sweep + supply,
 WAD USD solvency finalization, and `"migrate_blend"` event emission. -/
 def migrateBlendFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Address)
     (env : EnvState) (req : MigrateBlendRequest) :
     Result ((AccountPositionState × List PoolMarketState × List PoolMarketState) × EnvState) := do
   let e1 ← HostBridge.requireAuth env caller
+  let () ← requireNotFlashLoaning addrs e1
   let () ← requireCond (decide ((req.debtLegs ≠ [] ∨ req.withdrawLegs ≠ []) ∧
     (req.debtLegs.map (·.tokenId)).Nodup ∧
     req.debtLegs.all (fun d => decide (0 < d.cap)) ∧
@@ -3619,7 +3800,7 @@ theorem migrateBlendFlow_empty_request_rollback (addrs : ProtocolAddrs)
     (hDebtEmpty : req.debtLegs = []) (hWithdrawEmpty : req.withdrawLegs = []) :
     HostBridge.runAtomic (migrateBlendFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold migrateBlendFlow
-  step_auth
+  step_auth; step_noflash
   simp [hDebtEmpty, hWithdrawEmpty]
 
 theorem migrateBlendFlow_nonpos_cap_rollback (addrs : ProtocolAddrs)
@@ -3627,7 +3808,7 @@ theorem migrateBlendFlow_nonpos_cap_rollback (addrs : ProtocolAddrs)
     (leg : BlendDebtLeg) (hMem : leg ∈ req.debtLegs) (hNonPos : leg.cap ≤ 0) :
     HostBridge.runAtomic (migrateBlendFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold migrateBlendFlow
-  step_auth
+  step_auth; step_noflash
   have hEx : decide (∀ x ∈ req.debtLegs, 0 < x.cap) = false := by
     simp only [decide_eq_false_iff_not, not_forall]; exact ⟨leg, hMem, by omega⟩
   simp [hEx]
@@ -3638,7 +3819,7 @@ theorem migrateBlendFlow_unapproved_pool_rollback (addrs : ProtocolAddrs)
     HostBridge.runAtomic (migrateBlendFlow addrs caller) env req = (.fail .panic, env) := by
   apply HostBridge.runAtomic_fail_rolls_back; unfold migrateBlendFlow
   rcases okOrPanic_requireAuth env caller with ⟨e1, h1⟩ | h1
-  · rw [h1, bind_ok]; step_cond
+  · rw [h1, bind_ok]; step_noflash; step_cond
     rcases okOrPanic_storageGetOn e1 addrs.controllerId blendPoolApprovedCodec req.blendPoolId with ⟨opt, hGet⟩ | hGet
     · rw [hGet, bind_ok]
       have h1NT : e1.state.store ⟨addrs.controllerId, .persistent, blendPoolApprovedCodec.encodeKey req.blendPoolId⟩ = none := by
@@ -3654,7 +3835,7 @@ private theorem migrateDebtLegStep_spec {addrs : ProtocolAddrs} {blendPoolId : A
     (hStep : migrateDebtLegStep addrs blendPoolId hubId env leg = ok (mOut, next)) :
     0 < leg.cap ∧ 0 ≤ leg.repayActual ∧ leg.repayActual ≤ leg.cap ∧ leg.cap ≤ leg.market.cash ∧
     mOut = { leg.market with cash := leg.market.cash - leg.repayActual, totalBorrowed := leg.market.totalBorrowed + leg.repayActual } ∧
-    next.state.store ⟨addrs.controllerId, .persistent, flashGuardCodec.encodeKey ()⟩ = none ∧
+    (requireNotFlashLoaning addrs env = ok () → next.state.store (flashFlagSlot addrs.controllerId) = none) ∧
     (∀ tok, TokenDisjointFromContracts addrs tok →
       sacBalOf tok next.state.store addrs.controllerId = sacBalOf tok env.state.store addrs.controllerId) ∧
     (∀ tok parties, TokenDisjointFromContracts addrs tok → tok ≠ blendPoolId →
@@ -3677,8 +3858,14 @@ private theorem migrateDebtLegStep_spec {addrs : ProtocolAddrs} {blendPoolId : A
   have hSwNePool := (dist_pairs hDist).2.1.2.1.symm
   have hSwNeCtrl := (dist_CSw hDist).symm
   obtain ⟨_, _, _, h2Eff, h2Sum, h2Other, h2Slot, _⟩ := invokeTransferWriteEmit_spec hTok.1 h2
-  obtain ⟨_, eG1, eG2, _, _, hGSet, hGAct, hGRem⟩ := withFlashGuard_ok_elim hGuard
-  have hGClear := storageRemoveOn_clears_slot hGRem
+  obtain ⟨eG1, eG2, hGAct, _, hG1Fr, _, hGPFr⟩ := withFlashGuard_frame hGuard
+  have hGClear : requireNotFlashLoaning addrs e2 = ok () →
+      eAfter.state.store (flashFlagSlot addrs.controllerId) = none :=
+    fun hOff => withFlashGuard_clears_flag hOff hGuard
+  have hOffEntry : requireNotFlashLoaning addrs env = ok () → requireNotFlashLoaning addrs e2 = ok () := fun h => by
+    obtain ⟨hc, hs⟩ := invokeTransferWriteEmit_preserves_non_nonce h2 (flashFlagSlot addrs.controllerId)
+      (fun h => hTok.2.1 h.symm) (fun h => hPoolNeCtrl h.symm) (flashFlagSlot_ne_nonce _)
+    rwa [requireNotFlashLoaning_congr hc hs]
   obtain ⟨eGrant, hGrant, hAct2⟩ := result_bind_ok hGAct; obtain ⟨res, hSub, hRetG⟩ := result_bind_ok hAct2
   simp only [ok.injEq, Prod.mk.injEq] at hRetG; obtain ⟨_, rfl⟩ := hRetG
   obtain ⟨_, hGrantStore, _⟩ := addInvokerTransferGrant_ok hGrant
@@ -3689,9 +3876,9 @@ private theorem migrateDebtLegStep_spec {addrs : ProtocolAddrs} {blendPoolId : A
   have hSubEff := (nestedSacTransfer_balance_effect hSubTr).2.2 hBlCtrl.symm
   dsimp only [LedgerState.pushAuthFrame] at hSubEff
   have hCtrlG1 : ∀ tok, TokenDisjointFromContracts addrs tok → ∀ p, sacBalOf tok eG1.state.store p = sacBalOf tok e2.state.store p :=
-    fun tok hT p => storageSetOn_preserves_sacBal hT.2.1.symm hGSet p
+    fun tok hT p => sacBalOf_eq_of_slot_eq (hG1Fr _ (by simp [flashFlagSlot]))
   have hCtrlAfter : ∀ tok, TokenDisjointFromContracts addrs tok → ∀ p, sacBalOf tok eAfter.state.store p = sacBalOf tok res.2.state.store p :=
-    fun tok hT p => storageRemoveOn_preserves_sacBal hT.2.1.symm hGRem p
+    fun tok hT p => sacBalOf_eq_of_slot_eq (hGPFr _ (by simp [flashFlagSlot]))
   have hSubCtrlDebt : sacBalOf leg.tokenId eAfter.state.store addrs.controllerId =
       sacBalOf leg.tokenId env.state.store addrs.controllerId + leg.cap - leg.repayActual := by
     rw [hCtrlAfter leg.tokenId hTok addrs.controllerId, hSubSt]; dsimp only [LedgerState.popAuthFrame]
@@ -3721,12 +3908,11 @@ private theorem migrateDebtLegStep_spec {addrs : ProtocolAddrs} {blendPoolId : A
   have hAfterAcct : ∀ aid, eAfter.state.store ⟨addrs.controllerId, .persistent, controllerAccountCodec.encodeKey aid⟩ =
       env.state.store ⟨addrs.controllerId, .persistent, controllerAccountCodec.encodeKey aid⟩ := fun aid => by
     have hRemNe : (⟨addrs.controllerId, .persistent, controllerAccountCodec.encodeKey aid⟩ : Storage.Slot Auth.ContractId RuntimeVal) ≠
-        ⟨addrs.controllerId, .persistent, flashGuardCodec.encodeKey ()⟩ := fun h => by
-      injection h with _ _ hk; simp [controllerAccountCodec, flashGuardCodec] at hk
-    rw [storageRemoveOn_preserves_other_slots hGRem _ hRemNe, hSubSt]; dsimp only [LedgerState.popAuthFrame]
+        flashFlagSlot addrs.controllerId := fun h => by simp [flashFlagSlot] at h
+    rw [hGPFr _ hRemNe, hSubSt]; dsimp only [LedgerState.popAuthFrame]
     rw [nestedSacTransfer_preserves_non_sac_slots hSubTr _ (by simp) (fun _ h => hTok.2.1 (congrArg Storage.Slot.contract h).symm)]
     dsimp only [LedgerState.pushAuthFrame]
-    rw [show eGrant.state.store _ = eG1.state.store _ by rw [hGrantStore], storageSetOn_preserves_other_slots hGSet _ hRemNe]
+    rw [show eGrant.state.store _ = eG1.state.store _ by rw [hGrantStore], hG1Fr _ hRemNe]
     exact h2Slot _ (by simp) (fun _ h => hTok.2.1 (congrArg Storage.Slot.contract h).symm) (fun h => hPoolNeCtrl.symm (congrArg Storage.Slot.contract h))
   have hSumAfter : ∀ tok parties, TokenDisjointFromContracts addrs tok → tok ≠ blendPoolId →
       parties.Nodup → addrs.poolId ∈ parties → addrs.controllerId ∈ parties → blendPoolId ∈ parties →
@@ -3745,8 +3931,10 @@ private theorem migrateDebtLegStep_spec {addrs : ProtocolAddrs} {blendPoolId : A
     have h3Eff := (sacTransferOn_balance_effect h3).2.2 hPoolNeCtrl.symm
     obtain ⟨_, h4Slot, h4Tok, _⟩ := invokeWriteEmit_spec h4
     refine ⟨hCapPos, hRepNonneg, hRepLe, hCapCash, by rw [hSubCtrlDebt]; congr 1 <;> omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · rw [h4Slot _ (fun h => hPoolNeCtrl.symm (congrArg Storage.Slot.contract h)),
-        sacTransferOn_preserves_non_sac_slots h3 _ (by simp) (fun _ h => hTok.2.1 (congrArg Storage.Slot.contract h).symm)]; exact hGClear
+    · intro hOff
+      rw [h4Slot _ (fun h => hPoolNeCtrl.symm (congrArg Storage.Slot.contract h)),
+        sacTransferOn_preserves_non_nonce h3 _ (fun h => hTok.2.1 h.symm) (flashFlagSlot_ne_nonce _)]
+      exact hGClear (hOffEntry hOff)
     · intro tok hT; rw [h4Tok tok hT.1 addrs.controllerId]
       by_cases hEq : tok = leg.tokenId
       · subst hEq; rw [h3Eff.1, hSubCtrlDebt]; omega
@@ -3765,7 +3953,7 @@ private theorem migrateDebtLegStep_spec {addrs : ProtocolAddrs} {blendPoolId : A
         sacTransferOn_preserves_non_sac_slots h3 _ (by simp) (fun _ h => hTok.2.1 (congrArg Storage.Slot.contract h).symm), hAfterAcct aid]
   · simp only [hRefPos, ↓reduceIte, ok.injEq, Prod.mk.injEq] at hStep; obtain ⟨rfl, rfl⟩ := hStep
     have hFull : leg.repayActual = leg.cap := by rw [hSubCtrlDebt] at hRefPos; omega
-    refine ⟨hCapPos, hRepNonneg, hRepLe, hCapCash, by congr 1 <;> omega, hGClear, ?_, hSumAfter, ?_,
+    refine ⟨hCapPos, hRepNonneg, hRepLe, hCapCash, by congr 1 <;> omega, fun hOff => hGClear (hOffEntry hOff), ?_, hSumAfter, ?_,
       fun tok hT hNe => hAfterOther tok addrs.poolId hT hNe, hAfterSw, hAfterAcct⟩
     · intro tok hT
       by_cases hEq : tok = leg.tokenId
@@ -3780,7 +3968,7 @@ private theorem migrateWithdrawLegStep_spec {addrs : ProtocolAddrs} {blendPoolId
     (hStep : migrateWithdrawLegStep addrs blendPoolId hubId env leg = ok (mOut, next)) :
     0 < leg.sweptAmount ∧ leg.minDeposit ≤ leg.sweptAmount ∧
     mOut = { leg.market with cash := leg.market.cash + leg.sweptAmount, totalSupplied := leg.market.totalSupplied + leg.sweptAmount } ∧
-    next.state.store ⟨addrs.controllerId, .persistent, flashGuardCodec.encodeKey ()⟩ = none ∧
+    (requireNotFlashLoaning addrs env = ok () → next.state.store (flashFlagSlot addrs.controllerId) = none) ∧
     (∀ tok, TokenDisjointFromContracts addrs tok →
       sacBalOf tok next.state.store addrs.controllerId = sacBalOf tok env.state.store addrs.controllerId) ∧
     (∀ tok parties, TokenDisjointFromContracts addrs tok → tok ≠ blendPoolId →
@@ -3800,8 +3988,11 @@ private theorem migrateWithdrawLegStep_spec {addrs : ProtocolAddrs} {blendPoolId
   obtain ⟨⟨⟩, _, hStep⟩ := result_bind_ok hStep
   obtain ⟨e3, h3, hStep⟩ := result_bind_ok hStep; obtain ⟨e4, h4, hRet⟩ := result_bind_ok hStep
   simp only [ok.injEq, Prod.mk.injEq] at hRet; obtain ⟨rfl, rfl⟩ := hRet
-  obtain ⟨_, eG1, eG2, _, _, hGSet, hGAct, hGRem⟩ := withFlashGuard_ok_elim hGuard
-  have hGClear := storageRemoveOn_clears_slot hGRem
+  obtain ⟨eG1, eG2, hGAct, _, hG1Fr, _, hGPFr⟩ := withFlashGuard_frame hGuard
+  have hGClear : requireNotFlashLoaning addrs env = ok () →
+      eAfter.state.store (flashFlagSlot addrs.controllerId) = none :=
+    fun hOff => withFlashGuard_clears_flag hOff hGuard
+  have hOffEntry : requireNotFlashLoaning addrs env = ok () → requireNotFlashLoaning addrs env = ok () := id
   obtain ⟨res, hSub, hRetG⟩ := result_bind_ok hGAct
   simp only [ok.injEq, Prod.mk.injEq] at hRetG; obtain ⟨_, rfl⟩ := hRetG
   obtain ⟨childSt, _, hSubRun, hSubSt⟩ := HostBridge.invokeContract_elim hSub
@@ -3814,9 +4005,9 @@ private theorem migrateWithdrawLegStep_spec {addrs : ProtocolAddrs} {blendPoolId
   have hSwNePool := (dist_pairs hDist).2.1.2.1.symm
   have hSwNeCtrl := (dist_CSw hDist).symm
   have hCtrlG1 : ∀ tok, TokenDisjointFromContracts addrs tok → ∀ p, sacBalOf tok eG1.state.store p = sacBalOf tok env.state.store p :=
-    fun tok hT p => storageSetOn_preserves_sacBal hT.2.1.symm hGSet p
+    fun tok hT p => sacBalOf_eq_of_slot_eq (hG1Fr _ (by simp [flashFlagSlot]))
   have hCtrlAfter : ∀ tok, TokenDisjointFromContracts addrs tok → ∀ p, sacBalOf tok eAfter.state.store p = sacBalOf tok res.2.state.store p :=
-    fun tok hT p => storageRemoveOn_preserves_sacBal hT.2.1.symm hGRem p
+    fun tok hT p => sacBalOf_eq_of_slot_eq (hGPFr _ (by simp [flashFlagSlot]))
   have hSubCtrlSw : sacBalOf leg.tokenId eAfter.state.store addrs.controllerId =
       sacBalOf leg.tokenId env.state.store addrs.controllerId + leg.sweptAmount := by
     rw [hCtrlAfter leg.tokenId hTok addrs.controllerId, hSubSt]; dsimp only [LedgerState.popAuthFrame]
@@ -3831,8 +4022,10 @@ private theorem migrateWithdrawLegStep_spec {addrs : ProtocolAddrs} {blendPoolId
   have h3Eff := (sacTransferOn_balance_effect h3).2.2 hPoolNeCtrl.symm
   obtain ⟨_, h4Slot, h4Tok, _⟩ := invokeWriteEmit_spec h4
   refine ⟨hSwPos, hMinLe, by rw [hSubCtrlSw]; congr 1 <;> omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [h4Slot _ (fun h => hPoolNeCtrl.symm (congrArg Storage.Slot.contract h)),
-      sacTransferOn_preserves_non_sac_slots h3 _ (by simp) (fun _ h => hTok.2.1 (congrArg Storage.Slot.contract h).symm)]; exact hGClear
+  · intro hOff
+    rw [h4Slot _ (fun h => hPoolNeCtrl.symm (congrArg Storage.Slot.contract h)),
+      sacTransferOn_preserves_non_nonce h3 _ (fun h => hTok.2.1 h.symm) (flashFlagSlot_ne_nonce _)]
+    exact hGClear (hOffEntry hOff)
   · intro tok hT; rw [h4Tok tok hT.1 addrs.controllerId]
     by_cases hEq : tok = leg.tokenId
     · subst hEq; rw [h3Eff.1, hSubCtrlSw]; omega
@@ -3853,13 +4046,12 @@ private theorem migrateWithdrawLegStep_spec {addrs : ProtocolAddrs} {blendPoolId
     · rw [sacTransferOn_preserves_other_token hEq h3 addrs.swapAggregatorId, hAfterOther tok addrs.swapAggregatorId hT hEq]
   · intro aid
     have hRemNe : (⟨addrs.controllerId, .persistent, controllerAccountCodec.encodeKey aid⟩ : Storage.Slot Auth.ContractId RuntimeVal) ≠
-        ⟨addrs.controllerId, .persistent, flashGuardCodec.encodeKey ()⟩ := fun h => by
-      injection h with _ _ hk; simp [controllerAccountCodec, flashGuardCodec] at hk
+        flashFlagSlot addrs.controllerId := fun h => by simp [flashFlagSlot] at h
     rw [h4Slot _ (fun h => hPoolNeCtrl.symm (congrArg Storage.Slot.contract h)),
       sacTransferOn_preserves_non_sac_slots h3 _ (by simp) (fun _ h => hTok.2.1 (congrArg Storage.Slot.contract h).symm),
-      storageRemoveOn_preserves_other_slots hGRem _ hRemNe, hSubSt]; dsimp only [LedgerState.popAuthFrame]
+      hGPFr _ hRemNe, hSubSt]; dsimp only [LedgerState.popAuthFrame]
     rw [nestedSacTransfer_preserves_non_sac_slots hSubTr _ (by simp) (fun _ h => hTok.2.1 (congrArg Storage.Slot.contract h).symm)]
-    dsimp only [LedgerState.pushAuthFrame]; exact storageSetOn_preserves_other_slots hGSet _ hRemNe
+    dsimp only [LedgerState.pushAuthFrame]; exact hG1Fr _ hRemNe
 
 private theorem migrateDebtLegs_spec {addrs : ProtocolAddrs} {blendPoolId : Auth.ContractId} {hubId : Nat}
     {env next : EnvState} {legs : List BlendDebtLeg} {mkts : List PoolMarketState}
@@ -3951,6 +4143,7 @@ theorem migrateBlendFlow_conservation_and_isolation (addrs : ProtocolAddrs)
         StellarAsset.intValue (req.withdrawLegs.map (·.sweptAmount)).sum, false, true⟩] := by
   unfold migrateBlendFlow at hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨⟨⟩, hC1, hFlow⟩ := result_bind_ok hFlow
   have ⟨hNonEmpty, hUniq, _, _, _, _, _⟩ := of_decide_eq_true (requireCond_eq_ok hC1)
   obtain ⟨appOpt, _, hFlow⟩ := result_bind_ok hFlow
@@ -4103,6 +4296,7 @@ def flashPositionMultiFlow (addrs : ProtocolAddrs) (caller : StellarAsset.Addres
     (env : EnvState) (req : FlashPositionMultiRequest) :
     Result ((AccountPositionState × PoolMarketState × List PoolMarketState × Int) × EnvState) := do
   let e1 ← HostBridge.requireAuth env caller
+  let () ← requireNotFlashLoaning addrs e1
   let () ← requireCond (req.debtMarket.isFlashloanable &&
     decide (0 < req.debtAmount ∧ req.debtAmount ≤ req.debtMarket.cash ∧
       req.receiverId ≠ addrs.poolId ∧ req.receiverId ≠ addrs.controllerId ∧
@@ -4150,7 +4344,7 @@ theorem flashPositionMultiFlow_refund_col_overlap_rollback (addrs : ProtocolAddr
     (caller : StellarAsset.Address) (env : EnvState) (req : FlashPositionMultiRequest)
     (c : FlashColLeg) (hCol : c ∈ req.collaterals) (hOverlap : c.tokenId ∈ req.refundAssets.map (·.tokenId)) :
     HostBridge.runAtomic (flashPositionMultiFlow addrs caller) env req = (.fail .panic, env) := by
-  apply HostBridge.runAtomic_fail_rolls_back; unfold flashPositionMultiFlow; step_auth
+  apply HostBridge.runAtomic_fail_rolls_back; unfold flashPositionMultiFlow; step_auth; step_noflash
   cases hC : (req.debtMarket.isFlashloanable &&
       decide (0 < req.debtAmount ∧ req.debtAmount ≤ req.debtMarket.cash ∧
         req.receiverId ≠ addrs.poolId ∧ req.receiverId ≠ addrs.controllerId ∧
@@ -4313,6 +4507,7 @@ theorem flashPositionMultiFlow_conservation_and_refund_isolation (addrs : Protoc
     (∀ r ∈ req.refundAssets, sumBalances r.tokenId next.state.store parties = sumBalances r.tokenId env.state.store parties) := by
   unfold flashPositionMultiFlow at hFlow
   obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow
+  obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
   obtain ⟨⟨⟩, hC, hFlow⟩ := result_bind_ok hFlow
   have hCond := requireCond_eq_ok hC; rw [Bool.and_eq_true] at hCond
   have hEnabled := hCond.1
@@ -4349,7 +4544,7 @@ theorem flashPositionMultiFlow_conservation_and_refund_isolation (addrs : Protoc
     · rw [sacTransferOn_preserves_other_token_sum hEq h3,
         sumBalances_congr fun p _ => h2Other tok hEq hT.1 p,
         sumBalances_congr fun p _ => requireAuth_preserves_sacBal h1 tok p]
-  obtain ⟨_, eG1, eG2, _, _, hGSet, hGAct, hGRem⟩ := withFlashGuard_ok_elim hGuard
+  obtain ⟨eG1, eG2, hGAct, _, hG1Fr, _, hGPFr⟩ := withFlashGuard_frame hGuard
   obtain ⟨resCb, hCb, hRetG⟩ := result_bind_ok hGAct
   simp only [ok.injEq, Prod.mk.injEq] at hRetG; obtain ⟨_, rfl⟩ := hRetG
   obtain ⟨childSt, _, hCbRun, hCbSt⟩ := HostBridge.invokeContract_elim hCb
@@ -4369,10 +4564,10 @@ theorem flashPositionMultiFlow_conservation_and_refund_isolation (addrs : Protoc
   have hDelivS := nestedTransferListToCtrl_spec hRecvNeCtrl hDelivNodup hDelivRun
   have hCtrlG1 : ∀ tok, TokenDisjointFromContracts addrs tok → ∀ p,
       sacBalOf tok eG1.state.store p = sacBalOf tok e3.state.store p :=
-    fun tok hT p => storageSetOn_preserves_sacBal hT.2.1.symm hGSet p
+    fun tok hT p => sacBalOf_eq_of_slot_eq (hG1Fr _ (by simp [flashFlagSlot]))
   have hCtrlAfter : ∀ tok, TokenDisjointFromContracts addrs tok → ∀ p,
       sacBalOf tok eAfterCb.state.store p = sacBalOf tok resCb.2.state.store p :=
-    fun tok hT p => storageRemoveOn_preserves_sacBal hT.2.1.symm hGRem p
+    fun tok hT p => sacBalOf_eq_of_slot_eq (hGPFr _ (by simp [flashFlagSlot]))
   have hAfterBal : ∀ tok amt, (tok, amt) ∈ delivList → 0 ≤ amt →
       TokenDisjointFromContracts addrs tok →
       sacBalOf tok eAfterCb.state.store addrs.controllerId = sacBalOf tok e3.state.store addrs.controllerId + amt := by
@@ -6582,7 +6777,7 @@ theorem stepProtocol_preserves_inv (st st' : ProtocolState) (s : ProtocolStep)
     obtain ⟨⟨⟨aOut, debtMkts, colMkts⟩, nextEnv⟩, hFlow, hRet⟩ := result_bind_ok hStep
     dsimp only at hRet; have hRet' := ok.injEq.mp hRet; subst hRet'
     unfold migrateBlendFlow at hFlow
-    obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
+    obtain ⟨e1, h1, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
     obtain ⟨_, _, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow
     obtain ⟨⟨dm, e2⟩, hDebt, hFlow⟩ := result_bind_ok hFlow; obtain ⟨⟨cm, e3⟩, hCol, hFlow⟩ := result_bind_ok hFlow
     obtain ⟨⟨⟩, _, hFlow⟩ := result_bind_ok hFlow; obtain ⟨e4, h4, hFlow⟩ := result_bind_ok hFlow
@@ -7465,18 +7660,66 @@ private theorem WitnessEnvInv.stepInvokeContract {env cid fr it bA bB} (h : Witn
   exact ⟨{ env with state := LedgerState.popAuthFrame childSt },
     by unfold HostBridge.invokeContract HostBridge.liftHost; rw [hCall]; rfl, ⟨h.ctxEq, hChildInv.popFrame⟩, rfl⟩
 
+private theorem WitnessEnvInv.flagGet_none {env cid fr it bA bB} (h : WitnessEnvInv env cid fr it bA bB)
+    (hNone : env.state.store (flashFlagSlot wCtrl) = none) : flagGet env wCtrl = ok none := by
+  have hEnf : Storage.enforce (withContractEnv env wCtrl).ctx.storage (flashFlagSlot wCtrl) .readOnly = .ok () := by
+    rw [withContractEnv, h.ctxEq]; rfl
+  unfold flagGet HostBridge.storageGet Storage.get Storage.has
+  simp only [withContractEnv, withContractCtx, Storage.has_contract_data_spec, Storage.Context.slot] at hEnf ⊢
+  simp [hEnf, Storage.valueAt, hNone, Except.map]
+
+private theorem WitnessEnvInv.stepFlagSet {env cid fr it bA bB} (h : WitnessEnvInv env cid fr it bA bB) :
+    ∃ next, flagSet env wCtrl = ok next ∧ WitnessEnvInv next cid fr it bA bB ∧
+      (∀ slot, slot ≠ flashFlagSlot wCtrl → next.state.store slot = env.state.store slot) := by
+  let slot : Storage.Slot Auth.ContractId RuntimeVal := flashFlagSlot wCtrl
+  let ttl := match env.state.store slot with | some p => p.liveUntilLedger | none => (withContractEnv env wCtrl).ctx.storage.ttlForNewEntry .temporary
+  let next : EnvState := { env with state := { env.state with store := Storage.updateSlot env.state.store slot (some ⟨flashGuardCodec.encodeValue true, ttl⟩) } }
+  have hBase := storageSet_ok (withContractEnv env wCtrl) .temporary flashGuardCodec () true (by rw [withContractEnv, h.ctxEq]; exact fun _ => rfl)
+  have hSet : flagSet env wCtrl = ok next := by
+    unfold flagSet
+    change (do let mid ← HostBridge.storageSet (withContractEnv env wCtrl) .temporary flashGuardCodec () true; ok { env with state := mid.state }) = ok next
+    rw [hBase.1]; simp only [bind_ok]; rfl
+  have hOther : ∀ s, s ≠ slot → next.state.store s = env.state.store s := fun s hNe => by
+    simp only [next, Storage.updateSlot]; exact ite_eq_right_iff.mpr fun hEq => absurd hEq hNe
+  have hNoRef : ∀ c ref, next.state.store ⟨c, .persistent, .executableTag ref⟩ = none := fun c ref => by
+    rw [hOther _ (by simp [slot, flashFlagSlot])]; exact h.stInv.wfA.noRef c ref
+  exact ⟨next, hSet, ⟨h.ctxEq, ⟨h.stInv.authEq, h.stInv.ttlEq,
+    h.stInv.wfA.of_other_contract_store h.stInv.noSigned rfl hNoRef (fun s hS => hOther s fun hE => (by decide : wTokA ≠ wCtrl) (by rw [← hS, hE])),
+    h.stInv.wfB.of_other_contract_store h.stInv.noSigned rfl hNoRef (fun s hS => hOther s fun hE => (by decide : wTokB ≠ wCtrl) (by rw [← hS, hE]))⟩⟩,
+    hOther⟩
+
+private theorem WitnessEnvInv.stepFlagRemove {env cid fr it bA bB} (h : WitnessEnvInv env cid fr it bA bB) :
+    ∃ next, flagRemove env wCtrl = ok next ∧ WitnessEnvInv next cid fr it bA bB ∧
+      next.state.store (flashFlagSlot wCtrl) = none ∧
+      (∀ slot, slot ≠ flashFlagSlot wCtrl → next.state.store slot = env.state.store slot) := by
+  let slot : Storage.Slot Auth.ContractId RuntimeVal := flashFlagSlot wCtrl
+  let next : EnvState := { env with state := { env.state with store := Storage.updateSlot env.state.store slot none } }
+  have hEnf : Storage.enforce (withContractEnv env wCtrl).ctx.storage slot .readWrite = .ok () := by rw [withContractEnv, h.ctxEq]; rfl
+  have hRem : flagRemove env wCtrl = ok next := by
+    unfold flagRemove HostBridge.storageRemove Storage.remove
+    simp only [Storage.delContractData, Storage.Context.slot, withContractEnv, withContractCtx] at hEnf ⊢
+    simp [liftStorageError, HostBridge.liftHost, hEnf, Except.map, Except.mapError, next, slot]
+  have hOther : ∀ s, s ≠ slot → next.state.store s = env.state.store s := fun s hNe => by
+    simp only [next, Storage.updateSlot]; exact ite_eq_right_iff.mpr fun hEq => absurd hEq hNe
+  have hNoRef : ∀ c ref, next.state.store ⟨c, .persistent, .executableTag ref⟩ = none := fun c ref => by
+    rw [hOther _ (by simp [slot, flashFlagSlot])]; exact h.stInv.wfA.noRef c ref
+  exact ⟨next, hRem, ⟨h.ctxEq, ⟨h.stInv.authEq, h.stInv.ttlEq,
+    h.stInv.wfA.of_other_contract_store h.stInv.noSigned rfl hNoRef (fun s hS => hOther s fun hE => (by decide : wTokA ≠ wCtrl) (by rw [← hS, hE])),
+    h.stInv.wfB.of_other_contract_store h.stInv.noSigned rfl hNoRef (fun s hS => hOther s fun hE => (by decide : wTokB ≠ wCtrl) (by rw [← hS, hE]))⟩⟩,
+    by simp [next, slot, Storage.updateSlot], hOther⟩
+
 private theorem WitnessEnvInv.stepWithFlashGuard {α : Type} {env cid fr it bA bB} (h : WitnessEnvInv env cid fr it bA bB)
     {action : EnvState → Result (α × EnvState)} {res : α}
     {fr' : List (Auth.Invocation RuntimeVal)} {it' : InvokerAuth.TrackerSet} {bA' bB' : Auth.ContractId → Int}
-    (hFgNone : env.state.store ⟨wCtrl, .persistent, flashGuardCodec.encodeKey ()⟩ = none)
+    (hFgNone : env.state.store (flashFlagSlot wCtrl) = none)
     (hAct : ∀ eG, WitnessEnvInv eG cid fr it bA bB → ∃ eA, action eG = ok (res, eA) ∧ WitnessEnvInv eA cid fr' it' bA' bB') :
     ∃ next, withFlashGuard wAddrs env action = ok (res, next) ∧ WitnessEnvInv next cid fr' it' bA' bB' ∧
-      next.state.store ⟨wCtrl, .persistent, flashGuardCodec.encodeKey ()⟩ = none := by
-  have hGet := h.storageGet_none (codec := flashGuardCodec) hFgNone
-  obtain ⟨e1, hSet, hInv1, _, _⟩ := h.stepStorageSetOn wCtrl flashGuardCodec () true (by decide) (by decide) (fun _ => by simp [flashGuardCodec])
+      next.state.store (flashFlagSlot wCtrl) = none := by
+  have hGet := h.flagGet_none hFgNone
+  obtain ⟨e1, hSet, hInv1, _⟩ := h.stepFlagSet
   obtain ⟨e2, hRun, hInv2⟩ := hAct e1 hInv1
-  obtain ⟨e3, hRem, hInv3, hClr, _⟩ := hInv2.stepStorageRemoveOn wCtrl flashGuardCodec () (by decide) (by decide)
-  exact ⟨e3, withFlashGuard_ok hGet rfl hSet hRun hRem, hInv3, hClr⟩
+  obtain ⟨e3, hRem, hInv3, hClr, _⟩ := hInv2.stepFlagRemove
+  exact ⟨e3, withFlashGuard_ok hGet hSet hRun hRem, hInv3, hClr⟩
 
 theorem controller_pool_supply_nonvacuous :
     let env := wEnv wCtrl wUser "supply" [wTransferGrant wTokB wUser wPool 1000]
@@ -8035,7 +8278,7 @@ theorem migrateBlendFlow_concrete_nonvacuous :
       sacBalOf wTokA env0.state.store wCtrl = 500 ∧
       migrateBlendFlow wAddrs (.contract wUser) env0 req = ok ((aOut, debtMkts, colMkts), next) ∧
       aOut.collateral = 2000 ∧ aOut.debt = 1000 ∧
-      next.state.store ⟨wCtrl, .persistent, flashGuardCodec.encodeKey ()⟩ = none ∧
+      next.state.store (flashFlagSlot wCtrl) = none ∧
       sacBalOf wTokA next.state.store wCtrl = 500 ∧ sacBalOf wTokB next.state.store wCtrl = 0 ∧
       sumBalances wTokA next.state.store wAddrs.allParties = sumBalances wTokA env0.state.store wAddrs.allParties ∧
       sumBalances wTokB next.state.store wAddrs.allParties = sumBalances wTokB env0.state.store wAddrs.allParties := by
@@ -8051,8 +8294,8 @@ theorem migrateBlendFlow_concrete_nonvacuous :
   obtain ⟨e2, h2, hI2, hO2⟩ := hI0.stepInvokeTransferWriteEmitB wPool "pool_borrow" [StellarAsset.intValue 1000]
     wCtrl 1000 poolMarketCodec ⟨1, wTokB⟩ dm1 "pool_migrate_borrow" (StellarAsset.intValue 1000)
     (by decide) (by decide) rfl rfl rfl rfl rfl (by w_party) (by w_party) (by decide) (by decide) (by w_fits) (by w_fits) (by w_fits) (fun _ => by simp [poolMarketCodec])
-  have hFg2 : e2.state.store ⟨wCtrl, .persistent, flashGuardCodec.encodeKey ()⟩ = none := by
-    rw [hO2 _ (by decide) (by decide), hO0 _ (by simp [flashGuardCodec, blendPoolApprovedCodec]), hOSetup _ (by decide)]
+  have hFg2 : e2.state.store (flashFlagSlot wCtrl) = none := by
+    rw [hO2 _ (by decide) (by decide), hO0 _ (by simp [flashFlagSlot, flashGuardCodec, blendPoolApprovedCodec]), hOSetup _ (by decide)]
     simp [wEnv, wStore, wCtrl, wTokA, wTokB]
   let subRepayInv : Auth.Invocation RuntimeVal := ⟨wSwap, "submit_repay", [StellarAsset.intValue 1000]⟩
   obtain ⟨eSub, hGuard1, hISub0, hFgSub⟩ := hI2.stepWithFlashGuard
@@ -8121,6 +8364,12 @@ theorem migrateBlendFlow_concrete_nonvacuous :
   let aOut : AccountPositionState := { wAccount with collateral := wAccount.collateral + 2000, debt := wAccount.debt + 1000 }
   obtain ⟨e5, h5, hI5, _, hO5⟩ := hI4.stepStorageSetOn wCtrl controllerAccountCodec 8 aOut (by decide) (by decide) (fun _ => by simp [controllerAccountCodec])
   obtain ⟨e6, h6, hI6, hO6⟩ := hI5.stepEmitEventOn wCtrl [.symbol "migrate_blend".toUTF8] (StellarAsset.intValue 2000)
+  have hFg0 : env0.state.store (flashFlagSlot wCtrl) = none := by
+    rw [hO0 _ (by simp [flashFlagSlot, flashGuardCodec, blendPoolApprovedCodec]), hOSetup _ (by decide)]
+    simp [wEnv, wStore, wCtrl, wTokA, wTokB]
+  have hNF0 : requireNotFlashLoaning wAddrs env0 = ok () := by
+    unfold requireNotFlashLoaning
+    rw [show wAddrs.controllerId = wCtrl from rfl, hI0.flagGet_none hFg0, bind_ok]; rfl
   have hFlow : migrateBlendFlow wAddrs (.contract wUser) env0 req = ok ((aOut, [dm1], [cm1]), e6) := by
     unfold migrateBlendFlow
     have hC0 : decide ((req.debtLegs ≠ [] ∨ req.withdrawLegs ≠ []) ∧
@@ -8135,7 +8384,7 @@ theorem migrateBlendFlow_concrete_nonvacuous :
       unfold migrateWithdrawLegs; rw [hWdLeg, bind_ok]; unfold migrateWithdrawLegs; rw [bind_ok]
     have hHealth : isHealthyUsdWad (wAccount.collateral + 2000) (wAccount.debt + 1000) wAccount.ltvBps WAD WAD 7 7 = true := by
       unfold isHealthyUsdWad assetUsdWad wAccount WAD BPS; decide
-    rw [hI0.requireAuth wUser rfl (by decide) rfl, bind_ok, hC0, requireCond_true, bind_ok,
+    rw [hI0.requireAuth wUser rfl (by decide) rfl, bind_ok, hNF0, bind_ok, hC0, requireCond_true, bind_ok,
         show storageGetOn env0 wAddrs.controllerId blendPoolApprovedCodec req.blendPoolId = ok (some true) from
           hI0.storageGet_some hAppSlot (by simp [blendPoolApprovedCodec]),
         bind_ok, Option.getD_some, show requireCond true = ok () from rfl, bind_ok,
@@ -8144,8 +8393,8 @@ theorem migrateBlendFlow_concrete_nonvacuous :
     rw [hHealth, requireCond_true, bind_ok,
         show storageSetOn e4 wAddrs.controllerId controllerAccountCodec 8 aOut = ok e5 from h5, bind_ok,
         show emitEventOn e5 wAddrs.controllerId [.symbol "migrate_blend".toUTF8] (StellarAsset.intValue 2000) = ok e6 from h6, bind_ok]
-  have hFgClear : e6.state.store ⟨wCtrl, .persistent, flashGuardCodec.encodeKey ()⟩ = none := by
-    rw [hO6, hO5 _ (by simp [flashGuardCodec, controllerAccountCodec]), hO4 _ (by decide), hO3 _ (by decide)]; exact hFgSw
+  have hFgClear : e6.state.store (flashFlagSlot wCtrl) = none := by
+    rw [hO6, hO5 _ (by simp [flashFlagSlot, flashGuardCodec, controllerAccountCodec]), hO4 _ (by decide), hO3 _ (by decide)]; exact hFgSw
   exact ⟨env0, aOut, [dm1], [cm1], e6, hBalA0, hFlow, rfl, rfl, hFgClear,
     by rw [hI6.balA (by w_party)]; decide, by rw [hI6.balB (by w_party)]; decide,
     hI6.sumA hI0 allParties_sub_all (by decide), hI6.sumB hI0 allParties_sub_all (by decide)⟩
@@ -8160,7 +8409,7 @@ theorem flashPositionMultiFlow_debt_refund_concrete_nonvacuous :
       sacBalOf wTokB env0.state.store wCtrl = 500 ∧
       flashPositionMultiFlow wAddrs (.contract wUser) env0 req = ok ((aOut, debtMktOut, colMkts, colAdded), next) ∧
       aOut.collateral = 2000 ∧ aOut.debt = 1000 ∧ colAdded = 2000 ∧
-      next.state.store ⟨wCtrl, .persistent, flashGuardCodec.encodeKey ()⟩ = none ∧
+      next.state.store (flashFlagSlot wCtrl) = none ∧
       sacBalOf wTokB next.state.store wCtrl = 500 ∧ sacBalOf wTokA next.state.store wCtrl = 0 ∧
       sumBalances wTokA next.state.store wAddrs.allParties = sumBalances wTokA env0.state.store wAddrs.allParties ∧
       sumBalances wTokB next.state.store wAddrs.allParties = sumBalances wTokB env0.state.store wAddrs.allParties := by
@@ -8175,7 +8424,7 @@ theorem flashPositionMultiFlow_debt_refund_concrete_nonvacuous :
     (by decide) (by decide) rfl rfl rfl rfl rfl (by w_party) (by w_party) (by decide) (by decide) (by w_fits) (by w_fits) (by w_fits) (fun _ => by simp [poolMarketCodec])
   obtain ⟨e3, h3, hI3, hO3⟩ := hI2.stepSacTransferDirectB wCtrl wSwap 1000
     rfl rfl (by decide) rfl rfl (by w_party) (by w_party) (by decide) (by decide) (by w_fits) (by w_fits) (by w_fits)
-  have hFg3 : e3.state.store ⟨wCtrl, .persistent, flashGuardCodec.encodeKey ()⟩ = none := by
+  have hFg3 : e3.state.store (flashFlagSlot wCtrl) = none := by
     rw [hO3 _ (by decide), hO2 _ (by decide) (by decide), hO0 _ (by decide)]; simp [wEnv, wStore, wCtrl, wTokA, wTokB]
   obtain ⟨eCb, hGuard, hICb, hFgCb⟩ := hI3.stepWithFlashGuard
     (action := fun eG => do
@@ -8229,6 +8478,11 @@ theorem flashPositionMultiFlow_debt_refund_concrete_nonvacuous :
     have hBB_3 : sacBalOf wTokB e3.state.store wCtrl = 500 := by rw [hI3.balB (by w_party)]; decide
     simp only [wAddrs, hBB_5, hBB_3, show (650 : Int) - 500 = 150 by decide,
       show ((150 : Int) > 0) = true by decide, ↓reduceIte, h6, refundListedAssets, bind_ok]
+  have hFg0 : env0.state.store (flashFlagSlot wCtrl) = none := by
+    rw [hO0 _ (by decide)]; simp [wEnv, wStore, wCtrl, wTokA, wTokB]
+  have hNF0 : requireNotFlashLoaning wAddrs env0 = ok () := by
+    unfold requireNotFlashLoaning
+    rw [show wAddrs.controllerId = wCtrl from rfl, hI0.flagGet_none hFg0, bind_ok]; rfl
   have hFlow : flashPositionMultiFlow wAddrs (.contract wUser) env0 req = ok ((aOut, debtMkt1, [colMkt1], 2000), e8) := by
     unfold flashPositionMultiFlow
     have hC0 : (req.debtMarket.isFlashloanable &&
@@ -8242,7 +8496,7 @@ theorem flashPositionMultiFlow_debt_refund_concrete_nonvacuous :
     have hOpen : decide (0 < aOut.collateral ∧ 0 < aOut.debt) = true := by unfold aOut wAccount; decide
     have hHeal : isHealthyUsdWad aOut.collateral aOut.debt aOut.ltvBps WAD WAD 7 7 = true := by
       unfold isHealthyUsdWad assetUsdWad aOut wAccount WAD BPS; decide
-    rw [hI0.requireAuth wUser rfl (by decide) rfl, bind_ok, hC0, requireCond_true, bind_ok]; dsimp only
+    rw [hI0.requireAuth wUser rfl (by decide) rfl, bind_ok, hNF0, bind_ok, hC0, requireCond_true, bind_ok]; dsimp only
     rw [show invokeTransferWriteEmit env0 wAddrs.poolId "pool_borrow" [StellarAsset.intValue req.debtAmount] req.debtTokenId
           (.contract wAddrs.poolId) (.contract wAddrs.controllerId) req.debtAmount poolMarketCodec ⟨req.hubId, req.debtTokenId⟩
           debtMkt1 "pool_flash_borrow" (StellarAsset.intValue req.debtAmount) = ok e2 from h2, bind_ok,
@@ -8254,8 +8508,8 @@ theorem flashPositionMultiFlow_debt_refund_concrete_nonvacuous :
     rw [hOpen, requireCond_true, bind_ok, hHeal, requireCond_true, bind_ok,
         show storageSetOn e6 wAddrs.controllerId controllerAccountCodec 9 aOut = ok e7 from h7, bind_ok,
         show emitEventOn e7 wAddrs.controllerId [.symbol "flash_position".toUTF8] (StellarAsset.intValue 0) = ok e8 from h8, bind_ok]
-  have hFgClear : e8.state.store ⟨wCtrl, .persistent, flashGuardCodec.encodeKey ()⟩ = none := by
-    rw [hO8, hO7 _ (by simp [flashGuardCodec, controllerAccountCodec]), hO6 _ (by decide), hO5 _ (by decide), hOCol1 _ (by decide)]; exact hFgCb
+  have hFgClear : e8.state.store (flashFlagSlot wCtrl) = none := by
+    rw [hO8, hO7 _ (by simp [flashFlagSlot, flashGuardCodec, controllerAccountCodec]), hO6 _ (by decide), hO5 _ (by decide), hOCol1 _ (by decide)]; exact hFgCb
   exact ⟨env0, aOut, debtMkt1, [colMkt1], 2000, e8, hBalB0, hFlow, rfl, rfl, rfl, hFgClear,
     by rw [hI8.balB (by w_party)]; decide, by rw [hI8.balA (by w_party)]; decide,
     hI8.sumA hI0 allParties_sub_all (by decide), hI8.sumB hI0 allParties_sub_all (by decide)⟩
