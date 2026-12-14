@@ -18,40 +18,6 @@ open OracleAeneas.Proofs
 
 /-! ## 1. I256 Host Correspondence -/
 
-theorem i256_from_i128_eq_sdk (env : Unit) (i : Std.I128) :
-    I256.from_i128 env i = ok (SorobanLean.SDK.Int256.I256.from_i128 i.bv).toInt :=
-  SorobanLeanAeneas.HostBridge.I256.from_i128_eq_sdk i
-
-theorem i256_to_i128_eq_bridge (v : Int) :
-    I256.to_i128 v = SorobanLeanAeneas.HostBridge.I256.to_i128 v := rfl
-
-theorem i256_add_eq_host (lhs rhs : Math.Word) :
-    I256.add lhs.toInt rhs.toInt =
-      SorobanLeanAeneas.HostBridge.I256.hostResult ((Math.i256_add lhs rhs).map BitVec.toInt) :=
-  SorobanLeanAeneas.HostBridge.I256.add_eq_host lhs rhs
-
-theorem i256_sub_eq_host (lhs rhs : Math.Word) :
-    I256.sub lhs.toInt rhs.toInt =
-      SorobanLeanAeneas.HostBridge.I256.hostResult ((Math.i256_sub lhs rhs).map BitVec.toInt) :=
-  SorobanLeanAeneas.HostBridge.I256.sub_eq_host lhs rhs
-
-theorem i256_mul_eq_host (lhs rhs : Math.Word) :
-    I256.mul lhs.toInt rhs.toInt =
-      SorobanLeanAeneas.HostBridge.I256.hostResult ((Math.i256_mul lhs rhs).map BitVec.toInt) :=
-  SorobanLeanAeneas.HostBridge.I256.mul_eq_host lhs rhs
-
-theorem i256_div_eq_host (lhs rhs : Math.Word) :
-    I256.div lhs.toInt rhs.toInt =
-      SorobanLeanAeneas.HostBridge.I256.hostResult ((Math.i256_div lhs rhs).map BitVec.toInt)
-        (SorobanLeanAeneas.HostBridge.I256.divisionError rhs.toInt) :=
-  SorobanLeanAeneas.HostBridge.I256.div_eq_host lhs rhs
-
-theorem i256_rem_eq_host (lhs rhs : Math.Word) :
-    I256.rem_euclid lhs.toInt rhs.toInt =
-      SorobanLeanAeneas.HostBridge.I256.hostResult ((Math.i256_rem_euclid lhs rhs).map BitVec.toInt)
-        (SorobanLeanAeneas.HostBridge.I256.divisionError rhs.toInt) :=
-  SorobanLeanAeneas.HostBridge.I256.rem_eq_host lhs rhs
-
 theorem i256_div_zero_error (lhs : Math.Word) :
     I256.div lhs.toInt 0 = fail .divisionByZero ∧
     Math.i256_div lhs 0#256 = .error .arithDomain :=
