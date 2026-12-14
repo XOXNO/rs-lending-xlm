@@ -15,7 +15,7 @@ This guide covers the day-to-day workflow for adding or updating Lean 4 proofs i
 | `lean/SorobanBridge/*.lean` | Host-arithmetic correspondence and stateful protocol flow proofs built on `SorobanLean` / `SorobanLeanAeneas` |
 | `lean/FixedPoint/` | Pure-integer rounding predicates (`IsFloor`, `IsCeil`, `IsHalfUp`) shared across libraries |
 | `lean/Audit.lean` | `#assert_standard_axioms` and `#assert_module_standard_axioms` |
-| `check_standins.py` | Verifies that any copied or stubbed Rust items still match production |
+| `check_standins.py` | Verifies that any copied or stubbed Rust items still match production (manifest `standins.json`, checker from soroban-lean) |
 | `sync_copies.py` | Syncs shared `RatesAeneas` math proofs into `PoolAeneas` and `ControllerAeneas` (`--check` in CI) |
 | `docs/*.md` | Human-readable theorem guides for each protocol area |
 
@@ -51,7 +51,7 @@ See [README.md](README.md#setup) for setting up `AENEAS_HOME`, Charon's Rust nig
 * **Use total-correctness Hoare triples.** Write `f args ⦃ r => P r ⦄` (meaning `f` succeeds without panicking and `P r` holds). When proving that invalid inputs are rejected, state the abort or `Err` return explicitly.
 * **Keep rounding specs division-free.** Instead of integer division, use `FixedPoint.Spec.IsFloor n d q` (`q * d ≤ n < q * d + d` for `d > 0`), `IsCeil`, and `IsHalfUp`. Multiplication-only inequalities compose cleanly with `omega` and `nlinarith`.
 * **Zero `sorry`, `admit`, `native_decide`, or extra axioms.** Every library root ends with `#assert_standard_axioms <Lib>` (which also catches orphaned `.lean` files not imported by the root), and every `SorobanBridge` file ends with `#assert_module_standard_axioms`. If a property is out of scope, document it honestly under **Not covered** in the area doc instead of axiomatizing it.
-* **Tie stand-ins to `check_standins.py`.** Always prefer `#[path]` includes. If an Aeneas limitation forces a local stand-in or opaque wrapper, register it in `check_standins.py` so any upstream edit immediately flags `run.sh`.
+* **Tie stand-ins to `check_standins.py`.** Always prefer `#[path]` includes. If an Aeneas limitation forces a local stand-in or opaque wrapper, register it in `standins.json` (checked by `check_standins.py`) so any upstream edit immediately flags `run.sh`.
 * **Ground hypotheses in real protocol invariants.** State assumptions in terms of production bounds (for example, `10^24 ≤ supply_index` via `SUPPLY_INDEX_FLOOR_RAW`) and note in the area doc why callers satisfy them.
 * **Document theorems for humans.** Give each public theorem a clear `/-- ... -/` docstring in Lean and summarize main entry-point theorems in `docs/<area>.md` alongside any `INV-*` IDs from `docs/reference/invariants.md`.
 

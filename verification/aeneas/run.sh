@@ -19,7 +19,9 @@ ROOT=$(pwd)
 
 : "${AENEAS_HOME:?set AENEAS_HOME to the unpacked Aeneas release (see README.md)}"
 
-# Production code the crates carry as copies (not `#[path]` includes).
+# Production code the crates carry as copies (not `#[path]` includes). The
+# checker is soroban-lean's, so fetch the pinned Lake dependencies first.
+(cd lean && lake exe cache get)
 ./check_standins.py
 # Proof files that are renamed copies of RatesAeneas proofs.
 ./sync_copies.py --check
