@@ -66,7 +66,7 @@ See [README.md](README.md#setup) for setting up `AENEAS_HOME`, Charon's Rust nig
 * **Unfolding constants for `omega`:** `omega` treats `def` constants like `I256.MIN` as opaque atoms, and generated Rust constants like `constants.production.shared.RAY` are marked `irreducible`. Unfold or rewrite them (`show MIN = -2^255 from rfl`, `unfold ...`) before calling `omega`.
 * **Scalar comparisons and constructors:** Rewrite scalar `<` / `≤` to `.val` inequalities with `IScalar.lt_equiv` / `IScalar.le_equiv`, grab bitwidth bounds from `x.hBounds`, and characterize `IScalar.tryMkOpt` via `IScalar.tryMkOpt_eq`.
 * **Avoid literal `10 ^ k` in lemma arguments:** Passing `(10 : Int) ^ k` directly into heavy typeclass/lemma arguments like `IScalar.tryMkOpt_eq` can stall elaboration; `generalize hx : (10 : Int) ^ k = x` first.
-* **Splitting `r ≠ 0` for nonlinear arithmetic:** `nlinarith` ignores `r ≠ 0`; split into `r < 0 ∨ 0 < r` (`lt_or_gt_of_ne`).
+* **Splitting `r ≠ 0` for nonlinear arithmetic:** `nlinarith` ignores `r ≠ 0`; split it into `r < 0 ∨ 0 < r` first.
 * **Avoid `simp` loops on divisibility:** `simp [Int.dvd_iff_emod_eq_zero]` loops against Mathlib's `EuclideanDomain.mod_eq_zero`; use `rw` or `simp only`.
 
 ---

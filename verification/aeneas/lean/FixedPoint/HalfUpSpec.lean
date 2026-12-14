@@ -1,6 +1,6 @@
 -- Division-free half-up and ties-away rounding specifications (`IsHalfUp`, `IsHalfAway`, `SegContrib`).
 import FixedPoint.Spec
-import SorobanLeanAeneas.Rounding
+import SorobanLeanAeneas.RoundingSigned
 
 open FixedPoint.Spec
 
@@ -12,6 +12,11 @@ def IsHalfUp (n d q : Int) : Prop :=
 def IsHalfAway (n d q : Int) : Prop :=
   if 0 ≤ n then IsHalfUp n d q else IsHalfUp (-n) d (-q)
 
+/-- `IsHalfUp` is soroban-lean's `Rounding.IsHalfUp` (same inequalities, rearranged). -/
+theorem isHalfUp_iff_rounding {n d q : Int} : IsHalfUp n d q ↔ SorobanLeanAeneas.Rounding.IsHalfUp n d q := by
+  unfold IsHalfUp SorobanLeanAeneas.Rounding.IsHalfUp
+  constructor <;> rintro ⟨h1, h2⟩ <;> constructor <;> linarith
+
 theorem IsHalfUp.iff_isFloor {n d q : Int} (hd : 0 < d) :
     IsHalfUp n d q ↔ IsFloor (2 * n + d) (2 * d) q := by
   unfold IsHalfUp IsFloor; rw [ite_eq_left (by omega)]
@@ -22,20 +27,16 @@ theorem IsHalfUp.unique {n d q₁ q₂ : Int} (hd : 0 < d)
   SorobanLeanAeneas.Rounding.isHalfUp_unique (num := n) hd ⟨by linarith [h₁.1], by linarith [h₁.2]⟩
     ⟨by linarith [h₂.1], by linarith [h₂.2]⟩
 
-theorem IsHalfUp.nonneg {n d q : Int} (hd : 0 < d) (hn : 0 ≤ n) (h : IsHalfUp n d q) : 0 ≤ q := by
-  unfold IsHalfUp at h; by_contra hq; nlinarith
+theorem IsHalfUp.nonneg {n d q : Int} (hd : 0 < d) (hn : 0 ≤ n) (h : IsHalfUp n d q) : 0 ≤ q :=
+  SorobanLeanAeneas.Rounding.IsHalfUp.nonneg hd hn (isHalfUp_iff_rounding.mp h)
 
 theorem IsHalfUp.mono {n₁ n₂ d q₁ q₂ : Int} (hd : 0 < d) (hn : n₁ ≤ n₂)
-    (h₁ : IsHalfUp n₁ d q₁) (h₂ : IsHalfUp n₂ d q₂) : q₁ ≤ q₂ := by
-  unfold IsHalfUp at h₁ h₂; by_contra h
-  nlinarith [mul_le_mul_of_nonneg_right (by omega : q₂ + 1 ≤ q₁) hd.le]
+    (h₁ : IsHalfUp n₁ d q₁) (h₂ : IsHalfUp n₂ d q₂) : q₁ ≤ q₂ :=
+  SorobanLeanAeneas.Rounding.IsHalfUp.mono hd hn (isHalfUp_iff_rounding.mp h₁) (isHalfUp_iff_rounding.mp h₂)
 
 theorem IsHalfUp.anti_div {n d₁ d₂ q₁ q₂ : Int} (hn : 0 ≤ n) (hd : 0 < d₁) (hdd : d₁ ≤ d₂)
-    (h₁ : IsHalfUp n d₁ q₁) (h₂ : IsHalfUp n d₂ q₂) : q₂ ≤ q₁ := by
-  have hq1 := IsHalfUp.nonneg hd hn h₁
-  unfold IsHalfUp at h₁ h₂; by_contra h
-  nlinarith [mul_le_mul_of_nonneg_right (by omega : q₁ + 1 ≤ q₂) (by omega : 0 ≤ d₂),
-    mul_le_mul_of_nonneg_left (by omega : 0 ≤ d₂ - d₁) (by omega : 0 ≤ 2 * q₁ + 1)]
+    (h₁ : IsHalfUp n d₁ q₁) (h₂ : IsHalfUp n d₂ q₂) : q₂ ≤ q₁ :=
+  SorobanLeanAeneas.Rounding.IsHalfUp.anti_div hn hd hdd (isHalfUp_iff_rounding.mp h₁) (isHalfUp_iff_rounding.mp h₂)
 
 theorem isHalfUp_tdiv (n d : Int) (hn : 0 ≤ n) (hd : 0 < d) :
     IsHalfUp n d (Int.tdiv (n + Int.tdiv d 2) d) := by
@@ -48,12 +49,11 @@ theorem isHalfUp_tdiv (n d : Int) (hn : 0 ≤ n) (hd : 0 < d) :
 theorem IsHalfUp.isHalfAway {n d q : Int} (hn : 0 ≤ n) (h : IsHalfUp n d q) : IsHalfAway n d q := by
   unfold IsHalfAway; rw [ite_eq_left hn]; exact h
 
-theorem IsHalfUp.exists (n d : Int) (hd : 0 < d) : ∃ q, IsHalfUp n d q := by
-  have hf := SorobanLeanAeneas.Rounding.ediv_isFloor (2 * n + d) (by omega : 0 < 2 * d)
-  exact ⟨(2 * n + d) / (2 * d), by linarith [hf.1], by linarith [hf.2]⟩
+theorem IsHalfUp.exists (n d : Int) (hd : 0 < d) : ∃ q, IsHalfUp n d q :=
+  let ⟨q, hq⟩ := SorobanLeanAeneas.Rounding.IsHalfUp.exists n hd; ⟨q, isHalfUp_iff_rounding.mpr hq⟩
 
-theorem IsHalfUp.mul_self (x d : Int) (hd : 0 < d) : IsHalfUp (x * d) d x := by
-  unfold IsHalfUp; constructor <;> nlinarith
+theorem IsHalfUp.mul_self (x d : Int) (hd : 0 < d) : IsHalfUp (x * d) d x :=
+  isHalfUp_iff_rounding.mpr (SorobanLeanAeneas.Rounding.IsHalfUp.mul_self x hd)
 
 theorem IsHalfUp.le_of_ratio_le_one {x y d q : Int} (hd : 0 < d) (hx : 0 ≤ x) (hy : 0 ≤ y)
     (hyd : y ≤ d) (h : IsHalfUp (x * y) d q) : 0 ≤ q ∧ q ≤ x :=
