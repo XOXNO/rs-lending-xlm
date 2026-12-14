@@ -9,4 +9,6 @@ description = "Signature-only stand-in for the slice of soroban-sdk that the poo
 path = "src/lib.rs"
 
 [dependencies]
-aeneas-pool-shim-macros = { path = "../shim-macros" }
+# Identity #[contracttype]/#[contracterror] from soroban-lean, at the commit
+# lean/lakefile.lean pins (fetched by `lake exe cache get`).
+aeneas-pool-shim-macros = { package = "soroban-sdk-aeneas-macros", path = "../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-macros" }

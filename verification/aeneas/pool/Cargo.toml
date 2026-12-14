@@ -8,7 +8,7 @@ description = "Compiles the production pool accounting code (contracts/pool/src)
 # Standalone workspace: never part of the root workspace, `make build`, or any
 # deployable Wasm, and separate from the rates crate one directory up.
 [workspace]
-members = [".", "shim", "shim-macros"]
+members = [".", "shim"]
 
 [lib]
 path = "src/lib.rs"
