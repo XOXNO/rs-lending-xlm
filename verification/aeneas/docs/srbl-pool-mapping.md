@@ -53,6 +53,20 @@ No theorem is subsumed, so this page proposes no deletion. Two gaps keep the 15 
 
 If SRBL closes gap 1, only the `cash` clause of these theorems becomes redundant. Each theorem has other clauses that no draft states, so keep the theorems.
 
+## Bridge to the extraction
+
+[`PoolAeneas/Proofs/SrblBridge.lean`](../lean/PoolAeneas/Proofs/SrblBridge.lean) closes gap 1 for the `cash` clause. It copies the six draft `step` functions and proves that each extracted leg gives the same `cash` as its draft:
+
+| Theorem | Draft | Extracted function |
+|---|---|---|
+| `supply_cash_refines_srbl` | Keyed2 | `ops.supply.apply` |
+| `borrow_cash_refines_srbl` | Keyed0 | `ops.borrow.accounting` |
+| `repay_cash_refines_srbl` | Keyed1 | `ops.repay.accounting` |
+| `withdraw_cash_refines_srbl` | Keyed3 | `ops.withdraw.accounting`, no withheld fee |
+| `withdraw_fee_cash_refines_srbl` | Keyed4, Keyed5 | `ops.withdraw.accounting`, withheld liquidation fee |
+
+The pre-state is the `cash` of the synced cache. `synced_cash_eq_stored` proves that it equals the stored `PoolStateRaw.cash`. The post-state is the `cash` of the snapshot that `Cache.commit` writes. Each theorem takes the hypotheses of the leg specification that it reuses.
+
 ## Per file
 
 | File | Partially covered | Protocol-specific |

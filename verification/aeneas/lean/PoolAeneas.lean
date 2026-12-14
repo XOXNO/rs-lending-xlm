@@ -43,6 +43,8 @@ import PoolAeneas.Proofs.ValueCeiling
 import PoolAeneas.Proofs.Reconciliation
 import PoolAeneas.Proofs.AllLegs
 import PoolAeneas.Proofs.NegativeInputs
+-- SRBL keyed drafts (cash) refined by the extracted legs.
+import PoolAeneas.Proofs.SrblBridge
 import Audit
 
 -- Fails the build on any `sorry`, `native_decide` or added axiom in this
