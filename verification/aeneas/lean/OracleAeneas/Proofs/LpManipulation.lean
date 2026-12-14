@@ -1,5 +1,6 @@
 import OracleAeneas.Proofs.Lp
 import OracleAeneas.Proofs.StableD
+import SorobanLeanAeneas.Tactics
 
 open Aeneas Aeneas.Std Result
 open FixedPoint.Spec FixedPoint.HalfUpSpec
@@ -10,13 +11,9 @@ set_option maxRecDepth 20000
 
 namespace OracleAeneas.Proofs
 
-private theorem ok_eq_inj {α : Type _} {a b : α} (h : (ok a : Result α) = ok b) : a = b := by
-  have hs : (ok a : Result α) ⦃ x => x = a ⦄ := by simp
-  rw [h, WP.spec_ok] at hs; exact hs.symm
-
 private theorem ok_ne_err_contradiction {α β : Type _} {e : β} {p : α}
     (h : (ok (core.result.Result.Err e) : Result (core.result.Result α β)) = ok (.Ok p)) : False := by
-  cases ok_eq_inj h
+  cases SorobanLeanAeneas.Tactics.unwrap_ok_inj h
 
 theorem fair_lp_price_wad_swap_exact_invariant (env : aeneas_oracle_shim.Env)
     (a b a' b' : oracle.lp.LpLeg) (s : oracle.lp.LpSupply)
@@ -133,7 +130,7 @@ theorem fair_lp_price_wad_swap_rounding_bound (env : aeneas_oracle_shim.Env)
             2 * ((K : Int) - 1) * 10 ^ 18) := by
   obtain ⟨va, vb, S, ha, hb, hS, _⟩ := fair_lp_ok_formula env a b s p hp
   obtain ⟨va', vb', S', ha', hb', hS', hfl'⟩ := fair_lp_ok_formula env a' b' s p' hp'
-  rw [show S' = S by rw [hS] at hS'; exact core.result.Result.Ok.inj (ok_eq_inj hS'.symm)] at hfl'
+  rw [show S' = S by rw [hS] at hS'; exact core.result.Result.Ok.inj (SorobanLeanAeneas.Tactics.unwrap_ok_inj hS'.symm)] at hfl'
   have hSpos : 0 < S.val := by
     refine try_amount_to_wad_pos s.total_shares s.decimals S ?_ hS
     by_contra hle; rw [fair_lp_price_wad_rejects_degenerate env a b s (by omega)] at hp
@@ -255,8 +252,8 @@ theorem fair_lp_price_wad_donation_balanced_bound (env : aeneas_oracle_shim.Env)
          p'.val * S.val ≤ (2 * va.val + vΔ_ceil) * 10 ^ 18)) := by
   obtain ⟨va, vb, S, ha, hb, hS, _⟩ := fair_lp_ok_formula env a b s p hp
   obtain ⟨va', vb', S', ha', hb', hS', hfl'⟩ := fair_lp_ok_formula env a' b s p' hp'
-  rw [show vb' = vb by rw [hb] at hb'; exact core.result.Result.Ok.inj (ok_eq_inj hb'.symm),
-      show S' = S by rw [hS] at hS'; exact core.result.Result.Ok.inj (ok_eq_inj hS'.symm)] at hfl'
+  rw [show vb' = vb by rw [hb] at hb'; exact core.result.Result.Ok.inj (SorobanLeanAeneas.Tactics.unwrap_ok_inj hb'.symm),
+      show S' = S by rw [hS] at hS'; exact core.result.Result.Ok.inj (SorobanLeanAeneas.Tactics.unwrap_ok_inj hS'.symm)] at hfl'
   have hsa := reserve_value_wad_spec env a; rw [ha, WP.spec_ok] at hsa
   have hsa' := reserve_value_wad_spec env a'
   rw [ha', WP.spec_ok, show a'.decimals = a.decimals by rw [ha'_eq],
@@ -613,8 +610,8 @@ theorem fair_stable_lp_price_wad_donation_bound (env : aeneas_oracle_shim.Env)
          p'.val * S.val ≤ (D1.val + Δ_wad + 5) * min a.price_wad.val b.price_wad.val)) := by
   obtain ⟨xa, xb, S, D1, ha, hb, hD1, hS, hSpos, _⟩ := fair_stable_lp_ok_formula env a b s amp p hp
   obtain ⟨xa', xb', S', D2, ha', hb', hD2, hS', _, hfl'⟩ := fair_stable_lp_ok_formula env a' b s amp p' hp'
-  rw [show xb' = xb by rw [hb] at hb'; exact core.result.Result.Ok.inj (ok_eq_inj hb'.symm)] at hD2
-  rw [show S' = S by rw [hS] at hS'; exact core.result.Result.Ok.inj (ok_eq_inj hS'.symm),
+  rw [show xb' = xb by rw [hb] at hb'; exact core.result.Result.Ok.inj (SorobanLeanAeneas.Tactics.unwrap_ok_inj hb'.symm)] at hD2
+  rw [show S' = S by rw [hS] at hS'; exact core.result.Result.Ok.inj (SorobanLeanAeneas.Tactics.unwrap_ok_inj hS'.symm),
       show a'.price_wad = a.price_wad by rw [ha'_eq]] at hfl'
   have hsa := try_amount_to_wad_spec a.reserve a.decimals; rw [ha, WP.spec_ok] at hsa
   have hsa' := try_amount_to_wad_spec a'.reserve a'.decimals
