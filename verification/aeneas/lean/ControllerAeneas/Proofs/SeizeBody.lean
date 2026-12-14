@@ -56,7 +56,7 @@ theorem sz_body_spec (env : Env) (tc opb tsu : math.fp.Wad) (rad sa : Bool)
   have grad : g.rad = rad := rfl
   have gsa : g.sa = sa := rfl
   unfold positions.liquidation.math.calculate_seized_collateral_loop.body
-  simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, bind_ok]
+  simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
   simp [cached_price_ok ctx k.asset pr hpr, cached_market_index_ok ctx k ir hir]
   have hD := hok.Dd_pos
   have hdec : (pr.asset_decimals.val : Nat) ≤ 18 := by rw [← gd]; exact hok.dec18
@@ -240,7 +240,7 @@ theorem sz_body_spec (env : Env) (tc opb tsu : math.fp.Wad) (rad sa : Bool)
     ⟨hf0, by simp only [UScalar.max, UScalarTy.numBits]; omega⟩ as ⟨fu, hfu⟩
   simp only [types.PriceFeedRaw.Insts.CoreConvertFromShared0PriceFeed.from,
     types.MarketIndexRaw.Insts.CoreConvertFromShared0MarketIndex.from, math.fp.Wad.raw,
-    math.fp.Ray.raw, bind_ok, aeneas_soroban_shim.Vec.push_back, WP.spec_ok]
+    math.fp.Ray.raw, bind_ok, aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, WP.spec_ok]
   refine ⟨_, u1, rfl, hu1, fun _ => ⟨_, rfl, rfl, hamt, ?_, hss, ?_, by rw [hfu, gf], by rw [gp],
     by rw [gd], by rw [gi]⟩, fun h => absurd hemit h⟩
   · rw [sz_i128_min_val, hre]; unfold SzLeg.PFee SzLeg.Bumped; congr 1

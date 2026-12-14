@@ -48,7 +48,7 @@ theorem scale_loop_nil (env : Env) (num den : math.fp.Wad) (acc : List types.Sei
     positions.liquidation.math.scale_seizures_to_received_loop [] env num den acc = ok acc := by
   unfold positions.liquidation.math.scale_seizures_to_received_loop; rw [loop]
   simp [positions.liquidation.math.scale_seizures_to_received_loop.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 
 theorem scale_loop_cons (env : Env) (num den : math.fp.Wad) (e : types.SeizeEntry)
     (l acc : List types.SeizeEntry) :
@@ -57,8 +57,8 @@ theorem scale_loop_cons (env : Env) (num den : math.fp.Wad) (e : types.SeizeEntr
           positions.liquidation.math.scale_seizures_to_received_loop l env num den (acc ++ [e'])) := by
   conv => lhs; unfold positions.liquidation.math.scale_seizures_to_received_loop; rw [loop]
   simp [positions.liquidation.math.scale_seizures_to_received_loop.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, scaleEntry,
-    aeneas_soroban_shim.Vec.push_back, lift, math.fp.Ray.raw,
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, scaleEntry,
+    aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, lift, math.fp.Ray.raw,
     positions.liquidation.math.scale_seizures_to_received_loop]
 
 structure SeizeEntryOk (e : types.SeizeEntry) : Prop where
@@ -123,12 +123,12 @@ theorem scale_seizures_to_received_spec (env : Env) (seized : List types.SeizeEn
   have hz : (math.fp.Wad.ZERO : Std.I128).val = 0 := by unfold math.fp.Wad.ZERO; rfl
   rw [wad_le]; simp only [bind_ok, hz]
   by_cases h0 : planned.val ≤ 0
-  · simp [h0, aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone]
+  · simp [h0, aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone, SorobanLeanAeneas.SdkModels.Vec.clone]
   · simp only [decide_eq_false h0, Bool.false_eq_true, ↓reduceIte, wad_ge, bind_ok]
     by_cases h1 : planned.val ≤ received.val
-    · simp [h1, aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone]
+    · simp [h1, aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone, SorobanLeanAeneas.SdkModels.Vec.clone]
     · simp only [decide_eq_false h1, Bool.false_eq_true, ↓reduceIte, bind_ok,
-        aeneas_soroban_shim.Vec.new, aeneas_soroban_shim.Vec.iter]
+        aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter]
       refine WP.spec_mono (scale_loop_spec env received planned hr (by omega) seized [] (hok (by omega))) ?_
       rintro out ⟨l', hout, hl'⟩; exact ⟨fun _ => by omega, fun _ => by simpa [hout] using hl'⟩
 

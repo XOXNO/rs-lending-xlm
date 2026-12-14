@@ -34,7 +34,7 @@ theorem check_bad_debt_after_liquidation_eq (env : Env) (ctx : context.Context) 
         positions.liquidation.bad_debt.execute_bad_debt_cleanup env ctx id acc totals
       else ok ctx := by
   unfold positions.liquidation.apply.check_bad_debt_after_liquidation
-  simp only [aeneas_soroban_shim.Map.is_empty, bind_ok, List.isEmpty_iff]
+  simp only [aeneas_soroban_shim.Map.is_empty, SorobanLeanAeneas.SdkModels.Map.is_empty, bind_ok, List.isEmpty_iff]
   by_cases he : (acc.borrow_positions : List _) = []
   · simp [he]
   · obtain ⟨b, hb, hs⟩ := SorobanLeanAeneas.ResultLemmas.spec_imp_eq_ok
@@ -79,7 +79,7 @@ theorem apply_repay_loop_nil (env : Env) (liq : aeneas_soroban_shim.Address) (ac
       ok (acc, ctx, acts, u) := by
   unfold positions.liquidation.apply.apply_liquidation_repayments_loop; rw [loop]
   simp [positions.liquidation.apply.apply_liquidation_repayments_loop.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 
 theorem apply_repay_loop_spec (env : Env) (liq : aeneas_soroban_shim.Address) (acc : types.Account)
     (ctx : context.Context) :
@@ -103,7 +103,7 @@ theorem apply_repay_loop_spec (env : Env) (liq : aeneas_soroban_shim.Address) (a
     have lbu' : legRecv liq e ≤ e.usd_wad.val := lbu
     unfold positions.liquidation.apply.apply_liquidation_repayments_loop; rw [loop]; dsimp only
     rw [positions.liquidation.apply.apply_liquidation_repayments_loop.body]
-    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, bind_ok]
+    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
     simp [positions.enforce_spoke_asset_flags, hflag, core.option.Option.map_or,
       payment_legs.transfer_amount_measured, ha, wad_from_same]
     rw [show transferReceived e.hub_asset.asset liq poolAddress e.amount = rcvOf liq e from rfl]
@@ -126,7 +126,7 @@ theorem apply_repay_loop_spec (env : Env) (liq : aeneas_soroban_shim.Address) (a
         validation.expect_invariant, core.option.Option.unwrap_or_else,
         types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from, positions.make_pool_action,
         core.convert.IntoFrom.into, types.ScaledPositionRaw.Insts.CoreConvertFromShared0DebtPosition.from,
-        math.fp.Ray.raw, aeneas_soroban_shim.Vec.push_back]
+        math.fp.Ray.raw, aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back]
       let pa : types.PoolAction :=
         { position := { scaled_amount := d.scaled_amount }, amount := rcvOf liq e, hub_asset := e.hub_asset }
       have hih := ih (acts ++ [pa]) u1 hrest (by omega) (by omega)
@@ -165,8 +165,8 @@ theorem apply_liquidation_repayments_eq (env : Env) (liq : aeneas_soroban_shim.A
   simp only at ha hc hu hxs
   refine ⟨u1, xs, by rw [hu, h0, zero_add], hf, ?_⟩
   unfold positions.liquidation.apply.apply_liquidation_repayments
-  simp [context.Context.cached_pool_address, aeneas_soroban_shim.Vec.new,
-    aeneas_soroban_shim.Vec.iter, hr, ha, hc, hxs]
+  simp [context.Context.cached_pool_address, aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new,
+    aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, hr, ha, hc, hxs]
 
 theorem legRecv_le_planned (liq : aeneas_soroban_shim.Address) (acc : types.Account)
     (repaid : List types.RepayEntry) (hok : ∀ e ∈ repaid, ApplyLegOK acc liq e) :

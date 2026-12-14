@@ -103,8 +103,8 @@ theorem iter_typed_positions_loop_cons (k : types.HubAssetKey) (r : types.Accoun
       let p ← types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from r
       storage.iter_typed_positions_loop m (out ++ [(k, p)])) := by
   conv => lhs; unfold storage.iter_typed_positions_loop; rw [loop]
-  simp [storage.iter_typed_positions_loop.body, aeneas_soroban_shim.Vec.push_back,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+  simp [storage.iter_typed_positions_loop.body, aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back,
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
     storage.iter_typed_positions_loop]
 
 theorem iter_typed_positions_loop_spec :
@@ -117,7 +117,7 @@ theorem iter_typed_positions_loop_spec :
   | nil =>
     intro out; unfold storage.iter_typed_positions_loop; rw [loop]
     simp [storage.iter_typed_positions_loop.body,
-      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
   | cons e m ih =>
     intro out; obtain ⟨k, r⟩ := e; rw [iter_typed_positions_loop_cons]
     step with account_position_from_spec r as ⟨p, hp1, hp2, hp3, hp4, hp5⟩
@@ -127,8 +127,8 @@ theorem iter_typed_positions_loop_spec :
 theorem iter_typed_positions_spec (m : aeneas_soroban_shim.Map types.HubAssetKey types.AccountPositionRaw) :
     storage.iter_typed_positions m ⦃ l => List.Forall₂ TypedOf m l ⦄ := by
   unfold storage.iter_typed_positions
-  simp only [aeneas_soroban_shim.Map.iter, aeneas_soroban_shim.Vec.new, bind_ok,
-    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter]
+  simp only [aeneas_soroban_shim.Map.iter, SorobanLeanAeneas.SdkModels.Map.iter, aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, bind_ok,
+    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter]
   step with iter_typed_positions_loop_spec m [] as ⟨r, l, hl, hf⟩
   simpa [hl] using hf
 
@@ -138,8 +138,8 @@ theorem iter_debt_positions_loop_cons (k : types.HubAssetKey) (r : types.DebtPos
     storage.iter_debt_positions_loop ((k, r) :: m) out =
       storage.iter_debt_positions_loop m (out ++ [(k, { scaled_amount := r.scaled_amount })]) := by
   conv => lhs; unfold storage.iter_debt_positions_loop; rw [loop]
-  simp [storage.iter_debt_positions_loop.body, aeneas_soroban_shim.Vec.push_back,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+  simp [storage.iter_debt_positions_loop.body, aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back,
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
     types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from,
     storage.iter_debt_positions_loop]
 
@@ -153,7 +153,7 @@ theorem iter_debt_positions_loop_spec :
   | nil =>
     intro out; unfold storage.iter_debt_positions_loop; rw [loop]
     simp [storage.iter_debt_positions_loop.body,
-      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
   | cons e m ih =>
     intro out; obtain ⟨k, dr⟩ := e; rw [iter_debt_positions_loop_cons]
     step with ih (out ++ [(k, { scaled_amount := dr.scaled_amount })]) as ⟨res, hres⟩
@@ -163,8 +163,8 @@ theorem iter_debt_positions_spec (m : aeneas_soroban_shim.Map types.HubAssetKey 
     storage.iter_debt_positions m ⦃ l =>
       l = (m : List _).map (fun e => (e.1, ({ scaled_amount := e.2.scaled_amount } : types.DebtPosition))) ⦄ := by
   unfold storage.iter_debt_positions
-  simp only [aeneas_soroban_shim.Map.iter, aeneas_soroban_shim.Vec.new, bind_ok,
-    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter]
+  simp only [aeneas_soroban_shim.Map.iter, SorobanLeanAeneas.SdkModels.Map.iter, aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, bind_ok,
+    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter]
   step with iter_debt_positions_loop_spec m [] as ⟨r, hr⟩
   simpa using hr
 

@@ -1814,14 +1814,14 @@ private theorem scale_seizures_to_received_hub_assets
   unfold positions.liquidation.math.scale_seizures_to_received at h
   rw [ControllerAeneas.Proofs.wad_le] at h; simp only [bind_ok] at h
   by_cases hPlanNonPos : repUsd.val ≤ (math.fp.Wad.ZERO : Std.I128).val
-  · simp only [hPlanNonPos, decide_true, ↓reduceIte, aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone, ok.injEq] at h
+  · simp only [hPlanNonPos, decide_true, ↓reduceIte, aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone, SorobanLeanAeneas.SdkModels.Vec.clone, ok.injEq] at h
     subst h; exact fun y hy => ⟨y, hy, rfl⟩
   · simp only [hPlanNonPos, decide_false, Bool.false_eq_true, ↓reduceIte, ControllerAeneas.Proofs.wad_ge, bind_ok] at h
     by_cases hGe : repUsd.val ≤ rcvUsd.val
-    · simp only [hGe, decide_true, ↓reduceIte, aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone, ok.injEq] at h
+    · simp only [hGe, decide_true, ↓reduceIte, aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone, SorobanLeanAeneas.SdkModels.Vec.clone, ok.injEq] at h
       subst h; exact fun y hy => ⟨y, hy, rfl⟩
     · simp only [hGe, decide_false, Bool.false_eq_true, ↓reduceIte,
-        aeneas_soroban_shim.Vec.new, aeneas_soroban_shim.Vec.iter, bind_ok] at h
+        aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, aeneas_soroban_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok] at h
       have hLoopInv : ∀ (l acc : List types.SeizeEntry),
           (∀ y ∈ acc, ∃ x ∈ seized, y.hub_asset = x.hub_asset) → (∀ x ∈ l, x ∈ seized) →
           positions.liquidation.math.scale_seizures_to_received_loop l () rcvUsd repUsd acc = ok scaled →
@@ -3066,23 +3066,23 @@ private theorem wAgg_two_same :
       ok (.cont ([(ControllerAeneas.Proofs.exKey, 500#i128)],
         [ControllerAeneas.Proofs.exKey], [(ControllerAeneas.Proofs.exKey, 1000#i128)])) := by
     simp [payment_legs.aggregate_positive_payments_loop0.body,
-      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
       types.HubAssetKey.Insts.CoreCloneClone.clone, aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone,
-      core.clone.impls.CloneU32.clone, lift, aeneas_soroban_shim.Map.get, hv1,
-      aeneas_soroban_shim.Vec.push_back, aeneas_soroban_shim.Map.set, hEta]
+      core.clone.impls.CloneU32.clone, lift, aeneas_soroban_shim.Map.get, SorobanLeanAeneas.SdkModels.Map.get, hv1,
+      aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, aeneas_soroban_shim.Map.set, hEta]
   have hB2 : payment_legs.aggregate_positive_payments_loop0.body ()
       [(ControllerAeneas.Proofs.exKey, 500#i128)]
       [ControllerAeneas.Proofs.exKey] [(ControllerAeneas.Proofs.exKey, 1000#i128)] =
       ok (.cont ([], [ControllerAeneas.Proofs.exKey], [(ControllerAeneas.Proofs.exKey, 1500#i128)])) := by
     simp [payment_legs.aggregate_positive_payments_loop0.body,
-      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
       types.HubAssetKey.Insts.CoreCloneClone.clone, aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone,
-      core.clone.impls.CloneU32.clone, lift, aeneas_soroban_shim.Map.get, hEta, hv2, aeneas_soroban_shim.Map.set]
+      core.clone.impls.CloneU32.clone, lift, aeneas_soroban_shim.Map.get, SorobanLeanAeneas.SdkModels.Map.get, hEta, hv2, aeneas_soroban_shim.Map.set]
   have hB3 : payment_legs.aggregate_positive_payments_loop0.body ()
       [] [ControllerAeneas.Proofs.exKey] [(ControllerAeneas.Proofs.exKey, 1500#i128)] =
       ok (.done ([ControllerAeneas.Proofs.exKey], [(ControllerAeneas.Proofs.exKey, 1500#i128)])) := by
     simp [payment_legs.aggregate_positive_payments_loop0.body,
-      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
   have hStep0 : payment_legs.aggregate_positive_payments_loop0
       [(ControllerAeneas.Proofs.exKey, 1000#i128), (ControllerAeneas.Proofs.exKey, 500#i128)] () [] [] =
       ok ([ControllerAeneas.Proofs.exKey], [(ControllerAeneas.Proofs.exKey, 1500#i128)]) := by
@@ -3094,25 +3094,25 @@ private theorem wAgg_two_same :
       [(ControllerAeneas.Proofs.exKey, 1500#i128)] [ControllerAeneas.Proofs.exKey] [] =
       ok (.cont ([], [(ControllerAeneas.Proofs.exKey, 1500#i128)])) := by
     simp [payment_legs.aggregate_positive_payments_loop1.body,
-      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next,
+      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
       types.HubAssetKey.Insts.CoreCloneClone.clone, aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone,
-      core.clone.impls.CloneU32.clone, lift, aeneas_soroban_shim.Map.get, hEta,
-      validation.expect_invariant, core.option.Option.unwrap_or_else, aeneas_soroban_shim.Vec.push_back]
+      core.clone.impls.CloneU32.clone, lift, aeneas_soroban_shim.Map.get, SorobanLeanAeneas.SdkModels.Map.get, hEta,
+      validation.expect_invariant, core.option.Option.unwrap_or_else, aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back]
   have hBL1b : payment_legs.aggregate_positive_payments_loop1.body ()
       [(ControllerAeneas.Proofs.exKey, 1500#i128)] [] [(ControllerAeneas.Proofs.exKey, 1500#i128)] =
       ok (.done [(ControllerAeneas.Proofs.exKey, 1500#i128)]) := by
     simp [payment_legs.aggregate_positive_payments_loop1.body,
-      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+      aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
   have hLoop1 : payment_legs.aggregate_positive_payments_loop1 [ControllerAeneas.Proofs.exKey] ()
       [(ControllerAeneas.Proofs.exKey, 1500#i128)] [] = ok [(ControllerAeneas.Proofs.exKey, 1500#i128)] := by
     unfold payment_legs.aggregate_positive_payments_loop1
     rw [loop]; dsimp only; simp only [hBL1a, bind_ok]
     rw [loop]; dsimp only; simp only [hBL1b, bind_ok]
   unfold payment_legs.aggregate_positive_payments
-  simp [validation.require_non_empty_payments, aeneas_soroban_shim.Vec.is_empty, massert,
-    aeneas_soroban_shim.Vec.new, aeneas_soroban_shim.Map.new,
-    ControllerShared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter,
-    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter]
+  simp [validation.require_non_empty_payments, aeneas_soroban_shim.Vec.is_empty, SorobanLeanAeneas.SdkModels.Vec.is_empty, massert,
+    aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, aeneas_soroban_shim.Map.new, SorobanLeanAeneas.SdkModels.Map.new,
+    ControllerShared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter,
+    aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter]
   rw [hStep0, bind_ok]; exact hLoop1
 
 theorem full_close_overpayment_host_nonvacuous :

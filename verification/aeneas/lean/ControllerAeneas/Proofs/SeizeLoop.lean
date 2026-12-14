@@ -51,7 +51,7 @@ theorem sz_loop_nil (env : Env) (tc : math.fp.Wad) (rad sa : Bool) (ctx : contex
       = ok (ctx, seized, uns) := by
   unfold positions.liquidation.math.calculate_seized_collateral_loop; rw [loop]
   simp [positions.liquidation.math.calculate_seized_collateral_loop.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 
 theorem sz_loop_spec (env : Env) (tc opb tsu : math.fp.Wad) (rad sa : Bool) (ctx : context.Context) :
     ∀ (L : List (types.HubAssetKey × types.AccountPosition)) (seized : List types.SeizeEntry)
@@ -127,7 +127,7 @@ theorem calculate_seized_collateral_spec (env : Env) (acc : types.Account) (tc :
       r.1.2.val = lsum (fun e => (planLeg ctx tc.val rep e).Uns) acc.supply_positions * 10^18 /
         szOpb rep.bonus.val ⦄ := by
   unfold positions.liquidation.math.calculate_seized_collateral
-  simp only [aeneas_soroban_shim.Vec.new, wad_le, sz_wad_zero_val, bind_ok,
+  simp only [aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, wad_le, sz_wad_zero_val, bind_ok,
     show ¬ (tc.val ≤ 0) by omega, decide_false, Bool.false_eq_true, ↓reduceIte]
   step with bps_to_wad_spec env rep.bonus hb0 hb as ⟨w, hw⟩
   step with sz_wad_checked_add_val env math.fp.Wad.ONE w
@@ -165,6 +165,6 @@ theorem calculate_seized_collateral_no_collateral (env : Env) (acc : types.Accou
     positions.liquidation.math.calculate_seized_collateral env acc tc rep ctx =
       ok ((([] : List types.SeizeEntry), math.fp.Wad.ZERO), ctx) := by
   unfold positions.liquidation.math.calculate_seized_collateral
-  simp [aeneas_soroban_shim.Vec.new, sz_wad_zero_val, htc]
+  simp [aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, sz_wad_zero_val, htc]
 
 end ControllerAeneas.Proofs

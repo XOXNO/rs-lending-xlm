@@ -342,7 +342,7 @@ theorem normalize_repayment_plan_spec (env : Env) (acc : types.Account)
           fun hC hf => ⟨I.val, by rw [hfc] at hf; simpa using hf, by rw [← hsum]; exact hsol hf hC⟩⟩ :
           NormSpec ctx acc P env snap bb curve res.1)
   unfold positions.liquidation.math.normalize_repayment_plan
-  simp only [aeneas_soroban_shim.Vec.new, bind_ok, hcalc, hest, wad_lt, wad_ge, wad_gt, Std.uncurry_apply_pair]
+  simp only [aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, bind_ok, hcalc, hest, wad_lt, wad_ge, wad_gt, Std.uncurry_apply_pair]
   by_cases hins : snap.total_collateral.val < snap.total_debt.val
   · rw [ite_eq_left (by simpa using hins)]; simp only [bind_ok, Std.uncurry_apply_pair]
     exact go q ctx hq0 fun _ => rfl

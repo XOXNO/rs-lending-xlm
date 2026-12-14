@@ -112,7 +112,7 @@ theorem bonus_loop_nil (env : Env) (ctx : context.Context) (c : math.fp.Wad)
     positions.liquidation.math.get_account_bonus_params_loop [] env ctx c a r = ok (ctx, a, r) := by
   unfold positions.liquidation.math.get_account_bonus_params_loop; rw [loop]
   simp [positions.liquidation.math.get_account_bonus_params_loop.body,
-    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next]
+    aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 
 theorem bonus_loop_spec (env : Env) (ctx : context.Context) (c : math.fp.Wad) (hcpos : 0 < c.val) :
     ∀ (L : List (types.HubAssetKey × types.AccountPosition)) (a : math.fp.Bps) (r : math.fp.Wad),
@@ -141,7 +141,7 @@ theorem bonus_loop_spec (env : Env) (ctx : context.Context) (c : math.fp.Wad) (h
     rw [lsum_cons] at hfit
     unfold positions.liquidation.math.get_account_bonus_params_loop; rw [loop]; dsimp only
     rw [positions.liquidation.math.get_account_bonus_params_loop.body]
-    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, bind_ok]
+    simp only [aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
     simp [hfeed, hmi]
     step with pv_val env pos.scaled_amount mi.supply_index feed.price hvd' as ⟨v, hv⟩
     have hprod' : pos.liquidation_bonus.val * v.val = bonW ctx (k, pos) := by rw [mul_comm, hv, ← hch]; rfl

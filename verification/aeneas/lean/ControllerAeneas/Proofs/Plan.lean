@@ -92,7 +92,7 @@ theorem pl_body_rets (env : Env) (tc opb tsu : math.fp.Wad) (rad sa : Bool)
   intro ss hss
   iterate 2 (refine Rets.bind_any fun _ => ?_)
   refine Rets.ite (fun _ => Rets.ok ⟨_, _, _, rfl, Or.inl rfl⟩) (fun hss0 => ?_)
-  simp only [math.fp.Ray.raw, aeneas_soroban_shim.Vec.push_back, bind_ok]
+  simp only [math.fp.Ray.raw, aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, bind_ok]
   have hpos : 0 < ss.val := by omega
   rets_all first
     | exact Rets.ok ⟨_, _, _, rfl, Or.inl rfl⟩
@@ -176,7 +176,7 @@ theorem calculate_seized_collateral_seized_le_held (env : Env) (acc : types.Acco
       (fun r => SeizedFrom Prod.fst heldRaw
         (acc.supply_positions : List (types.HubAssetKey × types.AccountPositionRaw)) r.1.1) := by
   unfold positions.liquidation.math.calculate_seized_collateral
-  simp only [aeneas_soroban_shim.Vec.new, wad_le, bind_ok, decide_eq_true_eq]
+  simp only [aeneas_soroban_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, wad_le, bind_ok, decide_eq_true_eq]
   refine Rets.ite (fun _ => Rets.ok (SeizedFrom.nil _)) (fun _ => ?_)
   refine Rets.bind_any fun _ => Rets.bind_any fun o => Rets.bind_any fun t => ?_
   refine Rets.bind (fun L => List.Forall₂ TypedOf acc.supply_positions L)

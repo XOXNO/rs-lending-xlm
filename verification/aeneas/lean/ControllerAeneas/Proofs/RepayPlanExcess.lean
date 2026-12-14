@@ -280,12 +280,12 @@ theorem excess_loop_spec (env : Env) (L : List types.RepayEntry) (r0 : List type
     step as ⟨idx1, hidx1⟩
     have hi1 : idx1.val = i := by omega
     have hget : aeneas_soroban_shim.Vec.get (L.take i ++ e :: T) idx1 = ok (some e) := by
-      simp only [aeneas_soroban_shim.Vec.get, hi1]; rw [← hlen]; simp
+      simp only [aeneas_soroban_shim.Vec.get, SorobanLeanAeneas.SdkModels.Vec.get, hi1]; rw [← hlen]; simp
     have hrm : aeneas_soroban_shim.Vec.remove (L.take i ++ e :: T) idx1 = ok (some (), L.take i ++ T) := by
-      simp only [aeneas_soroban_shim.Vec.remove, hi1]
+      simp only [aeneas_soroban_shim.Vec.remove, SorobanLeanAeneas.SdkModels.Vec.remove, hi1]
       rw [List.eraseIdx_append_of_length_le (by omega)]; simp [hlen]
     have hset : ∀ x, aeneas_soroban_shim.Vec.set (L.take i ++ e :: T) idx1 x = ok (L.take i ++ x :: T) := fun x => by
-      simp only [aeneas_soroban_shim.Vec.set, hi1]; rw [List.set_append_right _ _ (by omega)]; simp [hlen]
+      simp only [aeneas_soroban_shim.Vec.set, SorobanLeanAeneas.SdkModels.Vec.set, hi1]; rw [List.set_append_right _ _ (by omega)]; simp [hlen]
     simp only [hget, bind_ok, validation.expect_invariant, core.option.Option.unwrap_or_else, wad_from_same]
     by_cases ham : e.amount.val ≤ 0
     · simp only [show e.amount ≤ 0#i128 by simp [IScalar.le_equiv]; omega, ↓reduceIte, bind_ok]
@@ -304,7 +304,7 @@ theorem excess_loop_spec (env : Env) (L : List types.RepayEntry) (r0 : List type
     by_cases hlt : rem.val < e.usd_wad.val
     swap
     · simp only [hlt, decide_false, Bool.false_eq_true, ↓reduceIte, bind_ok,
-        aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone, aeneas_soroban_shim.Vec.push_back, hrm]
+        aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone, aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, hrm]
       unfold math.fp.Wad.checked_sub
       step with checked_sub_nonneg_spec env rem e.usd_wad husd0 (by linarith) as ⟨r', hr'⟩
       have hi := inv_remove hinv0 he (LegFate.drop e.amount hamp rfl) husd0 (by linarith)
@@ -327,7 +327,7 @@ theorem excess_loop_spec (env : Env) (L : List types.RepayEntry) (r0 : List type
       have hw1le : w1.val ≤ e.usd_wad.val - rem.val := by
         rw [hw1]; exact rp_huD_le_of (by norm_num) (by linarith [haS])
       simp only [wad_min, show ¬ (e.usd_wad.val < w1.val) by linarith, ↓reduceIte, bind_ok,
-        aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone, aeneas_soroban_shim.Vec.push_back,
+        aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone, aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back,
         math.fp.Wad.raw]
       step as ⟨r, hr⟩
       simp only [trim_refund_step, bind_ok]
@@ -397,7 +397,7 @@ theorem excess_loop_spec (env : Env) (L : List types.RepayEntry) (r0 : List type
           · rw [hw1]; exact rp_huD_ge_of (by norm_num) hcv'
         have ha00 : ¬ (a = 0#i128) := fun h => by rw [h] at ha1; simp at ha1
         simp only [wad_min, bind_ok, aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone,
-          aeneas_soroban_shim.Vec.push_back, math.fp.Wad.raw]
+          aeneas_soroban_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, math.fp.Wad.raw]
         generalize hu : (if e.usd_wad.val < w1.val then e.usd_wad else w1) = u
         have hu0' : 0 ≤ u.val := by rw [← hu]; split <;> linarith
         have hule' : u.val ≤ e.usd_wad.val := by rw [← hu]; split <;> linarith
@@ -413,7 +413,7 @@ theorem process_excess_payment_spec (env : Env) (L : List types.RepayEntry)
     (hlen : L.length < 2^32) (hE : 0 ≤ E.val) (hok : ∀ e ∈ L, ExcessLegOK keep e) :
     positions.liquidation.math.process_excess_payment env L r0 E keep ⦃ out => ExcessPost L r0 E.val keep out ⦄ := by
   unfold positions.liquidation.math.process_excess_payment
-  simp only [aeneas_soroban_shim.Vec.len, UScalar.tryMk]
+  simp only [aeneas_soroban_shim.Vec.len, SorobanLeanAeneas.SdkModels.Vec.len, UScalar.tryMk]
   have hk := UScalar.tryMkOpt_eq .U32 L.length
   cases hko : UScalar.tryMkOpt .U32 L.length with
   | none => exfalso; rw [hko] at hk; apply hk; simp [UScalar.inBounds, UScalarTy.numBits]; omega

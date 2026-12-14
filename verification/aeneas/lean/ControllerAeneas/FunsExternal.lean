@@ -28,35 +28,36 @@ end aeneas_soroban_shim.I256
 def aeneas_soroban_shim.Address.Insts.CoreCloneClone.clone (a : aeneas_soroban_shim.Address) : Result aeneas_soroban_shim.Address := ok a
 def aeneas_soroban_shim.Address.Insts.CoreCmpPartialEqAddress.eq (a b : aeneas_soroban_shim.Address) : Result Bool := ok (decide (a = b))
 
-def aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone {T : Type _} (_ : core.clone.Clone T) (v : aeneas_soroban_shim.Vec T) : Result (aeneas_soroban_shim.Vec T) := ok v
-def aeneas_soroban_shim.Vec.new (T : Type _) (_ : aeneas_soroban_shim.Env) : Result (aeneas_soroban_shim.Vec T) := ok ([] : List T)
-def aeneas_soroban_shim.Vec.push_back {T : Type _} (v : aeneas_soroban_shim.Vec T) (x : T) : Result (aeneas_soroban_shim.Vec T) := ok ((v : List T) ++ [x])
-def aeneas_soroban_shim.Vec.iter {T : Type _} (v : aeneas_soroban_shim.Vec T) : Result (aeneas_soroban_shim.VecIter T) := ok v
-def aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next {T : Type _} (it : aeneas_soroban_shim.VecIter T) : Result (Option T × aeneas_soroban_shim.VecIter T) :=
-  match (it : List T) with | [] => ok (none, ([] : List T)) | x :: xs => ok (some x, xs)
-def aeneas_soroban_shim.Vec.len {T : Type _} (v : aeneas_soroban_shim.Vec T) : Result Std.U32 := UScalar.tryMk .U32 (v : List T).length
-def aeneas_soroban_shim.Vec.is_empty {T : Type _} (v : aeneas_soroban_shim.Vec T) : Result Bool := ok (v : List T).isEmpty
-def aeneas_soroban_shim.Vec.get {T : Type _} (v : aeneas_soroban_shim.Vec T) (i : Std.U32) : Result (Option T) := ok ((v : List T)[i.val]?)
-def aeneas_soroban_shim.Vec.set {T : Type _} (v : aeneas_soroban_shim.Vec T) (i : Std.U32) (x : T) : Result (aeneas_soroban_shim.Vec T) :=
-  if i.val < (v : List T).length then ok (List.set (v : List T) i.val x) else fail .panic
-def aeneas_soroban_shim.Vec.remove {T : Type _} (v : aeneas_soroban_shim.Vec T) (i : Std.U32) : Result (Option Unit × aeneas_soroban_shim.Vec T) :=
-  if i.val < (v : List T).length then ok (some (), List.eraseIdx (v : List T) i.val) else ok (none, v)
-def aeneas_soroban_shim.Vec.append {T : Type _} (v w : aeneas_soroban_shim.Vec T) : Result (aeneas_soroban_shim.Vec T) := ok ((v : List T) ++ (w : List T))
-def aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter {T : Type _} (v : aeneas_soroban_shim.Vec T) : Result (aeneas_soroban_shim.VecIter T) := ok v
-def ControllerShared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter {T : Type _} (v : aeneas_soroban_shim.Vec T) : Result (aeneas_soroban_shim.VecIter T) := ok v
+-- Vec/Map: the `SorobanLeanAeneas.SdkModels` collection models (front-first list,
+-- association list), as for `EntrypointsAeneas`. `Map.set` stays local below.
+section
+open SorobanLeanAeneas
+abbrev aeneas_soroban_shim.Vec.Insts.CoreCloneClone.clone {T : Type _} (_ : core.clone.Clone T) : aeneas_soroban_shim.Vec T → Result (aeneas_soroban_shim.Vec T) := SdkModels.Vec.clone
+abbrev aeneas_soroban_shim.Vec.new (T : Type _) : aeneas_soroban_shim.Env → Result (aeneas_soroban_shim.Vec T) := SdkModels.Vec.new T
+abbrev aeneas_soroban_shim.Vec.push_back {T : Type _} : aeneas_soroban_shim.Vec T → T → Result (aeneas_soroban_shim.Vec T) := SdkModels.Vec.push_back
+abbrev aeneas_soroban_shim.Vec.iter {T : Type _} : aeneas_soroban_shim.Vec T → Result (aeneas_soroban_shim.VecIter T) := SdkModels.Vec.iter
+abbrev aeneas_soroban_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next {T : Type _} : aeneas_soroban_shim.VecIter T → Result (Option T × aeneas_soroban_shim.VecIter T) := SdkModels.Vec.iter_next
+abbrev aeneas_soroban_shim.Vec.len {T : Type _} : aeneas_soroban_shim.Vec T → Result Std.U32 := SdkModels.Vec.len
+abbrev aeneas_soroban_shim.Vec.is_empty {T : Type _} : aeneas_soroban_shim.Vec T → Result Bool := SdkModels.Vec.is_empty
+abbrev aeneas_soroban_shim.Vec.get {T : Type _} : aeneas_soroban_shim.Vec T → Std.U32 → Result (Option T) := SdkModels.Vec.get
+abbrev aeneas_soroban_shim.Vec.set {T : Type _} : aeneas_soroban_shim.Vec T → Std.U32 → T → Result (aeneas_soroban_shim.Vec T) := SdkModels.Vec.set
+abbrev aeneas_soroban_shim.Vec.remove {T : Type _} : aeneas_soroban_shim.Vec T → Std.U32 → Result (Option Unit × aeneas_soroban_shim.Vec T) := SdkModels.Vec.remove
+abbrev aeneas_soroban_shim.Vec.append {T : Type _} : aeneas_soroban_shim.Vec T → aeneas_soroban_shim.Vec T → Result (aeneas_soroban_shim.Vec T) := SdkModels.Vec.append
+abbrev aeneas_soroban_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter {T : Type _} : aeneas_soroban_shim.Vec T → Result (aeneas_soroban_shim.VecIter T) := SdkModels.Vec.iter
+abbrev ControllerShared0Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter {T : Type _} : aeneas_soroban_shim.Vec T → Result (aeneas_soroban_shim.VecIter T) := SdkModels.Vec.iter
 
-def aeneas_soroban_shim.Map.new (K : Type _) (V : Type _) (_ : aeneas_soroban_shim.Env) : Result (aeneas_soroban_shim.Map K V) := ok ([] : List (K × V))
-open Classical in
-noncomputable def aeneas_soroban_shim.Map.get {K : Type _} {V : Type _} (m : aeneas_soroban_shim.Map K V) (k : K) : Result (Option V) :=
-  ok (((m : List (K × V)).find? (fun e => decide (e.1 = k))).map Prod.snd)
+abbrev aeneas_soroban_shim.Map.new (K V : Type _) : aeneas_soroban_shim.Env → Result (aeneas_soroban_shim.Map K V) := SdkModels.Map.new K V
+noncomputable abbrev aeneas_soroban_shim.Map.get {K V : Type _} : aeneas_soroban_shim.Map K V → K → Result (Option V) := SdkModels.Map.get
+abbrev aeneas_soroban_shim.Map.len {K V : Type _} : aeneas_soroban_shim.Map K V → Result Std.U32 := SdkModels.Map.len
+abbrev aeneas_soroban_shim.Map.is_empty {K V : Type _} : aeneas_soroban_shim.Map K V → Result Bool := SdkModels.Map.is_empty
+abbrev aeneas_soroban_shim.Map.keys {K V : Type _} : aeneas_soroban_shim.Map K V → Result (aeneas_soroban_shim.Vec K) := SdkModels.Map.keys
+abbrev aeneas_soroban_shim.Map.iter {K V : Type _} : aeneas_soroban_shim.Map K V → Result (aeneas_soroban_shim.VecIter (K × V)) := SdkModels.Map.iter
+end
+
 open Classical in
 noncomputable def aeneas_soroban_shim.Map.set {K : Type _} {V : Type _} (m : aeneas_soroban_shim.Map K V) (k : K) (v : V) : Result (aeneas_soroban_shim.Map K V) :=
   if (m : List (K × V)).any (fun e => decide (e.1 = k)) then ok ((m : List (K × V)).map (fun e => if e.1 = k then (k, v) else e))
   else ok ((m : List (K × V)) ++ [(k, v)])
-def aeneas_soroban_shim.Map.len {K : Type _} {V : Type _} (m : aeneas_soroban_shim.Map K V) : Result Std.U32 := UScalar.tryMk .U32 (m : List (K × V)).length
-def aeneas_soroban_shim.Map.is_empty {K : Type _} {V : Type _} (m : aeneas_soroban_shim.Map K V) : Result Bool := ok (m : List (K × V)).isEmpty
-def aeneas_soroban_shim.Map.keys {K : Type _} {V : Type _} (m : aeneas_soroban_shim.Map K V) : Result (aeneas_soroban_shim.Vec K) := ok ((m : List (K × V)).map Prod.fst)
-def aeneas_soroban_shim.Map.iter {K : Type _} {V : Type _} (m : aeneas_soroban_shim.Map K V) : Result (aeneas_soroban_shim.VecIter (K × V)) := ok m
 
 opaque poolIndex : types.HubAssetKey → types.MarketIndexRaw := fun _ => { borrow_index := 0#i128, supply_index := 0#i128 }
 opaque oraclePrice : aeneas_soroban_shim.Address → Option types.PriceFeedRaw := fun _ => none
