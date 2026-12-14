@@ -22,19 +22,12 @@ set_option maxRecDepth 2048
 
 namespace rates_aeneas
 
-/-- [aeneas_soroban_shim::Env]
-    Source: 'shim/src/lib.rs', lines 14:0-14:14
-    Name pattern: [aeneas_soroban_shim::Env]
+/-- [rates_soroban_sdk_aeneas_shim::Error]
+    Source: 'sdk-shim/../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 24:0-24:16
+    Name pattern: [rates_soroban_sdk_aeneas_shim::Error]
     Visibility: public -/
-@[reducible, rust_type "aeneas_soroban_shim::Env"]
-def aeneas_soroban_shim.Env := Unit
-
-/-- [aeneas_soroban_shim::Error]
-    Source: 'shim/src/lib.rs', lines 18:0-18:16
-    Name pattern: [aeneas_soroban_shim::Error]
-    Visibility: public -/
-@[rust_type "aeneas_soroban_shim::Error"]
-structure aeneas_soroban_shim.Error where
+@[rust_type "rates_soroban_sdk_aeneas_shim::Error"]
+structure rates_soroban_sdk_aeneas_shim.Error where
   code : Std.U32
 
 /-- [rates_aeneas::errors::GenericError]
@@ -48,7 +41,7 @@ inductive errors.GenericError where
 /-- [rates_aeneas::math::fp::checked_add_raw::{closure}]
     Source: 'src/../../../common/src/math/fp.rs', lines 20:24-20:77 -/
 @[reducible]
-def math.fp.checked_add_raw.closure := aeneas_soroban_shim.Env
+def math.fp.checked_add_raw.closure := rates_soroban_sdk_aeneas_shim.Env
 
 /-- [rates_aeneas::math::fp::Ray]
     Source: 'src/../../../common/src/math/fp.rs', lines 35:0-35:21
@@ -64,12 +57,12 @@ def math.fp_core.try_mul_div_half_up.closure := Std.I128
 /-- [rates_aeneas::math::fp_core::mul_div_half_up::{closure}]
     Source: 'src/../../../common/src/math/fp_core.rs', lines 117:24-117:77 -/
 @[reducible]
-def math.fp_core.mul_div_half_up.closure := aeneas_soroban_shim.Env
+def math.fp_core.mul_div_half_up.closure := rates_soroban_sdk_aeneas_shim.Env
 
 /-- [rates_aeneas::math::fp_core::to_i128::{closure}]
     Source: 'src/../../../common/src/math/fp_core.rs', lines 338:24-338:77 -/
 @[reducible]
-def math.fp_core.to_i128.closure := aeneas_soroban_shim.Env
+def math.fp_core.to_i128.closure := rates_soroban_sdk_aeneas_shim.Env
 
 /-- [rates_aeneas::math::fp_core::mul_div_floor::{closure}]
     Source: 'src/../../../common/src/math/fp_core.rs', lines 152:18-152:54 -/
@@ -84,7 +77,7 @@ def math.fp_core.mul_div_floor_saturating.closure := Std.I128
 /-- [rates_aeneas::math::fp::{rates_aeneas::math::fp::Ray}::mul_int::{closure}]
     Source: 'src/../../../common/src/math/fp.rs', lines 89:28-89:81 -/
 @[reducible]
-def math.fp.Ray.mul_int.closure := aeneas_soroban_shim.Env
+def math.fp.Ray.mul_int.closure := rates_soroban_sdk_aeneas_shim.Env
 
 /-- [rates_aeneas::math::fp::Wad]
     Source: 'src/../../../common/src/math/fp.rs', lines 228:0-228:21
@@ -100,12 +93,13 @@ def math.fp_core.mul_div_ceil.closure := Std.I128
 /-- [rates_aeneas::math::fp_core::rescale_half_up::{closure}]
     Source: 'src/../../../common/src/math/fp_core.rs', lines 271:48-275:5 -/
 @[reducible]
-def math.fp_core.rescale_half_up.closure := aeneas_soroban_shim.Env
+def math.fp_core.rescale_half_up.closure := rates_soroban_sdk_aeneas_shim.Env
 
 /-- [rates_aeneas::math::fp_core::rescale::{closure#1}]
     Source: 'src/../../../common/src/math/fp_core.rs', lines 259:28-259:81 -/
 @[reducible]
-def math.fp_core.rescale.closure_1 (T0 : Type _) := aeneas_soroban_shim.Env
+def math.fp_core.rescale.closure_1 (T0 : Type _) :=
+  rates_soroban_sdk_aeneas_shim.Env
 
 /-- [rates_aeneas::math::fp_core::rescale::{closure}]
     Source: 'src/../../../common/src/math/fp_core.rs', lines 258:22-258:52 -/
@@ -150,6 +144,6 @@ structure types.MarketParams where
 /-- [rates_aeneas::rates::scaling::resolve_repay::{closure}]
     Source: 'src/../../../common/src/rates/scaling.rs', lines 177:32-177:85 -/
 @[reducible]
-def rates.scaling.resolve_repay.closure := aeneas_soroban_shim.Env
+def rates.scaling.resolve_repay.closure := rates_soroban_sdk_aeneas_shim.Env
 
 end rates_aeneas

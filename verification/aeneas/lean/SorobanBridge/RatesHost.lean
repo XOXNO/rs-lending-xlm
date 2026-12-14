@@ -11,7 +11,7 @@ namespace SorobanBridge.RatesHost
 open Aeneas Aeneas.Std Result
 open SorobanLean.Host
 open SorobanLeanAeneas.Tactics
-open _root_.aeneas_soroban_shim
+open _root_.rates_soroban_sdk_aeneas_shim
 open rates_aeneas
 open RatesAeneas.Proofs
 open FixedPoint.Spec FixedPoint.HalfUpSpec

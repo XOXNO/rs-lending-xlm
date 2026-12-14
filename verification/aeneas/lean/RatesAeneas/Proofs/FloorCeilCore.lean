@@ -14,18 +14,18 @@ theorem div_ceil_i256_spec (env : Env) (n d : Int) (hd : d ≠ 0)
     math.fp_core.div_ceil_i256 env n d nonneg ⦃ c => IsCeil n d c ⦄ := by
   have hle : (Int.tdiv n d).natAbs ≤ n.natAbs := Int.natAbs_tdiv n d ▸ Nat.div_le_self _ _
   have hcl := truncCeil_isCeil n d hd (decide (Int.emod n d ≠ 0)) (emod_flag n d)
-  have hMIN : aeneas_soroban_shim.I256.MIN = -2^255 := rfl
-  have hMAX : aeneas_soroban_shim.I256.MAX = 2^255 - 1 := rfl
+  have hMIN : rates_soroban_sdk_aeneas_shim.I256.MIN = -2^255 := rfl
+  have hMAX : rates_soroban_sdk_aeneas_shim.I256.MAX = 2^255 - 1 := rfl
   unfold truncCeil at hcl; unfold math.fp_core.div_ceil_i256
   step as ⟨z, hz⟩
-  step as ⟨q, hq⟩; · simp only [aeneas_soroban_shim.I256.InRange, hMIN, hMAX]; omega
+  step as ⟨q, hq⟩; · simp only [rates_soroban_sdk_aeneas_shim.I256.InRange, hMIN, hMAX]; omega
   step as ⟨r, hr⟩
-  step as ⟨b, hb⟩; · exact aeneas_soroban_shim.I256.eq_spec _ _
+  step as ⟨b, hb⟩; · exact rates_soroban_sdk_aeneas_shim.I256.eq_spec _ _
   subst hz hq hr
-  have hadd : ∀ (one : aeneas_soroban_shim.I256), (one : Int) = 1 →
-      (aeneas_soroban_shim.I256.add (Int.tdiv n d : aeneas_soroban_shim.I256) one)
+  have hadd : ∀ (one : rates_soroban_sdk_aeneas_shim.I256), (one : Int) = 1 →
+      (rates_soroban_sdk_aeneas_shim.I256.add (Int.tdiv n d : rates_soroban_sdk_aeneas_shim.I256) one)
         ⦃ c => (c : Int) = Int.tdiv n d + 1 ⦄ := fun one hone => by
-    step as ⟨c, hc⟩; · simp only [aeneas_soroban_shim.I256.InRange, hMIN, hMAX, hone]; omega
+    step as ⟨c, hc⟩; · simp only [rates_soroban_sdk_aeneas_shim.I256.InRange, hMIN, hMAX, hone]; omega
     rw [hc, hone]
   by_cases hex : Int.emod n d = 0
   · have hbf : b = false := Bool.eq_false_iff.mpr fun ht => absurd (hb.mp ht) (by simp [hex])
@@ -91,12 +91,12 @@ theorem mul_div_ceil_spec (env : Env) (x y d : Std.I128) (hd : d.val ≠ 0)
   obtain ⟨qc, hqc, hlo, hhi⟩ := hfit
   have hpb := SorobanLeanAeneas.SdkModels.I256.i128_mul_bound x y
   have hd' : ¬ (d = 0#i128) := fun h => hd (by simp [h])
-  have hMIN : aeneas_soroban_shim.I256.MIN = -2^255 := rfl
-  have hMAX : aeneas_soroban_shim.I256.MAX = 2^255 - 1 := rfl
+  have hMIN : rates_soroban_sdk_aeneas_shim.I256.MIN = -2^255 := rfl
+  have hMAX : rates_soroban_sdk_aeneas_shim.I256.MAX = 2^255 - 1 := rfl
   have wide : (do
       let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
       let nonneg ← math.fp_core.quotient_is_nonnegative x y d
-      let i ← aeneas_soroban_shim.I256.mul x256 y256
+      let i ← rates_soroban_sdk_aeneas_shim.I256.mul x256 y256
       let i1 ← math.fp_core.div_ceil_i256 env i d256 nonneg
       math.fp_core.to_i128 env i1) ⦃ q => IsCeil (x.val * y.val) d.val q.val ⦄ := by
     unfold math.fp_core.to_i256_operands
@@ -147,14 +147,14 @@ theorem mul_div_floor_saturating_spec (env : Env) (x y d : Std.I128) (hd : d.val
       IsFloor (x.val * y.val) d.val q → r.val = max (-2^127) (min (2^127 - 1) q) ⦄ := by
   have hbounds := i128_prod_bounds x y
   have hd' : ¬ (d = 0#i128) := fun h => hd (by simp [h])
-  have hMIN : aeneas_soroban_shim.I256.MIN = -2^255 := rfl
-  have hMAX : aeneas_soroban_shim.I256.MAX = 2^255 - 1 := rfl
+  have hMIN : rates_soroban_sdk_aeneas_shim.I256.MIN = -2^255 := rfl
+  have hMAX : rates_soroban_sdk_aeneas_shim.I256.MAX = 2^255 - 1 := rfl
   have wide : (do
       let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
-      let i ← aeneas_soroban_shim.I256.mul x256 y256
+      let i ← rates_soroban_sdk_aeneas_shim.I256.mul x256 y256
       let b ← math.fp_core.quotient_is_nonnegative x y d
       let i1 ← math.fp_core.div_floor_i256 env i d256 b
-      let o2 ← aeneas_soroban_shim.I256.to_i128 i1
+      let o2 ← rates_soroban_sdk_aeneas_shim.I256.to_i128 i1
       let b1 ← math.fp_core.quotient_is_negative x y d
       let i2 ← if b1 then ok core.num.I128.MIN else ok core.num.I128.MAX
       ok (core.option.Option.unwrap_or o2 i2)) ⦃ r => ∀ q : Int,

@@ -8,6 +8,7 @@ import PoolAeneas.Proofs.RatesIndex
 import SorobanLeanAeneas.Transport
 
 transport_theorems RatesAeneas.Proofs.Withdrawal with
+  rates_soroban_sdk_aeneas_shim.Env => pool_aeneas.aeneas_pool_shim.Env,
   RatesAeneas.Proofs.ValidRateModel => PoolAeneas.RatesProofs.ValidRateModel,
   RatesAeneas.Proofs.AnnualRate => PoolAeneas.RatesProofs.AnnualRate,
   RatesAeneas.Proofs.AnnualRate.at_kinks => PoolAeneas.RatesProofs.AnnualRate.at_kinks,
@@ -63,5 +64,5 @@ transport_theorems RatesAeneas.Proofs.Withdrawal with
   RatesAeneas.Proofs.utilization_spec => PoolAeneas.RatesProofs.utilization_spec,
   rates_aeneas.constants.production => pool_aeneas.constants,
   rates_aeneas.types.MarketParams => pool_aeneas.types.pool.MarketParams,
-  rates_aeneas.aeneas_soroban_shim => pool_aeneas.aeneas_pool_shim, rates_aeneas => pool_aeneas,
-  RatesAeneas.Proofs => PoolAeneas.Proofs, aeneas_soroban_shim => aeneas_pool_shim
+  rates_aeneas.rates_soroban_sdk_aeneas_shim => pool_aeneas.aeneas_pool_shim, rates_aeneas => pool_aeneas,
+  RatesAeneas.Proofs => PoolAeneas.Proofs, rates_soroban_sdk_aeneas_shim => aeneas_pool_shim
