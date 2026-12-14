@@ -3415,17 +3415,15 @@ theorem flashFlagSlot_ne_nonce (ctrl : Auth.ContractId) (key : AuthNonce.Key) :
 
 /-- `is_flash_loan_ongoing` before `unwrap_or(false)`: the raw temporary read. -/
 def flagGet (env : EnvState) (ctrl : Auth.ContractId) : Result (Option Bool) :=
-  HostBridge.storageGet (withContractEnv env ctrl) .temporary flashGuardCodec ()
+  temporaryStorageGetOn env ctrl flashGuardCodec ()
 
 /-- `set_flash_loan_ongoing(env, true)`. -/
-def flagSet (env : EnvState) (ctrl : Auth.ContractId) : Result EnvState := do
-  let next ← HostBridge.storageSet (withContractEnv env ctrl) .temporary flashGuardCodec () true
-  ok { env with state := next.state }
+def flagSet (env : EnvState) (ctrl : Auth.ContractId) : Result EnvState :=
+  temporaryStorageSetOn env ctrl flashGuardCodec () true
 
 /-- `set_flash_loan_ongoing(env, false)`: removes the temporary entry. -/
-def flagRemove (env : EnvState) (ctrl : Auth.ContractId) : Result EnvState := do
-  let next ← HostBridge.storageRemove (withContractEnv env ctrl) .temporary flashGuardCodec ()
-  ok { env with state := next.state }
+def flagRemove (env : EnvState) (ctrl : Auth.ContractId) : Result EnvState :=
+  temporaryStorageRemoveOn env ctrl flashGuardCodec ()
 
 /-- `require_not_flash_loaning`: rejects while the flag reads `true`. -/
 def requireNotFlashLoaning (addrs : ProtocolAddrs) (env : EnvState) : Result Unit := do
@@ -3454,35 +3452,21 @@ theorem requireNotFlashLoaning_blocked (addrs : ProtocolAddrs) (env : EnvState)
 private theorem flagSet_elim {env next : EnvState} {ctrl : Auth.ContractId}
     (h : flagSet env ctrl = ok next) :
     next.ctx = env.ctx ∧
-    (∀ slot, slot ≠ flashFlagSlot ctrl → next.state.store slot = env.state.store slot) := by
-  unfold flagSet at h
-  obtain ⟨mid, hSet, hRet⟩ := result_bind_ok h
-  simp only [ok.injEq] at hRet; subst hRet
-  refine ⟨rfl, fun slot hNe => ?_⟩
-  exact HostBridge.storageSet_preserves_other_slots hSet slot (by
-    simpa [withContractEnv, withContractCtx, Storage.Context.slot] using hNe)
+    (∀ slot, slot ≠ flashFlagSlot ctrl → next.state.store slot = env.state.store slot) :=
+  ⟨temporaryStorageSetOn_preserves_ctx h, temporaryStorageSetOn_preserves_other_slots h⟩
 
 private theorem flagRemove_elim {env next : EnvState} {ctrl : Auth.ContractId}
     (h : flagRemove env ctrl = ok next) :
     next.ctx = env.ctx ∧ next.state.store (flashFlagSlot ctrl) = none ∧
-    (∀ slot, slot ≠ flashFlagSlot ctrl → next.state.store slot = env.state.store slot) := by
-  unfold flagRemove at h
-  obtain ⟨mid, hRem, hRet⟩ := result_bind_ok h
-  simp only [ok.injEq] at hRet; subst hRet
-  refine ⟨rfl, ?_, fun slot hNe => ?_⟩
-  · simpa [withContractEnv, withContractCtx, Storage.Context.slot] using
-      HostBridge.storageRemove_clears_slot hRem
-  · exact HostBridge.storageRemove_preserves_other_slots hRem slot (by
-      simpa [withContractEnv, withContractCtx, Storage.Context.slot] using hNe)
+    (∀ slot, slot ≠ flashFlagSlot ctrl → next.state.store slot = env.state.store slot) :=
+  ⟨temporaryStorageRemoveOn_preserves_ctx h, temporaryStorageRemoveOn_clears_slot h,
+    temporaryStorageRemoveOn_preserves_other_slots h⟩
 
 private theorem flagGet_congr {env1 env2 : EnvState} {ctrl : Auth.ContractId}
     (hCtx : env2.ctx = env1.ctx)
     (hSlot : env2.state.store (flashFlagSlot ctrl) = env1.state.store (flashFlagSlot ctrl)) :
-    flagGet env2 ctrl = flagGet env1 ctrl := by
-  unfold flagGet
-  apply HostBridge.storageGet_congr_slot
-  · simp [withContractEnv, hCtx]
-  · simpa [withContractEnv, withContractCtx, Storage.Context.slot] using hSlot
+    flagGet env2 ctrl = flagGet env1 ctrl :=
+  temporaryStorageGetOn_congr_slot (by rw [hCtx]) hSlot
 
 private theorem withFlashGuard_ok_elim {α : Type} {addrs : ProtocolAddrs} {env next : EnvState}
     {action : EnvState → Result (α × EnvState)} {res : α}
@@ -3544,7 +3528,7 @@ theorem requireNotFlashLoaning_congr {addrs : ProtocolAddrs} {env1 env2 : EnvSta
 
 private theorem okOrPanic_flagGet (env : EnvState) (ctrl : Auth.ContractId) :
     OkOrPanic (flagGet env ctrl) := by
-  dsimp only [flagGet, HostBridge.storageGet]; split <;> [exact Or.inl ⟨_, rfl⟩; exact Or.inr rfl]
+  dsimp only [flagGet, temporaryStorageGetOn, HostBridge.storageGet]; split <;> [exact Or.inl ⟨_, rfl⟩; exact Or.inr rfl]
 
 private theorem okOrPanic_requireNotFlashLoaning (addrs : ProtocolAddrs) (env : EnvState) :
     OkOrPanic (requireNotFlashLoaning addrs env) :=
@@ -7668,7 +7652,7 @@ private theorem WitnessEnvInv.flagGet_none {env cid fr it bA bB} (h : WitnessEnv
     (hNone : env.state.store (flashFlagSlot wCtrl) = none) : flagGet env wCtrl = ok none := by
   have hEnf : Storage.enforce (withContractEnv env wCtrl).ctx.storage (flashFlagSlot wCtrl) .readOnly = .ok () := by
     rw [withContractEnv, h.ctxEq]; rfl
-  unfold flagGet HostBridge.storageGet Storage.get Storage.has
+  unfold flagGet temporaryStorageGetOn HostBridge.storageGet Storage.get Storage.has
   simp only [withContractEnv, withContractCtx, Storage.has_contract_data_spec, Storage.Context.slot] at hEnf ⊢
   simp [hEnf, Storage.valueAt, hNone, Except.map]
 
@@ -7700,7 +7684,7 @@ private theorem WitnessEnvInv.stepFlagRemove {env cid fr it bA bB} (h : WitnessE
   let next : EnvState := { env with state := { env.state with store := Storage.updateSlot env.state.store slot none } }
   have hEnf : Storage.enforce (withContractEnv env wCtrl).ctx.storage slot .readWrite = .ok () := by rw [withContractEnv, h.ctxEq]; rfl
   have hRem : flagRemove env wCtrl = ok next := by
-    unfold flagRemove HostBridge.storageRemove Storage.remove
+    unfold flagRemove temporaryStorageRemoveOn HostBridge.storageRemove Storage.remove
     simp only [Storage.delContractData, Storage.Context.slot, withContractEnv, withContractCtx] at hEnf ⊢
     simp [liftStorageError, HostBridge.liftHost, hEnf, Except.map, Except.mapError, next, slot]
   have hOther : ∀ s, s ≠ slot → next.state.store s = env.state.store s := fun s hNe => by
