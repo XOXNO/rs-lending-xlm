@@ -147,25 +147,25 @@ theorem mul_div_ceil_eq_ok (env : Env) (x y d q : Std.I128) (hd : d.val ≠ 0)
   have wide : ∀ v, (do
       let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
       let nonneg ← math.fp_core.quotient_is_nonnegative x y d
-      let i ← aeneas_pool_shim.I256.mul x256 y256
+      let i ← pool_soroban_sdk_aeneas_shim.I256.mul x256 y256
       let i1 ← math.fp_core.div_ceil_i256 env i d256 nonneg
       math.fp_core.to_i128 env i1) = ok v → IsCeil (x.val * y.val) d.val v.val := by
     intro v hv
     unfold math.fp_core.to_i256_operands at hv
-    simp only [aeneas_pool_shim.I256.from_i128, SorobanLeanAeneas.SdkModels.I256.from_i128, bind_ok] at hv
+    simp only [pool_soroban_sdk_aeneas_shim.I256.from_i128, SorobanLeanAeneas.SdkModels.I256.from_i128, bind_ok] at hv
     obtain ⟨nn, hnn_eq, hv⟩ := bind_eq_ok hv
     have hnn := spec_ok_eq (quotient_is_nonnegative_spec x y d hd) hnn_eq
     obtain ⟨i, hi_eq, hv⟩ := bind_eq_ok hv
     have hi : (i : Int) = x.val * y.val := by
-      have := spec_ok_eq (aeneas_pool_shim.I256.mul_spec (x.val : Int) (y.val : Int) (by
-        simp only [aeneas_pool_shim.I256.InRange, show aeneas_pool_shim.I256.MIN = -2^255 from rfl,
-          show aeneas_pool_shim.I256.MAX = 2^255 - 1 from rfl]; omega)) hi_eq
+      have := spec_ok_eq (pool_soroban_sdk_aeneas_shim.I256.mul_spec (x.val : Int) (y.val : Int) (by
+        simp only [pool_soroban_sdk_aeneas_shim.I256.InRange, show pool_soroban_sdk_aeneas_shim.I256.MIN = -2^255 from rfl,
+          show pool_soroban_sdk_aeneas_shim.I256.MAX = 2^255 - 1 from rfl]; omega)) hi_eq
       exact this
     obtain ⟨f, hf_eq, hv⟩ := bind_eq_ok hv
     have hf := spec_ok_eq (div_ceil_i256_spec env i d.val hd (by rw [hi]; exact hpb)
         nn (by rw [hi]; exact hnn)) hf_eq
     rw [hi] at hf; unfold math.fp_core.to_i128 at hv
-    simp only [aeneas_pool_shim.I256.to_i128, SorobanLeanAeneas.SdkModels.I256.to_i128, bind_ok] at hv
+    simp only [pool_soroban_sdk_aeneas_shim.I256.to_i128, SorobanLeanAeneas.SdkModels.I256.to_i128, bind_ok] at hv
     have htm := IScalar.tryMkOpt_eq .I128 f
     cases ho : IScalar.tryMkOpt .I128 f with
     | none =>

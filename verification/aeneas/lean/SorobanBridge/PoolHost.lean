@@ -107,7 +107,7 @@ private theorem snapshot_eq (c : market_cache.Cache) :
     market_cache.report.Cache.snapshot c = ok (PoolAeneas.Proofs.snapOf c) := by
   simp [market_cache.report.Cache.snapshot, math.fp.Ray.raw,
     types.pool.HubAssetKey.Insts.CoreCloneClone.clone,
-    aeneas_pool_shim.Address.Insts.CoreCloneClone.clone,
+    pool_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone,
     core.clone.impls.CloneU32.clone, lift, PoolAeneas.Proofs.snapOf]
 
 /-! ### Pool-Side & Controller→Pool Settlement Flows -/
@@ -4029,7 +4029,7 @@ theorem runPoolTrace_concrete_given_source_reads :
       unfold ttl.renew_instance constants.shared.TTL_THRESHOLD_INSTANCE
         constants.shared.TTL_BUMP_INSTANCE constants.shared.ONE_DAY_LEDGERS
         constants.shared.TTL_THRESHOLD_SAFETY_DAYS constants.shared.TTL_BUMP_INSTANCE_DAYS
-        aeneas_pool_shim.Env.storage aeneas_pool_shim.Storage.instance aeneas_pool_shim.Instance.extend_ttl
+        pool_soroban_sdk_aeneas_shim.Env.storage pool_soroban_sdk_aeneas_shim.storage.Storage.instance pool_soroban_sdk_aeneas_shim.storage.Instance.extend_ttl
       have hCb1 : UScalar.check_bounds .U32 ((17280#u32 : Std.U32).val.mul (30#u32 : Std.U32).val) = true := by decide
       have hCb2 : UScalar.check_bounds .U32 ((17280#u32 : Std.U32).val.mul (180#u32 : Std.U32).val) = true := by decide
       simp only [bind_ok, HMul.hMul, Mul.mul, UScalar.mul, UScalar.tryMk, UScalar.tryMkOpt,

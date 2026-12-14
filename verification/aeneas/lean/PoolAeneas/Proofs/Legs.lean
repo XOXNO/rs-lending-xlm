@@ -47,7 +47,7 @@ theorem massert_ok {b : Prop} [Decidable b] {u : Unit} (h : massert b = ok u) : 
 theorem commit_eq (c : market_cache.Cache) : market_cache.Cache.commit c = ok (snapOf c) := by
   simp [market_cache.Cache.commit, market_cache.report.Cache.snapshot, math.fp.Ray.raw,
     storage.write_state, types.pool.HubAssetKey.Insts.CoreCloneClone.clone,
-    aeneas_pool_shim.Address.Insts.CoreCloneClone.clone, core.clone.impls.CloneU32.clone, lift, snapOf]
+    pool_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone, core.clone.impls.CloneU32.clone, lift, snapOf]
 
 theorem market_index_eq (c : market_cache.Cache) :
     market_cache.report.Cache.market_index c = ok (indexOf c) := by
