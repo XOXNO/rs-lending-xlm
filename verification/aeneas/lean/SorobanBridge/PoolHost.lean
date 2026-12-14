@@ -1,4 +1,5 @@
 import SorobanLean.SDK.StorageCodecs
+import SorobanLean.OpenZeppelin.Ownable
 import SorobanLeanAeneas.HostBridge
 import SorobanLeanAeneas.SacConservation
 import SorobanLeanAeneas.ConcreteWitness
@@ -306,6 +307,31 @@ private theorem poolMutator_unauth_fail {α β : Type}
     (nonempty : env.state.auth.frames ≠ []) (wrong : poolOwner ≠ env.state.auth.source) :
     poolMutatorFlow (.account poolOwner) hubAsset topic account extract env = .fail .panic := by
   simp [poolMutatorFlow, HostBridge.requireAuth_source_wrong_account noSigned nonempty wrong]
+
+/-- The pool's `#[only_owner]` gate is the OpenZeppelin guard: when the `Owner` instance entry
+holds `owner`, `HostBridge.requireAuth env owner` is exactly `Ownable.enforceOwnerAuth` lifted to
+`EnvState`. This ties the `poolOwner` parameter of every pool flow to `stellar_access::ownable`. -/
+theorem requireAuth_eq_enforceOwnerAuth {env : EnvState} {owner : StellarAsset.Address}
+    (hOwner : SorobanLean.OpenZeppelin.Ownable.getOwner env.ctx env.state = .ok (some owner)) :
+    HostBridge.requireAuth env owner =
+      HostBridge.liftHost (((SorobanLean.OpenZeppelin.Ownable.enforceOwnerAuth env.ctx env.state).mapError
+        SorobanLean.OpenZeppelin.Ownable.Error.toHostError).map fun (_, state) => { env with state }) := by
+  unfold HostBridge.requireAuth SorobanLean.OpenZeppelin.Ownable.enforceOwnerAuth
+  cases h : LedgerState.authorizeAddress env.ctx env.state owner.toStrKey .current <;>
+    simp [hOwner, h, Bind.bind, Except.bind, Except.mapError, Except.map, Pure.pure, Except.pure,
+      SorobanLean.OpenZeppelin.Ownable.Error.toHostError]
+
+/-- Every pool mutator aborts when the OpenZeppelin owner guard rejects the stored owner. -/
+theorem poolMutatorFlow_fail_of_enforceOwnerAuth {α β : Type}
+    {owner : StellarAsset.Address} {hubAsset : types.pool.HubAssetKey}
+    {topic : String} {account : Result α}
+    {extract : α → β × types.pool.MarketStateSnapshot × PoolTransfer × Std.I128}
+    {env : EnvState} {err : SorobanLean.OpenZeppelin.Ownable.Error}
+    (hOwner : SorobanLean.OpenZeppelin.Ownable.getOwner env.ctx env.state = .ok (some owner))
+    (hFail : SorobanLean.OpenZeppelin.Ownable.enforceOwnerAuth env.ctx env.state = .error err) :
+    poolMutatorFlow owner hubAsset topic account extract env = .fail .panic := by
+  simp [poolMutatorFlow, requireAuth_eq_enforceOwnerAuth hOwner, hFail, Except.mapError,
+    Except.map, HostBridge.liftHost]
 
 theorem poolSupplyFlow_unauthorized_rollback (poolOwner : SourceAccountAuth.Account)
     (env : EnvState) (entry : types.pool.PoolSupplyEntry)
