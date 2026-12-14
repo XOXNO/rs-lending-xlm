@@ -8,7 +8,7 @@ import SorobanLeanAeneas.ResultLemmas
 import SorobanLeanAeneas.Transport
 
 transport_theorems RatesAeneas.Proofs.MulDiv with
-  rates_soroban_sdk_aeneas_shim.Env => controller_aeneas.aeneas_controller_shim.Env,
-  rates_aeneas.rates_soroban_sdk_aeneas_shim => controller_aeneas.aeneas_controller_shim,
+  rates_soroban_sdk_aeneas_shim.Env => controller_soroban_sdk_aeneas_shim.Env,
+  rates_aeneas.rates_soroban_sdk_aeneas_shim => controller_aeneas.controller_soroban_sdk_aeneas_shim,
   rates_aeneas => controller_aeneas, RatesAeneas.Proofs => ControllerAeneas.Proofs,
-  rates_soroban_sdk_aeneas_shim => aeneas_controller_shim
+  rates_soroban_sdk_aeneas_shim => controller_soroban_sdk_aeneas_shim

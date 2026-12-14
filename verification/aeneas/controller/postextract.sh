@@ -19,12 +19,15 @@ import sys
 p = sys.argv[1]
 lines = open(p).read().split("\n")
 out, fixed, i = [], 0, 0
-head = "impl_def aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator "
+name = "controller_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator"
 while i < len(lines):
     line = lines[i]
     out.append(line)
     i += 1
-    if line.startswith(head):
+    # `impl_def <name> (T` on one line, or `impl_def` with the name on the next line
+    if line.startswith(f"impl_def {name} ") or (
+        line == "impl_def" and i < len(lines) and lines[i].strip().startswith(name)
+    ):
         # copy up to and including the `next := ...` field
         while not lines[i].startswith("  next :="):
             out.append(lines[i]); i += 1

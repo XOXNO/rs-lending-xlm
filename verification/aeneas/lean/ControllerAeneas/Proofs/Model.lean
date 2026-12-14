@@ -11,8 +11,8 @@ open Classical in
 noncomputable def mapLookup {K V : Type} (m : List (K × V)) (k : K) : Option V :=
   (m.find? (fun e => decide (e.1 = k))).map Prod.snd
 
-theorem map_get_eq {K V : Type} (m : aeneas_controller_shim.Map K V) (k : K) :
-    aeneas_controller_shim.Map.get m k = ok (mapLookup m k) := rfl
+theorem map_get_eq {K V : Type} (m : controller_soroban_sdk_aeneas_shim.Map K V) (k : K) :
+    controller_soroban_sdk_aeneas_shim.Map.get m k = ok (mapLookup m k) := rfl
 
 open Classical in
 theorem mapLookup_some_any {K V : Type} (m : List (K × V)) (k : K) (v : V)
@@ -28,13 +28,13 @@ theorem i128_from_u32_val (x : Std.U32) :
     I128.Insts.CoreConvertFromU32.from x ⦃ y => y.val = x.val ⦄ :=
   SorobanLeanAeneas.ResultLemmas.i128_from_u32_spec x
 
-theorem cached_price_ok (ctx : context.Context) (a : aeneas_controller_shim.Address)
+theorem cached_price_ok (ctx : context.Context) (a : controller_soroban_sdk_aeneas_shim.Address)
     (raw : types.PriceFeedRaw) (h : mapLookup ctx.token_prices a = some raw) :
     context.Context.cached_price ctx a =
       ok ({ price := raw.price_wad, asset_decimals := raw.asset_decimals,
             timestamp := raw.timestamp }, ctx) := by
   unfold context.Context.cached_price
-  simp [aeneas_controller_shim.Address.Insts.CoreCloneClone.clone, map_get_eq, h,
+  simp [controller_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone, map_get_eq, h,
     core.option.Option.unwrap_or_else, core.convert.IntoFrom.into,
     types.PriceFeed.Insts.CoreConvertFromShared0PriceFeedRaw.from]
 
@@ -44,7 +44,7 @@ theorem cached_market_index_ok (ctx : context.Context) (k : types.HubAssetKey)
       ok ({ borrow_index := raw.borrow_index, supply_index := raw.supply_index }, ctx) := by
   unfold context.Context.cached_market_index
   simp [types.HubAssetKey.Insts.CoreCloneClone.clone, lift,
-    aeneas_controller_shim.Address.Insts.CoreCloneClone.clone, map_get_eq, h,
+    controller_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone, map_get_eq, h,
     core.convert.IntoFrom.into, core.clone.impls.CloneU32.clone,
     types.MarketIndex.Insts.CoreConvertFromShared0MarketIndexRaw.from]
 
@@ -103,8 +103,8 @@ theorem iter_typed_positions_loop_cons (k : types.HubAssetKey) (r : types.Accoun
       let p ← types.AccountPosition.Insts.CoreConvertFromShared0AccountPositionRaw.from r
       storage.iter_typed_positions_loop m (out ++ [(k, p)])) := by
   conv => lhs; unfold storage.iter_typed_positions_loop; rw [loop]
-  simp [storage.iter_typed_positions_loop.body, aeneas_controller_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back,
-    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
+  simp [storage.iter_typed_positions_loop.body, controller_soroban_sdk_aeneas_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back,
+    controller_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
     storage.iter_typed_positions_loop]
 
 theorem iter_typed_positions_loop_spec :
@@ -117,18 +117,18 @@ theorem iter_typed_positions_loop_spec :
   | nil =>
     intro out; unfold storage.iter_typed_positions_loop; rw [loop]
     simp [storage.iter_typed_positions_loop.body,
-      aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+      controller_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
   | cons e m ih =>
     intro out; obtain ⟨k, r⟩ := e; rw [iter_typed_positions_loop_cons]
     step with account_position_from_spec r as ⟨p, hp1, hp2, hp3, hp4, hp5⟩
     step with ih (out ++ [(k, p)]) as ⟨res, l, hl, hf⟩
     exact ⟨(k, p) :: l, by simp [hl], List.Forall₂.cons ⟨rfl, hp1, hp2, hp3, hp4, hp5⟩ hf⟩
 
-theorem iter_typed_positions_spec (m : aeneas_controller_shim.Map types.HubAssetKey types.AccountPositionRaw) :
+theorem iter_typed_positions_spec (m : controller_soroban_sdk_aeneas_shim.Map types.HubAssetKey types.AccountPositionRaw) :
     storage.iter_typed_positions m ⦃ l => List.Forall₂ TypedOf m l ⦄ := by
   unfold storage.iter_typed_positions
-  simp only [aeneas_controller_shim.Map.iter, SorobanLeanAeneas.SdkModels.Map.iter, aeneas_controller_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, bind_ok,
-    aeneas_controller_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter]
+  simp only [controller_soroban_sdk_aeneas_shim.Map.env, SorobanLeanAeneas.SdkModels.Map.env, controller_soroban_sdk_aeneas_shim.Map.iter, SorobanLeanAeneas.SdkModels.Map.iter, controller_soroban_sdk_aeneas_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, bind_ok,
+    controller_soroban_sdk_aeneas_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter]
   step with iter_typed_positions_loop_spec m [] as ⟨r, l, hl, hf⟩
   simpa [hl] using hf
 
@@ -138,8 +138,8 @@ theorem iter_debt_positions_loop_cons (k : types.HubAssetKey) (r : types.DebtPos
     storage.iter_debt_positions_loop ((k, r) :: m) out =
       storage.iter_debt_positions_loop m (out ++ [(k, { scaled_amount := r.scaled_amount })]) := by
   conv => lhs; unfold storage.iter_debt_positions_loop; rw [loop]
-  simp [storage.iter_debt_positions_loop.body, aeneas_controller_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back,
-    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
+  simp [storage.iter_debt_positions_loop.body, controller_soroban_sdk_aeneas_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back,
+    controller_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
     types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from,
     storage.iter_debt_positions_loop]
 
@@ -153,18 +153,18 @@ theorem iter_debt_positions_loop_spec :
   | nil =>
     intro out; unfold storage.iter_debt_positions_loop; rw [loop]
     simp [storage.iter_debt_positions_loop.body,
-      aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+      controller_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
   | cons e m ih =>
     intro out; obtain ⟨k, dr⟩ := e; rw [iter_debt_positions_loop_cons]
     step with ih (out ++ [(k, { scaled_amount := dr.scaled_amount })]) as ⟨res, hres⟩
     simp [hres]
 
-theorem iter_debt_positions_spec (m : aeneas_controller_shim.Map types.HubAssetKey types.DebtPositionRaw) :
+theorem iter_debt_positions_spec (m : controller_soroban_sdk_aeneas_shim.Map types.HubAssetKey types.DebtPositionRaw) :
     storage.iter_debt_positions m ⦃ l =>
       l = (m : List _).map (fun e => (e.1, ({ scaled_amount := e.2.scaled_amount } : types.DebtPosition))) ⦄ := by
   unfold storage.iter_debt_positions
-  simp only [aeneas_controller_shim.Map.iter, SorobanLeanAeneas.SdkModels.Map.iter, aeneas_controller_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, bind_ok,
-    aeneas_controller_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter]
+  simp only [controller_soroban_sdk_aeneas_shim.Map.env, SorobanLeanAeneas.SdkModels.Map.env, controller_soroban_sdk_aeneas_shim.Map.iter, SorobanLeanAeneas.SdkModels.Map.iter, controller_soroban_sdk_aeneas_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, bind_ok,
+    controller_soroban_sdk_aeneas_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter]
   step with iter_debt_positions_loop_spec m [] as ⟨r, hr⟩
   simpa using hr
 

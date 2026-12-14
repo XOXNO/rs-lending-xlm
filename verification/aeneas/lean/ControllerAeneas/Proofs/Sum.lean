@@ -12,13 +12,13 @@ theorem sum_repaid_usd_loop_cons (env : Env) (e : types.RepayEntry) (l : List ty
       positions.liquidation.math.sum_repaid_usd_loop l env t) := by
   conv => lhs; unfold positions.liquidation.math.sum_repaid_usd_loop; rw [loop]
   simp [positions.liquidation.math.sum_repaid_usd_loop.body,
-    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
+    controller_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next,
     math.fp.Wad.checked_add, positions.liquidation.math.sum_repaid_usd_loop]
 theorem sum_repaid_usd_loop_nil (env : Env) (acc : math.fp.Wad) :
     positions.liquidation.math.sum_repaid_usd_loop [] env acc = ok acc := by
   unfold positions.liquidation.math.sum_repaid_usd_loop; rw [loop]
   simp [positions.liquidation.math.sum_repaid_usd_loop.body,
-    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+    controller_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 theorem sum_repaid_usd_loop_spec (env : Env) : ∀ (l : List types.RepayEntry) (acc : math.fp.Wad),
       (∀ k, k ≤ l.length → FitsI128 (acc.val + usdSum (l.take k))) →
       positions.liquidation.math.sum_repaid_usd_loop l env acc ⦃ r => r.val = acc.val + usdSum l ⦄
@@ -34,7 +34,7 @@ theorem sum_repaid_usd_spec (env : Env) (l : List types.RepayEntry)
     (hfit : ∀ k, k ≤ l.length → FitsI128 (usdSum (l.take k))) :
     positions.liquidation.math.sum_repaid_usd env l ⦃ r => r.val = usdSum l ⦄ := by
   unfold positions.liquidation.math.sum_repaid_usd
-  simp only [aeneas_controller_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok]
+  simp only [controller_soroban_sdk_aeneas_shim.Vec.iter, SorobanLeanAeneas.SdkModels.Vec.iter, bind_ok]
   have hz : (math.fp.Wad.ZERO : Std.I128).val = 0 := by unfold math.fp.Wad.ZERO; rfl
   refine WP.spec_mono (sum_repaid_usd_loop_spec env l math.fp.Wad.ZERO fun k hk => ?_) fun r hr => ?_
   · simpa [hz] using hfit k hk

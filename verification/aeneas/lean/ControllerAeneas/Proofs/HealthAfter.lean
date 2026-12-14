@@ -78,8 +78,8 @@ noncomputable def DebtAfter (ctx : context.Context) (aOf uOf : types.HubAssetKey
 def haLT (e : types.HubAssetKey × types.AccountPositionRaw) : Int := e.2.liquidation_threshold.val
 
 private theorem health_after_common_bounds (env : Env) (ctx : context.Context)
-    (sup sup' : aeneas_controller_shim.Map types.HubAssetKey types.AccountPositionRaw)
-    (debt debt' : aeneas_controller_shim.Map types.HubAssetKey types.DebtPositionRaw)
+    (sup sup' : controller_soroban_sdk_aeneas_shim.Map types.HubAssetKey types.AccountPositionRaw)
+    (debt debt' : controller_soroban_sdk_aeneas_shim.Map types.HubAssetKey types.DebtPositionRaw)
     (rep : positions.liquidation.math.NormalizedRepaymentPlan)
     (aOf uOf : types.HubAssetKey → Int)
     (hs : ∀ e ∈ sup, RawSupplyOK ctx e) (hb : ∀ e ∈ debt, RawDebtOK ctx e)
@@ -216,8 +216,8 @@ private theorem health_after_common_bounds (env : Env) (ctx : context.Context)
 noncomputable abbrev ErrC := haErrC
 
 theorem health_after_hf_preserving (env : Env) (ctx : context.Context)
-    (sup sup' : aeneas_controller_shim.Map types.HubAssetKey types.AccountPositionRaw)
-    (debt debt' : aeneas_controller_shim.Map types.HubAssetKey types.DebtPositionRaw)
+    (sup sup' : controller_soroban_sdk_aeneas_shim.Map types.HubAssetKey types.AccountPositionRaw)
+    (debt debt' : controller_soroban_sdk_aeneas_shim.Map types.HubAssetKey types.DebtPositionRaw)
     (rep : positions.liquidation.math.NormalizedRepaymentPlan)
     (aOf uOf : types.HubAssetKey → Int)
     (hs : ∀ e ∈ sup, RawSupplyOK ctx e) (hb : ∀ e ∈ debt, RawDebtOK ctx e)
@@ -282,8 +282,8 @@ theorem health_after_hf_preserving (env : Env) (ctx : context.Context)
     (by exact_mod_cast h9)
 
 theorem health_after_target (env : Env) (ctx : context.Context)
-    (sup sup' : aeneas_controller_shim.Map types.HubAssetKey types.AccountPositionRaw)
-    (debt debt' : aeneas_controller_shim.Map types.HubAssetKey types.DebtPositionRaw)
+    (sup sup' : controller_soroban_sdk_aeneas_shim.Map types.HubAssetKey types.AccountPositionRaw)
+    (debt debt' : controller_soroban_sdk_aeneas_shim.Map types.HubAssetKey types.DebtPositionRaw)
     (rep : positions.liquidation.math.NormalizedRepaymentPlan)
     (aOf uOf : types.HubAssetKey → Int)
     (hs : ∀ e ∈ sup, RawSupplyOK ctx e) (hb : ∀ e ∈ debt, RawDebtOK ctx e)

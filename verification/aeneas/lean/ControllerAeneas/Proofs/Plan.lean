@@ -92,7 +92,7 @@ theorem pl_body_rets (env : Env) (tc opb tsu : math.fp.Wad) (rad sa : Bool)
   intro ss hss
   iterate 2 (refine Rets.bind_any fun _ => ?_)
   refine Rets.ite (fun _ => Rets.ok ⟨_, _, _, rfl, Or.inl rfl⟩) (fun hss0 => ?_)
-  simp only [math.fp.Ray.raw, aeneas_controller_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, bind_ok]
+  simp only [math.fp.Ray.raw, controller_soroban_sdk_aeneas_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, bind_ok]
   have hpos : 0 < ss.val := by omega
   rets_all first
     | exact Rets.ok ⟨_, _, _, rfl, Or.inl rfl⟩
@@ -176,7 +176,7 @@ theorem calculate_seized_collateral_seized_le_held (env : Env) (acc : types.Acco
       (fun r => SeizedFrom Prod.fst heldRaw
         (acc.supply_positions : List (types.HubAssetKey × types.AccountPositionRaw)) r.1.1) := by
   unfold positions.liquidation.math.calculate_seized_collateral
-  simp only [aeneas_controller_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, wad_le, bind_ok, decide_eq_true_eq]
+  simp only [controller_soroban_sdk_aeneas_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, wad_le, bind_ok, decide_eq_true_eq]
   refine Rets.ite (fun _ => Rets.ok (SeizedFrom.nil _)) (fun _ => ?_)
   refine Rets.bind_any fun _ => Rets.bind_any fun o => Rets.bind_any fun t => ?_
   refine Rets.bind (fun L => List.Forall₂ TypedOf acc.supply_positions L)
@@ -188,7 +188,7 @@ theorem calculate_seized_collateral_seized_le_held (env : Env) (acc : types.Acco
   exact SeizedFrom.transport (R := TypedOf) (fun b a h => ⟨h.1, by simp [heldRaw, h.2.1]⟩) hL out hout
 
 theorem build_liquidation_plan_seized_computed (env : Env) (acc : types.Account)
-    (pays : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128)) (ctx : context.Context) :
+    (pays : controller_soroban_sdk_aeneas_shim.Vec (types.HubAssetKey × Std.I128)) (ctx : context.Context) :
     Rets (positions.liquidation.plan.build_liquidation_plan env acc pays ctx)
       (fun r => ∃ (totals : risk.totals.AccountRiskTotals) (c1 c2 : context.Context)
           (rep : positions.liquidation.math.NormalizedRepaymentPlan) (c : context.Context)
@@ -211,7 +211,7 @@ theorem build_liquidation_plan_seized_computed (env : Env) (acc : types.Account)
   rets_all (exact Rets.ok ⟨_, _, _, _, _, _, _, htot, hsz⟩)
 
 theorem pl_build_rets (env : Env) (acc : types.Account)
-    (pays : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128)) (ctx : context.Context) :
+    (pays : controller_soroban_sdk_aeneas_shim.Vec (types.HubAssetKey × Std.I128)) (ctx : context.Context) :
     Rets (positions.liquidation.plan.build_liquidation_plan env acc pays ctx)
       (fun r => SeizedFrom Prod.fst heldRaw
         (acc.supply_positions : List (types.HubAssetKey × types.AccountPositionRaw))
@@ -232,7 +232,7 @@ theorem mapLookup_of_mem {K V : Type} {m : List (K × V)} (hm : (m.map Prod.fst)
       unfold mapLookup at h1 ⊢; rwa [List.find?_cons_of_neg (by simpa using hne)]
 
 theorem build_liquidation_plan_seized_within (env : Env) (acc : types.Account)
-    (pays : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128)) (ctx ctx' : context.Context)
+    (pays : controller_soroban_sdk_aeneas_shim.Vec (types.HubAssetKey × Std.I128)) (ctx ctx' : context.Context)
     (plan : positions.liquidation.math.LiquidationPlan)
     (hret : positions.liquidation.plan.build_liquidation_plan env acc pays ctx = ok (plan, ctx')) :
     ∀ x ∈ (plan.seized : List types.SeizeEntry),
@@ -242,7 +242,7 @@ theorem build_liquidation_plan_seized_within (env : Env) (acc : types.Account)
   fun x hx => SeizedFrom.mem (pl_build_rets env acc pays ctx (plan, ctx') hret) x hx
 
 theorem build_liquidation_plan_seized_le_held (env : Env) (acc : types.Account)
-    (pays : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128)) (ctx ctx' : context.Context)
+    (pays : controller_soroban_sdk_aeneas_shim.Vec (types.HubAssetKey × Std.I128)) (ctx ctx' : context.Context)
     (plan : positions.liquidation.math.LiquidationPlan)
     (hkeys : ((acc.supply_positions : List (types.HubAssetKey × types.AccountPositionRaw)).map Prod.fst).Nodup)
     (hret : positions.liquidation.plan.build_liquidation_plan env acc pays ctx = ok (plan, ctx')) :

@@ -35,7 +35,7 @@ theorem usd_value_wad_spec (env : Env) (f : types.PriceFeed) (a : Std.I128)
   rw [WAD_val] at hu; rw [← hqe]; exact IsHalfUp.unique (by norm_num) hu hq
 noncomputable def debtScaled (acc : types.Account) (k : types.HubAssetKey) : Int :=
   match mapLookup acc.borrow_positions k with | some d => d.scaled_amount.val | none => 0
-noncomputable def decOf (ctx : context.Context) (a : aeneas_controller_shim.Address) : Nat :=
+noncomputable def decOf (ctx : context.Context) (a : controller_soroban_sdk_aeneas_shim.Address) : Nat :=
   match mapLookup ctx.token_prices a with | some r => r.asset_decimals.val | none => 0
 noncomputable def debtTokens (ctx : context.Context) (acc : types.Account) (k : types.HubAssetKey) : Int :=
   clD (debtScaled acc k * borrowIndexOf ctx k) (10^27 * 10^(27 - decOf ctx k.asset))
@@ -83,7 +83,7 @@ theorem repay_loop_nil (env : Env) (acc : types.Account) (refunds : List types.P
       ok (refunds, ctx, t, rep) := by
   unfold positions.liquidation.math.calculate_repayment_amounts_loop; rw [loop]
   simp [positions.liquidation.math.calculate_repayment_amounts_loop.body,
-    aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
+    controller_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next]
 theorem repay_loop_spec (env : Env) (acc : types.Account) (ctx : context.Context) :
     ∀ (P : List (types.HubAssetKey × Std.I128)) (refunds : List types.PaymentTuple)
       (t : math.fp.Wad) (rep : List types.RepayEntry),
@@ -113,9 +113,9 @@ theorem repay_loop_spec (env : Env) (acc : types.Account) (ctx : context.Context
     have hsi0 := mul_nonneg hs0 hi0
     unfold positions.liquidation.math.calculate_repayment_amounts_loop; rw [loop]; dsimp only
     rw [positions.liquidation.math.calculate_repayment_amounts_loop.body]
-    simp only [aeneas_controller_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
+    simp only [controller_soroban_sdk_aeneas_shim.VecIter.Insts.CoreIterTraitsIteratorIterator.next, SorobanLeanAeneas.SdkModels.Vec.iter_next, bind_ok]
     simp [cached_price_ok ctx k.asset pr hpr, cached_market_index_ok ctx k ix hix,
-      types.HubAssetKey.Insts.CoreCloneClone.clone, aeneas_controller_shim.Address.Insts.CoreCloneClone.clone,
+      types.HubAssetKey.Insts.CoreCloneClone.clone, controller_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone,
       lift, core.clone.impls.CloneU32.clone, map_get_eq, hdpr, core.option.Option.unwrap_or_else,
       core.convert.IntoFrom.into, types.DebtPosition.Insts.CoreConvertFromShared0DebtPositionRaw.from]
     step with unscale_borrow_ceil_spec env dpr.scaled_amount ix.borrow_index pr.asset_decimals
@@ -153,7 +153,7 @@ theorem repay_loop_spec (env : Env) (acc : types.Account) (ctx : context.Context
     by_cases hlt : D.val < a.val
     · simp only [hlt, ↓reduceIte]
       step as ⟨ex, hex⟩
-      simp only [aeneas_controller_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, ↓reduceIte, hfeedP, hmiP,
+      simp only [controller_soroban_sdk_aeneas_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back, ↓reduceIte, hfeedP, hmiP,
         math.fp.Wad.checked_add, math.fp.Wad.raw, bind_ok]
       have hU : legUsd ctx acc (k, a) = fv dpr.scaled_amount.val ix.borrow_index.val pr.price_wad.val := by
         simp only [legUsd]; rw [ite_eq_left (by omega), hS, hB, hP]
@@ -170,7 +170,7 @@ theorem repay_loop_spec (env : Env) (acc : types.Account) (ctx : context.Context
       have hpay : a.val = legPay ctx acc (k, a) := by simp [legPay, ← hDeq]; omega
       by_cases heq : a = D
       · subst heq; simp [hfeedP, hmiP, math.fp.Wad.checked_add, math.fp.Wad.raw,
-          aeneas_controller_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back]
+          controller_soroban_sdk_aeneas_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back]
         have hU : legUsd ctx acc (k, a) = fv dpr.scaled_amount.val ix.borrow_index.val pr.price_wad.val := by
           simp only [legUsd]; rw [ite_eq_left (by rw [← hDeq]), hS, hB, hP]
         step with pvf_val env dpr.scaled_amount ix.borrow_index pr.price_wad hvdF as ⟨v, hv⟩
@@ -179,7 +179,7 @@ theorem repay_loop_spec (env : Env) (acc : types.Account) (ctx : context.Context
       · have hlt2 : a.val < D.val := by
           have : a.val ≠ D.val := fun h => heq (IScalar.eq_of_val_eq h); omega
         simp [heq, hfeedP, hmiP, math.fp.Wad.checked_add, math.fp.Wad.raw,
-          aeneas_controller_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back]
+          controller_soroban_sdk_aeneas_shim.Vec.push_back, SorobanLeanAeneas.SdkModels.Vec.push_back]
         have hU : legUsd ctx acc (k, a) = tokUsd a.val pr.asset_decimals.val pr.price_wad.val := by
           simp only [legUsd]; rw [ite_eq_right (by omega), hD, hP]
         obtain ⟨hf1, hf2⟩ := hpart (by rwa [← hDeq])
@@ -190,8 +190,8 @@ theorem repay_loop_spec (env : Env) (acc : types.Account) (ctx : context.Context
         simpa [positions.liquidation.math.calculate_repayment_amounts_loop] using
           finish refunds a v hpay (by rw [hv, hU]) fun rs hrf => ⟨rs, rfl, by rwa [hnot]⟩
 theorem calculate_repayment_amounts_spec (env : Env)
-    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128)) (acc : types.Account)
-    (refunds : aeneas_controller_shim.Vec types.PaymentTuple) (ctx : context.Context)
+    (raw : controller_soroban_sdk_aeneas_shim.Vec (types.HubAssetKey × Std.I128)) (acc : types.Account)
+    (refunds : controller_soroban_sdk_aeneas_shim.Vec types.PaymentTuple) (ctx : context.Context)
     (P : List (types.HubAssetKey × Std.I128)) (hagg : payment_legs.aggregate_positive_payments env raw = ok P)
     (hok : ∀ l ∈ P, RepayLegOK ctx acc l) (hfit : lsum (legUsd ctx acc) P < 2^127) :
     positions.liquidation.math.calculate_repayment_amounts env raw acc refunds ctx ⦃ r =>
@@ -199,8 +199,8 @@ theorem calculate_repayment_amounts_spec (env : Env)
       (∃ rs, r.2.1 = (refunds : List _) ++ rs ∧ List.Forall₂ (RefundOf ctx acc) (overpaid ctx acc P) rs) ∧
       List.Forall₂ (RepayEntryOf ctx acc) P r.1.2 ⦄ := by
   unfold positions.liquidation.math.calculate_repayment_amounts
-  simp only [aeneas_controller_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, hagg, bind_ok,
-    aeneas_controller_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter]
+  simp only [controller_soroban_sdk_aeneas_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, hagg, bind_ok,
+    controller_soroban_sdk_aeneas_shim.Vec.Insts.CoreIterTraitsCollectIntoIteratorTVecIter.into_iter, SorobanLeanAeneas.SdkModels.Vec.iter]
   have h0 : (math.fp.Wad.ZERO : Std.I128).val = 0 := by unfold math.fp.Wad.ZERO; rfl
   refine WP.spec_bind (repay_loop_spec env acc ctx P refunds math.fp.Wad.ZERO [] hok (by omega)
     (by rw [h0]; omega)) ?_

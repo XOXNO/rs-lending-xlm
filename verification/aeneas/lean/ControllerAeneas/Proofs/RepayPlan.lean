@@ -294,7 +294,7 @@ def NormSpec (ctx : context.Context) (acc : types.Account) (P : List (types.HubA
       (snap.total_debt.val ≤ snap.total_collateral.val → plan.full_close = false →
         ∃ I : Int, I < snap.total_debt.val ∧ min (lsum (legUsd ctx acc) P) I ≤ plan.repay_usd.val)
 theorem normalize_repayment_plan_spec (env : Env) (acc : types.Account)
-    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
+    (raw : controller_soroban_sdk_aeneas_shim.Vec (types.HubAssetKey × Std.I128))
     (snap : positions.liquidation.curve.LiquidationSnapshot) (bb : positions.liquidation.curve.BonusBounds)
     (curve : positions.liquidation.curve.LiquidationCurve) (ctx : context.Context)
     (P : List (types.HubAssetKey × Std.I128)) (hagg : payment_legs.aggregate_positive_payments env raw = ok P)
@@ -342,7 +342,7 @@ theorem normalize_repayment_plan_spec (env : Env) (acc : types.Account)
           fun hC hf => ⟨I.val, by rw [hfc] at hf; simpa using hf, by rw [← hsum]; exact hsol hf hC⟩⟩ :
           NormSpec ctx acc P env snap bb curve res.1)
   unfold positions.liquidation.math.normalize_repayment_plan
-  simp only [aeneas_controller_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, bind_ok, hcalc, hest, wad_lt, wad_ge, wad_gt, Std.uncurry_apply_pair]
+  simp only [controller_soroban_sdk_aeneas_shim.Vec.new, SorobanLeanAeneas.SdkModels.Vec.new, bind_ok, hcalc, hest, wad_lt, wad_ge, wad_gt, Std.uncurry_apply_pair]
   by_cases hins : snap.total_collateral.val < snap.total_debt.val
   · rw [ite_eq_left (by simpa using hins)]; simp only [bind_ok, Std.uncurry_apply_pair]
     exact go q ctx hq0 fun _ => rfl
@@ -359,7 +359,7 @@ theorem legPay_nonneg (ctx : context.Context) (acc : types.Account)
   obtain ⟨-, -, ⟨hs, hi, -, -, -⟩, -, ha, -⟩ := h
   exact le_min ha.le (debtTokens_nonneg ctx acc l.1 hs hi)
 theorem repayment_plan_spec (env : Env) (acc : types.Account)
-    (raw : aeneas_controller_shim.Vec (types.HubAssetKey × Std.I128))
+    (raw : controller_soroban_sdk_aeneas_shim.Vec (types.HubAssetKey × Std.I128))
     (snap : positions.liquidation.curve.LiquidationSnapshot) (bb : positions.liquidation.curve.BonusBounds)
     (curve : positions.liquidation.curve.LiquidationCurve) (ctx : context.Context)
     (P : List (types.HubAssetKey × Std.I128)) (hagg : payment_legs.aggregate_positive_payments env raw = ok P)

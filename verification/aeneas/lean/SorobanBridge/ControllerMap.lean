@@ -940,10 +940,10 @@ map by exactly the sum of its split credits at the queried market key. -/
 theorem credit_receiver_projected_batch_delta
     (encodeAddress : Nat → RuntimeVal)
     (hAddress : Function.Injective encodeAddress)
-    (env : controller_aeneas.aeneas_controller_shim.Env)
+    (env : controller_soroban_sdk_aeneas_shim.Env)
     (account receiver account1 receiver1 : controller_aeneas.types.Account)
     (cache cache1 : controller_aeneas.context.Context)
-    (seized : aeneas_controller_shim.Vec
+    (seized : controller_soroban_sdk_aeneas_shim.Vec
       controller_aeneas.types.SeizeEntry)
     (hNonneg : ∀ key raw,
       ControllerAeneas.Proofs.mapLookup receiver.supply_positions key = some raw →
@@ -969,10 +969,10 @@ increased by exactly the batch's calculated credit for that market. -/
 theorem credit_receiver_source_setter_reconciles
     (encodeAddress : Nat → RuntimeVal)
     (hAddress : Function.Injective encodeAddress)
-    (creditEnv : controller_aeneas.aeneas_controller_shim.Env)
+    (creditEnv : controller_soroban_sdk_aeneas_shim.Env)
     (account receiver account1 receiver1 : controller_aeneas.types.Account)
     (creditCache creditCache1 : controller_aeneas.context.Context)
-    (seized : aeneas_controller_shim.Vec controller_aeneas.types.SeizeEntry)
+    (seized : controller_soroban_sdk_aeneas_shim.Vec controller_aeneas.types.SeizeEntry)
     (hNonneg : ∀ key raw,
       ControllerAeneas.Proofs.mapLookup receiver.supply_positions key = some raw →
         0 ≤ raw.scaled_amount.val)
@@ -1010,10 +1010,10 @@ returns that exact map and its share delta is the source-proved credit sum. -/
 theorem credit_receiver_host_write_reads_batch_delta
     (encodeAddress : Nat → RuntimeVal)
     (hAddress : Function.Injective encodeAddress)
-    (env : controller_aeneas.aeneas_controller_shim.Env)
+    (env : controller_soroban_sdk_aeneas_shim.Env)
     (account receiver account1 receiver1 : controller_aeneas.types.Account)
     (cache cache1 : controller_aeneas.context.Context)
-    (seized : aeneas_controller_shim.Vec controller_aeneas.types.SeizeEntry)
+    (seized : controller_soroban_sdk_aeneas_shim.Vec controller_aeneas.types.SeizeEntry)
     (hNonneg : ∀ key raw,
       ControllerAeneas.Proofs.mapLookup receiver.supply_positions key = some raw →
         0 ≤ raw.scaled_amount.val)
@@ -1081,10 +1081,10 @@ itself. -/
 theorem credit_receiver_source_to_fresh_call_reconciles
     (encodeAddress : Nat → RuntimeVal)
     (hAddress : Function.Injective encodeAddress)
-    (creditEnv : controller_aeneas.aeneas_controller_shim.Env)
+    (creditEnv : controller_soroban_sdk_aeneas_shim.Env)
     (account receiver account1 receiver1 : controller_aeneas.types.Account)
     (creditCache creditCache1 : controller_aeneas.context.Context)
-    (seized : aeneas_controller_shim.Vec controller_aeneas.types.SeizeEntry)
+    (seized : controller_soroban_sdk_aeneas_shim.Vec controller_aeneas.types.SeizeEntry)
     (hNonneg : ∀ key raw,
       ControllerAeneas.Proofs.mapLookup receiver.supply_positions key = some raw →
         0 ≤ raw.scaled_amount.val)
