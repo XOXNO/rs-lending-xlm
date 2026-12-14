@@ -104,7 +104,7 @@ export AENEAS_HOME=/path/to/unpacked/aeneas-release
 ```
 
 `./run.sh` runs the full verification gate in order:
-1. Checks stand-in fidelity (`check_standins.py`), the remaining synced proof copy (`sync_copies.py --check`), and `overflow-checks = true` in the root `Cargo.toml`.
+1. Checks stand-in fidelity (`check_standins.py`) and `overflow-checks = true` in the root `Cargo.toml`.
 2. Re-extracts each selected Rust crate to Lean and checks `git diff` on `Funs.lean` and `Types.lean`. If production code moved or changed, `run.sh` stops so you can inspect the diff and update proofs (set `ALLOW_DRIFT=1` while actively iterating).
 3. Builds every Lean proof library and `SorobanBridge` module, then re-runs `#assert_standard_axioms` / `#assert_module_standard_axioms` outside Lake's cache.
 

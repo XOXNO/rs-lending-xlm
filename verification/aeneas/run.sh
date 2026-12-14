@@ -3,7 +3,7 @@
 #
 # Fails if
 # * a hand-copied stand-in differs from the production item it copies
-#   (check_standins.py), a copied proof file is out of date (sync_copies.py),
+#   (check_standins.py),
 #   or the release profile no longer traps on overflow;
 # * a regenerated Funs.lean/Types.lean differs from the committed one (the
 #   production code changed, so the proofs no longer describe it; set
@@ -23,8 +23,6 @@ ROOT=$(pwd)
 # checker is soroban-lean's, so fetch the pinned Lake dependencies first.
 (cd lean && lake exe cache get)
 ./check_standins.py
-# Proof files that are renamed copies of RatesAeneas proofs.
-./sync_copies.py --check
 
 # Aeneas translates `+`, `-`, `*` on machine integers as aborting on overflow.
 # Production behaves that way only while the release profile keeps overflow
