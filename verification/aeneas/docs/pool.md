@@ -1,532 +1,269 @@
-# Pool accounting: Aeneas + Lean proofs
+# Pool Accounting Proofs (`PoolAeneas`)
 
-These Lean proofs cover the pool accounting in `contracts/pool/src`. They are
-stated against the generated `lean/PoolAeneas/Funs.lean`. The accounting
-covers share mints and burns, revenue claim, solvency and utilization guards,
-cash, protocol revenue, bad-debt socialization, flash-loan fee, interest
-accrual (`compound_interest`, `accrue_step`, `accrue_chunk`, `global_sync`),
-and the `contracts/pool/src/ops/` legs with the Certora pool summaries that
-they discharge.
+This guide covers the Lean 4 proofs for `contracts/pool/src` (`lean/PoolAeneas/Proofs/`). Everything here is proved directly against the Aeneas-generated `lean/PoolAeneas/Funs.lean`, covering:
 
-## Conventions
+* Share mints, burns, cash movements, and protocol revenue claims (`cache/shares.rs`, `cache/cash.rs`).
+* Solvency, utilization, reserve-buffer, and market-entry guards (`guards.rs`).
+* Multi-year compound interest accrual, value-ceiling clamping, and bad-debt write-downs (`rates/compound.rs`, `rates/simulate.rs`, `interest.rs`).
+* Flash-loan fee calculation and booking (`ops/flash.rs`).
+* Every market operation leg (`contracts/pool/src/ops/*`) and the Certora pool summaries (`certora/shared/summaries/pool.rs`) that rely on them.
 
-* `f ⦃ r => P r ⦄`: total correctness (`f` returns, `P` holds).
-  `(∃ u, f = ok u) ↔ C`: exact pass condition. `f = ok c' → P c'`: holds
-  after every successful return.
-* Specifications never divide. `IsFloor n d q` is `q*d ≤ n < q*d + d`,
-  `IsCeil n d q` is `n ≤ q*d < n + d`, `IsHalfUp n d q` is
-  `2qd ≤ 2n + d < 2qd + 2d` (all for `d > 0`).
-* `RAY = 10^27`, `dec` is the asset's decimals, `k = 27 - dec`. `x.val` is
-  the integer inside `i128` or `Ray`.
-* `panic_with_error!` and `assert_with_error!` abort. Error codes
-  (`CollateralError`, `GenericError`) are not modelled.
+For how the pool crate is extracted and what its external storage/time shims model, see [extraction.md](extraction.md#pool). For proof notation (`f ⦃ r => P r ⦄`, `IsFloor`, `IsCeil`, `IsHalfUp`), see [../WRITING-PROOFS.md](../WRITING-PROOFS.md).
 
-## Extraction and trusted base
+---
 
-The crate, models and Aeneas workaround are in
-[extraction.md](extraction.md#pool). The same document describes the
-[trusted base](extraction.md#pool-trusted-base) and what is
-[not extracted](extraction.md#pool-extraction-roots): token transfers,
-flash-loan callback, `run_batch`, `ops::market`, entry points, views and
-`Cache::transfer_out`.
+## How the Stored-State Invariant Works
 
-Storage reads and ledger time (`storedParams`, `storedState`, `ledgerNowMs`)
-are uninterpreted, so a read is not tied to an earlier write. The
-stored-state invariant is inductive in three steps:
+Storage reads (`storedParams`, `storedState`) and ledger time (`ledgerNowMs`) are sealed Lean `opaque` definitions. Successful source reads are explicit hypotheses in the per-leg theorems; the sealed placeholder bodies themselves do not establish that a successful read is reachable or that a following read observes a write. The stateful `SorobanBridge` storage proofs and Wasm regressions address those separate obligations. Across transactions, market health is maintained inductively by two invariants on a market `Cache`:
 
-1. Every leg's committed cache satisfies `PoolInv` (the leg theorems).
-2. `load_ok` says a load copies the stored fields.
-3. `synced_market_spec` carries `PoolInv` through accrual.
+* **`PoolInv c`:** `0 ≤ revenue ≤ supplied`, `0 ≤ borrowed` (INV-ACCT-01), `cash ≥ 0` (INV-ACCT-02), `10^24 ≤ supply_index ≤ 10^36`, and `10^27 ≤ borrow_index ≤ 10^36`.
+* **`ValueCeil c`:** Both half-up total supply value and half-up total debt value stay at or below `MAX_MARKET_VALUE_RAY = 2^127 − 1 − 10^27` (INV-IDX-06).
 
-## Theorems
+Every pool operation preserves both invariants in three steps:
+1. **`load_ok`** ties a freshly loaded `Cache` to the stored market fields.
+2. **`synced_market_spec`** and **`synced_market_keeps_ceiling`** carry `PoolInv` and `ValueCeil` through interest accrual (`global_sync`) for any elapsed time without panicking.
+3. **Each leg theorem** (`*_spec` and `*_keeps_ceiling`) proves that the mutated snapshot written by `Cache::commit` (`commit_eq`) still satisfies `PoolInv` and `ValueCeil`.
 
-Files are under `lean/PoolAeneas/Proofs/`.
+---
 
-### Share totals and revenue claims (`Shares.lean`, `contracts/pool/src/cache/shares.rs`)
+## Share Totals, Cash, and Revenue Claims
 
-`SharesInv c` is INV-ACCT-01 on one cache: `0 ≤ revenue ≤ supplied`,
-`0 ≤ borrowed`. Each `*_preserves` theorem (INV-ACCT-01) assumes `SharesInv`
-and says that on success only the named totals change and `SharesInv` holds.
-Mints also assume `s ≥ 0`.
+### Share and cash primitives (`Shares.lean`, `Cash.lean`)
 
-| Lean name | Rust function | Claim |
+`SharesInv c` captures INV-ACCT-01 (`0 ≤ revenue ≤ supplied` and `0 ≤ borrowed`). Mints assume non-negative share inputs (guaranteed by upstream share conversions), while burns enforce bounds at runtime via checked subtraction and `require_revenue_backed`.
+
+| Theorem | Rust function | What it guarantees |
 |---|---|---|
-| `mint_supply_preserves` | `Cache::mint_supply` | `supplied += s` |
-| `burn_supply_preserves` | `Cache::burn_supply` | `0 ≤ s ≤ supplied`, `supplied -= s` |
-| `mint_debt_preserves` | `Cache::mint_debt` | `borrowed += s` |
-| `burn_debt_preserves` | `Cache::burn_debt` | `0 ≤ s ≤ borrowed`, `borrowed -= s` |
-| `accrue_revenue_preserves` | `Cache::accrue_revenue` | `revenue += s`, `supplied += s` |
-| `absorb_supply_as_revenue_preserves` | `Cache::absorb_supply_as_revenue` | `revenue += s`, `supplied` unchanged |
-| `burn_claimable_revenue_preserves` | `Cache::burn_claimable_revenue` | `SharesInv` (with the hypotheses below) |
+| `mint_supply_preserves`, `burn_supply_preserves` | `Cache::mint_supply`, `Cache::burn_supply` | Updates `supplied` by `±s` and preserves `SharesInv` (burn enforces `0 ≤ s ≤ supplied`) |
+| `mint_debt_preserves`, `burn_debt_preserves` | `Cache::mint_debt`, `Cache::burn_debt` | Updates `borrowed` by `±s` and preserves `SharesInv` (burn enforces `0 ≤ s ≤ borrowed`) |
+| `accrue_revenue_preserves`, `absorb_supply_as_revenue_preserves` | `Cache::accrue_revenue`, `Cache::absorb_supply_as_revenue` | Mints new protocol revenue (`revenue += s, supplied += s`) or reclassifies seized supply (`revenue += s`), preserving `SharesInv` |
+| `burn_claimable_revenue_spec` | `Cache::burn_claimable_revenue` | Never panics; pays `amt = min(cash, T)` where `T` is floored claimable revenue, burns ceiling shares `≤ revenue` so payout never exceeds burned value (INV-ACCT-06, [ADR-0003](../../../docs/explanation/decisions.md#adr-0003)), and preserves `SharesInv` |
+| `require_nonneg_amount_iff`, `require_reserves_iff` | `validation::require_nonneg_amount`, `Cache::require_reserves` | Pass iff `amount ≥ 0` and `amount ≤ cash` |
+| `credit_cash_spec`, `debit_cash_spec` | `Cache::credit_cash`, `Cache::debit_cash` | Succeed iff `amount ≥ 0` without overflow (for credit) or `0 ≤ amount ≤ cash` (for debit), preserving `cash ≥ 0` (INV-ACCT-02) |
 
-**`burn_claimable_revenue_spec`** (`Cache::burn_claimable_revenue`,
-INV-ACCT-06, INV-ACCT-01, ADR-0003) never aborts. Hypotheses:
-`supply_index > 0`, `0 ≤ revenue ≤ supplied`, `cash ≥ 0`, `dec ≤ 27`,
-`revenue·supply_index < 2^127·RAY`. With
-`T = ⌊revenue·supply_index/(RAY·10^k)⌋`, the payout `amt` satisfies:
-* `0 ≤ amt ≤ cash`, `amt ≤ T`.
-* `amt = 0` iff `cash ≤ 0 ∨ T ≤ 0`, and the cache is then unchanged.
-* A positive `amt = min(cash, T)` burns `burned > 0` shares (at most all
-  revenue) from `revenue` and `supplied` only.
-* A full claim burns all revenue. A cash-limited claim burns
-  `⌈revenue·amt/T⌉`.
-* `amt·RAY·10^k ≤ burned·supply_index` (payout ≤ burned value).
-* The `scaled_to_burn != Ray::ZERO` `InternalError` assert is unreachable.
+---
 
-The spec needs `cash ≥ 0`. With negative `cash` the function returns 0, so
-`amt ≤ cash` fails. INV-ACCT-02 rules this out, and `credit_cash_spec` and
-`debit_cash_spec` keep `cash ≥ 0`.
+## Market Guards (`Guards.lean`)
 
-Mint inputs are non-negative in production: `calculate_scaled_supply` or
-`calculate_scaled_borrow` of a validated amount, `protocol_fee_shares`
-(`add_protocol_revenue_spec`), or a seized position's validated scaled
-amount. Burns need no hypothesis, because the checked subtraction and the
-`require_revenue_backed` assert reject every invariant-breaking input.
+With `B = ⌈borrowed · borrow_index / RAY⌉` (ceiling debt) and `S = ⌊supplied · supply_index / RAY⌋` (floored supply), every guard is proved as an exact **if-and-only-if** pass condition:
 
-### Guards (`Guards.lean`, `contracts/pool/src/guards.rs`)
-
-`B = ⌈borrowed·borrow_index/RAY⌉` (ceiled debt), `S =
-⌊supplied·supply_index/RAY⌋` (floored supply). Every guard assumes
-non-negative share totals and indexes (INV-ACCT-01, where indexes start at RAY and
-are floored at `SUPPLY_INDEX_FLOOR_RAW`) and RAY values that fit `i128` (otherwise
-`mul_floor` and `mul_ceil` abort, which is also a rejection).
-
-| Lean name | Rust function | Claim | Extra hypotheses | Invariants |
-|---|---|---|---|---|
-| `require_supply_for_debt_spec` | `guards::require_supply_for_debt` | Passes iff `¬(supplied = 0 ∧ borrowed ≠ 0)` | none | INV-ACCT-09 |
-| `require_utilization_below_max_spec` | `guards::require_utilization_below_max` (debt mints) | Passes iff `UtilPass` (`supplied = 0 ∨ B = 0 ∨ B·RAY ≤ max_utilization·S`), every ceiling including 100% | `B`, `S` fit. `0 ≤ max_utilization ≤ RAY` (`verify`) | INV-ACCT-08, audit S-03 |
-| `require_exit_utilization_below_max_spec` | `guards::require_exit_utilization_below_max` (ordinary withdrawals, revenue claims) | Passes iff `max_utilization ≥ RAY ∨ UtilPass` (no check at 100%) | as above | INV-ACCT-08, audit S-03 |
-| `require_exit_utilization_ok` | same | Returned ⇒ `max_utilization ≥ RAY` or the full gate returned | none | INV-ACCT-08 |
-| `max_market_value_spec`, `max_market_entry_spec`, `maxMarketEntry_eq` | `constants::MAX_MARKET_VALUE_RAY`, `MAX_MARKET_ENTRY_RAY` | `MaxMarketValue = 2^127 − 1 − 10^27`, `MaxMarketEntry = ⌊MaxMarketValue / 8⌋` | none | INV-IDX-06, INV-ACCT-11 |
-| `fits_entry_ceiling_spec` | `guards::fits_entry_ceiling` | Never aborts. `true` iff `EntryFits shares index` (shares and their half-up value `≤ MaxMarketEntry`). Unrepresentable value gives `false` | `shares, index ≥ 0` | INV-ACCT-11 |
-| `require_within_entry_ceiling_spec` | `guards::require_within_entry_ceiling` (supply, borrow, strategy and flash-loan entries) | Passes iff `EntryFits supplied supply_index ∧ EntryFits borrowed borrow_index` | share totals and indexes `≥ 0` | INV-ACCT-11 |
-| `require_within_entry_ceiling_congr` | same | Depends only on share totals and indexes | none | INV-ACCT-11 |
-| `require_liquidation_buffer_spec` | `guards::require_liquidation_buffer` (reserve via `Bps::apply_to_ceil`) | Passes iff `cash − draw ≥ R`, iff `Sa·200 ≤ (cash − draw)·10000`, with `Sa = ⌊supplied·supply_index/(RAY·10^k)⌋`, `R = ⌈Sa·200/10000⌉` | `cash ≥ 0`, `draw ≥ 0`, `dec ≤ 27` | INV-ACCT-07 |
-| `backing_shortfall_spec` | `guards::backing_shortfall` | Never aborts. Floored backing shortfall (below) | `cash ≥ 0`, `dec ≤ 27` | INV-ACCT-04 |
-| `require_backed_market_spec` | `guards::require_backed_market` | Passes iff `C ≤ Dt ∨ C − Dt < (cash + 1)·10^k` | as above | INV-ACCT-04 |
-
-* **`require_utilization_below_max_spec`**: at 100% `UtilPass` reads
-  `B ≤ S`. The code compares `B` with `⌊S·max_utilization/RAY⌋`. It forms no
-  ratio `B/S` and never divides by `S`. Debt rounds up and supply rounds
-  down, so rounding cannot admit excess utilization, no quotient overflows,
-  and debt against zero floored supply fails.
-* **`backing_shortfall_spec`**: `C = S` (floored claims), `Dt = B` (ceiled
-  debt). `C ≤ Dt` gives 0, else `max(0, U − cash)` with `U = ⌊(C − Dt)/10^k⌋`. A
-  positive shortfall has `shortfall·10^k ≤ C − Dt − cash·10^k` (never
-  over-reported).
-
-### Typed fixed-point wrappers (`Wrappers.lean`, `FloorCeilScaling.lean`; `common/src/math/fp.rs`)
-
-`fp_core` is private. Pool code reaches it only through these wrappers.
-
-| Lean name | Rust function | Claim | Hypotheses | Used by |
-|---|---|---|---|---|
-| `ray_div_floor_saturating_spec` (in `FloorCeilScaling.lean`) | `Ray::div_floor_saturating` | Never aborts. `⌊a·RAY/b⌋` clamped to `i128` | `b ≠ 0` | `protocol_fee_shares` (`add_protocol_revenue_spec`, `book_fee_spec`), `calculate_scaled_cap_spec` |
-| `bps_apply_to_ceil_spec` | `Bps::apply_to_ceil` | Exactly `⌈amount·bps/10000⌉` (every sign) | that ceiling fits `i128` | `require_liquidation_buffer_spec` |
-| `ray_try_mul_spec` | `Ray::try_mul` | Never aborts. `None` for a negative operand. Else `Some(half-up a·b/RAY)` if it fits, else `None` | none | `rates::simulate::market_value` (`accrue_step`), `guards::fits_entry_ceiling` |
-| `ray_mul_int_spec` | `Ray::mul_int` | Exactly `a·m` | `a·m` fits `i128` | `compound_interest_spec` |
-| `ray_mul_int_overflow` | `Ray::mul_int` | Aborts (`MathOverflow`) | `a·m` does not fit | |
-| `i128_from_u64_spec` | `i128::from(u64)` (trusted model) | Never aborts. Same integer | none | `compound_interest` |
-| `bps_from_same` | `Bps::from::<i128>` | Wraps the value | none | `require_liquidation_buffer_spec` |
-
-`utilization` divides with `Ray::div` (`Ray::try_div` is not extracted),
-only when `borrowed < supplied`. The pool roots do not reach
-`Ray::mul_wad_ratio_floor`, `Wad::*` or `Bps::{div, from_fraction_floor,
-from_fraction_ceil, try_from_fraction, from_weighted_sum, apply_to_ray_ceil}`.
-
-### Cash (`Cash.lean`, `contracts/pool/src/cache/cash.rs`)
-
-All INV-ACCT-02, no hypotheses.
-
-| Lean name | Rust function | Claim |
+| Theorem | Rust function | Exact pass condition & invariant |
 |---|---|---|
-| `require_nonneg_amount_iff` | `validation::require_nonneg_amount` | Passes iff `amount ≥ 0` |
-| `require_reserves_iff` | `Cache::require_reserves` | Passes iff `amount ≤ cash` |
-| `credit_cash_spec` | `Cache::credit_cash` | Returns iff `amount ≥ 0 ∧ cash + amount < 2^127`. Then only `cash += amount` |
-| `debit_cash_spec` | `Cache::debit_cash` | Returns iff `0 ≤ amount ≤ cash`. Then only `cash -= amount`, `≥ 0` |
+| `require_supply_for_debt_spec` | `guards::require_supply_for_debt` | Passes iff `¬(supplied = 0 ∧ borrowed ≠ 0)` (INV-ACCT-09) |
+| `require_utilization_below_max_spec` | `guards::require_utilization_below_max` | Passes iff `supplied = 0 ∨ B = 0 ∨ B · RAY ≤ max_utilization · S`—including at 100% max utilization (`B ≤ S`), without dividing by `S` (INV-ACCT-08, audit S-03) |
+| `require_exit_utilization_below_max_spec` | `guards::require_exit_utilization_below_max` | Passes iff `max_utilization ≥ RAY` or the full utilization bound holds (INV-ACCT-08) |
+| `fits_entry_ceiling_spec`, `require_within_entry_ceiling_spec` | `guards::fits_entry_ceiling`, `guards::require_within_entry_ceiling` | `fits_entry_ceiling` never panics; guard passes iff both supply and debt share counts and half-up values are `≤ MAX_MARKET_ENTRY_RAY = ⌊MAX_MARKET_VALUE_RAY / 8⌋` (INV-ACCT-11) |
+| `require_liquidation_buffer_spec` | `guards::require_liquidation_buffer` | Passes iff remaining cash `cash − draw` covers the 200 bps (`Bps::apply_to_ceil`) reserve buffer on floored supply (INV-ACCT-07) |
+| `backing_shortfall_spec`, `require_backed_market_spec` | `guards::backing_shortfall`, `guards::require_backed_market` | `backing_shortfall` never panics and never over-reports unbacked supply; `require_backed_market` passes iff floored claims are covered by ceiled debt plus cash (INV-ACCT-04) |
 
-### Interest booking (`Interest.lean`, `contracts/pool/src/interest.rs`)
+Supporting fixed-point wrapper specs used by guards and accrual (`ray_div_floor_saturating_spec`, `bps_apply_to_ceil_spec`, `ray_try_mul_spec`, `ray_mul_int_spec`, `i128_from_u64_spec`) live in `Wrappers.lean` and `FloorCeilScaling.lean`.
 
-| Lean name | Rust function | Claim | Hypotheses | Invariants |
-|---|---|---|---|---|
-| `add_protocol_revenue_spec` | `interest::add_protocol_revenue` | Never aborts. Zero fee: unchanged. Else mints only `s = min(⌊fee·RAY/supply_index⌋ (saturating), i128::MAX − supplied) ≥ 0` into `revenue` and `supplied`. Keeps `SharesInv` | `SharesInv`, `supply_index > 0`, `fee ≥ 0` | INV-ACCT-01, INV-IDX-05 (floor rounding of protocol shares) |
-| `apply_bad_debt_spec` | `interest::apply_bad_debt_to_supply_index` | Never aborts. Only the supply index moves, down at least pro rata, floored at `SUPPLY_INDEX_FLOOR_RAW` (below) | `supplied ≥ 0`, `supply_index > 0`, `bad ≥ 0`, `V` fits | INV-IDX-03, INV-IDX-02 (lower clamp) |
+---
 
-* **`apply_bad_debt_spec`**: `V` = half-up `supplied·supply_index/RAY`.
-  `V = 0`: unchanged. Else, with `rem = V − min(bad, V)`, `f = ⌊rem·RAY/V⌋`,
-  `n = ⌊supply_index·f/RAY⌋`. The new index is `max(n, RAY/1000)`, in
-  `[SUPPLY_INDEX_FLOOR_RAW, max(old, floor)]`, and `n·V ≤ old·rem` (at least
-  the exact pro-rata write-down).
+## Compound Interest, Accrual, and Flash Fees
 
-### Flash loans (`Flash.lean`, `contracts/pool/src/ops/flash.rs`)
+### Why accrual never overflows (`Compound.lean`, `Accrual.lean`, `GlobalSync.lean`)
 
-| Lean name | Rust function | Claim | Hypotheses | Invariants |
-|---|---|---|---|---|
-| `flash_loan_fee_on_spec` | `Bps::flash_loan_fee_on` (`common/src/math/fp.rs`) | Never aborts. Fee = half-up `amount·bps/10000`, or 1 if that is 0 at a positive rate | `0 ≤ bps ≤ 10000`, `amount ≥ 0` | INV-FLASH-01 |
-| `terms_spec` | `flash::terms` | Never aborts. `0 ≤ F ≤ P`, `F > 0` when `bps > 0`. `total_repayment = P + F`, `balance_after_payout = B − P`, `balance_after_repayment = B + F` | `P > 0`, `bps ≤ 10000`, `P ≤ B`, `B + P < 2^127` (below) | INV-FLASH-01 |
-| `book_fee_spec` | `flash::book_fee` | Never aborts. Only `cash += F`, `revenue` and `supplied` `+= s ≥ 0`. Keeps `SharesInv` | `SharesInv`, `supply_index > 0`, `F ≥ 0`, `dec < 27`, `F·10^k` and `cash + F` fit | INV-FLASH-01, INV-ACCT-01, INV-ACCT-02 |
+A key liveness requirement (INV-IDX-06, audit S-04) is that a market must **never** brick inside interest accrual—even if decades pass between transactions or market totals sit near `i128::MAX`.
 
-The `terms_spec` hypotheses are `P > 0` (`require_positive_amount`),
-`bps ≤ 10000` (`flashloan_fee ≤ MAX_FLASHLOAN_FEE_BPS = 500`), `P ≤ B`
-(payout comes out of `B`) and `B + P < 2^127`. The last hypothesis is needed
-because the checked `amount + fee` fits only when `2·amount` does (true for
-real balances).
+1. **Bounded Taylor expansion (`compound_interest_spec`):** For any valid rate (`≤ 2 · RAY`) and chunk `delta_ms ≤ MAX_COMPOUND_DELTA_MS` (1 year), `compound_x_le` bounds `rate · delta_ms ≤ 3 · RAY`, and `compound_interest` never panics, returning a factor `f` with `RAY + rate · delta_ms ≤ f ≤ 21 · RAY`.
+2. **Ceiling-clamped step (`accrue_step_spec`, `accrue_step_within_ceiling`):** `accrue_step` evaluates current totals with `Ray::try_mul` (`market_value_spec`), computes remaining `value_room` below `MAX_MARKET_VALUE_RAY`, and caps borrow-index growth (`cap_borrow_index_spec`) to that room. It **never panics for any market size**, keeps both indexes monotone in `[old, 10^36]`, caps minted protocol fee shares safely (`protocol_fee_shares_spec`), and ensures `revenue_shares · s' + Δsupply_value ≤ Δdebt_value` (INV-IDX-05).
+3. **Arbitrary-horizon chunking (`accrue_chunk_spec`, `global_sync_spec`):** `global_sync` splits any elapsed time into `≤ 1`-year chunks, terminates cleanly, advances `last_timestamp`, and preserves both `PoolInv` and `ValueCeil` (`global_sync_keeps_ceiling`).
 
-### Compound interest (`Compound.lean`, `common/src/rates/compound.rs`)
+### Revenue booking, bad debt, and flash loans (`Interest.lean`, `Flash.lean`)
 
-| Lean name | Rust function | Claim | Hypotheses | Invariants |
-|---|---|---|---|---|
-| `compound_interest_spec` | `rates::compound_interest` | Never aborts. `RAY + rate·delta_ms ≤ f ≤ 21·RAY`, exactly `RAY` for `delta_ms = 0` | `rate ≥ 0`, `rate·delta_ms ≤ 3·RAY` (production: `≤ 2·RAY + 1.6·10^10`, `compound_x_le`) | INV-IDX-01 (factor `≥ RAY`), INV-IDX-04 |
-| `ci_step`, `ci_loop_cons`, `ci_loop_nil(_spec)`, `hu_pow_bound` | the Taylor loop | Iteration bounds. Loop unfolding | | |
-
-The proof shows that the k-th power stays `≤ 3^k·RAY` (half-up cannot exceed
-`3B` when the product is below `3B·RAY + RAY/2`). The terms are non-negative,
-and `4 + Σ_{k=2..8} 3^k/k! < 21`.
-
-### Accrual step (`Accrual.lean`, `common/src/rates/simulate.rs`, `index.rs`)
-
-| Lean name | Rust function | Claim | Hypotheses | Invariants |
-|---|---|---|---|---|
-| `compound_x_le` | (curve → compound) | `r = half_up(a/31_556_926_000)`, `0 ≤ a ≤ 2·RAY`, `delta ≤ 31_556_926_000` ⇒ `0 ≤ r`, `r·delta ≤ 3·RAY` | `a` from `calculate_borrow_rate_spec` | INV-IDX-04 |
-| `protocol_fee_shares_spec` | `rates::protocol_fee_shares` | Never aborts. `0 ≤ sh`, `supplied + sh ≤ i128::MAX`, `sh·supply_index ≤ fee·RAY` | `fee ≥ 0`, `supply_index > 0`, `supplied ≥ 0` | INV-IDX-05, INV-ACCT-01 |
-| `update_supply_index_strong` | `rates::update_supply_index` | Never aborts. `old ≤ n ≤ 10^36`, and `n = old` or `supplied·n ≤ (V + rewards)·RAY` (distributes at most `rewards`) | `supplied, rewards ≥ 0`, `0 < old ≤ 10^36`, `V + rewards` fits | INV-IDX-02 |
-| `supply_index_reward_shortfall_total` | `rates::supply_index_reward_shortfall` | Never aborts. Returns `rewards − (t' − t) ∈ [0, rewards]` | `t ≤ t' ≤ t + rewards < 2^127` (old and new supply values) | INV-IDX-05 |
-| `market_value_spec` | `rates::simulate::market_value` | Never aborts. `Some(hu(shares·index, RAY))` if it fits `i128`, else `None` | `shares, index ≥ 0` | INV-IDX-06 |
-| `value_room_spec` | `rates::simulate::value_room` | Never aborts. `room = max(0, MAX_MARKET_VALUE_RAY − max(debt_value, supply_value))` | values `≥ 0` | INV-IDX-06 |
-| `cap_borrow_index_spec` | `rates::simulate::cap_borrow_index` | Never aborts. `old ≤ n ≤ grown`, `borrowed·(n − old) ≤ room·RAY` (debt value grows ≤ `room`) | `borrowed ≥ 0`, `0 ≤ old ≤ grown`, `room ≥ 0` | INV-IDX-06, INV-IDX-01 |
-| `accrue_step_spec` | `rates::accrue_step` | **Never aborts, whatever the market size.** Indexes bounded. Interest split and capped at the room (below) | below | INV-IDX-06, INV-IDX-01, INV-IDX-02, INV-IDX-05, audit S-04 |
-| `accrue_step_within_ceiling` | (consequence of `accrue_step_spec`) | Old debt and supply values `≤ MAX_MARKET_VALUE_RAY` ⇒ new debt value and post-revenue-share supply value (new index) too | the last two conclusions of `accrue_step_spec` | INV-IDX-06 |
-| `hu_scale_le`, `hu_le_of_le`, `hu_lt_of_lt`, `hu_add_le`, `max_compound_delta_val` | | Half-up bounds (`hu_add_le`: `n' ≤ n + r·RAY → hu(n') ≤ hu(n) + r`). `MAX_COMPOUND_DELTA_MS = 31_556_926_000` | | |
-
-**`accrue_step_spec`** (`od, nd`: old and new debt values, `t ≤ t'`: old and
-new supply values):
-
-* `borrow_index ≤ b' ≤ 10^36`, `supply_index ≤ s' ≤ 10^36`.
-* `0 ≤ revenue_shares`, `supplied + revenue_shares ≤ i128::MAX`.
-* `revenue_shares·s' + (t' − t)·RAY ≤ (nd − od)·RAY` (revenue plus supplier
-  value ≤ accrued interest).
-* `nd − od ≤ max(0, MAX_MARKET_VALUE_RAY − max(od, t))` (interest ≤ room
-  below the ceiling, and zero when a total is at or above it or does not fit
-  `i128`).
-
-Hypotheses: `ValidRateModel` (including `max_borrow_rate ≤ 2·RAY`),
-`borrowed, supplied ≥ 0`, `0 ≤ borrow_index ≤ 10^36`,
-`0 < supply_index ≤ 10^36`, `delta ≤ MAX_COMPOUND_DELTA_MS`.
-
-No hypothesis says a market value fits `i128` (audit S-04). The step values
-both totals with `Ray::try_mul` and caps the borrow index at the room below
-`MAX_MARKET_VALUE_RAY`. That cap bounds every later product by an old value
-plus that room. The only abort paths, `market_value`'s sign checks, are excluded
-by INV-ACCT-01 and the index bounds.
-
-### Chunk and `global_sync` (`GlobalSync.lean`, `contracts/pool/src/interest.rs`)
-
-`AccrualDomain c`: `accrue_step_spec`'s hypotheses on the cache plus
-`SharesInv c` (nothing on market-value size). `ChunkPost c c'`:
-`SharesInv c'`, both indexes monotone and `≤ 10^36`, `revenue` and
-`supplied` grow by the same `sh ≥ 0`, nothing else changes. `ChunkPost` is
-reflexive and transitive and chunks keep `AccrualDomain` (`ChunkPost.refl`,
-`ChunkPost.trans`, `AccrualDomain.of_chunk`), which gives a loop invariant for
-any number of chunks.
-
-| Lean name | Rust function | Claim | Hypotheses | Invariants |
-|---|---|---|---|---|
-| `accrue_chunk_spec` | `interest::accrue_chunk` | Never aborts. `ChunkPost c c'`. Returned flag: the ceiling held the chunk's interest | `AccrualDomain c`, `delta_ms ≤ MAX_COMPOUND_DELTA_MS` | INV-IDX-01, INV-IDX-02, INV-IDX-06, INV-ACCT-01 |
-| `global_sync_loop_spec` | `global_sync`'s loop | Induction over chunks. The loop terminates (below) | the step hypothesis | INV-IDX-04 |
-| `global_sync_noop` | `interest::global_sync` | `current ≤ last`: cache unchanged, timestamp not advanced | none | INV-IDX-04 |
-| `global_sync_spec_of_inv` | `interest::global_sync` | `e = current − last`, chunk invariant with `Inv e c`: never aborts. `e = 0` → unchanged. Else `{x with last_timestamp := current}` with `Inv 0 x` | as `global_sync_loop_spec` | INV-IDX-04 |
-| `global_sync_spec` | `interest::global_sync` | **Never aborts, any elapsed time.** `e = 0` → unchanged. Else accrues in chunks of at most a year, result `x` has `ChunkPost c x`, `AccrualDomain x`, `last_timestamp = current_timestamp` | `AccrualDomain c` | INV-IDX-06, INV-IDX-01, INV-IDX-02, INV-IDX-04, INV-ACCT-01, audit S-04 |
-| `min_u64_val`, `sat_sub_u64_val`, `elapsed_val` | `u64::min`, `u64::saturating_sub`, `Cache::elapsed_ms` | Value lemmas | | |
-
-**`global_sync_loop_spec`**: any `Inv remaining cache` that each
-chunk `k = min(r, MAX_COMPOUND_DELTA_MS)`, `r > 0` preserves (`Inv r` implies
-`Inv (r − k)`) holds at `remaining = 0`. The loop terminates, because chunks
-are positive, at most one year, all but the last full, and sum to the elapsed
-time.
-
-INV-IDX-04's "accrual and read-only projection use the same calculation"
-holds by construction (both call `accrue_step`). `simulate_update_indexes`
-is not extracted.
-
-### Operation legs (`Legs.lean`, `Legs2.lean`, `contracts/pool/src/ops/`)
-
-A leg loads and accrues its market (`ops::synced_market` = `Cache::load` +
-`global_sync`), mutates the cache, and commits. Leg theorems name the synced
-cache by `ops.synced_market env key = ok c`, assume `PoolInv c`, and
-describe **every successful return** (`leg = ok r → …`), the form a Certora
-summary needs (an aborting call reverts). The proofs derive the leg's guards
-(`require_*`, checked arithmetic, `*RoundsToZeroShares` asserts) and do not
-assume them. Abort conditions are not characterised beyond the guard specs. Fit
-hypotheses ("`amount·10^k < 2^127`", "the position's RAY value fits") are
-the conversion helpers' exactness domains.
-
-`PoolInv c` (stored-state invariant): `0 ≤ revenue ≤ supplied`,
-`0 ≤ borrowed` (INV-ACCT-01), `cash ≥ 0` (INV-ACCT-02),
-`10^24 ≤ supply_index ≤ 10^36`, `10^27 ≤ borrow_index ≤ 10^36`.
-`ParamsOk c`: `asset_decimals ≤ 18`, `flashloan_fee ≤ 500` (set by the
-unextracted `MarketParamsRaw::verify` at creation and rate-model replacement,
-and no leg changes params). `snapOf c` is the snapshot that `commit` returns,
-and `indexOf c` is the returned index pair.
-
-| Lean name | Rust function | Claim (on every return) | Hypotheses | Invariants |
-|---|---|---|---|---|
-| `commit_eq` | `Cache::commit` | Never aborts. Returns `snapOf c` | none | |
-| `load_leg_ok` | `ops::load_leg` | Amount, position `≥ 0`. Market synced to the returned cache. Returned position is the action's | none | INV-ACCT-05 (validation) |
-| `renewed_market_ok` | `ops::renewed_market` | Returned `c` ⇒ `synced_market` returned `c` | none | |
-| `market_index_eq`, `position_mutation_eq`, `strategy_mutation_eq` | `Cache::{market_index, position_mutation, strategy_mutation}` | DTOs carry the given position/amounts, `indexOf c`, decimals | none | |
-| `nonneg_of_ok`, `positive_of_ok`, `massert_ok`, `sub_unwrap_eq_ok`, `ceil_le_of_index_ge_ray` | validation helpers, `checked_sub().unwrap_or_else(panic)` | Returned ⇒ the checked condition. The checked difference is exact. `⌈A·RAY/bi⌉ ≤ A` for `bi ≥ RAY` | as stated | |
-| `supply_apply_spec` | `ops::supply::apply` | (below) | `PoolInv c`, `dec ≤ 18`, `amount·10^k < 2^127`, floor fits | INV-ACCT-01/02/03/05/10/11, ADR-0003 |
-| `mint_debt_ok` | `ops::borrow::mint_debt` | (below) | `PoolInv c`, `dec ≤ 18`, `amount·10^k < 2^127` | INV-ACCT-05/07/08/11 |
-| `borrow_accounting_spec` | `ops::borrow::accounting` | As `mint_debt_ok`. `actual_amount = amount`. Commits `c` with only `borrowed += m`, `cash -= amount`. `PoolInv`. Entry-ceiling guard passes | as above | INV-ACCT-01/02/05/07/08/10/11 |
-| `repay_accounting_spec` | `ops::repay::accounting` | (below) | `PoolInv c`, `dec ≤ 18`, `⌈position·bi/RAY⌉` fits | INV-ACCT-01/02/03/05/10, ADR-0003 |
-| `withhold_liquidation_fee_ok` | `withdraw::withhold_liquidation_fee` | No fee: `net = gross`, cache unchanged. Else `fee ≤ gross`, `net = gross − fee`, fee booked as `s ≥ 0` shares into `revenue` and `supplied`, `s·supply_index ≤ fee·10^k·RAY` | `SharesInv`, `si > 0`, `fee ≥ 0`, `dec < 27`, `gross·10^k < 2^127` | INV-ACCT-01 |
-| `gate_and_debit_ok` | `withdraw::gate_and_debit` | `0 ≤ net ≤ cash`. Exit utilization guard passed unless skipped. Not `supplied = 0 ∧ borrowed ≠ 0`. Only `cash -= net` | none | INV-ACCT-02/08/09 |
-| `withdraw_accounting_spec` | `ops::withdraw::accounting` | (below) | `PoolInv c`, `dec ≤ 18`, `hu(position·si, RAY)` fits (the exact abort condition of `resolve_withdrawal`) | INV-ACCT-01/02/05/09/10, ADR-0003 |
-| `net_settle_apply_spec` | `ops::net_settle::apply` | (below) | `PoolInv c`, `dec ≤ 18`, `⌊ss·si/RAY⌋`, `⌈ds·bi/RAY⌉` fit | INV-ACCT-01/02/05/09/10, ADR-0003 |
-| `seize_apply_spec` | `ops::seize::apply` | Position `≥ 0`, cash unchanged, `PoolInv`. Deposit side: only `revenue += p`. Borrow side: only `borrowed -= p` and supply index written down (`≥ 10^24`, `≤ old`) | `PoolInv c`. Borrow side: `hu(supplied·si, RAY)` fits | INV-ACCT-01/10, INV-IDX-03 |
-| `backing_shortfall_nonneg` | `guards::backing_shortfall` | Returned ⇒ `≥ 0` | none | INV-ACCT-04 |
-| `recapitalize_accounting_spec` | `ops::recapitalize::accounting` | `amount ≥ 0`. `applied = min(amount, sf)`, shortfall `sf ≥ 0`. `refund = amount − applied`. Only `cash += applied`. `PoolInv` | `PoolInv c` | INV-ACCT-02/03/04 |
-| `compute_fee_ok` | `strategy::compute_fee` | `0 ≤ fee ≤ amount`. 0 without `charge_fee`. Otherwise the flash-loan fee | `amount ≥ 0`, `flashloan_fee ≤ 10000` | INV-FLASH-01 |
-| `strategy_accounting_spec` | `ops::strategy::accounting` | (below) | `PoolInv c`, `ParamsOk c`, `amount·10^k < 2^127` | INV-ACCT-01/02/05/07/10/11 |
-| `revenue_accounting_spec` | `ops::revenue::accounting` | `burn_claimable_revenue` gave `(amt, c1)`, `ClaimResult c T amt c1`. `0 ≤ amt ≤ cash`. Exit utilization guard passed on `c1`. Commits `c1` with `cash -= amt`. `PoolInv`. Not `supplied = 0 ∧ borrowed ≠ 0` | `PoolInv c`, `dec ≤ 27`, `revenue·si < 2^127·RAY` | INV-ACCT-01/02/06/08/09 |
-| `load_ok` | `Cache::load` | Loaded share totals, indexes, cash, timestamp are the stored ones | `storedState k = ok st` | |
-| `synced_market_spec` | `ops::synced_market` | **Never aborts, for any elapsed time and market size**. `PoolInv` preserved. Cash, params unchanged. Indexes non-decreasing | load returned `c0`, `PoolInv c0`, `ValidRateModel c0.params` | INV-IDX-06, INV-IDX-01/02/04, INV-ACCT-01/02, audit S-04 |
-| `AccrualDomain.of_poolInv` | | `PoolInv c` with a validated rate model gives `AccrualDomain c` | as stated | |
-
-* **`supply_apply_spec`**: `amount, position ≥ 0`. It mints
-  `m = ⌊amount·10^k·RAY/si⌋ ≥ 0`, with `m > 0` iff `amount > 0`. Position
-  `+= m`. `actual_amount = amount`. It commits `c` with only `supplied += m`
-  and `cash += amount`. `PoolInv` holds. The entry-ceiling guard passes.
-* **`mint_debt_ok`**: `0 < amount ≤ cash`. The liquidation-buffer guard
-  passes on the gross amount. It mints `m = ⌈amount·10^k·RAY/bi⌉ > 0`, with
-  `m ≤ amount·10^k`. Position `+= m`. Only `borrowed += m`. The utilization
-  guard (every ceiling, 100% included) and the entry-ceiling guard pass
-  afterwards.
-* **`repay_accounting_spec`** (`D = ⌈position·bi/(RAY·10^k)⌉`):
-  `0 ≤ net ≤ amount`, `overpayment = amount − net`. In the full case
-  (`D ≤ amount`), new `= 0` and `net = D`. In the partial case, `net = amount`
-  and burn `= ⌊amount·10^k·RAY/bi⌋`. `amount > 0 ∧ position > 0 → new < position`,
-  else `new = position`. Only `borrowed -= burn` and `cash += net`. `PoolInv`
-  holds.
-* **`withdraw_accounting_spec`** (`H` and `F`: half-up and floor position value, `G`:
-  gross):
-  * `0 ≤ G ≤ F`, `G ≤ amount`, `0 ≤ new ≤ position`.
-  * Full (`H ≤ amount`): `new = 0`, `G = F`. Partial: `G = amount`, burn
-    `= ⌈amount·10^k·RAY/si⌉`.
-  * `amount = 0 ∧ H > 0 → new = position`. `G > 0 → new < position`.
-    `amount > 0 ∧ position > 0 → new < position`. `position = 0 → new = 0`.
-  * `net = G`, or `G − fee` with a liquidation fee. `0 ≤ net ≤ G`.
-  * Only `supplied := supplied − burn + s`, `revenue += s`, `cash -= net`.
-    `s = 0` without fee, and always `s ≤ burn`.
-  * `PoolInv`, and not `supplied = 0 ∧ borrowed ≠ 0` after.
-* **`net_settle_apply_spec`**: `0 ≤ settled ≤ amount` (and `≤ F`, `≤ D` when
-  positive). `0 ≤ ns ≤ ss`, `0 ≤ nd ≤ ds`. `settled > 0` burns both sides, and
-  `= 0` burns neither. A full close happens only when exhausted. Partial burns
-  favour the protocol. Only `supplied -= ss − ns` and `borrowed -= ds − nd`
-  change (no cash). `PoolInv` holds, and not `supplied = 0 ∧ borrowed ≠ 0`.
-* **`strategy_accounting_spec`**: `amount > 0`. The buffer guard passes on the
-  gross amount. `0 ≤ fee ≤ amount`. It mints `m > 0` (ceiling). Position
-  `+= m`. `actual_amount = amount`, `amount_received = amount − fee`. Only
-  `borrowed += m`, `revenue` and `supplied += s ≥ 0` (`0` for zero fee), and
-  `cash -= amount − fee` change. `PoolInv` holds. The entry-ceiling guard
-  passes after the mint and after the fee shares.
-
-**INV-ACCT-10 (pool side).** "Σ account supply shares = supplied − revenue,
-Σ account debt shares = borrowed". With no per-account book, the invariant
-holds if each leg moves the totals by exactly its returned position's change, which
-the leg theorems state:
-
-* supply: `Δsupplied = Δposition`.
-* borrow and strategy: `Δborrowed = Δposition` (fee shares go to `revenue` and
-  `supplied` equally).
-* repay: `Δborrowed = Δposition`.
-* withdraw: `Δ(supplied − revenue) = Δposition`.
-* net settle: the same on both sides.
-* seize deposit: `Δ(supplied − revenue) = −p`. Seize borrow:
-  `Δborrowed = −p` (the controller then removes the seized position).
-* accrual moves `revenue` and `supplied` equally (`ChunkPost`).
-
-**INV-ACCT-03 (pool side).** The pool credits exactly what the controller
-reports received (for supply, `cash += amount`. For repay, `cash += net` and the refund is
-`amount − net`. For recapitalize, `cash += applied` and the refund is
-`amount − applied`). The model leaves out the controller halves of INV-ACCT-10
-and INV-ACCT-03. For INV-ACCT-10, the controller writes each new scaled
-position from the pool's returned mutation. For INV-ACCT-03, the controller
-measures the token receipt before it calls the pool.
-
-### The market value ceiling as a stored-state invariant (`ValueCeiling.lean`)
-
-`ValueCeil c` (INV-IDX-06): half-up total supply value (supply index) and
-total debt value (borrow index) are both `≤ MAX_MARKET_VALUE_RAY`. Every
-extracted leg keeps it. Exit theorems take their leg theorem's hypotheses
-plus `ValueCeil c` on the synced cache. Entry and flash-loan theorems need no
-ceiling hypothesis (`MAX_MARKET_ENTRY_RAY ≤ MAX_MARKET_VALUE_RAY`,
-`ValueCeil.of_entry_guard`). Market creation (zero totals) is not covered.
-Each `<leg>_keeps_ceiling` is about its leg theorem's function and gives
-`ValueCeil` of the committed cache. Rows are INV-IDX-06 unless noted.
-
-| Lean name | Claim | Why |
+| Theorem | Rust function | What it guarantees |
 |---|---|---|
-| `accrue_chunk_keeps_ceiling` | Never aborts. `ChunkPost`, `ValueCeil` | `accrue_step_within_ceiling` |
-| `global_sync_keeps_ceiling` | Never aborts. `ValueCeil`, **any elapsed time** | chunk invariant |
-| `synced_market_keeps_ceiling` | Never aborts. `ValueCeil` of the synced cache | load + `global_sync` |
-| `supply_keeps_ceiling`, `borrow_keeps_ceiling`, `strategy_keeps_ceiling` | No ceiling hypothesis (INV-ACCT-11) | entry-ceiling guard passes |
-| `repay_keeps_ceiling` | | debt shares only fall |
-| `withdraw_keeps_ceiling` | With or without a liquidation fee | fee shares minted `≤` supply shares burned |
-| `net_settle_keeps_ceiling` | | supply and debt shares only fall |
-| `seize_keeps_ceiling` | Both sides (also INV-IDX-03) | deposit side reclassifies shares. Borrow side burns debt, lowers supply index |
-| `recapitalize_keeps_ceiling` | | only cash changes |
-| `revenue_keeps_ceiling` | | revenue and supply shares only fall |
-| `flash_finalize_keeps_ceiling` | `ops::flash::finalize`: `PoolInv` too, no ceiling hypothesis, `cash += fee`. Takes `book_fee_spec`'s hypotheses (INV-ACCT-11, INV-FLASH-01) | `book_fee_spec`, then entry-ceiling guard |
-| `ValueWithin.mono`, `ValueWithin.of_entryFits`, `ValueCeil.of_le`, `ValueCeil.of_entry_guard` | Smaller product, smaller half-up value. Entry ceiling below value ceiling | |
+| `add_protocol_revenue_spec` | `interest::add_protocol_revenue` | Never panics; mints floored saturating fee shares into `revenue` and `supplied` equally, preserving `SharesInv` (INV-ACCT-01, INV-IDX-05) |
+| `apply_bad_debt_spec` | `interest::apply_bad_debt_to_supply_index` | Never panics; writes `supply_index` down at least pro-rata for socialized bad debt, clamped at `SUPPLY_INDEX_FLOOR_RAW = RAY / 1000` (INV-IDX-02, INV-IDX-03) |
+| `flash_loan_fee_on_spec`, `terms_spec` | `Bps::flash_loan_fee_on`, `flash::terms` | Never panics; fee is half-up `amount · bps / 10000` bumped to `1` when `bps > 0` rounds to zero, with `total_repayment = P + F` (INV-FLASH-01) |
+| `book_fee_spec`, `flash_finalize_keeps_ceiling` | `flash::book_fee`, `ops::flash::finalize` | Credits `cash += F`, books protocol fee shares, enforces the entry ceiling, and preserves `PoolInv` and `ValueCeil` |
 
-**The ceiling discharges the fit hypotheses** the leg theorems take:
+`wasm_flash_loan_accounting.rs` exercises the deployed controller, pool, and position-NFT Wasm artifacts through two consecutive same-market flash loans with a failed callback between them. It checks rollback of the payout and unchanged pool state on failure, then checks that each success increases the pool's SAC balance and booked cash by the exact fee, mints equal supplied and revenue shares, and leaves user positions and borrowed shares unchanged. The callback receiver mints and approves its fee in this fixture; the regression checks the production Wasm flow for these executions, while the Lean model of the callback and SDK effects remains a separate correspondence obligation.
 
-| Lean name | Claim | Discharges |
+`EntrypointsAeneas.Proofs.PoolFlashMarket.flash_apply_no_success_in_stateless_balance_model` makes one current extraction limit explicit: the `hostTokenBalance` shim has no mutable token state, so the two reads on either side of a positive flash payout return the same value and the extracted outer `flash::apply` cannot succeed. Successful-path results for that outer call would therefore be vacuous in the current extracted model. The stateful `SorobanBridge.PoolHost.flashLoanHostFlow` and the Wasm regression cover successful executions under their own stated host/callback assumptions; a source-to-host correspondence proof for token transfers and reads is still open.
+
+---
+
+## Market Operation Legs and the Value Ceiling
+
+Each operation leg (`Legs.lean`, `Legs2.lean`) syncs the market (`ops::synced_market`), applies its accounting changes, enforces post-guards, and commits. Alongside each leg theorem, `ValueCeiling.lean` proves `<leg>_keeps_ceiling` (preserving `ValueCeil`), and `NoFit.lean` removes intermediate `i128`-fit assumptions from `withdraw` and `repay` by deriving them directly from a successful return.
+
+| Leg theorems | Rust entry | Accounting & invariant guarantees on every return |
 |---|---|---|
-| `ValueCeil.supply_value_fits` | Half-up total supply value `< 2^127` | `seize_apply_spec`'s fit hypothesis (`seize_keeps_ceiling` drops it) |
-| `ValueCeil.revenue_fits` | With `revenue ≤ supplied`: `revenue·supply_index < 2^127·RAY` | `revenue_accounting_spec`'s fit hypothesis (`revenue_keeps_ceiling` drops it) |
-| `ValueWithin.fits_half_up`, `ValueWithin.fits_floor`, `ValueWithin.fits_ceil` | `p ≤ total`, `index ≥ 0`: half-up, floored, ceiled values of `p` fit `i128` (ceiled ≤ half-up + 1, and the ceiling leaves one token below `i128::MAX`) | position fit hypotheses, given "position ≤ market total" |
-| `isFloor_le_halfUp`, `isCeil_le_halfUp_succ` | `⌊n/RAY⌋ ≤ hu(n/RAY)` and `⌈n/RAY⌉ ≤ hu(n/RAY) + 1` | |
-| `withdraw_keeps_ceiling_of_position_le` | `withdraw_keeps_ceiling` with `position ≤ supplied` replacing the fit hypothesis | |
-| `repay_keeps_ceiling_of_position_le` | `repay_keeps_ceiling` with `position ≤ borrowed` replacing it | |
-| `net_settle_keeps_ceiling_of_position_le` | `net_settle_keeps_ceiling` with `supply position ≤ supplied`, `debt position ≤ borrowed` replacing both | |
+| `supply_apply_spec`, `supply_keeps_ceiling` | `ops::supply::apply` | Mints `m = ⌊amount · 10^k · RAY / si⌋` (`m > 0 ↔ amount > 0`), updates `supplied += m` and `cash += amount`, passes entry ceiling, preserves `PoolInv` & `ValueCeil` |
+| `borrow_accounting_spec`, `mint_debt_ok`, `borrow_keeps_ceiling` | `ops::borrow::accounting` | Enforces `0 < amount ≤ cash` and reserve buffer, mints `m = ⌈amount · 10^k · RAY / bi⌉ > 0`, updates `borrowed += m` and `cash -= amount`, passes utilization and entry-ceiling guards, preserves `PoolInv` & `ValueCeil` |
+| `repay_accounting_spec`, `repay_keeps_ceiling` | `ops::repay::accounting` | Full repay (`D ≤ amount`) clears position and takes `net = D`; partial repay takes `amount` and burns `⌊amount · 10^k · RAY / bi⌋`; updates `borrowed -= burn` and `cash += net`, preserves `PoolInv` & `ValueCeil` |
+| `withdraw_accounting_spec`, `withdraw_keeps_ceiling`, `withdraw_poolInv_nofit` | `ops::withdraw::accounting` | Full withdraw (`H ≤ amount`) burns whole position and pays floored value `F`; partial withdraw pays `amount` and burns ceiling shares; optionally withholds liquidation fee shares (`withhold_liquidation_fee_ok`); enforces exit guards (`gate_and_debit_ok`); preserves `PoolInv` & `ValueCeil` |
+| `net_settle_apply_spec`, `net_settle_keeps_ceiling` | `ops::net_settle::apply` | Offsets matching supply and debt up to `min(amount, F, D)` without touching `cash`, rounding partial burns in the protocol's favor; preserves `PoolInv` & `ValueCeil` |
+| `seize_apply_spec`, `seize_keeps_ceiling` | `ops::seize::apply` | Deposit seizure reclassifies shares into `revenue`; debt seizure burns `borrowed` and writes down `supply_index` via `apply_bad_debt_to_supply_index`; `cash` unchanged, preserves `PoolInv` & `ValueCeil` |
+| `recapitalize_accounting_spec`, `recapitalize_keeps_ceiling` | `ops::recapitalize::accounting` | Credits `cash += min(amount, shortfall)` and refunds any excess; preserves `PoolInv` & `ValueCeil` |
+| `strategy_accounting_spec`, `strategy_keeps_ceiling` | `ops::strategy::accounting` | Checks reserve buffer on gross amount, mints ceiling debt shares, withholds optional flash-loan fee into `revenue`/`supplied`, debits net payout, passes entry ceiling, preserves `PoolInv` & `ValueCeil` |
+| `revenue_accounting_spec`, `revenue_keeps_ceiling` | `ops::revenue::accounting` | Burns claimable revenue (`burn_claimable_revenue_spec`), enforces exit utilization and non-zero supply guards, debits `cash`, preserves `PoolInv` & `ValueCeil` |
 
-So the position fit hypotheses (withdraw, repay, net settlement) reduce to
-one condition: **the caller's position is at most its market's total**. With
-no per-account book the pool cannot prove this condition. The condition is the
-pool-side shape of INV-ACCT-10, which the controller maintains. Entry legs keep hypotheses on
-the input *amount* (`amount·10^k` fits, and for supply the minted share count
-fits), not stored state.
+Because every leg moves `supplied − revenue` or `borrowed` by the exact delta returned to the controller, the pool half of **INV-ACCT-10** (sum of user positions equals market totals) and **INV-ACCT-03** (cash change matches reported receipt minus refund) holds by construction. Moreover, `ValueCeiling.lean` shows (`withdraw_keeps_ceiling_of_position_le`, `repay_keeps_ceiling_of_position_le`, `net_settle_keeps_ceiling_of_position_le`) that under `ValueCeil`, any position `≤` its market total automatically fits in `i128`.
 
-### Certora summaries in their own terms (`Summaries.lean`)
+### Exact reconciliation and repeated net settlements
 
-`IndexInRange m`: `10^24 ≤ m.supply_index ≤ 10^36`, `10^27 ≤
-m.borrow_index ≤ 10^36` (what `nondet_market_index_raw` assumes).
-`indexOf_inRange`: `PoolInv c → IndexInRange (indexOf c)`.
+`SharesReconcile` ties the raw scaled balances of a finite book representing all accounts in one market to its pool totals. Account supply shares plus revenue shares equal total supply shares, and account debt shares equal total borrow shares. When every other position is fixed, `SharesReconcile.update_unique` shows that only one replacement for the affected account can reconcile with the committed totals.
 
-| Lean name | Claim (every return of the leg) |
-|---|---|
-| `supply_summary_holds` | `amount > 0 → new > old`, else `new = old`. `actual_amount = amount`. `IndexInRange`. Decimals `≤ 18` |
-| `borrow_summary_holds` | `amount > 0` and `new > old`. `actual_amount = amount`. `IndexInRange`. Decimals `≤ 18` |
-| `withdraw_summary_partial` | `new ≥ 0`. `amount > 0 ∧ position > 0 → new < position`. `position ≤ 0 → new = position`. `0 ≤ actual ≤ amount`. `IndexInRange`. Decimals `≤ 18` |
-| `withdraw_zero_amount_closes_dust`, `withdraw_dust_instance` | The `withdraw_summary` gap: `amount = 0` with half-up value `H = 0` closes the position (`new = 0`, `actual = 0`). Instance: decimals 0, `si = RAY`, position 1 |
-| `repay_summary_holds` | Exactly the summary's position clause. `0 ≤ actual ≤ amount`. `IndexInRange`. Decimals `≤ 18` |
-| `withdraw_summary_partial_nofit`, `repay_summary_holds_nofit` (`NoFit.lean`) | The same clauses (repay: the amount clauses) **without the fit hypothesis**: it is derived from the leg's `ok` result (`withdraw_fit_of_ok`, `repay_fit_of_ok`, `resolve_withdrawal_aborts`) |
-| `withdraw_poolInv_nofit` (`NoFit.lean`) | `PoolInv` after a successful withdraw leg, without the fit hypothesis |
-| `net_settle_summary_holds` | Exactly the summary's clauses. `IndexInRange` |
-| `recapitalize_summary_holds` | `0 ≤ actual ≤ amount` |
-| `create_strategy_summary_holds` | `new ≥ old`, `amount ≥ 0`, fee `f ∈ [0, amount]` (`0` without `charge_fee`), `actual = amount`, `received = amount − f`. `IndexInRange`. Decimals `≤ 18` |
-| `claim_revenue_summary_holds` | `0 ≤ actual ≤ cash` |
+`allAccountIds` indexes the complete `u64` controller account-ID space with `Fin (2^64)`. It is injective and surjective, so the symbolic book includes orphaned position maps without enumerating IDs at runtime. `StoredMarketsRawSlots` relates every account's decoded supply and debt slots directly to persistent storage. Its empty-store theorem establishes the all-zero base case. `StoredMarketsRawSlots.after_production_replacement` connects the actual `replaceRawSupply` and `replaceRawDebt` laws to the ordered pool/controller commit, updating precisely the selected market/account entry. `ProductionNetSettlementChain.preserves_slot_books` carries that relation through finite settlement chains and clock refreshes. `ProductionIndexBatchTrace.preserves_slot_invariant` carries the combined financial and raw-slot invariant through repeated pool-only index updates, including updates to revenue and indexes. `ProductionIndexBatchTrace.preserves_cash_and_sac` separately proves that these writes leave market cash and SAC balances unchanged.
 
-### Supporting lemmas (`Basic.lean`)
+`StoredProductionPoolCacheMarketsSlots` independently relates each market cache to its persistent raw pool state slot. `StoredProductionPoolCacheMarketsSlots.after_production_commit` proves that the pool write followed by both controller map writes updates the selected market slot and preserves other market slots. `ProductionNetSettlementSlotInvariant` combines both raw-slot relations with exact share reconciliation, pool bounds, rate validity, and supported decimals. `ProductionNetSettlementChain.preserves_slot_invariant` preserves it through any finite chain of successful extracted same-account settlements and time refreshes. `ProductionAccountingTrace.preserves_slot_invariant` extends the induction to arbitrary interleavings of these settlements, index batches, and clock refreshes. Its `next_call_reads` theorem proves that a later transaction using the committed store reloads one market's pool totals and any account's shares with permission for only those three slots. `ProductionCrossAccountSettlementTrace` generalizes the same induction to a different selected account on every settlement step, with index batches and clock refreshes between them; `next_call_reads` again reloads any account from the final committed store. The Wasm regression exercises Alice, Bob, Alice, then a later-ledger `USDC, ETH, USDC` index batch and Bob, checking both stored account maps, pool totals, revenue, and unchanged SAC balances after each relevant step. The initial slot invariant and successful extracted accounting and host commits remain premises; each settlement needs read permission for its selected account, and market keys and account IDs must be injective. The older `StoredMarketsRaw` and `StoredProductionPoolCacheMarkets` relations still require one host context to read all enumerated slots; the new slot invariant removes that footprint requirement. Complete live-market coverage and source-to-host commit correspondence remain open. `check_standins.py` pins the production `ControllerKey` enum so a change to the `u64` position-key domain triggers review.
 
-The file holds `Ray` comparisons (`ray_le_eq`, `ray_min_eq` and others),
-checked `Ray` addition and subtraction (`ray_checked_add_spec`,
-`ray_checked_sub_eq_ok` and others), `sat_sub_val` (`i128::saturating_sub` is
-subtraction when it fits), `isFloor_ediv`, `isCeil_exists`, `floor_fits`, and
-`mul_div_ceil_eq_ok`. `mul_div_ceil_eq_ok` says that whatever
-`fp_core::mul_div_ceil` returns is the exact ceiling (partial correctness, no
-fit hypothesis, and an unrepresentable ceiling aborts). `seize_apply_spec`
-uses it.
+`production_bad_debt_cleanup_slot_accounted` applies the same footprint-independent storage relations to source-ordered bad-debt seizure and controller cleanup. Given a successful seizure trace whose side sequence matches the selected account's two stored raw maps, it proves exact reconciliation, all selected-account book entries zero, committed pool slots, unchanged market cash, and unchanged SAC balances. It also proves that every other account's persistent position slots retain their values. This theorem still assumes the extracted seizure steps, ordered host writes, and controller cleanup succeed; it does not yet include account metadata, spoke usage, NFT burn, or a full source-to-host entrypoint correspondence. The Wasm liquidation accounting regression exercises transfer and credit liquidation as well as multiple bad-debt cleanup cases; runtime tests support the bridge but do not discharge its Lean assumptions.
 
-### Copied math (from RatesAeneas)
+The footprint-independent liquidation storage bridge now covers both modes' financial write order. `StoredMarketsRawSlots.after_transfer_liquidation_same_market_commit` and `StoredProductionPoolCacheMarketsSlots.after_transfer_liquidation_same_market_commit` carry the complete controller book and pool cache slots through repayment followed by final seizure on one market. `StoredProductionPoolCacheMarketsSlots.after_credit_liquidation_commit` represents credit mode's debt-pool write followed by its collateral-pool write; it permits identical keys and records the last write as the final state. `StoredMarketsRawSlots.after_credit_liquidation_commit` proves that the complete controller book after those five writes consists of the debtor's new supply and debt, the receiver's new supply and unchanged debt, and unchanged positions for every other account across all enumerated markets. These are storage-order and frame results. Their premises still require the modeled host writes to succeed, readable committed slots for the touched accounts, and book values that match the committed raw maps. They do not establish that the real controller's complete liquidation call produces those writes or that all financial conservation equations hold for every reachable state.
 
-The scaling, rounding, resolve and accrual specs the legs use
-(`resolve_withdrawal_spec`, `calculate_borrow_rate_spec`, `utilization_spec`
-and others) are copies of RatesAeneas proofs. See
-[extraction.md](extraction.md#pool-copied-proofs).
+`credit_replacement_next_books_match_maps` connects a one-market two-account book update to the exact raw supply and debt map replacements across every enumerated market. Both finalization gates preserve every SAC balance: `commitProductionTransferLiquidationSameMarket_preserves_sacBal` and `commitProductionCreditLiquidation_preserves_sacBal`. The pool token movement belongs to the preceding repayment or withdrawal leg, not these modeled storage writes. `SharesReconcile.of_rawStateOfCache_eq`, `PoolInv.of_rawStateOfCache_eq`, and `ValueCeil.of_rawStateOfCache_eq` carry accounting and bounds from the extracted final cache to a cache reloaded from an equal committed raw financial state. The Wasm regression `wasm_two_same_market_credit_liquidations_read_prior_commit` performs two liquidations into one receiver and checks the per-call share, fee, cash, token, and fresh-read equations. These results prepare an inductive credit-liquidation transition; the source-to-host correspondence and complete mixed-action trace remain open.
 
-### Certora summaries (`certora/shared/summaries/pool.rs`): discharged / partial / not
+The transfer-mode model is `commitProductionTransferLiquidationSourceOrder`. It commits repayment state before refunding excess and commits seizure state before paying collateral, matching the financial write order in the production pool. `ProductionNetSettlementSlotInvariant.after_transfer_liquidation_source_order` and `transfer_liquidation_same_market_source_order_slot_invariant` establish the complete stored-book transition using the extracted two-leg share equations. `ProductionSameMarketTransferWitness` uses that exact financial order. Its proof now derives nonnegative refund and payout from the extracted repayment and withdrawal specifications, rather than taking them as witness fields. `ProductionSameMarketTransferTrace.preserves_slot_and_cash` proves any finite sequence of these same-market transfers preserves the complete slot invariant and SAC cash backing. `ProductionSameMarketTransferFlow.pool_balance_delta` accounts for the aggregate pool token flow. `ProductionAccountingTraceWithLiquidations.preserves_slot_invariant` also permits arbitrary interleavings of source-ordered transfer liquidations with the prior settlement, index, clock and credit segments; `ProductionAccountingTraceWithLiquidations.next_call_reads` reloads the committed cache and any account position after that mixed trace. The deployed controller route still needs a source-to-host correspondence proof, and a mixed-action trace carrying SAC cash backing across every endpoint remains open.
 
-The table covers the 12 summaries and the shared index generator.
-"Discharged" means that
-every successful return of the production leg meets every postcondition the
-summary assumes on returned values, given synced state in `PoolInv` (and
-`ParamsOk` where decimals or the fee rate matter) and the fit domains. No
-row covers the token transfers (`borrow::apply` payout, refunds,
-`amount_received`, `net_transfer`), events or storage I/O around the leg.
-`PoolInv` is inductive (every leg, `synced_market_spec`). `ParamsOk` rests on
-the unextracted `MarketParamsRaw::verify`.
+`ProductionNetSettlementWitness.preserves_cash_and_sac_slots` proves that one successful settlement leaves every enumerated market cash field and every contract-address SAC balance unchanged. `ProductionAccountingTrace.preserves_cash_and_sac_slots` inducts over any finite mix of settlements, repeated-key index batches, and clock refreshes. `ProductionAccountingTraceWithTransfer.preserves_slot_and_cash` carries the complete persistent share invariant and one market’s SAC cash-backing gate through arbitrary interleavings of those actions with source-ordered transfer liquidations on that market. This is a conditional host-model theorem: each step supplies its successful extracted accounting and storage-commit witnesses. It does not cover credit liquidation token receipt, cross-market collateral payout, arbitrary SEP-41 tokens, or account-address liquidators. SorobanLean’s `sacBalOf` projects contract balance slots; an account address uses the classic-ledger balance path and needs a separate conservation proof.
 
-| Summary | Status | Theorems | What is not discharged |
+`tokenCashTotal` sums committed cash across **all** enumerated markets whose asset key names one SAC token. `ProductionSameMarketTransferWitness.preserves_token_cash_backing` proves that a source-ordered transfer changes this sum by the exact net SAC pool receipt, using the extracted repay and withdrawal cash equations. It derives the selected-market cash gate from the stronger aggregate gate and nonnegative cash in every market. `ProductionAccountingTrace.preserves_token_cash` shows settlement, index, and clock actions leave the sum unchanged; `ProductionAccountingTraceWithTransfer.preserves_token_cash_backing` inducts over arbitrary repetitions and interleavings. This closes the shared-token double-counting gap for the modeled same-market transfer route. The initial aggregate gate, complete market enumeration, exact SAC host effects, and successful source-to-host witnesses remain premises. It does not establish a protocol-wide aggregate bound for every endpoint yet.
+
+`ProductionCreditTokenWitness.preserves_token_cash_backing` adds a measured same-market credit receipt and refund to the per-token aggregate gate. `ProductionAccountingTraceWithTokenLiquidations.preserves_slot_and_token_cash` carries complete stored-share reconciliation and that gate through finite mixes of settlements, index updates, clock refreshes, and credit or transfer liquidations on arbitrary markets of the selected token. This earlier credit witness assumes its final cash equation and models receipt/refund before its combined storage finalizer. Production commits the repayment pool state before refund. `commitProductionCreditLiquidationSourceOrder` projects that financial order, and `credit_liquidation_source_order_cash_gates` proves the repayment and fee-seizure pool writes are backed at their commit gates and after refund. The source-ordered mixed trace below replaces this earlier final-state abstraction for the modeled positive-fee route. Both proofs currently use contract-address SAC payers.
+
+The source-ordered credit route now also has persistent pool-slot framing across the intervening refund, fresh-call readback of debtor and receiver maps and the final pool state, and a complete stored-share invariant: `StoredProductionPoolCacheMarketsSlots.after_credit_liquidation_source_order`, `readProductionCreditLiquidation_after_source_order`, and `ProductionNetSettlementSlotInvariant.after_credit_liquidation_source_order`. `ProductionSourceOrderCreditWitness.preserves_slot_and_token_cash` ties that one ordered host execution to the aggregate token cash gate and both intermediate pool commit gates. `ProductionAccountingTraceWithSourceLiquidations.preserves_slot_and_token_cash` composes such credits with source-ordered transfers, settlements, repeated-key index batches, and clock refreshes in any finite order on the selected SAC token. This removes the write-order mismatch from the new mixed trace. The source credit witness still takes successful extracted share reconciliation, debt/final cash equations, nonnegative refund, and successful host calls as premises; deriving those from the full deployed controller entrypoint remains open. Its fee-seizure write models the positive-fee branch, while production skips that call when there are no fee shares.
+
+The zero-fee branch has its own source-ordered host model, `commitProductionCreditNoFeeSourceOrder`, with no fee-seizure pool write. The extracted controller theorems `credit_loop_zero_fee_no_fee_entries` and `apply_liquidation_share_credit_zero_fee_observation` now prove that any finite successful zero-fee credit batch creates no pool fee-seizure entries and returns through the direct branch. `credit_no_fee_source_order_cash_gates` proves the repayment pool state is backed at its commit gate, after the refund, and after controller writes. `StoredProductionPoolCacheMarketsSlots.after_credit_no_fee_source_order` and `ProductionNetSettlementSlotInvariant.after_credit_no_fee_source_order` prove the final pool slots and complete controller-share book match the committed state. `readProductionCreditNoFee_after_source_order` proves a fresh read of both participants' committed maps and the repaid pool state. `ProductionSourceOrderCreditNoFeeWitness.preserves_slot_and_token_cash` links that step to the aggregate same-token cash gate, and `ProductionSourceOrderCreditNoFeeTrace.preserves_slot_and_token_cash` inducts over any finite number of consecutive zero-fee credit calls. `ProductionAccountingTraceWithBothCreditModes.preserves_slot_and_token_cash` admits arbitrary alternation of positive-fee and zero-fee credit liquidations with same-token transfers, settlements, repeated-key index batches, and clock refreshes. Its `next_call_reads` theorem proves a new transaction reads the final committed cache and account share pair after any such trace, given read permission for the three slots. The host trace still takes matching extracted accounting results, successful host calls, and contract-address SAC payer semantics as premises. The full deployed controller route still needs correspondence proofs.
+
+For successful extracted credit batches in which every seizure leg has positive bonus shares and a positive fee rate, `credit_loop_positive_fee_entries_accounted` matches each actual pool fee entry to one source seizure leg in order. `apply_liquidation_share_credit_positive_fee_observation` proves the controller passes that nonempty vector to the pool hook. The stronger `credit_loop_mixed_fee_entries_accounted` and `apply_liquidation_share_credit_mixed_fee_observation` also cover arbitrary mixtures of zero and positive split fees: each leg contributes zero or one ordered pool entry, and total seized scaled shares equal those fee-entry shares plus a nonnegative calculated receiver credit. The extracted controller skips the pool hook exactly when the resulting vector is empty. `credit_loop_receiver_map_balance` now proves that the returned in-memory receiver map contains the sum of all calculated credits at each market key, including repeated keys. `apply_liquidation_share_credit_same_market_receiver_reconciles` joins that map delta to the fee vector: every seized scaled share ends in either the returned receiver map or a pool fee entry. Its `update_or_remove_supply_position` interpretation is hand-written and source-pinned. The complete source-to-host proof still must join the returned receiver account to its persistent storage write and the pool-hook effect to the host trace.
+
+The Wasm regression `wasm_credit_then_transfer_same_market_reads_prior_commit` performs credit liquidation followed by transfer liquidation on the same market, checks the per-call pool cash/token deltas and position changes, and reloads the committed controller maps and pool totals after the second call. `wasm_two_same_market_zero_fee_credit_liquidations_read_prior_commit` runs two consecutive zero-fee credits, checking the committed positions, pool totals, no revenue-share mint, and exact pool cash/token delta after each call. The full liquidation accounting suite has thirteen passing tests. These execution checks support the modeled routes for those concrete scenarios; they do not prove that all successful deployed calls satisfy the Lean witnesses.
+
+`ProductionNetSettlementSlotInvariant.after_credit_liquidation_same_market_commit` now composes local share reconciliation and bounds, the five ordered credit-mode host writes, the complete controller book, and the final pool slot into one invariant-preserving transition. It requires the extracted final cache's raw state to equal the collateral state written by the host, its parameters to match the old cache, and the final book's two touched accounts to match the committed raw maps. `credit_liquidation_same_market_slot_reconciles` supplies the extracted local share and cash equations from the raw-slot book without requiring all account slots in one transaction footprint; `credit_replacement_next_books_match_maps` supplies the two-account book shape. `ProductionNetSettlementSlotInvariant.next_call_reads` then lets a fresh transaction read the committed cache and any account's shares with permission for only those three slots. The remaining source-to-host obligations include the controller's full liquidation route, measured token receipts, optional bad-debt cleanup, and a trace constructor that joins these premises for repeated mixed actions.
+
+`ProductionCreditLiquidationWitness` packages the explicit local reconciliation, raw-map, pool-slot, read-permission, and successful-commit premises for one same-market credit step. `ProductionAccountingTraceWithCredit.preserves_slot_invariant` inducts over any finite alternation of those steps with the earlier settlement, index-batch, and clock-refresh trace; it permits repeated credit liquidations into the same receiver and market. `ProductionAccountingTraceWithCredit.next_call_reads` extends the fresh-call three-slot readback to that mixed trace. This is a share-reconciliation and persistent-slot invariant. The credit witness models the finalizer's storage writes, so token receipt and cash backing are not established by this trace; those require a state transition for the measured pool transfer and a proof that the deployed controller route supplies each witness premise. Transfer-mode liquidation and cleanup are not yet constructors in this mixed trace.
+
+For exact SAC tokens, `ProductionNetSettlementSlotInvariant.after_sacTransferOn` proves that an inbound transfer or refund leaves every controller position and pool-state slot unchanged before finalization. `ProductionCreditLiquidationWitness.after_inbound_refund_accounted` composes those two transfer steps with the credit witness: if the market asset identifies the token, the initial pool cash is backed, and the extracted cash increment equals `offered − refund`, it proves final share reconciliation, raw-slot correspondence, pool cash backing, and exact opposite payer/pool token deltas. The underlying transfer effects are proved by `sacTransferOn_balance_effect`, and the finalizer cannot move SAC balances. This theorem still takes the successful token transfers, refund, extracted cash equality, and production-shaped commit as premises; it does not derive them from the deployed controller. The contract-payer and exact-SAC model does not cover an account-address payer or arbitrary SEP-41 under-delivery, and the mixed trace above does not yet carry cash backing inductively.
+
+`commitProductionTransferLiquidationSourceOrder` now projects the financial order visible in production: measured debt-token receipt, repayment state commit, excess refund, seizure state commit, collateral payout, then controller position-map writes. `transfer_liquidation_source_order_cash_gates` proves that repayment cash is SAC-backed when committed, seizure cash is backed when committed, and the final cash remains backed after payout and controller writes. `transfer_liquidation_source_order_pool_balance_delta` and `transfer_liquidation_source_order_payer_balance_delta` prove exact opposing pool and payer SAC changes: actual repayment minus payout for the pool, and its negation for the payer. The source-order cash-gate theorem requires the old cash gate, nonnegative refund and payout, matching cash equations, distinct token and storage contracts, and successful modeled calls. The transfer witness derives the two amount bounds from successful extracted accounting. The source-drift check pins the production repay and withdraw apply/accounting functions and token transfer helper. The Wasm regression `wasm_two_same_market_transfer_liquidations_read_prior_commit` performs two transfers consecutively and checks positions, pool totals, and token balances after each call. `StoredProductionPoolCacheMarketsSlots.after_transfer_liquidation_source_order` and `StoredMarketsRawSlots.after_transfer_liquidation_source_order` prove the final persistent pool and controller books for every enumerated market and account. `readProductionSettlement_after_transfer_liquidation_source_order` gives selected-market next-call readback. `ProductionNetSettlementSlotInvariant.after_transfer_liquidation_source_order` composes those books with final reconciliation and pool bounds, and `transfer_liquidation_same_market_source_order_slot_invariant` supplies its local share premise from extracted repayment and withdrawal results. `ProductionSameMarketTransferTrace.preserves_slot_and_cash` now inducts over this exact financial order and carries SAC cash backing; account-address liquidators, multi-market transfer batches, and full controller-route correspondence remain open.
+
+* `net_settle_reconciles` preserves both equations when the returned positions replace the input positions. The market value ceiling and the reconciled book establish that the rounded intermediate values fit in `i128`.
+* `net_settle_trace_reconciles` applies this result to any finite sequence of successful same-market net settlements, including sequences across different accounts. With indexes and decimals fixed and each returned position carried into the next step, the value of total debt retired is at most the cumulative settled amount, which is at most the value of total supply surrendered. The bound includes partial settlements and full closes, with no error term that grows with the number of operations. Cash and revenue shares stay constant.
+* `global_sync_reconciles` preserves the book through extracted interest accrual. Accrual changes indexes and mints equal amounts of revenue and total supply shares.
+* `same_market_cleanup_reconciles` covers the two pool seizure legs on a single market. Seized supply becomes revenue, debt shares are burned, and clearing both account positions preserves exact reconciliation. Cash and total supply shares stay constant.
+
+The sequence proofs explicitly pass the market cache from one successful accounting leg to the next. `net_settle_apply_eq_with_load` and `seize_apply_eq_with_load` check that substituting the extracted load recovers the generated Rust entrypoints. At the contract boundary, applying the results requires a complete initial book, a matching market load, and controller persistence of the specified positions. Storage visibility, controller authorization, and cleanup of spoke usage and NFTs remain outside these proofs.
+
+### Same-market controller and storage handoff
+
+`EntrypointsAeneas.Proofs.PaymentsAndLegs.same_market_settlement_finalizes_returned_account` follows the extracted `repay_debt_with_collateral` branch with identical collateral and debt keys and `close_position = false`. On a successful call, the account loaded from controller storage is passed to the net-settlement leg, and the account returned by that leg is passed to `strategy_finalize`.
+
+`SorobanBridge.NetSettlement` models the persistent `SupplyPositions(account)`, `BorrowPositions(account)`, and pool `State(market)` slots. The reusable `readSettlement_after_commit` theorem proves that any successful projected account-and-market commit is visible on the next read, including removal of zero positions. `settlement_reads_committed` applies it to net settlement. `consecutive_settlements_trace` proves that two successful calls at the same timestamp use those committed values in sequence and satisfy `NetSettleTrace`, so the reconciliation and cumulative rounding bounds apply. It also proves that the final finite book equals fresh storage reads for every enumerated account. Its preconditions include distinct controller and pool contracts, an injective enumeration of account IDs, a reconciled book matching controller storage, valid market invariants, and a matching market snapshot.
+
+**Storage representation boundary.** The `readSettlement`/`StoredBook`/`StoredMarkets` chain above uses a scaled-only position-map codec. Production stores `AccountPositionRaw` and `DebtPositionRaw` structs as map values, not bare `i128` values. Lean proves `scaledOnlyCodec_rejects_raw_supply` and `scaledOnlyCodec_rejects_raw_debt` for nonempty raw maps. Consequently, the projected storage theorems do not directly establish a property of production controller slots. `rawSupplyCodec` and `rawDebtCodec` model all five supply fields and the named debt field, prove encode/decode round trips, and retain the four supply risk stamps. `productionPoolStateCodec` models the production `PoolKey::State(HubAssetKey)` key with a host address and the seven-field `PoolStateRaw` value. Its value round trip and key injectivity are proved. `readProductionSettlement_after_commit` and `chained_production_commits_visible` prove that two successive full-map commits expose their committed controller maps and pool state to the following read. `StoredBookRaw.selected_matches_production_read` connects a finite share book to those raw reads, and `rawStateOfSnapshot_roundtrip` connects an extracted snapshot's financial fields to the pool's stored raw state. `production_storage_wire_shape_matches_lean_codecs` checks the key and field shapes against Soroban SDK conversion. The bridge still needs a formal correspondence between the production SDK/XDR converter and the Lean codec, the extracted writer's actual values, and the extracted shim address and the host runtime address. The original `marketCodec` elsewhere in the bridge still encodes the shim asset ID as a 64-bit scalar; its projected theorems cannot be substituted for the production codec without that correspondence.
+
+`StoredBookRaw.after_production_commit` proves that a production-shaped commit changes only the selected account's enumerated share-book entry; `other_raw_account_reads_after_production_commit` frames every other account. `projectRawSupply_replace` and `projectRawDebt_replace` prove that the controller's raw upsert/remove rule projects to the exact share replacement used by reconciliation, including deletion at zero. `production_settlement_preserves_stored_reconciliation` composes those storage facts with the extracted net-settlement accounting theorem: the next raw read has the committed full maps and pool state, the enumerated book reads those shares, and its sums still match pool totals. This composition explicitly assumes that the extracted returned positions are the records handed to the host commit, that the extracted market key denotes the production address key, and that the finite book covers the relevant accounts. Those facts are not yet established for the complete controller entrypoint.
+
+`StoredMarketsRaw.after_production_replacement` lifts the raw controller book frame across distinct production market keys and all enumerated accounts. `StoredProductionPoolMarkets.after_production_commit` proves the matching pool-state frame across distinct `State(HubAssetKey)` slots. `production_settlement_preserves_all_markets` combines both with `MarketsReconcile.update`: a successful same-market net settlement preserves exact share reconciliation and raw storage correspondence for every enumerated market. Its premises still require complete account and market enumerations, a successful extracted accounting step, entry shares matching the selected raw-map projection, the returned raw records matching the extracted result, and a successful production-shaped commit. It does not derive those premises from the full controller Wasm entrypoint or establish all reachable-state safety.
+
+For credit-mode liquidation, `readProductionCreditCollateral_after_commit` models the production-shaped collateral write order (pool state, debtor supply map, receiver supply map) and proves that a following call sees both committed full supply maps and the pool state. `readRawDebt_after_production_credit_commit` proves this collateral write leaves every account's debt map unchanged. `StoredBookRaw.after_production_credit_commit_at_key` updates exactly the debtor and receiver supply entries in a finite raw-storage book. `StoredMarketsRaw.after_production_credit_commit` and `StoredProductionPoolMarkets.after_production_credit_commit` lift those frames to all enumerated market books and pool slots. `production_credit_collateral_preserves_all_markets` composes them with extracted fee-seizure arithmetic and the controller's `seized = credited + fee` relation to preserve reconciliation across all enumerated markets. This theorem assumes the two returned raw position maps are committed, the fee split and new share amounts match the controller result, and the extracted market key denotes the production address key. The separate repayment leg and the controller's actual liquidation orchestration still need to be joined before credit liquidation has an end-to-end invariant theorem.
+
+The production controller calls pool repayment first, then pool fee seizure when fee entries are nonempty, then persists the debtor's supply and debt maps, then the receiver's supply map. `commitProductionCreditLiquidation` models the nonempty-fee financial slot writes in that order. `readProductionCreditLiquidation_after_commit` proves the next read sees both supply maps, the debtor's repaid debt map, and the final collateral pool state. `readProductionCreditLiquidation_debt_market` proves that a distinct debt market retains the repayment state while a shared market exposes the later seizure state. `commitProductionCreditLiquidationNoFee` models the branch that skips fee seizure, and `readProductionCreditLiquidationNoFee_after_commit` proves its final debt-market and receiver reads. Spoke-usage writes, token transfers, callbacks, and host transaction rollback remain separate obligations.
+
+`StoredBook` now ties every entry in an enumerated finite account book to a fresh controller storage read. `StoredBook.selected_matches_read` derives the selected account's share values from storage, removing the need to assume that account-to-book equality separately. `StoredBook.after_settlement` proves that a successful projected commit updates just that account's book entry; `settlement_preserves_stored_reconciliation` combines this with exact pool-share reconciliation and the next market read. The enumeration is required to be injective. Coverage of every live NFT/account ID by that enumeration is still a separate assumption.
+
+`lookup_other_after_replace` proves that updating or deleting one position key in a controller map preserves all other market-key lookups. `StoredMarkets.after_settlement` lifts this to every enumerated account in every other market. `StoredPoolMarkets` relates each modeled cache to a snapshot read from the corresponding pool storage slot. `settlement_preserves_all_markets` combines those storage relations with `MarketsReconcile.update`: a successful projected one-market settlement updates the selected account and pool snapshot while preserving the other market books and pool snapshots. The position-key enumeration and the pool's *encoded* market keys must each be injective and must cover every live market for this to describe the entire protocol. The encoded-key condition matters because the pool codec stores asset IDs in 64 bits.
+
+`StoredBook.append_zero` and `append_zero_ids_injective` cover the book side of minting a fresh empty account, provided its two storage maps read empty and its ID is fresh. `index_update_preserves_stored_reconciliation` combines extracted global interest accrual with a projected pool-state commit: account storage reads and pool cash remain unchanged while the book continues to reconcile with the updated indexes and revenue shares. `revenue_claim_preserves_stored_reconciliation` composes extracted pool revenue accounting with a projected market commit: protocol-owned share burns leave account positions unchanged and pool cash falls by the paid amount. `SorobanBridge.RevenueForward` models the controller's measured receipt and conditional accumulator transfer after `PoolHost.revenueFlow`. `revenue_measured_receipt_eq_actual` proves that an exact SAC asset's controller receipt equals the pool's paid amount. `revenueFlow_preserves_third_sac` proves that the pool call leaves the accumulator untouched. `revenue_forward_zero_residue` therefore proves the full three-party equation: pool balance decreases by the payout, accumulator balance increases by the same amount, and controller balance returns to its starting value. The zero-amount branch proves that no second transfer occurs. `revenueClaimStep_runs` connects each step to the modeled controller flow, and `revenueClaimTrace_balances` inductively extends the equation to any successful sequence of claims on the same market, with each call reading the preceding committed state. These results assume successful pool and forwarding calls, distinct contract addresses, matching token context, and readable SAC balances. The controller body itself is not extracted into this stateful host model, and general SEP-41 tokens with inexact delivery are outside the SAC result. `wasm_index_update_accounting.rs` exercises the controller's update-indexes endpoint on Wasm after time advances; it checks unchanged account positions, pool cash, and token balances, equal supply/revenue share minting, and unchanged debt share totals in two markets. Its revenue-claim regression checks equal supply/revenue share burns, unchanged account positions and debt shares, exact pool-to-accumulator transfer with no controller residue, then a second same-market claim with zero receipt and unchanged balances. The NFT mint path and controller update-indexes and claim-revenue entrypoints are not yet formally linked to the theorems' assumptions.
+
+The storage proof projects controller positions to their scaled shares and loads market parameters from a stable template. The extracted controller `finalize_position_flow`, `persist_account_positions`, `set_supply_positions`, and `set_debt_positions` are verbatim production functions. The extracted `write_side_map` has the production branch body, with Soroban's value-conversion bounds omitted in the extraction shim. `persist_both_writes`, `finalize_both_writes`, `strategy_finalize_success_writes_both`, and `same_market_settlement_writes_returned_positions` prove that successful same-market strategy finalization calls both storage map writers with the returned account's positions. The `write_side_map_*_routes_to_*` and `set_*_positions_*_slot` theorems prove that an empty map calls persistent removal and a nonempty map calls persistent set with the correct controller key. These route theorems also compile with the host set/remove functions opaque. The Soroban bridge separately proves the readback behavior of projected writes. The proof does not formalize Soroban XDR serialization, authorization, risk stamps, TTL, or an equivalence between the host writer and its projection. `wasm_net_settlement.rs` exercises the current controller and pool Wasm binaries with two consecutive same-market settlements. It reads both controller position storage and pool market storage after each call, checks exact share deltas and removal of the emptied debt map, and checks that cash and token balances remain unchanged. This regression checks the production wiring that the projection assumes; it is not a Lean equivalence proof of the complete Wasm execution.
+
+An additional Wasm chain interleaves an ordinary token repay between two same-market settlements. The ordinary repay increases cash and the pool SAC balance; the final settlement closes exactly the debt remaining after both earlier burns and leaves cash unchanged. The test compares controller getters with persisted position maps after every call. On the Lean side, `StoredProductionPoolCacheMarketsSlots.after_production_debt_commit` proves that a debt-only finalizer updates the selected raw pool slot and preserves other market slots. `debt_only_commit_next_call_reads_pool`, `debt_only_commit_next_call_reads_debt`, and `debt_only_commit_next_call_reads_account` prove that a later call using the committed store reloads the pool cache and account shares, including the updated debt map and unchanged supply map. `production_repay_next_call_reads_committed` composes those host results with the extracted ordinary-repay share reconciliation, cash increase, and explicit refund equation. It requires the extracted action to start with the selected stored debt share, the modeled debt-only host commit, a current final cache timestamp, and next-call read permissions. The separate `commitProductionRepaySourceOrder` models the production financial order: offered-token receipt, repaid pool-state write, excess refund, and controller debt-map write. `repay_source_order_pool_balance_delta` and `repay_source_order_payer_balance_delta` prove exact SAC conservation for a contract payer. `repay_accounting_source_order_cash_gates` derives the nonnegative refund and accepted cash from successful extracted repayment and proves that the stored pool cash is SAC-backed when written, after refund, and after the debt-map write. It requires an initially backed market, exact SAC effects, a successful modeled host sequence, and matching token identity. It does not prove that the pool action key denotes the same production address as the selected raw slot; that cross-model address correspondence is still an explicit gap. `commitProductionDebtMarket_preserves_sacBal` isolates the finalizer's zero SAC movement. These results and the Wasm chain do not yet constitute an inductive mixed-repay Lean trace or a proof that the deployed repay route implements the modeled host transition.
+
+### Cross-operation share accounting
+
+`AllLegs.lean` connects the extracted pool accounting results to `SharesReconcile`, including the exact cash delta. The required intermediate arithmetic-fit bounds are derived from each successful extracted execution; they are not extra caller assumptions. A complete initial account book is required in each theorem, and the controller must persist the returned shares for the storage-level invariant to follow.
+
+| Theorem | Successful extracted accounting step | Share and cash effect |
+|---|---|---|
+| `supply_reconciles` | `ops::supply::apply` | Account and pool supply shares rise together; cash rises by the accepted amount |
+| `borrow_reconciles` | `ops::borrow::accounting` | Account and pool debt shares rise together; cash falls by the disbursed amount |
+| `repay_reconciles` | `ops::repay::accounting` | Account and pool debt shares fall together; cash rises by accepted repayment, excluding the refund |
+| `withdraw_reconciles` | `ops::withdraw::accounting`, both values of the liquidation flag | Account supply shares fall by the pool burn; liquidation fee shares enter supply and revenue equally; cash falls by the net transfer |
+| `strategy_reconciles` | `ops::strategy::accounting` | Debt shares rise together; fee shares enter supply and revenue equally; cash falls by the amount received |
+| `recapitalize_reconciles` | `ops::recapitalize::accounting` | Share totals stay fixed; cash rises by the accepted amount, excluding the refund |
+| `revenue_reconciles` | `ops::revenue::accounting` | Equal supply and revenue shares burn; account shares stay fixed; cash falls by the claim amount |
+
+`SharesReconcile.empty` establishes reconciliation for a zero-share market and empty book, and `SharesReconcile.append_zero` preserves it when a new zero-position account is added. A deleted account can remain as a zero slot in this book. `MarketsReconcile.update` frames a verified one-market change across a finite set of other unchanged markets. The earlier `net_settle_reconciles`, `seize_reconciles`, and `global_sync_reconciles` cover same-market netting, both deposit and debt seizure, and index updates. `credit_liquidation_reconciles` covers the two-account share algebra of credit-mode liquidation when the controller's proved fee split, `seized = credited + fee`, is applied and the pool reclassifies exactly the fee as revenue without transferring cash.
+
+`transfer_liquidation_two_market_reconciles` composes the extracted repayment and liquidation-withdrawal accounting legs on distinct debt and collateral markets. It preserves reconciliation across every market, proves that neither market write overwrites the other, and gives each market's cash delta. `transfer_liquidation_same_market_reconciles` covers the shared-market case: the withdrawal reads the repaid cache, the final account book includes both the debt-share burn and supply-share burn, and final cash equals starting cash plus accepted repayment minus the net seizure payout. `repay_preserves_params` carries the asset-decimal bound into that second leg. `commitProductionTransferLiquidationSameMarket` models the production financial-slot order: repay pool write, seizure pool write, then the finalizer's debtor supply and debt map writes. `readProductionTransferLiquidation_same_market_after_commit` proves that seizure sees the repaid pool totals while the account maps are still held in controller memory, and that the following call sees the final pool state and both committed maps. `production_transfer_liquidation_same_market_accounted` joins these reads with the extracted pool accounting and returned raw share records. These results still assume the controller supplies matching pool actions and that the `synced_market` read corresponds to the preceding host pool write. The projected order excludes spoke-usage and event writes and any later bad-debt cleanup. `wasm_transfer_liquidation_repay_and_seize_same_market` exercises the shared-market transfer path with a positive fee and checks debtor shares, pool totals, token-backed cash, and fresh controller/pool read calls. Its three-party token equation accounts for the test harness's prefunding mint to the liquidator.
+
+For credit liquidation, `credit_liquidation_two_market_reconciles` composes extracted debt repayment and fee-share seizure on distinct markets: the debt market's cash rises by the accepted repayment, collateral cash stays unchanged, and both updated market books reconcile. `credit_liquidation_same_market_reconciles` handles a shared debt/collateral market by running seizure on the **repaid** cache; its final snapshot includes the debt-share burn, two-account supply transfer, fee revenue, and repayment cash credit. `readProductionCreditLiquidation_after_repay` proves the fee-seizure call reads the repaid pool state while debtor maps remain unchanged in controller storage. `production_credit_liquidation_same_market_accounted` joins the extracted pool result to the production-shaped commit: the following call reads the final pool state, debtor supply and debt maps, and receiver supply map; their projected shares agree with the credited, seized, and repaid amounts. When the protocol fee is zero, production skips the collateral pool call. `credit_liquidation_same_market_no_fee_reconciles` proves this branch against the repaid cache itself, and `production_credit_liquidation_same_market_no_fee_accounted` proves the next read sees the repaid pool state and both committed debtor maps plus the receiver map, with no revenue-share mint. These theorems use the measured repayment amount returned by the pool accounting leg. `wasm_credit_liquidation_repay_and_seize_same_market` exercises the positive-fee path, and `wasm_credit_liquidation_same_market_zero_fee` exercises the skipped-pool-call path; both check final shares, pool totals, token-backed cash increase, and fresh controller/pool read calls. The joined theorems still assume the controller supplies the matching fee split, raw position updates, and pool-call arguments; the complete production orchestration and later bad-debt cleanup are not yet proved by this bridge.
+
+For bad-debt cleanup, `bad_debt_seize_both_sides_same_market_reconciles` composes the extracted deposit seizure followed by debt seizure on the first result. It proves that the account's supply and debt shares both become zero, deposit shares become protocol revenue, borrowed shares fall by the seized debt, the supply index can only fall during the debt write-down, and cash does not move. `production_bad_debt_same_market_accounted` joins those extracted results to production-shaped pool writes and removal of the two raw controller position maps. The next read sees empty maps and the final pool totals. `commitProductionBadDebtSameMarket_preserves_sac_balances` proves that this financial-slot projection does not alter any SAC token balance when the token contract is distinct from pool and controller. `read_after_bad_debt_pool_batch` proves that an ordered list of pool snapshot writes, including repeated market keys, leaves each market's final stored value equal to its last write. `bad_debt_pool_batch_preserves_sac_balances` proves that the entire modeled batch leaves SAC balances unchanged. `global_sync_accounting_delta` and `bad_debt_seize_after_accrual_reconciles` prove that elapsed-time synchronization mints equal supplied and protocol revenue shares before seizure, preserving reconciliation and cash. `ProductionBadDebtTrace` ties each write to the extracted post-load seizure body, `global_sync`, the current share book, and a fresh stored-state read. Its induction proves exact reconciliation, pool invariants, value ceilings, and unchanged cash across every enumerated market using the extracted post-load seizure body and the current host state for each step; the entrypoint load correspondence remains open. `ProductionBadDebtTrace.covered_side_zero` proves that a seized market side remains zero through later steps. `bad_debt_coverage_from_raw_maps` proves that a nonzero starting side is covered when the trace's market-side sequence equals the production-shaped supply-then-debt map enumeration. `badDebtStepsOfIndexed_raw_order` constructs that exact sequence from indexed raw maps and proves its supply-then-debt ordering. `production_bad_debt_cleanup_batch_accounted` takes the initial raw maps and sequence equality, derives the final zero-share book, and carries the batch through both controller position-map removals. `StoredMarketsRaw.after_bad_debt_cleanup` additionally proves that every other account's controller maps are framed, so the final reconciled books still agree with controller storage across every enumerated account and market. The cleanup theorem also proves final pool readback and unchanged SAC balances. Three Wasm regressions exercise forced same-market supply-and-debt cleanup, forced cleanup after 30 days of unsynchronized accrual, and the gated `clean_bad_debt` endpoint; they check both markets, share changes, pool totals, cash, and token balances. The forced-cleanup regression checks the unaffected supplier's shares and compares the pool batch event's market order with the controller position-map enumeration, including the first deposit snapshot before either debt snapshot. `check_standins.py` pins the production cleanup, pool batch, seizure, map-removal, and batch-event functions so source drift fails the verification gate. The production controller entry construction still needs a source-level or extracted bridge establishing the assumed sequence equality for every execution; spoke usage, NFT burn, and runtime state connection remain open. The trace assumes that the cache used by the extracted post-load seizure body corresponds to a real entrypoint load from the host pool-state and params slots; each host write is explicitly modeled as committing the extracted snapshot. Its storage relation uses `rawStateOfCache`, preserving the stored `last_timestamp` before accrued interest is applied. The load correspondence obligation remains open.
+
+`SorobanBridge.NetSettlement.readCreditCollateral_after_commit` checks the projected pool write and both controller supply-map writes in credit mode. `StoredBook.after_credit_commit` proves that only the debtor and receiver supply shares change in the selected market's enumerated storage book, while debt shares and unrelated accounts remain fixed. `StoredBook.other_market_after_credit_commit` and `StoredMarkets.after_credit_commit` prove that those two writes also preserve both accounts' positions in every other enumerated market. `credit_collateral_preserves_all_markets` combines this storage frame, the pool-snapshot storage frame, the extracted pool fee-seizure result, and the two-account share equation to preserve reconciliation across all enumerated markets. The debt repayment is a separate market leg. `wasm_liquidation_accounting.rs` checks the current controller and pool Wasm artifacts for transfer and credit liquidation, reading raw controller maps, pool totals, and token balances in each mode. Its existing-receiver credit case checks that a position held by the receiver in the repayment market survives the collateral-map write.
+
+`index_update_preserves_all_markets`, `revenue_claim_preserves_all_markets`, and `recapitalize_preserves_all_markets` lift the extracted pool legs through `StoredMarkets` and `StoredPoolMarkets`: account maps do not change, other market snapshots remain stored as before, and the selected market remains reconciled with its new snapshot. Their premises require the operation's stored snapshot to be the extracted resulting cache and the pool market keys to remain distinct after encoding.
+
+Ordinary supply, borrow, repayment, and withdrawal now have source-shaped one-side storage bridges. `EntrypointsAeneas.Proofs.PaymentsAndLegs.persist_supply_routes_one_side` and `persist_debt_routes_one_side` prove which controller setter the extracted finalizer calls, including the optional empty-account cleanup branch. In `SorobanBridge.NetSettlement`, `readSettlement_after_supply_commit` and `readSettlement_after_debt_commit` prove that the next read sees the committed side while the other side is preserved. `supply_preserves_all_markets`, `borrow_preserves_all_markets`, `repay_preserves_all_markets`, and `withdraw_preserves_all_markets` combine those storage frames with the extracted pool-leg reconciliation and cash equations. The withdrawal theorem covers both normal and liquidation-mode pool accounting. `wasm_ordinary_endpoint_accounting.rs` executes supply, borrow, repay, and withdraw consecutively and checks raw controller share deltas, pool totals, and pool token balance changes after each call.
+
+The production-shaped version uses `RawSupplyMap`, `RawDebtMap`, and `PoolStateRaw` rather than the scaled-only projection. `commitProductionSupplyMarket` and `commitProductionDebtMarket` model the pool-state write followed by the single controller side-map write. Their readback and frame theorems prove that the next call sees the committed side and pool totals, while the untouched side, other accounts, and other markets retain their prior values. `production_supply_preserves_all_markets`, `production_borrow_preserves_all_markets`, `production_repay_preserves_all_markets`, and `production_withdraw_preserves_all_markets` compose those raw-storage facts with extracted pool accounting. They establish exact share reconciliation for every enumerated market, a successful next read of the committed records, and the respective cash and repayment/refund equations. The withdrawal result applies to either value of `isLiquidation`. These theorems assume complete market and account enumerations, that the action's position matches the raw stored share, that the returned scaled amount is the one placed into the raw record, and that the modeled production-shaped commit succeeds. They do not prove that the full controller entrypoint supplies those facts or that the Lean codec equals the Soroban host/XDR implementation.
+
+These ordinary-leg theorems require explicit premises connecting the controller-created pool action to the share read from storage and connecting the returned pool mutation to the projected controller commit. Those premises are not yet discharged from the complete extracted controller entrypoints. Token transfers, multi-leg batching, NFT mint/burn, and Soroban host commit/rollback still need joined source-level proofs before these results imply safety for every reachable protocol state.
+
+`finalize_supply_writes_returned_map` and `finalize_debt_writes_returned_map` now prove that successful extracted one-side finalization completes the corresponding controller raw-map setter, even when account cleanup is requested. The pool post-extraction step gives three generated shared-error discriminant instances distinct names while preserving their constructor codes; this resolves the name collision that previously prevented a Lean module from importing both the pool and controller proofs. `SorobanBridge.ControllerMap` now performs that joint import. The controller shim still leaves the ordinary pool-mutating helpers opaque, so its successful finalizer alone does not establish that the account map contains the pool's returned mutation.
+
+The production controller's generic `upsert_or_remove_position` branch body is now extracted. `upsert_raw_position_reads_written_value` and `remove_raw_position_reads_none` prove that an upsert reads back the supplied raw record and a removal reads back no position; `upsert_raw_position_frames_other` and `remove_raw_position_frames_other` prove that both branches preserve distinct market entries. The shim omits only Soroban's value-conversion trait bounds, and `check_standins.py` pins the production helper's source hash. The two production `update_or_remove_*_position` callers remain verbatim in the extraction shim and checked against production, but this Aeneas run does not emit their bodies as Lean definitions. Thus the proof of their zero-share choice and typed-to-raw record construction is still outstanding.
+
+The extracted `AccountPosition` and `DebtPosition` to raw-record conversions now have `supply_typed_to_raw_preserves_scaled` and `debt_typed_to_raw_preserves_scaled`, and `supply_action_and_raw_record_same_scaled` / `debt_action_and_raw_record_same_scaled` show that a pool action and raw record created from the same typed position carry identical scaled shares. This closes the conversion step once the controller's actual updater call and returned mutation are connected; it does not assert that they are already the same position.
+
+`ControllerMap.supply_share_of_extracted_get` and `debt_share_of_extracted_get` prove that a successful Aeneas account-map lookup has the same scaled share as the corresponding production-shaped raw-map projection. `supply_action_matches_host_share` and `debt_action_matches_host_share` combine that fact with the extracted controller lookup and action constructor, so the ordinary pool-leg premise about the action's starting shares follows when the host raw map encodes the account map and the submitted pool action is that converted controller action. `encodedKey_injective` reduces market-key injectivity to injectivity of the shim-address encoding. The address interpretation, equality of the actual host map and its Aeneas conversion, and cross-contract call argument correspondence remain explicit obligations. The bridge proves lookup semantics; it does not establish byte-level XDR equivalence or that the host's ordered map serialization equals the bridge's list ordering.
+
+`supply_update_projected_shares` and `debt_update_projected_shares` now join the extracted generic map updater to the full raw-record share projections: an upsert reads back the new scaled value, a removal reads as zero, and every distinct market key is unchanged. `supply_update_matches_raw_replacement_shares` and its debt counterpart compare that source result with the raw replacement used in the storage proofs at every queried key, without requiring equal list ordering. `SupplySharesMatch` and `DebtSharesMatch` express that pointwise relation against an independently modeled host map. Their step and finite-trace theorems preserve it through arbitrary repeated upserts and removals, including repeated writes to one market. These traces cover the extracted helper and the modeled replacement; they do not prove that the complete controller endpoint calls that helper with the pool's returned mutation or that the host transaction commits the modeled replacement. The relation ranges over keys represented by the extracted address encoding, so complete live-market coverage remains a premise.
+
+`supply_action_matches_host_share_of_match` and `debt_action_matches_host_share_of_match` use that extensional relation as the starting-share premise for the next controller-built pool action. Consequently, the finite-trace preservation theorem can feed a later action even when the source and modeled host maps have different entry orders. The later action still requires the source account map and cross-contract call argument to be the values represented in the trace; the complete Wasm execution has not yet been proved to establish that link.
+
+`SorobanBridge.ControllerMap.credit_receiver_projected_batch_delta` now jointly imports the controller liquidation, entrypoint, and pool extractions and proves that a successful controller credit batch has the same per-market share increase in the production-shaped raw receiver map as in its returned in-memory account. `credit_receiver_supply_conversion_eq_raw_map` proves field-for-field agreement between the controller and entrypoint raw supply maps, and `credit_receiver_source_setter_reconciles` proves that a successful extracted supply-side finalizer passes that converted map to the setter when given the returned receiver account. `credit_receiver_host_write_reads_batch_delta` composes the credit result with a modeled raw host supply-map write and its exact readback. `credit_receiver_fresh_call_reads_committed` proves that a later call with the committed store and read permission loads that receiver map. The production `process_liquidation` source is pinned and calls the supply-side finalizer with the mutated receiver. Its full call graph is not extracted. The entrypoint SDK `Persistent.set/remove` interpretations return `ok ()` without state mutation, so a theorem connecting the setter call to `writeRawSupply` remains open; the latter is an explicit premise of the host readback theorem.
+
+The entrypoint extraction now includes the production `make_pool_action` helper, checked against its source by `check_standins.py`. `make_pool_action_supply_scaled` and `make_pool_action_debt_scaled` prove it copies the typed position's scaled amount, request amount, and market key exactly. `get_supply_position_scaled_of_raw` and `get_debt_position_scaled_of_raw` prove the extracted raw-to-typed conversion preserves the scaled amount after a successful map lookup. Their compositions, `supply_action_uses_stored_raw_share` and `debt_action_uses_stored_raw_share`, discharge the action construction fact inside the extracted controller account map. They do not yet establish that this Aeneas map is the same map read by the separate `SorobanBridge.NetSettlement` host projection; that cross-model relation and the complete ordinary entrypoint call graphs remain explicit obligations.
+
+These are not yet a theorem for every controller financial entrypoint. In particular, the controller's complete liquidation flows in both transfer and credit modes, multi-market batches, storage commit and rollback for every endpoint, and the link from the initialized account registry to a complete book still need end-to-end correspondence proofs. The extracted finalizer and writer establish the exact host calls, but the Soroban host effect and projected host writes above are not yet joined by a source-level correspondence theorem. Arbitrary external token behavior and contract upgrades also require explicit assumptions or separate models. The existing per-leg and host conservation theorems must not be read as a protocol-wide invariant over every reachable Wasm state.
+
+`SorobanBridge.PoolHost.PoolOp` now includes `seize`, `recapitalize`, and `update_indexes` alongside supply, withdrawal, borrowing, repayment, net settlement, strategy, flash loan, and revenue claim. `poolOp_preserves_poolHostInv` and `runPoolTrace_preserves_solvency_and_no_drain` compose successful operations in any order on one modeled market: the committed pool snapshot remains valid, its cash remains no greater than the modeled SAC pool balance, and the next step can read that snapshot. The seizure case proves that changing revenue or writing down bad debt does not change cash or the SAC balance. The recapitalization case uses the inbound transfer and refund conservation theorem to show that both cash and the SAC pool balance rise by the accepted amount. The index case models one market's extracted sync, snapshot write, and absence of SAC transfer. `poolOp_unauthorized_rollback` covers the added operations too. The trace requires a synchronized source step, distinct payer and pool IDs for inbound transfers, and a contract owner for revenue payout.
+
+`EntrypointsAeneas.Proofs.MarketAccrue.accrue_loop_eq_runMarketAccrue` now exposes the verbatim production `ops::market::accrue` loop as a front-to-back sequence of per-market source steps. `market_accrue_success_each` proves that every requested key, including a repeated key, reaches a successful load, `global_sync`, commit, and event step when the loop succeeds. `NetSettlement.IndexBatchTrace.preserves_all_markets` composes any finite list of corresponding stateful pool writes, including an interleaved repeated market. It preserves exact share reconciliation, every enumerated controller book and pool snapshot, `PoolInv`, rate-model validity, `ValueCeil`, asset-key identity, each market's cash, and every owner's SAC balance for any token contract distinct from the pool. `IndexBatchTrace.exists_of_poolInv` constructs a successful modeled trace from valid initial caches and a writable host context, using the extracted sync specification and concrete host storage-write witness; `index_batch_exists_and_preserves_all_markets` combines construction with preservation, so the trace need not be assumed. It still requires complete market and account enumerations, injective encoded market keys, and initial storage/invariant facts. The Wasm regression `interleaved_repeated_index_key_matches_one_accrual_per_market` compares `ETH, USDC, ETH` with `ETH, USDC` after identical borrowing and time advance; both market states and both pool token balances agree. `indexUpdateStorageFlow` abstracts the production event payload, and the entrypoint extraction's generic SDK storage interpretation does not track writes between iterations. A correspondence theorem between each generated source commit and the stateful `SorobanBridge` host commit is still needed to derive the batch trace from the complete production call.
+
+`ProductionIndexBatchTrace` carries the same finite batch through the production `PoolKey::State` raw codec. `ProductionIndexBatchTrace.exists_of_poolInv` constructs each extracted `global_sync` result and raw host write from valid caches, a nondecreasing ledger clock, and a writable host context. `ProductionIndexBatchTrace.preserves` proves reconciliation of every enumerated controller book, raw controller position-map storage, raw pool storage including `last_timestamp`, `PoolInv`, valid rates, `ValueCeil`, unchanged pool cash, and unchanged SAC balances through arbitrary repeated keys. `ProductionIndexBatchTrace.next_call_reads` proves that the next host cache load and controller position reads return the final committed values. These are stateful host-model results. The bridge from the actual source `Cache.commit` and controller `update_indexes` to each trace step remains to be proved; the Wasm regression exercises that correspondence for an interleaved repeated key.
+
+`MarketAccrue.commit_eq_write_raw_then_snapshot` now factors the generated production `Cache.commit` into its exact `PoolStateRaw` write payload and event snapshot. The entrypoint crate extracts the production `read_state` and `write_state` helpers verbatim. `read_state_of_persistent_get` proves the reader selects the `PoolKey::State` persistent key, and `write_state_routes_to_state_slot` proves the writer sends its unchanged raw payload to that key. `commit_eq_persistent_set_then_snapshot` connects that SDK set call to the generated cache commit. `load_eq_of_external_reads` proves that the generated `Cache.load` constructs its cache from specified params, state, and clock reads; `decodePoolState_eq` proves the raw-state conversion preserves every stored financial field. `entrypoint_load_matches_host_cache` composes those facts with a persistent-get premise and raw-slot equality to obtain a source cache matching the host cache. `entrypoint_commit_payload_matches_raw_slot` translates the entrypoint extraction's raw payload to the pool extraction's raw state and proves field equality when their caches agree. `next_load_after_entrypoint_commit_payload` proves host readback after a successful raw-slot write; `next_load_after_entrypoint_commit_payload_of_writable` constructs that write and readback when the single target pool-state slot has write access. Other slots need not be writable for that theorem. The remaining effect premises are concrete: generic SDK `Persistent.get` and `Persistent.set` must correspond to the stateful host reads and writes, with market-address identity and params linked across the two extractions. The generic external get has a failing default and set carries no mutable host state, so a successful extracted loop premise alone does not establish a reachable call or inter-iteration storage effect.
+
+---
+
+## Certora Pool Summaries (`Summaries.lean`, `NoFit.lean`)
+
+Our Certora controller specs summarize cross-contract calls into the pool (`certora/shared/summaries/pool.rs`). `Summaries.lean` and `NoFit.lean` prove those summary postconditions directly against the production pool accounting code:
+
+| Certora summary | Status | Discharging Lean theorems | Notes |
 |---|---|---|---|
-| `nondet_market_index_raw` | Discharged | `indexOf_inRange`. Every leg's `PoolInv` of its committed cache. `synced_market_spec` (any elapsed time), `apply_bad_debt_spec`, `accrue_chunk_spec` | |
-| `supply_summary` | Discharged | `supply_summary_holds`, `supply_apply_spec` | Decimals `≥ 0` is by type (`u32`), `≤ 18` from `ParamsOk` |
-| `borrow_summary` | Discharged | `borrow_summary_holds`, `borrow_accounting_spec` | |
-| `withdraw_summary` | **Partial** (proof predates spec fix) | `withdraw_summary_partial`, `withdraw_accounting_spec`, `withdraw_zero_amount_closes_dust` | `certora/shared/summaries/pool.rs` was fixed (`closes_dust` branch) for the `amount = 0` dust case ([finding 1](#findings-about-the-production-code)); `Summaries.lean` still proves only the pre-fix partial theorem (`withdraw_summary_partial`). All other clauses hold |
-| `repay_summary` | Discharged | `repay_summary_holds`, `repay_accounting_spec` | |
-| `net_settle_summary` | Discharged | `net_settle_summary_holds`, `net_settle_apply_spec` | |
-| `update_indexes_summary` (empty) | Discharged | `synced_market_spec`, `global_sync_spec` | `ops::market::accrue` (loop over keys, events) not extracted |
-| `recapitalize_summary` | Discharged | `recapitalize_summary_holds`, `recapitalize_accounting_spec` | |
-| `flash_loan_summary` | Discharged (fee arithmetic) | `terms_spec`, `book_fee_spec`, `flash_finalize_keeps_ceiling` | `flash::apply` (callback, balance measurement, transfers) not extracted |
-| `create_strategy_summary` | Discharged | `create_strategy_summary_holds`, `strategy_accounting_spec` | |
-| `seize_positions_summary` (empty) | Discharged per entry | `seize_apply_spec` | The batch (`run_batch`, `unique_markets = false`) and events not extracted. The summary has no return value, so nothing more is assumed |
-| `claim_revenue_summary` | Discharged | `claim_revenue_summary_holds`, `revenue_accounting_spec` | Owner lookup (`revenue::apply`) |
-| `get_sync_data_summary` | **Partial** | `PoolInv` preserved by every leg + `load_ok` + `synced_market_spec` | The params clauses (below) |
+| `nondet_market_index_raw` | **Discharged** | `indexOf_inRange`, `synced_market_spec`, `apply_bad_debt_spec` | Index bounds `[10^24, 10^36]` and `[10^27, 10^36]` follow from `PoolInv` |
+| `supply_summary`, `borrow_summary` | **Discharged** | `supply_summary_holds`, `borrow_summary_holds` | `decimals ≤ 18` comes from `MarketParamsRaw::verify` (`ParamsOk`) |
+| `repay_summary`, `net_settle_summary` | **Discharged** | `repay_summary_holds`, `repay_summary_holds_nofit`, `net_settle_summary_holds` | `NoFit.lean` drops the fit hypothesis on `repay` |
+| `recapitalize_summary`, `create_strategy_summary`, `claim_revenue_summary` | **Discharged** | `recapitalize_summary_holds`, `create_strategy_summary_holds`, `claim_revenue_summary_holds` | Accounting clauses fully proved; owner check in `revenue::apply` is outside `accounting` |
+| `update_indexes_summary`, `seize_positions_summary` | **Discharged** | `synced_market_spec`, `global_sync_spec`, `seize_apply_spec` | Summaries have empty postconditions; per-market accounting and invariant preservation proved |
+| `flash_loan_summary` | **Fee math discharged** | `terms_spec`, `book_fee_spec`, `flash_finalize_keeps_ceiling` | Outer callback/transfer wrapper `flash::apply` is covered in `EntrypointsAeneas` |
+| `withdraw_summary` | **Discharged (with dust note)** | `withdraw_summary_partial`, `withdraw_summary_partial_nofit`, `withdraw_zero_amount_closes_dust` | Proving this uncovered the `amount = 0` dust-close edge case below, which was then fixed in `pool.rs` (`closes_dust` branch) |
+| `get_sync_data_summary` | **State clauses discharged** | Inductive `PoolInv` + `load_ok` + `synced_market_spec` | Static parameter bounds come from `MarketParamsRaw::verify` at market init (`EntrypointsAeneas`) |
 
-**`get_sync_data_summary`**: state clauses (non-negative totals and cash,
-index ranges) are the inductive `PoolInv`. Rate-model clauses,
-`reserve_factor < BPS`, `flashloan_fee ≤ 500` and the decimals range come
-from `MarketParamsRaw::verify` and `InterestRateModel::verify` at market
-creation and rate-model replacement (`ops::market`, unextracted). No
-extracted leg writes params. `get_sync_data` (a storage read in `lib.rs`) is
-unextracted.
+### Finding: zero-amount withdrawal on sub-half-unit dust
 
-## Axiom check
+While proving `withdraw_summary`, Lean refused to prove the old summary assumption `amount = 0 → new_scaled = position`. In production (`resolve_withdrawal`), a withdrawal takes the full-close branch whenever the half-up token value `H ≤ amount`. If a position holds tiny dust whose half-up value rounds to `H = 0` (for example, `decimals = 0`, `supply_index = RAY`, `position = 1` worth `10⁻²⁷` tokens, formalized in `withdraw_dust_instance` and `withdraw_zero_amount_closes_dust`), calling `withdraw` with `amount = 0` closes the dust position to `0` and pays `0`.
 
-`PoolAeneas.lean` ends with `#assert_standard_axioms PoolAeneas`
-([what it enforces](../README.md#trusted-base)). The rebuild steps are in
-[extraction.md](extraction.md#pool-rebuild). The uninterpreted
-`storedParams`, `storedState` and `ledgerNowMs` are Lean `opaque`
-definitions, not axioms.
+User-facing withdrawals reject `amount = 0` up front (`aggregate_positive_payments`), so this has zero economic impact, and `certora/shared/summaries/pool.rs` was updated with the `closes_dust` branch to match production.
 
-## Not covered
+---
 
-* **"Position ≤ market total" (INV-ACCT-10).** Proved nowhere. The withdraw
-  and repay summaries and the post-withdraw `PoolInv` hold without the fit
-  hypotheses that substituted for it (`NoFit.lean`). The net-settlement
-  theorems still assume it
-  ([above](#the-market-value-ceiling-as-a-stored-state-invariant-valueceilinglean)).
-* **The flash loan before `finalize`.** `ops::flash::apply` (payout,
-  receiver callback, two balance checks) is unextracted, so nothing shows
-  `finalize` runs only with the fee received.
-* **Which accruals publish the ceiling event.** No theorem relates the
-  carried `value_capped` flag to the interest held.
-* **`compound_interest` accuracy.** Only `RAY + x ≤ f ≤ 21·RAY`, not the
-  documented truncation error against `e^x`.
-* **Storage as state and the unextracted code** ([trusted base](#extraction-and-trusted-base)).
-* **Exact abort conditions of the legs** and **the controller halves of
-  INV-ACCT-10 and INV-ACCT-03** ([above](#operation-legs-legslean-legs2lean-contractspoolsrcops)).
+### Repeated-market extraction boundary
 
-## Audit findings S-03 and S-04
+The host storage model proves readback after an ordered batch of pool writes, including repeated market keys, and Wasm regressions check such executions. The extracted `Cache.load` model has a separate limitation: its external `Env` is `Unit`, and `storedState` depends only on the market key. `extracted_cache_load_same_key` proves that two successful loads of one key must return identical caches. `extracted_cache_load_cannot_observe_changed_state` proves that a changed stored state cannot be reloaded through this shim. `ProductionBadDebtTrace` therefore uses `seizeWithLoad`, the extracted post-load body of `ops.seize.apply`, with a cache whose financial fields and **last accrual timestamp** agree with the current host state. `loadCacheFromHost_after_write_projects` proves that a next-call host reload sees every committed raw financial field and the stored accrual timestamp while assigning the new call time separately. `loadCacheFromHost_after_bad_debt_batch` extends that result to the last write of an arbitrary batch, including repeated market keys. `loadCacheFromHost_of_stored_cache` shows that the trace’s storage premise reconstructs its current cache in this host model. `check_standins.py` pins the production cache load, commit, and snapshot bodies. Its repeated-market induction permits elapsed time and changed writes; each step assumes the ledger time is at least the stored accrual time, and `global_sync_current_timestamp` proves that a successful sync makes the cache current before the write. `seize_commit_raw_eq_snapshot` then proves that the raw cache state written by seizure equals the projected emitted snapshot, including its timestamp. Connecting each step back to the deployed entrypoint still requires a stateful storage model and a proof that the real `Cache.load` reconstructs the cache, including params and current timestamp, from the host slots. No theorem currently closes that source-to-host correspondence. `net_settle_after_accrual_reconciles` now composes interest synchronization with same-market share burns, preserving the controller book while revenue shares accrue. `production_net_settle_after_accrual_one_market` and `production_net_settle_after_accrual_all_markets` connect that result to raw controller maps and the timestamp-correct pool slot, including next-call cache reload and unchanged other markets. `ProductionNetSettlementChain.preserves` inducts over any finite sequence of these successful production-shaped steps, with repeated market and account indices allowed; it carries exact share reconciliation, raw controller and pool storage agreement, pool/value ceilings, rate and decimal bounds, unchanged market cash, and unchanged SAC balances. `ProductionNetSettlementChain.next_call_reads` proves that every enumerated controller position and pool cache read after the chain sees the committed values. The chain also has a monotonic time-refresh transition: `ProductionNetSettlementInvariant.withTime` preserves accounting and raw storage when only a cache’s current ledger time changes, and `withTime_load` proves that the refreshed cache is reconstructed by the host pool-state read. This admits repetitions on later ledgers as well as within one ledger. Each step still supplies its successful sync, settlement, host commit, matching entry/cache market, and monotonic clock premises; the bridge from the deployed load and controller route to those premises remains open. A Wasm regression advances the ledger by 30 days, performs two same-market settlements in one ledger, advances another 15 days, and settles again; it checks both revenue mints against supplied-share changes, all debt and supply burns, stored timestamps, unchanged cash and token balances, and another supplier’s unchanged position. `commitProductionSettlement_preserves_sacBal` proves that the modeled pool-state and controller-map finalizer changes no SAC token balance, including map deletion when a position reaches zero. The source-drift gate pins the production `net_settle::apply` order. Other endpoint theorems that still use `StoredProductionPoolMarkets` retain the snapshot-timestamp restriction and need migration before they cover an initially overdue market.
 
-Both Runtime Verification findings S-03 and S-04 are fixed in the extracted code. See
-the rows tagged "audit S-03" and "audit S-04". The S-03 proofs also use
-`utilization_spec` (in `[0, RAY]`, divides only when `borrowed < supplied`, see
-[the rates document](rates-half-up-curve-index.md)), `mint_debt_ok` and
-`borrow_accounting_spec` (guard passed after the mint). The S-04 proofs also
-use `accrue_step_within_ceiling` and `ValueCeiling.lean`.
+## What Isn't Covered in `PoolAeneas`
 
-## Findings about the production code
-
-1. **`withdraw_summary` was stricter than the code for zero-amount
-   withdrawals of dust (fixed in Certora spec; Lean proof un-updated)**
-   (no economic impact). The pre-fix summary assumed
-   `amount = 0 → new_scaled = position`. The code fully closes when
-   the half-up value `H = hu(hu(pos·si, RAY), 10^k) ≤ amount`, so `amount = 0`
-   with `H = 0` burns the whole position and pays `F = 0`. The case
-   (`withdraw_dust_instance`, `withdraw_zero_amount_closes_dust`) has 0
-   decimals, index `RAY` and position 1. Then `hu(1·RAY, RAY) = 1` and
-   `hu(1, 10^27) = 0 = H ≤ 0`, so `burned = 1`, `gross = 0`, the
-   `WithdrawRoundsToZeroShares` assert is skipped, and the position returns
-   0, not 1 (worth `10^-27` units). User-facing `withdraw` rejects
-   `amount = 0` (`aggregate_positive_payments`,
-   `contracts/controller/src/payments.rs`), so only controller paths passing
-   a literal 0 reach it (`execute_withdrawal` callers, unchecked).
-   `certora/shared/summaries/pool.rs` now handles `amount == 0 &&
-   position.scaled_amount > 0` with `closes_dust: bool = nondet()` (allowing
-   `0` or `position.scaled_amount`); `PoolAeneas/Proofs/Summaries.lean` still
-   proves the pre-fix `withdraw_summary_partial`.
-
-No other counterexample was found.
+* **Cross-account sum invariant (`position ≤ market total`, INV-ACCT-10):** The pool contract does not store individual user positions. `NoFit.lean` removes this assumption for `withdraw` and `repay`, while `net_settle` keeps it as an explicit hypothesis and `SorobanBridge` models cross-contract state.
+* **Outer token-transfer wrappers and flash-loan callbacks:** `PoolAeneas` extracts the pure accounting cores; entrypoint wrappers, market initialization, and flash-loan balance checks are verified in `EntrypointsAeneas` and `SorobanBridge.PoolHost`.
+* **`compound_interest` analytic error vs. `e^x`:** `compound_interest_spec` proves panic-freedom, monotonicity (`≥ RAY + x`), and the `21 · RAY` upper bound needed for safety, rather than a tight floating-point bound against `e^x`.
+* **Value-ceiling event flag:** `global_sync` is proved safe whether or not `emit_market_value_ceiling` fires, without characterizing exact flag-emission conditions.

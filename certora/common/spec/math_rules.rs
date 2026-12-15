@@ -195,16 +195,30 @@ fn bps_apply_to_wad_floor_monotone_native(e: Env, v1: i128, v2: i128, bps: i128)
     cvlr_assert!(w2.raw() >= w1.raw());
 }
 
-/// Widened half of `bps_apply_to_wad_floor_monotone`: the `v2` product
-/// overflows, so its multiplication is widened. The `v1` product may still be
-/// native, which is the branch mix this lemma is for; the negated bound makes
-/// the two lemma domains a partition of the original.
+/// Mixed-path case: `v2` widens while `v1` stays native. Together with the
+/// native/native and widened/widened rules, these domains partition the
+/// original monotonicity rule without leaving a symbolic arithmetic branch
+/// inside either call.
+#[rule]
+fn bps_apply_to_wad_floor_monotone_mixed(e: Env, v1: i128, v2: i128, bps: i128) {
+    cvlr_assume!((0..=1_000_000 * WAD).contains(&v1));
+    cvlr_assume!((v1..=1_000_000 * WAD).contains(&v2));
+    cvlr_assume!((0..=BPS).contains(&bps));
+    cvlr_assume!(v1 <= wad_floor_native_max(bps_ratio_wad(bps)));
+    cvlr_assume!(v2 > wad_floor_native_max(bps_ratio_wad(bps)));
+
+    let w1 = Bps::from(bps).apply_to_wad_floor(&e, Wad::from(v1));
+    let w2 = Bps::from(bps).apply_to_wad_floor(&e, Wad::from(v2));
+    cvlr_assert!(w2.raw() >= w1.raw());
+}
+
+/// Both products exceed the native `i128` bound, so both calls use `I256`.
 #[rule]
 fn bps_apply_to_wad_floor_monotone_widened(e: Env, v1: i128, v2: i128, bps: i128) {
     cvlr_assume!((0..=1_000_000 * WAD).contains(&v1));
     cvlr_assume!((v1..=1_000_000 * WAD).contains(&v2));
     cvlr_assume!((0..=BPS).contains(&bps));
-    cvlr_assume!(v2 > wad_floor_native_max(bps_ratio_wad(bps)));
+    cvlr_assume!(v1 > wad_floor_native_max(bps_ratio_wad(bps)));
 
     let w1 = Bps::from(bps).apply_to_wad_floor(&e, Wad::from(v1));
     let w2 = Bps::from(bps).apply_to_wad_floor(&e, Wad::from(v2));

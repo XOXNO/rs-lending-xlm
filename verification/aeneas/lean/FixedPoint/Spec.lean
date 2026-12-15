@@ -1,100 +1,54 @@
-/-
-Reference semantics for the proofs: exact integer statements that never
-divide. `IsFloor n d q` says `q = ⌊n / d⌋`, checked as `q*d ≤ n < q*d + d`
-(for `d > 0`; mirrored for `d < 0`), the same formulation the Kani harnesses
-use.
--/
+-- Division-free floor rounding specification (`IsFloor`, `truncFloor`).
 module
 public import Mathlib.Tactic
+public import SorobanLeanAeneas.RoundingSigned
 @[expose] public section
 
 namespace FixedPoint.Spec
 
-/-- `q` is `⌊n / d⌋` (rounding toward negative infinity), for `d ≠ 0`. -/
 def IsFloor (n d q : Int) : Prop :=
   if 0 < d then q * d ≤ n ∧ n < q * d + d else n ≤ q * d ∧ q * d + d < n
 
-/-- The floor is unique. -/
 theorem IsFloor.unique {n d q₁ q₂ : Int} (hd : d ≠ 0)
-    (h₁ : IsFloor n d q₁) (h₂ : IsFloor n d q₂) : q₁ = q₂ := by
-  unfold IsFloor at h₁ h₂
-  rcases lt_or_gt_of_ne hd with hneg | hpos
-  · rw [ite_eq_right (by omega)] at h₁ h₂
-    rcases lt_trichotomy q₁ q₂ with hlt | heq | hgt
-    · have : q₂ * d ≤ (q₁ + 1) * d := mul_le_mul_of_nonpos_right (by omega) (by omega)
-      nlinarith
-    · exact heq
-    · have : q₁ * d ≤ (q₂ + 1) * d := mul_le_mul_of_nonpos_right (by omega) (by omega)
-      nlinarith
-  · rw [ite_eq_left hpos] at h₁ h₂
-    rcases lt_trichotomy q₁ q₂ with hlt | heq | hgt
-    · have : (q₁ + 1) * d ≤ q₂ * d := mul_le_mul_of_nonneg_right (by omega) (by omega)
-      nlinarith
-    · exact heq
-    · have : (q₂ + 1) * d ≤ q₁ * d := mul_le_mul_of_nonneg_right (by omega) (by omega)
-      nlinarith
+    (h₁ : IsFloor n d q₁) (h₂ : IsFloor n d q₂) : q₁ = q₂ :=
+  SorobanLeanAeneas.Rounding.IsFloorSigned.unique hd h₁ h₂
 
-/-- The candidate both production paths compute: truncating division, minus
-one when the division is inexact and the operands have opposite signs. -/
 def truncFloor (n d : Int) (inexact : Bool) : Int :=
   if inexact ∧ ((n < 0) ≠ (d < 0)) then Int.tdiv n d - 1 else Int.tdiv n d
 
-/-- Core lemma: the truncation-based candidate is the floor, provided
-`inexact` says exactly whether `d` divides `n`. -/
 theorem truncFloor_isFloor (n d : Int) (hd : d ≠ 0) (inexact : Bool)
-    (hinex : inexact = true ↔ ¬ d ∣ n) : IsFloor n d (truncFloor n d inexact) := by
-  unfold truncFloor IsFloor
-  have hsum : d * Int.tdiv n d + Int.tmod n d = n := Int.mul_tdiv_add_tmod n d
-  have hlt : (Int.tmod n d).natAbs < d.natAbs := by
-    rw [Int.natAbs_tmod]; exact Nat.mod_lt _ (Int.natAbs_pos.mpr hd)
-  have hdvd : d ∣ n ↔ Int.tmod n d = 0 := Int.dvd_iff_tmod_eq_zero
-  have hsign_nonneg : 0 ≤ n → 0 ≤ Int.tmod n d := fun h => Int.tmod_nonneg d h
-  have hsign_nonpos : n ≤ 0 → Int.tmod n d ≤ 0 := fun h => by
-    have := Int.tmod_nonneg d (Int.neg_nonneg_of_nonpos h)
-    rw [Int.neg_tmod] at this
-    omega
-  set t := Int.tdiv n d
-  set r := Int.tmod n d
-  have hrabs : r < d.natAbs ∧ -r < d.natAbs := by omega
-  rcases lt_or_gt_of_ne hd with hneg | hpos
-  · -- d < 0
-    have hdabs : (d.natAbs : Int) = -d := by omega
-    rw [ite_eq_right (by omega)]
-    by_cases hi : inexact = true <;> by_cases hn : n < 0
-    · rw [ite_eq_right (by simp [hn, hneg])]
-      constructor <;> nlinarith [hsign_nonpos (by omega)]
-    · have hr : r ≠ 0 := by
-        intro h0; exact (hinex.mp hi) (hdvd.mpr h0)
-      rw [ite_eq_left (by simp [hi, hn, hneg])]
-      have hr' : 0 < r := lt_of_le_of_ne (hsign_nonneg (by omega)) (Ne.symm hr)
-      constructor <;> nlinarith
-    · have hr : r = 0 := by
-        by_contra h0; exact hi (hinex.mpr (fun hd' => h0 (hdvd.mp hd')))
-      rw [ite_eq_right (by simp [hi])]
-      constructor <;> nlinarith
-    · have hr : r = 0 := by
-        by_contra h0; exact hi (hinex.mpr (fun hd' => h0 (hdvd.mp hd')))
-      rw [ite_eq_right (by simp [hi])]
-      constructor <;> nlinarith
-  · -- d > 0
-    have hdabs : (d.natAbs : Int) = d := by omega
-    rw [ite_eq_left hpos]
-    by_cases hi : inexact = true <;> by_cases hn : n < 0
-    · have hr : r ≠ 0 := by
-        intro h0; exact (hinex.mp hi) (hdvd.mpr h0)
-      rw [ite_eq_left (by simp [hi, hn, show ¬ d < 0 by omega])]
-      have hr' : r < 0 := lt_of_le_of_ne (hsign_nonpos (by omega)) hr
-      constructor <;> nlinarith
-    · rw [ite_eq_right (by simp [hn, show ¬ d < 0 by omega])]
-      have := hsign_nonneg (by omega)
-      constructor <;> nlinarith
-    · have hr : r = 0 := by
-        by_contra h0; exact hi (hinex.mpr (fun hd' => h0 (hdvd.mp hd')))
-      rw [ite_eq_right (by simp [hi])]
-      constructor <;> nlinarith
-    · have hr : r = 0 := by
-        by_contra h0; exact hi (hinex.mpr (fun hd' => h0 (hdvd.mp hd')))
-      rw [ite_eq_right (by simp [hi])]
-      constructor <;> nlinarith
+    (hinex : inexact = true ↔ ¬ d ∣ n) : IsFloor n d (truncFloor n d inexact) :=
+  SorobanLeanAeneas.Rounding.truncFloor_isFloorSigned n d hd inexact hinex
+
+theorem emod_flag (n d : Int) : decide (Int.emod n d ≠ 0) = true ↔ ¬ d ∣ n := by
+  rw [decide_eq_true_iff, Int.dvd_iff_emod_eq_zero]; exact Iff.rfl
+
+theorem IsFloor.exists (n d : Int) (hd : d ≠ 0) : ∃ q, IsFloor n d q :=
+  ⟨_, truncFloor_isFloor n d hd (decide (¬ d ∣ n)) (by simp)⟩
+
+theorem IsFloor.neg_iff {n d f : Int} (hd : d ≠ 0) (hf : IsFloor n d f) :
+    f < 0 ↔ (n ≠ 0 ∧ ((n < 0) ≠ (d < 0))) :=
+  SorobanLeanAeneas.Rounding.IsFloorSigned.neg_iff hd hf
+
+theorem IsFloor.nest {n a b m r : Int} (ha : 0 < a) (hb : 0 < b)
+    (h1 : IsFloor n a m) (h2 : IsFloor m b r) : IsFloor n (a * b) r := by
+  unfold IsFloor at *; rw [ite_eq_left ha] at h1; rw [ite_eq_left hb] at h2; rw [ite_eq_left (mul_pos ha hb)]
+  exact ⟨by nlinarith [mul_le_mul_of_nonneg_right h2.1 ha.le],
+    by nlinarith [mul_le_mul_of_nonneg_right (by omega : m + 1 ≤ r * b + b) ha.le]⟩
+
+theorem isFloor_one (a : Int) : IsFloor a 1 a := by unfold IsFloor; simp
+
+theorem tdiv_isFloor_of_nonneg (a p : Int) (hp : 0 < p) (ha : 0 ≤ a) : IsFloor a p (Int.tdiv a p) := by
+  have := truncFloor_isFloor a p (by omega) (decide (¬ p ∣ a)) (by simp)
+  unfold truncFloor at this; rwa [ite_eq_right (by simp; omega)] at this
+
+theorem isFloor_zero_of_small (a p : Int) (hp : 0 < p) (ha : 0 ≤ a) (hap : a < p) : IsFloor a p 0 := by
+  unfold IsFloor; rw [ite_eq_left hp]; omega
+
+theorem pow10_lt_i128 (k : Nat) (hk : k ≤ 38) : (10 : Int) ^ k < 2 ^ 127 :=
+  lt_of_le_of_lt (pow_le_pow_right₀ (by norm_num) hk) (by norm_num)
+
+theorem pow10_ge_i128 (k : Nat) (hk : 39 ≤ k) : (2 : Int) ^ 127 < 10 ^ k :=
+  lt_of_lt_of_le (by norm_num) (pow_le_pow_right₀ (by norm_num) hk)
 
 end FixedPoint.Spec
