@@ -1,0 +1,18 @@
+[package]
+name = "xoxno-vault"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+common = { path = "../../common" }
+controller-interface = { path = "../../interfaces/controller" }
+pool-interface = { path = "../../interfaces/pool" }
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

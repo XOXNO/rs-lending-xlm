@@ -2720,6 +2720,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "xoxno-vault"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "controller-interface",
+ "pool-interface",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "xoxno-vault-factory"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+ "xoxno-vault",
+]
+
+[[package]]
 name = "zerocopy"
 version = "0.8.48"
 source = "registry+https://github.com/rust-lang/crates.io-index"

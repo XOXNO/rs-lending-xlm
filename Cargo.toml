@@ -16,6 +16,8 @@ members = [
     "contracts/price-aggregator",
     "contracts/position-nft",
     "contracts/curator",
+    "contracts/vault",
+    "contracts/vault-factory",
     "mock/mock-oracle",
     "mock/mock-blend-backstop",
     "mock/mock-redstone",
