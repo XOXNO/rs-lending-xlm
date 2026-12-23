@@ -1,0 +1,15 @@
+{
+  "kind": "governance_self",
+  "op_id": "36ee78dba4cc0f38e76b6914425b3ce125b38cd07e680fdc9f4f11266d7acf5f",
+  "network": "mainnet",
+  "execute_label": "revoke_gov_role",
+  "salt": "0c16d8e713c1d6572ba3fbf43abe79bb2e89fb93b2c9858d8b418dddc572cf29",
+  "op": {
+    "RevokeGovRole": {
+      "account": "GAAA7URTWEULP6Z3UF4ESKB4JTBTLEJC3RM7FYSYUNSQVOQ4IVV73MAW",
+      "role": "PROPOSER"
+    }
+  },
+  "cli_executable": true,
+  "executed": true
+}
