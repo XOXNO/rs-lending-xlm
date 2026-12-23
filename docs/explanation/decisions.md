@@ -415,6 +415,11 @@ create one. It cannot veto or delay its own replacement. The curator cannot remo
 The factory pins the code, controller, protocol admin, and protocol fee. The
 deployer chooses all other values within the bounds that the vault checks.
 
+A vault delegates identity checks to an optional gate contract. The vault calls
+only `verify_identity`. Calls with a configured contract, function, and arguments
+run in a separate contract without assets, because the vault would authorize
+them with its own assets. Exits do not depend on the gate.
+
 **Trade-off:** Holders trust the curator to select markets and the guardian to
 use the withdrawal pause correctly. Withdrawal pauses share a budget of 14 days
 that refills in 90 days of open withdrawals. The limit binds the owner too, so

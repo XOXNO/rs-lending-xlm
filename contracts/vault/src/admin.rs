@@ -15,8 +15,9 @@ use vault_interface::{
 
 use crate::errors::VaultError;
 use crate::events::{
-    ActionClosed, ActionQueued, FeesUpdated, MarketCap, Paused, ProtocolFeeUpdated, RewardSwept,
-    RoleUpdated, SettingsUpdated, TimelockUpdated, WhitelistUpdated, WithdrawLimitUpdated,
+    ActionClosed, ActionQueued, FeesUpdated, GateUpdated, MarketCap, Paused, ProtocolFeeUpdated,
+    RewardSwept, RoleUpdated, SettingsUpdated, TimelockUpdated, WhitelistUpdated,
+    WithdrawLimitUpdated,
 };
 use crate::fees::{validate, validate_protocol};
 use crate::flows::open;
@@ -56,6 +57,7 @@ pub(crate) fn init(e: &Env, params: VaultParams, protocol: ProtocolConfig) {
         withdraw_bucket: Bucket::FULL,
         settings: params.settings,
         withdraw_limit: params.withdraw_limit,
+        gate: params.gate,
         fees: params.fees,
         protocol_fee: protocol.fee,
         timelock_delay: params.timelock_delay,
@@ -102,9 +104,10 @@ pub(crate) fn submit_action(e: &Env, caller: &Address, action: Action) -> u64 {
             caller.require_auth();
             assert_with_error!(e, *caller == s.owner, VaultError::Unauthorized);
         }
-        Action::RaiseCap(..) | Action::SetFees(_) | Action::SetWithdrawLimit(_) => {
-            s.require_curator(e, caller)
-        }
+        Action::RaiseCap(..)
+        | Action::SetFees(_)
+        | Action::SetWithdrawLimit(_)
+        | Action::SetGate(_) => s.require_curator(e, caller),
     }
     validate_action(e, &s, &action);
 
@@ -149,7 +152,7 @@ fn validate_action(e: &Env, s: &State, action: &Action) {
             let valid = (MIN_TIMELOCK_SECS..s.timelock_delay).contains(delay);
             assert_with_error!(e, valid, VaultError::InvalidConfig);
         }
-        Action::SetGuardian(_) => {}
+        Action::SetGuardian(_) | Action::SetGate(_) => {}
     }
 }
 
@@ -191,6 +194,10 @@ pub(crate) fn execute_action(e: &Env, id: u64) {
             s.withdraw_bucket = Bucket::FULL;
             s.withdraw_limit = limit.clone();
             WithdrawLimitUpdated { limit }.publish(e);
+        }
+        Action::SetGate(gate) => {
+            s.gate = gate.clone();
+            GateUpdated { gate }.publish(e);
         }
         Action::LowerTimelock(delay) => set_delay(e, &mut s, delay),
         Action::SetGuardian(guardian) => {

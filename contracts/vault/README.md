@@ -10,7 +10,7 @@ values.
 | Custody | Idle assets in the vault. Supplied assets in one controller account per spoke |
 | Upgrade | None. See [ADR-0024](../../docs/explanation/decisions.md#adr-0024) |
 | Errors | `VaultError` 901–921, in the [error reference](../../docs/reference/errors.md#vault) |
-| Rules | [INV-VAULT-01 to INV-VAULT-07](../../docs/reference/invariants.md#vault) |
+| Rules | [INV-VAULT-01 to INV-VAULT-08](../../docs/reference/invariants.md#vault) |
 | Tests | `cargo test -p test-harness --test vault`, against the real controller and pool |
 
 ## Roles
@@ -20,7 +20,7 @@ Each role also holds the powers of the roles below it, except where noted.
 | Role | Immediate powers | Timelocked powers |
 | --- | --- | --- |
 | Owner | Replace the curator, raise the timelock, propose a new owner | Lower the timelock, replace the guardian |
-| Curator | Settings, allocators, whitelist, reward sweep, empty-market removal | Raise caps, change fees, set the withdrawal limit |
+| Curator | Settings, allocators, whitelist, reward sweep, empty-market removal | Raise caps, change fees, set the withdrawal limit, set the gate |
 | Guardian | Cut caps, pause, veto queued actions | None |
 | Allocator | Move assets between idle and listed markets, order the queue | None |
 | Protocol admin | Set the protocol fee, hand over the role | None |
@@ -65,6 +65,46 @@ budget:
 Holders cannot exit during a pause. The vault is therefore not free of custody
 risk. The lending protocol can also pause a market, and the vault cannot limit
 that pause.
+
+## Access control for users
+
+Two controls decide who may enter. A user must pass each one that is on.
+
+| Control | Set by | Decision |
+| --- | --- | --- |
+| Whitelist | Curator, at once | The vault stores the listed addresses |
+| Gate | Curator, through the timelock | A contract answers `verify_identity(account)` |
+
+The vault checks the payer and the share receiver of a deposit, and the receiver
+of a share transfer. It never checks a withdrawal, a share sender, or the
+receiver of withdrawn assets. A broken gate therefore stops entries only. A
+vault that must freeze assets needs another design.
+
+A gate admits an account when the call returns nothing. Each failure refuses it.
+`verify_identity` is the function of the OpenZeppelin `IdentityVerifier`, so
+such a verifier can be the gate. The vault reads the answer again for each
+entry, so a revoked or expired claim stops the next entry.
+
+For other identity systems, deploy the
+[configurable gate](../vault-gate/src/lib.rs). It stores one to four checks, and
+an account must pass all of them:
+
+| Field | Meaning |
+| --- | --- |
+| `contract`, `function` | The call |
+| `wasm_hash` | Optional code hash. Other code refuses every account |
+| `args`, `account_index` | The fixed arguments, and the position of the account |
+| `returns` | The boolean that admits. `None` for a function that returns nothing |
+
+For a list of blocked accounts, set `returns` to `false`. The admin of a gate
+can replace the checks without a delay. A gate without an admin cannot change.
+
+The vault does not make a configured call itself. The vault authorizes each call
+that it makes, so a configured token transfer could take its assets. The gate
+contract holds no assets.
+
+A contract that deposits for a user is the payer. The gate must admit that
+contract too.
 
 ## Controller accounts
 

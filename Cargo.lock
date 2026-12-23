@@ -2283,10 +2283,12 @@ dependencies = [
  "proptest",
  "script-runner",
  "soroban-sdk",
+ "stellar-tokens",
  "vault-interface",
  "xoxno-oracle",
  "xoxno-vault",
  "xoxno-vault-factory",
+ "xoxno-vault-gate",
 ]
 
 [[package]]
@@ -2743,6 +2745,15 @@ dependencies = [
 
 [[package]]
 name = "xoxno-vault-factory"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+ "vault-interface",
+]
+
+[[package]]
+name = "xoxno-vault-gate"
 version = "0.1.0"
 dependencies = [
  "common",

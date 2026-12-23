@@ -110,6 +110,7 @@ Every payload is a map. Deposits and withdrawals emit the OpenZeppelin SEP-56 `D
 | `ActionClosed`<br>`["vault", "action_closed", <id: u64>]` | `executed: bool` | execute_action (`true`). veto_action, decrease_cap, and replacement by a newer action (`false`). |
 | `Paused`<br>`["vault", "paused"]` | `deposits: bool, exits_open_since: u64` | set_paused. A time later than the ledger time means that withdrawals reopen then. |
 | `SettingsUpdated`<br>`["vault", "settings"]` | `settings: Settings` | set_settings. |
+| `GateUpdated`<br>`["vault", "gate"]` | `gate: Option<Address>` | Executed `SetGate`. |
 | `WithdrawLimitUpdated`<br>`["vault", "withdraw_limit"]` | `limit: WithdrawLimit` | Executed `SetWithdrawLimit`. |
 | `FeesUpdated`<br>`["vault", "fees"]` | `fees: FeeConfig` | Executed `SetFees`. |
 | `ProtocolFeeUpdated`<br>`["vault", "protocol_fee"]` | `fee: ProtocolFee` | set_protocol_fee. |
@@ -124,6 +125,12 @@ Every payload is a map. Deposits and withdrawals emit the OpenZeppelin SEP-56 `D
 | --- | --- | --- |
 | `VaultDeployed`<br>`["factory", "vault_deployed", <deployer: Address>, <asset: Address>]` | `vault: Address` | deploy_vault. This event is the only registry of vaults. |
 | `ConfigUpdated`<br>`["factory", "config"]` | `config: FactoryConfig` | constructor, set_config. |
+
+### Vault-gate events
+
+| Event and topics | Fields | Emitted by / meaning |
+| --- | --- | --- |
+| `GateUpdated`<br>`["gate", "config"]` | `config: GateConfig` | Construction and set_config. Full configuration. |
 
 ## Position batches
 

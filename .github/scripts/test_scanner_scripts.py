@@ -34,7 +34,7 @@ class ScannerScripts(unittest.TestCase):
 
     def test_scope(self):
         paths = [f"{prefix}lib.rs" for prefix in scope.IN_SCOPE]
-        self.assertEqual(len(paths), 19)  # Eleven contracts, seven interfaces, common.
+        self.assertEqual(len(paths), 20)  # Twelve contracts, seven interfaces, common.
         excluded = ["mock/mock-oracle/src/lib.rs", "vendor/common/src/lib.rs",
                     "tests/fuzz/src/lib.rs", "contracts/pool/tests/test.rs",
                     "contracts/pool/src/../../../../outside.rs"]

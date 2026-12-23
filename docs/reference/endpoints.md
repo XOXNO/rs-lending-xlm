@@ -416,7 +416,7 @@ Shares export the SEP-41 token interface, `total_supply`, `burn`, and `burn_from
 
 The curator can use allocator and guardian calls. The owner can use every call except the protocol-admin calls.
 
-The previews include pending fees and the exit fee. The `max_*` views also include pauses, the whitelist, limits, and market liquidity. `max_withdraw` can be low until a market accrues, because it leaves out pending protocol revenue. `get_state`, `get_fees`, `get_pending_actions`, and `is_whitelisted` are open reads.
+The previews include pending fees and the exit fee. The `max_*` views also include pauses, the whitelist, the gate, limits, and market liquidity. `max_withdraw` can be low until a market accrues, because it leaves out pending protocol revenue. `get_state`, `get_fees`, `get_pending_actions`, and `is_whitelisted` are open reads.
 
 ## Vault factory
 
@@ -428,10 +428,20 @@ The constructor `(config: FactoryConfig)` stores the admin, the vault code hash,
 | `set_config(config: FactoryConfig)` | Admin. Affects later vaults only, and can replace the admin |
 | `get_config() -> FactoryConfig` | Open |
 
+## Vault gate
+
+The constructor `(config: GateConfig)` stores the optional admin and one to four checks. The [vault README](../../contracts/vault/README.md#access-control-for-users) explains the fields of a check.
+
+| Endpoint | Authority and behavior |
+| --- | --- |
+| `verify_identity(account: Address)` | Open. Fails unless every check admits the account |
+| `set_config(config: GateConfig)` | Admin. Replaces the checks and the admin. Fails when the gate has no admin |
+| `get_config() -> GateConfig` | Open |
+
 ## Source map
 
 - [Controller ABI](../../interfaces/controller/src/lib.rs), [administration](../../interfaces/controller/src/admin.rs), [implementation](../../contracts/controller/src/lib.rs), [account auth](../../contracts/controller/src/account.rs), [risk gates](../../contracts/controller/src/risk/validation.rs).
 - [Pool ABI](../../interfaces/pool/src/lib.rs), [implementation](../../contracts/pool/src/lib.rs). [Governance ABI](../../interfaces/governance/src/lib.rs), [implementation](../../contracts/governance/src/api.rs), [immediate authority](../../contracts/governance/src/timelock/immediate.rs).
 - [NFT implementation](../../contracts/position-nft/src/contract.rs). [Router ABI](../../interfaces/swap-aggregator/src/lib.rs), [implementation](../../contracts/swap-aggregator/src/lib.rs). [Price ABI](../../interfaces/price-aggregator/src/lib.rs).
-- [XOXNO oracle](../../contracts/xoxno-oracle/src/lib.rs), [admin](../../contracts/xoxno-oracle/src/admin.rs), [reads](../../contracts/xoxno-oracle/src/reads.rs), [submit](../../contracts/xoxno-oracle/src/submit.rs). [Adapter](../../contracts/defindex-strategy/src/lib.rs). [Curator entrypoints](../../contracts/curator/src/api.rs), [registrar rules](../../contracts/curator/src/ops.rs). [Vault](../../contracts/vault/src/lib.rs), [vault factory](../../contracts/vault-factory/src/lib.rs), [vault types](../../interfaces/vault/src/lib.rs).
+- [XOXNO oracle](../../contracts/xoxno-oracle/src/lib.rs), [admin](../../contracts/xoxno-oracle/src/admin.rs), [reads](../../contracts/xoxno-oracle/src/reads.rs), [submit](../../contracts/xoxno-oracle/src/submit.rs). [Adapter](../../contracts/defindex-strategy/src/lib.rs). [Curator entrypoints](../../contracts/curator/src/api.rs), [registrar rules](../../contracts/curator/src/ops.rs). [Vault](../../contracts/vault/src/lib.rs), [vault factory](../../contracts/vault-factory/src/lib.rs), [vault gate](../../contracts/vault-gate/src/lib.rs), [vault types](../../interfaces/vault/src/lib.rs).
 - Generated NFT and default ownership semantics use OpenZeppelin stellar-contracts release 0.8.0, pinned in [Cargo.toml](../../Cargo.toml).

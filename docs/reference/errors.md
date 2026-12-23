@@ -266,7 +266,7 @@ Runtime Reflector TWAP errors (206, 212, 217, 219, 222) make the leg unusable. O
 | 904 `MathOverflow` | A conversion exceeds `i128`. |
 | 905 `DepositsPaused` | Deposits are paused. |
 | 906 `WithdrawalsPaused` | Withdrawals are paused. |
-| 907 `NotWhitelisted` | Payer or share receiver is not on the enabled whitelist. |
+| 907 `NotWhitelisted` | Payer or share receiver is not on the enabled whitelist, or the gate refuses it. |
 | 908 `TvlCapExceeded` | Deposit exceeds `tvl_cap`. |
 | 909 `RateLimitExceeded` | Amount exceeds the current net-flow level. Wait or reduce it. |
 | 910 `InsufficientLiquidity` | Idle assets and the markets cannot pay. Read `max_withdraw`. |
@@ -288,6 +288,18 @@ Runtime Reflector TWAP errors (206, 212, 217, 219, 222) make the leg unusable. O
 | --- | --- |
 | 951 `NotInitialized` | The factory has no configuration. |
 
+### Vault gate
+
+A vault reports each of these as 907 `NotWhitelisted`. Call the gate directly to
+see the cause.
+
+| Code and variant | Condition and response |
+| --- | --- |
+| 961 `InvalidConfig` | No checks, more than four checks, or `account_index` is past the arguments. |
+| 962 `Fixed` | The gate has no admin, so its checks cannot change. |
+| 963 `CodeChanged` | The code of the checked contract is not the pinned code. |
+| 964 `Refused` | A check did not return the admitting result. |
+
 ## Relevant inherited errors
 
 OpenZeppelin stellar-contracts 0.8.0 supplies the NFT, authorization and timelock helpers. A contract can raise these overlapping codes in addition to its own. A declared error does not make an unexported extension callable.
@@ -307,4 +319,4 @@ OpenZeppelin stellar-contracts 0.8.0 supplies the NFT, authorization and timeloc
 
 - [Account authorization](../../contracts/controller/src/account.rs), [risk](../../contracts/controller/src/risk/validation.rs), [liquidation](../../contracts/controller/src/positions/liquidation/mod.rs), [pool guards](../../contracts/pool/src/guards.rs).
 - [Shared validation](../../common/src/validation.rs), [rate validation](../../common/src/types/pool.rs), [price resolution](../../contracts/price-aggregator/src/engine.rs).
-- [Router errors](../../contracts/swap-aggregator/src/errors.rs), [XOXNO oracle](../../contracts/xoxno-oracle/src/lib.rs), [DeFindex](../../contracts/defindex-strategy/src/lib.rs), [curator](../../contracts/curator/src/lib.rs), [vault](../../contracts/vault/src/errors.rs), [vault factory](../../contracts/vault-factory/src/lib.rs), [dependency pins](../../Cargo.toml).
+- [Router errors](../../contracts/swap-aggregator/src/errors.rs), [XOXNO oracle](../../contracts/xoxno-oracle/src/lib.rs), [DeFindex](../../contracts/defindex-strategy/src/lib.rs), [curator](../../contracts/curator/src/lib.rs), [vault](../../contracts/vault/src/errors.rs), [vault factory](../../contracts/vault-factory/src/lib.rs), [vault gate](../../contracts/vault-gate/src/lib.rs), [dependency pins](../../Cargo.toml).

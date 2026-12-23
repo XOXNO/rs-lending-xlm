@@ -12,7 +12,7 @@ the other documents do not say.
 
 | Path | Contents |
 |---|---|
-| `contracts/` | Deployable contracts: controller, pool, governance, position-nft, price-aggregator, swap-aggregator, defindex-strategy, xoxno-oracle, curator, vault, vault-factory |
+| `contracts/` | Deployable contracts: controller, pool, governance, position-nft, price-aggregator, swap-aggregator, defindex-strategy, xoxno-oracle, curator, vault, vault-factory, vault-gate |
 | `interfaces/` | `#[contractclient]` declarations. Six of the eleven contracts, plus `interfaces/vault`, which holds only the types the vault and its factory share. `defindex-strategy` has none (it consumes `interfaces/controller`); the `xoxno-oracle` client lives in `common/src/oracle/providers/xoxno.rs` with the other oracle providers; `curator` has none (governance calls it by function name) |
 | `common/` | Shared math, rates, oracle, types, TTL, errors, validation |
 | `mock/` | Test doubles: mock-oracle, mock-redstone, flash-loan-receiver, flash-position-receiver, script-runner |

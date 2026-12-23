@@ -19,6 +19,7 @@ members = [
     "contracts/curator",
     "contracts/vault",
     "contracts/vault-factory",
+    "contracts/vault-gate",
     "mock/mock-oracle",
     "mock/mock-blend-backstop",
     "mock/mock-redstone",

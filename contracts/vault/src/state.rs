@@ -4,7 +4,9 @@
 use common::constants::{TTL_BUMP_USER, TTL_THRESHOLD_USER};
 use common::types::HubAssetKey;
 use soroban_sdk::{assert_with_error, contracttype, panic_with_error, Address, Env, Map, Vec};
-use vault_interface::{FeeConfig, MarketId, ProtocolFee, RateLimit, Settings, WithdrawLimit};
+use vault_interface::{
+    FeeConfig, GateClient, MarketId, ProtocolFee, RateLimit, Settings, WithdrawLimit,
+};
 
 use crate::errors::VaultError;
 
@@ -65,6 +67,7 @@ pub struct State {
 
     pub settings: Settings,
     pub withdraw_limit: WithdrawLimit,
+    pub gate: Option<Address>,
     pub fees: FeeConfig,
     pub protocol_fee: ProtocolFee,
     pub timelock_delay: u64,
@@ -96,6 +99,7 @@ pub enum Action {
     RaiseCap(MarketId, i128),
     SetFees(FeeConfig),
     SetWithdrawLimit(WithdrawLimit),
+    SetGate(Option<Address>),
     LowerTimelock(u64),
     SetGuardian(Address),
 }
@@ -175,7 +179,14 @@ impl State {
     }
 
     pub(crate) fn may_hold(&self, e: &Env, user: &Address) -> bool {
-        !self.settings.whitelist_enabled || is_whitelisted(e, user)
+        let listed = !self.settings.whitelist_enabled || is_whitelisted(e, user);
+        // Any failure of the gate refuses the user. The function name is fixed,
+        // because the vault would authorize a transfer of its own assets.
+        listed
+            && self.gate.as_ref().is_none_or(|gate| {
+                let result = GateClient::new(e, gate).try_verify_identity(user);
+                matches!(result, Ok(Ok(())))
+            })
     }
 
     pub(crate) fn require_whitelisted(&self, e: &Env, user: &Address) {

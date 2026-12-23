@@ -17,6 +17,7 @@ contracts=(
   contracts/curator/Cargo.toml
   contracts/vault/Cargo.toml
   contracts/vault-factory/Cargo.toml
+  contracts/vault-gate/Cargo.toml
 )
 
 format="${SCOUT_OUTPUT_FORMAT:-md}"

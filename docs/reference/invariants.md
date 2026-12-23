@@ -768,6 +768,15 @@ account and burns its NFT only when no position is left
 can remove its last position. The vault checks the account after each withdrawal
 and removes the ID in the same transaction.
 
+<a id="inv-vault-08"></a>
+
+### INV-VAULT-08 — A gate can only refuse an entry
+
+The vault calls its gate with one fixed function name and the account as the
+only argument. A gate that fails, or that is not a gate, refuses the account.
+No exit calls the gate. Configured calls run in the gate contract, which holds
+no vault asset and no vault role. The gate changes only through the timelock.
+
 ## Sources
 
 The [endpoint source map](endpoints.md#source-map) locates the source of each

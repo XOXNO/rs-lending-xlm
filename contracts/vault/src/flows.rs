@@ -78,8 +78,10 @@ fn enter(
     operator.require_auth();
     let (mut s, price, total, backed) = open_with_totals(e);
     assert_with_error!(e, !s.deposits_paused, VaultError::DepositsPaused);
-    s.require_whitelisted(e, from);
     s.require_whitelisted(e, receiver);
+    if from != receiver {
+        s.require_whitelisted(e, from);
+    }
     assert_with_error!(e, backed, VaultError::MarketNotBacked);
 
     let (assets, shares) = amounts(&price);

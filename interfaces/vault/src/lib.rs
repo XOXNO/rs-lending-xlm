@@ -1,7 +1,15 @@
 #![no_std]
 //! Constructor and configuration types shared by the vault and its factory.
 
-use soroban_sdk::{contracttype, Address, String, Vec};
+use soroban_sdk::{contractclient, contracttype, Address, Env, String, Vec};
+
+/// Decides who may enter a vault. The function is the one of the OpenZeppelin
+/// `IdentityVerifier`, so a vault accepts such a verifier directly.
+#[contractclient(name = "GateClient")]
+pub trait Gate {
+    /// Fails when `account` is refused.
+    fn verify_identity(e: Env, account: Address);
+}
 
 /// One controller market. The vault asset is implied.
 #[contracttype]
@@ -106,5 +114,7 @@ pub struct VaultParams {
     pub fees: FeeConfig,
     pub settings: Settings,
     pub withdraw_limit: WithdrawLimit,
+    /// Contract that must also admit payers and share receivers. See `Gate`.
+    pub gate: Option<Address>,
     pub timelock_delay: u64,
 }

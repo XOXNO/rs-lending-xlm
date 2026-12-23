@@ -151,6 +151,8 @@ vault::burn | caller-auth | INV-VAULT-01 | Stock SEP-41 burn of the caller's own
 vault::burn_from | caller-auth | INV-VAULT-01 | Stock SEP-41 burn within the spender's share allowance.
 vault::reallocate | caller-auth | INV-VAULT-05, INV-VAULT-01 | caller.require_auth plus the allocator, curator, or owner check. Moves the asset only between idle and listed markets, within caps and the idle reserve.
 vault::set_withdraw_queue | caller-auth | INV-VAULT-05 | Allocator, curator, or owner. The order must hold every listed market once.
+vault::max_deposit | UNGATED-MUTATOR | INV-VAULT-08 | View. It asks the gate for the receiver through a fixed function name. The vault writes no state, and any effect belongs to the gate contract.
+vault::max_mint | UNGATED-MUTATOR | INV-VAULT-08 | View. Same gate call as max_deposit.
 vault::submit_action | caller-auth | INV-VAULT-04, INV-VAULT-05 | Curator or owner; guardian and timelock changes are owner-only. It only queues.
 vault::execute_action | caller-auth | INV-VAULT-04 | No signature is needed. The checker reaches an unrelated require_auth by function name. Anyone may run an action that an authorized role queued, after its delay and one full delay of open withdrawals. The caller selects only the action id.
 vault::veto_action | caller-auth | INV-VAULT-04, INV-VAULT-05 | Guardian, curator, or owner; owner only for a guardian change. It only cancels.
@@ -172,3 +174,7 @@ vault::sweep_reward | caller-auth | INV-VAULT-01, INV-VAULT-05 | Curator or owne
 # vault-factory
 vault-factory::deploy_vault | caller-auth | INV-VAULT-05 | Anyone may deploy. deployer.require_auth binds the salt to the deployer, and the controller, protocol admin, protocol fee, and code come from the factory.
 vault-factory::set_config | caller-auth | INV-VAULT-05 | The stored factory admin must authorize. Deployed vaults do not change.
+
+# ---------------------------------------------------------------------------
+# vault-gate
+vault-gate::set_config | caller-auth | INV-VAULT-08 | The stored gate admin must authorize. Without an admin the call fails. It changes who may enter, never an exit.

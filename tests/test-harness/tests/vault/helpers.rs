@@ -76,6 +76,7 @@ pub fn params(t: &LendingTest, who: &Address) -> VaultParams {
         fees: no_fees(e),
         settings: open_settings(),
         withdraw_limit: WithdrawLimit { bps: 0, floor: 0 },
+        gate: None,
         timelock_delay: DAY,
     }
 }

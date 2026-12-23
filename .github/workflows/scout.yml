@@ -78,6 +78,7 @@ jobs:
             contracts/curator
             contracts/vault
             contracts/vault-factory
+            contracts/vault-gate
           exclude: dos-unexpected-revert-with-storage
           output-format: json
           output-dir: target/scout-audit

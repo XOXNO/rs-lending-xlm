@@ -7,6 +7,7 @@ mod access;
 mod factory;
 mod fees;
 mod flows;
+mod gate;
 mod helpers;
 mod markets;
 mod timelock;

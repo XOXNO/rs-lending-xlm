@@ -70,6 +70,11 @@ pub struct SettingsUpdated {
     pub settings: Settings,
 }
 
+#[contractevent(topics = ["vault", "gate"])]
+pub struct GateUpdated {
+    pub gate: Option<Address>,
+}
+
 #[contractevent(topics = ["vault", "withdraw_limit"])]
 pub struct WithdrawLimitUpdated {
     pub limit: WithdrawLimit,
