@@ -12,15 +12,15 @@ the other documents do not say.
 
 | Path | Contents |
 |---|---|
-| `contracts/` | Deployable contracts: controller, pool, governance, position-nft, price-aggregator, swap-aggregator, defindex-strategy, xoxno-oracle, curator |
-| `interfaces/` | `#[contractclient]` declarations. Six of the nine contracts. `defindex-strategy` has none (it consumes `interfaces/controller`); the `xoxno-oracle` client lives in `common/src/oracle/providers/xoxno.rs` with the other oracle providers; `curator` has none (governance calls it by function name) |
+| `contracts/` | Deployable contracts: controller, pool, governance, position-nft, price-aggregator, swap-aggregator, defindex-strategy, xoxno-oracle, curator, vault, vault-factory |
+| `interfaces/` | `#[contractclient]` declarations. Six of the eleven contracts, plus `interfaces/vault`, which holds only the types the vault and its factory share. `defindex-strategy` has none (it consumes `interfaces/controller`); the `xoxno-oracle` client lives in `common/src/oracle/providers/xoxno.rs` with the other oracle providers; `curator` has none (governance calls it by function name) |
 | `common/` | Shared math, rates, oracle, types, TTL, errors, validation |
 | `mock/` | Test doubles: mock-oracle, mock-redstone, flash-loan-receiver, flash-position-receiver, script-runner |
-| `tests/test-harness/` | Integration tests. Sub-suites: controller, pool, governance, oracle, strategy, composition, fuzz, meta |
+| `tests/test-harness/` | Integration tests. Sub-suites: controller, pool, governance, oracle, strategy, composition, vault, fuzz, meta |
 | `tests/fuzz/` | Separate workspace. Excluded from the root workspace |
 | `certora/` | Sunbeam specs. Each spec tree is mounted **into** its crate (controller, pool, price-aggregator, common) — see Traps |
 | `skills/` | Published integration skill set for downstream consumers; router at `skills/xoxno-lending/SKILL.md`. Not dev tooling |
-| `docs/` | Reference, decision records (ADR-0001..0023), threat model, runbooks |
+| `docs/` | Reference, decision records (ADR-0001..0024), threat model, runbooks |
 | `vendor/` | Patched `cvlr-soroban` and `cvlr-log`. See the comment in `Cargo.toml` |
 | `services/` | Keeper and lending exporter. Separate Cargo workspaces; `make test` does not cover them |
 

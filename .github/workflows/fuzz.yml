@@ -396,7 +396,7 @@ jobs:
           dst="$RUNNER_TEMP/wasm-fixtures"
           mkdir -p "$dst"
           for w in pool controller price_aggregator position_nft flash_loan_receiver swap_aggregator \
-                   curator mock_redstone production_fixture; do
+                   curator mock_redstone production_fixture xoxno_vault; do
             cp "$src/$w.wasm" "$dst/$w.wasm"
           done
           grep -aq set_swap_aggregator "$dst/controller.wasm" \

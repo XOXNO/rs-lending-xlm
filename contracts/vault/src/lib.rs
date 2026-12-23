@@ -1,442 +1,292 @@
 #![no_std]
-#![allow(clippy::too_many_arguments)]
-//! # XOXNO Vault contract
-//!
-//! SEP-56 / SEP-41 tokenized lending vault backed by the XOXNO Controller & Pool.
-//!
-//! ## Architecture
-//!
-//! | Layer | Role |
-//! |-------|------|
-//! | [`XoxnoVault`] | Public SEP-56, SEP-41, allocator, governance, and view entrypoints |
-//! | `cache` | Lazy, dirty-tracked working set (`assets`, `shares`, `limits`, `fees`) |
-//! | `ops::deposit` / `ops::withdraw` | Deposit, mint, withdraw, redeem, auto-supply, and withdraw-queue waterfall |
-//! | `ops::allocate` | Two-phase market reallocation and withdraw-queue ordering |
-//! | `ops::timelock` / `ops::admin` | Timelock queue/execute/veto, instant risk controls, roles, whitelist, sweep |
-//! | `token` | SEP-41 user balance and allowance primitives |
-//! | `guards` | Role authorization and domain invariant checks |
-//! | `storage` | Generic instance/persistent storage primitives and market-slot helpers |
-//! | `views` | Read-only SEP-56 accounting and config/state queries |
-//! | `events` | Structured `#[contractevent]` emissions |
+//! SEP-56 tokenized vault over XOXNO Lending. Depositors hold SEP-41 shares.
+//! Allocators move the asset between controller markets the curator listed.
+//! See `contracts/vault/README.md` for the trust model.
 
-pub mod cache;
-pub mod errors;
-pub mod events;
-pub mod guards;
-pub mod ops;
-pub mod storage;
-pub mod token;
-pub mod views;
+mod admin;
+mod errors;
+mod events;
+mod fees;
+mod flows;
+mod limits;
+mod markets;
+mod state;
 
-#[cfg(test)]
-mod test;
-
-pub use ops::allocate::AllocationOp;
-
-use common::constants::RAY;
-use soroban_sdk::{contract, contractimpl, contractmeta, Address, Env, String, Vec};
-
-use storage::{
-    bump_instance, get_allowance, get_balance, write_instance, FeeConfig, FeeState, InstanceKey,
-    MarketId, MarketSlot, RateLimits, Roles, TokenMeta, VaultConfig,
+pub use errors::VaultError;
+pub use events::*;
+pub use markets::Allocation;
+pub use state::{
+    Action, Bucket, Market, PendingAction, State, MAX_ALLOCATORS, MAX_DECIMALS_OFFSET, MAX_MARKETS,
+    MAX_PENDING_ACTIONS, MAX_TIMELOCK_SECS, MIN_DECIMALS_OFFSET, MIN_TIMELOCK_SECS,
 };
+
+use common::ttl::renew_instance;
+use soroban_sdk::{
+    contract, contractimpl, contractmeta, Address, Env, Map, MuxedAddress, String, Vec,
+};
+use stellar_tokens::fungible::{
+    burnable::FungibleBurnable,
+    emit_transfer,
+    total_supply::{FungibleTotalSupply, TotalSupply},
+    Base, FungibleToken,
+};
+use vault_interface::{FeeConfig, MarketId, ProtocolConfig, ProtocolFee, Settings, VaultParams};
 
 contractmeta!(key = "name", val = "XOXNO Vault");
 contractmeta!(key = "binver", val = env!("CARGO_PKG_VERSION"));
-contractmeta!(
-    key = "repo",
-    val = "https://github.com/xoxno/rs-lending-xlm"
-);
 
 #[contract]
 pub struct XoxnoVault;
 
 #[contractimpl]
 impl XoxnoVault {
-    pub fn __constructor(
-        env: Env,
-        name: String,
-        symbol: String,
-        asset: Address,
-        controller: Address,
-        decimals: u32,
-        decimals_offset: u32,
-        roles: Roles,
-        fee_config: FeeConfig,
-        rate_limits: RateLimits,
-        tvl_cap: i128,
-        min_idle_reserve: i128,
-        timelock_delay: u64,
-        whitelist_enabled: bool,
-    ) {
-        guards::require_not_initialized(&env);
-        guards::validate_fee_config(&env, &fee_config);
-        guards::validate_rate_limits(&env, &rate_limits);
-        write_instance(
-            &env,
-            &InstanceKey::Config,
-            &VaultConfig {
-                asset,
-                controller,
-                decimals_offset,
-                tvl_cap,
-                min_idle_reserve,
-                timelock_delay,
-                paused_deposits: false,
-                paused_withdrawals: false,
-                whitelist_enabled,
-                auto_supply_enabled: false,
-                auto_supply_hub_id: 0,
-                auto_supply_spoke_id: 0,
-                max_idle_before_deploy: 0,
-            },
-        );
-        write_instance(&env, &InstanceKey::Roles, &roles);
-        write_instance(&env, &InstanceKey::FeeConfig, &fee_config);
-        write_instance(
-            &env,
-            &InstanceKey::FeeState,
-            &FeeState {
-                last_accrual_ts: env.ledger().timestamp(),
-                hwm_pps_ray: RAY / 10_i128.pow(decimals_offset),
-            },
-        );
-        write_instance(&env, &InstanceKey::RateLimits, &rate_limits);
-        write_instance(
-            &env,
-            &InstanceKey::TokenMeta,
-            &TokenMeta {
-                name,
-                symbol,
-                decimals,
-                total_supply: 0,
-            },
-        );
-        bump_instance(&env);
+    pub fn __constructor(e: Env, params: VaultParams, protocol: ProtocolConfig) {
+        admin::init(&e, params, protocol);
     }
 
-    // ==================== SEP-56 Vault Views ====================
+    // ---- SEP-56 flows ----
 
-    pub fn asset(env: Env) -> Address {
-        views::get_config(&env).asset
+    /// Deposits `assets` of `from` and mints shares to `receiver`. An
+    /// `operator` other than `from` spends its asset allowance.
+    pub fn deposit(
+        e: Env,
+        assets: i128,
+        receiver: Address,
+        from: Address,
+        operator: Address,
+    ) -> i128 {
+        flows::deposit(&e, assets, &receiver, &from, &operator)
     }
 
-    pub fn idle_assets(env: Env) -> i128 {
-        views::idle_assets(&env)
+    /// Mints exactly `shares` to `receiver` and returns the assets taken.
+    pub fn mint(e: Env, shares: i128, receiver: Address, from: Address, operator: Address) -> i128 {
+        flows::mint(&e, shares, &receiver, &from, &operator)
     }
 
-    pub fn deployed_assets(env: Env) -> i128 {
-        views::deployed_assets(&env)
-    }
-
-    pub fn total_assets(env: Env) -> i128 {
-        views::total_assets(&env)
-    }
-
-    pub fn convert_to_shares(env: Env, assets: i128) -> i128 {
-        views::convert_to_shares(&env, assets)
-    }
-
-    pub fn convert_to_assets(env: Env, shares: i128) -> i128 {
-        views::convert_to_assets(&env, shares)
-    }
-
-    pub fn preview_deposit(env: Env, assets: i128) -> i128 {
-        views::convert_to_shares(&env, assets)
-    }
-
-    pub fn preview_mint(env: Env, shares: i128) -> i128 {
-        views::preview_mint(&env, shares)
-    }
-
-    pub fn preview_withdraw(env: Env, assets: i128) -> i128 {
-        views::preview_withdraw(&env, assets)
-    }
-
-    pub fn preview_redeem(env: Env, shares: i128) -> i128 {
-        views::convert_to_assets(&env, shares)
-    }
-
-    pub fn max_deposit(env: Env, receiver: Address) -> i128 {
-        views::max_deposit(&env, &receiver)
-    }
-
-    pub fn max_mint(env: Env, receiver: Address) -> i128 {
-        views::max_mint(&env, &receiver)
-    }
-
-    pub fn max_withdraw(env: Env, owner: Address) -> i128 {
-        views::max_withdraw(&env, &owner)
-    }
-
-    pub fn max_redeem(env: Env, owner: Address) -> i128 {
-        views::max_redeem(&env, &owner)
-    }
-
-    // ==================== SEP-56 Vault Mutatives ====================
-
-    pub fn deposit(env: Env, assets: i128, receiver: Address, from: Address) -> i128 {
-        ops::deposit::deposit(&env, assets, receiver, from)
-    }
-
-    pub fn mint(env: Env, shares: i128, receiver: Address, from: Address) -> i128 {
-        ops::deposit::mint(&env, shares, receiver, from)
-    }
-
+    /// Pays exactly `assets` to `receiver` and returns the shares burned. An
+    /// `operator` other than `owner` spends its share allowance.
     pub fn withdraw(
-        env: Env,
+        e: Env,
         assets: i128,
         receiver: Address,
         owner: Address,
-        caller: Address,
+        operator: Address,
     ) -> i128 {
-        ops::withdraw::withdraw(&env, assets, receiver, owner, caller)
+        flows::withdraw(&e, assets, &receiver, &owner, &operator)
     }
 
+    /// Burns exactly `shares` and returns the assets paid after the exit fee.
     pub fn redeem(
-        env: Env,
+        e: Env,
         shares: i128,
         receiver: Address,
         owner: Address,
-        caller: Address,
+        operator: Address,
     ) -> i128 {
-        ops::withdraw::redeem(&env, shares, receiver, owner, caller)
+        flows::redeem(&e, shares, &receiver, &owner, &operator)
     }
 
-    pub fn harvest_fees(env: Env) {
-        let mut cache = cache::VaultCache::new(&env);
-        let ta = cache.total_assets();
-        cache.accrue_fees(ta);
-        cache.commit();
+    /// Mints the fee shares accrued so far. Permissionless.
+    pub fn harvest_fees(e: Env) {
+        let (state, _) = flows::open(&e);
+        state.save(&e);
     }
 
-    // ==================== SEP-41 Share Token ====================
+    // ---- SEP-56 views ----
 
-    pub fn balance(env: Env, id: Address) -> i128 {
-        get_balance(&env, &id)
+    pub fn query_asset(e: Env) -> Address {
+        State::load(&e).asset
     }
 
-    pub fn allowance(env: Env, from: Address, spender: Address) -> i128 {
-        get_allowance(&env, &from, &spender).amount
+    pub fn total_assets(e: Env) -> i128 {
+        markets::totals(&e, &State::load(&e)).0
     }
 
-    pub fn approve(
-        env: Env,
-        from: Address,
-        spender: Address,
-        amount: i128,
-        expiration_ledger: u32,
-    ) {
-        token::approve_shares(&env, &from, &spender, amount, expiration_ledger);
+    pub fn convert_to_shares(e: Env, assets: i128) -> i128 {
+        flows::quote(&e).to_shares_floor(&e, assets)
     }
 
-    pub fn transfer(env: Env, from: Address, to: Address, amount: i128) {
-        from.require_auth();
-        token::transfer_shares(&env, &from, &to, amount);
+    pub fn convert_to_assets(e: Env, shares: i128) -> i128 {
+        flows::quote(&e).to_assets_floor(&e, shares)
     }
 
-    pub fn transfer_from(env: Env, spender: Address, from: Address, to: Address, amount: i128) {
-        spender.require_auth();
-        token::spend_allowance(&env, &from, &spender, amount);
-        token::transfer_shares(&env, &from, &to, amount);
+    pub fn preview_deposit(e: Env, assets: i128) -> i128 {
+        flows::quote(&e).to_shares_floor(&e, assets)
     }
 
-    pub fn decimals(env: Env) -> u32 {
-        views::get_token_meta(&env).decimals
+    pub fn preview_mint(e: Env, shares: i128) -> i128 {
+        flows::quote(&e).to_assets_ceil(&e, shares)
     }
 
-    pub fn name(env: Env) -> String {
-        views::get_token_meta(&env).name
+    pub fn preview_withdraw(e: Env, assets: i128) -> i128 {
+        let gross = fees::gross_up(&e, &State::load(&e).fees, assets);
+        flows::quote(&e).to_shares_ceil(&e, gross)
     }
 
-    pub fn symbol(env: Env) -> String {
-        views::get_token_meta(&env).symbol
+    pub fn preview_redeem(e: Env, shares: i128) -> i128 {
+        let gross = flows::quote(&e).to_assets_floor(&e, shares);
+        gross - fees::exit_fee(&e, &State::load(&e).fees, gross)
     }
 
-    pub fn total_supply(env: Env) -> i128 {
-        views::get_token_meta(&env).total_supply
+    pub fn max_deposit(e: Env, receiver: Address) -> i128 {
+        flows::max_deposit(&e, &receiver)
     }
 
-    // ==================== Allocator ====================
-
-    pub fn reallocate(env: Env, caller: Address, ops: Vec<AllocationOp>) {
-        ops::allocate::reallocate(&env, caller, ops);
+    pub fn max_mint(e: Env, receiver: Address) -> i128 {
+        match flows::max_deposit(&e, &receiver) {
+            i128::MAX => i128::MAX,
+            assets => flows::quote(&e).to_shares_floor(&e, assets),
+        }
     }
 
-    pub fn set_withdraw_queue(env: Env, caller: Address, order: Vec<MarketId>) {
-        ops::allocate::set_withdraw_queue(&env, caller, order);
+    pub fn max_withdraw(e: Env, owner: Address) -> i128 {
+        flows::max_exit(&e, &owner).0
     }
 
-    // ==================== Timelock Governance ====================
-
-    pub fn submit_add_market(
-        env: Env,
-        caller: Address,
-        hub_id: u32,
-        spoke_id: u32,
-        supply_cap: i128,
-    ) -> u64 {
-        ops::timelock::submit_add_market(&env, caller, hub_id, spoke_id, supply_cap)
+    pub fn max_redeem(e: Env, owner: Address) -> i128 {
+        flows::max_exit(&e, &owner).1
     }
 
-    pub fn submit_increase_cap(
-        env: Env,
-        caller: Address,
-        hub_id: u32,
-        spoke_id: u32,
-        new_cap: i128,
-    ) -> u64 {
-        ops::timelock::submit_increase_cap(&env, caller, hub_id, spoke_id, new_cap)
+    // ---- Allocators ----
+
+    /// Runs the withdrawals (`delta < 0`), then the supplies (`delta > 0`).
+    pub fn reallocate(e: Env, caller: Address, allocations: Vec<Allocation>) {
+        markets::reallocate(&e, &caller, allocations);
     }
 
-    pub fn submit_fee_config(env: Env, caller: Address, new_fees: FeeConfig) -> u64 {
-        ops::timelock::submit_fee_config(&env, caller, new_fees)
+    /// Reorders the markets. Withdrawals draw on them in this order.
+    pub fn set_withdraw_queue(e: Env, caller: Address, order: Vec<MarketId>) {
+        markets::set_withdraw_queue(&e, &caller, order);
     }
 
-    pub fn submit_timelock_decrease(env: Env, new_delay: u64) -> u64 {
-        ops::timelock::submit_timelock_decrease(&env, new_delay)
+    // ---- Timelocked actions ----
+
+    /// Queues `action` and returns its id. An action that lowers risk has its
+    /// own immediate entrypoint.
+    pub fn submit_action(e: Env, caller: Address, action: Action) -> u64 {
+        admin::submit_action(&e, &caller, action)
     }
 
-    pub fn submit_force_remove_market(
-        env: Env,
-        caller: Address,
-        hub_id: u32,
-        spoke_id: u32,
-    ) -> u64 {
-        ops::timelock::submit_force_remove_market(&env, caller, hub_id, spoke_id)
+    /// Runs an unlocked action and cancels the older ones it replaces.
+    /// Permissionless. Except for a guardian change, it also needs withdrawals
+    /// to have been open for one full timelock delay.
+    pub fn execute_action(e: Env, action_id: u64) {
+        admin::execute_action(&e, action_id);
     }
 
-    pub fn execute_action(env: Env, action_id: u64) {
-        ops::timelock::execute_action(&env, action_id);
+    /// Cancels a queued action. Only the owner can cancel a guardian change.
+    pub fn veto_action(e: Env, caller: Address, action_id: u64) {
+        admin::veto_action(&e, &caller, action_id);
     }
 
-    pub fn veto_action(env: Env, caller: Address, action_id: u64) {
-        ops::timelock::veto_action(&env, caller, action_id);
+    // ---- Immediate administration ----
+
+    /// Lowers a market cap and cancels every queued cap action for the market.
+    /// A cap of zero stops new supply.
+    pub fn decrease_cap(e: Env, caller: Address, market: MarketId, cap: i128) {
+        admin::decrease_cap(&e, &caller, &market, cap);
     }
 
-    // ==================== Admin & Risk Controls ====================
-
-    pub fn decrease_cap(
-        env: Env,
-        caller: Address,
-        hub_id: u32,
-        spoke_id: u32,
-        new_cap: i128,
-    ) {
-        ops::admin::decrease_cap(&env, caller, hub_id, spoke_id, new_cap);
+    /// Delists a market that has a zero cap and holds no assets.
+    pub fn remove_market(e: Env, caller: Address, market: MarketId) {
+        admin::remove_market(&e, &caller, &market);
     }
 
-    pub fn remove_market(env: Env, caller: Address, hub_id: u32, spoke_id: u32) {
-        ops::admin::remove_market(&env, caller, hub_id, spoke_id);
+    pub fn set_paused(e: Env, caller: Address, deposits: bool, withdrawals: bool) {
+        admin::set_paused(&e, &caller, deposits, withdrawals);
     }
 
-    pub fn set_paused_deposits(env: Env, caller: Address, paused: bool) {
-        ops::admin::set_paused_deposits(&env, caller, paused);
+    pub fn set_settings(e: Env, caller: Address, settings: Settings) {
+        admin::set_settings(&e, &caller, settings);
     }
 
-    pub fn set_paused_withdrawals(env: Env, caller: Address, paused: bool) {
-        ops::admin::set_paused_withdrawals(&env, caller, paused);
+    pub fn set_allocator(e: Env, caller: Address, allocator: Address, active: bool) {
+        admin::set_allocator(&e, &caller, allocator, active);
     }
 
-    pub fn set_rate_limits(env: Env, caller: Address, limits: RateLimits) {
-        ops::admin::set_rate_limits(&env, caller, limits);
+    pub fn set_whitelist(e: Env, caller: Address, users: Vec<Address>, allowed: bool) {
+        admin::set_whitelist(&e, &caller, users, allowed);
     }
 
-    pub fn set_min_idle_reserve(env: Env, caller: Address, min_idle: i128) {
-        ops::admin::set_min_idle_reserve(&env, caller, min_idle);
+    /// Protocol admin only.
+    pub fn set_protocol_fee(e: Env, fee: ProtocolFee) {
+        admin::set_protocol_fee(&e, fee);
     }
 
-    pub fn set_tvl_cap(env: Env, caller: Address, tvl_cap: i128) {
-        ops::admin::set_tvl_cap(&env, caller, tvl_cap);
+    /// Protocol admin only.
+    pub fn set_protocol_admin(e: Env, admin: Address) {
+        admin::set_protocol_admin(&e, admin);
     }
 
-    pub fn set_auto_supply(
-        env: Env,
-        caller: Address,
-        enabled: bool,
-        hub_id: u32,
-        spoke_id: u32,
-        max_idle_before_deploy: i128,
-    ) {
-        ops::admin::set_auto_supply(
-            &env,
-            caller,
-            enabled,
-            hub_id,
-            spoke_id,
-            max_idle_before_deploy,
-        );
+    /// Raises the timelock delay. Owner only. Lower it with `submit_action`.
+    pub fn increase_timelock(e: Env, delay: u64) {
+        admin::increase_timelock(&e, delay);
     }
 
-    pub fn set_allocator(env: Env, caller: Address, allocator: Address, active: bool) {
-        ops::admin::set_allocator(&env, caller, allocator, active);
+    pub fn set_curator(e: Env, curator: Address) {
+        admin::set_curator(&e, curator);
     }
 
-    pub fn set_whitelist(env: Env, caller: Address, users: Vec<Address>, allowed: bool) {
-        ops::admin::set_whitelist(&env, caller, users, allowed);
+    pub fn propose_owner(e: Env, new_owner: Address) {
+        admin::propose_owner(&e, new_owner);
     }
 
-    pub fn set_protocol_fee(
-        env: Env,
-        protocol_share_bps: u32,
-        protocol_perf_fee_bps: u32,
-        protocol_recipient: Address,
-    ) {
-        ops::admin::set_protocol_fee(
-            &env,
-            protocol_share_bps,
-            protocol_perf_fee_bps,
-            protocol_recipient,
-        );
+    pub fn accept_owner(e: Env) {
+        admin::accept_owner(&e);
     }
 
-    pub fn propose_owner(env: Env, new_owner: Address) {
-        ops::admin::propose_owner(&env, new_owner);
+    /// Sends the vault's whole balance of `token` to `to`. Rejects the vault
+    /// asset and the vault share.
+    pub fn sweep_reward(e: Env, caller: Address, token: Address, to: Address) {
+        admin::sweep_reward(&e, &caller, &token, &to);
     }
 
-    pub fn accept_owner(env: Env) {
-        ops::admin::accept_owner(&env);
+    // ---- State views ----
+
+    pub fn get_state(e: Env) -> State {
+        State::load(&e)
     }
 
-    pub fn set_curator(env: Env, curator: Address) {
-        ops::admin::set_curator(&env, curator);
+    pub fn get_fees(e: Env) -> FeeConfig {
+        State::load(&e).fees
     }
 
-    pub fn set_guardian(env: Env, guardian: Address) {
-        ops::admin::set_guardian(&env, guardian);
+    pub fn get_pending_actions(e: Env) -> Map<u64, PendingAction> {
+        state::pending_actions(&e)
     }
 
-    pub fn sweep_reward(env: Env, caller: Address, token: Address, to: Address) {
-        ops::admin::sweep_reward(&env, caller, token, to);
-    }
-
-    // ==================== Config / State Getters ====================
-
-    pub fn get_config(env: Env) -> VaultConfig {
-        views::get_config(&env)
-    }
-
-    pub fn get_roles(env: Env) -> Roles {
-        views::get_roles(&env)
-    }
-
-    pub fn get_markets(env: Env) -> Vec<MarketSlot> {
-        views::get_markets(&env)
-    }
-
-    pub fn get_spoke_account(env: Env, spoke_id: u32) -> Option<u64> {
-        views::get_spoke_account(&env, spoke_id)
-    }
-
-    pub fn get_fee_config(env: Env) -> FeeConfig {
-        views::get_fee_config(&env)
-    }
-
-    pub fn get_fee_state(env: Env) -> FeeState {
-        views::get_fee_state(&env)
-    }
-
-    pub fn get_rate_limits(env: Env) -> RateLimits {
-        views::get_rate_limits(&env)
+    pub fn is_whitelisted(e: Env, user: Address) -> bool {
+        state::is_whitelisted(&e, &user)
     }
 }
+
+#[contractimpl(contracttrait)]
+impl FungibleToken for XoxnoVault {
+    type ContractType = TotalSupply;
+
+    fn transfer(e: &Env, from: Address, to: MuxedAddress, amount: i128) {
+        from.require_auth();
+        let receiver = to.address();
+        move_shares(e, &from, &receiver, amount);
+        emit_transfer(e, &from, &receiver, to.id(), amount);
+    }
+
+    fn transfer_from(e: &Env, spender: Address, from: Address, to: Address, amount: i128) {
+        spender.require_auth();
+        Base::spend_allowance(e, &from, &spender, amount);
+        move_shares(e, &from, &to, amount);
+        emit_transfer(e, &from, &to, None, amount);
+    }
+}
+
+fn move_shares(e: &Env, from: &Address, to: &Address, amount: i128) {
+    renew_instance(e);
+    State::load(e).require_whitelisted(e, to);
+    Base::update(e, Some(from), Some(to), amount);
+}
+
+#[contractimpl(contracttrait)]
+impl FungibleTotalSupply for XoxnoVault {}
+
+#[contractimpl(contracttrait)]
+impl FungibleBurnable for XoxnoVault {}

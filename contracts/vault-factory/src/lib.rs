@@ -1,89 +1,108 @@
 #![no_std]
-//! # Vault Factory contract
-//!
-//! Soroban factory contract that deploys [`xoxno-vault`] instances using a
-//! configured WASM hash and an immutable protocol controller address.
-//!
-//! ## Architecture
-//!
-//! | Layer | Role |
-//! |-------|------|
-//! | [`XoxnoVaultFactory`] | Thin public entrypoints delegating to `ops` and `views` |
-//! | `ops` | State-machine mutations (`init`, `deploy_vault`, `set_wasm_hash`) |
-//! | `types` | Typed deployment bundle (`DeployVaultParams`, `Roles`, `FeeConfig`, `RateLimits`) |
-//! | `guards` | Initialization, admin auth, and deployment parameter validation |
-//! | `storage` | Generic `read_instance`/`write_instance` access and TTL renewal |
-//! | `events` | `VaultDeployedEvent` and `WasmHashUpdatedEvent` emitters |
-//! | `views` | Read-only config and vault registry queries |
-//! | `errors` | Typed [`FactoryError`] codes |
+//! Deploys vaults with the controller, protocol admin, and protocol fee
+//! pinned. Deployment is permissionless, so `VaultDeployed` proves only the
+//! code and these pinned values. It does not endorse the vault's operators.
 
-mod errors;
-mod events;
-mod guards;
-mod ops;
-mod storage;
-mod types;
-mod views;
+use common::ttl::renew_instance;
+use soroban_sdk::{
+    contract, contracterror, contractevent, contractimpl, contractmeta, contracttype,
+    panic_with_error, xdr::ToXdr, Address, BytesN, ContractExecutable, Env,
+};
+use vault_interface::{ProtocolConfig, VaultParams};
 
-#[cfg(test)]
-mod test;
-
-pub use errors::FactoryError;
-pub use storage::{DataKey, FactoryConfig};
-pub use types::{BucketLimit, DeployVaultParams, FeeConfig, RateLimits, Roles};
-
-use soroban_sdk::{contract, contractimpl, contractmeta, Address, BytesN, Env, Vec};
-
-contractmeta!(key = "name", val = "Vault Factory");
+contractmeta!(key = "name", val = "XOXNO Vault Factory");
 contractmeta!(key = "binver", val = env!("CARGO_PKG_VERSION"));
-contractmeta!(
-    key = "repo",
-    val = "https://github.com/xoxno/rs-lending-xlm"
-);
 
-/// Deployed vault factory instance.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FactoryConfig {
+    pub admin: Address,
+    pub vault_wasm_hash: BytesN<32>,
+    pub protocol: ProtocolConfig,
+}
+
+#[contracttype]
+enum Key {
+    Config,
+}
+
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum FactoryError {
+    NotInitialized = 951,
+}
+
+#[contractevent(topics = ["factory", "vault_deployed"])]
+pub struct VaultDeployed {
+    #[topic]
+    pub deployer: Address,
+    #[topic]
+    pub asset: Address,
+    pub vault: Address,
+}
+
+#[contractevent(topics = ["factory", "config"])]
+pub struct ConfigUpdated {
+    pub config: FactoryConfig,
+}
+
 #[contract]
 pub struct XoxnoVaultFactory;
 
 #[contractimpl]
 impl XoxnoVaultFactory {
-    /// Initializes the factory with its admin, protocol admin, immutable
-    /// controller address, and vault WASM hash. Panics with
-    /// [`FactoryError::AlreadyInitialized`] if called more than once.
-    pub fn __constructor(
-        env: Env,
-        admin: Address,
-        protocol_admin: Address,
-        controller: Address,
-        vault_wasm_hash: BytesN<32>,
-    ) {
-        ops::init(&env, admin, protocol_admin, controller, vault_wasm_hash);
+    pub fn __constructor(e: Env, config: FactoryConfig) {
+        save(&e, config);
     }
 
-    /// Deploys a new vault contract using the stored `vault_wasm_hash` and
-    /// `controller`, records its address in the factory registry, and emits
-    /// [`events::VaultDeployedEvent`].
-    pub fn deploy_vault(env: Env, deployer: Address, params: DeployVaultParams) -> Address {
-        ops::deploy_vault(&env, deployer, params)
+    /// Deploys a vault. The address depends on `deployer` and `salt`, so no
+    /// other deployer can take it first.
+    pub fn deploy_vault(
+        e: Env,
+        deployer: Address,
+        salt: BytesN<32>,
+        params: VaultParams,
+    ) -> Address {
+        deployer.require_auth();
+        renew_instance(&e);
+        let config = load(&e);
+        let salt = e.crypto().sha256(&(deployer.clone(), salt).to_xdr(&e));
+        let asset = params.asset.clone();
+        let vault = e.deployer().with_current_contract(salt).deploy_contract(
+            ContractExecutable::Wasm(config.vault_wasm_hash),
+            (params, config.protocol),
+        );
+        VaultDeployed {
+            deployer,
+            asset,
+            vault: vault.clone(),
+        }
+        .publish(&e);
+        vault
     }
 
-    /// Updates the vault WASM hash used for future deployments. Admin-only.
-    pub fn set_wasm_hash(env: Env, new_hash: BytesN<32>) {
-        ops::set_wasm_hash(&env, new_hash);
+    /// Replaces the configuration of later vaults, including the admin.
+    /// Admin only. Deployed vaults do not change.
+    pub fn set_config(e: Env, config: FactoryConfig) {
+        load(&e).admin.require_auth();
+        save(&e, config);
     }
 
-    /// Returns the current [`FactoryConfig`].
-    pub fn get_config(env: Env) -> FactoryConfig {
-        views::get_config(&env)
+    pub fn get_config(e: Env) -> FactoryConfig {
+        load(&e)
     }
+}
 
-    /// Returns all deployed vault addresses in deployment order.
-    pub fn get_vaults(env: Env) -> Vec<Address> {
-        views::get_vaults(&env)
-    }
+fn load(e: &Env) -> FactoryConfig {
+    e.storage()
+        .instance()
+        .get(&Key::Config)
+        .unwrap_or_else(|| panic_with_error!(e, FactoryError::NotInitialized))
+}
 
-    /// Returns the total number of vaults deployed by this factory.
-    pub fn get_vault_count(env: Env) -> u32 {
-        views::get_vault_count(&env)
-    }
+fn save(e: &Env, config: FactoryConfig) {
+    renew_instance(e);
+    e.storage().instance().set(&Key::Config, &config);
+    ConfigUpdated { config }.publish(e);
 }

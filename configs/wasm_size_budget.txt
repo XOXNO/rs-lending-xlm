@@ -12,3 +12,5 @@ governance.wasm 58000
 price_aggregator.wasm 52000
 position_nft.wasm 24000
 curator.wasm 44000
+xoxno_vault.wasm 62000
+xoxno_vault_factory.wasm 11000

@@ -1,0 +1,408 @@
+//! Roles, settings, and timelocked actions.
+
+use core::mem::discriminant;
+
+use common::ttl::renew_instance;
+use controller_interface::ControllerClient;
+use soroban_sdk::{
+    assert_with_error, panic_with_error, symbol_short, token::TokenClient, Address, Env, Map,
+    Symbol, Vec,
+};
+use stellar_tokens::fungible::Base;
+use vault_interface::{MarketId, ProtocolConfig, ProtocolFee, RateLimit, Settings, VaultParams};
+
+use crate::errors::VaultError;
+use crate::events::{
+    ActionClosed, ActionQueued, FeesUpdated, MarketCap, Paused, ProtocolFeeUpdated, RewardSwept,
+    RoleUpdated, SettingsUpdated, TimelockUpdated, WhitelistUpdated, WithdrawLimitUpdated,
+};
+use crate::fees::{validate, validate_protocol};
+use crate::flows::open;
+use crate::markets::position;
+use crate::state::{
+    next_action_id, pending_actions, save_pending_actions, set_whitelisted, Action, Bucket, Market,
+    PendingAction, State, MAX_ALLOCATORS, MAX_DECIMALS_OFFSET, MAX_MARKETS, MAX_PENDING_ACTIONS,
+    MAX_TIMELOCK_SECS, MIN_DECIMALS_OFFSET, MIN_TIMELOCK_SECS,
+};
+
+pub(crate) fn init(e: &Env, params: VaultParams, protocol: ProtocolConfig) {
+    validate(e, &params.fees);
+    validate_protocol(e, &protocol.fee);
+    validate_settings(e, &params.settings);
+    validate_limit(e, &params.withdraw_limit);
+    let valid = (MIN_DECIMALS_OFFSET..=MAX_DECIMALS_OFFSET).contains(&params.decimals_offset)
+        && (MIN_TIMELOCK_SECS..=MAX_TIMELOCK_SECS).contains(&params.timelock_delay);
+    assert_with_error!(e, valid, VaultError::InvalidConfig);
+    let few = params.allocators.len() <= MAX_ALLOCATORS;
+    assert_with_error!(e, few, VaultError::LimitReached);
+
+    let decimals = TokenClient::new(e, &params.asset).decimals() + params.decimals_offset;
+    Base::set_metadata(e, decimals, params.name, params.symbol);
+    State {
+        pool: ControllerClient::new(e, &protocol.controller).get_pool_address(),
+        controller: protocol.controller,
+        asset: params.asset,
+        virtual_shares: 10i128.pow(params.decimals_offset),
+        owner: params.owner,
+        pending_owner: None,
+        curator: params.curator,
+        guardian: params.guardian,
+        protocol_admin: protocol.admin,
+        allocators: params.allocators,
+        deposit_bucket: Bucket::full(e, &params.settings.deposit_limit),
+        withdraw_bucket: Bucket::full(e, &params.withdraw_limit),
+        settings: params.settings,
+        withdraw_limit: params.withdraw_limit,
+        fees: params.fees,
+        protocol_fee: protocol.fee,
+        timelock_delay: params.timelock_delay,
+        deposits_paused: false,
+        exits_open_since: 0,
+        markets: Vec::new(e),
+        accounts: Map::new(e),
+        last_accrual_ts: e.ledger().timestamp(),
+        high_water_mark: 0,
+    }
+    .save(e);
+    renew_instance(e);
+}
+
+fn validate_settings(e: &Env, s: &Settings) {
+    let valid = s.tvl_cap >= 0 && s.min_idle_reserve >= 0 && s.auto_supply_threshold >= 0;
+    assert_with_error!(e, valid, VaultError::InvalidConfig);
+    validate_limit(e, &s.deposit_limit);
+}
+
+fn validate_limit(e: &Env, limit: &RateLimit) {
+    let valid = limit.cap == 0 || (limit.cap > 0 && limit.window_secs > 0);
+    assert_with_error!(e, valid, VaultError::InvalidConfig);
+}
+
+fn load(e: &Env) -> State {
+    renew_instance(e);
+    State::load(e)
+}
+
+// ---- Timelock ----
+
+pub(crate) fn submit_action(e: &Env, caller: &Address, action: Action) -> u64 {
+    let s = load(e);
+    match &action {
+        Action::LowerTimelock(_) | Action::SetGuardian(_) => {
+            caller.require_auth();
+            assert_with_error!(e, *caller == s.owner, VaultError::Unauthorized);
+        }
+        Action::RaiseCap(..) | Action::SetFees(_) | Action::SetWithdrawLimit(_) => {
+            s.require_curator(e, caller)
+        }
+    }
+    validate_action(e, &s, &action);
+
+    let mut actions = pending_actions(e);
+    let free = actions.len() < MAX_PENDING_ACTIONS;
+    assert_with_error!(e, free, VaultError::LimitReached);
+    let id = next_action_id(e);
+    let unlock_ts = e.ledger().timestamp() + s.timelock_delay;
+    let pending = PendingAction {
+        unlock_ts,
+        action: action.clone(),
+    };
+    actions.set(id, pending);
+    save_pending_actions(e, &actions);
+    ActionQueued {
+        id,
+        unlock_ts,
+        action,
+    }
+    .publish(e);
+    id
+}
+
+/// Runs at submission and again at execution, because the state can change
+/// in between.
+fn validate_action(e: &Env, s: &State, action: &Action) {
+    match action {
+        Action::RaiseCap(id, cap) => {
+            let current = match s.market_index(id).and_then(|i| s.markets.get(i)) {
+                Some(market) => market.cap,
+                None => {
+                    let free = s.markets.len() < MAX_MARKETS;
+                    assert_with_error!(e, free, VaultError::LimitReached);
+                    0
+                }
+            };
+            assert_with_error!(e, *cap > current, VaultError::InvalidConfig);
+        }
+        Action::SetFees(fees) => validate(e, fees),
+        Action::SetWithdrawLimit(limit) => validate_limit(e, limit),
+        Action::LowerTimelock(delay) => {
+            let valid = (MIN_TIMELOCK_SECS..s.timelock_delay).contains(delay);
+            assert_with_error!(e, valid, VaultError::InvalidConfig);
+        }
+        Action::SetGuardian(_) => {}
+    }
+}
+
+pub(crate) fn execute_action(e: &Env, id: u64) {
+    let action = close_action(e, id, true);
+    let (mut s, _) = open(e);
+    // Holders who disagree need open withdrawals for one full delay. A paused
+    // vault has `exits_open_since == u64::MAX` and never passes. A guardian
+    // change is exempt, or a hostile guardian could block it with pauses.
+    let exits_ready = match action.action {
+        Action::SetGuardian(_) => 0,
+        _ => s.exits_open_since.saturating_add(s.timelock_delay),
+    };
+    let ready = e.ledger().timestamp() >= action.unlock_ts.max(exits_ready);
+    assert_with_error!(e, ready, VaultError::TimelockNotElapsed);
+
+    validate_action(e, &s, &action.action);
+    // The caller picks the order, so an older action must not undo this one.
+    cancel_actions(e, |other, pending| {
+        other < id && same_target(pending, &action.action)
+    });
+    match action.action {
+        Action::RaiseCap(id, cap) => {
+            let market = Market {
+                id: id.clone(),
+                cap,
+            };
+            match s.market_index(&id) {
+                Some(index) => s.markets.set(index, market),
+                None => s.markets.push_back(market),
+            }
+            emit_cap(e, &id, Some(cap));
+        }
+        Action::SetFees(fees) => {
+            s.fees = fees.clone();
+            FeesUpdated { fees }.publish(e);
+        }
+        Action::SetWithdrawLimit(limit) => {
+            s.withdraw_bucket = Bucket::full(e, &limit);
+            s.withdraw_limit = limit.clone();
+            WithdrawLimitUpdated { limit }.publish(e);
+        }
+        Action::LowerTimelock(delay) => set_delay(e, &mut s, delay),
+        Action::SetGuardian(guardian) => {
+            s.guardian = guardian.clone();
+            emit_role(e, symbol_short!("guardian"), guardian, true);
+        }
+    }
+    s.save(e);
+}
+
+pub(crate) fn veto_action(e: &Env, caller: &Address, id: u64) {
+    let s = load(e);
+    s.require_guardian(e, caller);
+    let action = close_action(e, id, false).action;
+    // A hostile guardian must not be able to keep its role.
+    let allowed = !matches!(action, Action::SetGuardian(_)) || *caller == s.owner;
+    assert_with_error!(e, allowed, VaultError::Unauthorized);
+}
+
+fn same_target(a: &Action, b: &Action) -> bool {
+    match (a, b) {
+        (Action::RaiseCap(a, _), Action::RaiseCap(b, _)) => a == b,
+        _ => discriminant(a) == discriminant(b),
+    }
+}
+
+fn cancel_actions(e: &Env, matching: impl Fn(u64, &Action) -> bool) {
+    for (id, pending) in pending_actions(e).iter() {
+        if matching(id, &pending.action) {
+            close_action(e, id, false);
+        }
+    }
+}
+
+fn close_action(e: &Env, id: u64, executed: bool) -> PendingAction {
+    let mut actions = pending_actions(e);
+    let action = actions
+        .get(id)
+        .unwrap_or_else(|| panic_with_error!(e, VaultError::ActionNotFound));
+    actions.remove(id);
+    save_pending_actions(e, &actions);
+    ActionClosed { id, executed }.publish(e);
+    action
+}
+
+// ---- Immediate controls ----
+
+pub(crate) fn decrease_cap(e: &Env, caller: &Address, id: &MarketId, cap: i128) {
+    let mut s = load(e);
+    s.require_guardian(e, caller);
+    // A queued raise would undo this cut for anyone who executes it.
+    cancel_actions(
+        e,
+        |_, action| matches!(action, Action::RaiseCap(market, _) if market == id),
+    );
+    let (index, mut market) = s.require_market(e, id);
+    let lower = (0..=market.cap).contains(&cap);
+    assert_with_error!(e, lower, VaultError::InvalidConfig);
+    market.cap = cap;
+    s.markets.set(index, market);
+    s.save(e);
+    emit_cap(e, id, Some(cap));
+}
+
+pub(crate) fn remove_market(e: &Env, caller: &Address, id: &MarketId) {
+    let mut s = load(e);
+    s.require_curator(e, caller);
+    let (index, market) = s.require_market(e, id);
+    // Delisting a funded market would hide its assets from the share price.
+    let empty = market.cap == 0 && position(e, &s, id).assets == 0;
+    assert_with_error!(e, empty, VaultError::MarketNotEmpty);
+    s.markets.remove(index);
+    s.save(e);
+    emit_cap(e, id, None);
+}
+
+pub(crate) fn set_paused(e: &Env, caller: &Address, deposits: bool, withdrawals: bool) {
+    let mut s = load(e);
+    s.require_guardian(e, caller);
+    s.deposits_paused = deposits;
+    if withdrawals {
+        s.exits_open_since = u64::MAX;
+    } else if s.withdrawals_paused() {
+        s.exits_open_since = e.ledger().timestamp();
+    }
+    s.save(e);
+    Paused {
+        deposits,
+        withdrawals,
+    }
+    .publish(e);
+}
+
+pub(crate) fn set_settings(e: &Env, caller: &Address, settings: Settings) {
+    let mut s = load(e);
+    s.require_curator(e, caller);
+    validate_settings(e, &settings);
+    if settings.deposit_limit != s.settings.deposit_limit {
+        s.deposit_bucket = Bucket::full(e, &settings.deposit_limit);
+    }
+    s.settings = settings.clone();
+    s.save(e);
+    SettingsUpdated { settings }.publish(e);
+}
+
+pub(crate) fn set_allocator(e: &Env, caller: &Address, allocator: Address, active: bool) {
+    let mut s = load(e);
+    s.require_curator(e, caller);
+    let index = s.allocators.first_index_of(&allocator);
+    match index {
+        Some(index) if !active => {
+            s.allocators.remove(index);
+        }
+        None if active => {
+            let free = s.allocators.len() < MAX_ALLOCATORS;
+            assert_with_error!(e, free, VaultError::LimitReached);
+            s.allocators.push_back(allocator.clone());
+        }
+        _ => {}
+    }
+    s.save(e);
+    emit_role(e, symbol_short!("allocator"), allocator, active);
+}
+
+pub(crate) fn set_whitelist(e: &Env, caller: &Address, users: Vec<Address>, allowed: bool) {
+    load(e).require_curator(e, caller);
+    for user in users.iter() {
+        set_whitelisted(e, &user, allowed);
+    }
+    WhitelistUpdated { users, allowed }.publish(e);
+}
+
+pub(crate) fn set_protocol_fee(e: &Env, fee: ProtocolFee) {
+    // Fees up to now accrue at the old rates.
+    let (mut s, _) = open(e);
+    s.protocol_admin.require_auth();
+    validate_protocol(e, &fee);
+    s.protocol_fee = fee.clone();
+    s.save(e);
+    ProtocolFeeUpdated { fee }.publish(e);
+}
+
+pub(crate) fn set_protocol_admin(e: &Env, admin: Address) {
+    let mut s = load(e);
+    s.protocol_admin.require_auth();
+    s.protocol_admin = admin.clone();
+    s.save(e);
+    emit_role(e, symbol_short!("protocol"), admin, true);
+}
+
+pub(crate) fn increase_timelock(e: &Env, delay: u64) {
+    let mut s = load(e);
+    s.owner.require_auth();
+    let valid = delay > s.timelock_delay && delay <= MAX_TIMELOCK_SECS;
+    assert_with_error!(e, valid, VaultError::InvalidConfig);
+    set_delay(e, &mut s, delay);
+    s.save(e);
+}
+
+fn set_delay(e: &Env, s: &mut State, delay: u64) {
+    s.timelock_delay = delay;
+    TimelockUpdated { delay }.publish(e);
+}
+
+pub(crate) fn set_curator(e: &Env, curator: Address) {
+    let mut s = load(e);
+    s.owner.require_auth();
+    s.curator = curator.clone();
+    s.save(e);
+    emit_role(e, symbol_short!("curator"), curator, true);
+}
+
+pub(crate) fn propose_owner(e: &Env, new_owner: Address) {
+    let mut s = load(e);
+    s.owner.require_auth();
+    s.pending_owner = Some(new_owner.clone());
+    s.save(e);
+    emit_role(e, symbol_short!("owner"), new_owner, false);
+}
+
+pub(crate) fn accept_owner(e: &Env) {
+    let mut s = load(e);
+    let owner = s
+        .pending_owner
+        .take()
+        .unwrap_or_else(|| panic_with_error!(e, VaultError::Unauthorized));
+    owner.require_auth();
+    s.owner = owner.clone();
+    s.save(e);
+    emit_role(e, symbol_short!("owner"), owner, true);
+}
+
+pub(crate) fn sweep_reward(e: &Env, caller: &Address, token: &Address, to: &Address) {
+    let s = load(e);
+    s.require_curator(e, caller);
+    let vault = e.current_contract_address();
+    let foreign = *token != s.asset && *token != vault;
+    assert_with_error!(e, foreign, VaultError::InvalidConfig);
+    let client = TokenClient::new(e, token);
+    let amount = client.balance(&vault);
+    client.transfer(&vault, to, &amount);
+    RewardSwept {
+        token: token.clone(),
+        to: to.clone(),
+        amount,
+    }
+    .publish(e);
+}
+
+fn emit_cap(e: &Env, market: &MarketId, cap: Option<i128>) {
+    MarketCap {
+        market: market.clone(),
+        cap,
+    }
+    .publish(e);
+}
+
+fn emit_role(e: &Env, role: Symbol, account: Address, active: bool) {
+    RoleUpdated {
+        role,
+        account,
+        active,
+    }
+    .publish(e);
+}

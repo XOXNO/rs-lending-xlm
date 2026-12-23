@@ -398,6 +398,28 @@ cash-flash round trip. A healthy account may back the debt with little added
 collateral. The origination-fee treatment of flash position differs from
 multiply.
 
+## Vaults
+
+<a id="adr-0024"></a>
+
+### ADR-0024: Immutable vaults as ordinary controller clients
+
+A vault is a normal controller account owner. It has no privileged path into
+the controller or pool. The vault and the factory have no upgrade endpoint. A
+defect needs a new vault, and holders move by redeeming.
+
+Changes that add risk wait for a timelock and an open exit window. Changes that
+lower risk are immediate. The guardian can veto a queued action but cannot
+create one. It cannot veto or delay its own replacement. The curator cannot remove a market that still holds assets.
+
+The factory pins the code, controller, protocol admin, and protocol fee. The
+deployer chooses all other values within the bounds that the vault checks.
+
+**Trade-off:** Holders trust the curator to select markets and the guardian to
+use the withdrawal pause correctly. A withdrawal pause has no time limit. It
+blocks every timelocked action, so it cannot hide a change from holders.
+An immutable vault cannot receive a fix.
+
 ## Verification boundaries
 
 <a id="adr-0017"></a>

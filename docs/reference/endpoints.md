@@ -385,10 +385,53 @@ Governance endpoints run only from governance. Each named operation needs the ow
 
 A live grant's grantor still owns the hub, is unsuspended, and keeps the admin that gave it. The curator stores each operation's hub and spoke. `cancel_proposal` needs the caller's registrar to own one of them (`ProposalForeign`). It fails with `ProposalUnknown` for operations the curator did not queue. Grants, ownership, and suspension are checked at proposal only. Cancel a queued operation to apply a later revocation, reassignment, or admin change.
 
+## Vault
+
+The constructor `(params: VaultParams, protocol: ProtocolConfig)` checks every bound, reads the asset decimals, and resolves the pool. The contract has no upgrade endpoint. The [vault README](../../contracts/vault/README.md) covers roles, fees, and limits.
+
+Shares export the SEP-41 token interface, `total_supply`, `burn`, and `burn_from`.
+
+| Endpoint | Authority and behavior |
+| --- | --- |
+| `deposit(assets: i128, receiver: Address, from: Address, operator: Address) -> i128` | operator signature. Returns the shares minted |
+| `mint(shares: i128, receiver: Address, from: Address, operator: Address) -> i128` | operator signature. Returns the assets taken |
+| `withdraw(assets: i128, receiver: Address, owner: Address, operator: Address) -> i128` | operator signature. Pays `assets` net of the exit fee. Returns the shares burned |
+| `redeem(shares: i128, receiver: Address, owner: Address, operator: Address) -> i128` | operator signature. Returns the net assets paid |
+| `harvest_fees()` | Permissionless. Mints the fee shares due |
+| `reallocate(caller: Address, allocations: Vec<Allocation>)` | Allocator. Withdrawals run before supplies |
+| `set_withdraw_queue(caller: Address, order: Vec<MarketId>)` | Allocator. Must hold every market once |
+| `submit_action(caller: Address, action: Action) -> u64` | Curator. Owner for `LowerTimelock` and `SetGuardian` |
+| `execute_action(action_id: u64)` | Permissionless after the delay and an open exit window |
+| `veto_action(caller: Address, action_id: u64)` | Guardian. Owner for `SetGuardian` |
+| `decrease_cap(caller: Address, market: MarketId, cap: i128)` | Guardian. Cancels queued raises of the market |
+| `remove_market(caller: Address, market: MarketId)` | Curator. Needs a zero cap and no position |
+| `set_paused(caller: Address, deposits: bool, withdrawals: bool)` | Guardian |
+| `set_settings(caller: Address, settings: Settings)` | Curator |
+| `set_allocator(caller: Address, allocator: Address, active: bool)` | Curator |
+| `set_whitelist(caller: Address, users: Vec<Address>, allowed: bool)` | Curator |
+| `sweep_reward(caller: Address, token: Address, to: Address)` | Curator. Rejects the asset and the share |
+| `set_protocol_fee(fee: ProtocolFee)`, `set_protocol_admin(admin: Address)` | Protocol admin |
+| `increase_timelock(delay: u64)`, `set_curator(curator: Address)`, `propose_owner(new_owner: Address)` | Owner |
+| `accept_owner()` | Pending owner |
+
+The curator can use allocator and guardian calls. The owner can use every call except the protocol-admin calls.
+
+The previews include pending fees and the exit fee. The `max_*` views also include pauses, the whitelist, limits, and market liquidity. `max_withdraw` can be low until a market accrues, because it leaves out pending protocol revenue. `get_state`, `get_fees`, `get_pending_actions`, and `is_whitelisted` are open reads.
+
+## Vault factory
+
+The constructor `(config: FactoryConfig)` stores the admin, the vault code hash, and the `ProtocolConfig` for new vaults.
+
+| Endpoint | Authority and behavior |
+| --- | --- |
+| `deploy_vault(deployer: Address, salt: BytesN<32>, params: VaultParams) -> Address` | deployer signature. The address depends on the deployer and the salt |
+| `set_config(config: FactoryConfig)` | Admin. Affects later vaults only, and can replace the admin |
+| `get_config() -> FactoryConfig` | Open |
+
 ## Source map
 
 - [Controller ABI](../../interfaces/controller/src/lib.rs), [administration](../../interfaces/controller/src/admin.rs), [implementation](../../contracts/controller/src/lib.rs), [account auth](../../contracts/controller/src/account.rs), [risk gates](../../contracts/controller/src/risk/validation.rs).
 - [Pool ABI](../../interfaces/pool/src/lib.rs), [implementation](../../contracts/pool/src/lib.rs). [Governance ABI](../../interfaces/governance/src/lib.rs), [implementation](../../contracts/governance/src/api.rs), [immediate authority](../../contracts/governance/src/timelock/immediate.rs).
 - [NFT implementation](../../contracts/position-nft/src/contract.rs). [Router ABI](../../interfaces/swap-aggregator/src/lib.rs), [implementation](../../contracts/swap-aggregator/src/lib.rs). [Price ABI](../../interfaces/price-aggregator/src/lib.rs).
-- [XOXNO oracle](../../contracts/xoxno-oracle/src/lib.rs), [admin](../../contracts/xoxno-oracle/src/admin.rs), [reads](../../contracts/xoxno-oracle/src/reads.rs), [submit](../../contracts/xoxno-oracle/src/submit.rs). [Adapter](../../contracts/defindex-strategy/src/lib.rs). [Curator entrypoints](../../contracts/curator/src/api.rs), [registrar rules](../../contracts/curator/src/ops.rs).
+- [XOXNO oracle](../../contracts/xoxno-oracle/src/lib.rs), [admin](../../contracts/xoxno-oracle/src/admin.rs), [reads](../../contracts/xoxno-oracle/src/reads.rs), [submit](../../contracts/xoxno-oracle/src/submit.rs). [Adapter](../../contracts/defindex-strategy/src/lib.rs). [Curator entrypoints](../../contracts/curator/src/api.rs), [registrar rules](../../contracts/curator/src/ops.rs). [Vault](../../contracts/vault/src/lib.rs), [vault factory](../../contracts/vault-factory/src/lib.rs), [vault types](../../interfaces/vault/src/lib.rs).
 - Generated NFT and default ownership semantics use OpenZeppelin stellar-contracts release 0.8.0, pinned in [Cargo.toml](../../Cargo.toml).

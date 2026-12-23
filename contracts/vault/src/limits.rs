@@ -1,0 +1,56 @@
+//! Net-flow rate limits. A bucket refills from zero to `cap` in one window. A
+//! flow takes from its own bucket and adds to the opposite one, so a deposit
+//! followed by a withdrawal cannot use up the limit of other holders. A level
+//! above `cap` falls back toward `cap` over one window.
+
+use common::math::RatioRounding::Floor;
+use soroban_sdk::{assert_with_error, Env};
+use vault_interface::RateLimit;
+
+use crate::errors::VaultError;
+use crate::fees::scale;
+use crate::state::Bucket;
+
+impl Bucket {
+    pub(crate) fn full(e: &Env, limit: &RateLimit) -> Self {
+        Self {
+            available: limit.cap,
+            updated_ts: e.ledger().timestamp(),
+        }
+    }
+
+    pub(crate) fn level(&self, e: &Env, limit: &RateLimit) -> i128 {
+        if limit.cap == 0 {
+            return i128::MAX;
+        }
+        let elapsed = e.ledger().timestamp().saturating_sub(self.updated_ts);
+        if elapsed >= limit.window_secs {
+            return limit.cap;
+        }
+        let part = |amount| scale(e, Floor, amount, elapsed.into(), limit.window_secs.into());
+        if self.available < limit.cap {
+            self.available
+                .saturating_add(part(limit.cap))
+                .min(limit.cap)
+        } else {
+            self.available - part(self.available - limit.cap)
+        }
+    }
+
+    pub(crate) fn take(&mut self, e: &Env, limit: &RateLimit, amount: i128) {
+        let level = self.level(e, limit);
+        assert_with_error!(e, amount <= level, VaultError::RateLimitExceeded);
+        self.set(e, limit, level - amount);
+    }
+
+    pub(crate) fn give(&mut self, e: &Env, limit: &RateLimit, amount: i128) {
+        self.set(e, limit, self.level(e, limit).saturating_add(amount));
+    }
+
+    fn set(&mut self, e: &Env, limit: &RateLimit, available: i128) {
+        if limit.cap > 0 {
+            self.available = available;
+            self.updated_ts = e.ledger().timestamp();
+        }
+    }
+}

@@ -76,6 +76,8 @@ jobs:
             contracts/swap-aggregator
             contracts/xoxno-oracle
             contracts/curator
+            contracts/vault
+            contracts/vault-factory
           exclude: dos-unexpected-revert-with-storage
           output-format: json
           output-dir: target/scout-audit

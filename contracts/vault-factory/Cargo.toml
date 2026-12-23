@@ -9,8 +9,6 @@ crate-type = ["cdylib", "rlib"]
 doctest = false
 
 [dependencies]
+common = { path = "../../common" }
+vault-interface = { path = "../../interfaces/vault" }
 soroban-sdk = { workspace = true }
-
-[dev-dependencies]
-soroban-sdk = { workspace = true, features = ["testutils"] }
-xoxno-vault = { path = "../vault" }

@@ -12,7 +12,6 @@ doctest = false
 common = { path = "../../common" }
 controller-interface = { path = "../../interfaces/controller" }
 pool-interface = { path = "../../interfaces/pool" }
+vault-interface = { path = "../../interfaces/vault" }
 soroban-sdk = { workspace = true }
-
-[dev-dependencies]
-soroban-sdk = { workspace = true, features = ["testutils"] }
+stellar-tokens = { workspace = true }

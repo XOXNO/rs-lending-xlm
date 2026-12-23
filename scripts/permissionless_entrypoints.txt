@@ -136,3 +136,39 @@ curator::cancel_proposal | caller-auth | INV-AUTH-02 | caller.require_auth plus 
 curator::force_set_admin | caller-auth | INV-AUTH-02 | The stored governance address must authorize. Governance reaches it only through the owner-proposed sensitive SetCuratorRegistrarAdmin timelock. An unknown registrar is rejected.
 curator::reassign_hub | caller-auth | INV-AUTH-02 | The stored governance address must authorize. Governance reaches it only through the owner-proposed sensitive ReassignCuratorHub timelock. A new owner must be an active registrar.
 curator::reassign_spoke | caller-auth | INV-AUTH-02 | The stored governance address must authorize. Governance reaches it only through the owner-proposed sensitive ReassignCuratorSpoke timelock. A new owner must be an active registrar.
+
+# ---------------------------------------------------------------------------
+# vault -- share holders act for themselves; operators hold stored vault roles
+vault::deposit | caller-auth | INV-VAULT-01, INV-VAULT-02 | operator.require_auth. An operator other than the payer spends the payer's asset allowance. Bounded by the pause, whitelist, TVL cap, rate limit, and market backing.
+vault::mint | caller-auth | INV-VAULT-01, INV-VAULT-02 | Same path and bounds as deposit, sized in shares.
+vault::withdraw | caller-auth | INV-VAULT-01, INV-VAULT-03 | operator.require_auth. An operator other than the owner spends the owner's share allowance. Burns the owner's shares only.
+vault::redeem | caller-auth | INV-VAULT-01, INV-VAULT-03 | Same path and bounds as withdraw, sized in shares.
+vault::harvest_fees | caller-auth | INV-VAULT-02 | No signature is needed. The checker reaches an unrelated require_auth by function name. Anyone may mint the fee shares already due to the stored recipients. The caller selects no amount and no recipient.
+vault::transfer | caller-auth | INV-VAULT-05 | from.require_auth. The receiver must be on the whitelist when it is enabled.
+vault::transfer_from | caller-auth | INV-VAULT-05 | spender.require_auth plus the share allowance of from. The receiver whitelist check applies.
+vault::approve | caller-auth | INV-VAULT-05 | Stock SEP-41 approval. owner.require_auth sets only the owner's allowance.
+vault::burn | caller-auth | INV-VAULT-01 | Stock SEP-41 burn of the caller's own shares. The other holders gain the value.
+vault::burn_from | caller-auth | INV-VAULT-01 | Stock SEP-41 burn within the spender's share allowance.
+vault::reallocate | caller-auth | INV-VAULT-05, INV-VAULT-01 | caller.require_auth plus the allocator, curator, or owner check. Moves the asset only between idle and listed markets, within caps and the idle reserve.
+vault::set_withdraw_queue | caller-auth | INV-VAULT-05 | Allocator, curator, or owner. The order must hold every listed market once.
+vault::submit_action | caller-auth | INV-VAULT-04, INV-VAULT-05 | Curator or owner; guardian and timelock changes are owner-only. It only queues.
+vault::execute_action | caller-auth | INV-VAULT-04 | No signature is needed. The checker reaches an unrelated require_auth by function name. Anyone may run an action that an authorized role queued, after its delay and one full delay of open withdrawals. The caller selects only the action id.
+vault::veto_action | caller-auth | INV-VAULT-04, INV-VAULT-05 | Guardian, curator, or owner; owner only for a guardian change. It only cancels.
+vault::decrease_cap | caller-auth | INV-VAULT-04, INV-VAULT-05 | Guardian, curator, or owner. It only lowers a cap and cancels queued raises.
+vault::remove_market | caller-auth | INV-VAULT-01, INV-VAULT-05 | Curator or owner. Rejects a market that has a cap or holds assets.
+vault::set_paused | caller-auth | INV-VAULT-04, INV-VAULT-05 | Guardian, curator, or owner. A withdrawal pause also blocks every timelocked action.
+vault::set_settings | caller-auth | INV-VAULT-05 | Curator or owner. Changes entry limits, the idle reserve, and auto-supply. None of them limits an exit.
+vault::set_allocator | caller-auth | INV-VAULT-05 | Curator or owner. The allocator count is bounded.
+vault::set_whitelist | caller-auth | INV-VAULT-05 | Curator or owner. The whitelist limits deposits and share receivers, never exits.
+vault::set_protocol_fee | caller-auth | INV-VAULT-02, INV-VAULT-05 | The stored protocol admin must authorize. Fees accrue at the old rates first, and the new values are bounded.
+vault::set_protocol_admin | caller-auth | INV-VAULT-05 | The stored protocol admin must authorize.
+vault::increase_timelock | caller-auth | INV-VAULT-04 | The stored owner must authorize. The delay can only rise here.
+vault::set_curator | caller-auth | INV-VAULT-05 | The stored owner must authorize.
+vault::propose_owner | caller-auth | INV-VAULT-05 | The stored owner must authorize. The new owner must accept.
+vault::accept_owner | caller-auth | INV-VAULT-05 | The stored pending owner must authorize.
+vault::sweep_reward | caller-auth | INV-VAULT-01, INV-VAULT-05 | Curator or owner. Rejects the vault asset and the vault share.
+
+# ---------------------------------------------------------------------------
+# vault-factory
+vault-factory::deploy_vault | caller-auth | INV-VAULT-05 | Anyone may deploy. deployer.require_auth binds the salt to the deployer, and the controller, protocol admin, protocol fee, and code come from the factory.
+vault-factory::set_config | caller-auth | INV-VAULT-05 | The stored factory admin must authorize. Deployed vaults do not change.

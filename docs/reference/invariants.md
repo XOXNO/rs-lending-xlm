@@ -694,6 +694,58 @@ Refunds cover only positive callback balance changes. An already healthy
 account can support new debt with little added collateral. The controller
 checks the declared minima, not how the receiver spends the borrowing.
 
+## Vault
+
+These rules cover the [vault](../../contracts/vault/README.md), which is a
+client of the controller. They add no assumption to the lending protocol.
+
+<a id="inv-vault-01"></a>
+
+### INV-VAULT-01 — Share conversions favor the remaining holders
+
+Deposits and redemptions round the user's output down. Mints and withdrawals
+round the user's input up. Each market value is the floored payout of the pool
+at current indexes. A market leaves the list only when its cap is zero and it
+holds no assets, so no listed value can disappear from the share price.
+
+<a id="inv-vault-02"></a>
+
+### INV-VAULT-02 — Fees apply to gains, never to principal
+
+The share price and the high-water mark both use
+`(assets + 1) / (supply + virtual shares)`. When no shares exist, the mark
+restarts at the current price. Every entry, exit, harvest, and fee change
+accrues fees first. The management fee grows with time and does not depend on
+the number of harvests. One accrual charges at most one year.
+
+<a id="inv-vault-03"></a>
+
+### INV-VAULT-03 — One market cannot block every exit
+
+An exit uses idle assets, then the markets in queue order. It limits each
+withdrawal to the pool's cash and utilization ceiling. It skips a market that
+the controller rejects. Exit fees are paid in shares, so a fee recipient
+cannot block an exit. A failed auto-supply leaves the assets idle.
+
+<a id="inv-vault-04"></a>
+
+### INV-VAULT-04 — Added risk waits for an open exit window
+
+Cap raises, fee changes, withdrawal limits, a shorter timelock, and a new
+guardian wait for the timelock. The delay is 1 to 30 days. Execution also needs
+withdrawals to be open for one full delay. A guardian change is exempt from
+the open-withdrawal rule, and only the owner can veto it. A cap cut cancels
+every queued raise of that market. An executed action cancels the older queued
+actions that set the same value.
+
+<a id="inv-vault-05"></a>
+
+### INV-VAULT-05 — Vault roles cannot move assets outside the vault
+
+Each privileged call authorizes a stored role. The vault asset leaves only
+through a share burn or a supply to a listed market. When the whitelist is
+enabled, only listed users can deposit or receive shares by transfer.
+
 ## Sources
 
 The [endpoint source map](endpoints.md#source-map) locates the source of each

@@ -1,38 +1,32 @@
-//! Vault contract error codes.
-
 use soroban_sdk::contracterror;
 
 #[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[repr(u32)]
 pub enum VaultError {
-    AlreadyInitialized = 1,
-    Unauthorized = 2,
-    ZeroAmount = 3,
-    ZeroShares = 4,
-    ZeroAssets = 5,
-    DepositsPaused = 6,
-    NotWhitelisted = 7,
-    TvlCapExceeded = 8,
-    RateLimitExceeded = 9,
-    InsufficientLiquidity = 10,
-    InsufficientBalance = 11,
-    InsufficientAllowance = 12,
-    MarketNotFound = 13,
-    MarketDisabled = 14,
-    MarketAlreadyExists = 15,
-    TooManyMarkets = 16,
-    TooManyAllocators = 17,
-    SupplyCapExceeded = 18,
-    MinIdleReserveBreached = 19,
-    InvalidQueue = 20,
-    MarketNotEmpty = 21,
-    ActionNotFound = 22,
-    TimelockNotElapsed = 23,
-    FeeTooHigh = 24,
-    InvalidSweepToken = 25,
-    MathOverflow = 26,
-    InvalidConfig = 27,
-    PoolInsolvent = 28,
-    WithdrawalsPaused = 29,
+    Unauthorized = 901,
+    InvalidConfig = 902,
+    /// The amount, or its converted counterpart, is not positive.
+    InvalidAmount = 903,
+    MathOverflow = 904,
+    DepositsPaused = 905,
+    WithdrawalsPaused = 906,
+    NotWhitelisted = 907,
+    TvlCapExceeded = 908,
+    RateLimitExceeded = 909,
+    /// Idle assets and every reachable market cannot pay the withdrawal.
+    InsufficientLiquidity = 910,
+    MarketNotFound = 911,
+    MarketNotEmpty = 912,
+    SupplyCapExceeded = 913,
+    MinIdleReserveBreached = 914,
+    InvalidQueue = 915,
+    /// Markets, allocators, or pending actions are at their maximum count.
+    LimitReached = 916,
+    ActionNotFound = 917,
+    TimelockNotElapsed = 918,
+    /// A market the vault is exposed to has a backing shortfall.
+    MarketNotBacked = 919,
+    /// The controller refused a supply or a withdrawal.
+    MarketRejected = 920,
 }

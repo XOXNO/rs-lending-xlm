@@ -1,0 +1,160 @@
+use soroban_sdk::testutils::Address as _;
+use soroban_sdk::Address;
+use vault_interface::RateLimit;
+use xoxno_vault::{Action, VaultError, MAX_PENDING_ACTIONS};
+
+use crate::helpers::{assert_vault_error, hub, vault, DAY, U};
+
+#[test]
+fn an_action_waits_for_the_delay_and_stays_visible() {
+    let mut v = vault();
+    let c = v.c();
+    let action = Action::RaiseCap(hub(1), U);
+    let id = c.submit_action(&v.curator, &action);
+    assert_eq!(c.get_pending_actions().get_unchecked(id).action, action);
+    v.t.advance_time(DAY - 1);
+    let early = c.try_execute_action(&id);
+    assert_vault_error(early, VaultError::TimelockNotElapsed);
+    v.t.advance_time(1);
+    c.execute_action(&id);
+    assert_eq!(c.get_state().markets.get_unchecked(0).cap, U);
+    let again = c.try_execute_action(&id);
+    assert_vault_error(again, VaultError::ActionNotFound);
+}
+
+#[test]
+fn a_cap_cut_cancels_queued_raises_and_zero_is_reversible() {
+    let mut v = vault();
+    v.list(1, 100 * U);
+    let c = v.c();
+    let raise = |cap: i128| c.submit_action(&v.curator, &Action::RaiseCap(hub(1), cap));
+    let (first, second) = (raise(500 * U), raise(900 * U));
+    v.t.advance_time(DAY);
+    c.decrease_cap(&v.guardian, &hub(1), &(10 * U));
+    for id in [first, second] {
+        assert_vault_error(c.try_execute_action(&id), VaultError::ActionNotFound);
+    }
+
+    c.decrease_cap(&v.guardian, &hub(1), &0);
+    v.list(1, 50 * U);
+    let user = v.user(50 * U);
+    v.deposit(&user, 50 * U);
+    v.allocate(1, 50 * U);
+}
+
+#[test]
+fn a_withdrawal_pause_restarts_the_exit_window() {
+    let mut v = vault();
+    let c = v.c();
+    let id = c.submit_action(&v.curator, &Action::RaiseCap(hub(1), U));
+    c.set_paused(&v.guardian, &false, &true);
+    v.t.advance_time(3 * DAY);
+    let error = VaultError::TimelockNotElapsed;
+    assert_vault_error(c.try_execute_action(&id), error);
+    c.set_paused(&v.guardian, &false, &false);
+    v.t.advance_time(DAY - 1);
+    // A repeated unpause does not restart the window.
+    c.set_paused(&v.guardian, &false, &false);
+    assert_vault_error(c.try_execute_action(&id), error);
+    v.t.advance_time(1);
+    c.execute_action(&id);
+}
+
+#[test]
+fn a_hostile_guardian_cannot_keep_its_role() {
+    let mut v = vault();
+    let c = v.c();
+    let next = Address::generate(&v.t.env);
+    let action = Action::SetGuardian(next.clone());
+    let error = VaultError::Unauthorized;
+    assert_vault_error(c.try_submit_action(&v.curator, &action), error);
+
+    let id = c.submit_action(&v.owner, &action);
+    assert_vault_error(c.try_veto_action(&v.guardian, &id), error);
+    c.set_paused(&v.guardian, &true, &true);
+    v.t.advance_time(DAY);
+    c.execute_action(&id);
+    assert_eq!(c.get_state().guardian, next);
+    assert_vault_error(c.try_set_paused(&v.guardian, &true, &true), error);
+
+    let id = c.submit_action(&v.owner, &action);
+    c.veto_action(&v.owner, &id);
+    assert!(c.get_pending_actions().is_empty());
+}
+
+#[test]
+fn an_executed_action_cancels_the_older_ones_it_replaces() {
+    let mut v = vault();
+    let c = v.c();
+    let mut fees = c.get_fees();
+    fees.perf_fee_bps = 2000;
+    let old_fees = c.submit_action(&v.curator, &Action::SetFees(fees.clone()));
+    let old_cap = c.submit_action(&v.curator, &Action::RaiseCap(hub(1), 9 * U));
+    let other = c.submit_action(&v.curator, &Action::RaiseCap(hub(2), 9 * U));
+    fees.perf_fee_bps = 1000;
+    let new_fees = c.submit_action(&v.curator, &Action::SetFees(fees));
+    let new_cap = c.submit_action(&v.curator, &Action::RaiseCap(hub(1), U));
+    v.t.advance_time(DAY);
+    c.execute_action(&new_fees);
+    c.execute_action(&new_cap);
+    for id in [old_fees, old_cap] {
+        assert_vault_error(c.try_execute_action(&id), VaultError::ActionNotFound);
+    }
+    c.execute_action(&other);
+    assert_eq!(c.get_fees().perf_fee_bps, 1000);
+}
+
+#[test]
+fn a_longer_delay_is_immediate_and_a_shorter_one_waits() {
+    let mut v = vault();
+    let c = v.c();
+    c.increase_timelock(&(3 * DAY));
+    let error = VaultError::InvalidConfig;
+    for delay in [DAY, 3 * DAY, 31 * DAY] {
+        assert_vault_error(c.try_increase_timelock(&delay), error);
+    }
+    for delay in [0, DAY - 1, 3 * DAY] {
+        let action = Action::LowerTimelock(delay);
+        assert_vault_error(c.try_submit_action(&v.owner, &action), error);
+    }
+    let owner = v.owner.clone();
+    v.run(&owner, Action::LowerTimelock(DAY));
+    assert_eq!(c.get_state().timelock_delay, DAY);
+}
+
+#[test]
+fn a_new_withdrawal_limit_waits_for_the_delay() {
+    let mut v = vault();
+    let user = v.user(100 * U);
+    v.deposit(&user, 100 * U);
+    let limit = RateLimit {
+        cap: 10 * U,
+        window_secs: DAY,
+    };
+    let curator = v.curator.clone();
+    v.run(&curator, Action::SetWithdrawLimit(limit));
+    assert_eq!(v.c().max_withdraw(&user), 10 * U);
+}
+
+#[test]
+fn pending_actions_are_bounded() {
+    let v = vault();
+    let c = v.c();
+    for cap in 1..=i128::from(MAX_PENDING_ACTIONS) {
+        c.submit_action(&v.curator, &Action::RaiseCap(hub(1), cap));
+    }
+    let extra = c.try_submit_action(&v.curator, &Action::RaiseCap(hub(1), U));
+    assert_vault_error(extra, VaultError::LimitReached);
+}
+
+#[test]
+fn an_action_is_checked_again_at_execution() {
+    let mut v = vault();
+    let c = v.c();
+    let high = c.submit_action(&v.curator, &Action::RaiseCap(hub(1), 5 * U));
+    let low = c.submit_action(&v.curator, &Action::RaiseCap(hub(1), U));
+    v.t.advance_time(DAY);
+    c.execute_action(&high);
+    let stale = c.try_execute_action(&low);
+    assert_vault_error(stale, VaultError::InvalidConfig);
+}
