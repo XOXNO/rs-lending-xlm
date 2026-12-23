@@ -282,12 +282,6 @@ Runtime Reflector TWAP errors (206, 212, 217, 219, 222) make the leg unusable. O
 | 920 `MarketRejected` | The controller refused an allocation. Check listing flags, caps, and utilization. |
 | 921 `PauseBudgetLow` | Less than one day of withdrawal-pause budget is left. The budget refills while withdrawals are open. |
 
-### Vault factory
-
-| Code and variant | Condition and response |
-| --- | --- |
-| 951 `NotInitialized` | The factory has no configuration. |
-
 ### Vault gate
 
 A vault reports each of these as 907 `NotWhitelisted`. Call the gate directly to

@@ -3,14 +3,11 @@
 use common::constants::{MS_PER_SECOND, RAY};
 use common::math::fp::Ray;
 use common::rates::{simulate_update_indexes, unscale_supply_floor};
+use common::token::authorize_transfer_as_current;
 use controller_interface::ControllerClient;
 use pool_interface::LiquidityPoolClient;
 use soroban_sdk::{
-    assert_with_error,
-    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
-    contracttype,
-    token::TokenClient,
-    vec, Address, Env, IntoVal, Map, Symbol, Vec,
+    assert_with_error, contractimpl, contracttype, token::TokenClient, vec, Address, Env, Map, Vec,
 };
 use vault_interface::MarketId;
 
@@ -18,6 +15,7 @@ use crate::errors::VaultError;
 use crate::events::{QueueUpdated, Reallocated};
 use crate::flows::open;
 use crate::state::{Market, State};
+use crate::{XoxnoVault, XoxnoVaultArgs, XoxnoVaultClient};
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -40,18 +38,18 @@ pub(crate) struct Position {
 }
 
 pub(crate) fn position(e: &Env, s: &State, market: &MarketId) -> Position {
-    let none = Position {
-        assets: 0,
-        room: 0,
-        backed: true,
-    };
-    let Some(account_id) = s.accounts.get(market.spoke_id) else {
-        return none;
-    };
     let key = s.hub_asset(market);
-    let (supplies, _) = ControllerClient::new(e, &s.controller).get_account_positions(&account_id);
-    let Some(held) = supplies.get(key.clone()) else {
-        return none;
+    let controller = ControllerClient::new(e, &s.controller);
+    let held = s.accounts.get(market.spoke_id).and_then(|id| {
+        let (supplies, _) = controller.get_account_positions(&id);
+        supplies.get(key.clone())
+    });
+    let Some(held) = held else {
+        return Position {
+            assets: 0,
+            room: 0,
+            backed: true,
+        };
     };
 
     let sync = LiquidityPoolClient::new(e, &s.pool).get_sync_data(&key);
@@ -121,17 +119,7 @@ pub(crate) fn liquidity(e: &Env, s: &State) -> i128 {
 /// rejects it, for example because the listing is paused, frozen, or capped.
 fn try_supply(e: &Env, s: &mut State, market: &MarketId, amount: i128) -> bool {
     let vault = e.current_contract_address();
-    e.authorize_as_current_contract(vec![
-        e,
-        InvokerContractAuthEntry::Contract(SubContractInvocation {
-            context: ContractContext {
-                contract: s.asset.clone(),
-                fn_name: Symbol::new(e, "transfer"),
-                args: vec![e, vault.into_val(e), s.pool.into_val(e), amount.into_val(e)],
-            },
-            sub_invocations: vec![e],
-        }),
-    ]);
+    authorize_transfer_as_current(e, &s.asset, &vault, &s.pool, amount);
     let account_id = s.accounts.get(market.spoke_id).unwrap_or(0);
     let result = ControllerClient::new(e, &s.controller).try_supply(
         &vault,
@@ -235,50 +223,55 @@ pub(crate) fn auto_supply(e: &Env, s: &mut State) {
     }
 }
 
-pub(crate) fn reallocate(e: &Env, caller: &Address, allocations: Vec<Allocation>) {
-    let (mut s, _) = open(e);
-    s.require_allocator(e, caller);
+#[contractimpl]
+impl XoxnoVault {
+    /// Runs the withdrawals (`delta < 0`), then the supplies (`delta > 0`).
+    pub fn reallocate(e: &Env, caller: Address, allocations: Vec<Allocation>) {
+        let (mut s, ..) = open(e);
+        s.require_allocator(e, &caller);
 
-    for a in allocations.iter().filter(|a| a.delta < 0) {
-        s.require_market(e, &a.market);
-        let amount = a.delta.saturating_neg();
-        let paid = try_withdraw(e, &mut s, &a.market, amount);
-        assert_with_error!(e, paid, VaultError::MarketRejected);
-    }
-    let mut supplied = false;
-    for a in allocations.iter().filter(|a| a.delta > 0) {
-        let (_, market) = s.require_market(e, &a.market);
-        let room = market.cap - position(e, &s, &a.market).assets;
-        assert_with_error!(e, a.delta <= room, VaultError::SupplyCapExceeded);
-        let accepted = try_supply(e, &mut s, &a.market, a.delta);
-        assert_with_error!(e, accepted, VaultError::MarketRejected);
-        supplied = true;
-    }
-    // Pulling assets out of markets is always allowed.
-    let reserve_kept = !supplied || idle(e, &s) >= s.settings.min_idle_reserve;
-    assert_with_error!(e, reserve_kept, VaultError::MinIdleReserveBreached);
+        for a in allocations.iter().filter(|a| a.delta < 0) {
+            s.require_market(e, &a.market);
+            let amount = a.delta.saturating_neg();
+            let paid = try_withdraw(e, &mut s, &a.market, amount);
+            assert_with_error!(e, paid, VaultError::MarketRejected);
+        }
+        let mut supplied = false;
+        for a in allocations.iter().filter(|a| a.delta > 0) {
+            let (_, market) = s.require_market(e, &a.market);
+            let room = market.cap - position(e, &s, &a.market).assets;
+            assert_with_error!(e, a.delta <= room, VaultError::SupplyCapExceeded);
+            let accepted = try_supply(e, &mut s, &a.market, a.delta);
+            assert_with_error!(e, accepted, VaultError::MarketRejected);
+            supplied = true;
+        }
+        // Pulling assets out of markets is always allowed.
+        let reserve_kept = !supplied || idle(e, &s) >= s.settings.min_idle_reserve;
+        assert_with_error!(e, reserve_kept, VaultError::MinIdleReserveBreached);
 
-    s.save(e);
-    Reallocated {
-        caller: caller.clone(),
-        allocations,
+        s.save(e);
+        Reallocated {
+            caller,
+            allocations,
+        }
+        .publish(e);
     }
-    .publish(e);
-}
 
-pub(crate) fn set_withdraw_queue(e: &Env, caller: &Address, order: Vec<MarketId>) {
-    let mut s = State::load(e);
-    s.require_allocator(e, caller);
-    assert_with_error!(e, order.len() == s.markets.len(), VaultError::InvalidQueue);
+    /// Reorders the markets. Withdrawals draw on them in this order.
+    pub fn set_withdraw_queue(e: &Env, caller: Address, order: Vec<MarketId>) {
+        let mut s = State::load(e);
+        s.require_allocator(e, &caller);
+        assert_with_error!(e, order.len() == s.markets.len(), VaultError::InvalidQueue);
 
-    // Moving each market out of the old list rejects duplicates and unknowns.
-    let mut markets = Vec::new(e);
-    for id in order.iter() {
-        let (index, market) = s.require_market(e, &id);
-        s.markets.remove(index);
-        markets.push_back(market);
+        // Moving each market out of the old list rejects duplicates and unknowns.
+        let mut markets = Vec::new(e);
+        for id in order.iter() {
+            let (index, market) = s.require_market(e, &id);
+            s.markets.remove(index);
+            markets.push_back(market);
+        }
+        s.markets = markets;
+        s.save(e);
+        QueueUpdated { order }.publish(e);
     }
-    s.markets = markets;
-    s.save(e);
-    QueueUpdated { order }.publish(e);
 }

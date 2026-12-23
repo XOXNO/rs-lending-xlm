@@ -8,6 +8,7 @@
 //! role, so a wrong check can only refuse or admit an account.
 
 use common::ttl::renew_instance;
+use common::validation::expect_invariant;
 use soroban_sdk::{
     assert_with_error, contract, contracterror, contractevent, contractimpl, contractmeta,
     contracttype, panic_with_error, Address, BytesN, Env, Executable, IntoVal, Symbol, Val, Vec,
@@ -120,10 +121,7 @@ fn run(e: &Env, check: Check, account: &Address) {
 }
 
 fn load(e: &Env) -> GateConfig {
-    e.storage()
-        .instance()
-        .get(&Key::Config)
-        .unwrap_or_else(|| panic_with_error!(e, GateError::InvalidConfig))
+    expect_invariant(e, e.storage().instance().get(&Key::Config))
 }
 
 fn save(e: &Env, config: GateConfig) {

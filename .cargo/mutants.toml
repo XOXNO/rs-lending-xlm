@@ -144,7 +144,7 @@ exclude_re = [
 
     # At `current == due.mark` the gain is zero, so the fee is zero and the mark
     # does not move.
-    "vault/src/fees.rs:[0-9]+:[0-9]+: replace > with >= in Accrual::compute$",
+    "vault/src/fees.rs:[0-9]+:[0-9]+: replace > with >= in due_fees$",
 
     # A level at the cap returns the cap from both branches.
     "vault/src/limits.rs:[0-9]+:[0-9]+: replace < with <= in Bucket::level$",

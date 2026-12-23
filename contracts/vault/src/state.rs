@@ -3,6 +3,7 @@
 
 use common::constants::{TTL_BUMP_USER, TTL_THRESHOLD_USER};
 use common::types::HubAssetKey;
+use common::validation::expect_invariant;
 use soroban_sdk::{assert_with_error, contracttype, panic_with_error, Address, Env, Map, Vec};
 use vault_interface::{
     FeeConfig, GateClient, MarketId, ProtocolFee, RateLimit, Settings, WithdrawLimit,
@@ -122,10 +123,7 @@ enum Key {
 impl State {
     pub(crate) fn load(e: &Env) -> Self {
         // The constructor writes this key.
-        e.storage()
-            .instance()
-            .get(&Key::State)
-            .unwrap_or_else(|| panic_with_error!(e, VaultError::InvalidConfig))
+        expect_invariant(e, e.storage().instance().get(&Key::State))
     }
 
     pub(crate) fn save(&self, e: &Env) {

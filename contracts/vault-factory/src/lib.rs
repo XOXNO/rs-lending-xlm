@@ -4,9 +4,10 @@
 //! code and these pinned values. It does not endorse the vault's operators.
 
 use common::ttl::renew_instance;
+use common::validation::expect_invariant;
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contractmeta, contracttype,
-    panic_with_error, xdr::ToXdr, Address, BytesN, ContractExecutable, Env,
+    contract, contractevent, contractimpl, contractmeta, contracttype, xdr::ToXdr, Address, BytesN,
+    ContractExecutable, Env,
 };
 use vault_interface::{ProtocolConfig, VaultParams};
 
@@ -24,13 +25,6 @@ pub struct FactoryConfig {
 #[contracttype]
 enum Key {
     Config,
-}
-
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
-#[repr(u32)]
-pub enum FactoryError {
-    NotInitialized = 951,
 }
 
 #[contractevent(topics = ["factory", "vault_deployed"])]
@@ -95,10 +89,7 @@ impl XoxnoVaultFactory {
 }
 
 fn load(e: &Env) -> FactoryConfig {
-    e.storage()
-        .instance()
-        .get(&Key::Config)
-        .unwrap_or_else(|| panic_with_error!(e, FactoryError::NotInitialized))
+    expect_invariant(e, e.storage().instance().get(&Key::Config))
 }
 
 fn save(e: &Env, config: FactoryConfig) {
