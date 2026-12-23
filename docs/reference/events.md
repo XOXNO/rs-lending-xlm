@@ -110,7 +110,7 @@ Every payload is a map. Deposits and withdrawals emit the OpenZeppelin SEP-56 `D
 | `ActionClosed`<br>`["vault", "action_closed", <id: u64>]` | `executed: bool` | execute_action (`true`). veto_action, decrease_cap, and replacement by a newer action (`false`). |
 | `Paused`<br>`["vault", "paused"]` | `deposits: bool, exits_open_since: u64` | set_paused. A time later than the ledger time means that withdrawals reopen then. |
 | `SettingsUpdated`<br>`["vault", "settings"]` | `settings: Settings` | set_settings. |
-| `WithdrawLimitUpdated`<br>`["vault", "withdraw_limit"]` | `limit: RateLimit` | Executed `SetWithdrawLimit`. |
+| `WithdrawLimitUpdated`<br>`["vault", "withdraw_limit"]` | `limit: WithdrawLimit` | Executed `SetWithdrawLimit`. |
 | `FeesUpdated`<br>`["vault", "fees"]` | `fees: FeeConfig` | Executed `SetFees`. |
 | `ProtocolFeeUpdated`<br>`["vault", "protocol_fee"]` | `fee: ProtocolFee` | set_protocol_fee. |
 | `TimelockUpdated`<br>`["vault", "timelock"]` | `delay: u64` | increase_timelock, executed `LowerTimelock`. |

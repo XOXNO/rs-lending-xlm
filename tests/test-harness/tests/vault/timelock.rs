@@ -1,6 +1,6 @@
 use soroban_sdk::testutils::Address as _;
 use soroban_sdk::Address;
-use vault_interface::RateLimit;
+use vault_interface::WithdrawLimit;
 use xoxno_vault::{Action, VaultError, MAX_MARKETS, MAX_PENDING_ACTIONS};
 
 use crate::helpers::{assert_vault_error, hub, vault, DAY, U};
@@ -203,13 +203,18 @@ fn a_new_withdrawal_limit_waits_for_the_delay() {
     let mut v = vault();
     let user = v.user(100 * U);
     v.deposit(&user, 100 * U);
-    let limit = RateLimit {
-        cap: 10 * U,
-        window_secs: DAY,
-    };
+    let limit = |bps, floor| Action::SetWithdrawLimit(WithdrawLimit { bps, floor });
+    for (bps, floor) in [(499, U), (2501, U), (500, 0), (500, -1)] {
+        let result = v.c().try_submit_action(&v.curator, &limit(bps, floor));
+        assert_vault_error(result, VaultError::InvalidConfig);
+    }
     let curator = v.curator.clone();
-    v.run(&curator, Action::SetWithdrawLimit(limit));
-    assert_eq!(v.c().max_withdraw(&user), 10 * U);
+    v.run(&curator, limit(500, 1));
+    assert_eq!(v.c().max_withdraw(&user), 5 * U);
+    v.run(&curator, limit(2500, 1));
+    assert_eq!(v.c().max_withdraw(&user), 25 * U);
+    v.run(&curator, limit(0, 0));
+    assert_eq!(v.c().max_withdraw(&user), 100 * U);
 }
 
 #[test]

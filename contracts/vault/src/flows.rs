@@ -12,6 +12,7 @@ use stellar_tokens::vault::{emit_deposit, emit_withdraw};
 use crate::errors::VaultError;
 use crate::events::ExitFee;
 use crate::fees::{exit_fee, gross_up, mint_fee, Accrual, Price};
+use crate::limits::exit_limit;
 use crate::markets::{auto_supply, ensure_idle, liquidity, totals};
 use crate::state::State;
 
@@ -88,7 +89,8 @@ fn enter(
     let fits = cap == 0 || assets <= cap - total;
     assert_with_error!(e, fits, VaultError::TvlCapExceeded);
     s.deposit_bucket.take(e, &s.settings.deposit_limit, assets);
-    s.withdraw_bucket.give(e, &s.withdraw_limit, assets);
+    let limit = exit_limit(e, &s.withdraw_limit, total);
+    s.withdraw_bucket.give(e, &limit, assets);
 
     let token = TokenClient::new(e, &s.asset);
     let vault = e.current_contract_address();
@@ -141,13 +143,14 @@ fn exit(
     amounts: impl FnOnce(&State, &Price) -> (i128, i128, i128),
 ) -> (i128, i128) {
     operator.require_auth();
-    let (mut s, price) = open(e);
+    let (mut s, price, total, _) = open_with_totals(e);
     assert_with_error!(e, !s.withdrawals_paused(e), VaultError::WithdrawalsPaused);
 
     let (gross, assets, shares) = amounts(&s, &price);
     require_positive(e, assets);
     require_positive(e, shares);
-    s.withdraw_bucket.take(e, &s.withdraw_limit, assets);
+    let limit = exit_limit(e, &s.withdraw_limit, total);
+    s.withdraw_bucket.take(e, &limit, assets);
     s.deposit_bucket.give(e, &s.settings.deposit_limit, assets);
 
     if operator != owner {
@@ -197,11 +200,13 @@ pub(crate) fn max_exit(e: &Env, owner: &Address) -> (i128, i128) {
     if s.withdrawals_paused(e) {
         return (0, 0);
     }
-    let price = Accrual::compute(e, &s, totals(e, &s).0).1;
+    let (total, _) = totals(e, &s);
+    let price = Accrual::compute(e, &s, total).1;
     let shares = Base::balance(e, owner);
     let gross = price.to_assets_floor(e, shares);
     let net = gross - exit_fee(e, &s.fees, gross);
-    let level = s.withdraw_bucket.level(e, &s.withdraw_limit);
+    let exits = exit_limit(e, &s.withdraw_limit, total);
+    let level = s.withdraw_bucket.level(e, &exits);
     let limit = level.min(liquidity(e, &s));
     if net <= limit {
         return (net, shares);

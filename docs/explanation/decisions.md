@@ -420,6 +420,8 @@ use the withdrawal pause correctly. Withdrawal pauses share a budget of 14 days
 that refills in 90 days of open withdrawals. The limit binds the owner too, so
 an emergency longer than the budget cannot keep withdrawals closed. A pause
 blocks every timelocked action, so it cannot hide a change from holders.
+A withdrawal limit is a part of the current assets, from 5% to 25% each day, so
+it cannot replace a pause.
 An immutable vault cannot receive a fix.
 
 ## Verification boundaries

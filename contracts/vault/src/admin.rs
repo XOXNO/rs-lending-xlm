@@ -9,7 +9,9 @@ use soroban_sdk::{
     Symbol, Vec,
 };
 use stellar_tokens::fungible::Base;
-use vault_interface::{MarketId, ProtocolConfig, ProtocolFee, RateLimit, Settings, VaultParams};
+use vault_interface::{
+    MarketId, ProtocolConfig, ProtocolFee, RateLimit, Settings, VaultParams, WithdrawLimit,
+};
 
 use crate::errors::VaultError;
 use crate::events::{
@@ -22,14 +24,15 @@ use crate::markets::position;
 use crate::state::{
     next_action_id, pending_actions, save_pending_actions, set_whitelisted, Action, Bucket, Market,
     PendingAction, State, MAX_ALLOCATORS, MAX_DECIMALS_OFFSET, MAX_MARKETS, MAX_PENDING_ACTIONS,
-    MAX_TIMELOCK_SECS, MIN_DECIMALS_OFFSET, MIN_PAUSE_BUDGET_SECS, MIN_TIMELOCK_SECS, PAUSE_BUDGET,
+    MAX_TIMELOCK_SECS, MAX_WITHDRAW_LIMIT_BPS, MIN_DECIMALS_OFFSET, MIN_PAUSE_BUDGET_SECS,
+    MIN_TIMELOCK_SECS, MIN_WITHDRAW_LIMIT_BPS, PAUSE_BUDGET,
 };
 
 pub(crate) fn init(e: &Env, params: VaultParams, protocol: ProtocolConfig) {
     validate(e, &params.fees);
     validate_protocol(e, &protocol.fee);
     validate_settings(e, &params.settings);
-    validate_limit(e, &params.withdraw_limit);
+    validate_withdraw_limit(e, &params.withdraw_limit);
     let valid = (MIN_DECIMALS_OFFSET..=MAX_DECIMALS_OFFSET).contains(&params.decimals_offset)
         && (MIN_TIMELOCK_SECS..=MAX_TIMELOCK_SECS).contains(&params.timelock_delay);
     assert_with_error!(e, valid, VaultError::InvalidConfig);
@@ -50,7 +53,7 @@ pub(crate) fn init(e: &Env, params: VaultParams, protocol: ProtocolConfig) {
         protocol_admin: protocol.admin,
         allocators: params.allocators,
         deposit_bucket: Bucket::full(e, &params.settings.deposit_limit),
-        withdraw_bucket: Bucket::full(e, &params.withdraw_limit),
+        withdraw_bucket: Bucket::FULL,
         settings: params.settings,
         withdraw_limit: params.withdraw_limit,
         fees: params.fees,
@@ -76,6 +79,12 @@ fn validate_settings(e: &Env, s: &Settings) {
 
 fn validate_limit(e: &Env, limit: &RateLimit) {
     let valid = limit.cap >= 0 && (limit.cap == 0 || limit.window_secs > 0);
+    assert_with_error!(e, valid, VaultError::InvalidConfig);
+}
+
+fn validate_withdraw_limit(e: &Env, limit: &WithdrawLimit) {
+    let range = MIN_WITHDRAW_LIMIT_BPS..=MAX_WITHDRAW_LIMIT_BPS;
+    let valid = limit.bps == 0 || (range.contains(&limit.bps) && limit.floor > 0);
     assert_with_error!(e, valid, VaultError::InvalidConfig);
 }
 
@@ -135,7 +144,7 @@ fn validate_action(e: &Env, s: &State, action: &Action) {
             assert_with_error!(e, *cap > current, VaultError::InvalidConfig);
         }
         Action::SetFees(fees) => validate(e, fees),
-        Action::SetWithdrawLimit(limit) => validate_limit(e, limit),
+        Action::SetWithdrawLimit(limit) => validate_withdraw_limit(e, limit),
         Action::LowerTimelock(delay) => {
             let valid = (MIN_TIMELOCK_SECS..s.timelock_delay).contains(delay);
             assert_with_error!(e, valid, VaultError::InvalidConfig);
@@ -179,7 +188,7 @@ pub(crate) fn execute_action(e: &Env, id: u64) {
             FeesUpdated { fees }.publish(e);
         }
         Action::SetWithdrawLimit(limit) => {
-            s.withdraw_bucket = Bucket::full(e, &limit);
+            s.withdraw_bucket = Bucket::FULL;
             s.withdraw_limit = limit.clone();
             WithdrawLimitUpdated { limit }.publish(e);
         }

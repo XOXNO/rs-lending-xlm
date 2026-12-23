@@ -5,6 +5,7 @@ use soroban_sdk::{vec, Address, Env, Error, InvokeError, String};
 use test_harness::{eth_preset, usdc_preset, LendingTest, BOB};
 use vault_interface::{
     FeeConfig, MarketId, ProtocolConfig, ProtocolFee, RateLimit, Settings, VaultParams,
+    WithdrawLimit,
 };
 use xoxno_vault::{Action, Allocation, VaultError, XoxnoVault, XoxnoVaultClient};
 
@@ -74,7 +75,7 @@ pub fn params(t: &LendingTest, who: &Address) -> VaultParams {
         allocators: vec![e, who.clone()],
         fees: no_fees(e),
         settings: open_settings(),
-        withdraw_limit: NO_LIMIT,
+        withdraw_limit: WithdrawLimit { bps: 0, floor: 0 },
         timelock_delay: DAY,
     }
 }

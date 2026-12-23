@@ -152,7 +152,8 @@ rejected_constructor! {
     constructor_rejects_a_high_exit_fee: "Error(Contract, #902)", |p, _| p.fees.exit_fee_bps = 101;
     constructor_rejects_a_high_protocol_share: "Error(Contract, #902)", |_, c| c.fee.share_bps = 10_001;
     constructor_rejects_a_negative_tvl_cap: "Error(Contract, #902)", |p, _| p.settings.tvl_cap = -1;
-    constructor_rejects_a_negative_limit: "Error(Contract, #902)", |p, _| p.withdraw_limit.cap = -1;
+    constructor_rejects_a_negative_limit: "Error(Contract, #902)", |p, _| p.settings.deposit_limit.cap = -1;
+    constructor_rejects_a_low_withdrawal_limit: "Error(Contract, #902)", |p, _| p.withdraw_limit.bps = 499;
     constructor_rejects_many_allocators: "Error(Contract, #916)", |p, _| {
         for _ in 0..MAX_ALLOCATORS {
             p.allocators.push_back(p.owner.clone());

@@ -9,7 +9,7 @@ values.
 | --- | --- |
 | Custody | Idle assets in the vault. Supplied assets in one controller account per spoke |
 | Upgrade | None. See [ADR-0024](../../docs/explanation/decisions.md#adr-0024) |
-| Errors | `VaultError` 901–920, in the [error reference](../../docs/reference/errors.md#vault) |
+| Errors | `VaultError` 901–921, in the [error reference](../../docs/reference/errors.md#vault) |
 | Rules | [INV-VAULT-01 to INV-VAULT-07](../../docs/reference/invariants.md#vault) |
 | Tests | `cargo test -p test-harness --test vault`, against the real controller and pool |
 
@@ -37,7 +37,18 @@ No role can send the vault asset to an address that it chooses.
   is exempt, so a hostile guardian cannot keep its role.
 - An executed action cancels the older queued actions that it replaces.
 - `set_settings` cannot limit an exit. A withdrawal limit is a timelocked
-  action. A strict limit can still make a full exit longer than one delay.
+  action.
+
+A withdrawal limit is off (`bps = 0`) or allows 5% to 25% of the vault's
+current assets each day:
+
+- The allowed amount follows the vault size. No value can stop exits.
+- `floor` is an asset amount that is always allowed each day, also when it is
+  more than 25% of a small vault. It must be positive. Set it to a useful
+  amount, because a percentage alone gets smaller with each exit.
+- A holder with most of the shares can need many days to exit. At 5% and a
+  small floor, one holder needs about 45 days to withdraw 90%.
+- All holders share the allowed amount.
 
 A guardian, curator, or owner can pause withdrawals. All pauses share one
 budget:

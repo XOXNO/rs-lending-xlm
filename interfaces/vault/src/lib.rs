@@ -61,6 +61,17 @@ pub struct RateLimit {
     pub window_secs: u64,
 }
 
+/// Net withdrawals allowed per day, as a part of the vault's assets.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WithdrawLimit {
+    /// Part of the total assets, in BPS, from 500 to 2500. `0` means unlimited.
+    pub bps: u32,
+    /// Asset amount allowed per day even when `bps` gives less. Without it the
+    /// last holders of a shrinking vault could never exit in full.
+    pub floor: i128,
+}
+
 /// Settings the curator or owner changes without delay.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -94,6 +105,6 @@ pub struct VaultParams {
     pub allocators: Vec<Address>,
     pub fees: FeeConfig,
     pub settings: Settings,
-    pub withdraw_limit: RateLimit,
+    pub withdraw_limit: WithdrawLimit,
     pub timelock_delay: u64,
 }

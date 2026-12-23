@@ -3,15 +3,35 @@
 //! followed by a withdrawal cannot use up the limit of other holders. A level
 //! above `cap` falls back toward `cap` over one window.
 
+use common::constants::BPS;
 use common::math::RatioRounding::Floor;
 use soroban_sdk::{assert_with_error, Env};
-use vault_interface::RateLimit;
+use vault_interface::{RateLimit, WithdrawLimit};
 
 use crate::errors::VaultError;
 use crate::fees::scale;
-use crate::state::Bucket;
+use crate::state::{Bucket, WITHDRAW_WINDOW_SECS};
+
+/// Withdrawal limit of a vault that holds `total` assets. A flow passes the
+/// total from before it, so a deposit cannot speed up the refill in one step.
+pub(crate) fn exit_limit(e: &Env, limit: &WithdrawLimit, total: i128) -> RateLimit {
+    let cap = match limit.bps {
+        0 => 0,
+        bps => scale(e, Floor, total, bps.into(), BPS).max(limit.floor),
+    };
+    RateLimit {
+        cap,
+        window_secs: WITHDRAW_WINDOW_SECS,
+    }
+}
 
 impl Bucket {
+    /// Full for every limit, because the last update is more than one window ago.
+    pub(crate) const FULL: Self = Self {
+        available: 0,
+        updated_ts: 0,
+    };
+
     pub(crate) fn full(e: &Env, limit: &RateLimit) -> Self {
         Self {
             available: limit.cap,

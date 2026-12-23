@@ -4,9 +4,10 @@
 use common::constants::RAY;
 use soroban_sdk::testutils::{Address as _, Ledger as _};
 use soroban_sdk::{Address, Env};
-use vault_interface::{FeeConfig, RateLimit};
+use vault_interface::{FeeConfig, RateLimit, WithdrawLimit};
 
 use crate::fees::{exit_fee, gross_up, validate};
+use crate::limits::exit_limit;
 use crate::state::{Bucket, MIN_PAUSE_BUDGET_SECS, PAUSE_BUDGET};
 
 const LIMIT: RateLimit = RateLimit {
@@ -62,6 +63,20 @@ fn taking_and_giving_start_from_the_current_level() {
     assert_eq!((b.available, b.updated_ts), (0, 10));
     b.give(&e, &LIMIT, 70);
     assert_eq!(b.available, 70);
+}
+
+#[test]
+fn a_withdrawal_limit_is_a_part_of_the_assets_with_a_floor() {
+    let e = Env::default();
+    let cap = |bps, total| exit_limit(&e, &WithdrawLimit { bps, floor: 7 }, total).cap;
+    assert_eq!(cap(500, 1000), 50);
+    assert_eq!(cap(2500, 1000), 250);
+    assert_eq!(cap(500, 100), 7);
+    assert_eq!(cap(500, 0), 7);
+    assert_eq!(cap(0, 1000), 0);
+
+    e.ledger().set_timestamp(1_700_000_000);
+    assert_eq!(Bucket::FULL.level(&e, &LIMIT), LIMIT.cap);
 }
 
 #[test]

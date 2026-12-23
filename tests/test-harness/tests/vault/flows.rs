@@ -1,7 +1,7 @@
 use soroban_sdk::testutils::Address as _;
 use soroban_sdk::token::TokenClient;
 use soroban_sdk::{vec, Address};
-use vault_interface::RateLimit;
+use vault_interface::{RateLimit, WithdrawLimit};
 use xoxno_vault::VaultError;
 
 use crate::helpers::{assert_vault_error, two_hubs, vault, vault_with, DAY, OFFSET, U};
@@ -168,9 +168,9 @@ fn a_pause_stops_each_direction_separately() {
 #[test]
 fn a_deposit_and_withdrawal_cannot_use_up_the_limit_of_others() {
     let mut v = vault_with(|p, _| {
-        p.withdraw_limit = RateLimit {
-            cap: 1000 * U,
-            window_secs: DAY,
+        p.withdraw_limit = WithdrawLimit {
+            bps: 2500,
+            floor: 1000 * U,
         }
     });
     let (holder, griefer) = (v.user(2500 * U), v.user(1000 * U));
@@ -191,11 +191,71 @@ fn a_deposit_and_withdrawal_cannot_use_up_the_limit_of_others() {
 }
 
 #[test]
+fn the_withdrawal_limit_follows_the_vault_size() {
+    let mut v = vault_with(|p, _| p.withdraw_limit = WithdrawLimit { bps: 500, floor: U });
+    let holder = v.user(3000 * U);
+    let c = v.c();
+    v.deposit(&holder, 1000 * U);
+    v.t.advance_time(DAY);
+    assert_eq!(c.max_withdraw(&holder), 50 * U);
+
+    // Growth raises the limit once the credit of the deposit is gone.
+    v.deposit(&holder, 1000 * U);
+    v.t.advance_time(DAY);
+    assert_eq!(c.max_withdraw(&holder), 100 * U);
+    let above = c.try_withdraw(&(100 * U + 1), &holder, &holder, &holder);
+    assert_vault_error(above, VaultError::RateLimitExceeded);
+    c.withdraw(&(100 * U), &holder, &holder, &holder);
+    assert_eq!(c.max_withdraw(&holder), 0);
+
+    // An exit lowers it. 5% of 1900.
+    v.t.advance_time(DAY);
+    assert_eq!(c.max_withdraw(&holder), 95 * U);
+}
+
+#[test]
+fn a_short_large_deposit_does_not_loosen_the_withdrawal_limit() {
+    let mut v = vault_with(|p, _| p.withdraw_limit = WithdrawLimit { bps: 500, floor: U });
+    let (holder, whale) = (v.user(1000 * U), v.user(1_000_000 * U));
+    let c = v.c();
+    v.deposit(&holder, 1000 * U);
+    v.t.advance_time(DAY);
+    c.withdraw(&(50 * U), &holder, &holder, &holder);
+    v.t.advance_time(DAY / 2);
+
+    let before = c.max_withdraw(&holder);
+    v.deposit(&whale, 1_000_000 * U);
+    v.redeem_all(&whale);
+    let after = c.max_withdraw(&holder);
+    // The whale can lose one unit to rounding.
+    assert!((0..=1).contains(&(after - before)), "{before} {after}");
+}
+
+#[test]
+fn the_floor_lets_the_last_holder_exit_in_full() {
+    let mut v = vault_with(|p, _| {
+        p.withdraw_limit = WithdrawLimit {
+            bps: 500,
+            floor: 40 * U,
+        }
+    });
+    let holder = v.user(100 * U);
+    let c = v.c();
+    v.deposit(&holder, 100 * U);
+    for left in [60, 20, 0] {
+        v.t.advance_time(DAY);
+        c.redeem(&c.max_redeem(&holder), &holder, &holder, &holder);
+        assert_eq!(v.value(&holder), left * U);
+    }
+    assert_eq!(c.balance(&holder), 0);
+}
+
+#[test]
 fn the_largest_rate_limit_does_not_overflow() {
     let mut v = vault_with(|p, _| {
-        p.withdraw_limit = RateLimit {
-            cap: i128::MAX,
-            window_secs: DAY,
+        p.withdraw_limit = WithdrawLimit {
+            bps: 500,
+            floor: i128::MAX,
         }
     });
     let user = v.user(100 * U);

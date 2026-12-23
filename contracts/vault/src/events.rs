@@ -2,7 +2,7 @@
 //! events. Deposits and withdrawals use the SEP-56 events.
 
 use soroban_sdk::{contractevent, Address, Symbol, Vec};
-use vault_interface::{FeeConfig, MarketId, ProtocolFee, RateLimit, Settings};
+use vault_interface::{FeeConfig, MarketId, ProtocolFee, Settings, WithdrawLimit};
 
 use crate::markets::Allocation;
 use crate::state::Action;
@@ -72,7 +72,7 @@ pub struct SettingsUpdated {
 
 #[contractevent(topics = ["vault", "withdraw_limit"])]
 pub struct WithdrawLimitUpdated {
-    pub limit: RateLimit,
+    pub limit: WithdrawLimit,
 }
 
 #[contractevent(topics = ["vault", "fees"])]

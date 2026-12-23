@@ -748,12 +748,15 @@ enabled, only listed users can deposit or receive shares by transfer.
 
 <a id="inv-vault-06"></a>
 
-### INV-VAULT-06 — A withdrawal pause always ends
+### INV-VAULT-06 — No role can keep withdrawals closed
 
 A pause sets the time at which withdrawals reopen. That time is at most 14 days
 later and cannot be extended. All roles share one pause budget, which refills only
 while withdrawals are open. After an empty budget, a new pause needs more than
 six days of open withdrawals.
+
+An enabled withdrawal limit allows at least 5% of the vault's assets each day.
+Its range is 5% to 25%, or a fixed positive floor when that is more.
 
 <a id="inv-vault-07"></a>
 

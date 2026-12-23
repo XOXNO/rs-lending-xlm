@@ -4,7 +4,7 @@
 use common::constants::{TTL_BUMP_USER, TTL_THRESHOLD_USER};
 use common::types::HubAssetKey;
 use soroban_sdk::{assert_with_error, contracttype, panic_with_error, Address, Env, Map, Vec};
-use vault_interface::{FeeConfig, MarketId, ProtocolFee, RateLimit, Settings};
+use vault_interface::{FeeConfig, MarketId, ProtocolFee, RateLimit, Settings, WithdrawLimit};
 
 use crate::errors::VaultError;
 
@@ -22,6 +22,10 @@ pub const PAUSE_BUDGET: RateLimit = RateLimit {
 /// Budget needed to start a pause. After the budget runs out, it takes more
 /// than six days of open withdrawals to refill this much.
 pub const MIN_PAUSE_BUDGET_SECS: i128 = 86_400;
+/// Range of a withdrawal limit, as a part of the vault's assets per day.
+pub const MIN_WITHDRAW_LIMIT_BPS: u32 = 500;
+pub const MAX_WITHDRAW_LIMIT_BPS: u32 = 2_500;
+pub const WITHDRAW_WINDOW_SECS: u64 = 86_400;
 /// The virtual shares are `10^offset`. A small offset weakens the defence
 /// against share-price inflation by donation.
 pub const MIN_DECIMALS_OFFSET: u32 = 3;
@@ -60,7 +64,7 @@ pub struct State {
     pub allocators: Vec<Address>,
 
     pub settings: Settings,
-    pub withdraw_limit: RateLimit,
+    pub withdraw_limit: WithdrawLimit,
     pub fees: FeeConfig,
     pub protocol_fee: ProtocolFee,
     pub timelock_delay: u64,
@@ -91,7 +95,7 @@ pub enum Action {
     /// Lists the market, or raises its cap.
     RaiseCap(MarketId, i128),
     SetFees(FeeConfig),
-    SetWithdrawLimit(RateLimit),
+    SetWithdrawLimit(WithdrawLimit),
     LowerTimelock(u64),
     SetGuardian(Address),
 }
