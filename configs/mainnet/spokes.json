@@ -424,7 +424,7 @@
         "ltv": 8000,
         "liquidation_threshold": 8500,
         "liquidation_bonus": 500,
-        "supply_cap": "247000000000000000000000",
+        "supply_cap": "1000000000000000000000",
         "borrow_cap": "0",
         "liquidation_fees": 1000
       },
