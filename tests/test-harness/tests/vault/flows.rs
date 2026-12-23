@@ -4,7 +4,7 @@ use soroban_sdk::{vec, Address};
 use vault_interface::RateLimit;
 use xoxno_vault::VaultError;
 
-use crate::helpers::{assert_vault_error, two_hubs, vault, vault_with, DAY, U};
+use crate::helpers::{assert_vault_error, two_hubs, vault, vault_with, DAY, OFFSET, U};
 
 #[test]
 fn deposit_mint_withdraw_and_redeem_match_their_previews() {
@@ -16,6 +16,8 @@ fn deposit_mint_withdraw_and_redeem_match_their_previews() {
 
     let quoted = c.preview_deposit(&(77 * U));
     assert_eq!(v.deposit(&user, 77 * U), quoted);
+    let quoted = c.preview_mint(&(U * 10i128.pow(OFFSET)));
+    assert!((U..U + U / 100).contains(&quoted), "{quoted}");
     let quoted = c.preview_mint(&123_456_789);
     assert_eq!(c.mint(&123_456_789, &user, &user, &user), quoted);
     let quoted = c.preview_withdraw(&(50 * U));
@@ -253,4 +255,37 @@ fn a_new_deposit_limit_starts_full_and_an_exit_adds_to_it() {
     assert_vault_error(above, VaultError::RateLimitExceeded);
     v.c().withdraw(&(30 * U), &user, &user, &user);
     v.deposit(&user, 30 * U);
+}
+
+#[test]
+fn share_views_follow_the_price_and_the_deposit_room() {
+    let v = vault();
+    let user = v.user(300 * U);
+    let c = v.c();
+    let unit = 10i128.pow(OFFSET);
+    assert_eq!(c.max_mint(&user), i128::MAX);
+    assert_eq!(c.convert_to_shares(&U), U * unit);
+    v.deposit(&user, 100 * U);
+    v.donate(100 * U);
+    // The price doubles, less the part of the virtual shares.
+    let shares = c.convert_to_shares(&(2 * U));
+    assert!((U * unit..=U * unit + unit).contains(&shares), "{shares}");
+
+    v.settings(|s| s.tvl_cap = 250 * U);
+    let room = c.max_mint(&user);
+    assert_eq!(room, c.convert_to_shares(&(50 * U)));
+    c.mint(&room, &user, &user, &user);
+    assert_eq!(c.max_mint(&user), 0);
+}
+
+#[test]
+fn the_whitelist_view_names_only_listed_users() {
+    let v = vault();
+    let (listed, other) = (v.user(0), v.user(0));
+    let users = soroban_sdk::vec![&v.t.env, listed.clone()];
+    v.c().set_whitelist(&v.curator, &users, &true);
+    assert!(v.c().is_whitelisted(&listed));
+    assert!(!v.c().is_whitelisted(&other));
+    v.c().set_whitelist(&v.curator, &users, &false);
+    assert!(!v.c().is_whitelisted(&listed));
 }

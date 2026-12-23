@@ -1,3 +1,4 @@
+use position_nft::PositionNftClient;
 use soroban_sdk::testutils::Address as _;
 use soroban_sdk::token::{StellarAssetClient, TokenClient};
 use soroban_sdk::{vec, Address, Env, Error, InvokeError, String};
@@ -103,7 +104,13 @@ pub fn vault() -> Fixture {
 }
 
 pub fn vault_with(edit: impl FnOnce(&mut VaultParams, &mut ProtocolConfig)) -> Fixture {
-    let t = lending();
+    vault_on(lending(), edit)
+}
+
+pub fn vault_on(
+    t: LendingTest,
+    edit: impl FnOnce(&mut VaultParams, &mut ProtocolConfig),
+) -> Fixture {
     let e = t.env.clone();
     let [owner, curator, guardian, allocator] = [(); 4].map(|_| Address::generate(&e));
     let mut params = VaultParams {
@@ -178,6 +185,15 @@ impl Fixture {
         let id = self.t.create_hub();
         self.t.list_market_on_hub(id, "USDC", liquidity);
         id
+    }
+
+    pub fn nft_owner(&self, account_id: u64) -> Option<Address> {
+        let nft = PositionNftClient::new(&self.t.env, &self.t.position_nft);
+        nft.try_owner_of(&(account_id as u32)).ok()?.ok()
+    }
+
+    pub fn nft_count(&self) -> u32 {
+        PositionNftClient::new(&self.t.env, &self.t.position_nft).balance(&self.id)
     }
 
     pub fn list(&mut self, hub_id: u32, cap: i128) {

@@ -1,3 +1,4 @@
+use soroban_sdk::testutils::Events as _;
 use soroban_sdk::Address;
 use test_harness::days;
 use vault_interface::ProtocolFee;
@@ -198,4 +199,62 @@ fn a_donation_cannot_overflow_the_price_of_an_empty_vault() {
     v.deposit(&user, 1 << 88);
     v.c().harvest_fees();
     assert!(v.redeem_all(&user) > (1 << 88) - (1 << 80));
+}
+
+#[test]
+fn a_management_and_a_performance_fee_fall_due_together() {
+    let mut v = vault_with(|p, _| {
+        p.fees.mgmt_fee_bps = 500;
+        p.fees.perf_fee_bps = 3000;
+    });
+    let user = v.user(1000 * U);
+    let shares = v.deposit(&user, 1000 * U);
+    v.t.advance_time(days(365));
+    v.donate(500 * U);
+    // The management fee leaves a price of 1.425 on 1000 / 0.95 shares. The
+    // performance fee is 30% of the 0.425 gain on each: 134.21. The management
+    // shares pay their part of it: 75 * (1 - 134.21 / 1500) = 68.29.
+    let quoted = v.c().preview_redeem(&shares);
+    let fee = 1500 * U - quoted;
+    assert!((fee - 20_250 * U / 100).abs() < U / 10, "{fee}");
+    v.c().harvest_fees();
+    assert!((v.c().preview_redeem(&shares) - quoted).abs() <= 1);
+    let curator = v.c().get_fees().curator_recipient;
+    assert!((v.value(&curator) - fee).abs() <= 2);
+}
+
+#[test]
+fn a_recipient_with_no_share_gets_no_mint_event() {
+    let v = vault_with(|p, _| p.fees.perf_fee_bps = 2000);
+    let user = v.user(1000 * U);
+    v.deposit(&user, 1000 * U);
+    v.donate(100 * U);
+    v.c().harvest_fees();
+    // The curator mint and `FeesAccrued`.
+    let events = v.t.env.events().all().filter_by_contract(&v.id);
+    assert_eq!(events.events().len(), 2);
+}
+
+#[test]
+fn an_exit_pays_exactly_its_fee_to_the_partner() {
+    let v = vault_with(|p, _| {
+        p.fees.exit_fee_bps = 100;
+        p.fees.exit_fee_to_vault = false;
+    });
+    let user = v.user(1000 * U);
+    let shares = v.deposit(&user, 1000 * U);
+    assert_eq!(v.c().redeem(&(shares / 2), &user, &user, &user), 495 * U);
+    let partner = v.c().get_fees().partner_recipient;
+    assert!((v.value(&partner) - 5 * U).abs() <= 1);
+}
+
+#[test]
+fn an_exit_without_a_fee_publishes_no_fee() {
+    let v = vault();
+    let user = v.user(U);
+    v.deposit(&user, U);
+    v.redeem_all(&user);
+    // The share burn and the withdrawal.
+    let events = v.t.env.events().all().filter_by_contract(&v.id);
+    assert_eq!(events.events().len(), 2);
 }

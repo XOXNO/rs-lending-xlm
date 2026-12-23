@@ -163,7 +163,7 @@ impl Accrual {
     pub(crate) fn apply(self, e: &Env, s: &mut State) {
         s.last_accrual_ts = e.ledger().timestamp();
         s.high_water_mark = self.mark;
-        if self.protocol + self.partner + self.curator == 0 {
+        if self.protocol.max(self.partner).max(self.curator) == 0 {
             return;
         }
         mint_fee(e, &s.protocol_fee.recipient, self.protocol);

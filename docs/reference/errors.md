@@ -280,6 +280,7 @@ Runtime Reflector TWAP errors (206, 212, 217, 219, 222) make the leg unusable. O
 | 918 `TimelockNotElapsed` | The delay or the open exit window is not complete. |
 | 919 `MarketNotBacked` | A market with a vault position has a backing shortfall. Recapitalize it. |
 | 920 `MarketRejected` | The controller refused an allocation. Check listing flags, caps, and utilization. |
+| 921 `PauseBudgetLow` | Less than one day of withdrawal-pause budget is left. The budget refills while withdrawals are open. |
 
 ### Vault factory
 

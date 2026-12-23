@@ -13,6 +13,15 @@ pub const MAX_ALLOCATORS: u32 = 4;
 pub const MAX_PENDING_ACTIONS: u32 = 16;
 pub const MIN_TIMELOCK_SECS: u64 = 86_400;
 pub const MAX_TIMELOCK_SECS: u64 = 30 * 86_400;
+/// Withdrawal pauses share 14 days, which refill over 90 days of open
+/// withdrawals. A pause ends when the budget does, so no role can chain pauses.
+pub const PAUSE_BUDGET: RateLimit = RateLimit {
+    cap: 14 * 86_400,
+    window_secs: 90 * 86_400,
+};
+/// Budget needed to start a pause. After the budget runs out, it takes more
+/// than six days of open withdrawals to refill this much.
+pub const MIN_PAUSE_BUDGET_SECS: i128 = 86_400;
 /// The virtual shares are `10^offset`. A small offset weakens the defence
 /// against share-price inflation by donation.
 pub const MIN_DECIMALS_OFFSET: u32 = 3;
@@ -56,8 +65,11 @@ pub struct State {
     pub protocol_fee: ProtocolFee,
     pub timelock_delay: u64,
     pub deposits_paused: bool,
-    /// Time since which withdrawals are open. `u64::MAX` means paused.
+    /// Time since which withdrawals are open. During a pause this is the time
+    /// at which they reopen on their own.
     pub exits_open_since: u64,
+    /// Seconds of withdrawal pause left to use. See `PAUSE_BUDGET`.
+    pub pause_budget: Bucket,
 
     /// Listed markets in withdrawal order.
     pub markets: Vec<Market>,
@@ -132,8 +144,8 @@ impl State {
             .unwrap_or_else(|| panic_with_error!(e, VaultError::MarketNotFound))
     }
 
-    pub(crate) fn withdrawals_paused(&self) -> bool {
-        self.exits_open_since == u64::MAX
+    pub(crate) fn withdrawals_paused(&self, e: &Env) -> bool {
+        e.ledger().timestamp() < self.exits_open_since
     }
 
     /// Curator or owner.

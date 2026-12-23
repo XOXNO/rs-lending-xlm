@@ -1,11 +1,11 @@
 use common::types::{HubAssetKey, PoolKey, PoolStateRaw};
 use soroban_sdk::testutils::{MockAuth, MockAuthInvoke};
 use soroban_sdk::{vec, IntoVal, Vec};
-use test_harness::BOB;
+use test_harness::{eth_preset, usdc_preset, LendingTest, BOB};
 use vault_interface::MarketId;
 use xoxno_vault::{Action, Allocation, VaultError};
 
-use crate::helpers::{assert_vault_error, hub, two_hubs, vault, DAY, U};
+use crate::helpers::{assert_vault_error, hub, two_hubs, vault, vault_on, Fixture, DAY, U};
 
 #[test]
 fn a_withdrawal_skips_a_market_at_its_utilization_ceiling() {
@@ -79,8 +79,20 @@ fn a_sole_holder_can_always_exit_in_full() {
             v.t.borrow_on_hub(id, BOB, account, "USDC", amount);
         }
         v.t.advance_time(step * 3_607);
+        let account = v.c().get_state().accounts.get_unchecked(1);
+        assert_eq!(v.nft_owner(account), Some(v.id.clone()));
         assert!(v.redeem_all(&user) > 4000 * U);
         assert_eq!(v.c().total_supply(), 0);
+        // Every market but the last closes fully. The last can keep the few
+        // units that belong to the virtual shares.
+        let (left, _) = v.t.ctrl_client().get_account_positions(&account);
+        assert!(left.len() <= 1, "step {step}: {}", left.len());
+        for (key, _) in left.iter() {
+            assert!(v.c().total_assets() < 10);
+            v.allocate(key.hub_id, i128::MIN);
+        }
+        assert!(v.c().get_state().accounts.is_empty());
+        assert_eq!(v.nft_owner(account), None);
     }
 }
 
@@ -104,15 +116,43 @@ fn a_funded_market_cannot_leave_the_books() {
 }
 
 #[test]
-fn a_new_account_opens_after_the_last_position_closes() {
+fn the_account_nft_follows_the_positions() {
     let (v, holder, second) = two_hubs();
+    let account = |v: &Fixture| v.c().get_state().accounts.get(1);
+    let first = account(&v).unwrap();
+    assert_eq!(v.nft_owner(first), Some(v.id.clone()));
+    assert_eq!(v.nft_count(), 1);
+
+    // Two hubs of one spoke share the account. Closing one keeps it.
+    v.allocate(1, i128::MIN);
+    assert_eq!(account(&v), Some(first));
+    assert_eq!(v.nft_owner(first), Some(v.id.clone()));
+
     v.redeem_all(&holder);
-    assert!(v.c().get_state().accounts.is_empty());
+    assert_eq!(account(&v), None);
+    assert_eq!(v.nft_owner(first), None);
+    assert_eq!(v.nft_count(), 0);
+
     let user = v.user(100 * U);
     v.deposit(&user, 100 * U);
     v.allocate(second, 100 * U);
-    assert_eq!(v.c().get_state().accounts.len(), 1);
+    let next = account(&v).unwrap();
+    assert_ne!(next, first);
+    assert_eq!(v.nft_owner(next), Some(v.id.clone()));
     v.redeem_all(&user);
+    assert_eq!(v.nft_count(), 0);
+}
+
+#[test]
+fn a_failed_supply_opens_no_account() {
+    let mut v = vault();
+    v.list(1, 1000 * U);
+    let user = v.user(100 * U);
+    v.settings(|s| s.auto_supply_enabled = true);
+    v.t.set_spoke_asset_flags("USDC", false, true, false);
+    v.deposit(&user, 100 * U);
+    assert!(v.c().get_state().accounts.is_empty());
+    assert_eq!(v.nft_count(), 0);
 }
 
 #[test]
@@ -131,6 +171,10 @@ fn an_allocator_stays_within_caps_and_the_idle_reserve() {
     let unlisted = c.try_reallocate(&v.allocator, &v.leg(9, U));
     assert_vault_error(unlisted, VaultError::MarketNotFound);
     v.allocate(1, 400 * U);
+    // The cap counts what the market already holds.
+    let above = c.try_reallocate(&v.allocator, &v.leg(1, 101 * U));
+    assert_vault_error(above, VaultError::SupplyCapExceeded);
+    v.allocate(1, 0);
 
     // A withdrawal to idle works below the reserve.
     v.settings(|s| s.min_idle_reserve = 900 * U);
@@ -300,4 +344,66 @@ fn an_exit_accrues_the_market_when_the_estimate_finds_no_room() {
     v.t.advance_time(30 * DAY);
     assert_eq!(v.c().max_withdraw(&user), 0);
     v.c().withdraw(&1000, &user, &user, &user);
+}
+
+#[test]
+fn an_exit_pulls_only_what_it_pays() {
+    let (v, holder, _) = two_hubs();
+    v.donate(30 * U);
+    v.c().withdraw(&(100 * U), &holder, &holder, &holder);
+    assert_eq!(v.balance(&v.id), 0);
+}
+
+#[test]
+fn the_only_supplier_of_an_idle_market_can_leave_it() {
+    let mut v = vault();
+    let empty = v.open_hub(0.0);
+    v.list(empty, 1000 * U);
+    let user = v.user(100 * U);
+    v.deposit(&user, 100 * U);
+    v.allocate(empty, 100 * U);
+    assert_eq!(v.c().max_withdraw(&user), v.value(&user));
+    assert!(v.redeem_all(&user) >= 100 * U - 1);
+}
+
+#[test]
+fn a_market_without_a_utilization_limit_pays_all_its_cash() {
+    let t = LendingTest::new()
+        .with_market(usdc_preset())
+        .with_market(eth_preset())
+        .with_market_liquidity("USDC", 1000.0)
+        .with_max_utilization_disabled_all_markets()
+        .build();
+    let mut v = vault_on(t, |_, _| {});
+    v.list(1, 10_000 * U);
+    let user = v.user(1000 * U);
+    v.deposit(&user, 1000 * U);
+    v.allocate(1, 1000 * U);
+    v.borrow_usdc(1900.0);
+    let pool = v.c().get_state().pool;
+    let cash = v.balance(&pool);
+    assert_eq!(cash, 100 * U);
+    assert_eq!(v.c().max_withdraw(&user), cash);
+    v.c().withdraw(&cash, &user, &user, &user);
+}
+
+#[test]
+fn the_reported_maximum_always_executes_under_a_utilization_limit() {
+    let mut v = vault();
+    v.list(1, 1_000_000 * U);
+    let user = v.user(1000 * U);
+    v.deposit(&user, 1000 * U);
+    v.allocate(1, 1000 * U);
+    v.borrow_usdc(1300.0);
+    for step in 0..40u64 {
+        v.t.advance_time(3_601 + step * 977);
+        v.t.borrow(BOB, "USDC", 1.0 + step as f64 / 7.0);
+        let max = v.c().max_withdraw(&user);
+        assert!(max > 0, "step {step}");
+        v.c().withdraw(&max, &user, &user, &user);
+        // Opens room again for the next step.
+        let back = v.balance(&user);
+        v.deposit(&user, back);
+        v.allocate(1, back);
+    }
 }

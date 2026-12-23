@@ -29,4 +29,6 @@ pub enum VaultError {
     MarketNotBacked = 919,
     /// The controller refused a supply or a withdrawal.
     MarketRejected = 920,
+    /// Too little withdrawal-pause budget is left to start a pause.
+    PauseBudgetLow = 921,
 }

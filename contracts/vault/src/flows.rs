@@ -142,7 +142,7 @@ fn exit(
 ) -> (i128, i128) {
     operator.require_auth();
     let (mut s, price) = open(e);
-    assert_with_error!(e, !s.withdrawals_paused(), VaultError::WithdrawalsPaused);
+    assert_with_error!(e, !s.withdrawals_paused(e), VaultError::WithdrawalsPaused);
 
     let (gross, assets, shares) = amounts(&s, &price);
     require_positive(e, assets);
@@ -194,7 +194,7 @@ pub(crate) fn max_deposit(e: &Env, receiver: &Address) -> i128 {
 /// Largest `(withdraw, redeem)` amounts of `owner`.
 pub(crate) fn max_exit(e: &Env, owner: &Address) -> (i128, i128) {
     let s = State::load(e);
-    if s.withdrawals_paused() {
+    if s.withdrawals_paused(e) {
         return (0, 0);
     }
     let price = Accrual::compute(e, &s, totals(e, &s).0).1;

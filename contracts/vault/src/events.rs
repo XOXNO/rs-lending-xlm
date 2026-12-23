@@ -61,7 +61,8 @@ pub struct ActionClosed {
 #[contractevent(topics = ["vault", "paused"])]
 pub struct Paused {
     pub deposits: bool,
-    pub withdrawals: bool,
+    /// A later time than the ledger time means withdrawals are paused until then.
+    pub exits_open_since: u64,
 }
 
 #[contractevent(topics = ["vault", "settings"])]

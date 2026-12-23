@@ -1,7 +1,7 @@
 use soroban_sdk::testutils::Address as _;
 use soroban_sdk::Address;
 use vault_interface::RateLimit;
-use xoxno_vault::{Action, VaultError, MAX_PENDING_ACTIONS};
+use xoxno_vault::{Action, VaultError, MAX_MARKETS, MAX_PENDING_ACTIONS};
 
 use crate::helpers::{assert_vault_error, hub, vault, DAY, U};
 
@@ -58,6 +58,82 @@ fn a_withdrawal_pause_restarts_the_exit_window() {
     assert_vault_error(c.try_execute_action(&id), error);
     v.t.advance_time(1);
     c.execute_action(&id);
+}
+
+#[test]
+fn a_withdrawal_pause_ends_on_its_own() {
+    let mut v = vault();
+    let user = v.user(100 * U);
+    v.deposit(&user, 100 * U);
+    let c = v.c();
+    let id = c.submit_action(&v.curator, &Action::RaiseCap(hub(1), U));
+    c.set_paused(&v.guardian, &false, &true);
+    v.t.advance_time(14 * DAY - 1);
+    // A repeated pause does not extend the current one.
+    c.set_paused(&v.owner, &false, &true);
+    let blocked = c.try_withdraw(&U, &user, &user, &user);
+    assert_vault_error(blocked, VaultError::WithdrawalsPaused);
+
+    v.t.advance_time(1);
+    c.withdraw(&U, &user, &user, &user);
+    // Holders get a full delay after the reopening before a queued action.
+    let early = c.try_execute_action(&id);
+    assert_vault_error(early, VaultError::TimelockNotElapsed);
+    v.t.advance_time(DAY);
+    c.execute_action(&id);
+}
+
+#[test]
+fn no_role_can_chain_withdrawal_pauses() {
+    let mut v = vault();
+    let c = v.c();
+    c.set_paused(&v.guardian, &false, &true);
+    v.t.advance_time(14 * DAY);
+    let error = VaultError::PauseBudgetLow;
+    for role in [&v.guardian, &v.curator, &v.owner] {
+        assert_vault_error(c.try_set_paused(role, &false, &true), error);
+    }
+    // Deposits have no budget, so an operator can still stop them.
+    c.set_paused(&v.guardian, &true, &false);
+
+    // One day of budget needs 90/14 days of open withdrawals.
+    v.t.advance_time(6 * DAY);
+    assert_vault_error(c.try_set_paused(&v.owner, &true, &true), error);
+    v.t.advance_time(DAY / 2);
+    c.set_paused(&v.owner, &true, &true);
+    v.t.advance_time(DAY + DAY / 50);
+    assert_eq!(c.max_withdraw(&v.owner), 0);
+    assert!(c.get_state().exits_open_since < v.t.env.ledger().timestamp());
+}
+
+#[test]
+fn an_early_unpause_returns_the_unused_budget() {
+    let mut v = vault();
+    let c = v.c();
+    c.set_paused(&v.guardian, &false, &true);
+    v.t.advance_time(4 * DAY);
+    c.set_paused(&v.guardian, &false, &false);
+    c.set_paused(&v.guardian, &false, &true);
+    let now = v.t.env.ledger().timestamp();
+    assert_eq!(c.get_state().exits_open_since, now + 10 * DAY);
+}
+
+#[test]
+fn many_short_pauses_share_one_budget() {
+    let mut v = vault();
+    let c = v.c();
+    let (mut closed, days) = (0, 180);
+    for _ in 0..days * 2 {
+        let _ = c.try_set_paused(&v.guardian, &false, &true);
+        let state = c.get_state();
+        if state.exits_open_since > v.t.env.ledger().timestamp() {
+            closed += 1;
+        }
+        v.t.advance_time(DAY / 2);
+        c.set_paused(&v.guardian, &false, &false);
+    }
+    // 14 days, plus 14 for each 90 days since the first pause.
+    assert!((28..=84).contains(&closed), "{closed} half days closed");
 }
 
 #[test]
@@ -157,4 +233,17 @@ fn an_action_is_checked_again_at_execution() {
     c.execute_action(&high);
     let stale = c.try_execute_action(&low);
     assert_vault_error(stale, VaultError::InvalidConfig);
+}
+
+#[test]
+fn listed_markets_are_bounded() {
+    let mut v = vault();
+    let curator = v.curator.clone();
+    // Listing does not call the controller, so the hubs need not exist.
+    for hub_id in 1..=MAX_MARKETS {
+        v.run(&curator, Action::RaiseCap(hub(hub_id), U));
+    }
+    let extra = Action::RaiseCap(hub(MAX_MARKETS + 1), U);
+    let full = v.c().try_submit_action(&curator, &extra);
+    assert_vault_error(full, VaultError::LimitReached);
 }

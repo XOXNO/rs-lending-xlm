@@ -108,7 +108,7 @@ Every payload is a map. Deposits and withdrawals emit the OpenZeppelin SEP-56 `D
 | `MarketCap`<br>`["vault", "market_cap", <market: MarketId>]` | `cap: Option<i128>` | Executed cap raise, decrease_cap, remove_market (`None`). |
 | `ActionQueued`<br>`["vault", "action_queued", <id: u64>]` | `unlock_ts: u64, action: Action` | submit_action. Full action payload. |
 | `ActionClosed`<br>`["vault", "action_closed", <id: u64>]` | `executed: bool` | execute_action (`true`). veto_action, decrease_cap, and replacement by a newer action (`false`). |
-| `Paused`<br>`["vault", "paused"]` | `deposits: bool, withdrawals: bool` | set_paused. |
+| `Paused`<br>`["vault", "paused"]` | `deposits: bool, exits_open_since: u64` | set_paused. A time later than the ledger time means that withdrawals reopen then. |
 | `SettingsUpdated`<br>`["vault", "settings"]` | `settings: Settings` | set_settings. |
 | `WithdrawLimitUpdated`<br>`["vault", "withdraw_limit"]` | `limit: RateLimit` | Executed `SetWithdrawLimit`. |
 | `FeesUpdated`<br>`["vault", "fees"]` | `fees: FeeConfig` | Executed `SetFees`. |

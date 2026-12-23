@@ -156,7 +156,7 @@ vault::execute_action | caller-auth | INV-VAULT-04 | No signature is needed. The
 vault::veto_action | caller-auth | INV-VAULT-04, INV-VAULT-05 | Guardian, curator, or owner; owner only for a guardian change. It only cancels.
 vault::decrease_cap | caller-auth | INV-VAULT-04, INV-VAULT-05 | Guardian, curator, or owner. It only lowers a cap and cancels queued raises.
 vault::remove_market | caller-auth | INV-VAULT-01, INV-VAULT-05 | Curator or owner. Rejects a market that has a cap or holds assets.
-vault::set_paused | caller-auth | INV-VAULT-04, INV-VAULT-05 | Guardian, curator, or owner. A withdrawal pause also blocks every timelocked action.
+vault::set_paused | caller-auth | INV-VAULT-04, INV-VAULT-05, INV-VAULT-06 | Guardian, curator, or owner. A withdrawal pause also blocks every timelocked action. It ends when the shared pause budget is empty.
 vault::set_settings | caller-auth | INV-VAULT-05 | Curator or owner. Changes entry limits, the idle reserve, and auto-supply. None of them limits an exit.
 vault::set_allocator | caller-auth | INV-VAULT-05 | Curator or owner. The allocator count is bounded.
 vault::set_whitelist | caller-auth | INV-VAULT-05 | Curator or owner. The whitelist limits deposits and share receivers, never exits.

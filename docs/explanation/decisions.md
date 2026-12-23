@@ -416,7 +416,9 @@ The factory pins the code, controller, protocol admin, and protocol fee. The
 deployer chooses all other values within the bounds that the vault checks.
 
 **Trade-off:** Holders trust the curator to select markets and the guardian to
-use the withdrawal pause correctly. A withdrawal pause has no time limit. It
+use the withdrawal pause correctly. Withdrawal pauses share a budget of 14 days
+that refills in 90 days of open withdrawals. The limit binds the owner too, so
+an emergency longer than the budget cannot keep withdrawals closed. A pause
 blocks every timelocked action, so it cannot hide a change from holders.
 An immutable vault cannot receive a fix.
 

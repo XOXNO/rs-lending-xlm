@@ -2,6 +2,7 @@
 name = "xoxno-vault"
 version = "0.1.0"
 edition = "2021"
+autotests = false
 license = "MIT"
 
 [lib]
@@ -15,3 +16,6 @@ pool-interface = { path = "../../interfaces/pool" }
 vault-interface = { path = "../../interfaces/vault" }
 soroban-sdk = { workspace = true }
 stellar-tokens = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

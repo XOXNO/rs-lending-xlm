@@ -22,7 +22,7 @@ use crate::markets::position;
 use crate::state::{
     next_action_id, pending_actions, save_pending_actions, set_whitelisted, Action, Bucket, Market,
     PendingAction, State, MAX_ALLOCATORS, MAX_DECIMALS_OFFSET, MAX_MARKETS, MAX_PENDING_ACTIONS,
-    MAX_TIMELOCK_SECS, MIN_DECIMALS_OFFSET, MIN_TIMELOCK_SECS,
+    MAX_TIMELOCK_SECS, MIN_DECIMALS_OFFSET, MIN_PAUSE_BUDGET_SECS, MIN_TIMELOCK_SECS, PAUSE_BUDGET,
 };
 
 pub(crate) fn init(e: &Env, params: VaultParams, protocol: ProtocolConfig) {
@@ -58,6 +58,7 @@ pub(crate) fn init(e: &Env, params: VaultParams, protocol: ProtocolConfig) {
         timelock_delay: params.timelock_delay,
         deposits_paused: false,
         exits_open_since: 0,
+        pause_budget: Bucket::full(e, &PAUSE_BUDGET),
         markets: Vec::new(e),
         accounts: Map::new(e),
         last_accrual_ts: e.ledger().timestamp(),
@@ -74,7 +75,7 @@ fn validate_settings(e: &Env, s: &Settings) {
 }
 
 fn validate_limit(e: &Env, limit: &RateLimit) {
-    let valid = limit.cap == 0 || (limit.cap > 0 && limit.window_secs > 0);
+    let valid = limit.cap >= 0 && (limit.cap == 0 || limit.window_secs > 0);
     assert_with_error!(e, valid, VaultError::InvalidConfig);
 }
 
@@ -146,8 +147,8 @@ fn validate_action(e: &Env, s: &State, action: &Action) {
 pub(crate) fn execute_action(e: &Env, id: u64) {
     let action = close_action(e, id, true);
     let (mut s, _) = open(e);
-    // Holders who disagree need open withdrawals for one full delay. A paused
-    // vault has `exits_open_since == u64::MAX` and never passes. A guardian
+    // Holders who disagree need open withdrawals for one full delay. During a
+    // pause that delay starts when withdrawals reopen. A guardian
     // change is exempt, or a hostile guardian could block it with pauses.
     let exits_ready = match action.action {
         Action::SetGuardian(_) => 0,
@@ -261,15 +262,34 @@ pub(crate) fn set_paused(e: &Env, caller: &Address, deposits: bool, withdrawals:
     let mut s = load(e);
     s.require_guardian(e, caller);
     s.deposits_paused = deposits;
-    if withdrawals {
-        s.exits_open_since = u64::MAX;
-    } else if s.withdrawals_paused() {
-        s.exits_open_since = e.ledger().timestamp();
+    let now = e.ledger().timestamp();
+    match (s.withdrawals_paused(e), withdrawals) {
+        (false, true) => {
+            let budget = s.pause_budget.level(e, &PAUSE_BUDGET);
+            let enough = budget >= MIN_PAUSE_BUDGET_SECS;
+            assert_with_error!(e, enough, VaultError::PauseBudgetLow);
+            // The pause may use the whole budget. It refills from the end.
+            s.exits_open_since = now + budget as u64;
+            s.pause_budget = Bucket {
+                available: 0,
+                updated_ts: s.exits_open_since,
+            };
+        }
+        (true, false) => {
+            // The unused part goes back to the budget.
+            s.pause_budget = Bucket {
+                available: i128::from(s.exits_open_since - now),
+                updated_ts: now,
+            };
+            s.exits_open_since = now;
+        }
+        // A repeated pause does not extend the current one.
+        _ => {}
     }
     s.save(e);
     Paused {
         deposits,
-        withdrawals,
+        exits_open_since: s.exits_open_since,
     }
     .publish(e);
 }

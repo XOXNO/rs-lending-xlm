@@ -17,7 +17,8 @@ pub use events::*;
 pub use markets::Allocation;
 pub use state::{
     Action, Bucket, Market, PendingAction, State, MAX_ALLOCATORS, MAX_DECIMALS_OFFSET, MAX_MARKETS,
-    MAX_PENDING_ACTIONS, MAX_TIMELOCK_SECS, MIN_DECIMALS_OFFSET, MIN_TIMELOCK_SECS,
+    MAX_PENDING_ACTIONS, MAX_TIMELOCK_SECS, MIN_DECIMALS_OFFSET, MIN_PAUSE_BUDGET_SECS,
+    MIN_TIMELOCK_SECS, PAUSE_BUDGET,
 };
 
 use common::ttl::renew_instance;
@@ -192,6 +193,8 @@ impl XoxnoVault {
         admin::remove_market(&e, &caller, &market);
     }
 
+    /// Pauses or reopens each direction. A withdrawal pause ends on its own when
+    /// the pause budget runs out, with no transaction.
     pub fn set_paused(e: Env, caller: Address, deposits: bool, withdrawals: bool) {
         admin::set_paused(&e, &caller, deposits, withdrawals);
     }
@@ -290,3 +293,7 @@ impl FungibleTotalSupply for XoxnoVault {}
 
 #[contractimpl(contracttrait)]
 impl FungibleBurnable for XoxnoVault {}
+
+#[cfg(test)]
+#[path = "../tests/unit.rs"]
+mod unit;

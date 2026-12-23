@@ -746,6 +746,25 @@ Each privileged call authorizes a stored role. The vault asset leaves only
 through a share burn or a supply to a listed market. When the whitelist is
 enabled, only listed users can deposit or receive shares by transfer.
 
+<a id="inv-vault-06"></a>
+
+### INV-VAULT-06 — A withdrawal pause always ends
+
+A pause sets the time at which withdrawals reopen. That time is at most 14 days
+later and cannot be extended. All roles share one pause budget, which refills only
+while withdrawals are open. After an empty budget, a new pause needs more than
+six days of open withdrawals.
+
+<a id="inv-vault-07"></a>
+
+### INV-VAULT-07 — A stored account ID always names a live account
+
+The vault stores an ID only from a successful supply. The controller deletes an
+account and burns its NFT only when no position is left
+([INV-STOR-03](#inv-stor-03)). The vault has no debt, so only its own withdrawal
+can remove its last position. The vault checks the account after each withdrawal
+and removes the ID in the same transaction.
+
 ## Sources
 
 The [endpoint source map](endpoints.md#source-map) locates the source of each

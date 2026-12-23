@@ -1,4 +1,4 @@
-use soroban_sdk::testutils::Address as _;
+use soroban_sdk::testutils::{Address as _, Events as _};
 use soroban_sdk::{vec, Address};
 use xoxno_vault::{Action, VaultError, MAX_ALLOCATORS};
 
@@ -92,8 +92,13 @@ fn allocators_are_bounded_and_unique() {
     let extra = Address::generate(&v.t.env);
     let full = c.try_set_allocator(&v.curator, &extra, &true);
     assert_vault_error(full, VaultError::LimitReached);
+    c.set_allocator(&v.curator, &extra, &false);
+    assert_eq!(c.get_state().allocators.len(), MAX_ALLOCATORS);
     c.set_allocator(&v.curator, &v.allocator, &false);
     assert!(!c.get_state().allocators.contains(&v.allocator));
+    // Removing an unknown address must not add it.
+    c.set_allocator(&v.curator, &extra, &false);
+    assert!(!c.get_state().allocators.contains(&extra));
 }
 
 #[test]
@@ -153,4 +158,32 @@ rejected_constructor! {
             p.allocators.push_back(p.owner.clone());
         }
     };
+}
+
+#[test]
+fn role_and_cap_changes_are_published() {
+    let (v, _, _) = two_hubs();
+    let c = v.c();
+    let count = || {
+        let events = v.t.env.events().all().filter_by_contract(&v.id);
+        events.events().len()
+    };
+    c.set_curator(&v.owner);
+    assert_eq!(count(), 1);
+    c.set_allocator(&v.owner, &v.guardian, &true);
+    assert_eq!(count(), 1);
+    c.decrease_cap(&v.guardian, &hub(1), &(1000 * U));
+    assert_eq!(count(), 1);
+    c.set_paused(&v.guardian, &true, &true);
+    assert_eq!(count(), 1);
+}
+
+#[test]
+fn the_allocator_curator_and_owner_can_reallocate() {
+    let (v, _, _) = two_hubs();
+    for caller in [&v.allocator, &v.curator, &v.owner] {
+        v.c().reallocate(caller, &v.leg(1, -U));
+    }
+    let guardian = v.c().try_reallocate(&v.guardian, &v.leg(1, -U));
+    assert_vault_error(guardian, VaultError::Unauthorized);
 }

@@ -10,7 +10,7 @@ values.
 | Custody | Idle assets in the vault. Supplied assets in one controller account per spoke |
 | Upgrade | None. See [ADR-0024](../../docs/explanation/decisions.md#adr-0024) |
 | Errors | `VaultError` 901–920, in the [error reference](../../docs/reference/errors.md#vault) |
-| Rules | [INV-VAULT-01 to INV-VAULT-05](../../docs/reference/invariants.md#vault) |
+| Rules | [INV-VAULT-01 to INV-VAULT-07](../../docs/reference/invariants.md#vault) |
 | Tests | `cargo test -p test-harness --test vault`, against the real controller and pool |
 
 ## Roles
@@ -39,8 +39,34 @@ No role can send the vault asset to an address that it chooses.
 - `set_settings` cannot limit an exit. A withdrawal limit is a timelocked
   action. A strict limit can still make a full exit longer than one delay.
 
-A guardian, curator, or owner can pause withdrawals with no time limit. Holders
-cannot exit during that pause. The vault is therefore not free of custody risk.
+A guardian, curator, or owner can pause withdrawals. All pauses share one
+budget:
+
+- A new vault has 14 days of budget. A pause ends when the budget is empty.
+  Withdrawals then reopen at once. No transaction is necessary.
+- A pause that starts during a pause does not extend it.
+- An early unpause returns the unused time.
+- The budget refills from zero to 14 days in 90 days of open withdrawals. A new
+  pause needs one day of budget, thus more than six open days after an empty
+  budget.
+- `get_state` shows the reopening time as `exits_open_since`.
+
+Holders cannot exit during a pause. The vault is therefore not free of custody
+risk. The lending protocol can also pause a market, and the vault cannot limit
+that pause.
+
+## Controller accounts
+
+The vault holds one controller account for each spoke. The account ID is the ID
+of its position NFT.
+
+- A supply without an account sends ID 0. The controller mints the NFT and
+  returns the new ID, which the vault stores.
+- The controller burns the NFT in the call that closes the last position. The
+  vault checks the account after each withdrawal and then removes the ID.
+- An exit that takes the full value of a market closes that position.
+- The last holder can leave a few asset units that belong to the virtual
+  shares. The account then stays open, and the next supply uses it again.
 
 ## Fees
 

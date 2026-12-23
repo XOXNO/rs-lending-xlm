@@ -162,7 +162,8 @@ fn try_withdraw(e: &Env, s: &mut State, market: &MarketId, amount: i128) -> bool
     if !matches!(result, Ok(Ok(_))) {
         return false;
     }
-    // The controller deletes an account with its last position.
+    // The controller burns the account NFT with its last position, in the same
+    // call. The next supply must then open a new account.
     if !controller.account_exists(&account_id) {
         s.accounts.remove(market.spoke_id);
     }
@@ -198,7 +199,14 @@ fn pull(e: &Env, s: &mut State, needed: i128) -> bool {
         }
         let p = position(e, s, &market.id);
         let amount = p.assets.min(p.room).min(needed - held);
-        if amount > 0 && try_withdraw(e, s, &market.id, amount) {
+        // A request for the whole value closes the position. An exact amount
+        // could leave a part below one asset unit, and with it the account NFT.
+        let request = if amount == p.assets {
+            i128::MAX
+        } else {
+            amount
+        };
+        if amount > 0 && try_withdraw(e, s, &market.id, request) {
             held = idle(e, s);
         }
     }
