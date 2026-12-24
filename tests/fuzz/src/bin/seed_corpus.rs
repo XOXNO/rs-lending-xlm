@@ -626,6 +626,52 @@ fn pack_flow_strategy(_f: &ExtractedFields) -> Vec<Vec<u8>> {
     ]
 }
 
+/// Each input is one configuration chunk and then 4-byte vault operations.
+fn pack_vault(_f: &ExtractedFields) -> Vec<Vec<u8>> {
+    let seq = |chunks: &[[u8; 4]]| chunks.concat();
+    vec![
+        // Every operation, with every fee.
+        seq(&[
+            [0x7f, 30, 0x30, 0],
+            [0, 0, 1, 7],
+            [2, 1, 2, 9],
+            [5, 0, 3, 1],
+            [6, 1, 4, 2],
+            [7, 0, 40, 0],
+            [8, 0, 5, 5],
+            [9, 0, 0, 0],
+            [11, 0, 0, 40],
+            [3, 0, 6, 6],
+            [4, 1, 7, 7],
+            [10, 3, 0, 0],
+            [1, 2, 8, 8],
+        ]),
+        // Auto-supply with every entry and exit limit.
+        seq(&[
+            [0, 0, 0x3f, 0x09],
+            [0, 0, 1, 1],
+            [0, 1, 2, 2],
+            [5, 1, 9, 9],
+            [7, 0, 90, 1],
+            [3, 0, 3, 3],
+            [11, 0, 0, 9],
+            [4, 1, 4, 4],
+            [5, 2, 5, 5],
+        ]),
+        // The largest exit fee, paid to the partner in shares.
+        seq(&[
+            [0x32, 100, 0x70, 0x03],
+            [0, 0, 0, 3],
+            [8, 0, 0, 9],
+            [1, 1, 1, 4],
+            [11, 1, 1, 1],
+            [4, 0, 2, 2],
+            [2, 2, 3, 3],
+            [3, 1, 4, 1],
+        ]),
+    ]
+}
+
 fn write_corpus(target: &str, inputs: Vec<Vec<u8>>, out_dir: &Path) -> std::io::Result<usize> {
     let target_dir = out_dir.join(target);
     fs::create_dir_all(&target_dir)?;
@@ -732,6 +778,7 @@ fn main() -> std::io::Result<()> {
         ("rates_and_index", pack_rates_and_index(&merged)),
         ("flow_e2e", pack_flow_e2e(&merged)),
         ("flow_strategy", pack_flow_strategy(&merged)),
+        ("vault", pack_vault(&merged)),
         ("pool_native", pack_pool_native(&merged)),
     ];
 
@@ -852,6 +899,10 @@ mod tests {
             assert!(source.contains("const OP_WIDTH: usize = 5;"));
             assert!(inputs.iter().all(|b| !b.is_empty() && b.len() % 5 == 0));
         }
+        assert!(include_str!("../../fuzz_targets/vault.rs").contains("const OP_WIDTH: usize = 4;"));
+        assert!(pack_vault(&fields)
+            .iter()
+            .all(|b| b.len() > 4 && b.len() % 4 == 0));
     }
 
     #[test]
@@ -869,6 +920,18 @@ mod tests {
             (
                 pack_pool_native(&fields),
                 include_bytes!("../../seeds/pool_native/structured").as_slice(),
+            ),
+            (
+                pack_vault(&fields),
+                include_bytes!("../../seeds/vault/all_ops").as_slice(),
+            ),
+            (
+                pack_vault(&fields),
+                include_bytes!("../../seeds/vault/auto_supply_limits").as_slice(),
+            ),
+            (
+                pack_vault(&fields),
+                include_bytes!("../../seeds/vault/partner_exit_fee").as_slice(),
             ),
         ] {
             assert!(inputs.iter().any(|bytes| bytes == seed));
