@@ -28,8 +28,8 @@ pub const MIN_WITHDRAW_LIMIT_BPS: u32 = 500;
 pub const MAX_WITHDRAW_LIMIT_BPS: u32 = 2_500;
 pub const WITHDRAW_WINDOW_SECS: u64 = 86_400;
 /// The virtual shares are `10^offset`. A small offset weakens the defence
-/// against share-price inflation by donation.
-pub const MIN_DECIMALS_OFFSET: u32 = 3;
+/// against share-price inflation by donation, and makes one share coarse.
+pub const MIN_DECIMALS_OFFSET: u32 = 6;
 pub const MAX_DECIMALS_OFFSET: u32 = 10;
 
 pub(crate) const MAX_MGMT_FEE_BPS: u32 = 500;

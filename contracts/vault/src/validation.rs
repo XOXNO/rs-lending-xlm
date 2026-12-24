@@ -25,6 +25,10 @@ pub(crate) fn validate_params(e: &Env, params: &VaultParams, protocol: &Protocol
     assert_with_error!(e, valid, VaultError::InvalidConfig);
     let few = params.allocators.len() <= MAX_ALLOCATORS;
     assert_with_error!(e, few, VaultError::LimitReached);
+    // A revocation removes one entry, so a duplicate would keep the role.
+    let mut listed = params.allocators.iter().enumerate();
+    let distinct = listed.all(|(i, a)| params.allocators.first_index_of(&a) == Some(i as u32));
+    assert_with_error!(e, distinct, VaultError::InvalidConfig);
 }
 
 pub(crate) fn validate_fees(e: &Env, fees: &FeeConfig) {
@@ -46,7 +50,6 @@ pub(crate) fn validate_settings(e: &Env, s: &Settings) {
     let limit = &s.deposit_limit;
     let valid = s.tvl_cap >= 0
         && s.min_idle_reserve >= 0
-        && s.auto_supply_threshold >= 0
         && limit.cap >= 0
         && (limit.cap == 0 || limit.window_secs > 0);
     assert_with_error!(e, valid, VaultError::InvalidConfig);

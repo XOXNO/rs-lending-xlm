@@ -211,7 +211,10 @@ fn a_new_withdrawal_limit_waits_for_the_delay() {
     let curator = v.curator.clone();
     v.run(&curator, limit(500, 1));
     assert_eq!(v.c().max_withdraw(&user), 5 * U);
+    // A higher limit starts at the level of the old one and refills in a day.
     v.run(&curator, limit(2500, 1));
+    assert_eq!(v.c().max_withdraw(&user), 5 * U);
+    v.t.advance_time(DAY);
     assert_eq!(v.c().max_withdraw(&user), 25 * U);
     v.run(&curator, limit(0, 0));
     assert_eq!(v.c().max_withdraw(&user), 100 * U);

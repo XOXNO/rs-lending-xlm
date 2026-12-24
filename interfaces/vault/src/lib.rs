@@ -33,10 +33,8 @@ pub struct FeeConfig {
     pub mgmt_partner_bps: u32,
     /// Partner part of the performance fee left after the protocol part.
     pub perf_partner_bps: u32,
+    /// Fee on withdrawn assets, in BPS, minted to `partner_recipient` as shares.
     pub exit_fee_bps: u32,
-    /// `true` leaves the exit fee to the remaining holders. `false` mints it
-    /// to `partner_recipient` as vault shares.
-    pub exit_fee_to_vault: bool,
     pub curator_recipient: Address,
     pub partner_recipient: Address,
 }
@@ -89,11 +87,6 @@ pub struct Settings {
     /// Idle assets that allocations must leave in the vault.
     pub min_idle_reserve: i128,
     pub deposit_limit: RateLimit,
-    pub auto_supply_enabled: bool,
-    /// Market that receives excess idle assets on deposit.
-    pub auto_supply_market: MarketId,
-    /// Idle amount above which a deposit supplies the excess.
-    pub auto_supply_threshold: i128,
     /// Restricts depositors and share receivers to the whitelist.
     pub whitelist_enabled: bool,
 }

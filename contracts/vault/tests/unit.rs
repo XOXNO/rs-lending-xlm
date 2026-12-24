@@ -118,7 +118,6 @@ fn fees(e: &Env) -> FeeConfig {
         mgmt_partner_bps: 10_000,
         perf_partner_bps: 10_000,
         exit_fee_bps: 100,
-        exit_fee_to_vault: true,
         curator_recipient: Address::generate(e),
         partner_recipient: Address::generate(e),
     }

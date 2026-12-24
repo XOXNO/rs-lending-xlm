@@ -38,17 +38,16 @@ vlt_factory_config() {
 vlt_params() {
     jq -nc --arg asset "$SAC_VLT" --arg owner "$ADMIN_ADDR" --arg curator "$DAVE_ADDR" \
         --arg guardian "$BOB_ADDR" --arg allocator "$CAROL_ADDR" --arg gate "$VAULT_GATE" \
-        --argjson market "$(vlt_market)" --argjson delay "$VLT_DELAY" '{
+        --argjson delay "$VLT_DELAY" '{
         name: "E2E Vault", symbol: "e2eVLT", asset: $asset, decimals_offset: 6,
         owner: $owner, curator: $curator, guardian: $guardian, allocators: [$allocator],
         fees: {
             mgmt_fee_bps: 0, perf_fee_bps: 0, hurdle_rate_bps: 0, mgmt_partner_bps: 0,
-            perf_partner_bps: 0, exit_fee_bps: 0, exit_fee_to_vault: true,
+            perf_partner_bps: 0, exit_fee_bps: 0,
             curator_recipient: $curator, partner_recipient: $curator
         },
         settings: {
             tvl_cap: "0", min_idle_reserve: "0", deposit_limit: {cap:"0", window_secs:0},
-            auto_supply_enabled: false, auto_supply_market: $market, auto_supply_threshold: "0",
             whitelist_enabled: false
         },
         withdraw_limit: {bps:0, floor:"0"},

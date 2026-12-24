@@ -9,7 +9,7 @@ use soroban_sdk::{
 use stellar_tokens::fungible::Base;
 use vault_interface::{MarketId, ProtocolConfig, ProtocolFee, Settings, VaultParams};
 
-use crate::actions::cancel_actions;
+use crate::actions::{cancel_actions, owner_only};
 use crate::constants::{MAX_ALLOCATORS, PAUSE_BUDGET};
 use crate::errors::VaultError;
 use crate::events::{
@@ -207,9 +207,13 @@ impl XoxnoVault {
         s.save(e);
     }
 
+    /// Replaces the curator. The allocators and the queued curator actions of
+    /// the old curator end with it, so a hostile curator keeps no power.
     pub fn set_curator(e: &Env, curator: Address) {
         let mut s = load(e);
         s.owner.require_auth();
+        cancel_actions(e, |_, action| !owner_only(action));
+        s.allocators = Vec::new(e);
         s.curator = curator.clone();
         s.save(e);
         emit_role(e, symbol_short!("curator"), curator, true);

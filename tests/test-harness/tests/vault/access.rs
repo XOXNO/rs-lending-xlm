@@ -122,11 +122,10 @@ fn invalid_settings_are_rejected() {
     let v = vault();
     let c = v.c();
     let base = c.get_state().settings;
-    let mut cases = [(); 4].map(|_| base.clone());
+    let mut cases = [(); 3].map(|_| base.clone());
     cases[0].tvl_cap = -1;
     cases[1].min_idle_reserve = -1;
-    cases[2].auto_supply_threshold = -1;
-    cases[3].deposit_limit.cap = 1; // No window.
+    cases[2].deposit_limit.cap = 1; // No window.
     for settings in &cases {
         let result = c.try_set_settings(&v.curator, settings);
         assert_vault_error(result, VaultError::InvalidConfig);
@@ -146,7 +145,7 @@ macro_rules! rejected_constructor {
 rejected_constructor! {
     constructor_rejects_no_timelock: "Error(Contract, #902)", |p, _| p.timelock_delay = 0;
     constructor_rejects_a_long_timelock: "Error(Contract, #902)", |p, _| p.timelock_delay = 31 * DAY;
-    constructor_rejects_a_small_offset: "Error(Contract, #902)", |p, _| p.decimals_offset = 2;
+    constructor_rejects_a_small_offset: "Error(Contract, #902)", |p, _| p.decimals_offset = 5;
     constructor_rejects_a_large_offset: "Error(Contract, #902)", |p, _| p.decimals_offset = 11;
     constructor_rejects_a_high_hurdle: "Error(Contract, #902)", |p, _| p.fees.hurdle_rate_bps = 5_001;
     constructor_rejects_a_high_exit_fee: "Error(Contract, #902)", |p, _| p.fees.exit_fee_bps = 101;

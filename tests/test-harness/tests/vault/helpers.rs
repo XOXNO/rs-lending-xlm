@@ -44,7 +44,6 @@ pub fn no_fees(e: &Env) -> FeeConfig {
         mgmt_partner_bps: 0,
         perf_partner_bps: 0,
         exit_fee_bps: 0,
-        exit_fee_to_vault: true,
         curator_recipient: Address::generate(e),
         partner_recipient: Address::generate(e),
     }
@@ -55,9 +54,6 @@ pub fn open_settings() -> Settings {
         tvl_cap: 0,
         min_idle_reserve: 0,
         deposit_limit: NO_LIMIT,
-        auto_supply_enabled: false,
-        auto_supply_market: hub(1),
-        auto_supply_threshold: 0,
         whitelist_enabled: false,
     }
 }

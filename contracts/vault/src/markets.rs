@@ -181,25 +181,3 @@ fn pull(e: &Env, s: &mut State, needed: i128) -> bool {
     }
     held >= needed
 }
-
-/// Supplies idle assets above the reserve once they pass the threshold. The
-/// assets stay idle when the market cannot take them.
-pub(crate) fn auto_supply(e: &Env, s: &mut State) {
-    if !s.settings.auto_supply_enabled {
-        return;
-    }
-    let id = s.settings.auto_supply_market.clone();
-    let Some(market) = s.market_index(&id).and_then(|i| s.markets.get(i)) else {
-        return;
-    };
-    let idle = idle(e, s);
-    let reserve = s.settings.min_idle_reserve;
-    if idle <= s.settings.auto_supply_threshold.max(reserve) {
-        return;
-    }
-    let room = market.cap - position(e, s, &id).assets;
-    let amount = room.min(idle - reserve);
-    if amount > 0 {
-        try_supply(e, s, &id, amount);
-    }
-}

@@ -22,7 +22,7 @@ Each role also holds the powers of the roles below it, except where noted.
 
 | Role | Immediate powers | Timelocked powers |
 | --- | --- | --- |
-| Owner | Replace the curator, raise the timelock, propose a new owner | Lower the timelock, replace the guardian |
+| Owner | Replace the curator (this also removes the allocators and the queued curator actions), raise the timelock, propose a new owner | Lower the timelock, replace the guardian |
 | Curator | Settings, allocators, whitelist, reward sweep, empty-market removal | Raise caps, change fees, set the withdrawal limit, set the gate |
 | Guardian | Cut caps, pause, veto queued actions | None |
 | Allocator | Move assets between idle and listed markets, order the queue | None |
@@ -32,6 +32,10 @@ The allocator holds none of the guardian powers, and the guardian cannot
 allocate. The protocol admin is separate from every other role.
 
 No role can send the vault asset to an address that it chooses.
+
+A deposit stays idle until an allocator supplies it with `reallocate`. A user
+call never puts assets into a market. Otherwise a depositor could move the vault
+into a market with a pending loss.
 
 ## Holder protection
 
@@ -54,6 +58,8 @@ current assets each day:
 - A holder with most of the shares can need many days to exit. At 5% and a
   small floor, one holder needs about 45 days to withdraw 90%.
 - All holders share the allowed amount.
+- A new limit keeps the level that the holders already used. A higher limit
+  refills over one day.
 
 A guardian, curator, or owner can pause withdrawals. All pauses share one
 budget:
@@ -130,11 +136,12 @@ of its position NFT.
 | --- | --- | --- |
 | Management | 5% a year | Assets, by elapsed time, also below the high-water mark |
 | Performance | 30% | Share-price gains above the high-water mark |
-| Hurdle | 50% a year | Growth of the mark before the performance fee applies |
+| Hurdle | 50% a year | Growth of the mark before the performance fee applies. It compounds at each accrual |
 | Exit | 1% | Gross assets withdrawn |
 
-All fees are paid in shares. The protocol takes its share first, then the
-partner, then the curator. The protocol floor applies even when the curator
+All fees are paid in shares. The partner recipient gets the whole exit fee. For
+the other fees, the protocol takes its share first, then the partner, then the
+curator. The protocol floor applies even when the curator
 performance fee is lower.
 
 The protocol admin can change the protocol fee without delay. A change does not
@@ -146,6 +153,16 @@ An exit takes idle assets first, then each market in queue order. The vault
 reads the pool's cash and utilization ceiling to size each withdrawal. It skips
 a market that cannot pay. `max_withdraw` reports the total that is available.
 An exit that touches many spokes can exceed the transaction limits. Split it.
+`max_withdraw` and `max_redeem` do not include those limits.
+
+**Pending losses.** The lending pool records a bad debt only when someone writes
+it off. The share price does not show the loss before that. A holder can exit at
+the full price, and the remaining holders then carry the loss. The holder can
+also trigger the write-off and deposit again in one transaction. A withdrawal
+limit reduces the total amount that can leave. It does not stop a holder who has
+less than the limit, or who deposited on the same day. Lenders in the pool have
+the same risk. The guardian must pause deposits, and an allocator must leave the
+market, as soon as a loss is likely.
 
 The rate limits count net flow. A deposit adds to the withdrawal level, and a
 withdrawal adds to the deposit level.
@@ -158,4 +175,6 @@ withdrawal adds to the deposit level.
 | Positions in one spoke | The controller position limit, at most 5 |
 | Allocators | 4 |
 | Pending actions | 16 |
-| Decimals offset | 3 to 10 |
+| Decimals offset | 6 to 10 |
+| Asset | It must deliver the full amount of each transfer. A deposit of an asset with a transfer fee fails |
+| Signed `mint` | The asset cost rises with interest, so a wallet signature for an exact amount can expire. Use `deposit` |

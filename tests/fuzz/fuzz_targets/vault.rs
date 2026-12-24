@@ -59,13 +59,13 @@ fn setup(config: [u8; OP_WIDTH]) -> Fixture {
         spoke_id: 1,
     });
     let usdc = t.resolve_asset("USDC");
-    let [fees, exit, limits, supply] = config;
+    let [fees, exit, limits, _] = config;
     let on = |bits: u8, bit: u8| u32::from(bits >> bit & 1);
     let params = VaultParams {
         name: String::from_str(&e, "Vault"),
         symbol: String::from_str(&e, "V"),
         asset: usdc.clone(),
-        decimals_offset: 3 + u32::from(limits >> 4) % 8,
+        decimals_offset: 6 + u32::from(limits >> 4) % 5,
         owner: admin.clone(),
         curator: admin.clone(),
         guardian: admin.clone(),
@@ -77,7 +77,6 @@ fn setup(config: [u8; OP_WIDTH]) -> Fixture {
             mgmt_partner_bps: on(fees, 3) * 2_500,
             perf_partner_bps: on(fees, 4) * 10_000,
             exit_fee_bps: u32::from(exit) % 101,
-            exit_fee_to_vault: exit >= 128,
             curator_recipient: recipients[0].clone(),
             partner_recipient: recipients[1].clone(),
         },
@@ -88,9 +87,6 @@ fn setup(config: [u8; OP_WIDTH]) -> Fixture {
                 cap: i128::from(on(limits, 2)) * 5_000 * U,
                 window_secs: DAY,
             },
-            auto_supply_enabled: on(supply, 0) == 1,
-            auto_supply_market: hubs[usize::from(supply >> 1 & 1)].clone(),
-            auto_supply_threshold: i128::from(supply >> 2) * U,
             whitelist_enabled: false,
         },
         withdraw_limit: WithdrawLimit {

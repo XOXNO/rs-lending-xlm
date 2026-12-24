@@ -428,6 +428,9 @@ blocks every timelocked action, so it cannot hide a change from holders.
 A withdrawal limit is a part of the current assets, from 5% to 25% each day, so
 it cannot replace a pause.
 An immutable vault cannot receive a fix.
+The vault computes accrued indexes with the same shared code as the pool, but the
+pool can be upgraded. Each pool or controller upgrade must therefore pass the
+vault tests, or a live vault can misprice its shares.
 
 ## Verification boundaries
 

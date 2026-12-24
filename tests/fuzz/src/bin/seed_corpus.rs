@@ -646,7 +646,7 @@ fn pack_vault(_f: &ExtractedFields) -> Vec<Vec<u8>> {
             [10, 3, 0, 0],
             [1, 2, 8, 8],
         ]),
-        // Auto-supply with every entry and exit limit.
+        // Every entry and exit limit.
         seq(&[
             [0, 0, 0x3f, 0x09],
             [0, 0, 1, 1],
@@ -927,7 +927,7 @@ mod tests {
             ),
             (
                 pack_vault(&fields),
-                include_bytes!("../../seeds/vault/auto_supply_limits").as_slice(),
+                include_bytes!("../../seeds/vault/entry_exit_limits").as_slice(),
             ),
             (
                 pack_vault(&fields),

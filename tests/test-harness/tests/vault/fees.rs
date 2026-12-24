@@ -22,16 +22,13 @@ fn assets_present_before_the_first_deposit_pay_no_performance_fee() {
 
 #[test]
 fn a_same_ledger_donation_after_a_full_exit_charges_no_principal() {
-    let mut v = vault_with(|p, _| {
-        p.fees.perf_fee_bps = 2000;
-        p.fees.exit_fee_bps = 10;
-    });
+    let mut v = vault_with(|p, _| p.fees.perf_fee_bps = 2000);
     let first = v.user(1000 * U);
     v.deposit(&first, 1000 * U);
     v.t.advance_time(5);
-    // The exit fee stays behind with no holders.
     v.redeem_all(&first);
     assert_eq!(v.c().total_supply(), 0);
+    // Assets that belong to no holder.
     v.donate(U);
 
     let next = v.user(1000 * U);
@@ -162,7 +159,6 @@ fn a_queued_fee_change_keeps_the_live_protocol_fee() {
 fn an_exit_fee_recipient_that_cannot_hold_the_asset_blocks_nobody() {
     let v = vault_with(|p, _| {
         p.fees.exit_fee_bps = 100;
-        p.fees.exit_fee_to_vault = false;
         // A classic account with no trustline.
         p.fees.partner_recipient = Address::from_str(
             p.asset.env(),
@@ -177,19 +173,9 @@ fn an_exit_fee_recipient_that_cannot_hold_the_asset_blocks_nobody() {
 }
 
 #[test]
-fn an_exit_fee_left_in_the_vault_goes_to_the_other_holders() {
-    let v = vault_with(|p, _| p.fees.exit_fee_bps = 100);
-    let (stays, leaves) = (v.user(1000 * U), v.user(1000 * U));
-    v.deposit(&stays, 1000 * U);
-    v.deposit(&leaves, 1000 * U);
-    v.redeem_all(&leaves);
-    assert!((v.value(&stays) - 1010 * U).abs() < U / 1000);
-}
-
-#[test]
 fn a_donation_cannot_overflow_the_price_of_an_empty_vault() {
     let v = vault_with(|p, _| {
-        p.decimals_offset = 3;
+        p.decimals_offset = 6;
         p.fees.perf_fee_bps = 2000;
         p.fees.hurdle_rate_bps = 5000;
     });
@@ -239,7 +225,6 @@ fn a_recipient_with_no_share_gets_no_mint_event() {
 fn an_exit_pays_exactly_its_fee_to_the_partner() {
     let v = vault_with(|p, _| {
         p.fees.exit_fee_bps = 100;
-        p.fees.exit_fee_to_vault = false;
     });
     let user = v.user(1000 * U);
     let shares = v.deposit(&user, 1000 * U);

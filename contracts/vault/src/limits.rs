@@ -58,6 +58,15 @@ impl Bucket {
         }
     }
 
+    /// Level to start `new` with. A changed limit must not give back what the
+    /// holders already used.
+    pub(crate) fn carried(&self, e: &Env, old: &RateLimit, new: &RateLimit) -> Self {
+        Self {
+            available: self.level(e, old).min(new.cap),
+            updated_ts: e.ledger().timestamp(),
+        }
+    }
+
     pub(crate) fn take(&mut self, e: &Env, limit: &RateLimit, amount: i128) {
         let level = self.level(e, limit);
         require_within_limit(e, amount, level);

@@ -708,6 +708,9 @@ round the user's input up. Each market value is the floored payout of the pool
 at current indexes. A market leaves the list only when its cap is zero and it
 holds no assets, so no listed value can disappear from the share price.
 
+The vault mints shares only for assets that it received. It measures its own
+balance before and after the transfer.
+
 <a id="inv-vault-02"></a>
 
 ### INV-VAULT-02 — Fees apply to gains, never to principal
@@ -715,8 +718,9 @@ holds no assets, so no listed value can disappear from the share price.
 The share price and the high-water mark both use
 `(assets + 1) / (supply + virtual shares)`. When no shares exist, the mark
 restarts at the current price. Every entry, exit, harvest, and fee change
-accrues fees first. The management fee grows with time and does not depend on
-the number of harvests. One accrual charges at most one year.
+accrues fees first. The management fee grows with time. More harvests can make
+it slightly smaller, never larger. An exit fee goes to the partner recipient in
+shares. It never stays in the price, so an exit in steps pays the full fee. One accrual charges at most one year.
 
 <a id="inv-vault-03"></a>
 
@@ -725,7 +729,7 @@ the number of harvests. One accrual charges at most one year.
 An exit uses idle assets, then the markets in queue order. It limits each
 withdrawal to the pool's cash and utilization ceiling. It skips a market that
 the controller rejects. Exit fees are paid in shares, so a fee recipient
-cannot block an exit. A failed auto-supply leaves the assets idle.
+cannot block an exit.
 
 <a id="inv-vault-04"></a>
 
@@ -736,7 +740,10 @@ guardian wait for the timelock. The delay is 1 to 30 days. Execution also needs
 withdrawals to be open for one full delay. A guardian change is exempt from
 the open-withdrawal rule, and only the owner can veto it. A cap cut cancels
 every queued raise of that market. An executed action cancels the older queued
-actions that set the same value.
+actions that set the same value. A changed withdrawal limit keeps the level that
+holders already used.
+
+A new curator starts with no allocators and no queued curator actions.
 
 <a id="inv-vault-05"></a>
 
@@ -745,6 +752,9 @@ actions that set the same value.
 Each privileged call authorizes a stored role. The vault asset leaves only
 through a share burn or a supply to a listed market. When the whitelist is
 enabled, only listed users can deposit or receive shares by transfer.
+
+Only an allocator, the curator, or the owner can put assets into a market. A
+deposit stays idle.
 
 <a id="inv-vault-06"></a>
 

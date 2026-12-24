@@ -13,11 +13,11 @@ use stellar_tokens::vault::{emit_deposit, emit_withdraw};
 use crate::events::ExitFee;
 use crate::fees::{due_fees, exit_fee, gross_up, mint_fee};
 use crate::guards::{
-    require_backed, require_deposits_open, require_positive, require_tvl_room,
+    require_backed, require_deposits_open, require_positive, require_received, require_tvl_room,
     require_withdrawals_open,
 };
 use crate::limits::exit_limit;
-use crate::markets::{auto_supply, ensure_idle, holdings};
+use crate::markets::{ensure_idle, holdings};
 use crate::types::{Accrual, Amounts, ExitAmounts, Price, Snapshot, State};
 use crate::{XoxnoVault, XoxnoVaultArgs, XoxnoVaultClient};
 
@@ -138,13 +138,14 @@ fn enter(
 
     let token = TokenClient::new(e, &s.asset);
     let vault = e.current_contract_address();
+    let before = token.balance(&vault);
     if operator == from {
         token.transfer(from, &vault, &assets);
     } else {
         token.transfer_from(operator, from, &vault, &assets);
     }
+    require_received(e, token.balance(&vault) - before, assets);
     TotalSupply::mint(e, receiver, shares);
-    auto_supply(e, &mut s);
     s.save(e);
     emit_deposit(e, operator, from, receiver, assets, shares);
     Amounts { assets, shares }
@@ -180,12 +181,11 @@ fn exit(
     emit_burn(e, owner, shares);
     let fee = gross - net;
     if fee > 0 {
-        if !s.fees.exit_fee_to_vault {
-            // The fee is paid in shares. A payout in the asset would fail for
-            // a recipient that cannot hold it, and block every withdrawal.
-            let fee_shares = price.to_shares(e, Floor, fee);
-            mint_fee(e, &s.fees.partner_recipient, fee_shares);
-        }
+        // The fee is paid in shares. A payout in the asset would fail for a
+        // recipient that cannot hold it, and block every withdrawal. A fee left
+        // in the price would go back in part to an owner who exits in steps.
+        let fee_shares = price.to_shares(e, Floor, fee);
+        mint_fee(e, &s.fees.partner_recipient, fee_shares);
         ExitFee {
             owner: owner.clone(),
             assets: fee,

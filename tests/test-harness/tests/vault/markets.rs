@@ -33,31 +33,6 @@ fn a_withdrawal_skips_a_paused_listing() {
 }
 
 #[test]
-fn auto_supply_moves_the_excess_and_never_blocks_a_deposit() {
-    let mut v = vault();
-    v.list(1, 150 * U);
-    v.settings(|s| {
-        s.auto_supply_enabled = true;
-        s.min_idle_reserve = 10 * U;
-        s.auto_supply_threshold = 20 * U;
-    });
-    let user = v.user(1000 * U);
-    v.deposit(&user, 15 * U);
-    assert_eq!(v.balance(&v.id), 15 * U);
-    v.deposit(&user, 85 * U);
-    assert_eq!(v.balance(&v.id), 10 * U);
-    // The market takes only what its cap allows.
-    v.deposit(&user, 100 * U);
-    assert!(v.balance(&v.id) >= 50 * U);
-
-    v.t.set_spoke_asset_flags("USDC", false, true, false);
-    let c = v.c();
-    c.withdraw(&(20 * U), &user, &user, &user);
-    v.deposit(&user, 100 * U);
-    assert!(c.total_assets() >= 280 * U - 3);
-}
-
-#[test]
 fn a_sole_holder_can_always_exit_in_full() {
     // Interest makes every market value fractional.
     for step in 1..=12 {
@@ -140,18 +115,6 @@ fn the_account_nft_follows_the_positions() {
     assert_ne!(next, first);
     assert_eq!(v.nft_owner(next), Some(v.id.clone()));
     v.redeem_all(&user);
-    assert_eq!(v.nft_count(), 0);
-}
-
-#[test]
-fn a_failed_supply_opens_no_account() {
-    let mut v = vault();
-    v.list(1, 1000 * U);
-    let user = v.user(100 * U);
-    v.settings(|s| s.auto_supply_enabled = true);
-    v.t.set_spoke_asset_flags("USDC", false, true, false);
-    v.deposit(&user, 100 * U);
-    assert!(v.c().get_state().accounts.is_empty());
     assert_eq!(v.nft_count(), 0);
 }
 

@@ -10,8 +10,9 @@ use crate::errors::VaultError;
 use crate::events::{ActionClosed, ActionQueued, FeesUpdated, GateUpdated, WithdrawLimitUpdated};
 use crate::flows::open;
 use crate::guards::{require_free_slot, require_unlocked, require_veto_right};
+use crate::limits::exit_limit;
 use crate::storage::{next_action_id, pending_actions, save_pending_actions};
-use crate::types::{Action, Bucket, Market, PendingAction};
+use crate::types::{Action, Market, PendingAction, Snapshot};
 use crate::validation::validate_action;
 use crate::{XoxnoVault, XoxnoVaultArgs, XoxnoVaultClient};
 
@@ -21,12 +22,10 @@ impl XoxnoVault {
     /// own immediate entrypoint.
     pub fn submit_action(e: &Env, caller: Address, action: Action) -> u64 {
         let s = load(e);
-        match &action {
-            Action::LowerTimelock(_) | Action::SetGuardian(_) => s.require_owner(e, &caller),
-            Action::RaiseCap(..)
-            | Action::SetFees(_)
-            | Action::SetWithdrawLimit(_)
-            | Action::SetGate(_) => s.require_curator(e, &caller),
+        if owner_only(&action) {
+            s.require_owner(e, &caller);
+        } else {
+            s.require_curator(e, &caller);
         }
         validate_action(e, &s, &action);
 
@@ -54,7 +53,11 @@ impl XoxnoVault {
     /// to have been open for one full timelock delay.
     pub fn execute_action(e: &Env, action_id: u64) {
         let action = close_action(e, action_id, true);
-        let mut s = open(e).state;
+        let Snapshot {
+            state: mut s,
+            holdings,
+            ..
+        } = open(e);
         require_unlocked(e, &s, &action);
         validate_action(e, &s, &action.action);
         // The caller picks the order, so an older action must not undo this one.
@@ -78,7 +81,9 @@ impl XoxnoVault {
                 FeesUpdated { fees }.publish(e);
             }
             Action::SetWithdrawLimit(limit) => {
-                s.withdraw_bucket = Bucket::FULL;
+                let old = exit_limit(e, &s.withdraw_limit, holdings.assets);
+                let new = exit_limit(e, &limit, holdings.assets);
+                s.withdraw_bucket = s.withdraw_bucket.carried(e, &old, &new);
                 s.withdraw_limit = limit.clone();
                 WithdrawLimitUpdated { limit }.publish(e);
             }
@@ -101,6 +106,16 @@ impl XoxnoVault {
         s.require_guardian(e, &caller);
         let action = close_action(e, action_id, false).action;
         require_veto_right(e, &s, &caller, &action);
+    }
+}
+
+pub(crate) fn owner_only(action: &Action) -> bool {
+    match action {
+        Action::LowerTimelock(_) | Action::SetGuardian(_) => true,
+        Action::RaiseCap(..)
+        | Action::SetFees(_)
+        | Action::SetWithdrawLimit(_)
+        | Action::SetGate(_) => false,
     }
 }
 

@@ -10,6 +10,12 @@ pub(crate) fn require_positive(e: &Env, amount: i128) {
     assert_with_error!(e, amount > 0, VaultError::InvalidAmount);
 }
 
+/// Shares are minted only for assets that arrived. This refuses an asset that
+/// takes a transfer fee, and the vault as its own payer.
+pub(crate) fn require_received(e: &Env, received: i128, amount: i128) {
+    assert_with_error!(e, received == amount, VaultError::InvalidAmount);
+}
+
 pub(crate) fn require_deposits_open(e: &Env, s: &State) {
     assert_with_error!(e, !s.deposits_paused, VaultError::DepositsPaused);
 }
