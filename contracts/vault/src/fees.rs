@@ -4,7 +4,8 @@
 //! including the high-water mark. A mark on another basis would charge the
 //! performance fee on deposited principal.
 
-use common::constants::{BPS, MILLISECONDS_PER_YEAR, MS_PER_SECOND};
+use common::constants::{BPS, MILLISECONDS_PER_YEAR, MS_PER_SECOND, WAD};
+use common::math::fp::Bps;
 use common::math::RatioRounding::{self, Ceil, Floor};
 use soroban_sdk::{assert_with_error, panic_with_error, Address, Env};
 use stellar_tokens::fungible::total_supply::TotalSupply;
@@ -18,8 +19,6 @@ const MAX_MGMT_FEE_BPS: u32 = 500;
 const MAX_PERF_FEE_BPS: u32 = 3_000;
 const MAX_EXIT_FEE_BPS: u32 = 100;
 const MAX_HURDLE_BPS: u32 = 5_000;
-/// Mark of a new vault, where `virtual_shares` shares are worth one asset unit.
-const MARK_ONE: i128 = 1_000_000_000_000_000;
 const YEAR_SECS: u64 = MILLISECONDS_PER_YEAR / MS_PER_SECOND;
 const YEAR_BPS: i128 = BPS * YEAR_SECS as i128;
 
@@ -27,10 +26,6 @@ pub(crate) fn scale(e: &Env, rounding: RatioRounding, amount: i128, num: i128, d
     rounding
         .checked_scale(e, amount, num, den)
         .unwrap_or_else(|| panic_with_error!(e, VaultError::MathOverflow))
-}
-
-fn bps(e: &Env, amount: i128, bps: u32) -> i128 {
-    scale(e, Floor, amount, bps.into(), BPS)
 }
 
 pub(crate) fn validate(e: &Env, fees: &FeeConfig) {
@@ -50,7 +45,7 @@ pub(crate) fn validate_protocol(e: &Env, fee: &ProtocolFee) {
 
 /// Exit fee on `gross` assets, rounded up.
 pub(crate) fn exit_fee(e: &Env, fees: &FeeConfig, gross: i128) -> i128 {
-    scale(e, Ceil, gross, fees.exit_fee_bps.into(), BPS)
+    Bps::from(fees.exit_fee_bps).apply_to_ceil(e, gross)
 }
 
 /// Smallest gross amount that pays `net` after the exit fee.
@@ -73,11 +68,12 @@ impl Price {
         scale(e, rounding, shares, self.assets, self.shares)
     }
 
-    /// Price of `virtual_shares` shares in `MARK_ONE` units. It saturates, so a
-    /// donation to a nearly empty vault cannot overflow it and block the vault.
+    /// WAD price of `virtual_shares` shares, which is one WAD in a new vault. It
+    /// saturates, so a donation to a nearly empty vault cannot overflow it and
+    /// block the vault.
     fn mark(&self, e: &Env, s: &State) -> i128 {
         Floor
-            .checked_scale(e, MARK_ONE * s.virtual_shares, self.assets, self.shares)
+            .checked_scale(e, WAD * s.virtual_shares, self.assets, self.shares)
             .unwrap_or(i128::MAX)
     }
 }
@@ -119,11 +115,11 @@ pub(crate) fn due_fees(e: &Env, s: &State, total_assets: i128) -> (FeesAccrued, 
     // This runs even when no time has passed. Otherwise a donation could
     // raise the price above the mark just before another deposit.
     if current > due.high_water_mark {
-        let one = MARK_ONE * s.virtual_shares;
+        let one = WAD * s.virtual_shares;
         let gain = scale(e, Floor, current - due.high_water_mark, supply + mgmt, one);
         let floor_bps = s.protocol_fee.perf_floor_bps;
         let rate = s.fees.perf_fee_bps.max(floor_bps);
-        let fee = bps(e, gain, rate);
+        let fee = Bps::from(rate).apply_to_floor(e, gain);
         let perf = scale(e, Floor, fee, price.shares, price.assets - fee);
         let floor_share = floor_bps * BPS as u32 / rate.max(1);
         let protocol_bps = s.protocol_fee.share_bps.max(floor_share);
@@ -136,8 +132,8 @@ pub(crate) fn due_fees(e: &Env, s: &State, total_assets: i128) -> (FeesAccrued, 
 
 impl FeesAccrued {
     fn split(&mut self, e: &Env, shares: i128, protocol_bps: u32, partner_bps: u32) {
-        let protocol = bps(e, shares, protocol_bps);
-        let partner = bps(e, shares - protocol, partner_bps);
+        let protocol = Bps::from(protocol_bps).apply_to_floor(e, shares);
+        let partner = Bps::from(partner_bps).apply_to_floor(e, shares - protocol);
         self.protocol_shares += protocol;
         self.partner_shares += partner;
         self.curator_shares += shares - protocol - partner;

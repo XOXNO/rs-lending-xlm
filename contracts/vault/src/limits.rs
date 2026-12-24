@@ -3,7 +3,7 @@
 //! followed by a withdrawal cannot use up the limit of other holders. A level
 //! above `cap` falls back toward `cap` over one window.
 
-use common::constants::BPS;
+use common::math::fp::Bps;
 use common::math::RatioRounding::Floor;
 use soroban_sdk::{assert_with_error, Env};
 use vault_interface::{RateLimit, WithdrawLimit};
@@ -17,7 +17,7 @@ use crate::state::{Bucket, WITHDRAW_WINDOW_SECS};
 pub(crate) fn exit_limit(e: &Env, limit: &WithdrawLimit, total: i128) -> RateLimit {
     let cap = match limit.bps {
         0 => 0,
-        bps => scale(e, Floor, total, bps.into(), BPS).max(limit.floor),
+        bps => Bps::from(bps).apply_to_floor(e, total).max(limit.floor),
     };
     RateLimit {
         cap,

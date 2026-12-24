@@ -1,6 +1,6 @@
 //! Controller markets: valuation, supply, withdrawal, and allocation.
 
-use common::constants::{MS_PER_SECOND, RAY};
+use common::constants::MS_PER_SECOND;
 use common::math::fp::Ray;
 use common::rates::{simulate_update_indexes, unscale_supply_floor};
 use common::token::authorize_transfer_as_current;
@@ -69,7 +69,7 @@ pub(crate) fn position(e: &Env, s: &State, market: &MarketId) -> Position {
 
     let mut room = cash;
     let max_utilization = Ray::from(sync.params.max_utilization);
-    if max_utilization.raw() < RAY && debt.raw() > 0 {
+    if max_utilization < Ray::ONE && debt > Ray::ZERO {
         // Supply that must stay so that `debt <= supply * max_utilization`.
         let locked = debt.div_ceil(e, max_utilization);
         let unlocked = if claims > locked {
