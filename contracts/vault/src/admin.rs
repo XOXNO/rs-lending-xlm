@@ -59,6 +59,7 @@ pub(crate) fn init(e: &Env, params: VaultParams, protocol: ProtocolConfig) {
         accounts: Map::new(e),
         last_accrual_ts: e.ledger().timestamp(),
         high_water_mark: 0,
+        protocol_mark: 0,
     }
     .save(e);
     renew_instance(e);

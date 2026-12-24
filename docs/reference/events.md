@@ -101,7 +101,7 @@ Every payload is a map. Deposits and withdrawals emit the OpenZeppelin SEP-56 `D
 
 | Event and topics | Fields | Emitted by / meaning |
 | --- | --- | --- |
-| `FeesAccrued`<br>`["vault", "fees_accrued"]` | `protocol_shares: i128, partner_shares: i128, curator_shares: i128, high_water_mark: i128` | Every accrual that mints fee shares. The mark is the asset value of `10^decimals_offset` shares, in WAD. |
+| `FeesAccrued`<br>`["vault", "fees_accrued"]` | `protocol_shares: i128, partner_shares: i128, curator_shares: i128, high_water_mark: i128, protocol_mark: i128` | Every accrual that mints fee shares. A mark is the asset value of `10^decimals_offset` shares, in WAD. `protocol_mark` leaves out the hurdle. |
 | `ExitFee`<br>`["vault", "exit_fee", <owner: Address>]` | `assets: i128` | withdraw, redeem. |
 | `Reallocated`<br>`["vault", "reallocated", <caller: Address>]` | `allocations: Vec<Allocation>` | reallocate. |
 | `QueueUpdated`<br>`["vault", "queue_updated"]` | `order: Vec<MarketId>` | set_withdraw_queue. |

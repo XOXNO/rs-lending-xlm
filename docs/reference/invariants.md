@@ -716,11 +716,15 @@ balance before and after the transfer.
 ### INV-VAULT-02 — Fees apply to gains, never to principal
 
 The share price and the high-water mark both use
-`(assets + 1) / (supply + virtual shares)`. When no shares exist, the mark
-restarts at the current price. Every entry, exit, harvest, and fee change
+`(assets + 1) / (supply + virtual shares)`. When no shares exist, both
+marks restart at the current price. Every entry, exit, harvest, and fee change
 accrues fees first. The management fee grows with time. More harvests can make
 it slightly smaller, never larger. An exit fee goes to the partner recipient in
 shares. It never stays in the price, so an exit in steps pays the full fee. One accrual charges at most one year.
+
+The hurdle moves only the high-water mark of the curator fee. The protocol mark
+has no hurdle, so the protocol gets its minimum fee on every gain. The protocol
+mark never exceeds the high-water mark. Each mark charges a gain only once.
 
 <a id="inv-vault-03"></a>
 

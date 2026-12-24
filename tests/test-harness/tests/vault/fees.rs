@@ -4,7 +4,7 @@ use test_harness::days;
 use vault_interface::ProtocolFee;
 use xoxno_vault::Action;
 
-use crate::helpers::{vault, vault_with, U};
+use crate::helpers::{vault, vault_with, Fixture, U};
 
 #[test]
 fn assets_present_before_the_first_deposit_pay_no_performance_fee() {
@@ -140,6 +140,66 @@ fn the_protocol_floor_applies_when_the_curator_charges_nothing() {
     let fee = v.value(&state.protocol_fee.recipient);
     assert!((fee - 5 * U).abs() < U / 100, "{fee}");
     assert_eq!(v.c().balance(&state.fees.curator_recipient), 0);
+}
+
+/// Fee of 20% above a hurdle of 10%, with a protocol minimum of 5%, after a year.
+fn hurdle_and_floor(gain: i128) -> Fixture {
+    let mut v = vault_with(|p, proto| {
+        p.fees.perf_fee_bps = 2000;
+        p.fees.hurdle_rate_bps = 1000;
+        proto.fee.perf_floor_bps = 500;
+    });
+    let user = v.user(1000 * U);
+    v.deposit(&user, 1000 * U);
+    v.t.advance_time(days(365));
+    v.donate(gain);
+    v.c().harvest_fees();
+    v
+}
+
+fn assert_fees(v: &Fixture, protocol: i128, curator: i128) {
+    let state = v.c().get_state();
+    assert!(state.protocol_mark <= state.high_water_mark);
+    let paid = v.value(&state.protocol_fee.recipient);
+    assert!((paid - protocol).abs() < U / 10, "protocol {paid}");
+    let paid = v.value(&state.fees.curator_recipient);
+    assert!((paid - curator).abs() < U / 10, "curator {paid}");
+}
+
+#[test]
+fn a_hurdle_does_not_reduce_the_protocol_minimum() {
+    // Below the hurdle, only the minimum: 5% of 90.
+    assert_fees(&hurdle_and_floor(90 * U), 45 * U / 10, 0);
+    // 20% of the 20 above the hurdle is less than 5% of 120.
+    assert_fees(&hurdle_and_floor(120 * U), 6 * U, 0);
+    // 20% of 100 is 20. The minimum of 10 comes out of it.
+    assert_fees(&hurdle_and_floor(200 * U), 10 * U, 10 * U);
+}
+
+#[test]
+fn each_gain_pays_the_protocol_minimum_once() {
+    let v = hurdle_and_floor(90 * U);
+    v.c().harvest_fees();
+    assert_fees(&v, 45 * U / 10, 0);
+
+    // A loss and its recovery are not a new gain.
+    let token = soroban_sdk::token::TokenClient::new(&v.t.env, &v.usdc);
+    token.transfer(&v.id, &v.owner, &(50 * U));
+    v.c().harvest_fees();
+    v.donate(50 * U);
+    v.c().harvest_fees();
+    assert_fees(&v, 45 * U / 10, 0);
+
+    // The price is now 1085.5 and rises by 110. The curator fee is 20% of the
+    // 95.5 above the hurdle. The minimum is 5% of the new 110 only. The fee
+    // shares from before take part in the gain.
+    v.donate(110 * U);
+    v.c().harvest_fees();
+    let state = v.c().get_state();
+    let protocol = v.value(&state.protocol_fee.recipient);
+    assert!((protocol - 104 * U / 10).abs() < U / 2, "{protocol}");
+    let curator = v.value(&state.fees.curator_recipient);
+    assert!((curator - 136 * U / 10).abs() < U / 2, "{curator}");
 }
 
 #[test]

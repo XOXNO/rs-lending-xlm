@@ -59,6 +59,8 @@ pub struct State {
     pub last_accrual_ts: u64,
     /// WAD price of `virtual_shares` shares above which gains pay the performance fee.
     pub high_water_mark: i128,
+    /// The same mark without the hurdle, for the protocol's minimum fee.
+    pub protocol_mark: i128,
     pub deposit_bucket: Bucket,
     pub withdraw_bucket: Bucket,
 }

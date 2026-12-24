@@ -12,6 +12,7 @@ pub struct FeesAccrued {
     pub partner_shares: i128,
     pub curator_shares: i128,
     pub high_water_mark: i128,
+    pub protocol_mark: i128,
 }
 
 #[contractevent(topics = ["vault", "exit_fee"])]

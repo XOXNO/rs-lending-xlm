@@ -264,7 +264,9 @@ impl Fixture {
         assert_eq!(held, self.vault.total_supply(), "shares without a holder");
 
         let nft = PositionNftClient::new(&self.t.env, &self.t.position_nft);
-        let accounts = self.vault.get_state().accounts;
+        let state = self.vault.get_state();
+        assert!(state.protocol_mark <= state.high_water_mark);
+        let accounts = state.accounts;
         assert_eq!(accounts.len(), nft.balance(&self.id), "account not tracked");
         for (_, account) in accounts.iter() {
             assert_eq!(nft.owner_of(&(account as u32)), self.id);

@@ -51,7 +51,7 @@ impl Price {
     }
 }
 
-/// Computes the fee shares due now and the mark that follows, without writing.
+/// Computes the fee shares due now and the marks that follow, without writing.
 pub(crate) fn due_fees(e: &Env, s: &State, total_assets: i128) -> Accrual {
     let supply = TotalSupply::total_supply(e);
     let mut price = Price {
@@ -63,11 +63,13 @@ pub(crate) fn due_fees(e: &Env, s: &State, total_assets: i128) -> Accrual {
         partner_shares: 0,
         curator_shares: 0,
         high_water_mark: s.high_water_mark,
+        protocol_mark: s.protocol_mark,
     };
     // Nobody holds shares. Assets already here are not a gain of the next
-    // depositor, so the mark restarts at the price that depositor pays.
+    // depositor, so both marks restart at the price that depositor pays.
     if supply == 0 {
         due.high_water_mark = price.mark(e, s);
+        due.protocol_mark = due.high_water_mark;
         return Accrual { fees: due, price };
     }
 
@@ -77,7 +79,8 @@ pub(crate) fn due_fees(e: &Env, s: &State, total_assets: i128) -> Accrual {
 
     let mgmt_rate = i128::from(s.fees.mgmt_fee_bps) * elapsed;
     let mgmt = scale(e, Floor, supply, mgmt_rate, YEAR_BPS - mgmt_rate);
-    due.split(e, mgmt, s.protocol_fee.share_bps, s.fees.mgmt_partner_bps);
+    let protocol = Bps::from(s.protocol_fee.share_bps).apply_to_floor(e, mgmt);
+    due.split(e, mgmt, protocol, s.fees.mgmt_partner_bps);
     price.shares += mgmt;
 
     let hurdle_rate = i128::from(s.fees.hurdle_rate_bps) * elapsed;
@@ -86,35 +89,42 @@ pub(crate) fn due_fees(e: &Env, s: &State, total_assets: i128) -> Accrual {
     let current = price.mark(e, s);
     // This runs even when no time has passed. Otherwise a donation could
     // raise the price above the mark just before another deposit.
-    if current > due.high_water_mark {
+    // `protocol_mark` never exceeds `high_water_mark`, so it covers both.
+    if current > due.protocol_mark {
         let one = WAD * s.virtual_shares;
-        let gain = scale(e, Floor, current - due.high_water_mark, supply + mgmt, one);
-        let floor_bps = s.protocol_fee.perf_floor_bps;
-        let rate = s.fees.perf_fee_bps.max(floor_bps);
-        let fee = Bps::from(rate).apply_to_floor(e, gain);
+        let gain = |mark: i128| scale(e, Floor, (current - mark).max(0), supply + mgmt, one);
+        let floor =
+            Bps::from(s.protocol_fee.perf_floor_bps).apply_to_floor(e, gain(due.protocol_mark));
+        let fee = Bps::from(s.fees.perf_fee_bps)
+            .apply_to_floor(e, gain(due.high_water_mark))
+            .max(floor);
         let perf = scale(e, Floor, fee, price.shares, price.assets - fee);
-        let floor_share = floor_bps * BPS as u32 / rate.max(1);
-        let protocol_bps = s.protocol_fee.share_bps.max(floor_share);
-        due.split(e, perf, protocol_bps, s.fees.perf_partner_bps);
+        let minimum = scale(e, Floor, perf, floor, fee.max(1));
+        let protocol = Bps::from(s.protocol_fee.share_bps)
+            .apply_to_floor(e, perf)
+            .max(minimum);
+        due.split(e, perf, protocol, s.fees.perf_partner_bps);
         price.shares += perf;
-        due.high_water_mark = price.mark(e, s).max(due.high_water_mark);
+        let after = price.mark(e, s);
+        due.protocol_mark = after.max(due.protocol_mark);
+        due.high_water_mark = after.max(due.high_water_mark);
     }
     Accrual { fees: due, price }
 }
 
 impl FeesAccrued {
-    fn split(&mut self, e: &Env, shares: i128, protocol_bps: u32, partner_bps: u32) {
-        let protocol = Bps::from(protocol_bps).apply_to_floor(e, shares);
+    fn split(&mut self, e: &Env, shares: i128, protocol: i128, partner_bps: u32) {
         let partner = Bps::from(partner_bps).apply_to_floor(e, shares - protocol);
         self.protocol_shares += protocol;
         self.partner_shares += partner;
         self.curator_shares += shares - protocol - partner;
     }
 
-    /// Mints the fee shares and moves the mark.
+    /// Mints the fee shares and moves the marks.
     pub(crate) fn apply(self, e: &Env, s: &mut State) {
         s.last_accrual_ts = e.ledger().timestamp();
         s.high_water_mark = self.high_water_mark;
+        s.protocol_mark = self.protocol_mark;
         if self
             .protocol_shares
             .max(self.partner_shares)

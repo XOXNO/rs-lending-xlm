@@ -45,7 +45,8 @@ pub struct FeeConfig {
 pub struct ProtocolFee {
     /// Part of every management and performance fee, in BPS.
     pub share_bps: u32,
-    /// Minimum protocol fee on gains, in BPS, even when the curator fee is lower.
+    /// Minimum protocol fee on all gains, in BPS. A lower curator fee or a
+    /// hurdle does not reduce it.
     pub perf_floor_bps: u32,
     pub recipient: Address,
 }

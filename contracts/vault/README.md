@@ -141,8 +141,12 @@ of its position NFT.
 
 All fees are paid in shares. The partner recipient gets the whole exit fee. For
 the other fees, the protocol takes its share first, then the partner, then the
-curator. The protocol floor applies even when the curator
-performance fee is lower.
+curator.
+
+The protocol gets a minimum performance fee on every gain. A lower curator fee
+or a hurdle does not reduce it. The vault keeps a second mark without the hurdle
+for this purpose. The minimum is a part of the performance fee, not an addition
+to it. Below the hurdle, holders pay only the minimum.
 
 The protocol admin can change the protocol fee without delay. A change does not
 reduce shares already held, and it applies to later fees only.
