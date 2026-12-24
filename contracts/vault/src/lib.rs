@@ -40,6 +40,9 @@ use vault_interface::{FeeConfig, ProtocolConfig, VaultParams};
 
 contractmeta!(key = "name", val = "XOXNO Vault");
 contractmeta!(key = "binver", val = env!("CARGO_PKG_VERSION"));
+// Marks the end-to-end build so artifact checks can refuse it for deployment.
+#[cfg(feature = "short-timelock")]
+contractmeta!(key = "timelock", val = "e2e-short-sensitive-delay");
 
 #[contract]
 pub struct XoxnoVault;

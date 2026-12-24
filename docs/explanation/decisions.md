@@ -438,15 +438,16 @@ An immutable vault cannot receive a fix.
 Feature gates keep testing and verification helpers out of deployment code.
 Release-WASM checks inspect forbidden exports for the artifacts and build
 inputs they cover. One gate changes behavior instead of adding an entrypoint.
-The governance
-`short-timelock` feature lowers the sensitive delay floor from 120960 to 12
-ledgers for the end-to-end build. That build stamps a `timelock` contract-meta
-entry, and the candidate check fails a governance candidate that carries it.
+The `short-timelock` feature is for the end-to-end build. In governance it
+lowers the sensitive delay floor from 120960 to 12 ledgers. In the vault it
+lowers the timelock floor from one day to one minute. That build stamps a
+`timelock` contract-meta entry, and the candidate check fails a candidate that
+carries it.
 
 **Trade-off:** The decision has these consequences:
 
 - Live runs deploy the short-timelock build from the fixtures directory, so
   the released governance Wasm is the one candidate the network run does not
-  execute. Native tests cover it.
+  execute. Native tests cover it. They also cover the one-day vault floor.
 - Formal results depend on their harness and external-call assumptions. See
   [Reading a Sunbeam verdict](../../certora/README.md#reading-a-sunbeam-verdict).

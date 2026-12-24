@@ -17,5 +17,11 @@ vault-interface = { path = "../../interfaces/vault" }
 soroban-sdk = { workspace = true }
 stellar-tokens = { workspace = true }
 
+[features]
+# End-to-end build only: lowers the timelock floor to one minute and stamps the
+# Wasm with a `timelock` meta entry. Never enable it for a deploy or release
+# artifact.
+short-timelock = []
+
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }

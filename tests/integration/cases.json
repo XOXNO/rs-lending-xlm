@@ -15,7 +15,8 @@
       "strategies",
       "sdk",
       "prod-full",
-      "prod-caller"
+      "prod-caller",
+      "vault"
     ],
     "contract_methods": [
       "prerequisite"
@@ -39,7 +40,8 @@
       "strategies",
       "sdk",
       "prod-full",
-      "prod-caller"
+      "prod-caller",
+      "vault"
     ],
     "contract_methods": [
       "assert",
@@ -3625,6 +3627,416 @@
     ]
   },
   {
+    "id": "flow_vault",
+    "lanes": [
+      "vault"
+    ],
+    "contract_methods": [
+      "assert",
+      "balance",
+      "deploy",
+      "deploy_vault",
+      "deposit",
+      "execute_action",
+      "get_state",
+      "max_deposit",
+      "max_redeem",
+      "preview_deposit",
+      "query_asset",
+      "reallocate",
+      "redeem",
+      "set_paused",
+      "submit_action",
+      "total_assets",
+      "total_supply",
+      "transfer",
+      "veto_action",
+      "withdraw"
+    ],
+    "execution": "assertion",
+    "required_actions": [
+      {
+        "label": "deploy_vault_gate",
+        "method": "deploy",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "deployment"
+        ]
+      },
+      {
+        "label": "deploy_vault_factory",
+        "method": "deploy",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "deployment"
+        ]
+      },
+      {
+        "label": "vlt_factory_deploy",
+        "method": "deploy_vault",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "transaction"
+        ]
+      },
+      {
+        "label": "vlt_code",
+        "method": "assert",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "assertion"
+        ]
+      },
+      {
+        "label": "vlt_asset",
+        "method": "query_asset",
+        "status": "read",
+        "count": 1,
+        "execution": [
+          "simulation"
+        ]
+      },
+      {
+        "label": "vlt_max_deposit_refused",
+        "method": "max_deposit",
+        "status": "read",
+        "count": 1,
+        "execution": [
+          "simulation"
+        ]
+      },
+      {
+        "label": "vlt_deposit_zero",
+        "method": "deposit",
+        "status": "xfail",
+        "count": 1,
+        "execution": [
+          "simulation",
+          "rejected_transaction"
+        ]
+      },
+      {
+        "label": "vlt_deposit_refused",
+        "method": "deposit",
+        "status": "xfail",
+        "count": 1,
+        "execution": [
+          "simulation",
+          "rejected_transaction"
+        ]
+      },
+      {
+        "label": "vlt_preview_deposit",
+        "method": "preview_deposit",
+        "status": "read",
+        "count": 1,
+        "execution": [
+          "simulation"
+        ]
+      },
+      {
+        "label": "vlt_deposit",
+        "method": "deposit",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "transaction"
+        ]
+      },
+      {
+        "label": "vlt_deposit_events",
+        "method": "assert",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "assertion"
+        ]
+      },
+      {
+        "label": "vlt_shares",
+        "method": "balance",
+        "status": "read",
+        "count": 1,
+        "execution": [
+          "simulation"
+        ]
+      },
+      {
+        "label": "vlt_deposit_payer",
+        "method": "assert",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "assertion"
+        ]
+      },
+      {
+        "label": "vlt_transfer_refused",
+        "method": "transfer",
+        "status": "xfail",
+        "count": 1,
+        "execution": [
+          "simulation",
+          "rejected_transaction"
+        ]
+      },
+      {
+        "label": "vlt_submit_unauthorized",
+        "method": "submit_action",
+        "status": "xfail",
+        "count": 1,
+        "execution": [
+          "simulation",
+          "rejected_transaction"
+        ]
+      },
+      {
+        "label": "vlt_submit_cap",
+        "method": "submit_action",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "transaction"
+        ]
+      },
+      {
+        "label": "vlt_execute_early",
+        "method": "execute_action",
+        "status": "xfail",
+        "count": 1,
+        "execution": [
+          "simulation",
+          "rejected_transaction"
+        ]
+      },
+      {
+        "label": "vlt_submit_vetoed",
+        "method": "submit_action",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "transaction"
+        ]
+      },
+      {
+        "label": "vlt_veto",
+        "method": "veto_action",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "transaction"
+        ]
+      },
+      {
+        "label": "vlt_execute_vetoed",
+        "method": "execute_action",
+        "status": "xfail",
+        "count": 1,
+        "execution": [
+          "simulation",
+          "rejected_transaction"
+        ]
+      },
+      {
+        "label": "vlt_execute_cap",
+        "method": "execute_action",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "transaction"
+        ]
+      },
+      {
+        "label": "vlt_reallocate_unauthorized",
+        "method": "reallocate",
+        "status": "xfail",
+        "count": 1,
+        "execution": [
+          "simulation",
+          "rejected_transaction"
+        ]
+      },
+      {
+        "label": "vlt_reallocate",
+        "method": "reallocate",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "transaction"
+        ]
+      },
+      {
+        "label": "vlt_supply_pool",
+        "method": "assert",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "assertion"
+        ]
+      },
+      {
+        "label": "vlt_assets_after_supply",
+        "method": "total_assets",
+        "status": "read",
+        "count": 1,
+        "execution": [
+          "simulation"
+        ]
+      },
+      {
+        "label": "vlt_reallocate_over_cap",
+        "method": "reallocate",
+        "status": "xfail",
+        "count": 1,
+        "execution": [
+          "simulation",
+          "rejected_transaction"
+        ]
+      },
+      {
+        "label": "vlt_pause",
+        "method": "set_paused",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "transaction"
+        ]
+      },
+      {
+        "label": "vlt_deposit_paused",
+        "method": "deposit",
+        "status": "xfail",
+        "count": 1,
+        "execution": [
+          "simulation",
+          "rejected_transaction"
+        ]
+      },
+      {
+        "label": "vlt_withdraw_paused",
+        "method": "withdraw",
+        "status": "xfail",
+        "count": 1,
+        "execution": [
+          "simulation",
+          "rejected_transaction"
+        ]
+      },
+      {
+        "label": "vlt_unpause",
+        "method": "set_paused",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "transaction"
+        ]
+      },
+      {
+        "label": "vlt_withdraw",
+        "method": "withdraw",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "transaction"
+        ]
+      },
+      {
+        "label": "vlt_withdraw_events",
+        "method": "assert",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "assertion"
+        ]
+      },
+      {
+        "label": "vlt_withdraw_receiver",
+        "method": "assert",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "assertion"
+        ]
+      },
+      {
+        "label": "vlt_withdraw_pool",
+        "method": "assert",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "assertion"
+        ]
+      },
+      {
+        "label": "vlt_max_redeem",
+        "method": "max_redeem",
+        "status": "read",
+        "count": 1,
+        "execution": [
+          "simulation"
+        ]
+      },
+      {
+        "label": "vlt_redeem",
+        "method": "redeem",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "transaction"
+        ]
+      },
+      {
+        "label": "vlt_redeem_receiver",
+        "method": "assert",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "assertion"
+        ]
+      },
+      {
+        "label": "vlt_supply_closed",
+        "method": "total_supply",
+        "status": "read",
+        "count": 1,
+        "execution": [
+          "simulation"
+        ]
+      },
+      {
+        "label": "vlt_assets_closed",
+        "method": "total_assets",
+        "status": "read",
+        "count": 1,
+        "execution": [
+          "simulation"
+        ]
+      },
+      {
+        "label": "vlt_state_closed",
+        "method": "get_state",
+        "status": "read",
+        "count": 1,
+        "execution": [
+          "simulation"
+        ]
+      },
+      {
+        "label": "vlt_accounts_closed",
+        "method": "assert",
+        "status": "ok",
+        "count": 1,
+        "execution": [
+          "assertion"
+        ]
+      }
+    ]
+  },
+  {
     "id": "flow_teardown",
     "lanes": [
       "agg-core",
@@ -3639,7 +4051,8 @@
       "blend",
       "sdk",
       "prod-full",
-      "prod-caller"
+      "prod-caller",
+      "vault"
     ],
     "contract_methods": [
       "total_supply",

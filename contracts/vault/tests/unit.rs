@@ -6,7 +6,7 @@ use soroban_sdk::testutils::{Address as _, Ledger as _};
 use soroban_sdk::{Address, Env};
 use vault_interface::{FeeConfig, RateLimit, WithdrawLimit};
 
-use crate::constants::{MIN_PAUSE_BUDGET_SECS, PAUSE_BUDGET};
+use crate::constants::{MIN_PAUSE_BUDGET_SECS, MIN_TIMELOCK_SECS, PAUSE_BUDGET};
 use crate::fees::{exit_fee, gross_up};
 use crate::limits::exit_limit;
 use crate::types::Bucket;
@@ -27,6 +27,17 @@ fn bucket(available: i128) -> Bucket {
 fn level_at(e: &Env, now: u64, available: i128) -> i128 {
     e.ledger().set_timestamp(now);
     bucket(available).level(e, &LIMIT)
+}
+
+/// Only the end-to-end build, with `short-timelock`, lowers the floor.
+#[test]
+fn the_timelock_floor_is_one_day_unless_the_build_is_for_end_to_end_runs() {
+    let expected = if cfg!(feature = "short-timelock") {
+        60
+    } else {
+        86_400
+    };
+    assert_eq!(MIN_TIMELOCK_SECS, expected);
 }
 
 #[test]

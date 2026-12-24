@@ -6,7 +6,13 @@ use vault_interface::RateLimit;
 pub const MAX_MARKETS: u32 = 8;
 pub const MAX_ALLOCATORS: u32 = 4;
 pub const MAX_PENDING_ACTIONS: u32 = 16;
+/// The `short-timelock` feature lowers this to one minute for the end-to-end
+/// build only, so a live network run can execute an action. No deploy or
+/// release artifact enables that feature.
+#[cfg(not(feature = "short-timelock"))]
 pub const MIN_TIMELOCK_SECS: u64 = 86_400;
+#[cfg(feature = "short-timelock")]
+pub const MIN_TIMELOCK_SECS: u64 = 60;
 pub const MAX_TIMELOCK_SECS: u64 = 30 * 86_400;
 /// Withdrawal pauses share 14 days, which refill over 90 days of open
 /// withdrawals. A pause ends when the budget does, so no role can chain pauses.

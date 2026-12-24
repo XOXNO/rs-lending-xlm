@@ -12,6 +12,9 @@ values.
 | Errors | `VaultError` 901–921, in the [error reference](../../docs/reference/errors.md#vault) |
 | Rules | [INV-VAULT-01 to INV-VAULT-08](../../docs/reference/invariants.md#vault) |
 | Tests | `cargo test -p test-harness --test vault`, against the real controller and pool |
+| Fuzzing | `make fuzz-one TARGET=vault` |
+| Mutation | `make mutants-vault` |
+| Testnet | The `vault` lane of [the integration suite](../../tests/integration/README.md) |
 
 ## Roles
 
@@ -33,6 +36,8 @@ No role can send the vault asset to an address that it chooses.
 ## Holder protection
 
 - Actions that add risk wait 1 to 30 days. `get_pending_actions` shows them.
+- Only the end-to-end build, with the `short-timelock` feature, has a floor of
+  one minute instead of one day. Its `timelock` meta entry identifies it.
 - Execution needs withdrawals to be open for one full delay. A guardian change
   is exempt, so a hostile guardian cannot keep its role.
 - An executed action cancels the older queued actions that it replaces.

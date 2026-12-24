@@ -30,7 +30,7 @@ for mutation in ('failure', 'partial', 'empty', 'different_sha', 'different_hash
     raise AssertionError(f'publication incorrectly allowed: {mutation}')
 print('Release guard dry run passed: failures and artifact substitution block publication')
 
-# The short-timelock governance build is for live end-to-end runs only. A
+# A short-timelock build is for live end-to-end runs only. A
 # candidate set that carries its stamp must fail before deployment or upload.
 with tempfile.TemporaryDirectory() as directory:
     root=Path(directory)
@@ -42,15 +42,18 @@ with tempfile.TemporaryDirectory() as directory:
             'artifacts':{f'{c}.wasm':hashlib.sha256((root/f'{c}.wasm').read_bytes()).hexdigest() for c in CONTRACTS}}))
     stamp_manifest()
     check_candidate(root)
-    (root/'governance.wasm').write_bytes(b'module governance '+SHORT_TIMELOCK_STAMP)
-    stamp_manifest()
-    try:
-        check_candidate(root)
-    except AssertionError as error:
-        assert 'short-timelock' in str(error), error
-    else:
-        raise AssertionError('short-timelock governance accepted as a candidate')
-print('Candidate guard passed: the short-timelock governance build is refused')
+    for c in CONTRACTS:
+        original=(root/f'{c}.wasm').read_bytes()
+        (root/f'{c}.wasm').write_bytes(original+SHORT_TIMELOCK_STAMP)
+        stamp_manifest()
+        try:
+            check_candidate(root)
+        except AssertionError as error:
+            assert f'{c}.wasm is the short-timelock' in str(error), error
+        else:
+            raise AssertionError(f'short-timelock {c} accepted as a candidate')
+        (root/f'{c}.wasm').write_bytes(original)
+print('Candidate guard passed: a short-timelock build is refused')
 
 # The CLI must bind every uploaded byte, not only the production code. Fake
 # module bytes suffice here. This regression tests packaging, not execution.
@@ -297,8 +300,8 @@ assert 'e2e-fixtures' not in publish and 'artifacts/wasm/fixtures' not in publis
 print('Build-only fixture handoff and checksum rejection checks passed')
 
 EXPECTED_LANES = {
-    'wallets': ['agg-admin', 'agg-core', 'agg-gov', 'blend', 'flash-a', 'flash-b', 'liq-a', 'liq-b', 'liq-c', 'prod-caller', 'prod-full', 'sdk', 'stress'],
-    'deploy_protocol': ['agg-admin', 'agg-core', 'agg-gov', 'blend', 'flash-a', 'flash-b', 'liq-a', 'liq-b', 'liq-c', 'prod-caller', 'prod-full', 'sdk', 'stress'],
+    'wallets': ['agg-admin', 'agg-core', 'agg-gov', 'blend', 'flash-a', 'flash-b', 'liq-a', 'liq-b', 'liq-c', 'prod-caller', 'prod-full', 'sdk', 'stress', 'vault'],
+    'deploy_protocol': ['agg-admin', 'agg-core', 'agg-gov', 'blend', 'flash-a', 'flash-b', 'liq-a', 'liq-b', 'liq-c', 'prod-caller', 'prod-full', 'sdk', 'stress', 'vault'],
     'flow_real_markets': ['agg-admin', 'agg-core', 'blend', 'sdk'],
     'flow_fund_usdc': ['agg-admin', 'agg-core', 'agg-gov', 'sdk'],
     'flow_seed_liquidity': ['agg-admin', 'agg-core', 'flash-a', 'flash-b', 'sdk'],
@@ -311,7 +314,7 @@ EXPECTED_LANES = {
     'flow_swap_aggregator_admin': ['agg-gov'],
     'flow_governance': ['agg-gov'],
     'flow_admin_upgrade': ['agg-core'],
-    'flow_teardown': ['agg-admin', 'agg-core', 'agg-gov', 'blend', 'flash-a', 'flash-b', 'liq-a', 'liq-b', 'liq-c', 'prod-caller', 'prod-full', 'sdk', 'stress'],
+    'flow_teardown': ['agg-admin', 'agg-core', 'agg-gov', 'blend', 'flash-a', 'flash-b', 'liq-a', 'liq-b', 'liq-c', 'prod-caller', 'prod-full', 'sdk', 'stress', 'vault'],
     'flow_liq_setup': ['liq-a', 'liq-b', 'liq-c'],
     'flow_liq_single': ['liq-a'],
     'flow_liq_bulk': ['liq-b'],
@@ -323,6 +326,7 @@ EXPECTED_LANES = {
     'flow_spoke_flags_and_curve': ['liq-a'],
     'flow_liq_deprecated_spoke_credit': ['liq-c'],
     'flow_defindex_strategy': ['liq-c'],
+    'flow_vault': ['vault'],
     'flow_stress_setup': ['stress'],
     'flow_stress_supply_frontier': ['stress'],
     'flow_stress_borrow_frontier:single': ['stress'],

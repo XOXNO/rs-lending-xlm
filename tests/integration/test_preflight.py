@@ -49,8 +49,8 @@ raw.mkdir(parents=True, exist_ok=True)
 (raw / (pkg + '.wasm')).write_bytes(b'UNOPTIMIZED')
 module = b'\\0asm\\1\\0\\0\\0\\0\\x0f\\x0econtractspecv0'
 if 'short-timelock' in args:
-    # The end-to-end governance build: its own target directory and a meta stamp.
-    assert args[args.index('--features') + 1] == 'short-timelock' and pkg == 'governance'
+    # An end-to-end build: its own target directory and a meta stamp.
+    assert args[args.index('--features') + 1] == 'short-timelock' and pkg in ('governance', 'xoxno_vault')
     assert os.environ['CARGO_TARGET_DIR'].endswith('custom target/e2e-short-timelock')
     module += b'\\0\\x28\\x0econtractmetav0e2e-short-sensitive-delay'
 (out / (pkg + '.wasm')).write_bytes(module)
@@ -78,15 +78,16 @@ if 'short-timelock' in args:
             self.assertTrue((base / 'custom target/wasm32v1-none/release/curator.wasm').is_file())
             self.assertEqual(before, {p.name: p.read_bytes() for p in candidates.iterdir()})
             fixtures = base / 'artifacts/wasm/fixtures'
-            self.assertEqual(len(list(fixtures.glob('*.wasm'))), 9)
-            short = fixtures / 'governance_e2e.wasm'
-            self.assertIn(b'e2e-short-sensitive-delay', short.read_bytes())
+            self.assertEqual(len(list(fixtures.glob('*.wasm'))), 12)
+            short = [fixtures / 'governance_e2e.wasm', fixtures / 'xoxno_vault_e2e.wasm']
+            for path in short:
+                self.assertIn(b'e2e-short-sensitive-delay', path.read_bytes())
             # The Blend pool is a pinned third-party executable, copied unchanged.
             blend = fixtures / 'blend_pool.wasm'
             self.assertEqual(blend.read_bytes(),
                              (ROOT / 'tests/integration/fixtures/blend/blend_pool.wasm').read_bytes())
             self.assertTrue(all(p.read_bytes() == b'\0asm\1\0\0\0\0\x0f\x0econtractspecv0'
-                                for p in fixtures.glob('*.wasm') if p not in (short, blend)))
+                                for p in fixtures.glob('*.wasm') if p not in (*short, blend)))
             pinned = base / 'tests/integration/fixtures/blend/blend_pool.wasm'
             original = pinned.read_bytes()
             pinned.write_bytes(original + b'\0')
@@ -96,6 +97,7 @@ if 'short-timelock' in args:
             pinned.write_bytes(original)
             # The deployable governance build is not replaced by the short one.
             self.assertFalse((base / 'custom target/wasm32v1-none/release/governance_e2e.wasm').exists())
+            self.assertFalse((base / 'custom target/wasm32v1-none/release/xoxno_vault.wasm').exists())
             self.assertNotIn(b'e2e-short-sensitive-delay', (candidates / 'governance.wasm').read_bytes())
 
             mocks = {'mock_reflector': 'mock_oracle', 'mock_redstone': 'mock_redstone'}
