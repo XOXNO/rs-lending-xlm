@@ -40,7 +40,7 @@ SHELL := /bin/bash
 .PHONY: \
         build build-one optimize deploy-artifacts release-artifacts integration-wasm integration-preflight integration-validate integration-shellcheck integration-appendix certora-wasm wasm-artifacts \
         certora certora-list \
-        test test-harness test-verbose test-one test-match test-pool \
+        test test-harness test-verbose test-one test-match test-pool test-soroswap-replay \
         miri-common miri-all \
         coverage coverage-controller coverage-pool coverage-price-aggregator coverage-merged coverage-branches \
         docs-check fmt fmt-check clippy clippy-contracts clippy-fuzz scout scout-host scout-strict \
@@ -464,6 +464,9 @@ test-match:
 test-pool:
 	cargo test -p pool
 
+
+test-soroswap-replay: build-aggregator
+	cargo test --locked --manifest-path tests/soroswap-replay/Cargo.toml
 
 
 miri-common:
@@ -2347,6 +2350,7 @@ help-build:
 	$(call ROW,make test,all test-harness tests)
 	$(call ROW,make test-one FILE=x,one harness file)
 	$(call ROW,make test-match | test-pool,filtered / pool-focused)
+	$(call ROW,make test-soroswap-replay,offline Soroswap exact-output replay)
 	$(call BLANK)
 	$(call H2,Coverage)
 	$(call ROW,make coverage,merged coverage + CLI summary)
