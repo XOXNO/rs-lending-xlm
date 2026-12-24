@@ -412,11 +412,13 @@ Shares export the SEP-41 token interface, `total_supply`, `burn`, and `burn_from
 | `sweep_reward(caller: Address, token: Address, to: Address)` | Curator. Rejects the asset and the share |
 | `set_protocol_fee(fee: ProtocolFee)`, `set_protocol_admin(admin: Address)` | Protocol admin |
 | `increase_timelock(delay: u64)`, `set_curator(curator: Address)`, `propose_owner(new_owner: Address)` | Owner |
-| `accept_owner()` | Pending owner |
+| `accept_owner()` | Pending owner. Cancels the queued owner actions |
 
 The curator can use allocator and guardian calls. The owner can use every call except the protocol-admin calls.
 
 The previews include pending fees and the exit fee. The `max_*` views also include pauses, the whitelist, the gate, limits, and market liquidity. `max_withdraw` can be low until a market accrues, because it leaves out pending protocol revenue. `get_state`, `get_fees`, `get_pending_actions`, and `is_whitelisted` are open reads.
+
+`get_apr() -> Apr` is an open read of two annual rates in RAY. `before_fees` is the income of all markets over all assets, idle assets included. `after_fees` is the growth of the share value after every management and performance fee, and can be negative. Neither includes the exit fee.
 
 ## Vault factory
 

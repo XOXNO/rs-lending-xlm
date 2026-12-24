@@ -255,3 +255,28 @@ fn listed_markets_are_bounded() {
     let full = v.c().try_submit_action(&curator, &extra);
     assert_vault_error(full, VaultError::LimitReached);
 }
+
+#[test]
+fn a_handover_cancels_the_queued_owner_actions() {
+    let mut v = vault();
+    let c = v.c();
+    let guardian = Action::SetGuardian(Address::generate(&v.t.env));
+    c.increase_timelock(&(2 * DAY));
+    let closed = [
+        c.submit_action(&v.owner, &guardian),
+        c.submit_action(&v.owner, &Action::LowerTimelock(DAY)),
+    ];
+    let kept = c.submit_action(&v.curator, &Action::RaiseCap(hub(1), U));
+    let next = Address::generate(&v.t.env);
+    c.propose_owner(&next);
+    // A proposal alone changes nothing.
+    assert_eq!(c.get_pending_actions().len(), 3);
+    c.accept_owner();
+    v.t.advance_time(2 * DAY);
+    for id in closed {
+        assert_vault_error(c.try_execute_action(&id), VaultError::ActionNotFound);
+    }
+    c.execute_action(&kept);
+    let state = c.get_state();
+    assert_eq!((state.owner, state.guardian), (next, v.guardian.clone()));
+}

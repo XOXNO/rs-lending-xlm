@@ -10,7 +10,7 @@ use soroban_sdk::{token::TokenClient, vec, Env, Map, Vec};
 use vault_interface::MarketId;
 
 use crate::guards::require_liquidity;
-use crate::types::{Holdings, Market, Position, State};
+use crate::types::{Earnings, Holdings, Market, Position, State};
 
 pub(crate) fn position(e: &Env, s: &State, market: &MarketId) -> Position {
     let key = s.hub_asset(market);
@@ -75,6 +75,23 @@ pub(crate) fn holdings(e: &Env, s: &State) -> Holdings {
         let held = position(e, s, &market.id);
         sum.assets += held.assets;
         sum.backed &= held.backed;
+    }
+    sum
+}
+
+/// Assets, and what they earn in one year at the current pool rates. The pool
+/// rate is after the pool's own reserve cut. Idle assets earn nothing.
+pub(crate) fn earnings(e: &Env, s: &State) -> Earnings {
+    let pool = LiquidityPoolClient::new(e, &s.pool);
+    let mut sum = Earnings {
+        assets: idle(e, s),
+        income: 0,
+    };
+    for market in s.markets.iter() {
+        let held = position(e, s, &market.id).assets;
+        let rate = pool.get_deposit_rate(&s.hub_asset(&market.id));
+        sum.assets += held;
+        sum.income += Ray::from(rate).mul_floor(e, Ray::from(held)).raw();
     }
     sum
 }

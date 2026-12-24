@@ -4,7 +4,7 @@
 //! including the high-water mark. A mark on another basis would charge the
 //! performance fee on deposited principal.
 
-use common::constants::{BPS, WAD};
+use common::constants::{BPS, RAY, WAD};
 use common::math::fp::Bps;
 use common::math::RatioRounding::{self, Ceil, Floor};
 use soroban_sdk::{panic_with_error, Address, Env};
@@ -14,7 +14,8 @@ use vault_interface::FeeConfig;
 use crate::constants::{YEAR_BPS, YEAR_SECS};
 use crate::errors::VaultError;
 use crate::events::FeesAccrued;
-use crate::types::{Accrual, Price, State};
+use crate::markets::earnings;
+use crate::types::{Accrual, Apr, Earnings, Price, State};
 
 pub(crate) fn scale(e: &Env, rounding: RatioRounding, amount: i128, num: i128, den: i128) -> i128 {
     rounding
@@ -53,7 +54,27 @@ impl Price {
 
 /// Computes the fee shares due now and the marks that follow, without writing.
 pub(crate) fn due_fees(e: &Env, s: &State, total_assets: i128) -> Accrual {
-    let supply = TotalSupply::total_supply(e);
+    let elapsed = e.ledger().timestamp().saturating_sub(s.last_accrual_ts);
+    accrue(e, s, TotalSupply::total_supply(e), total_assets, elapsed)
+}
+
+/// Annual rates at the current market rates. The rate after fees runs the fee
+/// code over one year of that income, so it follows every fee, mark, and hurdle.
+pub(crate) fn apr(e: &Env, mut s: State) -> Apr {
+    let Earnings { assets, income } = earnings(e, &s);
+    let Accrual { fees, price: now } = due_fees(e, &s, assets);
+    s.high_water_mark = fees.high_water_mark;
+    s.protocol_mark = fees.protocol_mark;
+    let supply = now.shares - s.virtual_shares;
+    let next = accrue(e, &s, supply, assets + income, YEAR_SECS).price;
+    let grown = scale(e, Floor, RAY, next.assets, now.assets);
+    Apr {
+        before_fees: scale(e, Floor, income, RAY, now.assets),
+        after_fees: scale(e, Floor, grown, now.shares, next.shares) - RAY,
+    }
+}
+
+fn accrue(e: &Env, s: &State, supply: i128, total_assets: i128, elapsed: u64) -> Accrual {
     let mut price = Price {
         assets: total_assets + 1,
         shares: supply + s.virtual_shares,
@@ -74,7 +95,6 @@ pub(crate) fn due_fees(e: &Env, s: &State, total_assets: i128) -> Accrual {
     }
 
     // One accrual charges at most one year.
-    let elapsed = e.ledger().timestamp().saturating_sub(s.last_accrual_ts);
     let elapsed = i128::from(elapsed.min(YEAR_SECS));
 
     let mgmt_rate = i128::from(s.fees.mgmt_fee_bps) * elapsed;

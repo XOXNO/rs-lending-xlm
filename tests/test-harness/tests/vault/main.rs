@@ -4,6 +4,7 @@
 extern crate std;
 
 mod access;
+mod apr;
 mod attacks;
 mod bot;
 mod factory;

@@ -22,7 +22,7 @@ Each role also holds the powers of the roles below it, except where noted.
 
 | Role | Immediate powers | Timelocked powers |
 | --- | --- | --- |
-| Owner | Replace the curator (this also removes the allocators and the queued curator actions), raise the timelock, propose a new owner | Lower the timelock, replace the guardian |
+| Owner | Replace the curator (this also removes the allocators and the queued curator actions), raise the timelock, propose a new owner (acceptance cancels the queued owner actions) | Lower the timelock, replace the guardian |
 | Curator | Settings, allocators, whitelist, reward sweep, empty-market removal | Raise caps, change fees, set the withdrawal limit, set the gate |
 | Guardian | Cut caps, pause, veto queued actions | None |
 | Allocator | Move assets between idle and listed markets, order the queue | None |
@@ -150,6 +150,24 @@ to it. Below the hurdle, holders pay only the minimum.
 
 The protocol admin can change the protocol fee without delay. A change does not
 reduce shares already held, and it applies to later fees only.
+
+## Rates
+
+`get_apr` returns two annual rates in RAY. A value of `10^27` is 100%.
+
+| Field | Meaning |
+| --- | --- |
+| `before_fees` | Income of all markets divided by all assets. Idle assets earn nothing, so they lower it. The pool has already taken its reserve cut |
+| `after_fees` | Growth of a holder's share value in one year at that income, after every management and performance fee |
+
+The vault runs its own fee code for `after_fees`. The value thus includes the
+hurdle, the protocol minimum, and a loss that must recover before a performance
+fee applies. It is negative when the fees exceed the income.
+
+Both rates are simple annual rates, not compounded yields. They use the current
+pool rates and change with each loan and deposit. They leave out the exit fee,
+because a holder pays it one time (`exit_fee_bps` in `get_fees`). They also leave
+out swept rewards and possible losses.
 
 ## Liquidity
 

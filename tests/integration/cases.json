@@ -3638,6 +3638,7 @@
       "deploy_vault",
       "deposit",
       "execute_action",
+      "get_apr",
       "get_state",
       "max_deposit",
       "max_redeem",
@@ -3881,6 +3882,15 @@
       {
         "label": "vlt_assets_after_supply",
         "method": "total_assets",
+        "status": "read",
+        "count": 1,
+        "execution": [
+          "simulation"
+        ]
+      },
+      {
+        "label": "vlt_apr",
+        "method": "get_apr",
         "status": "read",
         "count": 1,
         "execution": [

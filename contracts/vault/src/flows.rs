@@ -116,16 +116,18 @@ fn enter(
     amounts: impl FnOnce(&Price) -> Amounts,
 ) -> Amounts {
     operator.require_auth();
-    let Snapshot {
-        state: mut s,
-        price,
-        holdings,
-    } = open(e);
+    // The gate is outside code, so it runs before the vault reads its assets.
+    let s = State::load(e);
     require_deposits_open(e, &s);
     s.require_whitelisted(e, receiver);
     if from != receiver {
         s.require_whitelisted(e, from);
     }
+    let Snapshot {
+        state: mut s,
+        price,
+        holdings,
+    } = open(e);
     require_backed(e, holdings.backed);
 
     let Amounts { assets, shares } = amounts(&price);

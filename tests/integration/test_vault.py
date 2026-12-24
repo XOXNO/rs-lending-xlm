@@ -16,7 +16,7 @@ VAULT = 'CVAULT'
 VIEWS = {'vlt_asset': 'CVLT', 'vlt_max_deposit_refused': 0, 'vlt_preview_deposit': 1000 * UNIT * 10**6,
          'vlt_shares': 1000 * UNIT * 10**6, 'vlt_assets_after_supply': 1000 * UNIT,
          'vlt_max_redeem': 300 * UNIT * 10**6, 'vlt_supply_closed': 0, 'vlt_assets_closed': 0,
-         'vlt_state_closed': {'accounts': {}}}
+         'vlt_apr': {'before_fees': '0', 'after_fees': '0'}, 'vlt_state_closed': {'accounts': {}}}
 # Balance reads of the flow, in order.
 BALANCES = [10000, 9000, 0, 600, 600, 9000, 9700, 300, 10000]
 
@@ -103,6 +103,7 @@ class VaultFlow(unittest.TestCase):
     def test_a_wrong_view_fails_the_run(self):
         for label, value in VIEWS.items():
             wrong = {'accounts': {'2': '9'}} if label == 'vlt_state_closed' else \
+                {'before_fees': '0', 'after_fees': '1'} if label == 'vlt_apr' else \
                 'COTHER' if label == 'vlt_asset' else value + 1
             with self.subTest(label=label):
                 result, _ = run_flow({label: wrong})

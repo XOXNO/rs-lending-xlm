@@ -26,7 +26,7 @@ pub use constants::{
 };
 pub use errors::VaultError;
 pub use events::*;
-pub use types::{Action, Allocation, Bucket, Market, PendingAction, State};
+pub use types::{Action, Allocation, Apr, Bucket, Market, PendingAction, State};
 
 use common::ttl::renew_instance;
 use soroban_sdk::{contract, contractimpl, contractmeta, Address, Env, Map, MuxedAddress, String};
@@ -64,6 +64,12 @@ impl XoxnoVault {
 
     pub fn total_assets(e: Env) -> i128 {
         markets::holdings(&e, &State::load(&e)).assets
+    }
+
+    /// Annual rates before and after the vault fees. They change with each loan
+    /// and deposit in a held market, and leave out the one-time exit fee.
+    pub fn get_apr(e: Env) -> Apr {
+        fees::apr(&e, State::load(&e))
     }
 
     pub fn get_state(e: Env) -> State {

@@ -180,6 +180,10 @@ flow_vault() {
         --allocations "$(vlt_leg "$supplied")" >/dev/null || return 1
     assert_delta vlt_supply_pool "$pool_before" "$(balance "$SAC_VLT" "$POOL")" "$supplied" || return 1
     assert_vlt_eq vlt_assets_after_supply "$deposit" total_assets || return 1
+    # Nobody borrows and the vault has no fees, so both rates are zero.
+    local apr
+    apr=$(view vlt_apr "$VAULT" -- get_apr | jq -c '[.before_fees,.after_fees|tostring]') || return 1
+    [ "$apr" = '["0","0"]' ] || { _assert_fail vlt_apr "rates are $apr"; return 1; }
     xfail vlt_reallocate_over_cap 'Error\(Contract, #913\)' "$CAROL" "$VAULT" -- reallocate \
         --caller "$CAROL_ADDR" --allocations "$(vlt_leg 1)" || return 1
 

@@ -266,6 +266,8 @@ impl Fixture {
         let nft = PositionNftClient::new(&self.t.env, &self.t.position_nft);
         let state = self.vault.get_state();
         assert!(state.protocol_mark <= state.high_water_mark);
+        let apr = self.vault.get_apr();
+        assert!(apr.before_fees >= 0 && apr.after_fees <= apr.before_fees + 1);
         let accounts = state.accounts;
         assert_eq!(accounts.len(), nft.balance(&self.id), "account not tracked");
         for (_, account) in accounts.iter() {

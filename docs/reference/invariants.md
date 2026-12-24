@@ -747,7 +747,8 @@ every queued raise of that market. An executed action cancels the older queued
 actions that set the same value. A changed withdrawal limit keeps the level that
 holders already used.
 
-A new curator starts with no allocators and no queued curator actions.
+A new curator starts with no allocators and no queued curator actions. A new
+owner starts with no queued owner actions.
 
 <a id="inv-vault-05"></a>
 
@@ -790,6 +791,8 @@ The vault calls its gate with one fixed function name and the account as the
 only argument. A gate that fails, or that is not a gate, refuses the account.
 No exit calls the gate. Configured calls run in the gate contract, which holds
 no vault asset and no vault role. The gate changes only through the timelock.
+A deposit calls the gate before it reads the share price, so a gate that moves
+assets cannot change the price in the middle of a deposit.
 
 ## Sources
 

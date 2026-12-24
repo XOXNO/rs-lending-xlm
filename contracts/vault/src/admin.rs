@@ -228,6 +228,8 @@ impl XoxnoVault {
         emit_role(e, symbol_short!("owner"), new_owner, false);
     }
 
+    /// Completes a handover. The queued owner actions of the old owner end with
+    /// it, so the old owner cannot choose the next guardian.
     pub fn accept_owner(e: &Env) {
         let mut s = load(e);
         let owner = s
@@ -235,6 +237,7 @@ impl XoxnoVault {
             .take()
             .unwrap_or_else(|| panic_with_error!(e, VaultError::Unauthorized));
         owner.require_auth();
+        cancel_actions(e, |_, action| owner_only(action));
         s.owner = owner.clone();
         s.save(e);
         emit_role(e, symbol_short!("owner"), owner, true);

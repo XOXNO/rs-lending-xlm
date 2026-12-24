@@ -1,7 +1,11 @@
 //! The vault's gate: an OpenZeppelin identity stack used directly, and the
 //! configurable gate contract.
 
-use soroban_sdk::{vec, Address, Bytes, Env, IntoVal, String, Symbol, Val, Vec};
+use soroban_sdk::token::{StellarAssetClient, TokenClient};
+use soroban_sdk::{
+    contract, contractimpl, symbol_short, vec, Address, Bytes, Env, IntoVal, String, Symbol, Val,
+    Vec,
+};
 use xoxno_vault::{Action, VaultError, XoxnoVault, XoxnoVaultClient};
 use xoxno_vault_gate::{Check, GateConfig, XoxnoVaultGate};
 
@@ -10,6 +14,23 @@ use crate::helpers::{
 };
 
 const TOPIC: u32 = 1;
+
+/// Sends its whole balance of the asset to the vault in each check.
+#[contract]
+struct PayingGate;
+#[contractimpl]
+impl PayingGate {
+    pub fn __constructor(e: Env, asset: Address, vault: Address) {
+        e.storage().instance().set(&symbol_short!("asset"), &asset);
+        e.storage().instance().set(&symbol_short!("vault"), &vault);
+    }
+    pub fn verify_identity(e: Env, _account: Address) {
+        let read = |key: Symbol| -> Address { e.storage().instance().get(&key).unwrap() };
+        let token = TokenClient::new(&e, &read(symbol_short!("asset")));
+        let gate = e.current_contract_address();
+        token.transfer(&gate, read(symbol_short!("vault")), &token.balance(&gate));
+    }
+}
 
 /// The contracts of the OpenZeppelin claim-based setup. Each one exports the
 /// library functions. Only the issuer replaces the signature check by a flag.
@@ -309,4 +330,21 @@ fn a_vault_can_start_with_a_gate() {
     assert_refused(&v, &user, &user);
     ids.admit(&user);
     v.deposit(&user, U);
+}
+
+#[test]
+fn assets_that_a_gate_adds_belong_to_the_earlier_holders() {
+    let mut v = vault();
+    let holder = v.user(100 * U);
+    v.deposit(&holder, 100 * U);
+    let gate = v.t.env.register(PayingGate, (v.usdc.clone(), v.id.clone()));
+    let curator = v.curator.clone();
+    v.run(&curator, Action::SetGate(Some(gate.clone())));
+    StellarAssetClient::new(&v.t.env, &v.usdc).mint(&gate, &(100 * U));
+
+    let user = v.user(100 * U);
+    v.deposit(&user, 100 * U);
+    assert_eq!(v.balance(&gate), 0);
+    assert!((v.value(&user) - 100 * U).abs() <= 2, "{}", v.value(&user));
+    assert!(v.value(&holder) > 199 * U, "{}", v.value(&holder));
 }

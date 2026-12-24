@@ -94,6 +94,17 @@ pub struct Allocation {
     pub delta: i128,
 }
 
+/// Annual rates of the vault, in RAY, at the current market rates.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Apr {
+    /// Income over all assets. Idle assets lower it.
+    pub before_fees: i128,
+    /// Growth of the share value after every management and performance fee.
+    /// Negative when the fees exceed the income.
+    pub after_fees: i128,
+}
+
 /// Share price as a ratio, with the virtual asset and shares included.
 pub(crate) struct Price {
     pub(crate) assets: i128,
@@ -117,6 +128,12 @@ pub(crate) struct Holdings {
     pub(crate) assets: i128,
     /// `false` when a held market has a backing shortfall.
     pub(crate) backed: bool,
+}
+
+/// Vault assets, and their income in one year at the current rates.
+pub(crate) struct Earnings {
+    pub(crate) assets: i128,
+    pub(crate) income: i128,
 }
 
 /// Fees due now, and the share price after their shares are minted.
