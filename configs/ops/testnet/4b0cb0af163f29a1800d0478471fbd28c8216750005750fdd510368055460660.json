@@ -1,0 +1,16 @@
+{
+  "kind": "controller",
+  "op_id": "4b0cb0af163f29a1800d0478471fbd28c8216750005750fdd510368055460660",
+  "network": "testnet",
+  "target": "CCXRWJ6SIU2WPFEGLFGJVITPL57QAYIMIO6OAM2NBGNDQSSCK2FFV3F3",
+  "function": "upgrade",
+  "args": [
+    {
+      "bytes": "53e90a0ce808f290dd33cc617e4256c813f8652112e8055c45d3eed95e4cca1b"
+    }
+  ],
+  "predecessor": "0000000000000000000000000000000000000000000000000000000000000000",
+  "salt": "2fe675ca39738308d04cd6f6956e30a8b390f0de32334a17e4180ed8582a40f4",
+  "cli_executable": true,
+  "executed": true
+}
