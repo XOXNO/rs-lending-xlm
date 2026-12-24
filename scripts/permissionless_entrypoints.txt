@@ -159,7 +159,7 @@ vault::veto_action | caller-auth | INV-VAULT-04, INV-VAULT-05 | Guardian, curato
 vault::decrease_cap | caller-auth | INV-VAULT-04, INV-VAULT-05 | Guardian, curator, or owner. It only lowers a cap and cancels queued raises.
 vault::remove_market | caller-auth | INV-VAULT-01, INV-VAULT-05 | Curator or owner. Rejects a market that has a cap or holds assets.
 vault::set_paused | caller-auth | INV-VAULT-04, INV-VAULT-05, INV-VAULT-06 | Guardian, curator, or owner. A withdrawal pause also blocks every timelocked action. It ends when the shared pause budget is empty.
-vault::set_settings | caller-auth | INV-VAULT-05 | Curator or owner. Changes entry limits, the idle reserve, and auto-supply. None of them limits an exit.
+vault::set_settings | caller-auth | INV-VAULT-05 | Curator or owner. Changes entry limits and the idle reserve. None of them limits an exit.
 vault::set_allocator | caller-auth | INV-VAULT-05 | Curator or owner. The allocator count is bounded.
 vault::set_whitelist | caller-auth | INV-VAULT-05 | Curator or owner. The whitelist limits deposits and share receivers, never exits.
 vault::set_protocol_fee | caller-auth | INV-VAULT-02, INV-VAULT-05 | The stored protocol admin must authorize. Fees accrue at the old rates first, and the new values are bounded.

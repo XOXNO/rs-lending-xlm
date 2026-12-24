@@ -152,7 +152,7 @@ exclude_re = [
     # one-unit margin.
     "vault/src/markets.rs:[0-9]+:34: replace > with >= in position$",
     # The controller rejects a zero amount, and both callers ignore a rejection.
-    "vault/src/markets.rs:[0-9]+:[0-9]+: replace > with >= in (pull|auto_supply)$",
+    "vault/src/markets.rs:[0-9]+:[0-9]+: replace > with >= in pull$",
 
     # --- UNREVIEWED: possible test gaps, not shown equivalent -----------------
     # Write the test that kills each entry, or move the entry to a group above
