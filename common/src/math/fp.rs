@@ -477,6 +477,11 @@ impl Bps {
         fp_core::mul_div_half_up(env, amount, self.0, BPS)
     }
 
+    /// Applies this rate to a token amount, rounding down (floor).
+    pub fn apply_to_floor(self, env: &Env, amount: i128) -> i128 {
+        fp_core::mul_div_floor(env, amount, self.0, BPS)
+    }
+
     /// Applies this rate to a token amount, rounding up.
     pub fn apply_to_ceil(self, env: &Env, amount: i128) -> i128 {
         fp_core::mul_div_ceil(env, amount, self.0, BPS)

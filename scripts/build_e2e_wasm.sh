@@ -29,7 +29,9 @@ fixtures)
     mkdir -p "$out"
     # Native registry tests load Cargo's curator.wasm, not the candidate build.
     stellar contract build --locked --package curator --optimize --out-dir target/optimized
-    for pkg in mock-oracle mock-redstone mock-blend-backstop flash-loan-receiver flash-position-receiver script-runner production-fixture; do
+    # The vault factory and gate are not release candidates yet.
+    for pkg in mock-oracle mock-redstone mock-blend-backstop flash-loan-receiver flash-position-receiver script-runner production-fixture \
+        xoxno-vault-factory xoxno-vault-gate; do
         stellar contract build --locked --package "$pkg" --optimize --out-dir "$out"
     done
     # Blend v2 pool executable for the live Blend lanes; pinned, never rebuilt.
@@ -37,19 +39,23 @@ fixtures)
     echo "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e  $blend_pool" | sha256sum --strict --check --quiet \
         || { echo "$blend_pool does not match its pinned SHA-256" >&2; exit 1; }
     cp "$blend_pool" "$out/blend_pool.wasm"
-    # Governance for live-network runs: the `short-timelock` feature lowers the
-    # sensitive delay floor from about 7 days to 12 ledgers. It builds in its
-    # own target directory so it never replaces Cargo's deployable
-    # governance.wasm, and it is never a release candidate.
+    # Governance and the vault for live-network runs: the `short-timelock`
+    # feature lowers the sensitive delay floor from about 7 days to 12 ledgers,
+    # and the vault timelock floor from one day to one minute. Both build in
+    # their own target directory so they never replace Cargo's deployable
+    # files, and they are never release candidates.
     short_marker=e2e-short-sensitive-delay
     short_target="${CARGO_TARGET_DIR:-target}/e2e-short-timelock"
-    CARGO_TARGET_DIR="$short_target" stellar contract build --locked \
-        --package governance --features short-timelock --optimize \
-        --out-dir "$short_target/optimized"
-    python3 scripts/strip_spec_docs.py \
-        "$short_target/optimized/governance.wasm" "$out/governance_e2e.wasm"
-    grep -aq "$short_marker" "$out/governance_e2e.wasm" \
-        || { echo "governance_e2e.wasm lacks the $short_marker stamp" >&2; exit 1; }
+    for pkg in governance xoxno-vault; do
+        name="${pkg//-/_}"
+        CARGO_TARGET_DIR="$short_target" stellar contract build --locked \
+            --package "$pkg" --features short-timelock --optimize \
+            --out-dir "$short_target/optimized"
+        python3 scripts/strip_spec_docs.py \
+            "$short_target/optimized/$name.wasm" "$out/${name}_e2e.wasm"
+        grep -aq "$short_marker" "$out/${name}_e2e.wasm" \
+            || { echo "${name}_e2e.wasm lacks the $short_marker stamp" >&2; exit 1; }
+    done
     ;;
 *) echo "unknown build mode: $mode" >&2; exit 2;;
 esac

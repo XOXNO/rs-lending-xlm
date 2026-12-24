@@ -57,9 +57,10 @@ review window before funding.
 `UpdateGovDelay` changes the configured minimum. Only a new governance build
 changes a floor, so a deployment keeps its floors until an `UpgradeGov`.
 
-The end-to-end `short-timelock` governance build lowers the Sensitive floor
-to 12 ledgers. Its `timelock` meta stamp makes the candidate check refuse the
-build for deployment and publication ([ADR-0017](decisions.md#adr-0017)).
+The end-to-end `short-timelock` builds lower the governance Sensitive floor
+to 12 ledgers and the vault timelock floor to one minute. The `timelock` meta
+stamp makes the candidate check refuse such a build for deployment and
+publication ([ADR-0017](decisions.md#adr-0017)).
 
 GUARDIAN can immediately pause, tighten listing flags, deactivate a position
 manager, and revoke a Blend pool. CURATOR_ROLE can immediately create an empty

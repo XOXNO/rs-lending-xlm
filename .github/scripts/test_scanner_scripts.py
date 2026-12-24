@@ -34,7 +34,7 @@ class ScannerScripts(unittest.TestCase):
 
     def test_scope(self):
         paths = [f"{prefix}lib.rs" for prefix in scope.IN_SCOPE]
-        self.assertEqual(len(paths), 16)  # Nine contracts, six interfaces, common.
+        self.assertEqual(len(paths), 20)  # Twelve contracts, seven interfaces, common.
         excluded = ["mock/mock-oracle/src/lib.rs", "vendor/common/src/lib.rs",
                     "tests/fuzz/src/lib.rs", "contracts/pool/tests/test.rs",
                     "contracts/pool/src/../../../../outside.rs"]
@@ -144,7 +144,7 @@ printf '%s\\n' '{"summary":{"by_severity":{}},"findings":[]}' > "$out"
                     SCOUT_FILE_LIST=str(listed), SCOUT_CALLS=str(calls), SCOUT_REPORT_MODE=mode,
                     SCOUT_OUTPUT_FORMAT="json", SCOUT_STRICT="1")
                 self.assertEqual(result.returncode == 0, mode == "complete", result.stdout + result.stderr)
-                self.assertEqual(sorted(calls.read_text().splitlines()), [f"{crate}.json" for crate in contracts])
+                self.assertEqual(sorted(calls.read_text().splitlines()), sorted(f"{crate}.json" for crate in contracts))
                 if mode == "complete":
                     reports = list((self.work / "target/scout-audit").glob("*.json"))
                     self.assertEqual(len(reports), len(contracts))

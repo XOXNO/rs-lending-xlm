@@ -256,12 +256,51 @@ Runtime Reflector TWAP errors (206, 212, 217, 219, 222) make the leg unusable. O
 | 818 `ForeignPause` | Spoke owner pausing a listing whose hub another registrar owns. Freeze or halt seizure instead. |
 | 819 `NotCapLowering` | Hub owner's foreign-spoke edit changes anything but lowering supply or borrow cap. |
 
+### Vault
+
+| Code and variant | Condition and response |
+| --- | --- |
+| 901 `Unauthorized` | Caller does not hold the role, or no owner transfer is pending. |
+| 902 `InvalidConfig` | Parameter outside its bounds, a cap change in the wrong direction, or a sweep of the asset or share. |
+| 903 `InvalidAmount` | The asset or share amount is not positive after conversion. |
+| 904 `MathOverflow` | A conversion exceeds `i128`. |
+| 905 `DepositsPaused` | Deposits are paused. |
+| 906 `WithdrawalsPaused` | Withdrawals are paused. |
+| 907 `NotWhitelisted` | Payer or share receiver is not on the enabled whitelist, or the gate refuses it. |
+| 908 `TvlCapExceeded` | Deposit exceeds `tvl_cap`. |
+| 909 `RateLimitExceeded` | Amount exceeds the current net-flow level. Wait or reduce it. |
+| 910 `InsufficientLiquidity` | Idle assets and the markets cannot pay. Read `max_withdraw`. |
+| 911 `MarketNotFound` | The market is not listed. |
+| 912 `MarketNotEmpty` | `remove_market` found a cap or a position. |
+| 913 `SupplyCapExceeded` | Allocation exceeds the market cap. |
+| 914 `MinIdleReserveBreached` | Allocation leaves less than the idle reserve. |
+| 915 `InvalidQueue` | The order does not hold every listed market once. |
+| 916 `LimitReached` | Markets, allocators, or pending actions are at their maximum. |
+| 917 `ActionNotFound` | The action was executed, vetoed, or cancelled. |
+| 918 `TimelockNotElapsed` | The delay or the open exit window is not complete. |
+| 919 `MarketNotBacked` | A market with a vault position has a backing shortfall. Recapitalize it. |
+| 920 `MarketRejected` | The controller refused an allocation. Check listing flags, caps, and utilization. |
+| 921 `PauseBudgetLow` | Less than one day of withdrawal-pause budget is left. The budget refills while withdrawals are open. |
+
+### Vault gate
+
+A vault reports each of these as 907 `NotWhitelisted`. Call the gate directly to
+see the cause.
+
+| Code and variant | Condition and response |
+| --- | --- |
+| 961 `InvalidConfig` | No checks, more than four checks, or `account_index` is past the arguments. |
+| 962 `Fixed` | The gate has no admin, so its checks cannot change. |
+| 963 `CodeChanged` | The code of the checked contract is not the pinned code. |
+| 964 `Refused` | A check did not return the admitting result. |
+
 ## Relevant inherited errors
 
 OpenZeppelin stellar-contracts 0.8.0 supplies the NFT, authorization and timelock helpers. A contract can raise these overlapping codes in addition to its own. A declared error does not make an unexported extension callable.
 
 | Namespace | Codes and notes |
 | --- | --- |
+| Fungible token (vault share) | 100 InsufficientBalance, 101 InsufficientAllowance, 102 InvalidLiveUntilLedger, 103 LessThanZero, 104 MathOverflow, 105 UnsetMetadata. |
 | NFT ownership and approval | 200 NonExistentToken, 201 IncorrectOwner, 202 InsufficientApproval, 203 InvalidApprover (owner or operator required), 204 InvalidLiveUntilLedger (nonzero expiry must be from the current ledger through its maximum live-until bound, and 0 revokes). |
 | NFT accounting and metadata | 205 MathOverflow, 206 TokenIDsAreDepleted (report), 208 TokenNotFoundInOwnerList, 209 TokenNotFoundInGlobalList, 210 UnsetMetadata, 211 BaseUriMaxLenExceeded, 213 NameMaxLenExceeded, 214 SymbolMaxLenExceeded. 207 InvalidAmount and 212 InvalidRoyaltyAmount belong to unused consecutive/royalty extensions. |
 | Pausable | 1000 EnforcedPause (operation is pause-gated), 1001 ExpectedPause (unpause requires paused state). |
@@ -274,4 +313,4 @@ OpenZeppelin stellar-contracts 0.8.0 supplies the NFT, authorization and timeloc
 
 - [Account authorization](../../contracts/controller/src/account.rs), [risk](../../contracts/controller/src/risk/validation.rs), [liquidation](../../contracts/controller/src/positions/liquidation/mod.rs), [pool guards](../../contracts/pool/src/guards.rs).
 - [Shared validation](../../common/src/validation.rs), [rate validation](../../common/src/types/pool.rs), [price resolution](../../contracts/price-aggregator/src/engine.rs).
-- [Router errors](../../contracts/swap-aggregator/src/errors.rs), [XOXNO oracle](../../contracts/xoxno-oracle/src/lib.rs), [DeFindex](../../contracts/defindex-strategy/src/lib.rs), [curator](../../contracts/curator/src/lib.rs), [dependency pins](../../Cargo.toml).
+- [Router errors](../../contracts/swap-aggregator/src/errors.rs), [XOXNO oracle](../../contracts/xoxno-oracle/src/lib.rs), [DeFindex](../../contracts/defindex-strategy/src/lib.rs), [curator](../../contracts/curator/src/lib.rs), [vault](../../contracts/vault/src/errors.rs), [vault factory](../../contracts/vault-factory/src/lib.rs), [vault gate](../../contracts/vault-gate/src/errors.rs), [dependency pins](../../Cargo.toml).

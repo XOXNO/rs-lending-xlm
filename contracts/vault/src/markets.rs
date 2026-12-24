@@ -1,0 +1,200 @@
+//! Controller markets: valuation, supply, and withdrawal.
+
+use common::constants::MS_PER_SECOND;
+use common::math::fp::Ray;
+use common::rates::{simulate_update_indexes, unscale_supply_floor};
+use common::token::authorize_transfer_as_current;
+use controller_interface::ControllerClient;
+use pool_interface::LiquidityPoolClient;
+use soroban_sdk::{token::TokenClient, vec, Env, Map, Vec};
+use vault_interface::MarketId;
+
+use crate::guards::require_liquidity;
+use crate::types::{Earnings, Holdings, Market, Position, State};
+
+pub(crate) fn position(e: &Env, s: &State, market: &MarketId) -> Position {
+    let key = s.hub_asset(market);
+    let controller = ControllerClient::new(e, &s.controller);
+    let held = s.accounts.get(market.spoke_id).and_then(|id| {
+        let (supplies, _) = controller.get_account_positions(&id);
+        supplies.get(key.clone())
+    });
+    let Some(held) = held else {
+        return Position {
+            assets: 0,
+            room: 0,
+            backed: true,
+        };
+    };
+
+    let sync = LiquidityPoolClient::new(e, &s.pool).get_sync_data(&key);
+    let index = simulate_update_indexes(e, e.ledger().timestamp() * MS_PER_SECOND, &sync);
+    let decimals = sync.params.asset_decimals;
+    let assets = unscale_supply_floor(
+        e,
+        Ray::from(held.scaled_amount),
+        index.supply_index,
+        decimals,
+    );
+
+    let claims = Ray::from(sync.state.supplied).mul_floor(e, index.supply_index);
+    let debt = Ray::from(sync.state.borrowed).mul_ceil(e, index.borrow_index);
+    let cash = sync.state.cash;
+    let backed = claims <= debt || claims.checked_sub(e, debt).to_asset_floor(e, decimals) <= cash;
+
+    let mut room = cash;
+    let max_utilization = Ray::from(sync.params.max_utilization);
+    if max_utilization < Ray::ONE && debt > Ray::ZERO {
+        // Supply that must stay so that `debt <= supply * max_utilization`.
+        let locked = debt.div_ceil(e, max_utilization);
+        let unlocked = if claims > locked {
+            claims.checked_sub(e, locked).to_asset_floor(e, decimals) - 1
+        } else {
+            0
+        };
+        room = room.min(unlocked).max(0);
+    }
+    Position {
+        assets,
+        room,
+        backed,
+    }
+}
+
+pub(crate) fn idle(e: &Env, s: &State) -> i128 {
+    TokenClient::new(e, &s.asset).balance(&e.current_contract_address())
+}
+
+/// Idle and supplied assets, and whether every held market is backed.
+pub(crate) fn holdings(e: &Env, s: &State) -> Holdings {
+    let mut sum = Holdings {
+        assets: idle(e, s),
+        backed: true,
+    };
+    for market in s.markets.iter() {
+        let held = position(e, s, &market.id);
+        sum.assets += held.assets;
+        sum.backed &= held.backed;
+    }
+    sum
+}
+
+/// Assets, and what they earn in one year at the current pool rates. The pool
+/// rate is after the pool's own reserve cut. Idle assets earn nothing.
+pub(crate) fn earnings(e: &Env, s: &State) -> Earnings {
+    let pool = LiquidityPoolClient::new(e, &s.pool);
+    let mut sum = Earnings {
+        assets: idle(e, s),
+        income: 0,
+    };
+    for market in s.markets.iter() {
+        let held = position(e, s, &market.id).assets;
+        let rate = pool.get_deposit_rate(&s.hub_asset(&market.id));
+        sum.assets += held;
+        sum.income += Ray::from(rate).mul_floor(e, Ray::from(held)).raw();
+    }
+    sum
+}
+
+/// Assets that an exit can reach now.
+pub(crate) fn liquidity(e: &Env, s: &State) -> i128 {
+    let controller = ControllerClient::new(e, &s.controller);
+    let mut rooms: Map<u32, i128> = Map::new(e);
+    s.markets.iter().fold(idle(e, s), |sum, Market { id, .. }| {
+        let listing = controller.try_get_spoke_asset(&id.spoke_id, &s.hub_asset(&id));
+        if matches!(listing, Ok(Ok(listing)) if listing.paused) {
+            return sum;
+        }
+        let held = position(e, s, &id);
+        let room = rooms.get(id.hub_id).unwrap_or(held.room);
+        let liquid = held.assets.min(room);
+        rooms.set(id.hub_id, room - liquid);
+        sum + liquid
+    })
+}
+
+/// Supplies `amount` of idle assets. Returns `false` when the controller
+/// rejects it, for example because the listing is paused, frozen, or capped.
+pub(crate) fn try_supply(e: &Env, s: &mut State, market: &MarketId, amount: i128) -> bool {
+    let vault = e.current_contract_address();
+    authorize_transfer_as_current(e, &s.asset, &vault, &s.pool, amount);
+    let account_id = s.accounts.get(market.spoke_id).unwrap_or(0);
+    let result = ControllerClient::new(e, &s.controller).try_supply(
+        &vault,
+        &account_id,
+        &market.spoke_id,
+        &vec![e, (s.hub_asset(market), amount)],
+    );
+    let Ok(Ok(account_id)) = result else {
+        return false;
+    };
+    s.accounts.set(market.spoke_id, account_id);
+    true
+}
+
+/// Withdraws up to `amount` to idle. Returns `false` when the controller
+/// rejects it, for example because the listing is paused.
+pub(crate) fn try_withdraw(e: &Env, s: &mut State, market: &MarketId, amount: i128) -> bool {
+    let Some(account_id) = s.accounts.get(market.spoke_id) else {
+        return false;
+    };
+    let controller = ControllerClient::new(e, &s.controller);
+    let result = controller.try_withdraw(
+        &e.current_contract_address(),
+        &account_id,
+        &vec![e, (s.hub_asset(market), amount)],
+        &None,
+    );
+    if !matches!(result, Ok(Ok(_))) {
+        return false;
+    }
+    // The controller burns the account NFT with its last position, in the same
+    // call. The next supply must then open a new account.
+    if !controller.account_exists(&account_id) {
+        s.accounts.remove(market.spoke_id);
+    }
+    true
+}
+
+/// Fills idle assets to `needed` from the markets in queue order. A market
+/// that cannot pay is skipped.
+pub(crate) fn ensure_idle(e: &Env, s: &mut State, needed: i128) {
+    if pull(e, s, needed) {
+        return;
+    }
+    // Accrual books pending protocol revenue, which can free more room. The
+    // controller rejects it while paused.
+    let mut keys = Vec::new(e);
+    for market in s.markets.iter() {
+        let key = s.hub_asset(&market.id);
+        if !keys.contains(&key) {
+            keys.push_back(key);
+        }
+    }
+    let vault = e.current_contract_address();
+    let _ = ControllerClient::new(e, &s.controller).try_update_indexes(&vault, &keys);
+    let filled = pull(e, s, needed);
+    require_liquidity(e, filled);
+}
+
+fn pull(e: &Env, s: &mut State, needed: i128) -> bool {
+    let mut held = idle(e, s);
+    for market in s.markets.clone().iter() {
+        if held >= needed {
+            break;
+        }
+        let p = position(e, s, &market.id);
+        let amount = p.assets.min(p.room).min(needed - held);
+        // A request for the whole value closes the position. An exact amount
+        // could leave a part below one asset unit, and with it the account NFT.
+        let request = if amount == p.assets {
+            i128::MAX
+        } else {
+            amount
+        };
+        if amount > 0 && try_withdraw(e, s, &market.id, request) {
+            held = idle(e, s);
+        }
+    }
+    held >= needed
+}

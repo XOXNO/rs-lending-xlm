@@ -107,6 +107,14 @@ class ContractimplDiscoveryTest(unittest.TestCase):
                 "pub struct Enumerable;\nimpl stellar_tokens::ContractOverrides for Enumerable {}",
             )
 
+    def test_the_vault_share_token_keeps_its_supply_override(self):
+        impl = "#[contractimpl(contracttrait)]\nimpl FungibleToken for X { type ContractType = %s; }"
+        eps = ac._entrypoints_in_file("x", "contracts/x/src/lib.rs", impl % "TotalSupply")
+        self.assertEqual({fn["name"] for fn in eps}, set(ac.CONTRACTTRAIT_METHODS["FungibleToken"]))
+        # `Base` would leave the total supply out of a mint or burn.
+        with self.assertRaises(ac.ParseError):
+            ac._entrypoints_in_file("x", "contracts/x/src/lib.rs", impl % "Base")
+
     def test_a_contracttrait_override_is_classified_from_its_body(self):
         src = (
             "#[contractimpl(contracttrait)]\n"

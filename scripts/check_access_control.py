@@ -137,6 +137,21 @@ REVIEWED_OZ_CHECKSUMS = {
     "stellar-tokens": "f1e8c79407082324265a4334e7a8201ac4c5a04f25657fadbaed7116e68bb3b5",
 }
 CONTRACTTRAIT_METHODS = {
+    "FungibleToken": {
+        "transfer": "caller-auth",
+        "transfer_from": "caller-auth",
+        "approve": "caller-auth",
+        "balance": "view",
+        "allowance": "view",
+        "decimals": "view",
+        "name": "view",
+        "symbol": "view",
+    },
+    "FungibleTotalSupply": {"total_supply": "view"},
+    "FungibleBurnable": {
+        "burn": "caller-auth",
+        "burn_from": "caller-auth",
+    },
     "NonFungibleToken": {
         "transfer": "caller-auth",
         "transfer_from": "caller-auth",
@@ -156,7 +171,10 @@ CONTRACTTRAIT_METHODS = {
         "get_token_id": "view",
     },
 }
-CONTRACTTRAIT_TYPES = {"NonFungibleToken": frozenset({"Base", "Enumerable"})}
+CONTRACTTRAIT_TYPES = {
+    "NonFungibleToken": frozenset({"Base", "Enumerable"}),
+    "FungibleToken": frozenset({"TotalSupply"}),
+}
 
 # --- authorization primitives -------------------------------------------------
 #
@@ -235,6 +253,10 @@ OTHER_WRITE_PATTERNS = (
     re.compile(r"\bupgradeable::upgrade\s*\("),
     # OZ token metadata setter: writes the collection Metadata instance entry.
     re.compile(r"\bBase::set_metadata\s*\("),
+    # OZ fungible state writes: supply and allowance.
+    re.compile(r"\bTotalSupply::(?:mint|burn|burn_from)\s*\("),
+    re.compile(r"\b(?:increase|decrease)_total_supply\s*\("),
+    re.compile(r"\bBase::(?:spend_allowance|set_allowance)\s*\("),
     # OZ non-fungible state writes: ownership, balance and enumeration.
     re.compile(r"\bBase::update\s*\("),
     re.compile(r"\bEnumerable::(?:mint|mint_with_id)\s*\("),

@@ -398,6 +398,40 @@ cash-flash round trip. A healthy account may back the debt with little added
 collateral. The origination-fee treatment of flash position differs from
 multiply.
 
+## Vaults
+
+<a id="adr-0024"></a>
+
+### ADR-0024: Immutable vaults as ordinary controller clients
+
+A vault is a normal controller account owner. It has no privileged path into
+the controller or pool. The vault and the factory have no upgrade endpoint. A
+defect needs a new vault, and holders move by redeeming.
+
+Changes that add risk wait for a timelock and an open exit window. Changes that
+lower risk are immediate. The guardian can veto a queued action but cannot
+create one. It cannot veto or delay its own replacement. The curator cannot remove a market that still holds assets.
+
+The factory pins the code, controller, protocol admin, and protocol fee. The
+deployer chooses all other values within the bounds that the vault checks.
+
+A vault delegates identity checks to an optional gate contract. The vault calls
+only `verify_identity`. Calls with a configured contract, function, and arguments
+run in a separate contract without assets, because the vault would authorize
+them with its own assets. Exits do not depend on the gate.
+
+**Trade-off:** Holders trust the curator to select markets and the guardian to
+use the withdrawal pause correctly. Withdrawal pauses share a budget of 14 days
+that refills in 90 days of open withdrawals. The limit binds the owner too, so
+an emergency longer than the budget cannot keep withdrawals closed. A pause
+blocks every timelocked action, so it cannot hide a change from holders.
+A withdrawal limit is a part of the current assets, from 5% to 25% each day, so
+it cannot replace a pause.
+An immutable vault cannot receive a fix.
+The vault computes accrued indexes with the same shared code as the pool, but the
+pool can be upgraded. Each pool or controller upgrade must therefore pass the
+vault tests, or a live vault can misprice its shares.
+
 ## Verification boundaries
 
 <a id="adr-0017"></a>
@@ -407,15 +441,16 @@ multiply.
 Feature gates keep testing and verification helpers out of deployment code.
 Release-WASM checks inspect forbidden exports for the artifacts and build
 inputs they cover. One gate changes behavior instead of adding an entrypoint.
-The governance
-`short-timelock` feature lowers the sensitive delay floor from 120960 to 12
-ledgers for the end-to-end build. That build stamps a `timelock` contract-meta
-entry, and the candidate check fails a governance candidate that carries it.
+The `short-timelock` feature is for the end-to-end build. In governance it
+lowers the sensitive delay floor from 120960 to 12 ledgers. In the vault it
+lowers the timelock floor from one day to one minute. That build stamps a
+`timelock` contract-meta entry, and the candidate check fails a candidate that
+carries it.
 
 **Trade-off:** The decision has these consequences:
 
 - Live runs deploy the short-timelock build from the fixtures directory, so
   the released governance Wasm is the one candidate the network run does not
-  execute. Native tests cover it.
+  execute. Native tests cover it. They also cover the one-day vault floor.
 - Formal results depend on their harness and external-call assumptions. See
   [Reading a Sunbeam verdict](../../certora/README.md#reading-a-sunbeam-verdict).

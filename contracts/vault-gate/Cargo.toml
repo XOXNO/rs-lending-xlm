@@ -1,0 +1,17 @@
+[package]
+name = "xoxno-vault-gate"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+common = { path = "../../common" }
+vault-interface = { path = "../../interfaces/vault" }
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

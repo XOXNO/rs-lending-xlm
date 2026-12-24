@@ -40,6 +40,8 @@ approvals and delegate permissions.
 | Swap aggregator | Route execution, fees, and venue calls |
 | DeFindex adapter | Supply-only controller accounts keyed by authenticated vault address |
 | Curator | Registrar registry: hub and spoke ownership, registrar roles, cap grants, and forwarding of registrar calls to governance |
+| Vault | SEP-56 share token that supplies one asset to listed markets as an ordinary account owner |
+| Vault factory | Permissionless vault deployment with pinned code, controller, and protocol fee |
 
 Governance's deployment helpers make governance the owner of the controller
 and price aggregator. Run `deploy_controller` first: `deploy_price_aggregator`

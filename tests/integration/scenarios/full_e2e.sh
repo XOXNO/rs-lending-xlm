@@ -7,7 +7,7 @@ source "$HERE/../env.sh"
 for f in core invoke assert wallet assets aggregator oracle protocol report; do
     source "$INTEG_DIR/lib/$f.sh"
 done
-for f in lifecycle strategies liquidation defindex admin governance stress swap_aggregator flash_position xoxno_oracle nft teardown; do
+for f in lifecycle strategies liquidation defindex vault admin governance stress swap_aggregator flash_position xoxno_oracle nft teardown; do
     source "$INTEG_DIR/flows/$f.sh"
 done
 
@@ -63,6 +63,8 @@ run_case flow_spoke_flags_and_curve flow_spoke_flags_and_curve || die flow_spoke
 run_case flow_liq_deprecated_spoke_credit flow_liq_deprecated_spoke_credit || die flow_liq_deprecated_spoke_credit "required case failed"
 
 run_case flow_defindex_strategy flow_defindex_strategy || die flow_defindex_strategy "required case failed"
+
+run_case flow_vault flow_vault || die flow_vault "required case failed"
 
 run_case flow_admin flow_admin || die flow_admin "required case failed"
 run_case flow_risk_refresh flow_risk_refresh || die flow_risk_refresh "required case failed"
