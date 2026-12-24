@@ -5,12 +5,13 @@
 
 use common::math::fp::Bps;
 use common::math::RatioRounding::Floor;
-use soroban_sdk::{assert_with_error, Env};
+use soroban_sdk::Env;
 use vault_interface::{RateLimit, WithdrawLimit};
 
-use crate::errors::VaultError;
+use crate::constants::WITHDRAW_WINDOW_SECS;
 use crate::fees::scale;
-use crate::state::{Bucket, WITHDRAW_WINDOW_SECS};
+use crate::guards::require_within_limit;
+use crate::types::Bucket;
 
 /// Withdrawal limit of a vault that holds `total` assets. A flow passes the
 /// total from before it, so a deposit cannot speed up the refill in one step.
@@ -59,7 +60,7 @@ impl Bucket {
 
     pub(crate) fn take(&mut self, e: &Env, limit: &RateLimit, amount: i128) {
         let level = self.level(e, limit);
-        assert_with_error!(e, amount <= level, VaultError::RateLimitExceeded);
+        require_within_limit(e, amount, level);
         self.set(e, limit, level - amount);
     }
 

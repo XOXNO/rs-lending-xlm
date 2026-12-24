@@ -140,7 +140,7 @@ exclude_re = [
 
     # `close_action` removes `id` from the queue before `cancel_actions` runs, so
     # `other` never equals `id`.
-    "vault/src/admin.rs:[0-9]+:[0-9]+: replace < with <= in execute_action$",
+    "vault/src/actions.rs:[0-9]+:[0-9]+: replace < with <= in execute_action$",
 
     # At `current == due.mark` the gain is zero, so the fee is zero and the mark
     # does not move.

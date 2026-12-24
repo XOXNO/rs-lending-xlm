@@ -7,68 +7,30 @@
 //! chose. This contract makes those calls instead. It holds no assets and no
 //! role, so a wrong check can only refuse or admit an account.
 
+mod constants;
+mod errors;
+mod events;
+mod storage;
+mod types;
+mod validation;
+
+pub use constants::MAX_CHECKS;
+pub use errors::GateError;
+pub use events::GateUpdated;
+pub use types::{Check, GateConfig};
+
 use common::ttl::renew_instance;
-use common::validation::expect_invariant;
 use soroban_sdk::{
-    assert_with_error, contract, contracterror, contractevent, contractimpl, contractmeta,
-    contracttype, panic_with_error, Address, BytesN, Env, Executable, IntoVal, Symbol, Val, Vec,
+    assert_with_error, contract, contractimpl, contractmeta, panic_with_error, Address, Env,
+    Executable, IntoVal, Val,
 };
 use vault_interface::Gate;
 
+use crate::storage::{load, save};
+use crate::validation::validate_config;
+
 contractmeta!(key = "name", val = "XOXNO Vault Gate");
 contractmeta!(key = "binver", val = env!("CARGO_PKG_VERSION"));
-
-pub const MAX_CHECKS: u32 = 4;
-
-/// One call that decides on an account.
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Check {
-    pub contract: Address,
-    /// Refuses every account when the code of `contract` has another hash.
-    pub wasm_hash: Option<BytesN<32>>,
-    pub function: Symbol,
-    /// Fixed arguments, without the account.
-    pub args: Vec<Val>,
-    /// Position of the account among the arguments.
-    pub account_index: u32,
-    /// Result that admits the account. `None` is a function that returns
-    /// nothing and fails for a refused account.
-    pub returns: Option<bool>,
-}
-
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct GateConfig {
-    /// `None` fixes the checks forever.
-    pub admin: Option<Address>,
-    /// An account must pass all of them.
-    pub checks: Vec<Check>,
-}
-
-#[contracttype]
-enum Key {
-    Config,
-}
-
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
-#[repr(u32)]
-pub enum GateError {
-    /// No checks, too many checks, or an account position past the arguments.
-    InvalidConfig = 961,
-    /// The gate has no admin.
-    Fixed = 962,
-    /// The code of a checked contract is not the pinned code.
-    CodeChanged = 963,
-    /// A check did not return the admitting result.
-    Refused = 964,
-}
-
-#[contractevent(topics = ["gate", "config"])]
-pub struct GateUpdated {
-    pub config: GateConfig,
-}
 
 #[contract]
 pub struct XoxnoVaultGate;
@@ -76,6 +38,7 @@ pub struct XoxnoVaultGate;
 #[contractimpl]
 impl XoxnoVaultGate {
     pub fn __constructor(e: Env, config: GateConfig) {
+        validate_config(&e, &config);
         save(&e, config);
     }
 
@@ -85,6 +48,7 @@ impl XoxnoVaultGate {
             .admin
             .unwrap_or_else(|| panic_with_error!(&e, GateError::Fixed))
             .require_auth();
+        validate_config(&e, &config);
         save(&e, config);
     }
 
@@ -118,20 +82,4 @@ fn run(e: &Env, check: Check, account: &Address) {
     };
     let admitted = result.get_payload() == admitting.get_payload();
     assert_with_error!(e, admitted, GateError::Refused);
-}
-
-fn load(e: &Env) -> GateConfig {
-    expect_invariant(e, e.storage().instance().get(&Key::Config))
-}
-
-fn save(e: &Env, config: GateConfig) {
-    let valid = (1..=MAX_CHECKS).contains(&config.checks.len())
-        && config
-            .checks
-            .iter()
-            .all(|check| check.account_index <= check.args.len());
-    assert_with_error!(e, valid, GateError::InvalidConfig);
-    renew_instance(e);
-    e.storage().instance().set(&Key::Config, &config);
-    GateUpdated { config }.publish(e);
 }

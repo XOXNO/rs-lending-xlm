@@ -6,9 +6,11 @@ use soroban_sdk::testutils::{Address as _, Ledger as _};
 use soroban_sdk::{Address, Env};
 use vault_interface::{FeeConfig, RateLimit, WithdrawLimit};
 
-use crate::fees::{exit_fee, gross_up, validate};
+use crate::constants::{MIN_PAUSE_BUDGET_SECS, PAUSE_BUDGET};
+use crate::fees::{exit_fee, gross_up};
 use crate::limits::exit_limit;
-use crate::state::{Bucket, MIN_PAUSE_BUDGET_SECS, PAUSE_BUDGET};
+use crate::types::Bucket;
+use crate::validation::validate_fees;
 
 const LIMIT: RateLimit = RateLimit {
     cap: 1000,
@@ -126,7 +128,7 @@ fn the_exit_fee_never_takes_less_than_its_rate() {
 #[test]
 fn the_highest_fees_are_accepted() {
     let e = Env::default();
-    validate(&e, &fees(&e));
+    validate_fees(&e, &fees(&e));
 }
 
 macro_rules! rejected {
@@ -137,7 +139,7 @@ macro_rules! rejected {
             let e = Env::default();
             let mut fees = fees(&e);
             fees.$field = $value;
-            validate(&e, &fees);
+            validate_fees(&e, &fees);
         }
     )*};
 }

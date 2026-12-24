@@ -3,43 +3,23 @@
 //! pinned. Deployment is permissionless, so `VaultDeployed` proves only the
 //! code and these pinned values. It does not endorse the vault's operators.
 
+mod events;
+mod storage;
+mod types;
+
+pub use events::{ConfigUpdated, VaultDeployed};
+pub use types::FactoryConfig;
+
 use common::ttl::renew_instance;
-use common::validation::expect_invariant;
 use soroban_sdk::{
-    contract, contractevent, contractimpl, contractmeta, contracttype, xdr::ToXdr, Address, BytesN,
-    ContractExecutable, Env,
+    contract, contractimpl, contractmeta, xdr::ToXdr, Address, BytesN, ContractExecutable, Env,
 };
-use vault_interface::{ProtocolConfig, VaultParams};
+use vault_interface::VaultParams;
+
+use crate::storage::{load, save};
 
 contractmeta!(key = "name", val = "XOXNO Vault Factory");
 contractmeta!(key = "binver", val = env!("CARGO_PKG_VERSION"));
-
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct FactoryConfig {
-    pub admin: Address,
-    pub vault_wasm_hash: BytesN<32>,
-    pub protocol: ProtocolConfig,
-}
-
-#[contracttype]
-enum Key {
-    Config,
-}
-
-#[contractevent(topics = ["factory", "vault_deployed"])]
-pub struct VaultDeployed {
-    #[topic]
-    pub deployer: Address,
-    #[topic]
-    pub asset: Address,
-    pub vault: Address,
-}
-
-#[contractevent(topics = ["factory", "config"])]
-pub struct ConfigUpdated {
-    pub config: FactoryConfig,
-}
 
 #[contract]
 pub struct XoxnoVaultFactory;
@@ -86,14 +66,4 @@ impl XoxnoVaultFactory {
     pub fn get_config(e: Env) -> FactoryConfig {
         load(&e)
     }
-}
-
-fn load(e: &Env) -> FactoryConfig {
-    expect_invariant(e, e.storage().instance().get(&Key::Config))
-}
-
-fn save(e: &Env, config: FactoryConfig) {
-    renew_instance(e);
-    e.storage().instance().set(&Key::Config, &config);
-    ConfigUpdated { config }.publish(e);
 }

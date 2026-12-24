@@ -4,43 +4,22 @@
 //! including the high-water mark. A mark on another basis would charge the
 //! performance fee on deposited principal.
 
-use common::constants::{BPS, MILLISECONDS_PER_YEAR, MS_PER_SECOND, WAD};
+use common::constants::{BPS, WAD};
 use common::math::fp::Bps;
 use common::math::RatioRounding::{self, Ceil, Floor};
-use soroban_sdk::{assert_with_error, panic_with_error, Address, Env};
+use soroban_sdk::{panic_with_error, Address, Env};
 use stellar_tokens::fungible::total_supply::TotalSupply;
-use vault_interface::{FeeConfig, ProtocolFee};
+use vault_interface::FeeConfig;
 
+use crate::constants::{YEAR_BPS, YEAR_SECS};
 use crate::errors::VaultError;
 use crate::events::FeesAccrued;
-use crate::state::State;
-
-const MAX_MGMT_FEE_BPS: u32 = 500;
-const MAX_PERF_FEE_BPS: u32 = 3_000;
-const MAX_EXIT_FEE_BPS: u32 = 100;
-const MAX_HURDLE_BPS: u32 = 5_000;
-const YEAR_SECS: u64 = MILLISECONDS_PER_YEAR / MS_PER_SECOND;
-const YEAR_BPS: i128 = BPS * YEAR_SECS as i128;
+use crate::types::State;
 
 pub(crate) fn scale(e: &Env, rounding: RatioRounding, amount: i128, num: i128, den: i128) -> i128 {
     rounding
         .checked_scale(e, amount, num, den)
         .unwrap_or_else(|| panic_with_error!(e, VaultError::MathOverflow))
-}
-
-pub(crate) fn validate(e: &Env, fees: &FeeConfig) {
-    let valid = fees.mgmt_fee_bps <= MAX_MGMT_FEE_BPS
-        && fees.perf_fee_bps <= MAX_PERF_FEE_BPS
-        && fees.exit_fee_bps <= MAX_EXIT_FEE_BPS
-        && fees.hurdle_rate_bps <= MAX_HURDLE_BPS
-        && i128::from(fees.mgmt_partner_bps) <= BPS
-        && i128::from(fees.perf_partner_bps) <= BPS;
-    assert_with_error!(e, valid, VaultError::InvalidConfig);
-}
-
-pub(crate) fn validate_protocol(e: &Env, fee: &ProtocolFee) {
-    let valid = i128::from(fee.share_bps) <= BPS && fee.perf_floor_bps <= MAX_PERF_FEE_BPS;
-    assert_with_error!(e, valid, VaultError::InvalidConfig);
 }
 
 /// Exit fee on `gross` assets, rounded up.

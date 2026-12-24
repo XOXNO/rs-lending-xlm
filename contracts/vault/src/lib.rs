@@ -3,23 +3,30 @@
 //! Allocators move the asset between controller markets the curator listed.
 //! See `contracts/vault/README.md` for the trust model.
 
+mod actions;
 mod admin;
+mod allocation;
+mod auth;
+mod constants;
 mod errors;
 mod events;
 mod fees;
 mod flows;
+mod guards;
 mod limits;
 mod markets;
-mod state;
+mod quotes;
+mod storage;
+mod types;
+mod validation;
 
+pub use constants::{
+    MAX_ALLOCATORS, MAX_DECIMALS_OFFSET, MAX_MARKETS, MAX_PENDING_ACTIONS, MAX_TIMELOCK_SECS,
+    MIN_DECIMALS_OFFSET, MIN_PAUSE_BUDGET_SECS, MIN_TIMELOCK_SECS, PAUSE_BUDGET,
+};
 pub use errors::VaultError;
 pub use events::*;
-pub use markets::Allocation;
-pub use state::{
-    Action, Bucket, Market, PendingAction, State, MAX_ALLOCATORS, MAX_DECIMALS_OFFSET, MAX_MARKETS,
-    MAX_PENDING_ACTIONS, MAX_TIMELOCK_SECS, MIN_DECIMALS_OFFSET, MIN_PAUSE_BUDGET_SECS,
-    MIN_TIMELOCK_SECS, PAUSE_BUDGET,
-};
+pub use types::{Action, Allocation, Bucket, Market, PendingAction, State};
 
 use common::ttl::renew_instance;
 use soroban_sdk::{contract, contractimpl, contractmeta, Address, Env, Map, MuxedAddress, String};
@@ -65,11 +72,11 @@ impl XoxnoVault {
     }
 
     pub fn get_pending_actions(e: Env) -> Map<u64, PendingAction> {
-        state::pending_actions(&e)
+        storage::pending_actions(&e)
     }
 
     pub fn is_whitelisted(e: Env, user: Address) -> bool {
-        state::is_whitelisted(&e, &user)
+        storage::is_whitelisted(&e, &user)
     }
 }
 

@@ -1,4 +1,4 @@
-//! Controller markets: valuation, supply, withdrawal, and allocation.
+//! Controller markets: valuation, supply, and withdrawal.
 
 use common::constants::MS_PER_SECOND;
 use common::math::fp::Ray;
@@ -6,24 +6,11 @@ use common::rates::{simulate_update_indexes, unscale_supply_floor};
 use common::token::authorize_transfer_as_current;
 use controller_interface::ControllerClient;
 use pool_interface::LiquidityPoolClient;
-use soroban_sdk::{
-    assert_with_error, contractimpl, contracttype, token::TokenClient, vec, Address, Env, Map, Vec,
-};
+use soroban_sdk::{token::TokenClient, vec, Env, Map, Vec};
 use vault_interface::MarketId;
 
-use crate::errors::VaultError;
-use crate::events::{QueueUpdated, Reallocated};
-use crate::flows::open;
-use crate::state::{Market, State};
-use crate::{XoxnoVault, XoxnoVaultArgs, XoxnoVaultClient};
-
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Allocation {
-    pub market: MarketId,
-    /// Positive supplies idle assets. Negative withdraws to idle.
-    pub delta: i128,
-}
+use crate::guards::require_liquidity;
+use crate::types::{Market, State};
 
 /// Vault position in one market, at indexes accrued to now.
 pub(crate) struct Position {
@@ -117,7 +104,7 @@ pub(crate) fn liquidity(e: &Env, s: &State) -> i128 {
 
 /// Supplies `amount` of idle assets. Returns `false` when the controller
 /// rejects it, for example because the listing is paused, frozen, or capped.
-fn try_supply(e: &Env, s: &mut State, market: &MarketId, amount: i128) -> bool {
+pub(crate) fn try_supply(e: &Env, s: &mut State, market: &MarketId, amount: i128) -> bool {
     let vault = e.current_contract_address();
     authorize_transfer_as_current(e, &s.asset, &vault, &s.pool, amount);
     let account_id = s.accounts.get(market.spoke_id).unwrap_or(0);
@@ -136,7 +123,7 @@ fn try_supply(e: &Env, s: &mut State, market: &MarketId, amount: i128) -> bool {
 
 /// Withdraws up to `amount` to idle. Returns `false` when the controller
 /// rejects it, for example because the listing is paused.
-fn try_withdraw(e: &Env, s: &mut State, market: &MarketId, amount: i128) -> bool {
+pub(crate) fn try_withdraw(e: &Env, s: &mut State, market: &MarketId, amount: i128) -> bool {
     let Some(account_id) = s.accounts.get(market.spoke_id) else {
         return false;
     };
@@ -176,7 +163,7 @@ pub(crate) fn ensure_idle(e: &Env, s: &mut State, needed: i128) {
     let vault = e.current_contract_address();
     let _ = ControllerClient::new(e, &s.controller).try_update_indexes(&vault, &keys);
     let filled = pull(e, s, needed);
-    assert_with_error!(e, filled, VaultError::InsufficientLiquidity);
+    require_liquidity(e, filled);
 }
 
 fn pull(e: &Env, s: &mut State, needed: i128) -> bool {
@@ -220,58 +207,5 @@ pub(crate) fn auto_supply(e: &Env, s: &mut State) {
     let amount = room.min(idle - reserve);
     if amount > 0 {
         try_supply(e, s, &id, amount);
-    }
-}
-
-#[contractimpl]
-impl XoxnoVault {
-    /// Runs the withdrawals (`delta < 0`), then the supplies (`delta > 0`).
-    pub fn reallocate(e: &Env, caller: Address, allocations: Vec<Allocation>) {
-        let (mut s, ..) = open(e);
-        s.require_allocator(e, &caller);
-
-        for a in allocations.iter().filter(|a| a.delta < 0) {
-            s.require_market(e, &a.market);
-            let amount = a.delta.saturating_neg();
-            let paid = try_withdraw(e, &mut s, &a.market, amount);
-            assert_with_error!(e, paid, VaultError::MarketRejected);
-        }
-        let mut supplied = false;
-        for a in allocations.iter().filter(|a| a.delta > 0) {
-            let (_, market) = s.require_market(e, &a.market);
-            let room = market.cap - position(e, &s, &a.market).assets;
-            assert_with_error!(e, a.delta <= room, VaultError::SupplyCapExceeded);
-            let accepted = try_supply(e, &mut s, &a.market, a.delta);
-            assert_with_error!(e, accepted, VaultError::MarketRejected);
-            supplied = true;
-        }
-        // Pulling assets out of markets is always allowed.
-        let reserve_kept = !supplied || idle(e, &s) >= s.settings.min_idle_reserve;
-        assert_with_error!(e, reserve_kept, VaultError::MinIdleReserveBreached);
-
-        s.save(e);
-        Reallocated {
-            caller,
-            allocations,
-        }
-        .publish(e);
-    }
-
-    /// Reorders the markets. Withdrawals draw on them in this order.
-    pub fn set_withdraw_queue(e: &Env, caller: Address, order: Vec<MarketId>) {
-        let mut s = State::load(e);
-        s.require_allocator(e, &caller);
-        assert_with_error!(e, order.len() == s.markets.len(), VaultError::InvalidQueue);
-
-        // Moving each market out of the old list rejects duplicates and unknowns.
-        let mut markets = Vec::new(e);
-        for id in order.iter() {
-            let (index, market) = s.require_market(e, &id);
-            s.markets.remove(index);
-            markets.push_back(market);
-        }
-        s.markets = markets;
-        s.save(e);
-        QueueUpdated { order }.publish(e);
     }
 }

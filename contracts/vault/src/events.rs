@@ -4,8 +4,7 @@
 use soroban_sdk::{contractevent, Address, Symbol, Vec};
 use vault_interface::{FeeConfig, MarketId, ProtocolFee, Settings, WithdrawLimit};
 
-use crate::markets::Allocation;
-use crate::state::Action;
+use crate::types::{Action, Allocation};
 
 #[contractevent(topics = ["vault", "fees_accrued"])]
 pub struct FeesAccrued {
