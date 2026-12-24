@@ -4,6 +4,8 @@
 use soroban_sdk::{contracttype, Address, Map, Vec};
 use vault_interface::{FeeConfig, MarketId, ProtocolFee, Settings, WithdrawLimit};
 
+use crate::events::FeesAccrued;
+
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Market {
@@ -88,4 +90,63 @@ pub struct Allocation {
     pub market: MarketId,
     /// Positive supplies idle assets. Negative withdraws to idle.
     pub delta: i128,
+}
+
+/// Share price as a ratio, with the virtual asset and shares included.
+pub(crate) struct Price {
+    pub(crate) assets: i128,
+    pub(crate) shares: i128,
+}
+
+/// Vault position in one market, at indexes accrued to now.
+pub(crate) struct Position {
+    /// Value rounded down, which is what the pool pays.
+    pub(crate) assets: i128,
+    /// Amount the pool can pay now, within its cash and max utilization. Every
+    /// spoke of a hub shares it. It can be low until the pool accrues, because
+    /// the simulation leaves out pending protocol revenue.
+    pub(crate) room: i128,
+    /// `false` when the market has a backing shortfall (INV-ACCT-04).
+    pub(crate) backed: bool,
+}
+
+/// Vault assets, idle and supplied.
+pub(crate) struct Holdings {
+    pub(crate) assets: i128,
+    /// `false` when a held market has a backing shortfall.
+    pub(crate) backed: bool,
+}
+
+/// Fees due now, and the share price after their shares are minted.
+pub(crate) struct Accrual {
+    pub(crate) fees: FeesAccrued,
+    pub(crate) price: Price,
+}
+
+/// Vault as the next flow sees it, with pending fees in the price.
+pub(crate) struct Snapshot {
+    pub(crate) state: State,
+    pub(crate) price: Price,
+    pub(crate) holdings: Holdings,
+}
+
+/// Assets and shares that one flow exchanges.
+pub(crate) struct Amounts {
+    pub(crate) assets: i128,
+    pub(crate) shares: i128,
+}
+
+/// Amounts of a withdrawal.
+pub(crate) struct ExitAmounts {
+    /// Assets that leave the owner's position, with the exit fee.
+    pub(crate) gross: i128,
+    /// Assets that the receiver gets.
+    pub(crate) net: i128,
+    pub(crate) shares: i128,
+}
+
+/// Listed market with its position in the withdrawal order.
+pub(crate) struct Listing {
+    pub(crate) index: u32,
+    pub(crate) market: Market,
 }

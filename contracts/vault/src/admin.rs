@@ -22,7 +22,7 @@ use crate::guards::{
 };
 use crate::markets::position;
 use crate::storage::set_whitelisted;
-use crate::types::{Action, Bucket, State};
+use crate::types::{Action, Bucket, Listing, State};
 use crate::validation::{
     validate_cap_decrease, validate_params, validate_protocol_fee, validate_settings,
     validate_timelock_increase,
@@ -81,7 +81,10 @@ impl XoxnoVault {
             e,
             |_, action| matches!(action, Action::RaiseCap(id, _) if *id == market),
         );
-        let (index, mut listed) = s.require_market(e, &market);
+        let Listing {
+            index,
+            market: mut listed,
+        } = s.require_market(e, &market);
         validate_cap_decrease(e, listed.cap, cap);
         listed.cap = cap;
         s.markets.set(index, listed);
@@ -93,9 +96,9 @@ impl XoxnoVault {
     pub fn remove_market(e: &Env, caller: Address, market: MarketId) {
         let mut s = load(e);
         s.require_curator(e, &caller);
-        let (index, listed) = s.require_market(e, &market);
-        require_empty_market(e, listed.cap, position(e, &s, &market).assets);
-        s.markets.remove(index);
+        let listing = s.require_market(e, &market);
+        require_empty_market(e, listing.market.cap, position(e, &s, &market).assets);
+        s.markets.remove(listing.index);
         s.save(e);
         emit_cap(e, market, None);
     }
@@ -178,7 +181,7 @@ impl XoxnoVault {
     /// Protocol admin only.
     pub fn set_protocol_fee(e: &Env, fee: ProtocolFee) {
         // Fees up to now accrue at the old rates.
-        let (mut s, ..) = open(e);
+        let mut s = open(e).state;
         s.protocol_admin.require_auth();
         validate_protocol_fee(e, &fee);
         s.protocol_fee = fee.clone();

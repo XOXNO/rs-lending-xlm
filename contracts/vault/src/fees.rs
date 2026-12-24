@@ -14,7 +14,7 @@ use vault_interface::FeeConfig;
 use crate::constants::{YEAR_BPS, YEAR_SECS};
 use crate::errors::VaultError;
 use crate::events::FeesAccrued;
-use crate::types::State;
+use crate::types::{Accrual, Price, State};
 
 pub(crate) fn scale(e: &Env, rounding: RatioRounding, amount: i128, num: i128, den: i128) -> i128 {
     rounding
@@ -30,12 +30,6 @@ pub(crate) fn exit_fee(e: &Env, fees: &FeeConfig, gross: i128) -> i128 {
 /// Smallest gross amount that pays `net` after the exit fee.
 pub(crate) fn gross_up(e: &Env, fees: &FeeConfig, net: i128) -> i128 {
     scale(e, Ceil, net, BPS, BPS - i128::from(fees.exit_fee_bps))
-}
-
-/// Share price as a ratio, with the virtual asset and shares included.
-pub(crate) struct Price {
-    assets: i128,
-    shares: i128,
 }
 
 impl Price {
@@ -58,8 +52,7 @@ impl Price {
 }
 
 /// Computes the fee shares due now and the mark that follows, without writing.
-/// Returns them with the price after the shares are minted.
-pub(crate) fn due_fees(e: &Env, s: &State, total_assets: i128) -> (FeesAccrued, Price) {
+pub(crate) fn due_fees(e: &Env, s: &State, total_assets: i128) -> Accrual {
     let supply = TotalSupply::total_supply(e);
     let mut price = Price {
         assets: total_assets + 1,
@@ -75,7 +68,7 @@ pub(crate) fn due_fees(e: &Env, s: &State, total_assets: i128) -> (FeesAccrued, 
     // depositor, so the mark restarts at the price that depositor pays.
     if supply == 0 {
         due.high_water_mark = price.mark(e, s);
-        return (due, price);
+        return Accrual { fees: due, price };
     }
 
     // One accrual charges at most one year.
@@ -106,7 +99,7 @@ pub(crate) fn due_fees(e: &Env, s: &State, total_assets: i128) -> (FeesAccrued, 
         price.shares += perf;
         due.high_water_mark = price.mark(e, s).max(due.high_water_mark);
     }
-    (due, price)
+    Accrual { fees: due, price }
 }
 
 impl FeesAccrued {

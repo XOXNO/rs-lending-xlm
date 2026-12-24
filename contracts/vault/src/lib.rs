@@ -52,7 +52,7 @@ impl XoxnoVault {
 
     /// Mints the fee shares accrued so far. Permissionless.
     pub fn harvest_fees(e: Env) {
-        flows::open(&e).0.save(&e);
+        flows::open(&e).state.save(&e);
     }
 
     pub fn query_asset(e: Env) -> Address {
@@ -60,7 +60,7 @@ impl XoxnoVault {
     }
 
     pub fn total_assets(e: Env) -> i128 {
-        markets::totals(&e, &State::load(&e)).0
+        markets::holdings(&e, &State::load(&e)).assets
     }
 
     pub fn get_state(e: Env) -> State {

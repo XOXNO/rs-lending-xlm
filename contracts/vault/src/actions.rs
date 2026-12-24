@@ -54,7 +54,7 @@ impl XoxnoVault {
     /// to have been open for one full timelock delay.
     pub fn execute_action(e: &Env, action_id: u64) {
         let action = close_action(e, action_id, true);
-        let (mut s, ..) = open(e);
+        let mut s = open(e).state;
         require_unlocked(e, &s, &action);
         validate_action(e, &s, &action.action);
         // The caller picks the order, so an older action must not undo this one.

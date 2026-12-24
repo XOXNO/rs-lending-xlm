@@ -11,14 +11,14 @@ use stellar_tokens::fungible::{
 use stellar_tokens::vault::{emit_deposit, emit_withdraw};
 
 use crate::events::ExitFee;
-use crate::fees::{due_fees, exit_fee, gross_up, mint_fee, Price};
+use crate::fees::{due_fees, exit_fee, gross_up, mint_fee};
 use crate::guards::{
     require_backed, require_deposits_open, require_positive, require_tvl_room,
     require_withdrawals_open,
 };
 use crate::limits::exit_limit;
-use crate::markets::{auto_supply, ensure_idle, totals};
-use crate::types::State;
+use crate::markets::{auto_supply, ensure_idle, holdings};
+use crate::types::{Accrual, Amounts, ExitAmounts, Price, Snapshot, State};
 use crate::{XoxnoVault, XoxnoVaultArgs, XoxnoVaultClient};
 
 #[contractimpl]
@@ -32,8 +32,11 @@ impl XoxnoVault {
         from: Address,
         operator: Address,
     ) -> i128 {
-        let amounts = |price: &Price| (assets, price.to_shares(e, Floor, assets));
-        enter(e, &receiver, &from, &operator, amounts).1
+        enter(e, &receiver, &from, &operator, |price| Amounts {
+            assets,
+            shares: price.to_shares(e, Floor, assets),
+        })
+        .shares
     }
 
     /// Mints exactly `shares` to `receiver` and returns the assets taken.
@@ -44,8 +47,11 @@ impl XoxnoVault {
         from: Address,
         operator: Address,
     ) -> i128 {
-        let amounts = |price: &Price| (price.to_assets(e, Ceil, shares), shares);
-        enter(e, &receiver, &from, &operator, amounts).0
+        enter(e, &receiver, &from, &operator, |price| Amounts {
+            assets: price.to_assets(e, Ceil, shares),
+            shares,
+        })
+        .assets
     }
 
     /// Pays exactly `assets` to `receiver` and returns the shares burned. An
@@ -59,9 +65,13 @@ impl XoxnoVault {
     ) -> i128 {
         exit(e, &receiver, &owner, &operator, |s, price| {
             let gross = gross_up(e, &s.fees, assets);
-            (gross, assets, price.to_shares(e, Ceil, gross))
+            ExitAmounts {
+                gross,
+                net: assets,
+                shares: price.to_shares(e, Ceil, gross),
+            }
         })
-        .1
+        .shares
     }
 
     /// Burns exactly `shares` and returns the assets paid after the exit fee.
@@ -74,21 +84,28 @@ impl XoxnoVault {
     ) -> i128 {
         exit(e, &receiver, &owner, &operator, |s, price| {
             let gross = price.to_assets(e, Floor, shares);
-            (gross, gross - exit_fee(e, &s.fees, gross), shares)
+            ExitAmounts {
+                gross,
+                net: gross - exit_fee(e, &s.fees, gross),
+                shares,
+            }
         })
-        .0
+        .net
     }
 }
 
-/// Loads the state with fees accrued. The caller saves it. Also returns the
-/// price, the total assets, and whether every market is backed.
-pub(crate) fn open(e: &Env) -> (State, Price, i128, bool) {
+/// Loads the vault and accrues the fees. The caller saves the state.
+pub(crate) fn open(e: &Env) -> Snapshot {
     renew_instance(e);
     let mut state = State::load(e);
-    let (assets, backed) = totals(e, &state);
-    let (due, price) = due_fees(e, &state, assets);
-    due.apply(e, &mut state);
-    (state, price, assets, backed)
+    let holdings = holdings(e, &state);
+    let Accrual { fees, price } = due_fees(e, &state, holdings.assets);
+    fees.apply(e, &mut state);
+    Snapshot {
+        state,
+        price,
+        holdings,
+    }
 }
 
 fn enter(
@@ -96,23 +113,27 @@ fn enter(
     receiver: &Address,
     from: &Address,
     operator: &Address,
-    amounts: impl FnOnce(&Price) -> (i128, i128),
-) -> (i128, i128) {
+    amounts: impl FnOnce(&Price) -> Amounts,
+) -> Amounts {
     operator.require_auth();
-    let (mut s, price, total, backed) = open(e);
+    let Snapshot {
+        state: mut s,
+        price,
+        holdings,
+    } = open(e);
     require_deposits_open(e, &s);
     s.require_whitelisted(e, receiver);
     if from != receiver {
         s.require_whitelisted(e, from);
     }
-    require_backed(e, backed);
+    require_backed(e, holdings.backed);
 
-    let (assets, shares) = amounts(&price);
+    let Amounts { assets, shares } = amounts(&price);
     require_positive(e, assets);
     require_positive(e, shares);
-    require_tvl_room(e, &s, total, assets);
+    require_tvl_room(e, &s, holdings.assets, assets);
     s.deposit_bucket.take(e, &s.settings.deposit_limit, assets);
-    let limit = exit_limit(e, &s.withdraw_limit, total);
+    let limit = exit_limit(e, &s.withdraw_limit, holdings.assets);
     s.withdraw_bucket.give(e, &limit, assets);
 
     let token = TokenClient::new(e, &s.asset);
@@ -126,27 +147,30 @@ fn enter(
     auto_supply(e, &mut s);
     s.save(e);
     emit_deposit(e, operator, from, receiver, assets, shares);
-    (assets, shares)
+    Amounts { assets, shares }
 }
 
-/// `amounts` returns the gross assets, the net assets, and the shares.
 fn exit(
     e: &Env,
     receiver: &Address,
     owner: &Address,
     operator: &Address,
-    amounts: impl FnOnce(&State, &Price) -> (i128, i128, i128),
-) -> (i128, i128) {
+    amounts: impl FnOnce(&State, &Price) -> ExitAmounts,
+) -> ExitAmounts {
     operator.require_auth();
-    let (mut s, price, total, _) = open(e);
+    let Snapshot {
+        state: mut s,
+        price,
+        holdings,
+    } = open(e);
     require_withdrawals_open(e, &s);
 
-    let (gross, assets, shares) = amounts(&s, &price);
-    require_positive(e, assets);
+    let ExitAmounts { gross, net, shares } = amounts(&s, &price);
+    require_positive(e, net);
     require_positive(e, shares);
-    let limit = exit_limit(e, &s.withdraw_limit, total);
-    s.withdraw_bucket.take(e, &limit, assets);
-    s.deposit_bucket.give(e, &s.settings.deposit_limit, assets);
+    let limit = exit_limit(e, &s.withdraw_limit, holdings.assets);
+    s.withdraw_bucket.take(e, &limit, net);
+    s.deposit_bucket.give(e, &s.settings.deposit_limit, net);
 
     if operator != owner {
         Base::spend_allowance(e, owner, operator, shares);
@@ -154,7 +178,7 @@ fn exit(
     Base::update(e, Some(owner), None, shares);
     decrease_total_supply(e, shares);
     emit_burn(e, owner, shares);
-    let fee = gross - assets;
+    let fee = gross - net;
     if fee > 0 {
         if !s.fees.exit_fee_to_vault {
             // The fee is paid in shares. A payout in the asset would fail for
@@ -169,9 +193,9 @@ fn exit(
         .publish(e);
     }
 
-    ensure_idle(e, &mut s, assets);
-    TokenClient::new(e, &s.asset).transfer(&e.current_contract_address(), receiver, &assets);
+    ensure_idle(e, &mut s, net);
+    TokenClient::new(e, &s.asset).transfer(&e.current_contract_address(), receiver, &net);
     s.save(e);
-    emit_withdraw(e, operator, receiver, owner, assets, shares);
-    (assets, shares)
+    emit_withdraw(e, operator, receiver, owner, net, shares);
+    ExitAmounts { gross, net, shares }
 }

@@ -10,19 +10,7 @@ use soroban_sdk::{token::TokenClient, vec, Env, Map, Vec};
 use vault_interface::MarketId;
 
 use crate::guards::require_liquidity;
-use crate::types::{Market, State};
-
-/// Vault position in one market, at indexes accrued to now.
-pub(crate) struct Position {
-    /// Value rounded down, which is what the pool pays.
-    pub(crate) assets: i128,
-    /// Amount the pool can pay now, within its cash and max utilization. Every
-    /// spoke of a hub shares it. It can be low until the pool accrues, because
-    /// the simulation leaves out pending protocol revenue.
-    room: i128,
-    /// `false` when the market has a backing shortfall (INV-ACCT-04).
-    pub(crate) backed: bool,
-}
+use crate::types::{Holdings, Market, Position, State};
 
 pub(crate) fn position(e: &Env, s: &State, market: &MarketId) -> Position {
     let key = s.hub_asset(market);
@@ -78,11 +66,17 @@ pub(crate) fn idle(e: &Env, s: &State) -> i128 {
 }
 
 /// Idle and supplied assets, and whether every held market is backed.
-pub(crate) fn totals(e: &Env, s: &State) -> (i128, bool) {
-    s.markets.iter().fold((idle(e, s), true), |sum, market| {
+pub(crate) fn holdings(e: &Env, s: &State) -> Holdings {
+    let mut sum = Holdings {
+        assets: idle(e, s),
+        backed: true,
+    };
+    for market in s.markets.iter() {
         let held = position(e, s, &market.id);
-        (sum.0 + held.assets, sum.1 && held.backed)
-    })
+        sum.assets += held.assets;
+        sum.backed &= held.backed;
+    }
+    sum
 }
 
 /// Assets that an exit can reach now.

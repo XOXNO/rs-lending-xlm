@@ -8,7 +8,7 @@ use soroban_sdk::{contracttype, panic_with_error, Address, Env, Map};
 use vault_interface::MarketId;
 
 use crate::errors::VaultError;
-use crate::types::{Market, PendingAction, State};
+use crate::types::{Listing, PendingAction, State};
 
 #[contracttype]
 enum Key {
@@ -42,9 +42,12 @@ impl State {
             .map(|i| i as u32)
     }
 
-    pub(crate) fn require_market(&self, e: &Env, id: &MarketId) -> (u32, Market) {
+    pub(crate) fn require_market(&self, e: &Env, id: &MarketId) -> Listing {
         self.market_index(id)
-            .and_then(|i| self.markets.get(i).map(|m| (i, m)))
+            .and_then(|index| {
+                let market = self.markets.get(index)?;
+                Some(Listing { index, market })
+            })
             .unwrap_or_else(|| panic_with_error!(e, VaultError::MarketNotFound))
     }
 
