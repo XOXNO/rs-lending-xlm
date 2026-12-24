@@ -130,7 +130,7 @@ jobs:
         run: make fuzz FUZZ_TIME=30 FUZZ_JOBS=4
 
       - name: Contract-level fuzz smoke (60s each, in parallel)
-        run: make fuzz-contract FUZZ_TIME=60 FUZZ_JOBS=6
+        run: make fuzz-contract FUZZ_TIME=60 FUZZ_JOBS=7
 
   pr-proptest:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -518,8 +518,8 @@ jobs:
     timeout-minutes: 1440
     strategy:
       fail-fast: false
-      # One cell per target, one core each: all ten run in one wave.
-      max-parallel: 10
+      # One cell per target, one core each: all eleven run in one wave.
+      max-parallel: 11
       matrix:
         include:
           - target: fp_math
@@ -541,6 +541,8 @@ jobs:
           - target: oracle_sources
             kind: contract
           - target: xoxno_oracle
+            kind: contract
+          - target: vault
             kind: contract
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -764,6 +766,18 @@ jobs:
           - target: mutants-defindex-strategy
           - target: mutants-position-nft
           - target: mutants-curator
+
+          # 441 mutants. A local 1-in-20 sample took 5 min with 2 jobs, half of it
+          # the baseline build, so expect about 20 min each.
+          - target: mutants-vault
+            shard: 0/3
+            suffix: "-1of3"
+          - target: mutants-vault
+            shard: 1/3
+            suffix: "-2of3"
+          - target: mutants-vault
+            shard: 2/3
+            suffix: "-3of3"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

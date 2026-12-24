@@ -54,7 +54,7 @@ SHELL := /bin/bash
         mutants-controller-core mutants-controller-context mutants-controller-positions \
         mutants-controller-strategies mutants-controller-views \
         mutants-aggregator mutants-oracle-adapter mutants-swap-aggregator \
-        mutants-defindex-strategy mutants-position-nft \
+        mutants-defindex-strategy mutants-position-nft mutants-vault \
         fuzz fuzz-contract fuzz-one fuzz-build fuzz-seed-corpus fuzz-wasm \
         fuzz-coverage fuzz-coverage-all fuzz-coverage-one fuzz-coverage-clean \
         proptest proptest-one proptest-build \
@@ -341,6 +341,7 @@ integration-validate:
 	@python3 tests/integration/test_stress.py
 	@python3 tests/integration/test_blend_financial.py
 	@python3 tests/integration/test_liq_multi_hub.py
+	@python3 tests/integration/test_vault.py
 	@python3 tests/integration/test_strategy_financial.py
 	@python3 tests/integration/test_lifecycle_financial.py
 	@python3 tests/integration/test_flow_predicates.py
@@ -886,6 +887,7 @@ MUTANTS_PRICE_AGGREGATOR_WASM := $(abspath $(RELEASE_DIR)/price_aggregator.wasm)
 MUTANTS_POSITION_NFT_WASM := $(abspath $(RELEASE_DIR)/position_nft.wasm)
 MUTANTS_SWAP_AGGREGATOR_WASM := $(abspath $(RELEASE_DIR)/swap_aggregator.wasm)
 MUTANTS_CURATOR_WASM := $(abspath $(RELEASE_DIR)/curator.wasm)
+MUTANTS_VAULT_WASM := $(abspath $(RELEASE_DIR)/xoxno_vault.wasm)
 MUTANTS_MOCK_REDSTONE_WASM := $(abspath $(RELEASE_DIR)/mock_redstone.wasm)
 MUTANTS_PRODUCTION_FIXTURE_WASM := $(abspath $(RELEASE_DIR)/production_fixture.wasm)
 MUTANTS_STRESS_WASM_DIR := $(abspath $(DEPLOY_DIR))
@@ -900,6 +902,7 @@ MUTANTS_ENV = PROPTEST_CASES=1 PROPTEST_RNG_SEED=0 \
 	POSITION_NFT_WASM_PATH="$(MUTANTS_POSITION_NFT_WASM)" \
 	SWAP_AGGREGATOR_WASM_PATH="$(MUTANTS_SWAP_AGGREGATOR_WASM)" \
 	CURATOR_WASM_PATH="$(MUTANTS_CURATOR_WASM)" \
+	VAULT_WASM_PATH="$(MUTANTS_VAULT_WASM)" \
 	MOCK_REDSTONE_WASM_PATH="$(MUTANTS_MOCK_REDSTONE_WASM)" \
 	PRODUCTION_FIXTURE_WASM_PATH="$(MUTANTS_PRODUCTION_FIXTURE_WASM)" \
 	STRESS_BUDGET_WASM_DIR="$(MUTANTS_STRESS_WASM_DIR)"
@@ -973,7 +976,7 @@ ifeq ($(MUTANTS_FIXTURES_PREBUILT),)
 	$(MAKE) deploy-artifacts
 else
 	@for w in "$(MUTANTS_POOL_WASM)" "$(MUTANTS_CONTROLLER_WASM)" "$(MUTANTS_PRICE_AGGREGATOR_WASM)" "$(MUTANTS_POSITION_NFT_WASM)" \
-		"$(MUTANTS_SWAP_AGGREGATOR_WASM)" "$(MUTANTS_CURATOR_WASM)" \
+		"$(MUTANTS_SWAP_AGGREGATOR_WASM)" "$(MUTANTS_CURATOR_WASM)" "$(MUTANTS_VAULT_WASM)" \
 		"$(MUTANTS_MOCK_REDSTONE_WASM)" "$(MUTANTS_PRODUCTION_FIXTURE_WASM)"; do \
 		[ -s "$$w" ] || { echo "prebuilt fixture missing or empty: $$w"; exit 1; }; \
 	done
@@ -998,7 +1001,7 @@ mutants: mutants-common mutants-pool mutants-governance \
          mutants-controller-context mutants-controller-positions \
          mutants-controller-strategies mutants-controller-views \
          mutants-aggregator mutants-oracle-adapter mutants-defindex-strategy \
-         mutants-swap-aggregator mutants-position-nft mutants-curator
+         mutants-swap-aggregator mutants-position-nft mutants-curator mutants-vault
 
 
 # A return-value mutant in saturating division can leave unrelated rate-model
@@ -1149,6 +1152,17 @@ mutants-position-nft: _mutants-check
 mutants-curator: _mutants-check
 	$(call run_mutants_unit,--package curator --test-package curator)
 
+# The vault, its factory, and its gate. Their flow tests are the `vault` binary
+# of test-harness, so the first pass builds and runs only that binary. It
+# catches most mutants; the unit tests then see only the rest. The `--package`
+# argument also reaches the clean-tree baseline, which would otherwise look for
+# the binary in the vault packages alone.
+mutants-vault: _mutants-harness-prepare
+	$(call run_mutants_two_pass,--package xoxno-vault --package xoxno-vault-factory \
+		--package xoxno-vault-gate,\
+		--test-package test-harness --cargo-arg=--package=test-harness --cargo-arg=--test=vault,\
+		--test-package xoxno-vault $(MUTANTS_LIB_ARGS) $(MUTANTS_UNIT_TOOL_ARGS))
+
 
 
 
@@ -1176,7 +1190,7 @@ install-stellar-cli:
 
 
 FUZZ_TARGETS := fp_math rates_and_index fp_ops oracle_math
-FUZZ_CONTRACT_TARGETS := flow_e2e flow_strategy pool_native aggregator oracle_sources xoxno_oracle
+FUZZ_CONTRACT_TARGETS := flow_e2e flow_strategy pool_native aggregator oracle_sources xoxno_oracle vault
 FUZZ_TIME ?= 60
 FUZZ_MAX_LEN ?= 256
 FUZZ_LEN_CONTROL ?= 0
