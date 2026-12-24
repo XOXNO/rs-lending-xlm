@@ -1,61 +1,66 @@
--- Copied from RatesAeneas/Proofs/TypedWrappers.lean (the #225 `mul_ray_ratio` section only) (after #225) for the pool extraction, with
--- `RatesAeneas`/`rates_aeneas`/`aeneas_soroban_shim` renamed to `PoolAeneas`/`pool_aeneas`/
--- `aeneas_pool_shim`, `constants.production.` to `constants.`, the theorem namespace
--- `RatesAeneas.Proofs` to `PoolAeneas.RatesProofs` and `types.MarketParams` to
--- `types.pool.MarketParams`. Proof text otherwise unchanged.
+-- `RatesAeneas.Proofs.RayRatio` transported to the pool extraction (`transport_theorems`; every copy
+-- is re-checked by the kernel against the pool definitions). Lemmas of the rates-curve modules
+-- live in `PoolAeneas.RatesProofs`, apart from the pool's own lemmas of the same names.
+import RatesAeneas.Proofs.RayRatio
 import PoolAeneas.Proofs.RatesHalfUpWrappers
+import SorobanLeanAeneas.Transport
 
-open Aeneas Aeneas.Std Result
-open FixedPoint.Spec FixedPoint.HalfUpSpec
-open pool_aeneas
-open PoolAeneas.Proofs
-
-set_option maxRecDepth 20000
-
-namespace PoolAeneas.RatesProofs
-
-/-! ## Half-up ratio wrapper (#225) -/
-
-/-- `Ray::mul_ray_ratio` is literally one `mul_div_half_up(self, numerator, denominator)`. -/
-theorem ray_mul_ray_ratio_eq (env : Env) (x n d : Std.I128) :
-    math.fp.Ray.mul_ray_ratio x env n d = math.fp_core.mul_div_half_up env x n d := by
-  unfold math.fp.Ray.mul_ray_ratio
-  exact Std.bind_pure _
-
-/-- **`Ray::mul_ray_ratio` is one half-up rounding** (added by #225).
-For `x, n ≥ 0` and `d > 0` whose half-up quotient `q` of `x*n/d` fits `i128`,
-`x.mul_ray_ratio(n, d)` returns (does not abort) exactly `q`: the ratio `n/d`
-is applied unquantized, with no intermediate rounding. -/
-theorem ray_mul_ray_ratio_spec (env : Env) (x n d : Std.I128)
-    (hx : 0 ≤ x.val) (hn : 0 ≤ n.val) (hd : 0 < d.val)
-    (hfit : ∃ q : Int, IsHalfUp (x.val * n.val) d.val q ∧ q < 2^127) :
-    math.fp.Ray.mul_ray_ratio x env n d ⦃ r => IsHalfUp (x.val * n.val) d.val r.val ⦄ := by
-  rw [ray_mul_ray_ratio_eq]
-  exact mul_div_half_up_spec env x n d hx hn hd hfit
-
-/-- **When `Ray::mul_ray_ratio` aborts.** It returns (does not abort) exactly
-when `x ≥ 0`, `n ≥ 0`, `d > 0` and the half-up quotient of `x*n/d` fits
-`i128`; a negative operand, a zero or negative denominator, or an overflowing
-result aborts (`mul_div_half_up_returns_iff`). -/
-theorem ray_mul_ray_ratio_returns_iff (env : Env) (x n d : Std.I128) :
-    (math.fp.Ray.mul_ray_ratio x env n d ⦃ _ => True ⦄) ↔
-      (0 ≤ x.val ∧ 0 ≤ n.val ∧ 0 < d.val ∧
-        ∃ q : Int, IsHalfUp (x.val * n.val) d.val q ∧ q < 2^127) := by
-  rw [ray_mul_ray_ratio_eq]
-  exact mul_div_half_up_returns_iff env x n d
-
-/-- **`Ray::mul_ray_ratio` by a ratio at most one never aborts.** For
-`x ≥ 0` and `0 ≤ n ≤ d`, `d > 0`, it returns `q = half_up(x*n/d)` with
-`0 ≤ q ≤ x` (so the result always fits). -/
-theorem ray_mul_ray_ratio_frac_spec (env : Env) (x n d : Std.I128)
-    (hx : 0 ≤ x.val) (hn : 0 ≤ n.val) (hnd : n.val ≤ d.val) (hd : 0 < d.val) :
-    math.fp.Ray.mul_ray_ratio x env n d ⦃ r =>
-      IsHalfUp (x.val * n.val) d.val r.val ∧ 0 ≤ r.val ∧ r.val ≤ x.val ⦄ := by
-  have hxb := x.hBounds
-  simp only [IScalarTy.numBits] at hxb; norm_num at hxb
-  apply WP.spec_mono (ray_mul_ray_ratio_spec env x n d hx hn hd
-    (halfUp_ratio_fits x.val n.val d.val hd hx (by omega) hn hnd))
-  intro r hr
-  exact ⟨hr, IsHalfUp.le_of_ratio_le_one hd hx hn hnd hr⟩
-
-end PoolAeneas.RatesProofs
+transport_theorems RatesAeneas.Proofs.RayRatio with
+  rates_soroban_sdk_aeneas_shim.Env => pool_soroban_sdk_aeneas_shim.Env,
+  RatesAeneas.Proofs.ValidRateModel => PoolAeneas.RatesProofs.ValidRateModel,
+  RatesAeneas.Proofs.AnnualRate => PoolAeneas.RatesProofs.AnnualRate,
+  RatesAeneas.Proofs.AnnualRate.at_kinks => PoolAeneas.RatesProofs.AnnualRate.at_kinks,
+  RatesAeneas.Proofs.AnnualRate.bounds => PoolAeneas.RatesProofs.AnnualRate.bounds,
+  RatesAeneas.Proofs.AnnualRate.mono => PoolAeneas.RatesProofs.AnnualRate.mono,
+  RatesAeneas.Proofs.AnnualRate.mono_segment => PoolAeneas.RatesProofs.AnnualRate.mono_segment,
+  RatesAeneas.Proofs.SameSegment => PoolAeneas.RatesProofs.SameSegment,
+  RatesAeneas.Proofs.bps_apply_to_ray_spec => PoolAeneas.RatesProofs.bps_apply_to_ray_spec,
+  RatesAeneas.Proofs.bps_apply_to_spec => PoolAeneas.RatesProofs.bps_apply_to_spec,
+  RatesAeneas.Proofs.bps_val => PoolAeneas.RatesProofs.bps_val,
+  RatesAeneas.Proofs.calculate_annual_borrow_rate_at_kinks => PoolAeneas.RatesProofs.calculate_annual_borrow_rate_at_kinks,
+  RatesAeneas.Proofs.calculate_annual_borrow_rate_bounds => PoolAeneas.RatesProofs.calculate_annual_borrow_rate_bounds,
+  RatesAeneas.Proofs.calculate_annual_borrow_rate_mono => PoolAeneas.RatesProofs.calculate_annual_borrow_rate_mono,
+  RatesAeneas.Proofs.calculate_annual_borrow_rate_monotone => PoolAeneas.RatesProofs.calculate_annual_borrow_rate_monotone,
+  RatesAeneas.Proofs.calculate_annual_borrow_rate_spec => PoolAeneas.RatesProofs.calculate_annual_borrow_rate_spec,
+  RatesAeneas.Proofs.calculate_borrow_rate_monotone => PoolAeneas.RatesProofs.calculate_borrow_rate_monotone,
+  RatesAeneas.Proofs.calculate_borrow_rate_spec => PoolAeneas.RatesProofs.calculate_borrow_rate_spec,
+  RatesAeneas.Proofs.calculate_supplier_rewards_spec => PoolAeneas.RatesProofs.calculate_supplier_rewards_spec,
+  RatesAeneas.Proofs.flash_loan_fee_on_spec => PoolAeneas.RatesProofs.flash_loan_fee_on_spec,
+  RatesAeneas.Proofs.max_borrow_index_val => PoolAeneas.RatesProofs.max_borrow_index_val,
+  RatesAeneas.Proofs.max_supply_index_val => PoolAeneas.RatesProofs.max_supply_index_val,
+  RatesAeneas.Proofs.mul_div_floor_saturating_returns => PoolAeneas.RatesProofs.mul_div_floor_saturating_returns,
+  RatesAeneas.Proofs.quotient_is_negative_returns => PoolAeneas.RatesProofs.quotient_is_negative_returns,
+  RatesAeneas.Proofs.ray_checked_add_spec => PoolAeneas.RatesProofs.ray_checked_add_spec,
+  RatesAeneas.Proofs.ray_checked_sub_aborts => PoolAeneas.RatesProofs.ray_checked_sub_aborts,
+  RatesAeneas.Proofs.ray_checked_sub_returns => PoolAeneas.RatesProofs.ray_checked_sub_returns,
+  RatesAeneas.Proofs.ray_checked_sub_spec => PoolAeneas.RatesProofs.ray_checked_sub_spec,
+  RatesAeneas.Proofs.ray_div_floor_saturating_returns => PoolAeneas.RatesProofs.ray_div_floor_saturating_returns,
+  RatesAeneas.Proofs.ray_div_spec => PoolAeneas.RatesProofs.ray_div_spec,
+  RatesAeneas.Proofs.ray_eq_eq => PoolAeneas.RatesProofs.ray_eq_eq,
+  RatesAeneas.Proofs.ray_ge_eq => PoolAeneas.RatesProofs.ray_ge_eq,
+  RatesAeneas.Proofs.ray_gt_eq => PoolAeneas.RatesProofs.ray_gt_eq,
+  RatesAeneas.Proofs.ray_lt_eq => PoolAeneas.RatesProofs.ray_lt_eq,
+  RatesAeneas.Proofs.ray_mul_frac_spec => PoolAeneas.RatesProofs.ray_mul_frac_spec,
+  RatesAeneas.Proofs.ray_mul_ray_ratio_eq => PoolAeneas.RatesProofs.ray_mul_ray_ratio_eq,
+  RatesAeneas.Proofs.ray_mul_ray_ratio_frac_spec => PoolAeneas.RatesProofs.ray_mul_ray_ratio_frac_spec,
+  RatesAeneas.Proofs.ray_mul_ray_ratio_returns_iff => PoolAeneas.RatesProofs.ray_mul_ray_ratio_returns_iff,
+  RatesAeneas.Proofs.ray_mul_ray_ratio_spec => PoolAeneas.RatesProofs.ray_mul_ray_ratio_spec,
+  RatesAeneas.Proofs.ray_mul_spec => PoolAeneas.RatesProofs.ray_mul_spec,
+  RatesAeneas.Proofs.ray_one_val => PoolAeneas.RatesProofs.ray_one_val,
+  RatesAeneas.Proofs.ray_ord_max_spec => PoolAeneas.RatesProofs.ray_ord_max_spec,
+  RatesAeneas.Proofs.ray_ord_min_spec => PoolAeneas.RatesProofs.ray_ord_min_spec,
+  RatesAeneas.Proofs.ray_to_asset_spec => PoolAeneas.RatesProofs.ray_to_asset_spec,
+  RatesAeneas.Proofs.ray_val_hu => PoolAeneas.RatesProofs.ray_val_hu,
+  RatesAeneas.Proofs.ray_zero_val_hu => PoolAeneas.RatesProofs.ray_zero_val_hu,
+  RatesAeneas.Proofs.rescale_half_up_down_spec => PoolAeneas.RatesProofs.rescale_half_up_down_spec,
+  RatesAeneas.Proofs.slope_contribution_spec => PoolAeneas.RatesProofs.slope_contribution_spec,
+  RatesAeneas.Proofs.spec_bind_inv => PoolAeneas.RatesProofs.spec_bind_inv,
+  RatesAeneas.Proofs.supply_index_reward_shortfall_spec => PoolAeneas.RatesProofs.supply_index_reward_shortfall_spec,
+  RatesAeneas.Proofs.update_borrow_index_spec => PoolAeneas.RatesProofs.update_borrow_index_spec,
+  RatesAeneas.Proofs.update_supply_index_monotone => PoolAeneas.RatesProofs.update_supply_index_monotone,
+  RatesAeneas.Proofs.update_supply_index_spec => PoolAeneas.RatesProofs.update_supply_index_spec,
+  RatesAeneas.Proofs.utilization_spec => PoolAeneas.RatesProofs.utilization_spec,
+  rates_aeneas.constants.production => pool_aeneas.constants,
+  rates_aeneas.types.MarketParams => pool_aeneas.types.pool.MarketParams,
+  rates_aeneas.rates_soroban_sdk_aeneas_shim => pool_aeneas.pool_soroban_sdk_aeneas_shim, rates_aeneas => pool_aeneas,
+  RatesAeneas.Proofs => PoolAeneas.Proofs, rates_soroban_sdk_aeneas_shim => pool_soroban_sdk_aeneas_shim

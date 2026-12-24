@@ -23,6 +23,9 @@
         "conf": "certora/controller/confs/health-sanity.conf"
       },
       {
+        "conf": "certora/controller/confs/hf-formula-sanity.conf"
+      },
+      {
         "conf": "certora/controller/confs/health-gated-sanity.conf"
       },
       {
@@ -208,6 +211,9 @@
       },
       {
         "conf": "certora/controller/confs/health.conf"
+      },
+      {
+        "conf": "certora/controller/confs/hf-formula.conf"
       },
       {
         "conf": "certora/controller/confs/indexes.conf"

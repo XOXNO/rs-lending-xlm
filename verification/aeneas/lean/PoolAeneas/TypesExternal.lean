@@ -18,15 +18,15 @@ the verified code builds comes from `from_i128` or from an operation in
 `FunsExternal.lean` that traps (fails) unless its exact result lies in
 `[-2^255, 2^255)`, so plain `Int` with those range checks is the host
 type's arithmetic. -/
-@[reducible, rust_type "aeneas_pool_shim::I256"]
-def aeneas_pool_shim.I256 : Type := Int
+@[reducible, rust_type "pool_soroban_sdk_aeneas_shim::I256"]
+def pool_soroban_sdk_aeneas_shim.I256 : Type := Int
 
 /-- `soroban_sdk::Address`, an opaque host handle, here a number (the model
 of `ControllerAeneas/TypesExternal.lean`). The extracted code only stores and
 clones it inside `Cache` (market key and asset id); distinct addresses stay
 distinct, so two markets of one hub are different storage keys. -/
-@[reducible, rust_type "aeneas_pool_shim::Address"]
-def aeneas_pool_shim.Address : Type := Nat
+@[reducible, rust_type "pool_soroban_sdk_aeneas_shim::Address"]
+def pool_soroban_sdk_aeneas_shim.Address : Type := Nat
 
 /-- `core::array::IntoIter<T, N>`: the by-value iterator over an array.
 Modelled as the list of elements not yet yielded, in order. -/
@@ -47,13 +47,9 @@ only for a non-zero value, as in Rust. -/
 @[reducible, rust_type "core::num::nonzero::NonZero"]
 def core.num.nonzero.NonZero (T : Type) (Clause0_NonZeroInner : Type) : Type := T
 
-/-- `soroban_sdk::storage::Storage`, the host storage handle `Env::storage`
-returns. Only `common::ttl::renew_instance` uses it, to extend the instance
-TTL, which the model does not represent: a single value. -/
-@[reducible, rust_type "aeneas_pool_shim::Storage"]
-def aeneas_pool_shim.Storage : Type := Unit
-
-/-- `soroban_sdk::storage::Instance`, instance storage (`Storage::instance`).
-Only its TTL extension is called: a single value. -/
-@[reducible, rust_type "aeneas_pool_shim::Instance"]
-def aeneas_pool_shim.Instance : Type := Unit
+/-- `soroban_sdk::Env` from soroban-lean's shim (compiled as `pool-soroban-sdk-aeneas-shim`,
+aeneas-bridge/PER_CRATE_SHIM.md). The verified pool code only passes it along, so it carries no
+state here. The shim's `storage::Storage` and `storage::Instance` handles are plain structures that
+Aeneas generates in `Types.lean`. -/
+@[reducible, rust_type "pool_soroban_sdk_aeneas_shim::Env"]
+def pool_soroban_sdk_aeneas_shim.Env : Type := Unit

@@ -8,7 +8,7 @@ description = "Compiles the production pool accounting code (contracts/pool/src)
 # Standalone workspace: never part of the root workspace, `make build`, or any
 # deployable Wasm, and separate from the rates crate one directory up.
 [workspace]
-members = [".", "shim", "shim-macros"]
+members = [".", "sdk-shim"]
 
 [lib]
 path = "src/lib.rs"
@@ -16,7 +16,7 @@ path = "src/lib.rs"
 [dependencies]
 # The production files say `use soroban_sdk::...`; this rename points them at
 # the shim, whose items Charon leaves opaque (signatures only).
-soroban-sdk = { package = "aeneas-pool-shim", path = "shim" }
+soroban-sdk = { package = "pool-soroban-sdk-aeneas-shim", path = "sdk-shim" }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("certora", "math-test"))'] }

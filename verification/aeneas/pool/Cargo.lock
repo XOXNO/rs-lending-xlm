@@ -3,19 +3,19 @@
 version = 4
 
 [[package]]
-name = "aeneas-pool-shim"
-version = "0.0.0"
-dependencies = [
- "aeneas-pool-shim-macros",
-]
-
-[[package]]
-name = "aeneas-pool-shim-macros"
-version = "0.0.0"
-
-[[package]]
 name = "pool-aeneas"
 version = "0.0.0"
 dependencies = [
- "aeneas-pool-shim",
+ "pool-soroban-sdk-aeneas-shim",
 ]
+
+[[package]]
+name = "pool-soroban-sdk-aeneas-shim"
+version = "0.0.0"
+dependencies = [
+ "soroban-sdk-aeneas-macros",
+]
+
+[[package]]
+name = "soroban-sdk-aeneas-macros"
+version = "0.1.0"
