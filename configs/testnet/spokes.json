@@ -14,7 +14,7 @@
         "ltv": 9701,
         "liquidation_threshold": 9800,
         "liquidation_bonus": 200,
-        "supply_cap": "100000000000",
+        "supply_cap": "10000000000000",
         "borrow_cap": "100000000000",
         "liquidation_fees": 100
       },
@@ -79,7 +79,7 @@
         "ltv": 8923,
         "liquidation_threshold": 9156,
         "liquidation_bonus": 187,
-        "supply_cap": "100000000000",
+        "supply_cap": "10000000000000",
         "borrow_cap": "100000000000",
         "liquidation_fees": 100
       }
@@ -144,7 +144,7 @@
         "ltv": 7500,
         "liquidation_threshold": 8000,
         "liquidation_bonus": 500,
-        "supply_cap": "100000000000",
+        "supply_cap": "10000000000000",
         "borrow_cap": "100000000000",
         "liquidation_fees": 100
       },
@@ -155,7 +155,7 @@
         "ltv": 7500,
         "liquidation_threshold": 8000,
         "liquidation_bonus": 500,
-        "supply_cap": "100000000000",
+        "supply_cap": "10000000000000",
         "borrow_cap": "100000000000",
         "liquidation_fees": 100
       }
@@ -208,7 +208,7 @@
         "ltv": 9701,
         "liquidation_threshold": 9800,
         "liquidation_bonus": 200,
-        "supply_cap": "1000000000000",
+        "supply_cap": "10000000000000",
         "borrow_cap": "1000000000000",
         "liquidation_fees": 100
       }
@@ -229,7 +229,7 @@
         "ltv": 9701,
         "liquidation_threshold": 9800,
         "liquidation_bonus": 200,
-        "supply_cap": "1000000000000",
+        "supply_cap": "10000000000000",
         "borrow_cap": "0",
         "liquidation_fees": 100
       }
@@ -261,7 +261,7 @@
         "ltv": 9701,
         "liquidation_threshold": 9800,
         "liquidation_bonus": 200,
-        "supply_cap": "1000000000000",
+        "supply_cap": "10000000000000",
         "borrow_cap": "1000000000000",
         "liquidation_fees": 100
       }
