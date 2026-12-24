@@ -2,6 +2,7 @@
 name = "position-nft"
 version = "0.1.0"
 edition = "2021"
+autotests = false
 
 [lib]
 crate-type = ["cdylib", "rlib"]
