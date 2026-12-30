@@ -1,0 +1,938 @@
+shard,file,line,column,mutation,initial,recheck,example_failure
+0,contracts/vault/src/lib.rs,54,9,replace XoxnoVault::__constructor with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+0,contracts/vault/src/lib.rs,59,9,replace XoxnoVault::harvest_fees with (),CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+0,contracts/vault/src/lib.rs,63,9,replace XoxnoVault::query_asset -> Address with Default::default(),Unviable,Unviable,
+0,contracts/vault/src/lib.rs,67,9,replace XoxnoVault::total_assets -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault apr::a_vault_without_fees_shows_one_rate_that_matches_the_growth
+0,contracts/vault/src/lib.rs,67,9,replace XoxnoVault::total_assets -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault apr::a_vault_without_fees_shows_one_rate_that_matches_the_growth
+0,contracts/vault/src/lib.rs,67,9,replace XoxnoVault::total_assets -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault apr::a_vault_without_fees_shows_one_rate_that_matches_the_growth
+0,contracts/vault/src/lib.rs,74,9,replace XoxnoVault::get_apr -> Apr with Default::default(),Unviable,Unviable,
+0,contracts/vault/src/lib.rs,80,9,replace XoxnoVault::get_state -> State with Default::default(),Unviable,Unviable,
+0,contracts/vault/src/lib.rs,84,9,replace XoxnoVault::get_fees -> FeeConfig with Default::default(),Unviable,Unviable,
+0,contracts/vault/src/lib.rs,88,9,"replace XoxnoVault::get_pending_actions -> Map<u64, PendingAction> with Default::default()",Unviable,Unviable,
+0,contracts/vault/src/lib.rs,92,9,replace XoxnoVault::is_whitelisted -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault flows::the_whitelist_view_names_only_listed_users
+0,contracts/vault/src/lib.rs,92,9,replace XoxnoVault::is_whitelisted -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault flows::the_whitelist_covers_deposits_and_share_transfers
+0,contracts/vault/src/lib.rs,101,9,replace <impl FungibleToken for XoxnoVault>::transfer with (),CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_requires_a_positive_payout_after_the_rounded_fee
+0,contracts/vault/src/lib.rs,108,9,replace <impl FungibleToken for XoxnoVault>::transfer_from with (),CaughtMutant,CaughtMutant,test-harness::vault flows::share_token_reports_metadata_and_supply
+0,contracts/vault/src/lib.rs,116,5,replace move_shares with (),CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_requires_a_positive_payout_after_the_rounded_fee
+0,contracts/vault/src/lib.rs,127,9,replace <impl FungibleBurnable for XoxnoVault>::burn with (),CaughtMutant,CaughtMutant,test-harness::vault fees::burns_settle_pending_management_fees_on_the_original_supply
+0,contracts/vault/src/lib.rs,131,9,replace <impl FungibleBurnable for XoxnoVault>::burn_from with (),CaughtMutant,CaughtMutant,test-harness::vault fees::burns_settle_pending_management_fees_on_the_original_supply
+0,contracts/vault/src/lib.rs,139,5,replace before_burn with (),CaughtMutant,CaughtMutant,test-harness::vault fees::burns_settle_pending_management_fees_on_the_original_supply
+0,contracts/vault/src/lib.rs,139,15,replace > with == in before_burn,CaughtMutant,CaughtMutant,test-harness::vault fees::a_zero_burn_leaves_unsettled_fees_and_marks_unchanged
+0,contracts/vault/src/lib.rs,139,15,replace > with < in before_burn,CaughtMutant,CaughtMutant,test-harness::vault fees::burns_settle_pending_management_fees_on_the_original_supply
+0,contracts/vault/src/lib.rs,139,15,replace > with >= in before_burn,MissedMutant,CaughtMutant,test-harness::vault fees::a_zero_burn_leaves_unsettled_fees_and_marks_unchanged
+0,contracts/vault/src/constants.rs,16,39,replace * with +,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_handover_cancels_the_queued_owner_actions
+0,contracts/vault/src/constants.rs,16,39,replace * with /,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+0,contracts/vault/src/constants.rs,20,13,replace * with +,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_withdrawal_pause_ends_on_its_own
+0,contracts/vault/src/constants.rs,20,13,replace * with /,CaughtMutant,CaughtMutant,test-harness::vault access::role_and_cap_changes_are_published
+0,contracts/vault/src/constants.rs,21,21,replace * with +,CaughtMutant,CaughtMutant,test-harness::vault timelock::no_role_can_chain_withdrawal_pauses
+0,contracts/vault/src/constants.rs,21,21,replace * with /,CaughtMutant,CaughtMutant,test-harness::vault timelock::an_early_unpause_returns_the_unused_budget
+0,contracts/vault/src/constants.rs,40,57,replace / with %,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+0,contracts/vault/src/constants.rs,40,57,replace / with *,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+0,contracts/vault/src/constants.rs,41,39,replace * with +,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+0,contracts/vault/src/constants.rs,41,39,replace * with /,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+0,contracts/vault/src/guards.rs,10,5,replace require_positive with (),CaughtMutant,CaughtMutant,test-harness::vault flows::guarded_entry_renews_a_listed_receiver_and_rejects_zero_before_policy_checks
+0,contracts/vault/src/guards.rs,16,5,replace require_received with (),CaughtMutant,CaughtMutant,test-harness::vault attacks::an_asset_with_a_transfer_fee_is_refused
+0,contracts/vault/src/guards.rs,21,5,replace require_tvl_room with (),CaughtMutant,CaughtMutant,test-harness::vault flows::max_amounts_execute_and_one_more_unit_fails
+0,contracts/vault/src/guards.rs,22,25,replace || with && in require_tvl_room,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+0,contracts/vault/src/guards.rs,22,20,replace == with != in require_tvl_room,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+0,contracts/vault/src/guards.rs,22,35,replace <= with > in require_tvl_room,CaughtMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+0,contracts/vault/src/guards.rs,22,42,replace - with + in require_tvl_room,CaughtMutant,CaughtMutant,test-harness::vault flows::max_amounts_execute_and_one_more_unit_fails
+0,contracts/vault/src/guards.rs,22,42,replace - with / in require_tvl_room,CaughtMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+0,contracts/vault/src/guards.rs,27,5,replace require_accepted with (),CaughtMutant,CaughtMutant,test-harness::vault hostile_inputs::hostile_allocations_and_caps_are_refused
+0,contracts/vault/src/guards.rs,32,5,replace require_cap_room with (),CaughtMutant,CaughtMutant,test-harness::vault markets::an_allocator_stays_within_caps_and_the_idle_reserve
+0,contracts/vault/src/guards.rs,36,5,replace require_idle_reserve with (),CaughtMutant,CaughtMutant,test-harness::vault markets::an_allocator_stays_within_caps_and_the_idle_reserve
+0,contracts/vault/src/guards.rs,36,21,replace >= with < in require_idle_reserve,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+0,contracts/vault/src/guards.rs,41,5,replace require_free_slot with (),CaughtMutant,CaughtMutant,test-harness::vault access::allocators_are_bounded_and_unique
+0,contracts/vault/src/guards.rs,45,5,replace require_pause_budget with (),CaughtMutant,CaughtMutant,test-harness::vault timelock::no_role_can_chain_withdrawal_pauses
+0,contracts/vault/src/guards.rs,45,25,replace >= with < in require_pause_budget,CaughtMutant,CaughtMutant,test-harness::vault access::role_and_cap_changes_are_published
+0,contracts/vault/src/guards.rs,51,5,replace require_foreign_token with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_sweep_cannot_take_the_asset_or_the_shares
+0,contracts/vault/src/guards.rs,53,9,replace && with || in require_foreign_token,CaughtMutant,CaughtMutant,test-harness::vault access::a_sweep_cannot_take_the_asset_or_the_shares
+0,contracts/vault/src/guards.rs,52,9,replace && with || in require_foreign_token,CaughtMutant,CaughtMutant,test-harness::vault access::a_sweep_cannot_take_the_asset_or_the_shares
+0,contracts/vault/src/guards.rs,51,26,replace != with == in require_foreign_token,CaughtMutant,CaughtMutant,test-harness::vault access::a_sweep_cannot_take_the_asset_or_the_shares
+0,contracts/vault/src/guards.rs,52,19,replace != with == in require_foreign_token,CaughtMutant,CaughtMutant,test-harness::vault access::a_sweep_cannot_take_the_asset_or_the_shares
+0,contracts/vault/src/guards.rs,53,12,delete ! in require_foreign_token,CaughtMutant,CaughtMutant,test-harness::vault access::a_sweep_cannot_take_the_asset_or_the_shares
+0,contracts/vault/src/guards.rs,56,43,replace == with != in require_foreign_token,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_receipts_are_protected_and_redeem_at_the_refreshed_exchange_rate
+0,contracts/vault/src/guards.rs,64,5,replace require_unlocked with (),CaughtMutant,CaughtMutant,test-harness::vault gate::a_gate_waits_for_the_timelock_and_adds_to_the_whitelist
+0,contracts/vault/src/guards.rs,65,9,delete match arm Action::SetGuardian(_) in require_unlocked,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_hostile_guardian_cannot_keep_its_role
+0,contracts/vault/src/guards.rs,68,40,replace >= with < in require_unlocked,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+0,contracts/vault/src/guards.rs,75,5,replace require_veto_right with (),CaughtMutant,CaughtMutant,test-harness::vault timelock::a_hostile_guardian_cannot_keep_its_role
+0,contracts/vault/src/guards.rs,75,61,replace || with && in require_veto_right,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_hostile_guardian_cannot_keep_its_role
+0,contracts/vault/src/guards.rs,75,19,delete ! in require_veto_right,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_hostile_guardian_cannot_keep_its_role
+0,contracts/vault/src/guards.rs,75,72,replace == with != in require_veto_right,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_hostile_guardian_cannot_keep_its_role
+0,contracts/vault/src/providers/mod.rs,27,5,replace idle -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+0,contracts/vault/src/providers/mod.rs,27,5,replace idle -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+0,contracts/vault/src/providers/mod.rs,27,5,replace idle -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+0,contracts/vault/src/providers/mod.rs,32,9,replace Provider::receipt -> Option<&Address> with None,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_receipts_are_protected_and_redeem_at_the_refreshed_exchange_rate
+0,contracts/vault/src/providers/mod.rs,32,9,replace Provider::receipt -> Option<&Address> with Some(Box::leak(Box::new(Default::default()))),Unviable,Unviable,
+0,contracts/vault/src/providers/mod.rs,33,13,delete match arm Self::Klend(r) in Provider::receipt,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_receipts_are_protected_and_redeem_at_the_refreshed_exchange_rate
+0,contracts/vault/src/providers/mod.rs,34,13,delete match arm Self::Kvault(r) in Provider::receipt,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+0,contracts/vault/src/providers/mod.rs,40,9,replace Provider::reserve -> Option<&crate::KlendReserve> with None,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_rechecks_executables_and_rejects_duplicate_bindings
+0,contracts/vault/src/providers/mod.rs,40,9,replace Provider::reserve -> Option<&crate::KlendReserve> with Some(Box::leak(Box::new(Default::default()))),Unviable,Unviable,
+0,contracts/vault/src/providers/mod.rs,41,13,delete match arm Self::Klend(r) in Provider::reserve,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_rechecks_executables_and_rejects_duplicate_bindings
+0,contracts/vault/src/providers/mod.rs,42,13,delete match arm Self::Kvault(r) in Provider::reserve,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+0,contracts/vault/src/providers/mod.rs,49,9,replace Provider::overlaps -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+0,contracts/vault/src/providers/mod.rs,49,9,replace Provider::overlaps -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_rechecks_executables_and_rejects_duplicate_bindings
+0,contracts/vault/src/providers/mod.rs,50,30,replace == with != in Provider::overlaps,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::native_mixed_portfolio_conserves_assets
+0,contracts/vault/src/providers/mod.rs,57,13,replace || with && in Provider::overlaps,CaughtMutant,CaughtMutant,xoxno-vault providers::overlap::direct_and_nested_routes_compare_each_reserve_identifier
+0,contracts/vault/src/providers/mod.rs,56,13,replace || with && in Provider::overlaps,CaughtMutant,CaughtMutant,xoxno-vault providers::overlap::direct_and_nested_routes_compare_each_reserve_identifier
+0,contracts/vault/src/providers/mod.rs,55,24,replace == with != in Provider::overlaps,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::native_mixed_portfolio_conserves_assets
+0,contracts/vault/src/providers/mod.rs,56,25,replace == with != in Provider::overlaps,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::native_mixed_portfolio_conserves_assets
+0,contracts/vault/src/providers/mod.rs,57,58,replace && with || in Provider::overlaps,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::native_mixed_portfolio_conserves_assets
+1,contracts/vault/src/providers/mod.rs,57,34,replace && with || in Provider::overlaps,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::native_mixed_portfolio_conserves_assets
+1,contracts/vault/src/providers/mod.rs,57,24,replace == with != in Provider::overlaps,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::native_mixed_portfolio_conserves_assets
+1,contracts/vault/src/providers/mod.rs,57,46,replace == with != in Provider::overlaps,CaughtMutant,CaughtMutant,xoxno-vault providers::overlap::direct_and_nested_routes_compare_each_reserve_identifier
+1,contracts/vault/src/providers/mod.rs,57,71,replace == with != in Provider::overlaps,CaughtMutant,CaughtMutant,xoxno-vault providers::overlap::direct_and_nested_routes_compare_each_reserve_identifier
+1,contracts/vault/src/providers/mod.rs,62,5,replace require_pinned with (),CaughtMutant,CaughtMutant,test-harness::vault providers::an_external_listing_needs_both_signatures_and_the_approved_executable
+1,contracts/vault/src/providers/mod.rs,63,61,replace == with != in require_pinned,CaughtMutant,CaughtMutant,test-harness::vault providers::an_external_listing_needs_both_signatures_and_the_approved_executable
+1,contracts/vault/src/providers/mod.rs,70,5,replace validate_new with (),CaughtMutant,CaughtMutant,test-harness::vault providers::an_external_listing_needs_both_signatures_and_the_approved_executable
+1,contracts/vault/src/providers/mod.rs,70,44,replace == with != in validate_new,CaughtMutant,CaughtMutant,test-harness::vault providers::an_external_listing_needs_both_signatures_and_the_approved_executable
+1,contracts/vault/src/providers/mod.rs,70,38,replace == with != in validate_new,CaughtMutant,CaughtMutant,test-harness::vault providers::an_external_listing_needs_both_signatures_and_the_approved_executable
+1,contracts/vault/src/providers/mod.rs,70,59,replace != with == in validate_new,CaughtMutant,CaughtMutant,test-harness::vault providers::an_external_listing_needs_both_signatures_and_the_approved_executable
+1,contracts/vault/src/providers/mod.rs,89,5,replace empty -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault markets::a_funded_market_cannot_leave_the_books
+1,contracts/vault/src/providers/mod.rs,89,5,replace empty -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault markets::a_funded_market_cannot_leave_the_books
+1,contracts/vault/src/providers/mod.rs,90,54,replace == with != in empty,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+1,contracts/vault/src/providers/mod.rs,91,52,replace == with != in empty,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_receipts_are_protected_and_redeem_at_the_refreshed_exchange_rate
+1,contracts/vault/src/providers/mod.rs,92,73,replace == with != in empty,CaughtMutant,CaughtMutant,test-harness::vault providers::only_the_allocator_signs_a_blend_supply_and_live_shares_prevent_delisting
+1,contracts/vault/src/providers/mod.rs,98,5,replace position -> Option<Position> with None,CaughtMutant,CaughtMutant,test-harness::vault access::the_allocator_curator_and_owner_can_reallocate
+1,contracts/vault/src/providers/mod.rs,98,5,replace position -> Option<Position> with Some(Default::default()),Unviable,Unviable,
+1,contracts/vault/src/providers/mod.rs,107,5,replace supply with (),CaughtMutant,CaughtMutant,test-harness::vault access::the_allocator_curator_and_owner_can_reallocate
+1,contracts/vault/src/providers/mod.rs,122,5,replace try_withdraw -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+1,contracts/vault/src/providers/mod.rs,122,5,replace try_withdraw -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault access::the_allocator_curator_and_owner_can_reallocate
+1,contracts/vault/src/providers/mod.rs,123,9,"delete match arm (Provider::Kvault(p), Redemption::Kvault(book)) in try_withdraw",CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+1,contracts/vault/src/providers/mod.rs,126,9,"delete match arm (Provider::Klend(p), Redemption::Klend(rate)) in try_withdraw",CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+1,contracts/vault/src/providers/mod.rs,127,9,"delete match arm (Provider::Blend(pool), Redemption::Blend(holding)) in try_withdraw",CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+1,contracts/vault/src/providers/mod.rs,130,9,"delete match arm (Provider::Xoxno, Redemption::Native) in try_withdraw",CaughtMutant,CaughtMutant,test-harness::vault access::the_allocator_curator_and_owner_can_reallocate
+1,contracts/vault/src/providers/mod.rs,137,5,replace apr -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+1,contracts/vault/src/providers/mod.rs,137,5,replace apr -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+1,contracts/vault/src/providers/mod.rs,137,5,replace apr -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+1,contracts/vault/src/providers/mod.rs,147,5,replace field -> T with Default::default(),Unviable,Unviable,
+1,contracts/vault/src/providers/mod.rs,160,5,replace liquid -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+1,contracts/vault/src/providers/mod.rs,160,5,replace liquid -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+1,contracts/vault/src/providers/mod.rs,160,5,replace liquid -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+1,contracts/vault/src/providers/mod.rs,160,24,replace != with == in liquid,CaughtMutant,CaughtMutant,test-harness::vault markets::max_withdraw_leaves_out_a_paused_listing
+1,contracts/vault/src/providers/mod.rs,169,46,replace - with + in liquid,CaughtMutant,CaughtMutant,test-harness::vault markets::spokes_of_one_hub_share_its_liquidity
+1,contracts/vault/src/providers/mod.rs,169,46,replace - with / in liquid,CaughtMutant,CaughtMutant,test-harness::vault markets::an_exit_accrues_the_market_when_the_estimate_finds_no_room
+1,contracts/vault/src/providers/mod.rs,177,5,replace queue_refresh with (),CaughtMutant,CaughtMutant,test-harness::vault markets::an_exit_accrues_the_market_when_the_estimate_finds_no_room
+1,contracts/vault/src/providers/mod.rs,177,19,replace == with != in queue_refresh,CaughtMutant,CaughtMutant,test-harness::vault markets::an_exit_accrues_the_market_when_the_estimate_finds_no_room
+1,contracts/vault/src/providers/mod.rs,179,12,delete ! in queue_refresh,CaughtMutant,CaughtMutant,test-harness::vault markets::an_exit_accrues_the_market_when_the_estimate_finds_no_room
+1,contracts/vault/src/providers/mod.rs,186,5,replace refresh with (),CaughtMutant,CaughtMutant,test-harness::vault markets::an_exit_accrues_the_market_when_the_estimate_finds_no_room
+1,contracts/vault/src/storage.rs,23,5,replace load_and_renew -> State with Default::default(),Unviable,Unviable,
+1,contracts/vault/src/storage.rs,30,9,replace State::load -> Self with Default::default(),Unviable,Unviable,
+1,contracts/vault/src/storage.rs,34,9,replace State::save with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+1,contracts/vault/src/storage.rs,38,9,replace State::hub_asset -> HubAssetKey with Default::default(),Unviable,Unviable,
+1,contracts/vault/src/storage.rs,45,9,replace State::listing -> Option<Listing> with None,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+1,contracts/vault/src/storage.rs,45,9,replace State::listing -> Option<Listing> with Some(Default::default()),Unviable,Unviable,
+1,contracts/vault/src/storage.rs,48,43,replace == with != in State::listing,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+1,contracts/vault/src/storage.rs,56,9,replace State::require_market -> Listing with Default::default(),Unviable,Unviable,
+1,contracts/vault/src/storage.rs,61,9,replace State::withdrawals_paused -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+1,contracts/vault/src/storage.rs,61,9,replace State::withdrawals_paused -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault flows::a_pause_stops_each_direction_separately
+1,contracts/vault/src/storage.rs,61,32,replace < with == in State::withdrawals_paused,CaughtMutant,CaughtMutant,test-harness::vault flows::a_pause_stops_each_direction_separately
+1,contracts/vault/src/storage.rs,61,32,replace < with > in State::withdrawals_paused,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_first_withdrawal_limit_starts_full_and_a_lower_one_caps_the_level
+1,contracts/vault/src/storage.rs,61,32,replace < with <= in State::withdrawals_paused,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_withdrawal_pause_ends_on_its_own
+1,contracts/vault/src/storage.rs,66,5,"replace pending_actions -> Map<u64, PendingAction> with Default::default()",Unviable,Unviable,
+1,contracts/vault/src/storage.rs,73,5,replace save_pending_actions with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+1,contracts/vault/src/storage.rs,77,5,replace next_action_id -> u64 with 0,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+1,contracts/vault/src/storage.rs,77,5,replace next_action_id -> u64 with 1,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+1,contracts/vault/src/storage.rs,78,57,replace + with - in next_action_id,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+1,contracts/vault/src/storage.rs,78,57,replace + with * in next_action_id,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+1,contracts/vault/src/storage.rs,83,5,replace is_whitelisted -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault flows::the_whitelist_view_names_only_listed_users
+1,contracts/vault/src/storage.rs,83,5,replace is_whitelisted -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault flows::guarded_entry_renews_a_listed_receiver_and_rejects_zero_before_policy_checks
+1,contracts/vault/src/storage.rs,87,5,replace set_whitelisted with (),CaughtMutant,CaughtMutant,test-harness::vault flows::guarded_entry_renews_a_listed_receiver_and_rejects_zero_before_policy_checks
+1,contracts/vault/src/storage.rs,98,5,replace renew_whitelist with (),MissedMutant,CaughtMutant,test-harness::vault flows::guarded_entry_renews_a_listed_receiver_and_rejects_zero_before_policy_checks
+1,contracts/vault/src/accounting/fees.rs,22,5,replace preview_accrual -> Accrual with Default::default(),Unviable,Unviable,
+1,contracts/vault/src/accounting/fees.rs,29,5,replace apr -> Apr with Default::default(),Unviable,Unviable,
+1,contracts/vault/src/accounting/fees.rs,33,29,replace - with + in apr,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+1,contracts/vault/src/accounting/fees.rs,33,29,replace - with / in apr,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+1,contracts/vault/src/accounting/fees.rs,47,69,replace - with + in apr,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+1,contracts/vault/src/accounting/fees.rs,47,69,replace - with / in apr,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+1,contracts/vault/src/accounting/fees.rs,52,5,replace accrue -> Accrual with Default::default(),Unviable,Unviable,
+1,contracts/vault/src/accounting/fees.rs,53,30,replace + with - in accrue,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+1,contracts/vault/src/accounting/fees.rs,53,30,replace + with * in accrue,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+1,contracts/vault/src/accounting/fees.rs,54,24,replace + with - in accrue,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+1,contracts/vault/src/accounting/fees.rs,54,24,replace + with * in accrue,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+1,contracts/vault/src/accounting/fees.rs,65,15,replace == with != in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+1,contracts/vault/src/accounting/fees.rs,74,53,replace * with + in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+1,contracts/vault/src/accounting/fees.rs,74,53,replace * with / in accrue,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+1,contracts/vault/src/accounting/fees.rs,75,60,replace - with + in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_management_fee_on_idle_assets_gives_a_negative_rate
+1,contracts/vault/src/accounting/fees.rs,75,60,replace - with / in accrue,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+1,contracts/vault/src/accounting/fees.rs,78,18,replace += with -= in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_management_fee_on_idle_assets_gives_a_negative_rate
+1,contracts/vault/src/accounting/fees.rs,78,18,replace += with *= in accrue,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/fees.rs,80,58,replace * with + in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+2,contracts/vault/src/accounting/fees.rs,80,58,replace * with / in accrue,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/fees.rs,82,20,replace > with == in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::the_rate_after_fees_follows_the_hurdle_and_the_protocol_minimum
+2,contracts/vault/src/accounting/fees.rs,82,20,replace > with < in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::the_rate_after_fees_follows_the_hurdle_and_the_protocol_minimum
+2,contracts/vault/src/accounting/fees.rs,82,20,replace > with >= in accrue,MissedMutant,MissedMutant,
+2,contracts/vault/src/accounting/fees.rs,98,16,replace > with == in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+2,contracts/vault/src/accounting/fees.rs,98,16,replace > with < in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+2,contracts/vault/src/accounting/fees.rs,98,16,replace > with >= in accrue,MissedMutant,MissedMutant,
+2,contracts/vault/src/accounting/fees.rs,99,23,replace * with + in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+2,contracts/vault/src/accounting/fees.rs,99,23,replace * with / in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+2,contracts/vault/src/accounting/fees.rs,106,35,replace + with - in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::the_rate_after_fees_counts_every_management_and_performance_fee
+2,contracts/vault/src/accounting/fees.rs,106,35,replace + with * in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+2,contracts/vault/src/accounting/fees.rs,113,68,replace - with + in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+2,contracts/vault/src/accounting/fees.rs,113,68,replace - with / in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+2,contracts/vault/src/accounting/fees.rs,117,22,replace += with -= in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+2,contracts/vault/src/accounting/fees.rs,117,22,replace += with *= in accrue,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+2,contracts/vault/src/accounting/fees.rs,127,9,replace FeesAccrued::split with (),CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,127,43,replace - with + in FeesAccrued::split,CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,127,43,replace - with / in FeesAccrued::split,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/fees.rs,128,30,replace += with -= in FeesAccrued::split,CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,128,30,replace += with *= in FeesAccrued::split,CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,129,29,replace += with -= in FeesAccrued::split,CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,129,29,replace += with *= in FeesAccrued::split,CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,130,29,replace += with -= in FeesAccrued::split,CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,130,29,replace += with *= in FeesAccrued::split,CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,130,50,replace - with + in FeesAccrued::split,CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,130,50,replace - with / in FeesAccrued::split,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/fees.rs,130,39,replace - with + in FeesAccrued::split,CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,130,39,replace - with / in FeesAccrued::split,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/fees.rs,135,9,replace FeesAccrued::apply with (),CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+2,contracts/vault/src/accounting/fees.rs,140,13,replace || with && in FeesAccrued::apply,CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,139,13,replace || with && in FeesAccrued::apply,CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,138,42,replace != with == in FeesAccrued::apply,CaughtMutant,CaughtMutant,test-harness::vault fees::burns_settle_pending_management_fees_on_the_original_supply
+2,contracts/vault/src/accounting/fees.rs,139,36,replace != with == in FeesAccrued::apply,CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,140,46,replace != with == in FeesAccrued::apply,CaughtMutant,CaughtMutant,test-harness::vault fees::the_protocol_floor_applies_when_the_curator_charges_nothing
+2,contracts/vault/src/accounting/fees.rs,141,12,delete ! in FeesAccrued::apply,CaughtMutant,CaughtMutant,test-harness::vault fees::a_hurdle_does_not_reduce_the_protocol_minimum
+2,contracts/vault/src/accounting/fees.rs,148,67,replace && with || in FeesAccrued::apply,CaughtMutant,CaughtMutant,test-harness::vault fees::a_recipient_with_no_share_gets_no_mint_event
+2,contracts/vault/src/accounting/fees.rs,148,39,replace && with || in FeesAccrued::apply,CaughtMutant,CaughtMutant,test-harness::vault fees::a_recipient_with_no_share_gets_no_mint_event
+2,contracts/vault/src/accounting/fees.rs,148,34,replace == with != in FeesAccrued::apply,CaughtMutant,CaughtMutant,test-harness::vault fees::same_ledger_harvest_reserves_the_next_ledgers_writes_without_mint_events
+2,contracts/vault/src/accounting/fees.rs,148,62,replace == with != in FeesAccrued::apply,CaughtMutant,CaughtMutant,test-harness::vault fees::same_ledger_harvest_reserves_the_next_ledgers_writes_without_mint_events
+2,contracts/vault/src/accounting/fees.rs,148,90,replace == with != in FeesAccrued::apply,CaughtMutant,CaughtMutant,test-harness::vault fees::a_recipient_with_no_share_gets_no_mint_event
+2,contracts/vault/src/accounting/fees.rs,157,23,replace == with != in FeesAccrued::apply,CaughtMutant,CaughtMutant,test-harness::vault fees::a_gain_pays_the_performance_fee_once
+2,contracts/vault/src/accounting/fees.rs,171,5,replace mint_fee with (),CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+2,contracts/vault/src/accounting/fees.rs,171,15,replace > with == in mint_fee,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+2,contracts/vault/src/accounting/fees.rs,171,15,replace > with < in mint_fee,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+2,contracts/vault/src/accounting/fees.rs,171,15,replace > with >= in mint_fee,CaughtMutant,CaughtMutant,xoxno-vault unit::listing::a_fee_that_rounds_to_zero_emits_no_mint
+2,contracts/vault/src/accounting/limits.rs,18,5,replace exit_limit -> RateLimit with Default::default(),Unviable,Unviable,
+2,contracts/vault/src/accounting/limits.rs,36,9,replace Bucket::full -> Self with Default::default(),Unviable,Unviable,
+2,contracts/vault/src/accounting/limits.rs,43,9,replace Bucket::level -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/limits.rs,43,9,replace Bucket::level -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/limits.rs,43,9,replace Bucket::level -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/limits.rs,43,22,replace == with != in Bucket::level,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/limits.rs,47,20,replace >= with < in Bucket::level,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+2,contracts/vault/src/accounting/limits.rs,51,27,replace < with == in Bucket::level,CaughtMutant,CaughtMutant,xoxno-vault unit::a_bucket_moves_to_its_cap_in_one_window
+2,contracts/vault/src/accounting/limits.rs,51,27,replace < with > in Bucket::level,CaughtMutant,CaughtMutant,test-harness::vault flows::a_deposit_and_withdrawal_cannot_use_up_the_limit_of_others
+2,contracts/vault/src/accounting/limits.rs,51,27,replace < with <= in Bucket::level,MissedMutant,MissedMutant,
+2,contracts/vault/src/accounting/limits.rs,56,28,replace - with + in Bucket::level,CaughtMutant,CaughtMutant,xoxno-vault unit::a_bucket_moves_to_its_cap_in_one_window
+2,contracts/vault/src/accounting/limits.rs,56,28,replace - with / in Bucket::level,CaughtMutant,CaughtMutant,test-harness::vault access::role_and_cap_changes_are_published
+2,contracts/vault/src/accounting/limits.rs,56,50,replace - with + in Bucket::level,CaughtMutant,CaughtMutant,xoxno-vault unit::a_bucket_moves_to_its_cap_in_one_window
+2,contracts/vault/src/accounting/limits.rs,56,50,replace - with / in Bucket::level,CaughtMutant,CaughtMutant,xoxno-vault unit::a_bucket_moves_to_its_cap_in_one_window
+2,contracts/vault/src/accounting/limits.rs,63,9,replace Bucket::carried -> Self with Default::default(),Unviable,Unviable,
+2,contracts/vault/src/accounting/limits.rs,70,9,replace Bucket::take with (),CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+2,contracts/vault/src/accounting/limits.rs,72,34,replace - with + in Bucket::take,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/limits.rs,72,34,replace - with / in Bucket::take,CaughtMutant,CaughtMutant,test-harness::vault flows::a_deposit_and_withdrawal_cannot_use_up_the_limit_of_others
+2,contracts/vault/src/accounting/limits.rs,76,9,replace Bucket::give with (),CaughtMutant,CaughtMutant,test-harness::vault flows::a_deposit_and_withdrawal_cannot_use_up_the_limit_of_others
+2,contracts/vault/src/accounting/limits.rs,80,9,replace Bucket::set with (),CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+2,contracts/vault/src/accounting/limits.rs,80,22,replace > with == in Bucket::set,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+2,contracts/vault/src/accounting/limits.rs,80,22,replace > with < in Bucket::set,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+2,contracts/vault/src/accounting/limits.rs,80,22,replace > with >= in Bucket::set,CaughtMutant,CaughtMutant,xoxno-vault unit::a_zero_cap_means_no_limit
+2,contracts/vault/src/accounting/math.rs,16,5,replace checked_scale -> Option<i128> with None,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/math.rs,16,5,replace checked_scale -> Option<i128> with Some(0),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/math.rs,16,5,replace checked_scale -> Option<i128> with Some(1),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/math.rs,16,5,replace checked_scale -> Option<i128> with Some(-1),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/math.rs,17,12,replace <= with > in checked_scale,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/math.rs,28,34,replace / with % in checked_scale,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+2,contracts/vault/src/accounting/math.rs,28,34,replace / with * in checked_scale,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+2,contracts/vault/src/accounting/math.rs,37,9,"delete match arm (Ceil, false) in checked_scale",CaughtMutant,CaughtMutant,test-harness::vault flows::share_views_follow_the_price_and_the_deposit_room
+2,contracts/vault/src/accounting/math.rs,38,9,"delete match arm (Floor, true) in checked_scale",CaughtMutant,CaughtMutant,xoxno-vault unit::signed_ratios_round_on_both_sides_of_zero_and_reject_invalid_denominators
+2,contracts/vault/src/accounting/math.rs,36,50,replace != with == in checked_scale,CaughtMutant,CaughtMutant,test-harness::vault apr::an_empty_vault_shows_no_rate
+3,contracts/vault/src/accounting/math.rs,36,45,replace < with == in checked_scale,CaughtMutant,CaughtMutant,xoxno-vault unit::signed_ratios_round_on_both_sides_of_zero_and_reject_invalid_denominators
+3,contracts/vault/src/accounting/math.rs,36,45,replace < with > in checked_scale,CaughtMutant,CaughtMutant,test-harness::vault apr::an_empty_vault_shows_no_rate
+3,contracts/vault/src/accounting/math.rs,36,45,replace < with <= in checked_scale,MissedMutant,MissedMutant,
+3,contracts/vault/src/accounting/math.rs,36,58,replace < with == in checked_scale,CaughtMutant,CaughtMutant,xoxno-vault unit::signed_ratios_round_on_both_sides_of_zero_and_reject_invalid_denominators
+3,contracts/vault/src/accounting/math.rs,36,58,replace < with > in checked_scale,CaughtMutant,CaughtMutant,test-harness::vault apr::an_empty_vault_shows_no_rate
+3,contracts/vault/src/accounting/math.rs,36,58,replace < with <= in checked_scale,MissedMutant,MissedMutant,
+3,contracts/vault/src/accounting/math.rs,37,48,replace - with + in checked_scale,CaughtMutant,CaughtMutant,test-harness::vault flows::max_amounts_execute_and_one_more_unit_fails
+3,contracts/vault/src/accounting/math.rs,37,48,replace - with / in checked_scale,CaughtMutant,CaughtMutant,test-harness::vault flows::max_amounts_execute_and_one_more_unit_fails
+3,contracts/vault/src/accounting/math.rs,38,48,replace - with + in checked_scale,CaughtMutant,CaughtMutant,xoxno-vault unit::signed_ratios_round_on_both_sides_of_zero_and_reject_invalid_denominators
+3,contracts/vault/src/accounting/math.rs,38,48,replace - with / in checked_scale,CaughtMutant,CaughtMutant,xoxno-vault unit::signed_ratios_round_on_both_sides_of_zero_and_reject_invalid_denominators
+3,contracts/vault/src/accounting/math.rs,45,5,replace bps_floor -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/accounting/math.rs,45,5,replace bps_floor -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/accounting/math.rs,45,5,replace bps_floor -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/accounting/math.rs,49,5,replace scale -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/accounting/math.rs,49,5,replace scale -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/accounting/math.rs,49,5,replace scale -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/accounting/pricing.rs,14,5,replace exit_fee -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+3,contracts/vault/src/accounting/pricing.rs,14,5,replace exit_fee -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+3,contracts/vault/src/accounting/pricing.rs,14,5,replace exit_fee -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+3,contracts/vault/src/accounting/pricing.rs,19,5,replace gross_up -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+3,contracts/vault/src/accounting/pricing.rs,19,5,replace gross_up -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault flows::a_withdrawal_can_pay_a_limit_between_whole_share_values
+3,contracts/vault/src/accounting/pricing.rs,19,5,replace gross_up -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+3,contracts/vault/src/accounting/pricing.rs,19,34,replace - with + in gross_up,CaughtMutant,CaughtMutant,test-harness::vault flows::max_amounts_execute_and_one_more_unit_fails
+3,contracts/vault/src/accounting/pricing.rs,19,34,replace - with / in gross_up,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+3,contracts/vault/src/accounting/pricing.rs,24,9,replace Price::to_shares -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/accounting/pricing.rs,24,9,replace Price::to_shares -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+3,contracts/vault/src/accounting/pricing.rs,24,9,replace Price::to_shares -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/accounting/pricing.rs,28,9,replace Price::to_assets -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+3,contracts/vault/src/accounting/pricing.rs,28,9,replace Price::to_assets -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+3,contracts/vault/src/accounting/pricing.rs,28,9,replace Price::to_assets -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+3,contracts/vault/src/accounting/pricing.rs,33,9,replace Price::withdraw_amounts -> ExitAmounts with Default::default(),Unviable,Unviable,
+3,contracts/vault/src/accounting/pricing.rs,43,9,replace Price::redeem_amounts -> ExitAmounts with Default::default(),Unviable,Unviable,
+3,contracts/vault/src/accounting/pricing.rs,46,24,replace - with + in Price::redeem_amounts,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+3,contracts/vault/src/accounting/pricing.rs,46,24,replace - with / in Price::redeem_amounts,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_first_withdrawal_limit_starts_full_and_a_lower_one_caps_the_level
+3,contracts/vault/src/accounting/pricing.rs,65,9,replace Price::max_exit -> Amounts with Default::default(),Unviable,Unviable,
+3,contracts/vault/src/accounting/pricing.rs,66,22,replace || with && in Price::max_exit,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_requires_a_positive_payout_after_the_rounded_fee
+3,contracts/vault/src/accounting/pricing.rs,66,17,replace == with != in Price::max_exit,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+3,contracts/vault/src/accounting/pricing.rs,66,31,replace == with != in Price::max_exit,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+3,contracts/vault/src/accounting/pricing.rs,69,17,replace <= with > in Price::max_exit,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+3,contracts/vault/src/accounting/pricing.rs,81,68,replace > with == in Price::max_exit,CaughtMutant,CaughtMutant,test-harness::vault flows::a_withdrawal_can_pay_a_limit_between_whole_share_values
+3,contracts/vault/src/accounting/pricing.rs,81,68,replace > with < in Price::max_exit,CaughtMutant,CaughtMutant,test-harness::vault flows::a_withdrawal_can_pay_a_limit_between_whole_share_values
+3,contracts/vault/src/accounting/pricing.rs,81,68,replace > with >= in Price::max_exit,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_requires_a_positive_payout_after_the_rounded_fee
+3,contracts/vault/src/accounting/pricing.rs,82,61,replace - with + in Price::max_exit,CaughtMutant,CaughtMutant,test-harness::vault flows::a_withdrawal_can_pay_a_limit_between_whole_share_values
+3,contracts/vault/src/accounting/pricing.rs,82,61,replace - with / in Price::max_exit,CaughtMutant,CaughtMutant,test-harness::vault flows::a_withdrawal_can_pay_a_limit_between_whole_share_values
+3,contracts/vault/src/accounting/pricing.rs,98,9,replace Price::mark -> I256 with Default::default(),Unviable,Unviable,
+3,contracts/vault/src/accounting/pricing.rs,98,32,replace * with + in Price::mark,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+3,contracts/vault/src/accounting/pricing.rs,98,32,replace * with / in Price::mark,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+3,contracts/vault/src/governance/actions.rs,24,9,replace XoxnoVault::submit_action -> u64 with 0,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/governance/actions.rs,24,9,replace XoxnoVault::submit_action -> u64 with 1,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+3,contracts/vault/src/governance/actions.rs,39,53,replace && with || in XoxnoVault::submit_action,CaughtMutant,CaughtMutant,xoxno-vault unit::listing::a_new_native_listing_only_requires_the_curator
+3,contracts/vault/src/governance/actions.rs,39,27,replace != with == in XoxnoVault::submit_action,CaughtMutant,CaughtMutant,test-harness::vault providers::an_external_listing_needs_both_signatures_and_the_approved_executable
+3,contracts/vault/src/governance/actions.rs,48,48,replace + with - in XoxnoVault::submit_action,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/governance/actions.rs,48,48,replace + with * in XoxnoVault::submit_action,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/governance/actions.rs,70,9,replace XoxnoVault::execute_action with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/governance/actions.rs,125,9,replace XoxnoVault::veto_action with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/governance/actions.rs,133,5,replace set_market with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/governance/actions.rs,146,5,replace target -> Option<&vault_interface::MarketId> with None,CaughtMutant,CaughtMutant,test-harness::vault providers::a_guardian_cut_cancels_both_types_of_raise_and_preserves_exits
+3,contracts/vault/src/governance/actions.rs,146,5,replace target -> Option<&vault_interface::MarketId> with Some(Box::leak(Box::new(Default::default()))),Unviable,Unviable,
+3,contracts/vault/src/governance/actions.rs,147,9,"delete match arm Action::RaiseCap(id, _) in target",CaughtMutant,CaughtMutant,test-harness::vault providers::a_guardian_cut_cancels_both_types_of_raise_and_preserves_exits
+3,contracts/vault/src/governance/actions.rs,148,9,delete match arm Action::Configure(m) in target,CaughtMutant,CaughtMutant,test-harness::vault providers::a_guardian_cut_cancels_both_types_of_raise_and_preserves_exits
+3,contracts/vault/src/governance/actions.rs,154,5,replace owner_only -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+3,contracts/vault/src/governance/actions.rs,154,5,replace owner_only -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_replaced_curator_keeps_no_power
+3,contracts/vault/src/governance/actions.rs,166,5,replace same_target -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault timelock::an_executed_action_cancels_the_older_ones_it_replaces
+3,contracts/vault/src/governance/actions.rs,166,5,replace same_target -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault timelock::an_executed_action_cancels_the_older_ones_it_replaces
+3,contracts/vault/src/governance/actions.rs,167,9,"delete match arm (Some(a), Some(b)) in same_target",CaughtMutant,CaughtMutant,test-harness::vault timelock::an_executed_action_cancels_the_older_ones_it_replaces
+3,contracts/vault/src/governance/actions.rs,167,33,replace == with != in same_target,CaughtMutant,CaughtMutant,test-harness::vault timelock::an_executed_action_cancels_the_older_ones_it_replaces
+3,contracts/vault/src/governance/actions.rs,168,30,replace == with != in same_target,CaughtMutant,CaughtMutant,test-harness::vault timelock::an_executed_action_cancels_the_older_ones_it_replaces
+3,contracts/vault/src/governance/actions.rs,182,5,replace cancel_actions with (),CaughtMutant,CaughtMutant,test-harness::vault attacks::a_replaced_curator_keeps_no_power
+3,contracts/vault/src/governance/actions.rs,187,59,replace && with || in cancel_actions,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+3,contracts/vault/src/governance/actions.rs,187,51,replace < with == in cancel_actions,CaughtMutant,CaughtMutant,test-harness::vault timelock::an_executed_action_cancels_the_older_ones_it_replaces
+3,contracts/vault/src/governance/actions.rs,187,51,replace < with > in cancel_actions,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+3,contracts/vault/src/governance/actions.rs,187,51,replace < with <= in cancel_actions,MissedMutant,MissedMutant,
+3,contracts/vault/src/governance/actions.rs,188,44,replace == with != in cancel_actions,CaughtMutant,CaughtMutant,test-harness::vault providers::a_guardian_cut_cancels_both_types_of_raise_and_preserves_exits
+3,contracts/vault/src/governance/actions.rs,190,47,replace && with || in cancel_actions,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_replaced_curator_keeps_no_power
+3,contracts/vault/src/governance/actions.rs,190,32,delete ! in cancel_actions,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_replaced_curator_keeps_no_power
+3,contracts/vault/src/governance/actions.rs,190,50,delete ! in cancel_actions,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_replaced_curator_keeps_no_power
+3,contracts/vault/src/governance/actions.rs,202,22,replace != with == in cancel_actions,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_replaced_curator_keeps_no_power
+3,contracts/vault/src/governance/actions.rs,208,5,replace close_action -> PendingAction with Default::default(),Unviable,Unviable,
+3,contracts/vault/src/governance/admin.rs,31,5,replace init with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+4,contracts/vault/src/governance/admin.rs,32,66,replace + with - in init,CaughtMutant,CaughtMutant,test-harness::vault fees::wide_marks_follow_gains_above_the_old_limit
+4,contracts/vault/src/governance/admin.rs,32,66,replace + with * in init,CaughtMutant,CaughtMutant,test-harness::vault flows::share_token_reports_metadata_and_supply
+4,contracts/vault/src/governance/admin.rs,71,9,replace XoxnoVault::decrease_cap with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/admin.rs,76,9,replace XoxnoVault::decrease_cap_bps with (),CaughtMutant,CaughtMutant,test-harness::vault markets::split_allocations_respect_the_tighter_cap_and_idle_floor
+4,contracts/vault/src/governance/admin.rs,82,9,replace XoxnoVault::remove_market with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/admin.rs,86,45,replace && with || in XoxnoVault::remove_market,CaughtMutant,CaughtMutant,test-harness::vault markets::a_funded_market_cannot_leave_the_books
+4,contracts/vault/src/governance/admin.rs,86,40,replace == with != in XoxnoVault::remove_market,CaughtMutant,CaughtMutant,test-harness::vault markets::a_funded_market_cannot_leave_the_books
+4,contracts/vault/src/governance/admin.rs,97,9,replace XoxnoVault::set_paused with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+4,contracts/vault/src/governance/admin.rs,102,13,"delete match arm (false, true) in XoxnoVault::set_paused",CaughtMutant,CaughtMutant,test-harness::vault flows::a_pause_stops_each_direction_separately
+4,contracts/vault/src/governance/admin.rs,112,13,"delete match arm (true, false) in XoxnoVault::set_paused",CaughtMutant,CaughtMutant,test-harness::vault timelock::a_withdrawal_pause_restarts_the_exit_window
+4,contracts/vault/src/governance/admin.rs,106,42,replace + with - in XoxnoVault::set_paused,CaughtMutant,CaughtMutant,test-harness::vault access::role_and_cap_changes_are_published
+4,contracts/vault/src/governance/admin.rs,106,42,replace + with * in XoxnoVault::set_paused,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_withdrawal_pause_ends_on_its_own
+4,contracts/vault/src/governance/admin.rs,115,62,replace - with + in XoxnoVault::set_paused,CaughtMutant,CaughtMutant,test-harness::vault timelock::an_early_unpause_returns_the_unused_budget
+4,contracts/vault/src/governance/admin.rs,115,62,replace - with / in XoxnoVault::set_paused,CaughtMutant,CaughtMutant,test-harness::vault timelock::an_early_unpause_returns_the_unused_budget
+4,contracts/vault/src/governance/admin.rs,132,9,replace XoxnoVault::set_settings with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+4,contracts/vault/src/governance/admin.rs,135,35,replace != with == in XoxnoVault::set_settings,CaughtMutant,CaughtMutant,test-harness::vault flows::a_new_deposit_limit_starts_full_and_an_exit_adds_to_it
+4,contracts/vault/src/governance/admin.rs,144,9,replace XoxnoVault::set_allocator with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/admin.rs,148,28,replace match guard !active with true in XoxnoVault::set_allocator,CaughtMutant,CaughtMutant,test-harness::vault access::allocators_are_bounded_and_unique
+4,contracts/vault/src/governance/admin.rs,148,28,replace match guard !active with false in XoxnoVault::set_allocator,CaughtMutant,CaughtMutant,test-harness::vault access::allocators_are_bounded_and_unique
+4,contracts/vault/src/governance/admin.rs,151,21,replace match guard active with true in XoxnoVault::set_allocator,CaughtMutant,CaughtMutant,test-harness::vault access::allocators_are_bounded_and_unique
+4,contracts/vault/src/governance/admin.rs,151,21,replace match guard active with false in XoxnoVault::set_allocator,CaughtMutant,CaughtMutant,test-harness::vault access::allocators_are_bounded_and_unique
+4,contracts/vault/src/governance/admin.rs,148,28,delete ! in XoxnoVault::set_allocator,CaughtMutant,CaughtMutant,test-harness::vault access::allocators_are_bounded_and_unique
+4,contracts/vault/src/governance/admin.rs,162,9,replace XoxnoVault::set_whitelist with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/admin.rs,173,9,replace XoxnoVault::set_protocol_fee with (),CaughtMutant,CaughtMutant,test-harness::vault access::owner_and_protocol_entrypoints_need_a_signature
+4,contracts/vault/src/governance/admin.rs,181,31,replace < with == in XoxnoVault::set_protocol_fee,CaughtMutant,CaughtMutant,test-harness::vault timelock::protocol_floor_increases_need_authority_and_open_exits
+4,contracts/vault/src/governance/admin.rs,181,31,replace < with > in XoxnoVault::set_protocol_fee,CaughtMutant,CaughtMutant,test-harness::vault timelock::protocol_floor_increases_need_authority_and_open_exits
+4,contracts/vault/src/governance/admin.rs,181,31,replace < with <= in XoxnoVault::set_protocol_fee,MissedMutant,CaughtMutant,test-harness::vault timelock::the_protocol_floor_queue_survives_unrelated_role_and_split_changes
+4,contracts/vault/src/governance/admin.rs,191,9,replace XoxnoVault::set_protocol_admin with (),CaughtMutant,CaughtMutant,test-harness::vault access::owner_and_protocol_entrypoints_need_a_signature
+4,contracts/vault/src/governance/admin.rs,201,9,replace XoxnoVault::increase_timelock with (),CaughtMutant,CaughtMutant,test-harness::vault access::owner_and_protocol_entrypoints_need_a_signature
+4,contracts/vault/src/governance/admin.rs,211,9,replace XoxnoVault::set_curator with (),CaughtMutant,CaughtMutant,test-harness::vault access::owner_and_protocol_entrypoints_need_a_signature
+4,contracts/vault/src/governance/admin.rs,221,9,replace XoxnoVault::propose_owner with (),CaughtMutant,CaughtMutant,test-harness::vault access::ownership_moves_in_two_steps
+4,contracts/vault/src/governance/admin.rs,231,9,replace XoxnoVault::accept_owner with (),CaughtMutant,CaughtMutant,test-harness::vault access::owner_and_protocol_entrypoints_need_a_signature
+4,contracts/vault/src/governance/admin.rs,246,9,replace XoxnoVault::sweep_reward with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_sweep_cannot_take_the_asset_or_the_shares
+4,contracts/vault/src/governance/admin.rs,258,5,replace set_delay with (),CaughtMutant,CaughtMutant,test-harness::vault timelock::a_handover_cancels_the_queued_owner_actions
+4,contracts/vault/src/governance/admin.rs,263,5,replace emit_cap with (),CaughtMutant,CaughtMutant,test-harness::vault access::role_and_cap_changes_are_published
+4,contracts/vault/src/governance/admin.rs,267,5,replace emit_role with (),CaughtMutant,CaughtMutant,test-harness::vault access::role_and_cap_changes_are_published
+4,contracts/vault/src/governance/admin.rs,281,5,replace decrease_market_cap with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/auth.rs,13,9,replace State::require_owner with (),CaughtMutant,CaughtMutant,test-harness::vault timelock::a_hostile_guardian_cannot_keep_its_role
+4,contracts/vault/src/governance/auth.rs,19,9,replace State::require_curator with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+4,contracts/vault/src/governance/auth.rs,20,47,replace || with && in State::require_curator,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/auth.rs,20,31,replace == with != in State::require_curator,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+4,contracts/vault/src/governance/auth.rs,20,58,replace == with != in State::require_curator,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+4,contracts/vault/src/governance/auth.rs,26,9,replace State::require_guardian with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+4,contracts/vault/src/governance/auth.rs,27,75,replace || with && in State::require_guardian,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_hostile_guardian_cannot_keep_its_role
+4,contracts/vault/src/governance/auth.rs,27,48,replace || with && in State::require_guardian,CaughtMutant,CaughtMutant,test-harness::vault access::role_and_cap_changes_are_published
+4,contracts/vault/src/governance/auth.rs,27,31,replace == with != in State::require_guardian,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+4,contracts/vault/src/governance/auth.rs,27,59,replace == with != in State::require_guardian,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+4,contracts/vault/src/governance/auth.rs,27,86,replace == with != in State::require_guardian,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+4,contracts/vault/src/governance/auth.rs,33,9,replace State::require_allocator with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/auth.rs,35,73,replace || with && in State::require_allocator,CaughtMutant,CaughtMutant,test-harness::vault access::the_allocator_curator_and_owner_can_reallocate
+4,contracts/vault/src/governance/auth.rs,35,46,replace || with && in State::require_allocator,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/auth.rs,35,57,replace == with != in State::require_allocator,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/auth.rs,35,84,replace == with != in State::require_allocator,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/auth.rs,40,9,replace State::may_hold -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault flows::the_whitelist_covers_deposits_and_share_transfers
+4,contracts/vault/src/governance/auth.rs,40,9,replace State::may_hold -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/auth.rs,40,55,replace || with && in State::may_hold,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/auth.rs,40,22,delete ! in State::may_hold,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/auth.rs,44,13,replace && with || in State::may_hold,CaughtMutant,CaughtMutant,test-harness::vault flows::the_whitelist_covers_deposits_and_share_transfers
+4,contracts/vault/src/governance/auth.rs,51,9,replace State::require_whitelisted with (),CaughtMutant,CaughtMutant,test-harness::vault flows::guarded_entry_renews_a_listed_receiver_and_rejects_zero_before_policy_checks
+4,contracts/vault/src/governance/validation.rs,19,5,replace validate_params with (),CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_high_exit_fee
+4,contracts/vault/src/governance/validation.rs,24,9,replace && with || in validate_params,CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_large_offset
+4,contracts/vault/src/governance/validation.rs,26,39,replace <= with > in validate_params,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/validation.rs,30,77,replace == with != in validate_params,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+4,contracts/vault/src/governance/validation.rs,35,5,replace validate_fees with (),CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_high_exit_fee
+4,contracts/vault/src/governance/validation.rs,40,9,replace && with || in validate_fees,CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_high_exit_fee
+4,contracts/vault/src/governance/validation.rs,39,9,replace && with || in validate_fees,CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_high_exit_fee
+4,contracts/vault/src/governance/validation.rs,38,9,replace && with || in validate_fees,CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_high_exit_fee
+4,contracts/vault/src/governance/validation.rs,37,9,replace && with || in validate_fees,CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_high_exit_fee
+4,contracts/vault/src/governance/validation.rs,36,9,replace && with || in validate_fees,CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_high_exit_fee
+4,contracts/vault/src/governance/validation.rs,35,35,replace <= with > in validate_fees,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/validation.rs,36,30,replace <= with > in validate_fees,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/validation.rs,37,30,replace <= with > in validate_fees,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+4,contracts/vault/src/governance/validation.rs,38,33,replace <= with > in validate_fees,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/validation.rs,39,46,replace <= with > in validate_fees,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/validation.rs,40,46,replace <= with > in validate_fees,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+4,contracts/vault/src/governance/validation.rs,45,5,replace validate_protocol_fee with (),CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_high_protocol_share
+4,contracts/vault/src/governance/validation.rs,45,50,replace && with || in validate_protocol_fee,CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_high_protocol_share
+4,contracts/vault/src/governance/validation.rs,45,43,replace <= with > in validate_protocol_fee,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+4,contracts/vault/src/governance/validation.rs,45,72,replace <= with > in validate_protocol_fee,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+5,contracts/vault/src/governance/validation.rs,50,5,replace validate_settings with (),CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_negative_limit
+5,contracts/vault/src/governance/validation.rs,54,9,replace && with || in validate_settings,CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_negative_tvl_cap
+5,contracts/vault/src/governance/validation.rs,53,9,replace && with || in validate_settings,CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_negative_limit
+5,contracts/vault/src/governance/validation.rs,52,9,replace && with || in validate_settings,CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_negative_limit
+5,contracts/vault/src/governance/validation.rs,51,27,replace >= with < in validate_settings,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+5,contracts/vault/src/governance/validation.rs,52,31,replace >= with < in validate_settings,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+5,contracts/vault/src/governance/validation.rs,53,22,replace >= with < in validate_settings,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+5,contracts/vault/src/governance/validation.rs,54,28,replace || with && in validate_settings,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+5,contracts/vault/src/governance/validation.rs,54,23,replace == with != in validate_settings,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+5,contracts/vault/src/governance/validation.rs,54,49,replace > with == in validate_settings,CaughtMutant,CaughtMutant,test-harness::vault access::invalid_settings_are_rejected
+5,contracts/vault/src/governance/validation.rs,54,49,replace > with < in validate_settings,CaughtMutant,CaughtMutant,test-harness::vault flows::a_new_deposit_limit_starts_full_and_an_exit_adds_to_it
+5,contracts/vault/src/governance/validation.rs,54,49,replace > with >= in validate_settings,CaughtMutant,CaughtMutant,test-harness::vault access::invalid_settings_are_rejected
+5,contracts/vault/src/governance/validation.rs,59,5,replace validate_withdraw_limit with (),CaughtMutant,CaughtMutant,test-harness::vault access::constructor_rejects_a_low_withdrawal_limit
+5,contracts/vault/src/governance/validation.rs,60,32,replace || with && in validate_withdraw_limit,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+5,contracts/vault/src/governance/validation.rs,60,27,replace == with != in validate_withdraw_limit,CaughtMutant,CaughtMutant,test-harness::vault access::a_lower_role_cannot_use_a_higher_one
+5,contracts/vault/src/governance/validation.rs,60,63,replace && with || in validate_withdraw_limit,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_new_withdrawal_limit_waits_for_the_delay
+5,contracts/vault/src/governance/validation.rs,60,78,replace > with == in validate_withdraw_limit,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+5,contracts/vault/src/governance/validation.rs,60,78,replace > with < in validate_withdraw_limit,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+5,contracts/vault/src/governance/validation.rs,60,78,replace > with >= in validate_withdraw_limit,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_new_withdrawal_limit_waits_for_the_delay
+5,contracts/vault/src/governance/validation.rs,65,5,replace validate_cap_decrease with (),CaughtMutant,CaughtMutant,test-harness::vault hostile_inputs::hostile_allocations_and_caps_are_refused
+5,contracts/vault/src/governance/validation.rs,70,5,replace validate_timelock_increase with (),CaughtMutant,CaughtMutant,test-harness::vault timelock::a_longer_delay_is_immediate_and_a_shorter_one_waits
+5,contracts/vault/src/governance/validation.rs,70,33,replace && with || in validate_timelock_increase,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_longer_delay_is_immediate_and_a_shorter_one_waits
+5,contracts/vault/src/governance/validation.rs,70,23,replace > with == in validate_timelock_increase,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_handover_cancels_the_queued_owner_actions
+5,contracts/vault/src/governance/validation.rs,70,23,replace > with < in validate_timelock_increase,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_handover_cancels_the_queued_owner_actions
+5,contracts/vault/src/governance/validation.rs,70,23,replace > with >= in validate_timelock_increase,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_longer_delay_is_immediate_and_a_shorter_one_waits
+5,contracts/vault/src/governance/validation.rs,70,42,replace <= with > in validate_timelock_increase,CaughtMutant,CaughtMutant,test-harness::vault timelock::a_handover_cancels_the_queued_owner_actions
+5,contracts/vault/src/governance/validation.rs,76,5,replace valid_listing_caps -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault providers::relative_limit_rounds_down_and_survives_absolute_raise
+5,contracts/vault/src/governance/validation.rs,76,5,replace valid_listing_caps -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault providers::a_guardian_cut_cancels_both_types_of_raise_and_preserves_exits
+5,contracts/vault/src/governance/validation.rs,76,13,replace && with || in valid_listing_caps,CaughtMutant,CaughtMutant,test-harness::vault providers::relative_limit_rounds_down_and_survives_absolute_raise
+5,contracts/vault/src/governance/validation.rs,76,9,replace > with == in valid_listing_caps,CaughtMutant,CaughtMutant,test-harness::vault providers::a_guardian_cut_cancels_both_types_of_raise_and_preserves_exits
+5,contracts/vault/src/governance/validation.rs,76,9,replace > with < in valid_listing_caps,CaughtMutant,CaughtMutant,test-harness::vault providers::a_guardian_cut_cancels_both_types_of_raise_and_preserves_exits
+5,contracts/vault/src/governance/validation.rs,76,9,replace > with >= in valid_listing_caps,CaughtMutant,CaughtMutant,xoxno-vault unit::only_a_cap_cut_can_set_the_absolute_market_cap_to_zero
+5,contracts/vault/src/governance/validation.rs,76,20,replace <= with > in valid_listing_caps,CaughtMutant,CaughtMutant,test-harness::vault providers::a_guardian_cut_cancels_both_types_of_raise_and_preserves_exits
+5,contracts/vault/src/governance/validation.rs,82,5,replace validate_action with (),CaughtMutant,CaughtMutant,test-harness::vault hostile_inputs::hostile_allocations_and_caps_are_refused
+5,contracts/vault/src/governance/validation.rs,87,57,replace == with != in validate_action,CaughtMutant,CaughtMutant,test-harness::vault providers::a_guardian_cut_cancels_both_types_of_raise_and_preserves_exits
+5,contracts/vault/src/operations/allocation.rs,19,9,replace XoxnoVault::reallocate with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+5,contracts/vault/src/operations/allocation.rs,25,66,replace && with || in XoxnoVault::reallocate,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+5,contracts/vault/src/operations/allocation.rs,25,40,replace && with || in XoxnoVault::reallocate,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+5,contracts/vault/src/operations/allocation.rs,25,61,replace == with != in XoxnoVault::reallocate,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+5,contracts/vault/src/operations/allocation.rs,27,36,replace && with || in XoxnoVault::reallocate,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+5,contracts/vault/src/operations/allocation.rs,27,23,replace == with != in XoxnoVault::reallocate,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+5,contracts/vault/src/operations/allocation.rs,27,83,replace == with != in XoxnoVault::reallocate,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+5,contracts/vault/src/operations/allocation.rs,40,56,replace < with == in XoxnoVault::reallocate,CaughtMutant,CaughtMutant,test-harness::vault hostile_inputs::hostile_allocations_and_caps_are_refused
+5,contracts/vault/src/operations/allocation.rs,40,56,replace < with > in XoxnoVault::reallocate,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+5,contracts/vault/src/operations/allocation.rs,40,56,replace < with <= in XoxnoVault::reallocate,CaughtMutant,CaughtMutant,test-harness::vault hostile_inputs::hostile_allocations_and_caps_are_refused
+5,contracts/vault/src/operations/allocation.rs,48,56,replace > with == in XoxnoVault::reallocate,CaughtMutant,CaughtMutant,test-harness::vault access::the_allocator_curator_and_owner_can_reallocate
+5,contracts/vault/src/operations/allocation.rs,48,56,replace > with < in XoxnoVault::reallocate,CaughtMutant,CaughtMutant,test-harness::vault access::the_allocator_curator_and_owner_can_reallocate
+5,contracts/vault/src/operations/allocation.rs,48,56,replace > with >= in XoxnoVault::reallocate,CaughtMutant,CaughtMutant,test-harness::vault hostile_inputs::hostile_allocations_and_caps_are_refused
+5,contracts/vault/src/operations/allocation.rs,73,9,replace XoxnoVault::set_withdraw_queue with (),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+5,contracts/vault/src/operations/flows.rs,31,9,replace Exact::validate with (),MissedMutant,CaughtMutant,test-harness::vault flows::guarded_entry_renews_a_listed_receiver_and_rejects_zero_before_policy_checks
+5,contracts/vault/src/operations/flows.rs,35,9,replace Exact::check with (),CaughtMutant,CaughtMutant,test-harness::vault providers::bounded_flows_enforce_net_amounts_and_idle_only_skips_unwinds
+5,contracts/vault/src/operations/flows.rs,36,47,replace >= with < in Exact::check,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+5,contracts/vault/src/operations/flows.rs,37,47,replace <= with > in Exact::check,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+5,contracts/vault/src/operations/flows.rs,38,48,replace <= with > in Exact::check,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+5,contracts/vault/src/operations/flows.rs,39,48,replace >= with < in Exact::check,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+5,contracts/vault/src/operations/flows.rs,56,9,replace XoxnoVault::deposit -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+5,contracts/vault/src/operations/flows.rs,56,9,replace XoxnoVault::deposit -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+5,contracts/vault/src/operations/flows.rs,56,9,replace XoxnoVault::deposit -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+5,contracts/vault/src/operations/flows.rs,67,9,replace XoxnoVault::mint -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+5,contracts/vault/src/operations/flows.rs,67,9,replace XoxnoVault::mint -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+5,contracts/vault/src/operations/flows.rs,67,9,replace XoxnoVault::mint -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+5,contracts/vault/src/operations/flows.rs,79,9,replace XoxnoVault::withdraw -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+5,contracts/vault/src/operations/flows.rs,79,9,replace XoxnoVault::withdraw -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+5,contracts/vault/src/operations/flows.rs,79,9,replace XoxnoVault::withdraw -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+5,contracts/vault/src/operations/flows.rs,90,9,replace XoxnoVault::redeem -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+5,contracts/vault/src/operations/flows.rs,90,9,replace XoxnoVault::redeem -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+5,contracts/vault/src/operations/flows.rs,90,9,replace XoxnoVault::redeem -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+5,contracts/vault/src/operations/flows.rs,102,9,replace XoxnoVault::deposit_min -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+5,contracts/vault/src/operations/flows.rs,102,9,replace XoxnoVault::deposit_min -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+5,contracts/vault/src/operations/flows.rs,102,9,replace XoxnoVault::deposit_min -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+5,contracts/vault/src/operations/flows.rs,114,9,replace XoxnoVault::mint_max -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+5,contracts/vault/src/operations/flows.rs,114,9,replace XoxnoVault::mint_max -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+5,contracts/vault/src/operations/flows.rs,114,9,replace XoxnoVault::mint_max -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+5,contracts/vault/src/operations/flows.rs,128,9,replace XoxnoVault::withdraw_max -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+5,contracts/vault/src/operations/flows.rs,128,9,replace XoxnoVault::withdraw_max -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+5,contracts/vault/src/operations/flows.rs,128,9,replace XoxnoVault::withdraw_max -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+5,contracts/vault/src/operations/flows.rs,145,9,replace XoxnoVault::redeem_min -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+5,contracts/vault/src/operations/flows.rs,145,9,replace XoxnoVault::redeem_min -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+5,contracts/vault/src/operations/flows.rs,145,9,replace XoxnoVault::redeem_min -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+6,contracts/vault/src/operations/flows.rs,155,5,"replace snapshot -> (Snapshot, FeesAccrued) with (Default::default(), Default::default())",Unviable,Unviable,
+6,contracts/vault/src/operations/flows.rs,168,5,replace accrue_and_snapshot -> Snapshot with Default::default(),Unviable,Unviable,
+6,contracts/vault/src/operations/flows.rs,185,5,replace enter -> Amounts with Default::default(),Unviable,Unviable,
+6,contracts/vault/src/operations/flows.rs,191,13,replace != with == in enter,CaughtMutant,CaughtMutant,test-harness::vault gate::an_openzeppelin_verifier_gates_entries_directly
+6,contracts/vault/src/operations/flows.rs,216,17,replace == with != in enter,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+6,contracts/vault/src/operations/flows.rs,221,47,replace - with + in enter,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+6,contracts/vault/src/operations/flows.rs,221,47,replace - with / in enter,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+6,contracts/vault/src/operations/flows.rs,240,5,replace exit -> ExitAmounts with Default::default(),Unviable,Unviable,
+6,contracts/vault/src/operations/flows.rs,264,17,replace != with == in exit,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+6,contracts/vault/src/operations/flows.rs,270,21,replace - with + in exit,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+6,contracts/vault/src/operations/flows.rs,270,21,replace - with / in exit,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+6,contracts/vault/src/operations/flows.rs,271,12,replace > with == in exit,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+6,contracts/vault/src/operations/flows.rs,271,12,replace > with < in exit,CaughtMutant,CaughtMutant,test-harness::vault attacks::an_exit_in_steps_pays_the_full_exit_fee
+6,contracts/vault/src/operations/flows.rs,271,12,replace > with >= in exit,CaughtMutant,CaughtMutant,test-harness::vault fees::an_exit_without_a_fee_publishes_no_fee
+6,contracts/vault/src/operations/liquidity.rs,12,5,"replace positions -> impl Iterator<Item =(Market, Position)>+'a with ::std::iter::empty()",Unviable,Unviable,
+6,contracts/vault/src/operations/liquidity.rs,12,5,"replace positions -> impl Iterator<Item =(Market, Position)>+'a with ::std::iter::once((Default::default(), Default::default()))",Unviable,Unviable,
+6,contracts/vault/src/operations/liquidity.rs,20,5,replace holdings -> Holdings with Default::default(),Unviable,Unviable,
+6,contracts/vault/src/operations/liquidity.rs,29,20,replace += with -= in holdings,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+6,contracts/vault/src/operations/liquidity.rs,29,20,replace += with *= in holdings,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+6,contracts/vault/src/operations/liquidity.rs,30,20,replace &= with |= in holdings,CaughtMutant,CaughtMutant,test-harness::vault markets::a_backing_shortfall_blocks_entry_but_not_exit
+6,contracts/vault/src/operations/liquidity.rs,39,5,replace earnings -> Earnings with Default::default(),Unviable,Unviable,
+6,contracts/vault/src/operations/liquidity.rs,45,20,replace += with -= in earnings,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+6,contracts/vault/src/operations/liquidity.rs,45,20,replace += with *= in earnings,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+6,contracts/vault/src/operations/liquidity.rs,46,20,replace += with -= in earnings,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+6,contracts/vault/src/operations/liquidity.rs,46,20,replace += with *= in earnings,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+6,contracts/vault/src/operations/liquidity.rs,53,5,"replace liquidity -> (i128, i128) with (0, 0)",CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+6,contracts/vault/src/operations/liquidity.rs,53,5,"replace liquidity -> (i128, i128) with (0, 1)",CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+6,contracts/vault/src/operations/liquidity.rs,53,5,"replace liquidity -> (i128, i128) with (0, -1)",CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+6,contracts/vault/src/operations/liquidity.rs,53,5,"replace liquidity -> (i128, i128) with (1, 0)",CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+6,contracts/vault/src/operations/liquidity.rs,53,5,"replace liquidity -> (i128, i128) with (1, 1)",CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+6,contracts/vault/src/operations/liquidity.rs,53,5,"replace liquidity -> (i128, i128) with (1, -1)",CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+6,contracts/vault/src/operations/liquidity.rs,53,5,"replace liquidity -> (i128, i128) with (-1, 0)",CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+6,contracts/vault/src/operations/liquidity.rs,53,5,"replace liquidity -> (i128, i128) with (-1, 1)",CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+6,contracts/vault/src/operations/liquidity.rs,53,5,"replace liquidity -> (i128, i128) with (-1, -1)",CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+6,contracts/vault/src/operations/liquidity.rs,57,15,replace += with -= in liquidity,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+6,contracts/vault/src/operations/liquidity.rs,57,15,replace += with *= in liquidity,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+6,contracts/vault/src/operations/liquidity.rs,58,19,replace += with -= in liquidity,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+6,contracts/vault/src/operations/liquidity.rs,58,19,replace += with *= in liquidity,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+6,contracts/vault/src/operations/liquidity.rs,66,5,replace ensure_idle with (),CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+6,contracts/vault/src/operations/liquidity.rs,82,5,replace withdraw_from_queue -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+6,contracts/vault/src/operations/liquidity.rs,82,5,replace withdraw_from_queue -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+6,contracts/vault/src/operations/liquidity.rs,84,17,replace >= with < in withdraw_from_queue,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+6,contracts/vault/src/operations/liquidity.rs,90,32,replace match guard market.provider != crate::Provider::Xoxno with true in withdraw_from_queue,CaughtMutant,CaughtMutant,xoxno-vault operations::liquidity::tests::shared_hubs_recheck_cash_and_refresh_only_unfilled_exits
+6,contracts/vault/src/operations/liquidity.rs,90,32,replace match guard market.provider != crate::Provider::Xoxno with false in withdraw_from_queue,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::blend::full_exit_reuses_the_quote_and_requests_one_above_the_floor
+6,contracts/vault/src/operations/liquidity.rs,90,48,replace != with == in withdraw_from_queue,CaughtMutant,CaughtMutant,xoxno-vault operations::liquidity::tests::shared_hubs_recheck_cash_and_refresh_only_unfilled_exits
+6,contracts/vault/src/operations/liquidity.rs,98,69,replace - with + in withdraw_from_queue,CaughtMutant,CaughtMutant,test-harness::vault markets::an_exit_pulls_only_what_it_pays
+6,contracts/vault/src/operations/liquidity.rs,98,69,replace - with / in withdraw_from_queue,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+6,contracts/vault/src/operations/liquidity.rs,101,27,replace == with != in withdraw_from_queue,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+6,contracts/vault/src/operations/liquidity.rs,103,23,replace && with || in withdraw_from_queue,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+6,contracts/vault/src/operations/liquidity.rs,103,19,replace > with == in withdraw_from_queue,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+6,contracts/vault/src/operations/liquidity.rs,103,19,replace > with < in withdraw_from_queue,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+6,contracts/vault/src/operations/liquidity.rs,103,19,replace > with >= in withdraw_from_queue,CaughtMutant,CaughtMutant,xoxno-vault operations::liquidity::tests::shared_hubs_recheck_cash_and_refresh_only_unfilled_exits
+6,contracts/vault/src/operations/liquidity.rs,105,21,replace || with && in withdraw_from_queue,CaughtMutant,CaughtMutant,xoxno-vault operations::liquidity::tests::shared_hubs_recheck_cash_and_refresh_only_unfilled_exits
+6,contracts/vault/src/operations/liquidity.rs,105,29,replace >= with < in withdraw_from_queue,CaughtMutant,CaughtMutant,xoxno-vault operations::liquidity::tests::shared_hubs_recheck_cash_and_refresh_only_unfilled_exits
+6,contracts/vault/src/operations/liquidity.rs,113,10,replace >= with < in withdraw_from_queue,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+6,contracts/vault/src/operations/quotes.rs,18,9,replace XoxnoVault::convert_to_shares -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+6,contracts/vault/src/operations/quotes.rs,18,9,replace XoxnoVault::convert_to_shares -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+6,contracts/vault/src/operations/quotes.rs,18,9,replace XoxnoVault::convert_to_shares -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+6,contracts/vault/src/operations/quotes.rs,23,9,replace XoxnoVault::convert_to_assets -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+6,contracts/vault/src/operations/quotes.rs,23,9,replace XoxnoVault::convert_to_assets -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+6,contracts/vault/src/operations/quotes.rs,23,9,replace XoxnoVault::convert_to_assets -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+6,contracts/vault/src/operations/quotes.rs,28,9,replace XoxnoVault::preview_deposit -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+6,contracts/vault/src/operations/quotes.rs,28,9,replace XoxnoVault::preview_deposit -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+6,contracts/vault/src/operations/quotes.rs,28,9,replace XoxnoVault::preview_deposit -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+6,contracts/vault/src/operations/quotes.rs,32,9,replace XoxnoVault::preview_mint -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+6,contracts/vault/src/operations/quotes.rs,32,9,replace XoxnoVault::preview_mint -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+6,contracts/vault/src/operations/quotes.rs,32,9,replace XoxnoVault::preview_mint -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+6,contracts/vault/src/operations/quotes.rs,37,9,replace XoxnoVault::preview_withdraw -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+6,contracts/vault/src/operations/quotes.rs,37,9,replace XoxnoVault::preview_withdraw -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+6,contracts/vault/src/operations/quotes.rs,37,9,replace XoxnoVault::preview_withdraw -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault flows::deposit_mint_withdraw_and_redeem_match_their_previews
+6,contracts/vault/src/operations/quotes.rs,43,9,replace XoxnoVault::preview_redeem -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault fees::a_management_and_a_performance_fee_fall_due_together
+6,contracts/vault/src/operations/quotes.rs,43,9,replace XoxnoVault::preview_redeem -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault fees::a_management_and_a_performance_fee_fall_due_together
+6,contracts/vault/src/operations/quotes.rs,43,9,replace XoxnoVault::preview_redeem -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault fees::a_management_and_a_performance_fee_fall_due_together
+6,contracts/vault/src/operations/quotes.rs,49,9,replace XoxnoVault::max_deposit -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+6,contracts/vault/src/operations/quotes.rs,49,9,replace XoxnoVault::max_deposit -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+6,contracts/vault/src/operations/quotes.rs,49,9,replace XoxnoVault::max_deposit -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+6,contracts/vault/src/operations/quotes.rs,51,50,replace || with && in XoxnoVault::max_deposit,CaughtMutant,CaughtMutant,test-harness::vault flows::the_whitelist_covers_deposits_and_share_transfers
+6,contracts/vault/src/operations/quotes.rs,51,30,replace || with && in XoxnoVault::max_deposit,CaughtMutant,CaughtMutant,test-harness::vault flows::a_pause_stops_each_direction_separately
+6,contracts/vault/src/operations/quotes.rs,51,33,delete ! in XoxnoVault::max_deposit,CaughtMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+7,contracts/vault/src/operations/quotes.rs,51,53,delete ! in XoxnoVault::max_deposit,CaughtMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+7,contracts/vault/src/operations/quotes.rs,56,25,replace - with + in XoxnoVault::max_deposit,CaughtMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+7,contracts/vault/src/operations/quotes.rs,56,25,replace - with / in XoxnoVault::max_deposit,CaughtMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+7,contracts/vault/src/operations/quotes.rs,62,9,replace XoxnoVault::max_mint -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+7,contracts/vault/src/operations/quotes.rs,62,9,replace XoxnoVault::max_mint -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+7,contracts/vault/src/operations/quotes.rs,62,9,replace XoxnoVault::max_mint -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+7,contracts/vault/src/operations/quotes.rs,69,36,replace - with + in XoxnoVault::max_mint,CaughtMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+7,contracts/vault/src/operations/quotes.rs,69,36,replace - with / in XoxnoVault::max_mint,MissedMutant,CaughtMutant,test-harness::vault flows::a_finite_tvl_cap_reserves_virtual_and_issued_share_room
+7,contracts/vault/src/operations/quotes.rs,75,9,replace XoxnoVault::max_withdraw -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+7,contracts/vault/src/operations/quotes.rs,75,9,replace XoxnoVault::max_withdraw -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+7,contracts/vault/src/operations/quotes.rs,75,9,replace XoxnoVault::max_withdraw -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault attacks::a_changed_withdrawal_limit_does_not_give_back_the_used_level
+7,contracts/vault/src/operations/quotes.rs,79,9,replace XoxnoVault::max_redeem -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault flows::a_withdrawal_can_pay_a_limit_between_whole_share_values
+7,contracts/vault/src/operations/quotes.rs,79,9,replace XoxnoVault::max_redeem -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault flows::a_pause_stops_each_direction_separately
+7,contracts/vault/src/operations/quotes.rs,79,9,replace XoxnoVault::max_redeem -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault flows::a_pause_stops_each_direction_separately
+7,contracts/vault/src/operations/quotes.rs,85,5,replace quote -> Snapshot with Default::default(),Unviable,Unviable,
+7,contracts/vault/src/operations/quotes.rs,90,5,replace max_exit -> Amounts with Default::default(),Unviable,Unviable,
+7,contracts/vault/src/operations/quotes.rs,103,5,replace check_input with (),CaughtMutant,CaughtMutant,test-harness::vault flows::previews_accept_zero_and_reject_negative_inputs
+7,contracts/vault/src/providers/blend.rs,57,5,replace shares -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,57,5,replace shares -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,57,5,replace shares -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,63,13,replace && with || in shares,CaughtMutant,CaughtMutant,xoxno-vault providers::blend::tests::a_supply_position_cannot_include_debt
+7,contracts/vault/src/providers/blend.rs,62,13,replace && with || in shares,CaughtMutant,CaughtMutant,xoxno-vault providers::blend::tests::a_supply_position_cannot_include_debt
+7,contracts/vault/src/providers/blend.rs,61,13,replace && with || in shares,CaughtMutant,CaughtMutant,xoxno-vault providers::blend::tests::a_supply_position_cannot_include_debt
+7,contracts/vault/src/providers/blend.rs,62,18,replace >= with < in shares,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,63,31,replace == with != in shares,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,63,46,replace > with == in shares,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,63,46,replace > with < in shares,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,63,46,replace > with >= in shares,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,71,5,replace read -> Balance with Default::default(),Unviable,Unviable,
+7,contracts/vault/src/providers/blend.rs,80,66,replace && with || in read,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::blend::a_zero_exchange_rate_is_invalid
+7,contracts/vault/src/providers/blend.rs,80,55,replace == with != in read,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,80,74,replace > with == in read,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,80,74,replace > with < in read,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,80,74,replace > with >= in read,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::blend::a_zero_exchange_rate_is_invalid
+7,contracts/vault/src/providers/blend.rs,94,5,replace position -> Option<Position> with None,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,94,5,replace position -> Option<Position> with Some(Default::default()),Unviable,Unviable,
+7,contracts/vault/src/providers/blend.rs,95,25,replace == with != in position,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,103,50,replace - with + in position,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+7,contracts/vault/src/providers/blend.rs,103,50,replace - with / in position,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+7,contracts/vault/src/providers/blend.rs,105,52,replace - with + in position,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+7,contracts/vault/src/providers/blend.rs,105,52,replace - with / in position,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+7,contracts/vault/src/providers/blend.rs,111,31,replace <= with > in position,CaughtMutant,CaughtMutant,test-harness::vault providers::performing_blend_loans_back_a_second_allocation
+7,contracts/vault/src/providers/blend.rs,111,24,replace - with + in position,CaughtMutant,CaughtMutant,test-harness::vault providers::performing_blend_loans_back_a_second_allocation
+7,contracts/vault/src/providers/blend.rs,111,24,replace - with / in position,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+7,contracts/vault/src/providers/blend.rs,117,9,"replace Balance::totals -> (i128, i128) with (0, 0)",CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,117,9,"replace Balance::totals -> (i128, i128) with (0, 1)",CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,117,9,"replace Balance::totals -> (i128, i128) with (0, -1)",CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,117,9,"replace Balance::totals -> (i128, i128) with (1, 0)",CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,117,9,"replace Balance::totals -> (i128, i128) with (1, 1)",CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,117,9,"replace Balance::totals -> (i128, i128) with (1, -1)",CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,117,9,"replace Balance::totals -> (i128, i128) with (-1, 0)",CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,117,9,"replace Balance::totals -> (i128, i128) with (-1, 1)",CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,117,9,"replace Balance::totals -> (i128, i128) with (-1, -1)",CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,126,5,replace supply with (),CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,130,23,replace <= with > in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,130,16,replace - with + in supply,MissedMutant,CaughtMutant,test-harness::vault providers::performing_blend_loans_back_a_second_allocation
+7,contracts/vault/src/providers/blend.rs,130,16,replace - with / in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,143,5,replace try_withdraw -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+7,contracts/vault/src/providers/blend.rs,143,5,replace try_withdraw -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+7,contracts/vault/src/providers/blend.rs,161,5,replace submit -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,161,5,replace submit -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,164,24,replace && with || in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,164,16,delete ! in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+7,contracts/vault/src/providers/blend.rs,164,34,replace >= with < in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+7,contracts/vault/src/providers/blend.rs,167,29,replace == with != in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+7,contracts/vault/src/providers/blend.rs,173,41,replace + with - in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+7,contracts/vault/src/providers/blend.rs,173,41,replace + with * in submit,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::blend::full_exit_reuses_the_quote_and_requests_one_above_the_floor
+7,contracts/vault/src/providers/blend.rs,182,28,replace - with + in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,182,28,replace - with / in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,186,39,replace && with || in submit,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::blend::a_deposit_must_issue_shares
+7,contracts/vault/src/providers/blend.rs,186,23,replace > with == in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,186,23,replace > with < in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,186,23,replace > with >= in submit,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::blend::a_deposit_must_issue_shares
+7,contracts/vault/src/providers/blend.rs,186,48,replace == with != in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,186,51,delete - in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+7,contracts/vault/src/providers/blend.rs,188,28,replace && with || in submit,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::blend::full_exit_requires_no_residual
+7,contracts/vault/src/providers/blend.rs,188,23,replace == with != in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+7,contracts/vault/src/providers/blend.rs,188,37,replace == with != in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+7,contracts/vault/src/providers/blend.rs,190,39,replace && with || in submit,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::blend::partial_exit_must_burn_shares
+8,contracts/vault/src/providers/blend.rs,190,23,replace < with == in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+8,contracts/vault/src/providers/blend.rs,190,23,replace < with > in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+8,contracts/vault/src/providers/blend.rs,190,23,replace < with <= in submit,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::blend::partial_exit_must_burn_shares
+8,contracts/vault/src/providers/blend.rs,190,48,replace == with != in submit,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_interest_increases_nav_but_borrowed_cash_is_unavailable
+8,contracts/vault/src/providers/blend.rs,198,5,replace apr -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,198,5,replace apr -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,198,5,replace apr -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,200,20,replace || with && in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::blend::zero_claims_with_nonzero_debt_has_zero_apr
+8,contracts/vault/src/providers/blend.rs,200,15,replace == with != in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,200,28,replace == with != in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,210,36,replace + with - in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,210,36,replace + with * in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,211,13,replace > with == in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,211,13,replace > with < in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,211,13,replace > with >= in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::blend::at_each_kink_only_completed_segments_contribute_to_yield
+8,contracts/vault/src/providers/blend.rs,212,14,replace += with -= in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,212,14,replace += with *= in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,212,49,replace - with + in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,212,49,replace - with / in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,212,64,replace - with + in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,212,64,replace - with / in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,215,13,replace > with == in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,215,13,replace > with < in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,215,13,replace > with >= in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::blend::at_each_kink_only_completed_segments_contribute_to_yield
+8,contracts/vault/src/providers/blend.rs,216,14,replace += with -= in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,216,14,replace += with *= in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,216,41,replace - with + in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,216,41,replace - with / in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,216,53,replace - with + in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,216,53,replace - with / in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,222,14,replace * with + in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,222,14,replace * with / in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,222,21,replace / with % in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,222,21,replace / with * in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,223,14,replace * with + in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,223,14,replace * with / in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,223,21,replace - with + in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,223,21,replace - with / in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,224,13,replace * with + in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/blend.rs,224,13,replace * with / in apr,CaughtMutant,CaughtMutant,test-harness::vault providers::blend_apr_tracks_the_target_and_both_sides_of_the_high_utilization_kink
+8,contracts/vault/src/providers/klend.rs,61,5,replace validate with (),CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_rechecks_executables_and_rejects_duplicate_bindings
+8,contracts/vault/src/providers/klend.rs,63,29,replace && with || in validate,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::receipt_cannot_be_the_asset
+8,contracts/vault/src/providers/klend.rs,63,18,replace != with == in validate,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,63,41,replace != with == in validate,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,66,66,replace == with != in validate,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,71,5,replace balance -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,71,5,replace balance -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,71,5,replace balance -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,77,5,replace exchange -> Exchange with Default::default(),Unviable,Unviable,
+8,contracts/vault/src/providers/klend.rs,86,13,replace && with || in exchange,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::balance_cannot_exceed_issuance
+8,contracts/vault/src/providers/klend.rs,85,13,replace && with || in exchange,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::balance_cannot_exceed_issuance
+8,contracts/vault/src/providers/klend.rs,84,13,replace && with || in exchange,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::balance_cannot_exceed_issuance
+8,contracts/vault/src/providers/klend.rs,83,18,replace == with != in exchange,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,84,33,replace == with != in exchange,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,85,36,replace > with == in exchange,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,85,36,replace > with < in exchange,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,85,36,replace > with >= in exchange,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::reserve_requires_positive_issuance
+8,contracts/vault/src/providers/klend.rs,86,21,replace <= with > in exchange,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,93,9,replace Exchange::rate -> Rate with Default::default(),Unviable,Unviable,
+8,contracts/vault/src/providers/klend.rs,101,5,replace withdrawal_room -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,101,5,replace withdrawal_room -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,101,5,replace withdrawal_room -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,103,15,replace == with != in withdrawal_room,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,110,27,replace >= with < in withdrawal_room,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+8,contracts/vault/src/providers/klend.rs,115,71,replace - with + in withdrawal_room,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+8,contracts/vault/src/providers/klend.rs,115,71,replace - with / in withdrawal_room,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+8,contracts/vault/src/providers/klend.rs,120,5,replace position -> Option<Position> with None,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,120,5,replace position -> Option<Position> with Some(Default::default()),Unviable,Unviable,
+8,contracts/vault/src/providers/klend.rs,121,11,replace != with == in position,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,125,5,replace quote -> Position with Default::default(),Unviable,Unviable,
+8,contracts/vault/src/providers/klend.rs,134,9,replace || with && in quote,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+8,contracts/vault/src/providers/klend.rs,143,35,replace && with || in quote,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::an_impaired_holding_blocks_new_supply_even_to_a_different_market
+8,contracts/vault/src/providers/klend.rs,143,22,replace >= with < in quote,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,143,53,replace > with == in quote,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,143,53,replace > with < in quote,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+8,contracts/vault/src/providers/klend.rs,143,53,replace > with >= in quote,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::reserve_backing_requires_both_cash_and_positive_liquidity
+8,contracts/vault/src/providers/klend.rs,149,5,replace supply with (),CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+8,contracts/vault/src/providers/klend.rs,157,36,replace && with || in supply,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::direct_deposit_requires_a_whole_receipt
+8,contracts/vault/src/providers/klend.rs,157,32,replace > with == in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+9,contracts/vault/src/providers/klend.rs,157,32,replace > with < in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+9,contracts/vault/src/providers/klend.rs,157,32,replace > with >= in supply,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::direct_deposit_requires_a_whole_receipt
+9,contracts/vault/src/providers/klend.rs,169,13,replace && with || in supply,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::direct_deposit_checks_cash
+9,contracts/vault/src/providers/klend.rs,168,13,replace && with || in supply,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::direct_deposit_checks_cash
+9,contracts/vault/src/providers/klend.rs,168,36,replace == with != in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+9,contracts/vault/src/providers/klend.rs,168,23,replace - with + in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+9,contracts/vault/src/providers/klend.rs,168,23,replace - with / in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+9,contracts/vault/src/providers/klend.rs,169,37,replace == with != in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+9,contracts/vault/src/providers/klend.rs,169,30,replace - with + in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_receipts_are_protected_and_redeem_at_the_refreshed_exchange_rate
+9,contracts/vault/src/providers/klend.rs,169,30,replace - with / in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+9,contracts/vault/src/providers/klend.rs,174,5,replace try_withdraw -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+9,contracts/vault/src/providers/klend.rs,174,5,replace try_withdraw -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+9,contracts/vault/src/providers/klend.rs,175,13,replace == with != in try_withdraw,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+9,contracts/vault/src/providers/klend.rs,204,5,replace apr -> i128 with 0,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,204,5,replace apr -> i128 with 1,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,204,5,replace apr -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::native_mixed_portfolio_conserves_assets
+9,contracts/vault/src/providers/klend.rs,207,13,replace == with != in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,212,31,replace > with == in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,212,31,replace > with < in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,212,31,replace > with >= in apr,MissedMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::zero_liquidity_is_a_provider_error_on_apr
+9,contracts/vault/src/providers/klend.rs,223,74,replace * with + in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,223,74,replace * with / in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,223,81,replace / with % in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,223,81,replace / with * in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,224,69,replace * with + in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,224,69,replace * with / in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,224,76,replace / with % in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,224,76,replace / with * in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,225,22,replace && with || in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,225,17,replace <= with > in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,225,27,replace > with == in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,225,27,replace > with < in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,225,27,replace > with >= in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,227,28,replace + with - in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,227,28,replace + with * in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,227,48,replace - with + in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,227,48,replace - with / in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,227,67,replace - with + in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,227,67,replace - with / in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,227,83,replace - with + in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,227,83,replace - with / in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,229,74,replace - with + in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/klend.rs,229,74,replace - with / in apr,CaughtMutant,CaughtMutant,xoxno-vault providers::klend::tests::lending_apr_uses_both_curve_segments_and_the_protocol_take
+9,contracts/vault/src/providers/kvault.rs,39,5,replace validate with (),CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::balance_cannot_exceed_issuance
+9,contracts/vault/src/providers/kvault.rs,43,13,replace && with || in validate,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::wrapper_shares_cannot_be_the_reserve_receipt
+9,contracts/vault/src/providers/kvault.rs,42,13,replace && with || in validate,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::wrapper_shares_cannot_be_the_reserve_receipt
+9,contracts/vault/src/providers/kvault.rs,41,18,replace != with == in validate,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,42,25,replace != with == in validate,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,43,25,replace != with == in validate,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,50,5,replace balance -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,50,5,replace balance -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,50,5,replace balance -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,55,5,replace check_terms with (),CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,55,59,replace == with != in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,69,13,replace && with || in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,68,13,replace && with || in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,67,13,replace && with || in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,66,13,replace && with || in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,65,13,replace && with || in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,64,13,replace && with || in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,63,13,replace && with || in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,62,13,replace && with || in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,61,13,replace && with || in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,60,13,replace && with || in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,59,13,replace && with || in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,58,42,replace == with != in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,59,45,replace == with != in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,60,46,replace == with != in check_terms,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,74,5,replace read -> KvaultSnapshot with Default::default(),Unviable,Unviable,
+9,contracts/vault/src/providers/kvault.rs,93,13,replace && with || in read,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::wrapper_must_use_the_configured_market
+9,contracts/vault/src/providers/kvault.rs,92,13,replace && with || in read,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::wrapper_must_use_the_configured_market
+9,contracts/vault/src/providers/kvault.rs,91,13,replace && with || in read,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::wrapper_must_use_the_configured_market
+9,contracts/vault/src/providers/kvault.rs,90,13,replace && with || in read,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::wrapper_must_use_the_configured_market
+9,contracts/vault/src/providers/kvault.rs,89,13,replace && with || in read,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::wrapper_must_use_the_configured_market
+9,contracts/vault/src/providers/kvault.rs,88,16,replace > with == in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,88,16,replace > with < in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,88,16,replace > with >= in read,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::wrapper_requires_positive_issuance
+9,contracts/vault/src/providers/kvault.rs,89,23,replace >= with < in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+9,contracts/vault/src/providers/kvault.rs,91,46,replace == with != in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,92,47,replace == with != in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,93,50,replace == with != in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,99,60,replace >= with < in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,111,13,replace && with || in read,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::wrapper_assets_must_reconcile
+10,contracts/vault/src/providers/kvault.rs,110,13,replace && with || in read,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::wrapper_assets_must_reconcile
+10,contracts/vault/src/providers/kvault.rs,109,13,replace && with || in read,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::wrapper_assets_must_reconcile
+10,contracts/vault/src/providers/kvault.rs,108,46,replace == with != in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,109,26,replace > with == in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,109,26,replace > with < in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,109,26,replace > with >= in read,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::wrapper_requires_positive_assets
+10,contracts/vault/src/providers/kvault.rs,110,32,replace == with != in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,110,26,replace / with % in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,110,26,replace / with * in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,110,45,replace + with - in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,110,45,replace + with * in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,111,66,replace >= with < in read,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,122,5,replace position -> Option<Position> with None,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,122,5,replace position -> Option<Position> with Some(Default::default()),Unviable,Unviable,
+10,contracts/vault/src/providers/kvault.rs,123,13,replace == with != in position,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,130,60,replace + with - in position,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,130,60,replace + with * in position,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,140,5,replace supply with (),CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,146,47,replace && with || in supply,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::nested_deposit_requires_a_whole_share
+10,contracts/vault/src/providers/kvault.rs,146,17,replace && with || in supply,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::nested_deposit_requires_a_whole_share
+10,contracts/vault/src/providers/kvault.rs,146,13,replace > with == in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,146,13,replace > with < in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,146,13,replace > with >= in supply,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::nested_deposit_requires_a_whole_share
+10,contracts/vault/src/providers/kvault.rs,153,31,replace - with + in supply,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::deposits_add_to_preexisting_receipts
+10,contracts/vault/src/providers/kvault.rs,153,31,replace - with / in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,159,13,replace && with || in supply,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::nested_deposit_checks_cash
+10,contracts/vault/src/providers/kvault.rs,158,13,replace && with || in supply,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::nested_deposit_checks_cash
+10,contracts/vault/src/providers/kvault.rs,158,22,replace >= with < in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,159,34,replace == with != in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,159,21,replace - with + in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::native_mixed_portfolio_conserves_assets
+10,contracts/vault/src/providers/kvault.rs,159,21,replace - with / in supply,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,170,5,replace try_withdraw -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,170,5,replace try_withdraw -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,171,13,replace == with != in try_withdraw,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,187,39,replace <= with > in try_withdraw,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::nested_kvault
+10,contracts/vault/src/providers/kvault.rs,201,5,replace apr -> i128 with 0,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::nested_yield_only_counts_the_invested_half
+10,contracts/vault/src/providers/kvault.rs,201,5,replace apr -> i128 with 1,CaughtMutant,CaughtMutant,xoxno-vault providers::scenarios::kamino::nested_yield_only_counts_the_invested_half
+10,contracts/vault/src/providers/kvault.rs,201,5,replace apr -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::native_mixed_portfolio_conserves_assets
+10,contracts/vault/src/providers/receipts.rs,8,32,replace << with >>,Unviable,Unviable,
+10,contracts/vault/src/providers/receipts.rs,11,5,replace balance -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,11,5,replace balance -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,11,5,replace balance -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,13,30,replace >= with < in balance,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,25,9,replace Rate::assets -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,25,9,replace Rate::assets -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,25,9,replace Rate::assets -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,25,61,replace * with + in Rate::assets,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,25,61,replace * with / in Rate::assets,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,29,9,replace Rate::shares -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,29,9,replace Rate::shares -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,29,9,replace Rate::shares -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,29,48,replace * with + in Rate::shares,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,29,48,replace * with / in Rate::shares,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,34,9,replace Rate::withdrawable_assets -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,34,9,replace Rate::withdrawable_assets -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,34,9,replace Rate::withdrawable_assets -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,34,18,replace >= with < in Rate::withdrawable_assets,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+10,contracts/vault/src/providers/receipts.rs,37,60,replace - with + in Rate::withdrawable_assets,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+10,contracts/vault/src/providers/receipts.rs,37,60,replace - with / in Rate::withdrawable_assets,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+10,contracts/vault/src/providers/receipts.rs,37,55,replace + with - in Rate::withdrawable_assets,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+10,contracts/vault/src/providers/receipts.rs,37,55,replace + with * in Rate::withdrawable_assets,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+10,contracts/vault/src/providers/receipts.rs,43,9,replace Rate::burn -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,43,9,replace Rate::burn -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,43,9,replace Rate::burn -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,43,34,replace <= with > in Rate::burn,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+10,contracts/vault/src/providers/receipts.rs,44,19,replace >= with < in Rate::burn,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,52,9,replace Rate::withdrawal -> Withdrawal with Default::default(),Unviable,Unviable,
+10,contracts/vault/src/providers/receipts.rs,73,9,replace Withdrawal::verify with (),CaughtMutant,CaughtMutant,xoxno-vault providers::receipts::tests::settlement_rejects_a_different_reported_payout
+10,contracts/vault/src/providers/receipts.rs,77,17,replace && with || in Withdrawal::verify,CaughtMutant,CaughtMutant,xoxno-vault providers::receipts::tests::settlement_rejects_a_different_reported_payout
+10,contracts/vault/src/providers/receipts.rs,76,17,replace && with || in Withdrawal::verify,CaughtMutant,CaughtMutant,xoxno-vault providers::receipts::tests::settlement_rejects_a_different_reported_payout
+10,contracts/vault/src/providers/receipts.rs,75,34,replace == with != in Withdrawal::verify,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,76,43,replace == with != in Withdrawal::verify,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,76,31,replace - with + in Withdrawal::verify,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,76,31,replace - with / in Withdrawal::verify,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+10,contracts/vault/src/providers/receipts.rs,77,44,replace == with != in Withdrawal::verify,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+11,contracts/vault/src/providers/receipts.rs,77,30,replace - with + in Withdrawal::verify,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_cash_window_limits_liquidity_without_changing_nav
+11,contracts/vault/src/providers/receipts.rs,77,30,replace - with / in Withdrawal::verify,CaughtMutant,CaughtMutant,test-harness::vault providers::deployed::klend_and_precept_share_the_native_queue
+11,contracts/vault/src/providers/xoxno.rs,33,5,replace validate_native with (),CaughtMutant,CaughtMutant,test-harness::vault markets::missing_hubs_are_rejected_and_empty_listings_do_not_change_apr
+11,contracts/vault/src/providers/xoxno.rs,41,5,replace paused -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+11,contracts/vault/src/providers/xoxno.rs,41,5,replace paused -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault markets::max_withdraw_leaves_out_a_paused_listing
+11,contracts/vault/src/providers/xoxno.rs,48,5,replace scaled_supply -> Option<i128> with None,CaughtMutant,CaughtMutant,test-harness::vault access::the_allocator_curator_and_owner_can_reallocate
+11,contracts/vault/src/providers/xoxno.rs,48,5,replace scaled_supply -> Option<i128> with Some(0),CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+11,contracts/vault/src/providers/xoxno.rs,48,5,replace scaled_supply -> Option<i128> with Some(1),CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+11,contracts/vault/src/providers/xoxno.rs,48,5,replace scaled_supply -> Option<i128> with Some(-1),CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+11,contracts/vault/src/providers/xoxno.rs,52,46,replace && with || in scaled_supply,CaughtMutant,CaughtMutant,xoxno-vault operations::liquidity::tests::tracked_account_requires_supply
+11,contracts/vault/src/providers/xoxno.rs,52,25,delete ! in scaled_supply,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+11,contracts/vault/src/providers/xoxno.rs,57,5,replace position -> Option<Position> with None,CaughtMutant,CaughtMutant,test-harness::vault access::the_allocator_curator_and_owner_can_reallocate
+11,contracts/vault/src/providers/xoxno.rs,57,5,replace position -> Option<Position> with Some(Default::default()),Unviable,Unviable,
+11,contracts/vault/src/providers/xoxno.rs,71,33,replace || with && in position,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+11,contracts/vault/src/providers/xoxno.rs,71,25,replace <= with > in position,CaughtMutant,CaughtMutant,test-harness::vault markets::a_backing_shortfall_blocks_entry_but_not_exit
+11,contracts/vault/src/providers/xoxno.rs,71,60,replace <= with > in position,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+11,contracts/vault/src/providers/xoxno.rs,71,52,replace - with + in position,CaughtMutant,CaughtMutant,test-harness::vault apr::a_loss_recovers_before_the_rate_carries_a_performance_fee
+11,contracts/vault/src/providers/xoxno.rs,71,52,replace - with / in position,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+11,contracts/vault/src/providers/xoxno.rs,74,30,replace && with || in position,CaughtMutant,CaughtMutant,test-harness::vault markets::a_market_without_a_utilization_limit_pays_all_its_cash
+11,contracts/vault/src/providers/xoxno.rs,74,24,replace < with == in position,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+11,contracts/vault/src/providers/xoxno.rs,74,24,replace < with > in position,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+11,contracts/vault/src/providers/xoxno.rs,74,24,replace < with <= in position,CaughtMutant,CaughtMutant,test-harness::vault markets::a_market_without_a_utilization_limit_pays_all_its_cash
+11,contracts/vault/src/providers/xoxno.rs,74,38,replace > with == in position,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+11,contracts/vault/src/providers/xoxno.rs,74,38,replace > with < in position,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+11,contracts/vault/src/providers/xoxno.rs,74,38,replace > with >= in position,CaughtMutant,CaughtMutant,test-harness::vault markets::the_only_supplier_of_an_idle_market_can_leave_it
+11,contracts/vault/src/providers/xoxno.rs,77,59,replace - with + in position,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+11,contracts/vault/src/providers/xoxno.rs,77,59,replace - with / in position,CaughtMutant,CaughtMutant,xoxno-vault operations::liquidity::tests::shared_hubs_recheck_cash_and_refresh_only_unfilled_exits
+11,contracts/vault/src/providers/xoxno.rs,77,41,replace - with + in position,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+11,contracts/vault/src/providers/xoxno.rs,77,41,replace - with / in position,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+11,contracts/vault/src/providers/xoxno.rs,95,5,replace nft_owner -> Option<Address> with None,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+11,contracts/vault/src/providers/xoxno.rs,95,5,replace nft_owner -> Option<Address> with Some(Default::default()),Unviable,Unviable,
+11,contracts/vault/src/providers/xoxno.rs,107,9,delete match arm Ok(Ok(owner)) in nft_owner,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+11,contracts/vault/src/providers/xoxno.rs,108,27,replace match guard error == NON_EXISTENT_TOKEN with true in nft_owner,CaughtMutant,CaughtMutant,test-harness::vault markets::nft::a_failed_burn_live_owner_or_ambiguous_lookup_preserves_the_account
+11,contracts/vault/src/providers/xoxno.rs,108,27,replace match guard error == NON_EXISTENT_TOKEN with false in nft_owner,CaughtMutant,CaughtMutant,test-harness::vault markets::a_funded_market_cannot_leave_the_books
+11,contracts/vault/src/providers/xoxno.rs,108,33,replace == with != in nft_owner,CaughtMutant,CaughtMutant,test-harness::vault markets::a_funded_market_cannot_leave_the_books
+11,contracts/vault/src/providers/xoxno.rs,115,5,replace supply with (),CaughtMutant,CaughtMutant,test-harness::vault access::the_allocator_curator_and_owner_can_reallocate
+11,contracts/vault/src/providers/xoxno.rs,127,19,replace == with != in supply,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+11,contracts/vault/src/providers/xoxno.rs,128,43,replace && with || in supply,CaughtMutant,CaughtMutant,test-harness::vault markets::nft::first_supply_requires_the_vault_to_own_the_minted_nft
+11,contracts/vault/src/providers/xoxno.rs,128,38,replace != with == in supply,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+11,contracts/vault/src/providers/xoxno.rs,128,72,replace == with != in supply,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+11,contracts/vault/src/providers/xoxno.rs,131,38,replace == with != in supply,CaughtMutant,CaughtMutant,test-harness::vault access::a_stranger_holds_no_role
+11,contracts/vault/src/providers/xoxno.rs,138,5,replace try_withdraw -> bool with true,CaughtMutant,CaughtMutant,test-harness::vault flows::max_redeem_respects_market_liquidity
+11,contracts/vault/src/providers/xoxno.rs,138,5,replace try_withdraw -> bool with false,CaughtMutant,CaughtMutant,test-harness::vault access::the_allocator_curator_and_owner_can_reallocate
+11,contracts/vault/src/providers/xoxno.rs,152,60,replace == with != in try_withdraw,CaughtMutant,CaughtMutant,test-harness::vault access::the_allocator_curator_and_owner_can_reallocate
+11,contracts/vault/src/providers/xoxno.rs,155,8,delete ! in try_withdraw,CaughtMutant,CaughtMutant,test-harness::vault access::the_allocator_curator_and_owner_can_reallocate
+11,contracts/vault/src/providers/xoxno.rs,163,5,replace apr -> i128 with 0,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+11,contracts/vault/src/providers/xoxno.rs,163,5,replace apr -> i128 with 1,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+11,contracts/vault/src/providers/xoxno.rs,163,5,replace apr -> i128 with -1,CaughtMutant,CaughtMutant,test-harness::vault apr::a_holder_earns_the_rate_after_fees
+11,contracts/vault-factory/src/lib.rs,30,9,replace XoxnoVaultFactory::__constructor with (),CaughtMutant,CaughtMutant,test-harness::vault factory::a_vault_gets_the_protocol_values_from_the_factory
+11,contracts/vault-factory/src/lib.rs,41,9,replace XoxnoVaultFactory::deploy_vault -> Address with Default::default(),Unviable,Unviable,
+11,contracts/vault-factory/src/lib.rs,62,9,replace XoxnoVaultFactory::set_config with (),CaughtMutant,CaughtMutant,test-harness::vault factory::deployed_vaults_keep_the_protocol_terms_at_creation
+11,contracts/vault-factory/src/lib.rs,64,20,replace != with == in XoxnoVaultFactory::set_config,MissedMutant,CaughtMutant,xoxno-vault-factory::config only_the_current_admin_replaces_the_configuration
+11,contracts/vault-factory/src/lib.rs,71,9,replace XoxnoVaultFactory::get_config -> FactoryConfig with Default::default(),Unviable,Unviable,
+11,contracts/vault-factory/src/storage.rs,16,5,replace load -> FactoryConfig with Default::default(),Unviable,Unviable,
+11,contracts/vault-factory/src/storage.rs,20,5,replace save with (),CaughtMutant,CaughtMutant,test-harness::vault factory::a_vault_gets_the_protocol_values_from_the_factory
+11,contracts/vault-gate/src/lib.rs,41,9,replace XoxnoVaultGate::__constructor with (),CaughtMutant,CaughtMutant,test-harness::vault gate::a_configured_check_gates_entries
+11,contracts/vault-gate/src/lib.rs,47,9,replace XoxnoVaultGate::set_config with (),CaughtMutant,CaughtMutant,xoxno-vault-gate::gate invalid_checks_are_rejected
+11,contracts/vault-gate/src/lib.rs,52,22,replace != with == in XoxnoVaultGate::set_config,MissedMutant,CaughtMutant,xoxno-vault-gate::gate replacing_a_gate_admin_requires_both_signatures
+11,contracts/vault-gate/src/lib.rs,61,9,replace XoxnoVaultGate::get_config -> GateConfig with Default::default(),Unviable,Unviable,
+11,contracts/vault-gate/src/lib.rs,69,9,replace <impl Gate for XoxnoVaultGate>::verify_identity with (),CaughtMutant,CaughtMutant,test-harness::vault gate::a_configured_check_gates_entries
+11,contracts/vault-gate/src/lib.rs,77,5,replace run with (),CaughtMutant,CaughtMutant,test-harness::vault gate::a_gate_cannot_move_the_assets_of_the_vault
+11,contracts/vault-gate/src/lib.rs,78,48,replace == with != in run,CaughtMutant,CaughtMutant,xoxno-vault-gate::gate a_pinned_target_must_keep_its_code
+11,contracts/vault-gate/src/lib.rs,88,41,replace == with != in run,CaughtMutant,CaughtMutant,test-harness::vault gate::a_configured_check_gates_entries
+11,contracts/vault-gate/src/storage.rs,16,5,replace load -> GateConfig with Default::default(),Unviable,Unviable,
+11,contracts/vault-gate/src/storage.rs,20,5,replace save with (),CaughtMutant,CaughtMutant,test-harness::vault gate::a_configured_check_gates_entries
+11,contracts/vault-gate/src/validation.rs,10,5,replace validate_config with (),CaughtMutant,CaughtMutant,xoxno-vault-gate::gate invalid_checks_are_rejected
+11,contracts/vault-gate/src/validation.rs,11,9,replace && with || in validate_config,CaughtMutant,CaughtMutant,xoxno-vault-gate::gate invalid_checks_are_rejected
+11,contracts/vault-gate/src/validation.rs,14,46,replace <= with > in validate_config,CaughtMutant,CaughtMutant,test-harness::vault gate::a_gate_cannot_move_the_assets_of_the_vault

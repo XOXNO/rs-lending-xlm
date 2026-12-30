@@ -222,3 +222,23 @@ fn invalid_checks_are_rejected() {
         assert_error(result, GateError::InvalidConfig);
     }
 }
+
+#[test]
+fn replacing_a_gate_admin_requires_both_signatures() {
+    let f = fixture();
+    f.e.mock_all_auths();
+    let mut config = GateConfig {
+        admin: Some(f.other.clone()),
+        checks: vec![&f.e, f.check("check", None)],
+    };
+    let id = f.e.register(XoxnoVaultGate, (config.clone(),));
+    let c = XoxnoVaultGateClient::new(&f.e, &id);
+    config.admin = Some(f.listed.clone());
+    c.set_config(&config);
+    let auth = f.e.auths();
+    assert_eq!(auth.len(), 2);
+    assert_eq!(auth[0].0, f.other);
+    assert_eq!(auth[1].0, f.listed);
+    c.set_config(&config);
+    assert_eq!(f.e.auths().len(), 1);
+}

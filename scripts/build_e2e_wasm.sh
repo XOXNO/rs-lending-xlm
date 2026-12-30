@@ -27,8 +27,10 @@ candidate)
 fixtures)
     out=artifacts/wasm/fixtures
     mkdir -p "$out"
-    # Native registry tests load Cargo's curator.wasm, not the candidate build.
-    stellar contract build --locked --package curator --optimize --out-dir target/optimized
+    # Native registry and factory tests load Cargo's default-feature Wasm.
+    for pkg in curator xoxno-vault; do
+        stellar contract build --locked --package "$pkg" --optimize --out-dir target/optimized
+    done
     # The vault factory and gate are not release candidates yet.
     for pkg in mock-oracle mock-redstone mock-blend-backstop flash-loan-receiver flash-position-receiver script-runner production-fixture \
         xoxno-vault-factory xoxno-vault-gate; do

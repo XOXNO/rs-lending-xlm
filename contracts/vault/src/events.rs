@@ -11,8 +11,8 @@ pub struct FeesAccrued {
     pub protocol_shares: i128,
     pub partner_shares: i128,
     pub curator_shares: i128,
-    pub high_water_mark: i128,
-    pub protocol_mark: i128,
+    pub high_water_mark: soroban_sdk::I256,
+    pub protocol_mark: soroban_sdk::I256,
 }
 
 #[contractevent(topics = ["vault", "exit_fee"])]
@@ -115,4 +115,11 @@ pub struct RewardSwept {
     pub token: Address,
     pub to: Address,
     pub amount: i128,
+}
+
+#[contractevent(topics = ["vault","relative_cap"])]
+pub struct RelativeCap {
+    #[topic]
+    pub market: MarketId,
+    pub bps: u32,
 }

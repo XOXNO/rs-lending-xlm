@@ -1,46 +1,48 @@
 //! Views that quote the flows: conversions, previews, and limits.
 
+use crate::accounting::pricing::NO_EXIT;
 use common::math::RatioRounding::{Ceil, Floor};
 use soroban_sdk::{contractimpl, Address, Env};
 use stellar_tokens::fungible::Base;
 
-use crate::fees::{due_fees, exit_fee, gross_up};
-use crate::limits::exit_limit;
-use crate::markets::{holdings, liquidity};
+use crate::accounting::fees::preview_accrual;
+use crate::accounting::limits::exit_limit;
+use crate::operations::flows::snapshot;
+use crate::operations::liquidity::{holdings, liquidity};
 use crate::types::{Amounts, Snapshot, State};
 use crate::{XoxnoVault, XoxnoVaultArgs, XoxnoVaultClient};
 
 #[contractimpl]
 impl XoxnoVault {
     pub fn convert_to_shares(e: &Env, assets: i128) -> i128 {
+        check_input(e, assets);
         quote(e).price.to_shares(e, Floor, assets)
     }
 
     pub fn convert_to_assets(e: &Env, shares: i128) -> i128 {
+        check_input(e, shares);
         quote(e).price.to_assets(e, Floor, shares)
     }
 
     pub fn preview_deposit(e: &Env, assets: i128) -> i128 {
-        quote(e).price.to_shares(e, Floor, assets)
+        Self::convert_to_shares(e, assets)
     }
 
     pub fn preview_mint(e: &Env, shares: i128) -> i128 {
+        check_input(e, shares);
         quote(e).price.to_assets(e, Ceil, shares)
     }
 
     pub fn preview_withdraw(e: &Env, assets: i128) -> i128 {
-        let Snapshot {
-            state: s, price, ..
-        } = quote(e);
-        price.to_shares(e, Ceil, gross_up(e, &s.fees, assets))
+        check_input(e, assets);
+        let q = quote(e);
+        q.price.withdraw_amounts(e, &q.state.fees, assets).shares
     }
 
     pub fn preview_redeem(e: &Env, shares: i128) -> i128 {
-        let Snapshot {
-            state: s, price, ..
-        } = quote(e);
-        let gross = price.to_assets(e, Floor, shares);
-        gross - exit_fee(e, &s.fees, gross)
+        check_input(e, shares);
+        let q = quote(e);
+        q.price.redeem_amounts(e, &q.state.fees, shares).net
     }
 
     pub fn max_deposit(e: &Env, receiver: Address) -> i128 {
@@ -59,7 +61,13 @@ impl XoxnoVault {
     pub fn max_mint(e: &Env, receiver: Address) -> i128 {
         match Self::max_deposit(e, receiver) {
             i128::MAX => i128::MAX,
-            assets => quote(e).price.to_shares(e, Floor, assets),
+            0 => 0,
+            assets => {
+                let p = quote(e).price;
+                crate::accounting::math::checked_scale(e, Floor, assets, p.shares, p.assets)
+                    .unwrap_or(i128::MAX)
+                    .min(i128::MAX - p.shares)
+            }
         }
     }
 
@@ -74,43 +82,23 @@ impl XoxnoVault {
 
 /// Reads the vault as the next flow would find it, without writing.
 fn quote(e: &Env) -> Snapshot {
-    let state = State::load(e);
-    let holdings = holdings(e, &state);
-    let price = due_fees(e, &state, holdings.assets).price;
-    Snapshot {
-        state,
-        price,
-        holdings,
-    }
+    snapshot(e).0
 }
 
-/// Largest amounts that `owner` can withdraw or redeem now.
+/// Assets available for withdrawal and shares redeemable for the best payout.
 fn max_exit(e: &Env, owner: &Address) -> Amounts {
-    let Snapshot {
-        state: s,
-        price,
-        holdings,
-    } = quote(e);
+    let s = State::load(e);
     if s.withdrawals_paused(e) {
-        return Amounts {
-            assets: 0,
-            shares: 0,
-        };
+        return NO_EXIT;
     }
+    let (total, available) = liquidity(e, &s);
+    let price = preview_accrual(e, &s, total).price;
     let shares = Base::balance(e, owner);
-    let gross = price.to_assets(e, Floor, shares);
-    let net = gross - exit_fee(e, &s.fees, gross);
-    let exits = exit_limit(e, &s.withdraw_limit, holdings.assets);
+    let exits = exit_limit(e, &s.withdraw_limit, total);
     let level = s.withdraw_bucket.level(e, &exits);
-    let limit = level.min(liquidity(e, &s));
-    if net <= limit {
-        return Amounts {
-            assets: net,
-            shares,
-        };
-    }
-    Amounts {
-        assets: limit,
-        shares: price.to_shares(e, Floor, limit).min(shares),
-    }
+    price.max_exit(e, &s.fees, shares, level.min(available))
+}
+
+fn check_input(e: &Env, amount: i128) {
+    soroban_sdk::assert_with_error!(e, amount >= 0, crate::VaultError::InvalidAmount);
 }

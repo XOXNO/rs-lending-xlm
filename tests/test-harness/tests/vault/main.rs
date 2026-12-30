@@ -14,4 +14,8 @@ mod gate;
 mod helpers;
 mod hostile_inputs;
 mod markets;
+mod providers;
 mod timelock;
+
+#[path = "../fuzz/config.rs"]
+mod vault_cases;

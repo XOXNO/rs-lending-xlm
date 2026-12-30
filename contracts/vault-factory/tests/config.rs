@@ -33,5 +33,26 @@ fn only_the_current_admin_replaces_the_configuration() {
     e.mock_all_auths();
     factory.set_config(&second);
     assert_eq!(e.auths()[0].0, first.admin);
+    assert_eq!(e.auths()[1].0, second.admin);
+    factory.set_config(&second);
+    assert_eq!(e.auths().len(), 1);
     assert_eq!(factory.get_config(), second);
+}
+
+#[test]
+fn fee_boundaries_are_checked_before_saving_defaults() {
+    let e = Env::default();
+    e.mock_all_auths();
+    let mut valid = config(&e, 1);
+    valid.protocol.fee.share_bps = 10000;
+    valid.protocol.fee.perf_floor_bps = 3000;
+    let id = e.register(XoxnoVaultFactory, (valid.clone(),));
+    let c = XoxnoVaultFactoryClient::new(&e, &id);
+    for (share, floor) in [(10001, 3000), (10000, 3001)] {
+        let mut next = valid.clone();
+        next.protocol.fee.share_bps = share;
+        next.protocol.fee.perf_floor_bps = floor;
+        assert!(c.try_set_config(&next).is_err());
+        assert_eq!(c.get_config(), valid);
+    }
 }

@@ -146,6 +146,50 @@ fn max_redeem_respects_market_liquidity() {
 }
 
 #[test]
+fn max_redeem_requires_a_positive_payout_after_the_rounded_fee() {
+    let mut v = vault_with(|p, _| {
+        p.fees.exit_fee_bps = 100;
+        p.withdraw_limit = WithdrawLimit { bps: 500, floor: 1 };
+    });
+    let holder = v.depositor(10);
+    let dust = v.user(0);
+    let c = v.c();
+    let unit = 10i128.pow(OFFSET);
+    c.transfer(&holder, &dust, &1);
+    assert_eq!(c.max_redeem(&dust), 0);
+    c.transfer(&holder, &dust, &(unit - 1));
+    assert_eq!(c.convert_to_assets(&c.balance(&dust)), 1);
+    assert_eq!(c.max_redeem(&dust), 0);
+
+    // The limit allows one net unit. Two gross units cover it and the fee.
+    v.t.advance_time(DAY);
+    assert_eq!(c.max_withdraw(&holder), 1);
+    let shares = c.max_redeem(&holder);
+    assert_eq!(shares, 2 * unit);
+    assert_eq!(c.preview_redeem(&(shares - 1)), 0);
+    assert_eq!(c.redeem(&shares, &holder, &holder, &holder), 1);
+    assert_eq!(c.max_redeem(&holder), 0);
+}
+
+#[test]
+fn a_withdrawal_can_pay_a_limit_between_whole_share_values() {
+    let mut v = vault_with(|p, _| p.withdraw_limit = WithdrawLimit { bps: 500, floor: 1 });
+    v.t.advance_time(DAY);
+    let holder = v.depositor(2);
+    // The bucket holds its floor plus the deposit. Raise the price to two
+    // asset units per share without advancing the refill clock.
+    v.donate(3 * (2 * 10i128.pow(OFFSET) - 1));
+    let c = v.c();
+    assert_eq!(c.preview_redeem(&1), 2);
+    assert_eq!(c.max_withdraw(&holder), 3);
+    assert_eq!(c.max_redeem(&holder), 1);
+    assert_eq!(c.redeem(&1, &holder, &holder, &holder), 2);
+    assert_eq!(c.max_withdraw(&holder), 1);
+    assert_eq!(c.max_redeem(&holder), 0);
+    assert_eq!(c.withdraw(&1, &holder, &holder, &holder), 1);
+}
+
+#[test]
 fn a_pause_stops_each_direction_separately() {
     let v = vault();
     let user = v.user(100 * U);
@@ -239,9 +283,8 @@ fn the_floor_lets_the_last_holder_exit_in_full() {
             floor: 40 * U,
         }
     });
-    let holder = v.user(100 * U);
+    let holder = v.depositor(100 * U);
     let c = v.c();
-    v.deposit(&holder, 100 * U);
     for left in [60, 20, 0] {
         v.t.advance_time(DAY);
         c.redeem(&c.max_redeem(&holder), &holder, &holder, &holder);
@@ -258,8 +301,7 @@ fn the_largest_rate_limit_does_not_overflow() {
             floor: i128::MAX,
         }
     });
-    let user = v.user(100 * U);
-    v.deposit(&user, 100 * U);
+    let user = v.depositor(100 * U);
     v.t.advance_time(10);
     v.redeem_all(&user);
 }
@@ -348,4 +390,65 @@ fn the_whitelist_view_names_only_listed_users() {
     assert!(!v.c().is_whitelisted(&other));
     v.c().set_whitelist(&v.curator, &users, &false);
     assert!(!v.c().is_whitelisted(&listed));
+}
+
+#[test]
+fn previews_accept_zero_and_reject_negative_inputs() {
+    let v = vault();
+    let c = v.c();
+    for amount in [-1, i128::MIN] {
+        for result in [
+            c.try_preview_deposit(&amount),
+            c.try_preview_mint(&amount),
+            c.try_preview_withdraw(&amount),
+            c.try_preview_redeem(&amount),
+            c.try_convert_to_assets(&amount),
+            c.try_convert_to_shares(&amount),
+        ] {
+            assert_vault_error(result, VaultError::InvalidAmount);
+        }
+    }
+    assert_eq!(
+        [
+            c.preview_deposit(&0),
+            c.preview_mint(&0),
+            c.preview_withdraw(&0),
+            c.preview_redeem(&0)
+        ],
+        [0; 4]
+    );
+}
+
+#[test]
+fn a_finite_tvl_cap_reserves_virtual_and_issued_share_room() {
+    let v = vault_with(|p, _| p.settings.tvl_cap = i128::MAX - 1);
+    let user = v.depositor(U);
+    let c = v.c();
+    assert_eq!(
+        c.max_mint(&user),
+        i128::MAX - c.total_supply() - c.get_state().virtual_shares
+    );
+}
+
+#[test]
+fn guarded_entry_renews_a_listed_receiver_and_rejects_zero_before_policy_checks() {
+    use common::constants::{TTL_BUMP_USER, TTL_THRESHOLD_USER};
+    use soroban_sdk::testutils::{storage::Persistent as _, Ledger as _};
+
+    let v = vault_with(|p, _| p.settings.whitelist_enabled = true);
+    let e = &v.t.env;
+    let user = v.user(U);
+    let c = v.c();
+    assert_vault_error(
+        c.try_deposit(&0, &user, &user, &user),
+        VaultError::InvalidAmount,
+    );
+    c.set_whitelist(&v.curator, &vec![e, user.clone()], &true);
+    let key = (soroban_sdk::Symbol::new(e, "Whitelist"), user.clone());
+    let ttl = || e.as_contract(&v.id, || e.storage().persistent().get_ttl(&key));
+    e.ledger()
+        .set_sequence_number(e.ledger().sequence() + ttl() - TTL_THRESHOLD_USER + 1);
+    assert_eq!(ttl(), TTL_THRESHOLD_USER - 1);
+    v.deposit(&user, U);
+    assert_eq!(ttl(), TTL_BUMP_USER);
 }

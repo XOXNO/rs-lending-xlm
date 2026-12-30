@@ -59,7 +59,11 @@ impl XoxnoVaultFactory {
     /// Replaces the configuration of later vaults, including the admin.
     /// Admin only. Deployed vaults do not change.
     pub fn set_config(e: Env, config: FactoryConfig) {
-        load(&e).admin.require_auth();
+        let current = load(&e).admin;
+        current.require_auth();
+        if current != config.admin {
+            config.admin.require_auth();
+        }
         save(&e, config);
     }
 

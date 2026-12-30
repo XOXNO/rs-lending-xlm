@@ -71,19 +71,44 @@ pub(crate) fn validate_timelock_increase(e: &Env, current: u64, delay: u64) {
     assert_with_error!(e, valid, VaultError::InvalidConfig);
 }
 
+/// Only a cap cut can set the absolute cap to zero.
+pub(crate) fn valid_listing_caps(cap: i128, bps: u32) -> bool {
+    cap > 0 && bps <= 10_000
+}
+
 /// Runs at submission and again at execution, because the state can change
 /// in between.
 pub(crate) fn validate_action(e: &Env, s: &State, action: &Action) {
     match action {
+        Action::Configure(m) => {
+            let valid = valid_listing_caps(m.cap, m.cap_bps);
+            assert_with_error!(e, valid, VaultError::InvalidConfig);
+            if let Some(old) = s.listing(&m.id) {
+                let same_provider = old.market.provider == m.provider;
+                assert_with_error!(e, same_provider, VaultError::InvalidConfig);
+            } else {
+                require_free_slot(e, s.markets.len(), MAX_MARKETS);
+                crate::providers::validate_new(e, s, m);
+            }
+        }
         Action::RaiseCap(id, cap) => {
-            let current = match s.market_index(id).and_then(|i| s.markets.get(i)) {
-                Some(market) => market.cap,
+            let current = match s.listing(id) {
+                Some(listing) => listing.market.cap,
                 None => {
+                    assert_with_error!(e, id.spoke_id != 0, VaultError::InvalidConfig);
                     require_free_slot(e, s.markets.len(), MAX_MARKETS);
+                    crate::providers::validate_native(e, s, id);
                     0
                 }
             };
             assert_with_error!(e, *cap > current, VaultError::InvalidConfig);
+        }
+        Action::SetProtocolFloor(bps) => {
+            assert_with_error!(
+                e,
+                *bps > s.protocol_fee.perf_floor_bps && *bps <= MAX_PERF_FEE_BPS,
+                VaultError::InvalidConfig
+            );
         }
         Action::SetFees(fees) => validate_fees(e, fees),
         Action::SetWithdrawLimit(limit) => validate_withdraw_limit(e, limit),

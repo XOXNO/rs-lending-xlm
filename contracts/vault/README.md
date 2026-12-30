@@ -1,202 +1,176 @@
 # Vault
 
-The vault takes one asset and mints SEP-41 shares through the SEP-56 interface.
-Allocators supply the asset to controller markets that the curator listed. The
-[factory](../vault-factory/src/lib.rs) deploys vaults with fixed protocol
-values.
+See the [feature comparison](COMPARISON.md) for Stellar and other chains
+and the [test guide](tests/TESTING.md) for fuzz and mutation coverage.
 
-| | |
-| --- | --- |
-| Custody | Idle assets in the vault. Supplied assets in one controller account per spoke |
-| Upgrade | None. See [ADR-0024](../../docs/explanation/decisions.md#adr-0024) |
-| Errors | `VaultError` 901–921, in the [error reference](../../docs/reference/errors.md#vault) |
-| Rules | [INV-VAULT-01 to INV-VAULT-08](../../docs/reference/invariants.md#vault) |
-| Tests | `cargo test -p test-harness --test vault`, against the real controller and pool |
-| Fuzzing | `make fuzz-one TARGET=vault` |
-| Mutation | `make mutants-vault` |
-| Testnet | The `vault` lane of [the integration suite](../../tests/integration/README.md) |
+See the [audit handoff](AUDIT.md) for the candidate hashes, recovery procedure, test evidence and proof scope.
+
+The XOXNO vault accepts one asset and issues transferable SEP-41 shares through
+the [SEP-56 entrypoints](../../docs/reference/endpoints.md#vault). Holders share
+the interest, fees and losses of the vault's lending positions. The curator
+chooses markets and caps. Allocators decide where and when to supply assets.
+
+```text
+Payer  -- deposit or mint -->  Vault  -- issues shares -->  Holder
+                                 |
+                           idle balance
+                                 |
+                         reallocate / pull
+                                 |
+                 XOXNO controller      Blend / Precept / KLend / KVault
+                         /              \
+              Spoke A, NFT 1         Spoke B, NFT 2
+               /          \                |
+             Hub 1       Hub 2           Hub 1
+
+Holder -- withdraw or redeem --> Vault burns shares and pays the receiver
+```
+
+On the controller side, the example shows two constraints. Both positions on spoke A share
+one account. Both positions in hub 1 draw on the same pool liquidity.
+
+1. **Entry.** The vault checks eligibility, market backing, caps and flow
+   limits. It measures the assets received before minting shares. Deposits
+   stay idle so a depositor cannot force a new allocation.
+2. **Allocation.** `reallocate` withdraws before supplying. New supply must
+   fit both market caps and leave the minimum idle reserve. The reserve does
+   not restrict holder withdrawals.
+3. **Exit.** The vault burns shares, collects any exit fee in shares and pays
+   the net amount from idle assets and the withdrawal queue. If the vault
+   cannot pay in full, the transaction reverts.
+
+The operator signs each entry or exit. A third-party operator spends the
+payer's asset allowance on entry or the owner's share allowance on exit.
 
 ## Roles
 
-Each role also holds the powers of the roles below it, except where noted.
+Anyone can deploy through the [factory](../vault-factory/src/lib.rs). It pins
+the vault code, controller, protocol admin and initial protocol fee. The
+deployer selects the remaining [parameters](../../interfaces/vault/src/lib.rs),
+including the operators. Factory admin changes affect future deployments only.
+When the factory or gate changes to a different admin, both accounts must
+authorize the same transaction. The gate can still be fixed permanently by
+its current admin. For fixed eligibility rules, deploy with no gate admin
+and pin the executable hash of every check.
+
+The owner also has curator powers. The curator also has guardian and allocator
+powers. Guardian and allocator are independent, and neither grants protocol
+admin rights. No role grants an arbitrary transfer of the vault asset.
 
 | Role | Immediate powers | Timelocked powers |
 | --- | --- | --- |
-| Owner | Replace the curator (this also removes the allocators and the queued curator actions), raise the timelock, propose a new owner (acceptance cancels the queued owner actions) | Lower the timelock, replace the guardian |
-| Curator | Settings, allocators, whitelist, reward sweep, empty-market removal | Raise caps, change fees, set the withdrawal limit, set the gate |
-| Guardian | Cut caps, pause, veto queued actions | None |
-| Allocator | Move assets between idle and listed markets, order the queue | None |
-| Protocol admin | Set the protocol fee, hand over the role | None |
+| Owner | Replace curator, increase delay, propose new owner | Decrease delay, replace guardian |
+| Curator | Set TVL cap, idle reserve, deposit limit, whitelist and allocators. Remove empty markets and sweep unrelated tokens | List markets, raise market caps, change vault fees, withdrawal limit or gate |
+| Guardian | Cut market caps, pause or reopen entries and exits, veto actions except guardian replacement | None |
+| Allocator | Reallocate assets, reorder the withdrawal queue | None |
+| Protocol admin | Reduce the performance floor, change the fee split or recipient, or hand over this role | Raise the performance floor through `SetProtocolFloor`. Co-authorize new external listings |
 
-The allocator holds none of the guardian powers, and the guardian cannot
-allocate. The protocol admin is separate from every other role.
+Replacing the curator clears allocators and pending curator actions. A new
+owner must accept the role, which cancels pending owner actions. Cutting a cap
+cancels pending raises for that market.
 
-No role can send the vault asset to an address that it chooses.
+Vault and factory code are immutable. A replacement requires holders to redeem
+and migrate. Controller and pool upgrades must remain compatible with existing
+vaults. See [ADR-0024](../../docs/explanation/decisions.md#adr-0024).
 
-A deposit stays idle until an allocator supplies it with `reallocate`. A user
-call never puts assets into a market. Otherwise a depositor could move the vault
-into a market with a pending loss.
+### Protocol fee changes
+
+Use `set_protocol_fee` to replace the split and recipient or to reduce the
+floor. For an increase, the protocol admin calls `submit_action` with
+`SetProtocolFloor(bps)`. Holders get the normal open exit window and the
+guardian can veto. Execution settles previous fees and updates only the
+floor, preserving intervening changes to the split and recipient. Reducing
+the floor or replacing the protocol admin cancels pending floor increases.
+
+## Listing a lending market
+
+Use the [listing procedure and provider table](PROVIDERS.md) to review both
+caps, the approval process, code hashes and the conditions for closing a
+[controller account](PROVIDERS.md#controller-accounts). All routes use the
+same underlying asset. A provider can affect both valuation and exit availability.
+
+## Share pricing
+
+The [accounting guide](ACCOUNTING.md) traces a deposit through share issuance
+and an exit through fee settlement. It covers rounding, dilution, withdrawal
+liquidity and the timing of losses. Use a bounded entrypoint when signing
+a transaction that must meet a specific price.
 
 ## Holder protection
 
-- Actions that add risk wait 1 to 30 days. `get_pending_actions` shows them.
-- Only the end-to-end build, with the `short-timelock` feature, has a floor of
-  one minute instead of one day. Its `timelock` meta entry identifies it.
-- Execution needs withdrawals to be open for one full delay. A guardian change
-  is exempt, so a hostile guardian cannot keep its role.
-- An executed action cancels the older queued actions that it replaces.
-- `set_settings` cannot limit an exit. A withdrawal limit is a timelocked
-  action.
+`get_pending_actions` shows queued actions. Anyone can execute one after
+the 1–30 day delay. The vault revalidates it and cancels older actions for
+the same target. Execution also requires one full delay of open withdrawals.
+Replacing the guardian is exempt from the open window and only the owner can
+veto it. The `short-timelock` end-to-end build lowers the minimum to one
+minute and carries a `timelock` metadata stamp.
 
-A withdrawal limit is off (`bps = 0`) or allows 5% to 25% of the vault's
-current assets each day:
+**Withdrawal limit.** A timelocked action can disable it (`bps = 0`) or set
+5%–25% of current assets per day, with a positive fixed floor. The higher
+amount applies, so the floor can exceed 25% in a small vault. At 5% with a
+small floor, one holder may need about 45 days to withdraw 90%. All holders
+share one allowance. A change preserves prior usage and a higher limit
+refills over one day. Deposits replenish withdrawal capacity and net
+withdrawals replenish deposit capacity.
 
-- The allowed amount follows the vault size. No value can stop exits.
-- `floor` is an asset amount that is always allowed each day, also when it is
-  more than 25% of a small vault. It must be positive. Set it to a useful
-  amount, because a percentage alone gets smaller with each exit.
-- A holder with most of the shares can need many days to exit. At 5% and a
-  small floor, one holder needs about 45 days to withdraw 90%.
-- All holders share the allowed amount.
-- A new limit keeps the level that the holders already used. A higher limit
-  refills over one day.
-
-A guardian, curator, or owner can pause withdrawals. All pauses share one
-budget:
-
-- A new vault has 14 days of budget. A pause ends when the budget is empty.
-  Withdrawals then reopen at once. No transaction is necessary.
-- A pause that starts during a pause does not extend it.
-- An early unpause returns the unused time.
-- The budget refills from zero to 14 days in 90 days of open withdrawals. A new
-  pause needs one day of budget, thus more than six open days after an empty
-  budget.
-- `get_state` shows the reopening time as `exits_open_since`.
-
-Holders cannot exit during a pause. The vault is therefore not free of custody
-risk. The lending protocol can also pause a market, and the vault cannot limit
-that pause.
+**Pauses.** All roles share a 14-day withdrawal pause budget. A pause ends
+automatically at `exits_open_since` in `get_state`. Repeating it cannot extend
+it. Reopening early returns the unused time. A depleted budget refills over
+90 days of open withdrawals. Starting a pause needs at least one day's budget,
+which takes over six open days to recover. Holders cannot exit during a pause.
+The lending protocol can separately pause a market without this time bound.
 
 ## Access control for users
 
-Two controls decide who may enter. A user must pass each one that is on.
+The curator can change the whitelist immediately and the gate address through
+the timelock. Every enabled check must admit both payer and receiver on entry
+and the receiver of a share transfer. This includes contracts paying on behalf
+of users. A gate runs before valuation. Exits never consult either check, so a
+broken gate cannot freeze withdrawals.
 
-| Control | Set by | Decision |
-| --- | --- | --- |
-| Whitelist | Curator, at once | The vault stores the listed addresses |
-| Gate | Curator, through the timelock | A contract answers `verify_identity(account)` |
+The vault calls only `verify_identity(account)`, compatible with OpenZeppelin
+`IdentityVerifier`. It requires a successful void return on each check, so
+expired or revoked claims stop the next entry.
 
-The vault checks the payer and the share receiver of a deposit, and the receiver
-of a share transfer. It never checks a withdrawal, a share sender, or the
-receiver of withdrawn assets. A broken gate therefore stops entries only. A
-vault that must freeze assets needs another design.
-
-A gate admits an account when the call returns nothing. Each failure refuses it.
-`verify_identity` is the function of the OpenZeppelin `IdentityVerifier`, so
-such a verifier can be the gate. The vault reads the answer again for each
-entry, so a revoked or expired claim stops the next entry.
-
-For other identity systems, deploy the
-[configurable gate](../vault-gate/src/lib.rs). It stores one to four checks, and
-an account must pass all of them:
+For other systems, the [configurable gate](../vault-gate/src/lib.rs) makes
+the external calls separately, without any vault asset or role. Configure
+one to four checks. Every check must pass. The gate admin can replace them
+without delay. Omitting the admin fixes the configuration.
 
 | Field | Meaning |
 | --- | --- |
-| `contract`, `function` | The call |
-| `wasm_hash` | Optional code hash. Other code refuses every account |
-| `args`, `account_index` | The fixed arguments, and the position of the account |
-| `returns` | The boolean that admits. `None` for a function that returns nothing |
-
-For a list of blocked accounts, set `returns` to `false`. The admin of a gate
-can replace the checks without a delay. A gate without an admin cannot change.
-
-The vault does not make a configured call itself. The vault authorizes each call
-that it makes, so a configured token transfer could take its assets. The gate
-contract holds no assets.
-
-A contract that deposits for a user is the payer. The gate must admit that
-contract too.
-
-## Controller accounts
-
-The vault holds one controller account for each spoke. The account ID is the ID
-of its position NFT.
-
-- A supply without an account sends ID 0. The controller mints the NFT and
-  returns the new ID, which the vault stores.
-- The controller burns the NFT in the call that closes the last position. The
-  vault checks the account after each withdrawal and then removes the ID.
-- An exit that takes the full value of a market closes that position.
-- The last holder can leave a few asset units that belong to the virtual
-  shares. The account then stays open, and the next supply uses it again.
-
-## Fees
-
-| Fee | Bound | Basis |
-| --- | --- | --- |
-| Management | 5% a year | Assets, by elapsed time, also below the high-water mark |
-| Performance | 30% | Share-price gains above the high-water mark |
-| Hurdle | 50% a year | Growth of the mark before the performance fee applies. It compounds at each accrual |
-| Exit | 1% | Gross assets withdrawn |
-
-All fees are paid in shares. The partner recipient gets the whole exit fee. For
-the other fees, the protocol takes its share first, then the partner, then the
-curator.
-
-The protocol gets a minimum performance fee on every gain. A lower curator fee
-or a hurdle does not reduce it. The vault keeps a second mark without the hurdle
-for this purpose. The minimum is a part of the performance fee, not an addition
-to it. Below the hurdle, holders pay only the minimum.
-
-The protocol admin can change the protocol fee without delay. A change does not
-reduce shares already held, and it applies to later fees only.
-
-## Rates
-
-`get_apr` returns two annual rates in RAY. A value of `10^27` is 100%.
-
-| Field | Meaning |
-| --- | --- |
-| `before_fees` | Income of all markets divided by all assets. Idle assets earn nothing, so they lower it. The pool has already taken its reserve cut |
-| `after_fees` | Growth of a holder's share value in one year at that income, after every management and performance fee |
-
-The vault runs its own fee code for `after_fees`. The value thus includes the
-hurdle, the protocol minimum, and a loss that must recover before a performance
-fee applies. It is negative when the fees exceed the income.
-
-Both rates are simple annual rates, not compounded yields. They use the current
-pool rates and change with each loan and deposit. They leave out the exit fee,
-because a holder pays it one time (`exit_fee_bps` in `get_fees`). They also leave
-out swept rewards and possible losses.
-
-## Liquidity
-
-An exit takes idle assets first, then each market in queue order. The vault
-reads the pool's cash and utilization ceiling to size each withdrawal. It skips
-a market that cannot pay. `max_withdraw` reports the total that is available.
-An exit that touches many spokes can exceed the transaction limits. Split it.
-`max_withdraw` and `max_redeem` do not include those limits.
-
-**Pending losses.** The lending pool records a bad debt only when someone writes
-it off. The share price does not show the loss before that. A holder can exit at
-the full price, and the remaining holders then carry the loss. The holder can
-also trigger the write-off and deposit again in one transaction. A withdrawal
-limit reduces the total amount that can leave. It does not stop a holder who has
-less than the limit, or who deposited on the same day. Lenders in the pool have
-the same risk. The guardian must pause deposits, and an allocator must leave the
-market, as soon as a loss is likely.
-
-The rate limits count net flow. A deposit adds to the withdrawal level, and a
-withdrawal adds to the deposit level.
+| `contract`, `function` | Identity check to invoke |
+| `wasm_hash` | Optional code hash. A mismatch refuses every account |
+| `args`, `account_index` | Fixed arguments and where to insert the account |
+| `returns` | Admitting boolean, e.g. `false` for a blocklist, or `None` for a void return |
 
 ## Limits
 
 | Limit | Value |
 | --- | --- |
 | Listed markets | 8 |
-| Positions in one spoke | The controller position limit, at most 5 |
+| Positions in one spoke | Controller limit, at most 5 |
 | Allocators | 4 |
 | Pending actions | 16 |
 | Decimals offset | 6 to 10 |
-| Asset | It must deliver the full amount of each transfer. A deposit of an asset with a transfer fee fails |
-| Signed `mint` | The asset cost rises with interest, so a wallet signature for an exact amount can expire. Use `deposit` |
+| Asset | Each transfer must deliver the full amount. Fee-on-transfer deposits fail |
+| Signed `mint` | Interest can increase the asset cost after signing. Use `deposit` to fix the cost |
+
+## Review guide
+
+Start with the [audit handoff](AUDIT.md) and [invariant map](INVARIANTS.md).
+The [state and interface types](src/types.rs) are grouped by lifetime.
+[Storage](src/storage.rs) identifies the instance and persistent keys.
+
+| Review question | Start here | Follow through |
+| --- | --- | --- |
+| What does the holder receive? | [Quotes](src/operations/quotes.rs) | [Conversions](src/accounting/pricing.rs), [fees](src/accounting/fees.rs), [settlement](src/operations/flows.rs) |
+| What can move cash? | [Allocation](src/operations/allocation.rs) and [exit queue](src/operations/liquidity.rs) | [Provider dispatch](src/providers/mod.rs), then the selected module |
+| Who can change the terms? | [Roles](src/governance/auth.rs) and [immediate actions](src/governance/admin.rs) | [Timed actions](src/governance/actions.rs), [validation](src/governance/validation.rs) and [guards](src/guards.rs) |
+| How can I reproduce the evidence? | [Build instructions](AUDIT.md#reproduction) | [Tests](tests/TESTING.md) and [historical testnet runs](tests/HISTORY.md) |
+
+From the workspace root, run `make build` to build the Wasm fixtures,
+then `cargo test -p test-harness --test vault`. The [factory tests](../../tests/test-harness/tests/vault/factory.rs)
+use the standard vault Wasm. Further checks include `make fuzz-one TARGET=vault`,
+`make mutants-vault` and the `vault` lane of the
+[integration suite](../../tests/integration/README.md).

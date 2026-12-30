@@ -46,13 +46,15 @@ out.mkdir(parents=True, exist_ok=True)
 # Only --out-dir contains optimized bytes. Cargo's raw output must not be used.
 raw = Path(os.environ['CARGO_TARGET_DIR']) / 'wasm32v1-none/release'
 raw.mkdir(parents=True, exist_ok=True)
-(raw / (pkg + '.wasm')).write_bytes(b'UNOPTIMIZED')
+raw_bytes = b'UNOPTIMIZED'
 module = b'\\0asm\\1\\0\\0\\0\\0\\x0f\\x0econtractspecv0'
 if 'short-timelock' in args:
     # An end-to-end build: its own target directory and a meta stamp.
     assert args[args.index('--features') + 1] == 'short-timelock' and pkg in ('governance', 'xoxno_vault')
     assert os.environ['CARGO_TARGET_DIR'].endswith('custom target/e2e-short-timelock')
+    raw_bytes += b'e2e-short-sensitive-delay'
     module += b'\\0\\x28\\x0econtractmetav0e2e-short-sensitive-delay'
+(raw / (pkg + '.wasm')).write_bytes(raw_bytes)
 (out / (pkg + '.wasm')).write_bytes(module)
 ''')
             stellar.chmod(0o755)
@@ -76,6 +78,10 @@ if 'short-timelock' in args:
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue((base / 'target/optimized/curator.wasm').is_file())
             self.assertTrue((base / 'custom target/wasm32v1-none/release/curator.wasm').is_file())
+            vault = Path('wasm32v1-none/release/xoxno_vault.wasm')
+            self.assertEqual((base / 'custom target' / vault).read_bytes(), b'UNOPTIMIZED')
+            self.assertIn(b'e2e-short-sensitive-delay',
+                          (base / 'custom target/e2e-short-timelock' / vault).read_bytes())
             self.assertEqual(before, {p.name: p.read_bytes() for p in candidates.iterdir()})
             fixtures = base / 'artifacts/wasm/fixtures'
             self.assertEqual(len(list(fixtures.glob('*.wasm'))), 12)
@@ -97,7 +103,6 @@ if 'short-timelock' in args:
             pinned.write_bytes(original)
             # The deployable governance build is not replaced by the short one.
             self.assertFalse((base / 'custom target/wasm32v1-none/release/governance_e2e.wasm').exists())
-            self.assertFalse((base / 'custom target/wasm32v1-none/release/xoxno_vault.wasm').exists())
             self.assertNotIn(b'e2e-short-sensitive-delay', (candidates / 'governance.wasm').read_bytes())
 
             mocks = {'mock_reflector': 'mock_oracle', 'mock_redstone': 'mock_redstone'}

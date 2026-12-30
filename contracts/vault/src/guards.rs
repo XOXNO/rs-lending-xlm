@@ -16,31 +16,11 @@ pub(crate) fn require_received(e: &Env, received: i128, amount: i128) {
     assert_with_error!(e, received == amount, VaultError::InvalidAmount);
 }
 
-pub(crate) fn require_deposits_open(e: &Env, s: &State) {
-    assert_with_error!(e, !s.deposits_paused, VaultError::DepositsPaused);
-}
-
-pub(crate) fn require_withdrawals_open(e: &Env, s: &State) {
-    assert_with_error!(e, !s.withdrawals_paused(e), VaultError::WithdrawalsPaused);
-}
-
-pub(crate) fn require_backed(e: &Env, backed: bool) {
-    assert_with_error!(e, backed, VaultError::MarketNotBacked);
-}
-
 /// `total` is the vault's assets before the deposit.
 pub(crate) fn require_tvl_room(e: &Env, s: &State, total: i128, assets: i128) {
     let cap = s.settings.tvl_cap;
     let fits = cap == 0 || assets <= cap - total;
     assert_with_error!(e, fits, VaultError::TvlCapExceeded);
-}
-
-pub(crate) fn require_within_limit(e: &Env, amount: i128, level: i128) {
-    assert_with_error!(e, amount <= level, VaultError::RateLimitExceeded);
-}
-
-pub(crate) fn require_liquidity(e: &Env, filled: bool) {
-    assert_with_error!(e, filled, VaultError::InsufficientLiquidity);
 }
 
 pub(crate) fn require_accepted(e: &Env, accepted: bool) {
@@ -57,15 +37,6 @@ pub(crate) fn require_idle_reserve(e: &Env, s: &State, idle: i128) {
     assert_with_error!(e, kept, VaultError::MinIdleReserveBreached);
 }
 
-pub(crate) fn require_full_queue(e: &Env, s: &State, len: u32) {
-    assert_with_error!(e, len == s.markets.len(), VaultError::InvalidQueue);
-}
-
-/// Delisting a funded market would hide its assets from the share price.
-pub(crate) fn require_empty_market(e: &Env, cap: i128, held: i128) {
-    assert_with_error!(e, cap == 0 && held == 0, VaultError::MarketNotEmpty);
-}
-
 pub(crate) fn require_free_slot(e: &Env, len: u32, max: u32) {
     assert_with_error!(e, len < max, VaultError::LimitReached);
 }
@@ -77,7 +48,12 @@ pub(crate) fn require_pause_budget(e: &Env, budget: i128) {
 
 /// The vault asset and the vault share belong to the holders.
 pub(crate) fn require_foreign_token(e: &Env, s: &State, token: &Address) {
-    let foreign = *token != s.asset && *token != e.current_contract_address();
+    let foreign = *token != s.asset
+        && *token != e.current_contract_address()
+        && !s
+            .markets
+            .iter()
+            .any(|m| m.provider.receipt() == Some(token));
     assert_with_error!(e, foreign, VaultError::InvalidConfig);
 }
 

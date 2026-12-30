@@ -17,6 +17,13 @@ pub(crate) fn load(e: &Env) -> FactoryConfig {
 }
 
 pub(crate) fn save(e: &Env, config: FactoryConfig) {
+    let fee = &config.protocol.fee;
+    // Match the constructor limits before publishing defaults for future vaults.
+    soroban_sdk::assert_with_error!(
+        e,
+        fee.share_bps <= 10_000 && fee.perf_floor_bps <= 3_000,
+        soroban_sdk::Error::from_contract_error(902)
+    );
     renew_instance(e);
     e.storage().instance().set(&Key::Config, &config);
     ConfigUpdated { config }.publish(e);

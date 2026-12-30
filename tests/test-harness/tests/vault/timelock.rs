@@ -37,8 +37,7 @@ fn a_cap_cut_cancels_queued_raises_and_zero_is_reversible() {
 
     c.decrease_cap(&v.guardian, &hub(1), &0);
     v.list(1, 50 * U);
-    let user = v.user(50 * U);
-    v.deposit(&user, 50 * U);
+    v.depositor(50 * U);
     v.allocate(1, 50 * U);
 }
 
@@ -63,8 +62,7 @@ fn a_withdrawal_pause_restarts_the_exit_window() {
 #[test]
 fn a_withdrawal_pause_ends_on_its_own() {
     let mut v = vault();
-    let user = v.user(100 * U);
-    v.deposit(&user, 100 * U);
+    let user = v.depositor(100 * U);
     let c = v.c();
     let id = c.submit_action(&v.curator, &Action::RaiseCap(hub(1), U));
     c.set_paused(&v.guardian, &false, &true);
@@ -166,6 +164,7 @@ fn an_executed_action_cancels_the_older_ones_it_replaces() {
     fees.perf_fee_bps = 2000;
     let old_fees = c.submit_action(&v.curator, &Action::SetFees(fees.clone()));
     let old_cap = c.submit_action(&v.curator, &Action::RaiseCap(hub(1), 9 * U));
+    assert_eq!(v.open_hub(0.0), 2);
     let other = c.submit_action(&v.curator, &Action::RaiseCap(hub(2), 9 * U));
     fees.perf_fee_bps = 1000;
     let new_fees = c.submit_action(&v.curator, &Action::SetFees(fees));
@@ -201,8 +200,7 @@ fn a_longer_delay_is_immediate_and_a_shorter_one_waits() {
 #[test]
 fn a_new_withdrawal_limit_waits_for_the_delay() {
     let mut v = vault();
-    let user = v.user(100 * U);
-    v.deposit(&user, 100 * U);
+    let user = v.depositor(100 * U);
     let limit = |bps, floor| Action::SetWithdrawLimit(WithdrawLimit { bps, floor });
     for (bps, floor) in [(499, U), (2501, U), (500, 0), (500, -1)] {
         let result = v.c().try_submit_action(&v.curator, &limit(bps, floor));
@@ -247,8 +245,10 @@ fn an_action_is_checked_again_at_execution() {
 fn listed_markets_are_bounded() {
     let mut v = vault();
     let curator = v.curator.clone();
-    // Listing does not call the controller, so the hubs need not exist.
     for hub_id in 1..=MAX_MARKETS {
+        if hub_id > 1 {
+            assert_eq!(v.open_hub(0.0), hub_id);
+        }
         v.run(&curator, Action::RaiseCap(hub(hub_id), U));
     }
     let extra = Action::RaiseCap(hub(MAX_MARKETS + 1), U);
@@ -279,4 +279,59 @@ fn a_handover_cancels_the_queued_owner_actions() {
     c.execute_action(&kept);
     let state = c.get_state();
     assert_eq!((state.owner, state.guardian), (next, v.guardian.clone()));
+}
+
+#[test]
+fn protocol_floor_increases_need_authority_and_open_exits() {
+    let mut v = vault();
+    let c = v.c();
+    let mut fee = c.get_state().protocol_fee;
+    fee.perf_floor_bps = 3000;
+    assert_vault_error(c.try_set_protocol_fee(&fee), VaultError::InvalidConfig);
+    let queue = |bps| c.submit_action(&v.protocol_admin, &Action::SetProtocolFloor(bps));
+    assert_vault_error(
+        c.try_submit_action(&v.owner, &Action::SetProtocolFloor(1)),
+        VaultError::Unauthorized,
+    );
+    assert_vault_error(
+        c.try_submit_action(&v.protocol_admin, &Action::SetProtocolFloor(3001)),
+        VaultError::InvalidConfig,
+    );
+    let old = queue(2000);
+    let id = queue(3000);
+    c.set_paused(&v.guardian, &false, &true);
+    v.t.advance_time(DAY);
+    c.set_paused(&v.guardian, &false, &false);
+    assert_vault_error(c.try_execute_action(&id), VaultError::TimelockNotElapsed);
+    v.t.advance_time(DAY);
+    c.execute_action(&id);
+    assert_eq!(c.get_state().protocol_fee, fee);
+    assert!(!c.get_pending_actions().contains_key(old));
+    fee.perf_floor_bps = 100;
+    c.set_protocol_fee(&fee);
+    let cancelled = queue(200);
+    fee.perf_floor_bps = 0;
+    c.set_protocol_fee(&fee);
+    assert!(!c.get_pending_actions().contains_key(cancelled));
+    let cancelled = queue(500);
+    c.set_protocol_admin(&v.owner);
+    assert!(!c.get_pending_actions().contains_key(cancelled));
+}
+
+#[test]
+fn the_protocol_floor_queue_survives_unrelated_role_and_split_changes() {
+    let mut v = vault();
+    let c = v.c();
+    let id = c.submit_action(&v.protocol_admin, &Action::SetProtocolFloor(1));
+    let mut fee = c.get_state().protocol_fee;
+    fee.share_bps = 1;
+    c.set_protocol_fee(&fee);
+    c.set_curator(&v.owner);
+    c.propose_owner(&v.guardian);
+    c.accept_owner();
+    assert!(c.get_pending_actions().contains_key(id));
+    v.t.advance_time(DAY);
+    c.execute_action(&id);
+    fee.perf_floor_bps = 1;
+    assert_eq!(c.get_state().protocol_fee, fee);
 }

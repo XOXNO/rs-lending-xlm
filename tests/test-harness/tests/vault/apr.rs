@@ -13,8 +13,7 @@ use crate::helpers::{vault_with, Fixture, DAY, U};
 fn earning(edit: impl FnOnce(&mut VaultParams, &mut ProtocolConfig)) -> (Fixture, Address) {
     let mut v = vault_with(edit);
     v.list(1, 1_000_000 * U);
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    let user = v.depositor(1000 * U);
     v.allocate(1, 1000 * U);
     v.borrow_usdc(1500.0);
     (v, user)
@@ -70,8 +69,7 @@ fn an_empty_vault_shows_no_rate() {
 #[test]
 fn a_management_fee_on_idle_assets_gives_a_negative_rate() {
     let v = vault_with(|p, _| p.fees.mgmt_fee_bps = 200);
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    v.depositor(1000 * U);
     let apr = v.c().get_apr();
     assert_eq!(apr.before_fees, 0);
     close(apr.after_fees, -bps(RAY, 200));
@@ -122,8 +120,7 @@ fn a_loss_recovers_before_the_rate_carries_a_performance_fee() {
     let charged = v.c().get_apr();
     close(charged.after_fees, bps(charged.before_fees, 8000));
 
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    v.depositor(1000 * U);
     v.c().harvest_fees();
     // Moves idle assets out to simulate a loss that a year cannot recover.
     TokenClient::new(&v.t.env, &v.usdc).transfer(&v.id, &v.owner, &(500 * U));

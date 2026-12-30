@@ -1,7 +1,8 @@
-#![no_main]
+#![cfg_attr(not(test), no_main)]
 //! Vault over the real controller and pool. The first chunk selects the fees
 //! and limits, and each later chunk is one operation.
 
+#[cfg(not(test))]
 use libfuzzer_sys::fuzz_target;
 use position_nft::PositionNftClient;
 use soroban_sdk::testutils::Address as _;
@@ -14,6 +15,9 @@ use vault_interface::{
     WithdrawLimit,
 };
 use xoxno_vault::{Action, Allocation, XoxnoVault, XoxnoVaultClient};
+
+#[path = "vault/scenarios.rs"]
+mod scenarios;
 
 const OP_WIDTH: usize = 4;
 const MAX_OPS: usize = 12;
@@ -91,7 +95,7 @@ fn setup(config: [u8; OP_WIDTH]) -> Fixture {
         },
         withdraw_limit: WithdrawLimit {
             bps: on(limits, 3) * 500,
-            floor: i128::from(on(limits, 3)) * EXIT_FLOOR,
+            floor: i128::from(on(limits, 3)) * if limits & 128 == 0 { EXIT_FLOOR } else { U },
         },
         gate: None,
         timelock_delay: DAY,
@@ -105,7 +109,11 @@ fn setup(config: [u8; OP_WIDTH]) -> Fixture {
             recipient: recipients[2].clone(),
         },
     };
-    let id = e.register(XoxnoVault, (params, protocol));
+    #[cfg(test)]
+    let contract = replay::RecordingVault;
+    #[cfg(not(test))]
+    let contract = XoxnoVault;
+    let id = e.register(contract, (params, protocol));
     let vault = XoxnoVaultClient::new(&e, &id);
     let actions = hubs
         .clone()
@@ -158,14 +166,22 @@ impl Fixture {
         );
     }
 
-    fn deposit(&self, user: &Address, value: u16) {
+    fn deposit(&self, user: &Address, value: u16, bounded: bool) {
         let assets = pick(value, MAX_AMOUNT);
         self.fund(user, assets);
         let fits = assets <= self.vault.max_deposit(user);
         let quote = self.vault.preview_deposit(&assets);
-        match self.vault.try_deposit(&assets, user, user, user) {
+        let cash = self.cash(user);
+        let result = if bounded {
+            self.vault
+                .try_deposit_min(&assets, &quote, user, user, user)
+        } else {
+            self.vault.try_deposit(&assets, user, user, user)
+        };
+        match result {
             Ok(Ok(shares)) => {
                 assert_eq!(shares, quote, "deposit differs from its preview");
+                assert_eq!(cash - self.cash(user), assets);
                 let worth = self.vault.preview_redeem(&shares);
                 assert!(worth <= assets, "deposit of {assets} is worth {worth}");
             }
@@ -173,14 +189,22 @@ impl Fixture {
         }
     }
 
-    fn mint(&self, user: &Address, value: u16) {
+    fn mint(&self, user: &Address, value: u16, bounded: bool) {
         let shares = pick(value, self.vault.convert_to_shares(&MAX_AMOUNT));
         let quote = self.vault.preview_mint(&shares);
         self.fund(user, quote);
         let fits = quote <= self.vault.max_deposit(user);
-        match self.vault.try_mint(&shares, user, user, user) {
+        assert_eq!(fits, shares <= self.vault.max_mint(user));
+        let cash = self.cash(user);
+        let result = if bounded {
+            self.vault.try_mint_max(&shares, &quote, user, user, user)
+        } else {
+            self.vault.try_mint(&shares, user, user, user)
+        };
+        match result {
             Ok(Ok(assets)) => {
                 assert_eq!(assets, quote, "mint differs from its preview");
+                assert_eq!(cash - self.cash(user), assets);
                 let worth = self.vault.preview_redeem(&shares);
                 assert!(worth <= assets, "mint for {assets} is worth {worth}");
             }
@@ -188,7 +212,7 @@ impl Fixture {
         }
     }
 
-    fn withdraw(&self, user: &Address, value: u16) {
+    fn withdraw(&self, user: &Address, value: u16, bounded: bool) {
         let max = self.vault.max_withdraw(user);
         if max == 0 {
             return;
@@ -196,21 +220,48 @@ impl Fixture {
         let (assets, held) = (pick(value, max), self.vault.balance(user));
         let quote = self.vault.preview_withdraw(&assets);
         let cash = self.cash(user);
-        let shares = self.vault.withdraw(&assets, user, user, user);
+        let shares = if bounded {
+            self.vault.withdraw_max(
+                &assets,
+                &quote,
+                user,
+                user,
+                user,
+                &(self.cash(&self.id) >= assets),
+            )
+        } else {
+            self.vault.withdraw(&assets, user, user, user)
+        };
         assert_eq!(shares, quote, "withdraw differs from its preview");
         assert_eq!(held - self.vault.balance(user), shares);
         assert_eq!(self.cash(user) - cash, assets);
     }
 
-    fn redeem(&self, user: &Address, value: u16) {
+    fn redeem(&self, user: &Address, value: u16, bounded: bool) {
         let max = self.vault.max_redeem(user);
+        if max == 0 {
+            return;
+        }
+        assert!(max <= self.vault.balance(user));
+        assert!(self.vault.preview_redeem(&max) > 0, "zero-payout maximum");
         let shares = pick(value, max);
         let quote = self.vault.preview_redeem(&shares);
-        if max == 0 || quote == 0 {
+        if quote == 0 {
             return;
         }
         let cash = self.cash(user);
-        let assets = self.vault.redeem(&shares, user, user, user);
+        let assets = if bounded {
+            self.vault.redeem_min(
+                &shares,
+                &quote,
+                user,
+                user,
+                user,
+                &(self.cash(&self.id) >= quote),
+            )
+        } else {
+            self.vault.redeem(&shares, user, user, user)
+        };
         assert_eq!(assets, quote, "redeem differs from its preview");
         assert_eq!(self.cash(user) - cash, assets);
     }
@@ -224,7 +275,21 @@ impl Fixture {
                 delta: if out { -amount } else { amount },
             },
         ];
-        let _ = self.vault.try_reallocate(&self.admin, &legs);
+        let before = (
+            self.cash(&self.id),
+            self.vault.total_supply(),
+            self.vault.total_assets(),
+        );
+        if !matches!(self.vault.try_reallocate(&self.admin, &legs), Ok(Ok(_))) {
+            assert_eq!(
+                before,
+                (
+                    self.cash(&self.id),
+                    self.vault.total_supply(),
+                    self.vault.total_assets()
+                )
+            );
+        }
     }
 
     fn borrow(&mut self, hub: usize, size: u8) {
@@ -270,8 +335,20 @@ impl Fixture {
         assert!(apr.before_fees >= 0 && apr.after_fees <= apr.before_fees + 1);
         let accounts = state.accounts;
         assert_eq!(accounts.len(), nft.balance(&self.id), "account not tracked");
-        for (_, account) in accounts.iter() {
-            assert_eq!(nft.owner_of(&(account as u32)), self.id);
+        let controller = self.t.ctrl_client();
+        for (spoke, account) in accounts.iter() {
+            assert_eq!(nft.owner_of(&u32::try_from(account).unwrap()), self.id);
+            assert_eq!(controller.get_account_attributes(&account).spoke_id, spoke);
+            let (supplies, debts) = controller.get_account_positions(&account);
+            assert!(!supplies.is_empty() && debts.is_empty());
+            for (key, position) in supplies.iter() {
+                assert!(position.scaled_amount > 0);
+                assert_eq!(key.asset, self.usdc);
+                assert!(state
+                    .markets
+                    .iter()
+                    .any(|m| m.id.spoke_id == spoke && m.id.hub_id == key.hub_id));
+            }
         }
         assert_pool_accounting(&self.t, &["USDC", "ETH"]);
     }
@@ -280,6 +357,21 @@ impl Fixture {
     fn assert_all_can_leave(&mut self) {
         self.repay_all();
         self.t.advance_time(15 * DAY);
+        // For deliberately tight windows, settle a quoted partial exit,
+        // verify its payout, then pass the normal timelock to disable the limit.
+        // Keep the whole-exit assertion below for every configuration.
+        if self.vault.get_state().withdraw_limit.floor == U {
+            for user in self.users.clone() {
+                self.redeem(&user, u16::MAX, true);
+            }
+            self.assert_books();
+            let id = self.vault.submit_action(
+                &self.admin,
+                &Action::SetWithdrawLimit(WithdrawLimit { bps: 0, floor: 0 }),
+            );
+            self.t.advance_time(DAY);
+            self.vault.execute_action(&id);
+        }
         let holders = self.users.iter().chain(&self.recipients);
         for user in holders {
             let shares = self.vault.balance(user);
@@ -296,7 +388,14 @@ impl Fixture {
     }
 }
 
-fuzz_target!(|data: &[u8]| {
+#[cfg(not(test))]
+fuzz_target!(|data: &[u8]| run(data));
+
+#[cfg(test)]
+#[path = "vault/replay.rs"]
+mod replay;
+
+fn run(data: &[u8]) {
     let mut chunks = data
         .as_chunks::<OP_WIDTH>()
         .0
@@ -309,26 +408,36 @@ fuzz_target!(|data: &[u8]| {
     }
 
     let mut f = setup(config);
+    f.start(config[3]);
     for [kind, who, high, low] in ops {
         let value = u16::from_be_bytes([high, low]);
         let user = f.users[usize::from(who) % USERS].clone();
         let hub = usize::from(who & 1);
         let before = f.price();
         let op = match kind % 12 {
+            1 if who & 64 != 0 && f.vault.balance(&user) > 0 => {
+                let held = f.vault.balance(&user);
+                let amount = pick(value, held);
+                let cash = f.cash(&user);
+                f.vault.burn(&user, &amount);
+                assert_eq!(f.vault.balance(&user), held - amount);
+                assert_eq!(f.cash(&user), cash);
+                "burn"
+            }
             0 | 1 => {
-                f.deposit(&user, value);
+                f.deposit(&user, value, who & 128 != 0);
                 "deposit"
             }
             2 => {
-                f.mint(&user, value);
+                f.mint(&user, value, who & 128 != 0);
                 "mint"
             }
             3 => {
-                f.withdraw(&user, value);
+                f.withdraw(&user, value, who & 128 != 0);
                 "withdraw"
             }
             4 => {
-                f.redeem(&user, value);
+                f.redeem(&user, value, who & 128 != 0);
                 "redeem"
             }
             5 | 6 => {
@@ -365,4 +474,4 @@ fuzz_target!(|data: &[u8]| {
         f.assert_books();
     }
     f.assert_all_can_leave();
-});
+}

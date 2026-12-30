@@ -54,7 +54,7 @@ SHELL := /bin/bash
         mutants-controller-core mutants-controller-context mutants-controller-positions \
         mutants-controller-strategies mutants-controller-views \
         mutants-aggregator mutants-oracle-adapter mutants-swap-aggregator \
-        mutants-defindex-strategy mutants-position-nft mutants-vault \
+        mutants-defindex-strategy mutants-position-nft mutants-vault test-vault-seeds \
         fuzz fuzz-contract fuzz-one fuzz-build fuzz-seed-corpus fuzz-wasm \
         fuzz-coverage fuzz-coverage-all fuzz-coverage-one fuzz-coverage-clean \
         proptest proptest-one proptest-build \
@@ -1152,16 +1152,17 @@ mutants-position-nft: _mutants-check
 mutants-curator: _mutants-check
 	$(call run_mutants_unit,--package curator --test-package curator)
 
-# The vault, its factory, and its gate. Their flow tests are the `vault` binary
-# of test-harness, so the first pass builds and runs only that binary. It
-# catches most mutants; the unit tests then see only the rest. The `--package`
-# argument also reaches the clean-tree baseline, which would otherwise look for
-# the binary in the vault packages alone.
+# First run the vault harness. Retry survivors with vault units and the
+# standalone factory and gate tests. Explicit Cargo packages keep the clean
+# baseline valid even when a shard has survivors in only one package.
 mutants-vault: _mutants-harness-prepare
 	$(call run_mutants_two_pass,--package xoxno-vault --package xoxno-vault-factory \
 		--package xoxno-vault-gate,\
 		--test-package test-harness --cargo-arg=--package=test-harness --cargo-arg=--test=vault,\
-		--test-package xoxno-vault $(MUTANTS_LIB_ARGS) $(MUTANTS_UNIT_TOOL_ARGS))
+		--test-package xoxno-vault --test-package xoxno-vault-factory --test-package xoxno-vault-gate \
+		--cargo-arg=--package=xoxno-vault --cargo-arg=--package=xoxno-vault-factory \
+		--cargo-arg=--package=xoxno-vault-gate --cargo-arg=--lib --cargo-arg=--test=config \
+		--cargo-arg=--test=gate $(MUTANTS_UNIT_TOOL_ARGS))
 
 
 
@@ -1266,6 +1267,13 @@ fuzz-wasm:
 	done
 
 
+
+# Compare successful native dispatches from every seed with the compiled ABI.
+test-vault-seeds:
+	@set -eu; spec=$$(mktemp); trap 'rm -f "$$spec"' EXIT; \
+	stellar contract info interface --wasm "$(MUTANTS_VAULT_WASM)" --output json > "$$spec"; \
+	$(MUTANTS_ENV) VAULT_SPEC_JSON="$$spec" cargo test --locked --manifest-path $(FUZZ_DIR)/Cargo.toml \
+		--features seed-corpus --bin vault --bin seed_corpus -- --nocapture
 
 fuzz-seed-corpus:
 	@cd $(FUZZ_DIR) && cargo run --release --features seed-corpus --bin seed_corpus -- --output corpus

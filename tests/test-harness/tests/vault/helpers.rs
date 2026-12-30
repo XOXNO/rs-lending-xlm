@@ -140,8 +140,7 @@ pub fn two_hubs() -> (Fixture, Address, u32) {
     let second = v.open_hub(1000.0);
     v.list(1, 1_000_000 * U);
     v.list(second, 1_000_000 * U);
-    let holder = v.user(2000 * U);
-    v.deposit(&holder, 2000 * U);
+    let holder = v.depositor(2000 * U);
     v.allocate(1, 1000 * U);
     v.allocate(second, 1000 * U);
     (v, holder, second)
@@ -155,6 +154,13 @@ impl Fixture {
     pub fn user(&self, amount: i128) -> Address {
         let user = Address::generate(&self.t.env);
         StellarAssetClient::new(&self.t.env, &self.usdc).mint(&user, &amount);
+        user
+    }
+
+    /// Funds a fresh user and deposits their full balance.
+    pub fn depositor(&self, amount: i128) -> Address {
+        let user = self.user(amount);
+        self.deposit(&user, amount);
         user
     }
 
@@ -187,7 +193,12 @@ impl Fixture {
 
     pub fn nft_owner(&self, account_id: u64) -> Option<Address> {
         let nft = PositionNftClient::new(&self.t.env, &self.t.position_nft);
-        nft.try_owner_of(&(account_id as u32)).ok()?.ok()
+        let missing = Error::from_contract_error(200); // Position NFT NonExistentToken
+        match nft.try_owner_of(&u32::try_from(account_id).unwrap()) {
+            Ok(Ok(owner)) => Some(owner),
+            Err(Ok(error)) if error == missing => None,
+            other => panic!("unexpected NFT owner result: {other:?}"),
+        }
     }
 
     pub fn nft_count(&self) -> u32 {

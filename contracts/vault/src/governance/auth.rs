@@ -49,5 +49,8 @@ impl State {
 
     pub(crate) fn require_whitelisted(&self, e: &Env, user: &Address) {
         assert_with_error!(e, self.may_hold(e, user), VaultError::NotWhitelisted);
+        if self.settings.whitelist_enabled {
+            crate::storage::renew_whitelist(e, user);
+        }
     }
 }

@@ -7,6 +7,8 @@ use xoxno_vault::{Action, Allocation, VaultError};
 
 use crate::helpers::{assert_vault_error, hub, two_hubs, vault, vault_on, Fixture, DAY, U};
 
+mod nft;
+
 #[test]
 fn a_withdrawal_skips_a_market_at_its_utilization_ceiling() {
     let (mut v, holder, _) = two_hubs();
@@ -43,8 +45,7 @@ fn a_sole_holder_can_always_exit_in_full() {
             v.open_hub(1000.0),
             v.open_hub(1000.0),
         ];
-        let user = v.user(4000 * U);
-        v.deposit(&user, 4000 * U);
+        let user = v.depositor(4000 * U);
         v.t.supply(BOB, "ETH", 1000.0);
         let account = v.t.account_id(BOB);
         for (i, id) in hubs.into_iter().enumerate() {
@@ -91,6 +92,50 @@ fn a_funded_market_cannot_leave_the_books() {
 }
 
 #[test]
+fn delisting_waits_for_a_fractional_position_to_close() {
+    let mut v = vault();
+    v.list(1, 1000 * U);
+    v.depositor(1000 * U);
+    v.allocate(1, 1000 * U);
+    v.borrow_usdc(500.0);
+    let c = v.c();
+    let account = c.get_state().accounts.get_unchecked(1);
+    let key = HubAssetKey {
+        hub_id: 1,
+        asset: v.usdc.clone(),
+    };
+    // Wait until the controller's half-up value exceeds the vault's floor.
+    // Withdrawing the floor then leaves a positive fraction of an asset unit.
+    for _ in 0..32 {
+        v.t.advance_time(3607);
+        if v.t.ctrl_client().get_collateral_amount(&account, &key) > c.total_assets() {
+            break;
+        }
+    }
+    let ctrl = v.t.ctrl_client();
+    let payout = c.total_assets();
+    assert_eq!(ctrl.get_collateral_amount(&account, &key), payout + 1);
+    c.decrease_cap(&v.guardian, &hub(1), &0);
+    v.allocate(1, -payout);
+    assert_eq!(v.balance(&v.id), c.total_assets());
+    let (supplies, _) = ctrl.get_account_positions(&account);
+    assert!(supplies.get_unchecked(key).scaled_amount > 0);
+    assert_vault_error(
+        c.try_remove_market(&v.curator, &hub(1)),
+        VaultError::MarketNotEmpty,
+    );
+    assert_eq!(c.get_state().accounts.get(1), Some(account));
+    assert_eq!(v.nft_owner(account), Some(v.id.clone()));
+
+    v.allocate(1, i128::MIN);
+    assert!(!ctrl.account_exists(&account));
+    assert_eq!(v.nft_owner(account), None);
+    assert!(c.get_state().accounts.is_empty());
+    c.remove_market(&v.curator, &hub(1));
+    assert_eq!(c.total_assets(), payout);
+}
+
+#[test]
 fn the_account_nft_follows_the_positions() {
     let (v, holder, second) = two_hubs();
     let account = |v: &Fixture| v.c().get_state().accounts.get(1);
@@ -100,6 +145,9 @@ fn the_account_nft_follows_the_positions() {
 
     // Two hubs of one spoke share the account. Closing one keeps it.
     v.allocate(1, i128::MIN);
+    v.c().decrease_cap(&v.guardian, &hub(1), &0);
+    v.c().remove_market(&v.curator, &hub(1));
+    assert!(v.t.ctrl_client().account_exists(&first));
     assert_eq!(account(&v), Some(first));
     assert_eq!(v.nft_owner(first), Some(v.id.clone()));
 
@@ -108,8 +156,7 @@ fn the_account_nft_follows_the_positions() {
     assert_eq!(v.nft_owner(first), None);
     assert_eq!(v.nft_count(), 0);
 
-    let user = v.user(100 * U);
-    v.deposit(&user, 100 * U);
+    let user = v.depositor(100 * U);
     v.allocate(second, 100 * U);
     let next = account(&v).unwrap();
     assert_ne!(next, first);
@@ -122,8 +169,7 @@ fn the_account_nft_follows_the_positions() {
 fn an_allocator_stays_within_caps_and_the_idle_reserve() {
     let mut v = vault();
     v.list(1, 500 * U);
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    v.depositor(1000 * U);
     v.settings(|s| s.min_idle_reserve = 600 * U);
     let c = v.c();
 
@@ -167,8 +213,7 @@ fn a_rebalance_withdraws_before_it_supplies() {
 fn the_vault_authorizes_the_pool_transfer_itself() {
     let mut v = vault();
     v.list(1, 1000 * U);
-    let user = v.user(100 * U);
-    v.deposit(&user, 100 * U);
+    v.depositor(100 * U);
     let legs = v.leg(1, 100 * U);
     // Only the allocator signs. Mocked authorization would hide a missing
     // `authorize_as_current_contract`.
@@ -189,9 +234,12 @@ fn the_vault_authorizes_the_pool_transfer_itself() {
 #[test]
 fn a_controller_rejection_has_its_own_error() {
     let (v, _, _) = two_hubs();
+    let accounts = v.c().get_state().accounts;
     v.t.set_spoke_asset_paused("USDC", true);
     let result = v.c().try_reallocate(&v.allocator, &v.leg(1, -U));
     assert_vault_error(result, VaultError::MarketRejected);
+    assert_eq!(v.c().get_state().accounts, accounts);
+    assert_eq!(v.nft_owner(accounts.get_unchecked(1)), Some(v.id.clone()));
 }
 
 #[test]
@@ -249,8 +297,7 @@ fn a_backing_shortfall_blocks_entry_but_not_exit() {
     v.c().withdraw(&(100 * U), &holder, &holder, &holder);
 }
 
-#[test]
-fn spokes_of_one_hub_share_its_liquidity() {
+fn two_spokes() -> (Fixture, MarketId) {
     let mut v = vault();
     let second = v.t.ctrl_client().add_spoke();
     v.t.add_asset_to_spoke("USDC", second, true, true, 7500, 8000, 500);
@@ -261,8 +308,35 @@ fn spokes_of_one_hub_share_its_liquidity() {
     v.list(1, 1_000_000 * U);
     let curator = v.curator.clone();
     v.run(&curator, Action::RaiseCap(market.clone(), 1_000_000 * U));
-    let user = v.user(2000 * U);
-    v.deposit(&user, 2000 * U);
+    (v, market)
+}
+
+#[test]
+fn an_empty_spoke_cannot_hide_a_funded_spoke_on_the_same_hub() {
+    let (v, market) = two_spokes();
+    let user = v.depositor(1000 * U);
+    let e = &v.t.env;
+    let leg = Allocation {
+        market: market.clone(),
+        delta: 1000 * U,
+    };
+    let c = v.c();
+    c.reallocate(&v.allocator, &vec![e, leg]);
+    let shares = c.balance(&user);
+    let payout = c.preview_redeem(&shares);
+    assert!(payout > 0);
+    for order in [vec![e, hub(1), market.clone()], vec![e, market, hub(1)]] {
+        c.set_withdraw_queue(&v.allocator, &order);
+        assert_eq!(c.max_withdraw(&user), payout);
+        assert_eq!(c.max_redeem(&user), shares);
+    }
+    assert_eq!(v.redeem_all(&user), payout);
+}
+
+#[test]
+fn spokes_of_one_hub_share_its_liquidity() {
+    let (mut v, market) = two_spokes();
+    let user = v.depositor(2000 * U);
     v.allocate(1, 1000 * U);
     let leg = Allocation {
         market,
@@ -296,11 +370,37 @@ fn an_exit_takes_a_part_from_every_constrained_market() {
 }
 
 #[test]
+fn missing_hubs_are_rejected_and_empty_listings_do_not_change_apr() {
+    let mut v = vault();
+    v.list(1, 1_000_000 * U);
+    let user = v.depositor(1000 * U);
+    v.allocate(1, 1000 * U);
+    let missing = v.t.create_hub();
+    let missing_action = Action::RaiseCap(hub(missing), U);
+    assert_vault_error(
+        v.c().try_submit_action(&v.curator, &missing_action),
+        VaultError::MarketRejected,
+    );
+    let action = Action::RaiseCap(hub(v.open_hub(0.0)), U);
+    let id = v.c().submit_action(&v.curator, &action);
+    v.t.advance_time(DAY);
+    v.borrow_usdc(1874.0);
+    let c = v.c();
+    let before = c.get_apr();
+    assert!(before.before_fees > 0);
+    c.execute_action(&id);
+    assert_eq!(c.get_apr(), before);
+    v.t.advance_time(30 * DAY);
+    assert_eq!(v.c().max_withdraw(&user), 0);
+    v.c().withdraw(&1000, &user, &user, &user);
+    assert_eq!(v.balance(&user), 1000);
+}
+
+#[test]
 fn an_exit_accrues_the_market_when_the_estimate_finds_no_room() {
     let mut v = vault();
     v.list(1, 1_000_000 * U);
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    let user = v.depositor(1000 * U);
     v.allocate(1, 1000 * U);
     // Pending protocol revenue is all that keeps the market below its ceiling.
     v.borrow_usdc(1874.0);
@@ -322,8 +422,7 @@ fn the_only_supplier_of_an_idle_market_can_leave_it() {
     let mut v = vault();
     let empty = v.open_hub(0.0);
     v.list(empty, 1000 * U);
-    let user = v.user(100 * U);
-    v.deposit(&user, 100 * U);
+    let user = v.depositor(100 * U);
     v.allocate(empty, 100 * U);
     assert_eq!(v.c().max_withdraw(&user), v.value(&user));
     assert!(v.redeem_all(&user) >= 100 * U - 1);
@@ -339,8 +438,7 @@ fn a_market_without_a_utilization_limit_pays_all_its_cash() {
         .build();
     let mut v = vault_on(t, |_, _| {});
     v.list(1, 10_000 * U);
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    let user = v.depositor(1000 * U);
     v.allocate(1, 1000 * U);
     v.borrow_usdc(1900.0);
     let pool = v.c().get_state().pool;
@@ -354,8 +452,7 @@ fn a_market_without_a_utilization_limit_pays_all_its_cash() {
 fn the_reported_maximum_always_executes_under_a_utilization_limit() {
     let mut v = vault();
     v.list(1, 1_000_000 * U);
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    let user = v.depositor(1000 * U);
     v.allocate(1, 1000 * U);
     v.borrow_usdc(1300.0);
     for step in 0..40u64 {
@@ -368,5 +465,49 @@ fn the_reported_maximum_always_executes_under_a_utilization_limit() {
         let back = v.balance(&user);
         v.deposit(&user, back);
         v.allocate(1, back);
+    }
+}
+
+proptest::proptest! {
+    #![proptest_config(crate::vault_cases::config(24))]
+    #[test]
+    fn split_allocations_respect_the_tighter_cap_and_idle_floor(
+        assets in U..=1000 * U,
+        absolute in 1_i128..=1000 * U,
+        bps in 0_u32..=10_000,
+        idle_bps in 0_i128..=10_000,
+    ) {
+        let mut v = vault();
+        v.list(1, absolute);
+        let c = v.c();
+        if bps < 10_000 {
+            c.decrease_cap_bps(&v.guardian, &hub(1), &bps);
+        }
+        let idle = assets * idle_bps / 10_000;
+        v.settings(|s| s.min_idle_reserve = idle);
+        let holder = v.depositor(assets);
+        let cap = absolute.min(assets * i128::from(bps) / 10_000);
+        let allowed = cap.min(assets - idle);
+        let split = |total: i128| {
+            let mut legs = v.leg(1, total / 2);
+            legs.push_back(Allocation { market: hub(1), delta: total - total / 2 });
+            legs
+        };
+        // If the second leg exceeds the budget, the first must roll back too.
+        if allowed < assets {
+            let error = if cap == allowed {
+                VaultError::SupplyCapExceeded
+            } else {
+                VaultError::MinIdleReserveBreached
+            };
+            assert_vault_error(c.try_reallocate(&v.allocator, &split(allowed + 1)), error);
+            assert_eq!(v.balance(&v.id), assets);
+            assert_eq!(v.nft_count(), 0);
+        }
+        c.reallocate(&v.allocator, &split(allowed));
+        assert_eq!(v.balance(&v.id), assets - allowed);
+        assert_eq!(c.total_assets(), assets);
+        assert_eq!(v.redeem_all(&holder), assets);
+        assert_eq!(v.nft_count(), 0);
     }
 }

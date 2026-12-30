@@ -630,6 +630,9 @@ fn pack_flow_strategy(_f: &ExtractedFields) -> Vec<Vec<u8>> {
 fn pack_vault(_f: &ExtractedFields) -> Vec<Vec<u8>> {
     let seq = |chunks: &[[u8; 4]]| chunks.concat();
     vec![
+        include_bytes!("../../seeds/vault/shares").to_vec(),
+        include_bytes!("../../seeds/vault/governance").to_vec(),
+        include_bytes!("../../seeds/vault/relist").to_vec(),
         // Every operation, with every fee.
         seq(&[
             [0x7f, 30, 0x30, 0],

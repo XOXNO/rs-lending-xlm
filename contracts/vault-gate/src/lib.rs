@@ -44,10 +44,15 @@ impl XoxnoVaultGate {
 
     /// Replaces the checks and the admin. Admin only.
     pub fn set_config(e: Env, config: GateConfig) {
-        load(&e)
+        let current = load(&e)
             .admin
-            .unwrap_or_else(|| panic_with_error!(&e, GateError::Fixed))
-            .require_auth();
+            .unwrap_or_else(|| panic_with_error!(&e, GateError::Fixed));
+        current.require_auth();
+        if let Some(next) = &config.admin {
+            if *next != current {
+                next.require_auth();
+            }
+        }
         validate_config(&e, &config);
         save(&e, config);
     }

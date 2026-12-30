@@ -49,8 +49,7 @@ fn config(exit_fee: u32, limits: bool) -> Fixture {
 fn hostile_amounts_never_move_the_books() {
     for (fee, limits) in [(0, false), (100, false), (100, true)] {
         let v = config(fee, limits);
-        let victim = v.user(1000 * U);
-        v.deposit(&victim, 1000 * U);
+        let victim = v.depositor(1000 * U);
         let bot = v.bot(1000 * U);
         assert_eq!(v.chain(&bot, &[(0, 100 * U)]), 1);
         v.donate(12_345_678);
@@ -71,8 +70,7 @@ fn hostile_amounts_never_move_the_books() {
 fn hostile_amounts_in_the_share_token_move_nothing() {
     let v = config(0, false);
     let e = &v.t.env;
-    let victim = v.user(1000 * U);
-    v.deposit(&victim, 1000 * U);
+    let victim = v.depositor(1000 * U);
     let bot = v.bot(1000 * U);
     v.chain(&bot, &[(0, 100 * U)]);
     let before = books(&v, &victim, &bot);

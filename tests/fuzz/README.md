@@ -62,7 +62,7 @@ libFuzzer targets live in `tests/fuzz/fuzz_targets/<target>.rs` ([Targets](#targ
 | `aggregator` | Arbitrary prices, ages, tolerances and sanity bands on single and dual sources: per-feed staleness ceiling, tolerance disagreement, sanity band |
 | `oracle_sources` | Every provider (Reflector spot and TWAP, RedStone, Xoxno, Chainlink) and source shape (feed, scaled, Aquarius constant-product and stable LP, dual blends) with injected faults, via `set_oracle` and `seed_oracle` |
 | `xoxno_oracle` | XOXNO oracle against a reference model of signers, config, submissions, aggregates and history |
-| `vault` | Vault deposits, mints, withdrawals, redemptions, reallocations, donations, fees, limits and pauses over two hubs with a borrower: no operation lowers the share price, results equal previews, an exit within its limit succeeds, every share has a holder, and every holder can leave |
+| [`vault`](../../contracts/vault/tests/TESTING.md) | Two lending hubs and a borrower. Checks bounded and standard flows, transfers and burns, governance, fees, limits, pauses, recovery, NFT ownership and final exits. Run `make test-vault-seeds` with prebuilt fixtures to compare seed dispatches with the compiled ABI. |
 
 ## Corpus and regressions
 

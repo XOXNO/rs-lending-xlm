@@ -11,8 +11,7 @@ fn assets_present_before_the_first_deposit_pay_no_performance_fee() {
     for dust in [0, 1, 9, 5 * U] {
         let mut v = vault_with(|p, _| p.fees.perf_fee_bps = 2000);
         v.donate(dust);
-        let user = v.user(1000 * U);
-        v.deposit(&user, 1000 * U);
+        let user = v.depositor(1000 * U);
         v.t.advance_time(5);
         v.c().harvest_fees();
         let back = v.redeem_all(&user);
@@ -23,16 +22,14 @@ fn assets_present_before_the_first_deposit_pay_no_performance_fee() {
 #[test]
 fn a_same_ledger_donation_after_a_full_exit_charges_no_principal() {
     let mut v = vault_with(|p, _| p.fees.perf_fee_bps = 2000);
-    let first = v.user(1000 * U);
-    v.deposit(&first, 1000 * U);
+    let first = v.depositor(1000 * U);
     v.t.advance_time(5);
     v.redeem_all(&first);
     assert_eq!(v.c().total_supply(), 0);
     // Assets that belong to no holder.
     v.donate(U);
 
-    let next = v.user(1000 * U);
-    v.deposit(&next, 1000 * U);
+    let next = v.depositor(1000 * U);
     v.t.advance_time(5);
     v.c().harvest_fees();
     let back = v.redeem_all(&next);
@@ -46,8 +43,7 @@ fn a_gain_pays_the_performance_fee_once() {
         p.fees.perf_partner_bps = 5000;
         proto.fee.share_bps = 1000;
     });
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    let user = v.depositor(1000 * U);
     v.donate(100 * U);
     v.c().harvest_fees();
     v.t.advance_time(5);
@@ -67,8 +63,7 @@ fn a_gain_pays_the_performance_fee_once() {
 #[test]
 fn a_loss_must_recover_before_a_performance_fee() {
     let mut v = vault_with(|p, _| p.fees.perf_fee_bps = 2000);
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    v.depositor(1000 * U);
     // Moves assets out to simulate a market loss.
     let token = soroban_sdk::token::TokenClient::new(&v.t.env, &v.usdc);
     token.transfer(&v.id, &v.owner, &(100 * U));
@@ -85,8 +80,7 @@ fn the_hurdle_exempts_gains_below_it() {
         p.fees.perf_fee_bps = 2000;
         p.fees.hurdle_rate_bps = 1000;
     });
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    v.depositor(1000 * U);
     v.t.advance_time(days(365));
     v.donate(90 * U);
     v.c().harvest_fees();
@@ -102,8 +96,7 @@ fn the_hurdle_exempts_gains_below_it() {
 fn the_management_fee_does_not_depend_on_harvest_cadence() {
     for harvests in [1, 12, 365] {
         let mut v = vault_with(|p, _| p.fees.mgmt_fee_bps = 200);
-        let user = v.user(1000 * U);
-        v.deposit(&user, 1000 * U);
+        v.depositor(1000 * U);
         for _ in 0..harvests {
             v.t.advance_time(days(365) / harvests);
             v.c().harvest_fees();
@@ -132,8 +125,7 @@ fn the_protocol_floor_applies_when_the_curator_charges_nothing() {
             ..proto.fee.clone()
         }
     });
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    v.depositor(1000 * U);
     v.donate(100 * U);
     v.c().harvest_fees();
     let state = v.c().get_state();
@@ -149,8 +141,7 @@ fn hurdle_and_floor(gain: i128) -> Fixture {
         p.fees.hurdle_rate_bps = 1000;
         proto.fee.perf_floor_bps = 500;
     });
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    v.depositor(1000 * U);
     v.t.advance_time(days(365));
     v.donate(gain);
     v.c().harvest_fees();
@@ -225,8 +216,7 @@ fn an_exit_fee_recipient_that_cannot_hold_the_asset_blocks_nobody() {
             "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
         );
     });
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    let user = v.depositor(1000 * U);
     assert_eq!(v.redeem_all(&user), 990 * U);
     let fee = v.value(&v.c().get_fees().partner_recipient);
     assert!((fee - 10 * U).abs() <= 2, "{fee}");
@@ -272,8 +262,7 @@ fn a_management_and_a_performance_fee_fall_due_together() {
 #[test]
 fn a_recipient_with_no_share_gets_no_mint_event() {
     let v = vault_with(|p, _| p.fees.perf_fee_bps = 2000);
-    let user = v.user(1000 * U);
-    v.deposit(&user, 1000 * U);
+    v.depositor(1000 * U);
     v.donate(100 * U);
     v.c().harvest_fees();
     // The curator mint and `FeesAccrued`.
@@ -296,10 +285,185 @@ fn an_exit_pays_exactly_its_fee_to_the_partner() {
 #[test]
 fn an_exit_without_a_fee_publishes_no_fee() {
     let v = vault();
-    let user = v.user(U);
-    v.deposit(&user, U);
+    let user = v.depositor(U);
     v.redeem_all(&user);
     // The share burn and the withdrawal.
     let events = v.t.env.events().all().filter_by_contract(&v.id);
     assert_eq!(events.events().len(), 2);
+}
+
+#[test]
+fn three_years_of_dilution_preserve_assets_and_reconcile_every_holder() {
+    let mut v = vault_with(|p, protocol| {
+        p.fees.mgmt_fee_bps = 200;
+        p.fees.perf_fee_bps = 2000;
+        p.fees.hurdle_rate_bps = 500;
+        p.fees.mgmt_partner_bps = 2500;
+        p.fees.perf_partner_bps = 3000;
+        protocol.fee.share_bps = 2000;
+        protocol.fee.perf_floor_bps = 500;
+    });
+    let first = v.depositor(1000 * U);
+    let second = v.depositor(500 * U);
+    let s = v.c().get_state();
+    let holders = [
+        first,
+        second,
+        s.fees.partner_recipient,
+        s.fees.curator_recipient,
+        s.protocol_fee.recipient,
+    ];
+    for month in 1..=36 {
+        v.t.advance_time(days(if month % 12 == 0 { 35 } else { 30 }));
+        if month % 3 == 0 {
+            v.donate(50 * U);
+        }
+        let expected = 1500 * U + (month / 3) * 50 * U;
+        let quote = v.c().preview_redeem(&v.c().balance(&holders[0]));
+        v.c().harvest_fees();
+        assert_eq!(quote, v.c().preview_redeem(&v.c().balance(&holders[0])));
+        let supply = v.c().total_supply();
+        v.c().harvest_fees();
+        assert_eq!(v.c().total_supply(), supply);
+        assert_eq!(v.c().total_assets(), expected);
+        assert_eq!(
+            holders.iter().map(|h| v.c().balance(h)).sum::<i128>(),
+            supply
+        );
+        let claims = holders.iter().map(|h| v.value(h)).sum::<i128>();
+        assert!((0..=6).contains(&(expected - claims)));
+    }
+}
+
+#[test]
+fn same_ledger_harvest_reserves_the_next_ledgers_writes_without_mint_events() {
+    let mut v = vault_with(|p, protocol| {
+        p.fees.mgmt_fee_bps = 500;
+        p.fees.mgmt_partner_bps = 2500;
+        protocol.fee.share_bps = 2000;
+    });
+    v.depositor(100 * U);
+    let initial = v.c().total_supply();
+    v.c().harvest_fees();
+    let simulated = v.t.env.cost_estimate().resources();
+    assert!(v
+        .t
+        .env
+        .events()
+        .all()
+        .filter_by_contract(&v.id)
+        .events()
+        .is_empty());
+    assert_eq!(v.c().total_supply(), initial);
+    v.t.advance_time(5);
+    v.c().harvest_fees();
+    let included = v.t.env.cost_estimate().resources();
+    assert_eq!(simulated.write_entries, included.write_entries);
+    assert!(v.c().total_supply() > initial);
+}
+
+proptest::proptest! {
+    #![proptest_config(crate::vault_cases::config(24))]
+    #[test]
+    fn fee_splits_and_net_quotes_match_integer_accounting(
+        principal in 1_i128..=1000 * U,
+        gain in 0_i128..=500 * U,
+        rate in 0_u32..=3000,
+        floor in 0_u32..=3000,
+        protocol in 0_u32..=10000,
+        partner in 0_u32..=10000,
+        exit in 0_u32..=100,
+    ) {
+        let v = vault_with(|p, cfg| {
+            p.fees.perf_fee_bps = rate;
+            p.fees.perf_partner_bps = partner;
+            p.fees.exit_fee_bps = exit;
+            cfg.fee.share_bps = protocol;
+            cfg.fee.perf_floor_bps = floor;
+        });
+        let holder = v.depositor(principal);
+        if gain > 0 { v.donate(gain); }
+        let c = v.c();
+        let shares = c.balance(&holder);
+        let assets = principal + gain;
+        // The first holder starts at a unit mark. Derive the realized gain
+        // independently from the excess asset balance per virtual asset.
+        let gain_per_unit = gain * 10_i128.pow(18) / (principal + 1);
+        let taxable = gain_per_unit * principal / 10_i128.pow(18);
+        let minimum = taxable * i128::from(floor) / 10000;
+        let fee = minimum.max(taxable * i128::from(rate) / 10000);
+        let minted = fee * (shares + 1_000_000) / (assets + 1 - fee);
+        let protocol_due = (minted * minimum / fee.max(1)).max(minted * i128::from(protocol) / 10000);
+        let partner_due = (minted - protocol_due) * i128::from(partner) / 10000;
+        let gross = shares * (assets + 1) / (shares + minted + 1_000_000);
+        let net = gross * (10000 - i128::from(exit)) / 10000;
+        assert_eq!(c.preview_redeem(&shares), net);
+        c.harvest_fees();
+        let state = c.get_state();
+        assert_eq!(c.balance(&state.protocol_fee.recipient), protocol_due);
+        assert_eq!(c.balance(&state.fees.partner_recipient), partner_due);
+        assert_eq!(c.balance(&state.fees.curator_recipient), minted - protocol_due - partner_due);
+        assert_eq!(c.total_supply(), shares + minted);
+        assert_eq!(c.total_assets(), assets);
+        assert_eq!(c.preview_redeem(&shares), net);
+    }
+}
+
+#[test]
+fn wide_marks_follow_gains_above_the_old_limit() {
+    let v = vault_with(|p, _| {
+        p.decimals_offset = 10;
+        p.fees.perf_fee_bps = 2000;
+    });
+    let large = 200 * 10i128.pow(18);
+    v.donate(large);
+    let user = v.depositor(large);
+    let c = v.c();
+    let before = c.get_state();
+    assert!(before.protocol_mark > soroban_sdk::I256::from_i128(&v.t.env, i128::MAX));
+    assert_eq!(c.balance(&before.fees.curator_recipient), 0);
+    v.donate(large);
+    c.harvest_fees();
+    assert!(c.get_state().protocol_mark > before.protocol_mark);
+    assert!(c.balance(&before.fees.curator_recipient) > 0);
+    assert!(v.value(&user) > large);
+}
+
+#[test]
+fn burns_settle_pending_management_fees_on_the_original_supply() {
+    for delegated in [false, true] {
+        let mut v = vault_with(|p, _| p.fees.mgmt_fee_bps = 500);
+        let user = v.depositor(100 * U);
+        let c = v.c();
+        let shares = c.balance(&user);
+        v.t.advance_time(days(365));
+        if delegated {
+            c.approve(
+                &user,
+                &v.owner,
+                &shares,
+                &(v.t.env.ledger().sequence() + 100),
+            );
+            c.burn_from(&v.owner, &user, &shares);
+            assert_eq!(c.allowance(&user, &v.owner), 0);
+        } else {
+            c.burn(&user, &shares);
+        }
+        let fee = c.balance(&c.get_fees().curator_recipient);
+        assert!(fee > 0);
+        assert_eq!(c.total_supply(), fee);
+        assert_eq!(c.total_assets(), 100 * U);
+    }
+}
+
+#[test]
+fn a_zero_burn_leaves_unsettled_fees_and_marks_unchanged() {
+    let mut v = vault_with(|p, _| p.fees.mgmt_fee_bps = 500);
+    let user = v.depositor(100 * U);
+    let c = v.c();
+    let before = c.get_state();
+    v.t.advance_time(days(365));
+    c.burn(&user, &0);
+    assert_eq!(before, c.get_state());
+    assert_eq!(c.balance(&before.fees.curator_recipient), 0);
 }

@@ -44,8 +44,7 @@ fn a_changed_withdrawal_limit_does_not_give_back_the_used_level() {
             floor: U,
         }
     });
-    let holder = v.user(1000 * U);
-    v.deposit(&holder, 1000 * U);
+    let holder = v.depositor(1000 * U);
     v.t.advance_time(2 * DAY);
     let c = v.c();
     let ids = [500, 1000, 2500].map(|bps| {
@@ -67,8 +66,7 @@ fn a_changed_withdrawal_limit_does_not_give_back_the_used_level() {
 #[test]
 fn a_first_withdrawal_limit_starts_full_and_a_lower_one_caps_the_level() {
     let mut v = vault();
-    let holder = v.user(1000 * U);
-    v.deposit(&holder, 1000 * U);
+    let holder = v.depositor(1000 * U);
     let curator = v.curator.clone();
     for bps in [2500, 500] {
         let limit = WithdrawLimit { bps, floor: U };
@@ -114,8 +112,7 @@ fn a_replaced_curator_keeps_no_power() {
 fn an_exit_in_steps_pays_the_full_exit_fee() {
     let paid = |steps: i128| {
         let v = vault_with(|p, _| p.fees.exit_fee_bps = 100);
-        let small = v.user(100_000 * U);
-        v.deposit(&small, 100_000 * U);
+        let small = v.depositor(100_000 * U);
         let bot = v.bot(900_000 * U);
         v.chain(&bot, &[(0, 900_000 * U)]);
         let part = v.c().balance(&bot) / steps;
@@ -132,8 +129,7 @@ fn an_exit_in_steps_pays_the_full_exit_fee() {
 #[test]
 fn the_last_exit_fee_leaves_no_assets_without_an_owner() {
     let v = vault_with(|p, _| p.fees.exit_fee_bps = 100);
-    let user = v.user(1_000_000 * U);
-    v.deposit(&user, 1_000_000 * U);
+    let user = v.depositor(1_000_000 * U);
     v.redeem_all(&user);
     let partner = v.c().get_fees().partner_recipient;
     assert!((v.value(&partner) - 10_000 * U).abs() <= 1);
@@ -146,8 +142,7 @@ fn the_last_exit_fee_leaves_no_assets_without_an_owner() {
 #[test]
 fn the_vault_cannot_pay_for_new_shares() {
     let v = vault();
-    let holder = v.user(1000 * U);
-    v.deposit(&holder, 1000 * U);
+    v.depositor(1000 * U);
     let thief = v.user(0);
     let result = v.c().try_deposit(&(1000 * U), &thief, &v.id, &v.id);
     assert_vault_error(result, VaultError::InvalidAmount);

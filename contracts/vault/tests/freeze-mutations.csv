@@ -1,0 +1,916 @@
+file,line,column,mutation,shard,initial_harness,resumed_harness,standalone,previous_60_replay,detected_by_on_replay,final
+contracts/vault-factory/src/lib.rs,30,9, replace XoxnoVaultFactory::__constructor with (),3,,caught,,,,caught
+contracts/vault-factory/src/lib.rs,41,9, replace XoxnoVaultFactory::deploy_vault -> Address with Default::default(),4,,unviable,,,,unviable
+contracts/vault-factory/src/lib.rs,62,9, replace XoxnoVaultFactory::set_config with (),5,,caught,,,,caught
+contracts/vault-factory/src/lib.rs,67,9, replace XoxnoVaultFactory::get_config -> FactoryConfig with Default::default(),0,,unviable,,,,unviable
+contracts/vault-factory/src/storage.rs,16,5, replace load -> FactoryConfig with Default::default(),1,,unviable,,,,unviable
+contracts/vault-factory/src/storage.rs,20,5, replace save with (),2,,caught,,,,caught
+contracts/vault-gate/src/lib.rs,41,9, replace XoxnoVaultGate::__constructor with (),3,,caught,,,,caught
+contracts/vault-gate/src/lib.rs,47,9, replace XoxnoVaultGate::set_config with (),4,,missed,caught,,,caught
+contracts/vault-gate/src/lib.rs,56,9, replace XoxnoVaultGate::get_config -> GateConfig with Default::default(),5,,unviable,,,,unviable
+contracts/vault-gate/src/lib.rs,64,9, replace <impl Gate for XoxnoVaultGate>::verify_identity with (),0,,caught,,,,caught
+contracts/vault-gate/src/lib.rs,72,5, replace run with (),1,,caught,,,,caught
+contracts/vault-gate/src/lib.rs,73,48, replace == with != in run,2,,missed,caught,,,caught
+contracts/vault-gate/src/lib.rs,83,41, replace == with != in run,3,,caught,,,,caught
+contracts/vault-gate/src/storage.rs,16,5, replace load -> GateConfig with Default::default(),4,,unviable,,,,unviable
+contracts/vault-gate/src/storage.rs,20,5, replace save with (),5,,caught,,,,caught
+contracts/vault-gate/src/validation.rs,10,5, replace validate_config with (),0,,missed,caught,,,caught
+contracts/vault-gate/src/validation.rs,11,9, replace && with || in validate_config,1,,missed,caught,,,caught
+contracts/vault-gate/src/validation.rs,14,46, replace <= with > in validate_config,2,,caught,,,,caught
+contracts/vault/src/accounting/fees.rs,100,29, replace += with *= in FeesAccrued::split,2,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,100,29, replace += with -= in FeesAccrued::split,1,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,100,39, replace - with + in FeesAccrued::split,5,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,100,39, replace - with / in FeesAccrued::split,0,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,100,50, replace - with + in FeesAccrued::split,3,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,100,50, replace - with / in FeesAccrued::split,4,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,105,9, replace FeesAccrued::apply with (),1,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,108,42, replace != with == in FeesAccrued::apply,4,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,109,13, replace || with && in FeesAccrued::apply,3,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,109,36, replace != with == in FeesAccrued::apply,5,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,110,13, replace || with && in FeesAccrued::apply,2,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,110,46, replace != with == in FeesAccrued::apply,0,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,111,12, delete ! in FeesAccrued::apply,1,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,118,34, replace == with != in FeesAccrued::apply,4,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,118,39, replace && with || in FeesAccrued::apply,3,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,118,62, replace == with != in FeesAccrued::apply,5,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,118,67, replace && with || in FeesAccrued::apply,2,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,118,90, replace == with != in FeesAccrued::apply,0,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,127,23, replace == with != in FeesAccrued::apply,1,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,141,15, replace > with < in mint_fee,4,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,141,15, replace > with == in mint_fee,3,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,141,15, replace > with >= in mint_fee,5,missed,missed,caught,,,caught
+contracts/vault/src/accounting/fees.rs,141,5, replace mint_fee with (),2,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,22,5, replace preview_accrual -> Accrual with Default::default(),1,unviable,,,,,unviable
+contracts/vault/src/accounting/fees.rs,29,5, replace apr -> Apr with Default::default(),2,unviable,,,,,unviable
+contracts/vault/src/accounting/fees.rs,33,29, replace - with + in apr,3,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,33,29, replace - with / in apr,4,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,34,44, replace + with * in apr,0,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,34,44, replace + with - in apr,5,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,38,69, replace - with + in apr,1,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,38,69, replace - with / in apr,2,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,43,5, replace accrue -> Accrual with Default::default(),3,unviable,,,,,unviable
+contracts/vault/src/accounting/fees.rs,44,30, replace + with * in accrue,5,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,44,30, replace + with - in accrue,4,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,45,24, replace + with * in accrue,1,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,45,24, replace + with - in accrue,0,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,56,15, replace == with != in accrue,2,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,65,53, replace * with + in accrue,3,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,65,53, replace * with / in accrue,4,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,66,60, replace - with + in accrue,5,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,66,60, replace - with / in accrue,0,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,69,18, replace += with *= in accrue,2,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,69,18, replace += with -= in accrue,1,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,71,58, replace * with + in accrue,3,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,71,58, replace * with / in accrue,4,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,78,16, replace > with < in accrue,0,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,78,16, replace > with == in accrue,5,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,78,16, replace > with >= in accrue,1,missed,missed,missed,missed,,missed
+contracts/vault/src/accounting/fees.rs,79,23, replace * with + in accrue,2,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,79,23, replace * with / in accrue,3,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,80,58, replace - with + in accrue,4,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,80,58, replace - with / in accrue,5,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,80,81, replace + with * in accrue,1,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,80,81, replace + with - in accrue,0,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,83,68, replace - with + in accrue,2,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,83,68, replace - with / in accrue,3,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,87,22, replace += with *= in accrue,5,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,87,22, replace += with -= in accrue,4,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,97,43, replace - with + in FeesAccrued::split,1,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,97,43, replace - with / in FeesAccrued::split,2,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,97,9, replace FeesAccrued::split with (),0,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,98,30, replace += with *= in FeesAccrued::split,4,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,98,30, replace += with -= in FeesAccrued::split,3,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,99,29, replace += with *= in FeesAccrued::split,0,caught,,,,,caught
+contracts/vault/src/accounting/fees.rs,99,29, replace += with -= in FeesAccrued::split,5,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,18,5, replace exit_limit -> RateLimit with Default::default(),0,unviable,,,,,unviable
+contracts/vault/src/accounting/limits.rs,36,9, replace Bucket::full -> Self with Default::default(),1,unviable,,,,,unviable
+contracts/vault/src/accounting/limits.rs,43,22, replace == with != in Bucket::level,5,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,43,9, replace Bucket::level -> i128 with -1,4,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,43,9, replace Bucket::level -> i128 with 0,2,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,43,9, replace Bucket::level -> i128 with 1,3,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,47,20, replace >= with < in Bucket::level,0,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,51,27, replace < with <= in Bucket::level,3,missed,missed,missed,missed,,missed
+contracts/vault/src/accounting/limits.rs,51,27, replace < with == in Bucket::level,1,missed,missed,caught,,,caught
+contracts/vault/src/accounting/limits.rs,51,27, replace < with > in Bucket::level,2,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,56,28, replace - with + in Bucket::level,4,missed,missed,caught,,,caught
+contracts/vault/src/accounting/limits.rs,56,28, replace - with / in Bucket::level,5,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,56,50, replace - with + in Bucket::level,0,missed,missed,caught,,,caught
+contracts/vault/src/accounting/limits.rs,56,50, replace - with / in Bucket::level,1,missed,missed,caught,,,caught
+contracts/vault/src/accounting/limits.rs,63,9, replace Bucket::carried -> Self with Default::default(),2,unviable,,,,,unviable
+contracts/vault/src/accounting/limits.rs,70,9, replace Bucket::take with (),3,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,72,34, replace - with + in Bucket::take,4,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,72,34, replace - with / in Bucket::take,5,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,76,9, replace Bucket::give with (),0,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,80,22, replace > with < in Bucket::set,3,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,80,22, replace > with == in Bucket::set,2,caught,,,,,caught
+contracts/vault/src/accounting/limits.rs,80,22, replace > with >= in Bucket::set,4,missed,missed,caught,,,caught
+contracts/vault/src/accounting/limits.rs,80,9, replace Bucket::set with (),1,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,16,5, replace checked_scale -> Option<i128> with None,5,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,16,5, replace checked_scale -> Option<i128> with Some(-1),2,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,16,5, replace checked_scale -> Option<i128> with Some(0),0,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,16,5, replace checked_scale -> Option<i128> with Some(1),1,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,17,12, replace <= with > in checked_scale,3,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,28,34, replace / with % in checked_scale,4,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,28,34, replace / with * in checked_scale,5,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,36,45, replace < with <= in checked_scale,5,missed,missed,missed,missed,,missed
+contracts/vault/src/accounting/math.rs,36,45, replace < with == in checked_scale,3,missed,missed,caught,,,caught
+contracts/vault/src/accounting/math.rs,36,45, replace < with > in checked_scale,4,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,36,50, replace != with == in checked_scale,2,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,36,58, replace < with <= in checked_scale,2,missed,missed,missed,missed,,missed
+contracts/vault/src/accounting/math.rs,36,58, replace < with == in checked_scale,0,missed,missed,caught,,,caught
+contracts/vault/src/accounting/math.rs,36,58, replace < with > in checked_scale,1,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,37,48, replace - with + in checked_scale,3,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,37,48, replace - with / in checked_scale,4,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,37,9," delete match arm (Ceil, false) in checked_scale",0,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,38,48, replace - with + in checked_scale,5,missed,missed,caught,,,caught
+contracts/vault/src/accounting/math.rs,38,48, replace - with / in checked_scale,0,missed,missed,caught,,,caught
+contracts/vault/src/accounting/math.rs,38,9," delete match arm (Floor, true) in checked_scale",1,missed,missed,caught,,,caught
+contracts/vault/src/accounting/math.rs,45,5, replace bps_floor -> i128 with -1,3,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,45,5, replace bps_floor -> i128 with 0,1,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,45,5, replace bps_floor -> i128 with 1,2,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,49,5, replace scale -> i128 with -1,0,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,49,5, replace scale -> i128 with 0,4,caught,,,,,caught
+contracts/vault/src/accounting/math.rs,49,5, replace scale -> i128 with 1,5,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,14,5, replace exit_fee -> i128 with -1,3,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,14,5, replace exit_fee -> i128 with 0,1,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,14,5, replace exit_fee -> i128 with 1,2,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,19,34, replace - with + in gross_up,1,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,19,34, replace - with / in gross_up,2,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,19,5, replace gross_up -> i128 with -1,0,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,19,5, replace gross_up -> i128 with 0,4,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,19,5, replace gross_up -> i128 with 1,5,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,24,9, replace Price::to_shares -> i128 with -1,5,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,24,9, replace Price::to_shares -> i128 with 0,3,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,24,9, replace Price::to_shares -> i128 with 1,4,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,28,9, replace Price::to_assets -> i128 with -1,2,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,28,9, replace Price::to_assets -> i128 with 0,0,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,28,9, replace Price::to_assets -> i128 with 1,1,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,33,9, replace Price::withdraw_amounts -> ExitAmounts with Default::default(),3,unviable,,,,,unviable
+contracts/vault/src/accounting/pricing.rs,43,9, replace Price::redeem_amounts -> ExitAmounts with Default::default(),4,unviable,,,,,unviable
+contracts/vault/src/accounting/pricing.rs,46,24, replace - with + in Price::redeem_amounts,5,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,46,24, replace - with / in Price::redeem_amounts,0,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,65,9, replace Price::max_exit -> Amounts with Default::default(),1,unviable,,,,,unviable
+contracts/vault/src/accounting/pricing.rs,66,17, replace == with != in Price::max_exit,3,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,66,22, replace || with && in Price::max_exit,2,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,66,31, replace == with != in Price::max_exit,4,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,69,17, replace <= with > in Price::max_exit,5,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,81,68, replace > with < in Price::max_exit,1,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,81,68, replace > with == in Price::max_exit,0,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,81,68, replace > with >= in Price::max_exit,2,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,82,61, replace - with + in Price::max_exit,3,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,82,61, replace - with / in Price::max_exit,4,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,99,37, replace * with + in Price::mark,2,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,99,37, replace * with / in Price::mark,3,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,99,9, replace Price::mark -> i128 with -1,1,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,99,9, replace Price::mark -> i128 with 0,5,caught,,,,,caught
+contracts/vault/src/accounting/pricing.rs,99,9, replace Price::mark -> i128 with 1,0,caught,,,,,caught
+contracts/vault/src/constants.rs,16,39, replace * with +,3,caught,,,,,caught
+contracts/vault/src/constants.rs,16,39, replace * with /,4,caught,,,,,caught
+contracts/vault/src/constants.rs,20,13, replace * with +,5,caught,,,,,caught
+contracts/vault/src/constants.rs,20,13, replace * with /,0,caught,,,,,caught
+contracts/vault/src/constants.rs,21,21, replace * with +,1,caught,,,,,caught
+contracts/vault/src/constants.rs,21,21, replace * with /,2,caught,,,,,caught
+contracts/vault/src/constants.rs,40,57, replace / with %,3,caught,,,,,caught
+contracts/vault/src/constants.rs,40,57, replace / with *,4,caught,,,,,caught
+contracts/vault/src/constants.rs,41,39, replace * with +,5,caught,,,,,caught
+contracts/vault/src/constants.rs,41,39, replace * with /,0,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,113,9, replace XoxnoVault::veto_action with (),3,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,121,5, replace set_market with (),4,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,134,5, replace target -> Option<&vault_interface::MarketId> with None,5,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,134,5, replace target -> Option<&vault_interface::MarketId> with Some(Box::leak(Box::new(Default::default()))),0,unviable,,,,,unviable
+contracts/vault/src/governance/actions.rs,135,9," delete match arm Action::RaiseCap(id, _) in target",1,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,136,9, delete match arm Action::Configure(m) in target,2,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,142,5, replace owner_only -> bool with false,4,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,142,5, replace owner_only -> bool with true,3,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,153,5, replace same_target -> bool with false,0,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,153,5, replace same_target -> bool with true,5,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,154,33, replace == with != in same_target,2,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,154,9," delete match arm (Some(a), Some(b)) in same_target",1,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,155,30, replace == with != in same_target,3,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,160,5, replace cancel_actions with (),4,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,168,5, replace close_action -> PendingAction with Default::default(),5,unviable,,,,,unviable
+contracts/vault/src/governance/actions.rs,24,9, replace XoxnoVault::submit_action -> u64 with 0,4,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,24,9, replace XoxnoVault::submit_action -> u64 with 1,5,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,32,27, replace != with == in XoxnoVault::submit_action,1,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,32,53, replace && with || in XoxnoVault::submit_action,0,missed,missed,caught,,,caught
+contracts/vault/src/governance/actions.rs,41,48, replace + with * in XoxnoVault::submit_action,3,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,41,48, replace + with - in XoxnoVault::submit_action,2,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,63,9, replace XoxnoVault::execute_action with (),4,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,73,19, replace < with <= in XoxnoVault::execute_action,2,missed,missed,missed,missed,,missed
+contracts/vault/src/governance/actions.rs,73,19, replace < with == in XoxnoVault::execute_action,0,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,73,19, replace < with > in XoxnoVault::execute_action,1,caught,,,,,caught
+contracts/vault/src/governance/actions.rs,73,31, replace && with || in XoxnoVault::execute_action,5,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,104,13," delete match arm (false, true) in XoxnoVault::set_paused",4,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,108,42, replace + with * in XoxnoVault::set_paused,1,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,108,42, replace + with - in XoxnoVault::set_paused,0,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,114,13," delete match arm (true, false) in XoxnoVault::set_paused",5,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,117,62, replace - with + in XoxnoVault::set_paused,2,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,117,62, replace - with / in XoxnoVault::set_paused,3,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,134,9, replace XoxnoVault::set_settings with (),4,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,137,35, replace != with == in XoxnoVault::set_settings,5,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,146,9, replace XoxnoVault::set_allocator with (),0,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,150,28, delete ! in XoxnoVault::set_allocator,5,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,150,28, replace match guard !active with false in XoxnoVault::set_allocator,2,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,150,28, replace match guard !active with true in XoxnoVault::set_allocator,1,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,153,21, replace match guard active with false in XoxnoVault::set_allocator,4,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,153,21, replace match guard active with true in XoxnoVault::set_allocator,3,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,164,9, replace XoxnoVault::set_whitelist with (),0,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,175,9, replace XoxnoVault::set_protocol_fee with (),1,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,185,9, replace XoxnoVault::set_protocol_admin with (),2,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,194,9, replace XoxnoVault::increase_timelock with (),3,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,204,9, replace XoxnoVault::set_curator with (),4,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,206,39, delete ! in XoxnoVault::set_curator,5,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,214,9, replace XoxnoVault::propose_owner with (),0,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,224,9, replace XoxnoVault::accept_owner with (),1,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,239,9, replace XoxnoVault::sweep_reward with (),2,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,251,5, replace set_delay with (),3,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,256,5, replace emit_cap with (),4,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,260,5, replace emit_role with (),5,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,274,5, replace decrease_market_cap with (),0,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,278,52, replace == with != in decrease_market_cap,1,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,31,5, replace init with (),0,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,32,66, replace + with * in init,2,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,32,66, replace + with - in init,1,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,71,9, replace XoxnoVault::decrease_cap with (),3,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,76,9, replace XoxnoVault::decrease_cap_bps with (),4,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,82,9, replace XoxnoVault::remove_market with (),5,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,86,40, replace == with != in XoxnoVault::remove_market,1,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,86,45, replace && with || in XoxnoVault::remove_market,0,caught,,,,,caught
+contracts/vault/src/governance/admin.rs,89,51, replace == with != in XoxnoVault::remove_market,2,missed,missed,caught,,,caught
+contracts/vault/src/governance/admin.rs,99,9, replace XoxnoVault::set_paused with (),3,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,13,9, replace State::require_owner with (),2,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,19,9, replace State::require_curator with (),3,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,20,31, replace == with != in State::require_curator,5,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,20,47, replace || with && in State::require_curator,4,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,20,58, replace == with != in State::require_curator,0,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,26,9, replace State::require_guardian with (),1,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,27,31, replace == with != in State::require_guardian,4,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,27,48, replace || with && in State::require_guardian,3,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,27,59, replace == with != in State::require_guardian,5,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,27,75, replace || with && in State::require_guardian,2,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,27,86, replace == with != in State::require_guardian,0,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,33,9, replace State::require_allocator with (),1,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,35,46, replace || with && in State::require_allocator,3,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,35,57, replace == with != in State::require_allocator,4,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,35,73, replace || with && in State::require_allocator,2,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,35,84, replace == with != in State::require_allocator,5,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,40,22, delete ! in State::may_hold,3,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,40,55, replace || with && in State::may_hold,2,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,40,9, replace State::may_hold -> bool with false,1,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,40,9, replace State::may_hold -> bool with true,0,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,44,13, replace && with || in State::may_hold,4,caught,,,,,caught
+contracts/vault/src/governance/auth.rs,51,9, replace State::require_whitelisted with (),5,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,19,5, replace validate_params with (),0,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,24,9, replace && with || in validate_params,1,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,26,39, replace <= with > in validate_params,2,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,30,77, replace == with != in validate_params,3,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,35,35, replace <= with > in validate_fees,4,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,35,5, replace validate_fees with (),4,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,36,30, replace <= with > in validate_fees,5,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,36,9, replace && with || in validate_fees,3,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,37,30, replace <= with > in validate_fees,0,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,37,9, replace && with || in validate_fees,2,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,38,33, replace <= with > in validate_fees,1,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,38,9, replace && with || in validate_fees,1,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,39,46, replace <= with > in validate_fees,2,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,39,9, replace && with || in validate_fees,0,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,40,46, replace <= with > in validate_fees,3,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,40,9, replace && with || in validate_fees,5,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,45,43, replace <= with > in validate_protocol_fee,0,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,45,50, replace && with || in validate_protocol_fee,5,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,45,5, replace validate_protocol_fee with (),4,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,45,72, replace <= with > in validate_protocol_fee,1,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,50,5, replace validate_settings with (),2,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,51,27, replace >= with < in validate_settings,0,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,52,31, replace >= with < in validate_settings,1,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,52,9, replace && with || in validate_settings,5,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,53,22, replace >= with < in validate_settings,2,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,53,9, replace && with || in validate_settings,4,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,54,23, replace == with != in validate_settings,4,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,54,28, replace || with && in validate_settings,3,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,54,49, replace > with < in validate_settings,0,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,54,49, replace > with == in validate_settings,5,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,54,49, replace > with >= in validate_settings,1,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,54,9, replace && with || in validate_settings,3,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,59,5, replace validate_withdraw_limit with (),2,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,60,27, replace == with != in validate_withdraw_limit,4,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,60,32, replace || with && in validate_withdraw_limit,3,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,60,63, replace && with || in validate_withdraw_limit,5,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,60,78, replace > with < in validate_withdraw_limit,1,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,60,78, replace > with == in validate_withdraw_limit,0,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,60,78, replace > with >= in validate_withdraw_limit,2,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,65,5, replace validate_cap_decrease with (),3,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,70,23, replace > with < in validate_timelock_increase,1,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,70,23, replace > with == in validate_timelock_increase,0,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,70,23, replace > with >= in validate_timelock_increase,2,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,70,33, replace && with || in validate_timelock_increase,5,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,70,42, replace <= with > in validate_timelock_increase,3,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,70,5, replace validate_timelock_increase with (),4,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,76,13, replace && with || in valid_listing_caps,0,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,76,20, replace <= with > in valid_listing_caps,4,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,76,5, replace valid_listing_caps -> bool with false,5,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,76,5, replace valid_listing_caps -> bool with true,4,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,76,9, replace > with < in valid_listing_caps,2,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,76,9, replace > with == in valid_listing_caps,1,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,76,9, replace > with >= in valid_listing_caps,3,missed,missed,caught,,,caught
+contracts/vault/src/governance/validation.rs,82,5, replace validate_action with (),5,caught,,,,,caught
+contracts/vault/src/governance/validation.rs,87,57, replace == with != in validate_action,0,caught,,,,,caught
+contracts/vault/src/guards.rs,10,5, replace require_positive with (),1,caught,,,,,caught
+contracts/vault/src/guards.rs,16,5, replace require_received with (),2,caught,,,,,caught
+contracts/vault/src/guards.rs,21,5, replace require_tvl_room with (),3,caught,,,,,caught
+contracts/vault/src/guards.rs,22,20, replace == with != in require_tvl_room,5,caught,,,,,caught
+contracts/vault/src/guards.rs,22,25, replace || with && in require_tvl_room,4,caught,,,,,caught
+contracts/vault/src/guards.rs,22,35, replace <= with > in require_tvl_room,0,caught,,,,,caught
+contracts/vault/src/guards.rs,22,42, replace - with + in require_tvl_room,1,caught,,,,,caught
+contracts/vault/src/guards.rs,22,42, replace - with / in require_tvl_room,2,caught,,,,,caught
+contracts/vault/src/guards.rs,27,5, replace require_accepted with (),3,caught,,,,,caught
+contracts/vault/src/guards.rs,32,5, replace require_cap_room with (),4,caught,,,,,caught
+contracts/vault/src/guards.rs,36,21, replace >= with < in require_idle_reserve,0,caught,,,,,caught
+contracts/vault/src/guards.rs,36,5, replace require_idle_reserve with (),5,caught,,,,,caught
+contracts/vault/src/guards.rs,41,5, replace require_free_slot with (),1,caught,,,,,caught
+contracts/vault/src/guards.rs,45,25, replace >= with < in require_pause_budget,3,caught,,,,,caught
+contracts/vault/src/guards.rs,45,5, replace require_pause_budget with (),2,caught,,,,,caught
+contracts/vault/src/guards.rs,51,26, replace != with == in require_foreign_token,1,caught,,,,,caught
+contracts/vault/src/guards.rs,51,5, replace require_foreign_token with (),4,caught,,,,,caught
+contracts/vault/src/guards.rs,52,19, replace != with == in require_foreign_token,2,caught,,,,,caught
+contracts/vault/src/guards.rs,52,9, replace && with || in require_foreign_token,0,caught,,,,,caught
+contracts/vault/src/guards.rs,53,12, delete ! in require_foreign_token,3,caught,,,,,caught
+contracts/vault/src/guards.rs,53,9, replace && with || in require_foreign_token,5,caught,,,,,caught
+contracts/vault/src/guards.rs,56,43, replace == with != in require_foreign_token,4,caught,,,,,caught
+contracts/vault/src/guards.rs,64,5, replace require_unlocked with (),5,caught,,,,,caught
+contracts/vault/src/guards.rs,65,9, delete match arm Action::SetGuardian(_) in require_unlocked,0,caught,,,,,caught
+contracts/vault/src/guards.rs,68,40, replace >= with < in require_unlocked,1,caught,,,,,caught
+contracts/vault/src/guards.rs,75,19, delete ! in require_veto_right,4,caught,,,,,caught
+contracts/vault/src/guards.rs,75,5, replace require_veto_right with (),2,caught,,,,,caught
+contracts/vault/src/guards.rs,75,61, replace || with && in require_veto_right,3,caught,,,,,caught
+contracts/vault/src/guards.rs,75,72, replace == with != in require_veto_right,5,caught,,,,,caught
+contracts/vault/src/lib.rs,101,9, replace <impl FungibleToken for XoxnoVault>::transfer with (),0,caught,,,,,caught
+contracts/vault/src/lib.rs,108,9, replace <impl FungibleToken for XoxnoVault>::transfer_from with (),1,caught,,,,,caught
+contracts/vault/src/lib.rs,116,5, replace move_shares with (),2,caught,,,,,caught
+contracts/vault/src/lib.rs,54,9, replace XoxnoVault::__constructor with (),0,caught,,,,,caught
+contracts/vault/src/lib.rs,59,9, replace XoxnoVault::harvest_fees with (),1,caught,,,,,caught
+contracts/vault/src/lib.rs,63,9, replace XoxnoVault::query_asset -> Address with Default::default(),2,unviable,,,,,unviable
+contracts/vault/src/lib.rs,67,9, replace XoxnoVault::total_assets -> i128 with -1,5,caught,,,,,caught
+contracts/vault/src/lib.rs,67,9, replace XoxnoVault::total_assets -> i128 with 0,3,caught,,,,,caught
+contracts/vault/src/lib.rs,67,9, replace XoxnoVault::total_assets -> i128 with 1,4,caught,,,,,caught
+contracts/vault/src/lib.rs,74,9, replace XoxnoVault::get_apr -> Apr with Default::default(),0,unviable,,,,,unviable
+contracts/vault/src/lib.rs,80,9, replace XoxnoVault::get_state -> State with Default::default(),1,unviable,,,,,unviable
+contracts/vault/src/lib.rs,84,9, replace XoxnoVault::get_fees -> FeeConfig with Default::default(),2,unviable,,,,,unviable
+contracts/vault/src/lib.rs,88,9," replace XoxnoVault::get_pending_actions -> Map<u64, PendingAction> with Default::default()",3,unviable,,,,,unviable
+contracts/vault/src/lib.rs,92,9, replace XoxnoVault::is_whitelisted -> bool with false,5,caught,,,,,caught
+contracts/vault/src/lib.rs,92,9, replace XoxnoVault::is_whitelisted -> bool with true,4,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,19,9, replace XoxnoVault::reallocate with (),1,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,25,40, replace && with || in XoxnoVault::reallocate,3,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,25,61, replace == with != in XoxnoVault::reallocate,4,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,25,66, replace && with || in XoxnoVault::reallocate,2,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,27,23, replace == with != in XoxnoVault::reallocate,0,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,27,36, replace && with || in XoxnoVault::reallocate,5,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,27,83, replace == with != in XoxnoVault::reallocate,1,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,39,56, replace < with <= in XoxnoVault::reallocate,4,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,39,56, replace < with == in XoxnoVault::reallocate,2,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,39,56, replace < with > in XoxnoVault::reallocate,3,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,47,56, replace > with < in XoxnoVault::reallocate,0,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,47,56, replace > with == in XoxnoVault::reallocate,5,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,47,56, replace > with >= in XoxnoVault::reallocate,1,caught,,,,,caught
+contracts/vault/src/operations/allocation.rs,71,9, replace XoxnoVault::set_withdraw_queue with (),2,caught,,,,,caught
+contracts/vault/src/operations/flows.rs,110,9, replace XoxnoVault::mint_max -> i128 with -1,1,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,110,9, replace XoxnoVault::mint_max -> i128 with 0,5,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,110,9, replace XoxnoVault::mint_max -> i128 with 1,0,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,124,9, replace XoxnoVault::withdraw_max -> i128 with -1,4,caught,,,,,caught
+contracts/vault/src/operations/flows.rs,124,9, replace XoxnoVault::withdraw_max -> i128 with 0,2,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,124,9, replace XoxnoVault::withdraw_max -> i128 with 1,3,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,141,9, replace XoxnoVault::redeem_min -> i128 with -1,1,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,141,9, replace XoxnoVault::redeem_min -> i128 with 0,5,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,141,9, replace XoxnoVault::redeem_min -> i128 with 1,0,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,151,5," replace snapshot -> (Snapshot, FeesAccrued) with (Default::default(), Default::default())",2,,unviable,,,,unviable
+contracts/vault/src/operations/flows.rs,164,5, replace accrue_and_snapshot -> Snapshot with Default::default(),3,,unviable,,,,unviable
+contracts/vault/src/operations/flows.rs,181,5, replace enter -> Amounts with Default::default(),4,unviable,,,,,unviable
+contracts/vault/src/operations/flows.rs,186,13, replace != with == in enter,5,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,211,17, replace == with != in enter,0,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,216,47, replace - with + in enter,1,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,216,47, replace - with / in enter,2,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,235,5, replace exit -> ExitAmounts with Default::default(),3,,unviable,,,,unviable
+contracts/vault/src/operations/flows.rs,258,17, replace != with == in exit,4,caught,,,,,caught
+contracts/vault/src/operations/flows.rs,264,21, replace - with + in exit,5,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,264,21, replace - with / in exit,0,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,265,12, replace > with < in exit,2,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,265,12, replace > with == in exit,1,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,265,12, replace > with >= in exit,3,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,31,9, replace Exact::check with (),3,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,32,47, replace >= with < in Exact::check,4,caught,,,,,caught
+contracts/vault/src/operations/flows.rs,33,47, replace <= with > in Exact::check,5,caught,,,,,caught
+contracts/vault/src/operations/flows.rs,34,48, replace <= with > in Exact::check,0,caught,,,,,caught
+contracts/vault/src/operations/flows.rs,35,48, replace >= with < in Exact::check,1,caught,,,,,caught
+contracts/vault/src/operations/flows.rs,52,9, replace XoxnoVault::deposit -> i128 with -1,4,caught,,,,,caught
+contracts/vault/src/operations/flows.rs,52,9, replace XoxnoVault::deposit -> i128 with 0,2,caught,,,,,caught
+contracts/vault/src/operations/flows.rs,52,9, replace XoxnoVault::deposit -> i128 with 1,3,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,63,9, replace XoxnoVault::mint -> i128 with -1,1,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,63,9, replace XoxnoVault::mint -> i128 with 0,5,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,63,9, replace XoxnoVault::mint -> i128 with 1,0,caught,,,,,caught
+contracts/vault/src/operations/flows.rs,75,9, replace XoxnoVault::withdraw -> i128 with -1,4,caught,,,,,caught
+contracts/vault/src/operations/flows.rs,75,9, replace XoxnoVault::withdraw -> i128 with 0,2,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,75,9, replace XoxnoVault::withdraw -> i128 with 1,3,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,86,9, replace XoxnoVault::redeem -> i128 with -1,1,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,86,9, replace XoxnoVault::redeem -> i128 with 0,5,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,86,9, replace XoxnoVault::redeem -> i128 with 1,0,caught,,,,,caught
+contracts/vault/src/operations/flows.rs,98,9, replace XoxnoVault::deposit_min -> i128 with -1,4,caught,,,,,caught
+contracts/vault/src/operations/flows.rs,98,9, replace XoxnoVault::deposit_min -> i128 with 0,2,,caught,,,,caught
+contracts/vault/src/operations/flows.rs,98,9, replace XoxnoVault::deposit_min -> i128 with 1,3,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,101,27, replace == with != in withdraw_from_queue,1,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,103,19, replace > with < in withdraw_from_queue,4,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,103,19, replace > with == in withdraw_from_queue,3,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,103,19, replace > with >= in withdraw_from_queue,5,,missed,caught,caught,operations::liquidity::tests::shared_hubs_recheck_cash_and_refresh_only_unfilled_exits,caught
+contracts/vault/src/operations/liquidity.rs,103,23, replace && with || in withdraw_from_queue,2,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,105,21, replace || with && in withdraw_from_queue,0,,missed,caught,caught,operations::liquidity::tests::shared_hubs_recheck_cash_and_refresh_only_unfilled_exits,caught
+contracts/vault/src/operations/liquidity.rs,105,29, replace >= with < in withdraw_from_queue,1,,missed,caught,caught,operations::liquidity::tests::shared_hubs_recheck_cash_and_refresh_only_unfilled_exits,caught
+contracts/vault/src/operations/liquidity.rs,113,10, replace >= with < in withdraw_from_queue,2,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,12,5," replace positions -> impl Iterator<Item =(Market, Position)>+'a with ::std::iter::empty()",4,unviable,,,,,unviable
+contracts/vault/src/operations/liquidity.rs,12,5," replace positions -> impl Iterator<Item =(Market, Position)>+'a with ::std::iter::once((Default::default(), Default::default()))",5,,unviable,,,,unviable
+contracts/vault/src/operations/liquidity.rs,20,5, replace holdings -> Holdings with Default::default(),0,,unviable,,,,unviable
+contracts/vault/src/operations/liquidity.rs,29,20, replace += with *= in holdings,2,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,29,20, replace += with -= in holdings,1,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,30,20, replace &= with |= in holdings,3,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,39,5, replace earnings -> Earnings with Default::default(),4,unviable,,,,,unviable
+contracts/vault/src/operations/liquidity.rs,45,20, replace += with *= in earnings,0,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,45,20, replace += with -= in earnings,5,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,46,20, replace += with *= in earnings,2,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,46,20, replace += with -= in earnings,1,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,53,5," replace liquidity -> (i128, i128) with (-1, -1)",5,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,53,5," replace liquidity -> (i128, i128) with (-1, 0)",3,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,53,5," replace liquidity -> (i128, i128) with (-1, 1)",4,caught,,,,,caught
+contracts/vault/src/operations/liquidity.rs,53,5," replace liquidity -> (i128, i128) with (0, -1)",5,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,53,5," replace liquidity -> (i128, i128) with (0, 0)",3,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,53,5," replace liquidity -> (i128, i128) with (0, 1)",4,caught,,,,,caught
+contracts/vault/src/operations/liquidity.rs,53,5," replace liquidity -> (i128, i128) with (1, -1)",2,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,53,5," replace liquidity -> (i128, i128) with (1, 0)",0,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,53,5," replace liquidity -> (i128, i128) with (1, 1)",1,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,57,15, replace += with *= in liquidity,1,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,57,15, replace += with -= in liquidity,0,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,58,19, replace += with *= in liquidity,3,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,58,19, replace += with -= in liquidity,2,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,66,5, replace ensure_idle with (),4,caught,,,,,caught
+contracts/vault/src/operations/liquidity.rs,82,5, replace withdraw_from_queue -> bool with false,0,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,82,5, replace withdraw_from_queue -> bool with true,5,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,84,17, replace >= with < in withdraw_from_queue,1,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,90,32, replace match guard market.provider != crate::Provider::Xoxno with false in withdraw_from_queue,3,,missed,caught,caught,providers::scenarios::blend::full_exit_reuses_the_quote_and_requests_one_above_the_floor,caught
+contracts/vault/src/operations/liquidity.rs,90,32, replace match guard market.provider != crate::Provider::Xoxno with true in withdraw_from_queue,2,,missed,caught,caught,operations::liquidity::tests::shared_hubs_recheck_cash_and_refresh_only_unfilled_exits,caught
+contracts/vault/src/operations/liquidity.rs,90,48, replace != with == in withdraw_from_queue,4,,missed,caught,caught,operations::liquidity::tests::shared_hubs_recheck_cash_and_refresh_only_unfilled_exits | providers::scenarios::blend::full_exit_reuses_the_quote_and_requests_one_above_the_floor,caught
+contracts/vault/src/operations/liquidity.rs,98,69, replace - with + in withdraw_from_queue,5,,caught,,,,caught
+contracts/vault/src/operations/liquidity.rs,98,69, replace - with / in withdraw_from_queue,0,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,18,9, replace XoxnoVault::convert_to_shares -> i128 with -1,5,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,18,9, replace XoxnoVault::convert_to_shares -> i128 with 0,3,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,18,9, replace XoxnoVault::convert_to_shares -> i128 with 1,4,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,22,9, replace XoxnoVault::convert_to_assets -> i128 with -1,2,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,22,9, replace XoxnoVault::convert_to_assets -> i128 with 0,0,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,22,9, replace XoxnoVault::convert_to_assets -> i128 with 1,1,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,26,9, replace XoxnoVault::preview_deposit -> i128 with -1,5,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,26,9, replace XoxnoVault::preview_deposit -> i128 with 0,3,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,26,9, replace XoxnoVault::preview_deposit -> i128 with 1,4,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,30,9, replace XoxnoVault::preview_mint -> i128 with -1,2,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,30,9, replace XoxnoVault::preview_mint -> i128 with 0,0,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,30,9, replace XoxnoVault::preview_mint -> i128 with 1,1,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,34,9, replace XoxnoVault::preview_withdraw -> i128 with -1,5,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,34,9, replace XoxnoVault::preview_withdraw -> i128 with 0,3,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,34,9, replace XoxnoVault::preview_withdraw -> i128 with 1,4,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,39,9, replace XoxnoVault::preview_redeem -> i128 with -1,2,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,39,9, replace XoxnoVault::preview_redeem -> i128 with 0,0,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,39,9, replace XoxnoVault::preview_redeem -> i128 with 1,1,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,44,9, replace XoxnoVault::max_deposit -> i128 with -1,5,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,44,9, replace XoxnoVault::max_deposit -> i128 with 0,3,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,44,9, replace XoxnoVault::max_deposit -> i128 with 1,4,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,46,30, replace || with && in XoxnoVault::max_deposit,1,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,46,33, delete ! in XoxnoVault::max_deposit,2,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,46,50, replace || with && in XoxnoVault::max_deposit,0,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,46,53, delete ! in XoxnoVault::max_deposit,3,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,51,25, replace - with + in XoxnoVault::max_deposit,4,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,51,25, replace - with / in XoxnoVault::max_deposit,5,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,57,9, replace XoxnoVault::max_mint -> i128 with -1,2,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,57,9, replace XoxnoVault::max_mint -> i128 with 0,0,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,57,9, replace XoxnoVault::max_mint -> i128 with 1,1,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,64,9, replace XoxnoVault::max_withdraw -> i128 with -1,5,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,64,9, replace XoxnoVault::max_withdraw -> i128 with 0,3,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,64,9, replace XoxnoVault::max_withdraw -> i128 with 1,4,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,68,9, replace XoxnoVault::max_redeem -> i128 with -1,2,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,68,9, replace XoxnoVault::max_redeem -> i128 with 0,0,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,68,9, replace XoxnoVault::max_redeem -> i128 with 1,1,,caught,,,,caught
+contracts/vault/src/operations/quotes.rs,74,5, replace quote -> Snapshot with Default::default(),3,,unviable,,,,unviable
+contracts/vault/src/operations/quotes.rs,79,5, replace max_exit -> Amounts with Default::default(),4,,unviable,,,,unviable
+contracts/vault/src/providers/blend.rs,103,50, replace - with + in position,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,103,50, replace - with / in position,2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,105,52, replace - with + in position,3,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,105,52, replace - with / in position,4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,111,24, replace - with + in position,0,,missed,caught,caught,providers::scenarios::blend::cash_covers_claims_net_of_debt_at_equality,caught
+contracts/vault/src/providers/blend.rs,111,24, replace - with / in position,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,111,31, replace <= with > in position,5,,missed,caught,caught,providers::scenarios::blend::cash_covers_claims_net_of_debt_at_equality,caught
+contracts/vault/src/providers/blend.rs,117,9," replace Balance::totals -> (i128, i128) with (-1, -1)",4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,117,9," replace Balance::totals -> (i128, i128) with (-1, 0)",2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,117,9," replace Balance::totals -> (i128, i128) with (-1, 1)",3,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,117,9," replace Balance::totals -> (i128, i128) with (0, -1)",4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,117,9," replace Balance::totals -> (i128, i128) with (0, 0)",2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,117,9," replace Balance::totals -> (i128, i128) with (0, 1)",3,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,117,9," replace Balance::totals -> (i128, i128) with (1, -1)",1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,117,9," replace Balance::totals -> (i128, i128) with (1, 0)",5,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,117,9," replace Balance::totals -> (i128, i128) with (1, 1)",0,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,126,5, replace supply with (),5,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,137,5, replace try_withdraw -> bool with false,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,137,5, replace try_withdraw -> bool with true,0,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,155,5, replace submit -> bool with false,3,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,155,5, replace submit -> bool with true,2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,158,16, delete ! in submit,5,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,158,24, replace && with || in submit,4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,158,34, replace >= with < in submit,0,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,161,29, replace == with != in submit,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,167,41, replace + with * in submit,3,,missed,caught,caught,providers::scenarios::blend::full_exit_reuses_the_quote_and_requests_one_above_the_floor,caught
+contracts/vault/src/providers/blend.rs,167,41, replace + with - in submit,2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,176,28, replace - with + in submit,4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,176,28, replace - with / in submit,5,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,180,23, replace > with < in submit,2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,180,23, replace > with == in submit,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,180,23, replace > with >= in submit,3,,missed,caught,caught,providers::scenarios::blend::a_deposit_must_issue_shares,caught
+contracts/vault/src/providers/blend.rs,180,39, replace && with || in submit,0,,missed,caught,caught,providers::scenarios::blend::a_deposit_must_issue_shares,caught
+contracts/vault/src/providers/blend.rs,180,48, replace == with != in submit,4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,180,51, delete - in submit,5,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,182,23, replace == with != in submit,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,182,28, replace && with || in submit,0,,missed,caught,caught,providers::scenarios::blend::full_exit_requires_no_residual,caught
+contracts/vault/src/providers/blend.rs,182,37, replace == with != in submit,2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,184,23, replace < with <= in submit,0,,missed,caught,caught,providers::scenarios::blend::partial_exit_must_burn_shares,caught
+contracts/vault/src/providers/blend.rs,184,23, replace < with == in submit,4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,184,23, replace < with > in submit,5,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,184,39, replace && with || in submit,3,,missed,caught,caught,providers::scenarios::blend::partial_exit_must_burn_shares,caught
+contracts/vault/src/providers/blend.rs,184,48, replace == with != in submit,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,192,5, replace apr -> i128 with -1,4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,192,5, replace apr -> i128 with 0,2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,192,5, replace apr -> i128 with 1,3,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,194,15, replace == with != in apr,0,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,194,20, replace || with && in apr,5,,missed,caught,caught,providers::scenarios::blend::zero_claims_with_nonzero_debt_has_zero_apr,caught
+contracts/vault/src/providers/blend.rs,194,28, replace == with != in apr,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,203,36, replace + with * in apr,3,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,203,36, replace + with - in apr,2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,204,13, replace > with < in apr,5,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,204,13, replace > with == in apr,4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,204,13, replace > with >= in apr,0,,missed,caught,caught,providers::scenarios::blend::at_each_kink_only_completed_segments_contribute_to_yield,caught
+contracts/vault/src/providers/blend.rs,205,14, replace += with *= in apr,2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,205,14, replace += with -= in apr,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,205,49, replace - with + in apr,3,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,205,49, replace - with / in apr,4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,205,64, replace - with + in apr,5,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,205,64, replace - with / in apr,0,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,208,13, replace > with < in apr,2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,208,13, replace > with == in apr,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,208,13, replace > with >= in apr,3,,missed,caught,caught,providers::scenarios::blend::at_each_kink_only_completed_segments_contribute_to_yield,caught
+contracts/vault/src/providers/blend.rs,209,14, replace += with *= in apr,5,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,209,14, replace += with -= in apr,4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,209,41, replace - with + in apr,0,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,209,41, replace - with / in apr,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,209,53, replace - with + in apr,2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,209,53, replace - with / in apr,3,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,215,14, replace * with + in apr,4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,215,14, replace * with / in apr,5,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,215,21, replace / with % in apr,0,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,215,21, replace / with * in apr,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,216,14, replace * with + in apr,2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,216,14, replace * with / in apr,3,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,216,21, replace - with + in apr,4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,216,21, replace - with / in apr,5,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,217,13, replace * with + in apr,0,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,217,13, replace * with / in apr,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,57,5, replace shares -> i128 with -1,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,57,5, replace shares -> i128 with 0,5,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,57,5, replace shares -> i128 with 1,0,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,61,13, replace && with || in shares,4,,missed,caught,,,caught
+contracts/vault/src/providers/blend.rs,62,13, replace && with || in shares,3,,missed,caught,,,caught
+contracts/vault/src/providers/blend.rs,62,18, replace >= with < in shares,5,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,63,13, replace && with || in shares,2,,missed,caught,,,caught
+contracts/vault/src/providers/blend.rs,63,31, replace == with != in shares,0,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,63,46, replace > with < in shares,2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,63,46, replace > with == in shares,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,63,46, replace > with >= in shares,3,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,71,5, replace read -> Balance with Default::default(),4,,unviable,,,,unviable
+contracts/vault/src/providers/blend.rs,80,55, replace == with != in read,0,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,80,66, replace && with || in read,5,,missed,caught,caught,providers::scenarios::blend::a_zero_exchange_rate_is_invalid,caught
+contracts/vault/src/providers/blend.rs,80,74, replace > with < in read,2,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,80,74, replace > with == in read,1,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,80,74, replace > with >= in read,3,,missed,caught,caught,providers::scenarios::blend::a_zero_exchange_rate_is_invalid,caught
+contracts/vault/src/providers/blend.rs,94,5, replace position -> Option<Position> with None,4,,caught,,,,caught
+contracts/vault/src/providers/blend.rs,94,5, replace position -> Option<Position> with Some(Default::default()),5,,unviable,,,,unviable
+contracts/vault/src/providers/blend.rs,95,25, replace == with != in position,0,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,101,5, replace withdrawal_room -> i128 with -1,5,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,101,5, replace withdrawal_room -> i128 with 0,3,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,101,5, replace withdrawal_room -> i128 with 1,4,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,103,15, replace == with != in withdrawal_room,0,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,110,27, replace >= with < in withdrawal_room,1,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,115,71, replace - with + in withdrawal_room,2,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,115,71, replace - with / in withdrawal_room,3,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,120,5, replace position -> Option<Position> with None,4,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,120,5, replace position -> Option<Position> with Some(Default::default()),5,,unviable,,,,unviable
+contracts/vault/src/providers/klend.rs,121,11, replace != with == in position,0,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,125,5, replace quote -> Position with Default::default(),1,,unviable,,,,unviable
+contracts/vault/src/providers/klend.rs,134,9, replace || with && in quote,2,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,143,22, replace >= with < in quote,4,,missed,caught,caught,providers::scenarios::kamino::reserve_backing_requires_both_cash_and_positive_liquidity,caught
+contracts/vault/src/providers/klend.rs,143,35, replace && with || in quote,3,,missed,caught,caught,providers::scenarios::kamino::reserve_backing_requires_both_cash_and_positive_liquidity,caught
+contracts/vault/src/providers/klend.rs,143,53, replace > with < in quote,0,,missed,caught,caught,providers::scenarios::kamino::reserve_backing_requires_both_cash_and_positive_liquidity,caught
+contracts/vault/src/providers/klend.rs,143,53, replace > with == in quote,5,,missed,caught,caught,providers::scenarios::kamino::reserve_backing_requires_both_cash_and_positive_liquidity,caught
+contracts/vault/src/providers/klend.rs,143,53, replace > with >= in quote,1,,missed,caught,caught,providers::scenarios::kamino::reserve_backing_requires_both_cash_and_positive_liquidity,caught
+contracts/vault/src/providers/klend.rs,149,5, replace supply with (),2,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,152,32, replace > with < in supply,5,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,152,32, replace > with == in supply,4,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,152,32, replace > with >= in supply,0,,missed,caught,caught,providers::scenarios::kamino::direct_deposit_requires_a_whole_receipt,caught
+contracts/vault/src/providers/klend.rs,152,36, replace && with || in supply,3,,missed,caught,caught,providers::scenarios::kamino::direct_deposit_requires_a_whole_receipt,caught
+contracts/vault/src/providers/klend.rs,163,13, replace && with || in supply,2,,missed,caught,caught,providers::scenarios::kamino::direct_deposit_checks_cash | providers::scenarios::kamino::direct_deposit_checks_the_report,caught
+contracts/vault/src/providers/klend.rs,163,23, replace - with + in supply,4,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,163,23, replace - with / in supply,5,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,163,36, replace == with != in supply,3,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,164,13, replace && with || in supply,1,,missed,caught,caught,providers::scenarios::kamino::direct_deposit_checks_the_report | providers::scenarios::kamino::direct_deposit_checks_cash,caught
+contracts/vault/src/providers/klend.rs,164,30, replace - with + in supply,1,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,164,30, replace - with / in supply,2,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,164,37, replace == with != in supply,0,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,169,5, replace try_withdraw -> bool with false,4,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,169,5, replace try_withdraw -> bool with true,3,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,170,13, replace == with != in try_withdraw,5,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,199,5, replace apr -> i128 with -1,2,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,199,5, replace apr -> i128 with 0,0,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,199,5, replace apr -> i128 with 1,1,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,202,13, replace == with != in apr,3,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,217,74, replace * with + in apr,4,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,217,74, replace * with / in apr,5,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,217,81, replace / with % in apr,0,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,217,81, replace / with * in apr,1,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,218,69, replace * with + in apr,2,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,218,69, replace * with / in apr,3,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,218,76, replace / with % in apr,4,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,218,76, replace / with * in apr,5,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,219,17, replace <= with > in apr,1,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,219,22, replace && with || in apr,0,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,219,27, replace > with < in apr,3,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,219,27, replace > with == in apr,2,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,219,27, replace > with >= in apr,4,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,221,28, replace + with * in apr,0,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,221,28, replace + with - in apr,5,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,221,48, replace - with + in apr,1,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,221,48, replace - with / in apr,2,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,221,67, replace - with + in apr,3,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,221,67, replace - with / in apr,4,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,221,83, replace - with + in apr,5,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,221,83, replace - with / in apr,0,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,223,74, replace - with + in apr,1,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,223,74, replace - with / in apr,2,,missed,caught,,,caught
+contracts/vault/src/providers/klend.rs,61,5, replace validate with (),2,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,63,18, replace != with == in validate,4,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,63,29, replace && with || in validate,3,,missed,caught,caught,providers::scenarios::kamino::receipt_cannot_be_the_asset,caught
+contracts/vault/src/providers/klend.rs,63,41, replace != with == in validate,5,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,66,66, replace == with != in validate,0,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,71,5, replace balance -> i128 with -1,3,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,71,5, replace balance -> i128 with 0,1,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,71,5, replace balance -> i128 with 1,2,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,77,5, replace exchange -> Exchange with Default::default(),4,,unviable,,,,unviable
+contracts/vault/src/providers/klend.rs,83,18, replace == with != in exchange,2,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,84,13, replace && with || in exchange,1,,missed,caught,caught,providers::scenarios::kamino::balance_cannot_exceed_issuance | providers::scenarios::kamino::reserve_requires_positive_issuance | providers::scenarios::kamino::reserve_must_use_the_vault_asset,caught
+contracts/vault/src/providers/klend.rs,84,33, replace == with != in exchange,3,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,85,13, replace && with || in exchange,0,,missed,caught,caught,providers::scenarios::kamino::reserve_requires_positive_issuance | providers::scenarios::kamino::reserve_must_use_the_vault_asset | providers::scenarios::kamino::balance_cannot_exceed_issuance,caught
+contracts/vault/src/providers/klend.rs,85,36, replace > with < in exchange,5,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,85,36, replace > with == in exchange,4,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,85,36, replace > with >= in exchange,0,,missed,caught,caught,providers::scenarios::kamino::reserve_requires_positive_issuance,caught
+contracts/vault/src/providers/klend.rs,86,13, replace && with || in exchange,5,,missed,caught,caught,providers::scenarios::kamino::balance_cannot_exceed_issuance | providers::scenarios::kamino::reserve_must_use_the_vault_asset | providers::scenarios::kamino::reserve_requires_positive_issuance,caught
+contracts/vault/src/providers/klend.rs,86,21, replace <= with > in exchange,1,,caught,,,,caught
+contracts/vault/src/providers/klend.rs,93,9, replace Exchange::rate -> Rate with Default::default(),2,,unviable,,,,unviable
+contracts/vault/src/providers/kvault.rs,105,46, replace == with != in read,3,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,106,13, replace && with || in read,2,,missed,caught,caught,providers::scenarios::kamino::wrapper_requires_positive_assets | providers::scenarios::kamino::wrapper_assets_must_reconcile,caught
+contracts/vault/src/providers/kvault.rs,106,26, replace > with < in read,5,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,106,26, replace > with == in read,4,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,106,26, replace > with >= in read,0,,missed,caught,caught,providers::scenarios::kamino::wrapper_requires_positive_assets,caught
+contracts/vault/src/providers/kvault.rs,107,13, replace && with || in read,1,,missed,caught,caught,providers::scenarios::kamino::wrapper_assets_must_reconcile | providers::scenarios::kamino::wrapper_requires_positive_assets,caught
+contracts/vault/src/providers/kvault.rs,107,26, replace / with % in read,2,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,107,26, replace / with * in read,3,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,107,32, replace == with != in read,1,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,107,45, replace + with * in read,5,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,107,45, replace + with - in read,4,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,108,13, replace && with || in read,0,,missed,caught,caught,providers::scenarios::kamino::wrapper_assets_must_reconcile | providers::scenarios::kamino::wrapper_requires_positive_assets,caught
+contracts/vault/src/providers/kvault.rs,108,66, replace >= with < in read,0,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,119,5, replace position -> Option<Position> with None,1,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,119,5, replace position -> Option<Position> with Some(Default::default()),2,,unviable,,,,unviable
+contracts/vault/src/providers/kvault.rs,120,13, replace == with != in position,3,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,127,60, replace + with * in position,5,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,127,60, replace + with - in position,4,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,137,5, replace supply with (),0,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,142,13, replace > with < in supply,4,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,142,13, replace > with == in supply,3,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,142,13, replace > with >= in supply,5,,missed,caught,caught,providers::scenarios::kamino::nested_deposit_requires_a_whole_share,caught
+contracts/vault/src/providers/kvault.rs,142,17, replace && with || in supply,2,,missed,caught,caught,providers::scenarios::kamino::nested_deposit_requires_a_whole_share,caught
+contracts/vault/src/providers/kvault.rs,142,47, replace && with || in supply,1,,missed,caught,caught,providers::scenarios::kamino::nested_deposit_requires_a_whole_share,caught
+contracts/vault/src/providers/kvault.rs,149,31, replace - with + in supply,0,,missed,caught,caught,providers::scenarios::kamino::deposits_add_to_preexisting_receipts,caught
+contracts/vault/src/providers/kvault.rs,149,31, replace - with / in supply,1,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,154,13, replace && with || in supply,3,,missed,caught,caught,providers::scenarios::kamino::nested_deposit_enforces_the_quote | providers::scenarios::kamino::nested_deposit_checks_cash | providers::scenarios::kamino::nested_deposit_checks_the_report,caught
+contracts/vault/src/providers/kvault.rs,154,22, replace >= with < in supply,4,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,155,13, replace && with || in supply,2,,missed,caught,caught,providers::scenarios::kamino::nested_deposit_checks_the_report | providers::scenarios::kamino::nested_deposit_enforces_the_quote | providers::scenarios::kamino::nested_deposit_checks_cash,caught
+contracts/vault/src/providers/kvault.rs,155,21, replace - with + in supply,0,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,155,21, replace - with / in supply,1,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,155,34, replace == with != in supply,5,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,166,5, replace try_withdraw -> bool with false,3,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,166,5, replace try_withdraw -> bool with true,2,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,167,13, replace == with != in try_withdraw,4,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,183,39, replace <= with > in try_withdraw,5,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,197,5, replace apr -> i128 with -1,2,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,197,5, replace apr -> i128 with 0,0,,missed,caught,caught,providers::scenarios::kamino::nested_yield_only_counts_the_invested_half,caught
+contracts/vault/src/providers/kvault.rs,197,5, replace apr -> i128 with 1,1,,missed,caught,caught,providers::scenarios::kamino::nested_yield_only_counts_the_invested_half,caught
+contracts/vault/src/providers/kvault.rs,39,5, replace validate with (),3,,missed,caught,,,caught
+contracts/vault/src/providers/kvault.rs,41,18, replace != with == in validate,0,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,42,13, replace && with || in validate,5,,missed,caught,caught,providers::scenarios::kamino::wrapper_shares_cannot_be_the_reserve_receipt,caught
+contracts/vault/src/providers/kvault.rs,42,25, replace != with == in validate,1,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,43,13, replace && with || in validate,4,,missed,caught,caught,providers::scenarios::kamino::wrapper_shares_cannot_be_the_reserve_receipt,caught
+contracts/vault/src/providers/kvault.rs,43,25, replace != with == in validate,2,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,50,5, replace balance -> i128 with -1,5,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,50,5, replace balance -> i128 with 0,3,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,50,5, replace balance -> i128 with 1,4,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,55,59, replace == with != in check_terms,1,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,55,5, replace check_terms with (),0,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,58,42, replace == with != in check_terms,1,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,59,13, replace && with || in check_terms,0,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,59,45, replace == with != in check_terms,2,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,60,13, replace && with || in check_terms,5,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,60,46, replace == with != in check_terms,3,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,61,13, replace && with || in check_terms,4,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,62,13, replace && with || in check_terms,3,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,63,13, replace && with || in check_terms,2,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,64,13, replace && with || in check_terms,1,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,65,13, replace && with || in check_terms,0,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,66,13, replace && with || in check_terms,5,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,67,13, replace && with || in check_terms,4,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,68,13, replace && with || in check_terms,3,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,69,13, replace && with || in check_terms,2,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,74,5, replace read -> KvaultSnapshot with Default::default(),4,,unviable,,,,unviable
+contracts/vault/src/providers/kvault.rs,86,16, replace > with < in read,5,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,86,16, replace > with == in read,4,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,86,16, replace > with >= in read,0,,missed,caught,caught,providers::scenarios::kamino::wrapper_requires_positive_issuance,caught
+contracts/vault/src/providers/kvault.rs,87,13, replace && with || in read,3,,missed,caught,caught,providers::scenarios::kamino::wrapper_requires_one_slot | providers::scenarios::kamino::wrapper_requires_positive_issuance | providers::scenarios::kamino::wrapper_must_use_the_configured_market,caught
+contracts/vault/src/providers/kvault.rs,87,23, replace >= with < in read,1,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,88,13, replace && with || in read,2,,missed,caught,caught,providers::scenarios::kamino::wrapper_requires_positive_issuance | providers::scenarios::kamino::wrapper_must_use_the_configured_market | providers::scenarios::kamino::wrapper_requires_one_slot,caught
+contracts/vault/src/providers/kvault.rs,89,13, replace && with || in read,1,,missed,caught,caught,providers::scenarios::kamino::wrapper_must_use_the_configured_market | providers::scenarios::kamino::wrapper_requires_positive_issuance | providers::scenarios::kamino::wrapper_requires_one_slot,caught
+contracts/vault/src/providers/kvault.rs,89,46, replace == with != in read,2,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,90,13, replace && with || in read,0,,missed,caught,caught,providers::scenarios::kamino::wrapper_must_use_the_configured_market | providers::scenarios::kamino::wrapper_requires_one_slot | providers::scenarios::kamino::wrapper_requires_positive_issuance,caught
+contracts/vault/src/providers/kvault.rs,90,47, replace == with != in read,3,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,91,13, replace && with || in read,5,,missed,caught,caught,providers::scenarios::kamino::wrapper_must_use_the_configured_market | providers::scenarios::kamino::wrapper_requires_one_slot | providers::scenarios::kamino::wrapper_requires_positive_issuance,caught
+contracts/vault/src/providers/kvault.rs,91,50, replace == with != in read,4,,caught,,,,caught
+contracts/vault/src/providers/kvault.rs,97,60, replace >= with < in read,5,,caught,,,,caught
+contracts/vault/src/providers/mod.rs,105,5, replace supply with (),0,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,120,5, replace try_withdraw -> bool with false,2,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,120,5, replace try_withdraw -> bool with true,1,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,121,9," delete match arm (Provider::Kvault(p), Redemption::Kvault(book)) in try_withdraw",3,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,124,9," delete match arm (Provider::Klend(p), Redemption::Klend(rate)) in try_withdraw",4,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,125,9," delete match arm (Provider::Blend(pool), Redemption::Blend(holding)) in try_withdraw",5,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,128,9," delete match arm (Provider::Xoxno, Redemption::Native) in try_withdraw",0,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,135,5, replace apr -> i128 with -1,3,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,135,5, replace apr -> i128 with 0,1,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,135,5, replace apr -> i128 with 1,2,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,145,5, replace field -> T with Default::default(),4,unviable,,,,,unviable
+contracts/vault/src/providers/mod.rs,158,24, replace != with == in liquid,2,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,158,5, replace liquid -> i128 with -1,1,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,158,5, replace liquid -> i128 with 0,5,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,158,5, replace liquid -> i128 with 1,0,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,167,46, replace - with + in liquid,3,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,167,46, replace - with / in liquid,4,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,175,19, replace == with != in queue_refresh,0,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,175,5, replace queue_refresh with (),5,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,177,12, delete ! in queue_refresh,1,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,184,5, replace refresh with (),2,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,27,5, replace idle -> i128 with -1,2,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,27,5, replace idle -> i128 with 0,0,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,27,5, replace idle -> i128 with 1,1,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,32,9, replace Provider::receipt -> Option<&Address> with None,3,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,32,9, replace Provider::receipt -> Option<&Address> with Some(Box::leak(Box::new(Default::default()))),4,unviable,,,,,unviable
+contracts/vault/src/providers/mod.rs,33,13, delete match arm Self::Klend(r) in Provider::receipt,5,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,34,13, delete match arm Self::Kvault(r) in Provider::receipt,0,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,40,9, replace Provider::reserve -> Option<&crate::KlendReserve> with None,1,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,40,9, replace Provider::reserve -> Option<&crate::KlendReserve> with Some(Box::leak(Box::new(Default::default()))),2,unviable,,,,,unviable
+contracts/vault/src/providers/mod.rs,41,13, delete match arm Self::Klend(r) in Provider::reserve,3,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,42,13, delete match arm Self::Kvault(r) in Provider::reserve,4,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,49,9, replace Provider::overlaps -> bool with false,0,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,49,9, replace Provider::overlaps -> bool with true,5,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,50,30, replace == with != in Provider::overlaps,1,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,55,24, replace == with != in Provider::overlaps,4,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,56,13, replace || with && in Provider::overlaps,3,missed,missed,caught,,,caught
+contracts/vault/src/providers/mod.rs,56,25, replace == with != in Provider::overlaps,5,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,57,13, replace || with && in Provider::overlaps,2,missed,missed,caught,,,caught
+contracts/vault/src/providers/mod.rs,57,24, replace == with != in Provider::overlaps,2,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,57,34, replace && with || in Provider::overlaps,1,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,57,46, replace == with != in Provider::overlaps,3,missed,missed,caught,,,caught
+contracts/vault/src/providers/mod.rs,57,58, replace && with || in Provider::overlaps,0,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,57,71, replace == with != in Provider::overlaps,4,missed,missed,caught,,,caught
+contracts/vault/src/providers/mod.rs,62,5, replace require_pinned with (),5,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,63,61, replace == with != in require_pinned,0,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,68,38, replace == with != in validate_new,3,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,68,44, replace == with != in validate_new,2,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,68,59, replace != with == in validate_new,4,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,68,5, replace validate_new with (),1,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,87,5, replace empty -> bool with false,0,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,87,5, replace empty -> bool with true,5,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,88,54, replace == with != in empty,1,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,89,52, replace == with != in empty,2,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,90,73, replace == with != in empty,3,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,96,5, replace position -> Option<Position> with None,4,caught,,,,,caught
+contracts/vault/src/providers/mod.rs,96,5, replace position -> Option<Position> with Some(Default::default()),5,unviable,,,,,unviable
+contracts/vault/src/providers/receipts.rs,11,5, replace balance -> i128 with -1,0,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,11,5, replace balance -> i128 with 0,4,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,11,5, replace balance -> i128 with 1,5,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,13,30, replace >= with < in balance,1,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,25,61, replace * with + in Rate::assets,5,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,25,61, replace * with / in Rate::assets,0,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,25,9, replace Rate::assets -> i128 with -1,4,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,25,9, replace Rate::assets -> i128 with 0,2,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,25,9, replace Rate::assets -> i128 with 1,3,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,29,48, replace * with + in Rate::shares,4,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,29,48, replace * with / in Rate::shares,5,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,29,9, replace Rate::shares -> i128 with -1,3,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,29,9, replace Rate::shares -> i128 with 0,1,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,29,9, replace Rate::shares -> i128 with 1,2,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,34,18, replace >= with < in Rate::withdrawable_assets,3,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,34,9, replace Rate::withdrawable_assets -> i128 with -1,2,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,34,9, replace Rate::withdrawable_assets -> i128 with 0,0,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,34,9, replace Rate::withdrawable_assets -> i128 with 1,1,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,37,55, replace + with * in Rate::withdrawable_assets,1,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,37,55, replace + with - in Rate::withdrawable_assets,0,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,37,60, replace - with + in Rate::withdrawable_assets,4,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,37,60, replace - with / in Rate::withdrawable_assets,5,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,43,34, replace <= with > in Rate::burn,5,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,43,9, replace Rate::burn -> i128 with -1,4,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,43,9, replace Rate::burn -> i128 with 0,2,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,43,9, replace Rate::burn -> i128 with 1,3,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,44,19, replace >= with < in Rate::burn,0,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,52,9, replace Rate::withdrawal -> Withdrawal with Default::default(),1,,unviable,,,,unviable
+contracts/vault/src/providers/receipts.rs,73,9, replace Withdrawal::verify with (),2,,missed,caught,,,caught
+contracts/vault/src/providers/receipts.rs,75,34, replace == with != in Withdrawal::verify,5,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,76,17, replace && with || in Withdrawal::verify,4,,missed,caught,,,caught
+contracts/vault/src/providers/receipts.rs,76,31, replace - with + in Withdrawal::verify,1,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,76,31, replace - with / in Withdrawal::verify,2,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,76,43, replace == with != in Withdrawal::verify,0,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,77,17, replace && with || in Withdrawal::verify,3,,missed,caught,,,caught
+contracts/vault/src/providers/receipts.rs,77,30, replace - with + in Withdrawal::verify,4,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,77,30, replace - with / in Withdrawal::verify,5,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,77,44, replace == with != in Withdrawal::verify,3,,caught,,,,caught
+contracts/vault/src/providers/receipts.rs,8,32, replace << with >>,3,,unviable,,,,unviable
+contracts/vault/src/providers/xoxno.rs,101,9, delete match arm Ok(Ok(owner)) in nft_owner,4,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,102,27, replace match guard error == NON_EXISTENT_TOKEN with false in nft_owner,0,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,102,27, replace match guard error == NON_EXISTENT_TOKEN with true in nft_owner,5,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,102,33, replace == with != in nft_owner,1,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,109,5, replace supply with (),2,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,121,19, replace == with != in supply,3,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,122,38, replace != with == in supply,5,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,122,43, replace && with || in supply,4,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,122,72, replace == with != in supply,0,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,125,38, replace == with != in supply,1,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,132,5, replace try_withdraw -> bool with false,3,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,132,5, replace try_withdraw -> bool with true,2,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,146,60, replace == with != in try_withdraw,4,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,149,8, delete ! in try_withdraw,5,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,157,5, replace apr -> i128 with -1,2,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,157,5, replace apr -> i128 with 0,0,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,157,5, replace apr -> i128 with 1,1,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,35,5, replace paused -> bool with false,1,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,35,5, replace paused -> bool with true,0,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,42,5, replace scaled_supply -> Option<i128> with None,2,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,42,5, replace scaled_supply -> Option<i128> with Some(-1),5,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,42,5, replace scaled_supply -> Option<i128> with Some(0),3,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,42,5, replace scaled_supply -> Option<i128> with Some(1),4,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,46,25, delete ! in scaled_supply,1,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,46,46, replace && with || in scaled_supply,0,,missed,caught,caught,operations::liquidity::tests::tracked_account_requires_supply,caught
+contracts/vault/src/providers/xoxno.rs,51,5, replace position -> Option<Position> with None,2,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,51,5, replace position -> Option<Position> with Some(Default::default()),3,,unviable,,,,unviable
+contracts/vault/src/providers/xoxno.rs,65,25, replace <= with > in position,5,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,65,33, replace || with && in position,4,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,65,52, replace - with + in position,1,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,65,52, replace - with / in position,2,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,65,60, replace <= with > in position,0,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,68,24, replace < with <= in position,0,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,68,24, replace < with == in position,4,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,68,24, replace < with > in position,5,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,68,30, replace && with || in position,3,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,68,38, replace > with < in position,2,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,68,38, replace > with == in position,1,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,68,38, replace > with >= in position,3,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,71,41, replace - with + in position,0,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,71,41, replace - with / in position,1,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,71,59, replace - with + in position,4,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,71,59, replace - with / in position,5,,missed,caught,caught,operations::liquidity::tests::shared_hubs_recheck_cash_and_refresh_only_unfilled_exits,caught
+contracts/vault/src/providers/xoxno.rs,89,5, replace nft_owner -> Option<Address> with None,2,,caught,,,,caught
+contracts/vault/src/providers/xoxno.rs,89,5, replace nft_owner -> Option<Address> with Some(Default::default()),3,,unviable,,,,unviable
+contracts/vault/src/storage.rs,23,5, replace load_and_renew -> State with Default::default(),3,unviable,,,,,unviable
+contracts/vault/src/storage.rs,30,9, replace State::load -> Self with Default::default(),4,unviable,,,,,unviable
+contracts/vault/src/storage.rs,34,9, replace State::save with (),5,caught,,,,,caught
+contracts/vault/src/storage.rs,38,9, replace State::hub_asset -> HubAssetKey with Default::default(),0,unviable,,,,,unviable
+contracts/vault/src/storage.rs,45,9, replace State::listing -> Option<Listing> with None,1,caught,,,,,caught
+contracts/vault/src/storage.rs,45,9, replace State::listing -> Option<Listing> with Some(Default::default()),2,unviable,,,,,unviable
+contracts/vault/src/storage.rs,48,43, replace == with != in State::listing,3,caught,,,,,caught
+contracts/vault/src/storage.rs,56,9, replace State::require_market -> Listing with Default::default(),4,unviable,,,,,unviable
+contracts/vault/src/storage.rs,61,32, replace < with <= in State::withdrawals_paused,3,caught,,,,,caught
+contracts/vault/src/storage.rs,61,32, replace < with == in State::withdrawals_paused,1,caught,,,,,caught
+contracts/vault/src/storage.rs,61,32, replace < with > in State::withdrawals_paused,2,caught,,,,,caught
+contracts/vault/src/storage.rs,61,9, replace State::withdrawals_paused -> bool with false,0,caught,,,,,caught
+contracts/vault/src/storage.rs,61,9, replace State::withdrawals_paused -> bool with true,5,caught,,,,,caught
+contracts/vault/src/storage.rs,66,5," replace pending_actions -> Map<u64, PendingAction> with Default::default()",4,unviable,,,,,unviable
+contracts/vault/src/storage.rs,73,5, replace save_pending_actions with (),5,caught,,,,,caught
+contracts/vault/src/storage.rs,77,5, replace next_action_id -> u64 with 0,0,caught,,,,,caught
+contracts/vault/src/storage.rs,77,5, replace next_action_id -> u64 with 1,1,caught,,,,,caught
+contracts/vault/src/storage.rs,78,57, replace + with * in next_action_id,3,caught,,,,,caught
+contracts/vault/src/storage.rs,78,57, replace + with - in next_action_id,2,caught,,,,,caught
+contracts/vault/src/storage.rs,83,5, replace is_whitelisted -> bool with false,5,caught,,,,,caught
+contracts/vault/src/storage.rs,83,5, replace is_whitelisted -> bool with true,4,caught,,,,,caught
+contracts/vault/src/storage.rs,87,5, replace set_whitelisted with (),0,caught,,,,,caught

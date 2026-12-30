@@ -1,24 +1,18 @@
 #![no_std]
-//! SEP-56 tokenized vault over XOXNO Lending. Depositors hold SEP-41 shares.
-//! Allocators move the asset between controller markets the curator listed.
+//! SEP-56 tokenized vault over lending markets. Depositors hold SEP-41 shares.
+//! Allocators move the asset between markets the curator listed.
 //! See `contracts/vault/README.md` for the trust model.
 
-mod actions;
-mod admin;
-mod allocation;
-mod auth;
+mod accounting;
 mod constants;
 mod errors;
 mod events;
-mod fees;
-mod flows;
+mod governance;
 mod guards;
-mod limits;
-mod markets;
-mod quotes;
+mod operations;
+mod providers;
 mod storage;
 mod types;
-mod validation;
 
 pub use constants::{
     MAX_ALLOCATORS, MAX_DECIMALS_OFFSET, MAX_MARKETS, MAX_PENDING_ACTIONS, MAX_TIMELOCK_SECS,
@@ -26,7 +20,14 @@ pub use constants::{
 };
 pub use errors::VaultError;
 pub use events::*;
-pub use types::{Action, Allocation, Apr, Bucket, Market, PendingAction, State};
+pub use types::{
+    Action, Allocation, Apr, BlendPool, Bucket, KlendReserve, KvaultRoute, Market, PendingAction,
+    Provider, State,
+};
+
+use accounting::fees;
+use governance::admin;
+use operations::{flows, liquidity};
 
 use common::ttl::renew_instance;
 use soroban_sdk::{contract, contractimpl, contractmeta, Address, Env, Map, MuxedAddress, String};
@@ -55,7 +56,7 @@ impl XoxnoVault {
 
     /// Mints the fee shares accrued so far. Permissionless.
     pub fn harvest_fees(e: Env) {
-        flows::open(&e).state.save(&e);
+        flows::accrue_and_snapshot(&e).state.save(&e);
     }
 
     pub fn query_asset(e: Env) -> Address {
@@ -63,13 +64,16 @@ impl XoxnoVault {
     }
 
     pub fn total_assets(e: Env) -> i128 {
-        markets::holdings(&e, &State::load(&e)).assets
+        liquidity::holdings(&e, &State::load(&e)).assets
     }
 
     /// Annual rates before and after the vault fees. They change with each loan
     /// and deposit in a held market, and leave out the one-time exit fee.
     pub fn get_apr(e: Env) -> Apr {
-        fees::apr(&e, State::load(&e))
+        // APR advances the marks on this local copy only. Never save it.
+        let mut state = State::load(&e);
+        let earnings = liquidity::earnings(&e, &state);
+        fees::apr(&e, &mut state, earnings)
     }
 
     pub fn get_state(e: Env) -> State {
@@ -118,7 +122,26 @@ fn move_shares(e: &Env, from: &Address, to: &Address, amount: i128) {
 impl FungibleTotalSupply for XoxnoVault {}
 
 #[contractimpl(contracttrait)]
-impl FungibleBurnable for XoxnoVault {}
+impl FungibleBurnable for XoxnoVault {
+    fn burn(e: &Env, from: Address, amount: i128) {
+        before_burn(e, amount);
+        TotalSupply::burn(e, &from, amount);
+    }
+    fn burn_from(e: &Env, spender: Address, from: Address, amount: i128) {
+        before_burn(e, amount);
+        TotalSupply::burn_from(e, &spender, &from, amount);
+    }
+}
+
+// Burn pays no underlying. Settle fees at the old supply and preserve the
+// token library's authorization, allowance, event and supply semantics.
+fn before_burn(e: &Env, amount: i128) {
+    if amount > 0 {
+        flows::accrue_and_snapshot(e).state.save(e);
+    } else {
+        renew_instance(e);
+    }
+}
 
 #[cfg(test)]
 #[path = "../tests/unit.rs"]

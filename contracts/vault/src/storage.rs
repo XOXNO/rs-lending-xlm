@@ -18,6 +18,12 @@ enum Key {
     Whitelist(Address),
 }
 
+/// Administrative writes renew the instance without triggering a valuation.
+pub(crate) fn load_and_renew(e: &Env) -> State {
+    common::ttl::renew_instance(e);
+    State::load(e)
+}
+
 impl State {
     pub(crate) fn load(e: &Env) -> Self {
         // The constructor writes this key.
@@ -35,19 +41,19 @@ impl State {
         }
     }
 
-    pub(crate) fn market_index(&self, id: &MarketId) -> Option<u32> {
+    pub(crate) fn listing(&self, id: &MarketId) -> Option<Listing> {
         self.markets
             .iter()
-            .position(|m| m.id == *id)
-            .map(|i| i as u32)
+            .enumerate()
+            .find(|(_, market)| market.id == *id)
+            .map(|(index, market)| Listing {
+                index: index as u32,
+                market,
+            })
     }
 
     pub(crate) fn require_market(&self, e: &Env, id: &MarketId) -> Listing {
-        self.market_index(id)
-            .and_then(|index| {
-                let market = self.markets.get(index)?;
-                Some(Listing { index, market })
-            })
+        self.listing(id)
             .unwrap_or_else(|| panic_with_error!(e, VaultError::MarketNotFound))
     }
 
@@ -86,4 +92,12 @@ pub(crate) fn set_whitelisted(e: &Env, user: &Address, allowed: bool) {
     } else {
         store.remove(&key);
     }
+}
+
+pub(crate) fn renew_whitelist(e: &Env, user: &Address) {
+    e.storage().persistent().extend_ttl(
+        &Key::Whitelist(user.clone()),
+        TTL_THRESHOLD_USER,
+        TTL_BUMP_USER,
+    );
 }

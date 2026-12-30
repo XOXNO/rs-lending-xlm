@@ -33,4 +33,5 @@ pub enum VaultError {
     MarketRejected = 920,
     /// Too little withdrawal-pause budget is left to start a pause.
     PauseBudgetLow = 921,
+    Slippage = 922,
 }

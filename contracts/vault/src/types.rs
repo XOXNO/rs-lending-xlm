@@ -1,10 +1,52 @@
 //! Stored and public vault types. `interfaces/vault` holds the types that the
 //! factory and other callers share.
 
-use soroban_sdk::{contracttype, Address, Map, Vec};
+use soroban_sdk::{contracttype, Address, BytesN, Map, Vec};
 use vault_interface::{FeeConfig, MarketId, ProtocolFee, Settings, WithdrawLimit};
 
 use crate::events::FeesAccrued;
+
+// Persistent vault state and the routes embedded in it.
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BlendPool {
+    pub address: Address,
+    pub wasm_hash: BytesN<32>,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct KlendReserve {
+    pub pool: Address,
+    pub pool_hash: BytesN<32>,
+    pub market: u32,
+    pub reserve: u32,
+    pub ctoken: Address,
+    pub ctoken_hash: BytesN<32>,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct KvaultRoute {
+    pub address: Address,
+    pub wasm_hash: BytesN<32>,
+    pub vault: u32,
+    pub shares: Address,
+    pub shares_hash: BytesN<32>,
+    pub underlying: KlendReserve,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+// Soroban contract types store their payload inline. Box is not an ABI type.
+#[allow(clippy::large_enum_variant)]
+pub enum Provider {
+    Xoxno,
+    Blend(BlendPool),
+    Klend(KlendReserve),
+    Kvault(KvaultRoute),
+}
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -12,6 +54,9 @@ pub struct Market {
     pub id: MarketId,
     /// Maximum supplied assets. Zero stops new supply.
     pub cap: i128,
+    /// Maximum share of vault assets at allocation time, in basis points.
+    pub cap_bps: u32,
+    pub provider: Provider,
 }
 
 /// Rate-limit level at `updated_ts`. See `limits`.
@@ -58,12 +103,14 @@ pub struct State {
 
     pub last_accrual_ts: u64,
     /// WAD price of `virtual_shares` shares above which gains pay the performance fee.
-    pub high_water_mark: i128,
+    pub high_water_mark: soroban_sdk::I256,
     /// The same mark without the hurdle, for the protocol's minimum fee.
-    pub protocol_mark: i128,
+    pub protocol_mark: soroban_sdk::I256,
     pub deposit_bucket: Bucket,
     pub withdraw_bucket: Bucket,
 }
+
+// Public requests and responses. Pending actions also live in instance storage.
 
 /// Change that adds risk for holders and so waits for the timelock.
 #[contracttype]
@@ -72,7 +119,11 @@ pub struct State {
 pub enum Action {
     /// Lists the market, or raises its cap.
     RaiseCap(MarketId, i128),
+    /// List a route or change its limits. A listed route cannot change identity.
+    Configure(Market),
     SetFees(FeeConfig),
+    /// Protocol admin only. Increases require the full open exit window.
+    SetProtocolFloor(u32),
     SetWithdrawLimit(WithdrawLimit),
     SetGate(Option<Address>),
     LowerTimelock(u64),
@@ -105,6 +156,8 @@ pub struct Apr {
     pub after_fees: i128,
 }
 
+// Temporary calculations. These types never cross the contract boundary.
+
 /// Share price as a ratio, with the virtual asset and shares included.
 pub(crate) struct Price {
     pub(crate) assets: i128,
@@ -113,18 +166,21 @@ pub(crate) struct Price {
 
 /// Vault position in one market, at indexes accrued to now.
 pub(crate) struct Position {
+    pub(crate) redemption: crate::providers::Redemption,
     /// Value rounded down, which is what the pool pays.
     pub(crate) assets: i128,
     /// Amount the pool can pay now, within its cash and max utilization. Every
     /// spoke of a hub shares it. It can be low until the pool accrues, because
     /// the simulation leaves out pending protocol revenue.
-    pub(crate) room: i128,
+    pub(crate) withdrawable_assets: i128,
     /// `false` when the market has a backing shortfall (INV-ACCT-04).
     pub(crate) backed: bool,
 }
 
 /// Vault assets, idle and supplied.
 pub(crate) struct Holdings {
+    // The withdrawal queue cannot change inside a call. No quote is persisted.
+    pub(crate) positions: [Option<Position>; crate::MAX_MARKETS as usize],
     pub(crate) assets: i128,
     /// `false` when a held market has a backing shortfall.
     pub(crate) backed: bool,

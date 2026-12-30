@@ -3,14 +3,13 @@
 //! followed by a withdrawal cannot use up the limit of other holders. A level
 //! above `cap` falls back toward `cap` over one window.
 
-use common::math::fp::Bps;
 use common::math::RatioRounding::Floor;
-use soroban_sdk::Env;
+use soroban_sdk::{assert_with_error, Env};
 use vault_interface::{RateLimit, WithdrawLimit};
 
+use crate::accounting::math::scale;
 use crate::constants::WITHDRAW_WINDOW_SECS;
-use crate::fees::scale;
-use crate::guards::require_within_limit;
+use crate::errors::VaultError;
 use crate::types::Bucket;
 
 /// Withdrawal limit of a vault that holds `total` assets. A flow passes the
@@ -18,7 +17,7 @@ use crate::types::Bucket;
 pub(crate) fn exit_limit(e: &Env, limit: &WithdrawLimit, total: i128) -> RateLimit {
     let cap = match limit.bps {
         0 => 0,
-        bps => Bps::from(bps).apply_to_floor(e, total).max(limit.floor),
+        bps => crate::accounting::math::bps_floor(e, total, bps).max(limit.floor),
     };
     RateLimit {
         cap,
@@ -69,7 +68,7 @@ impl Bucket {
 
     pub(crate) fn take(&mut self, e: &Env, limit: &RateLimit, amount: i128) {
         let level = self.level(e, limit);
-        require_within_limit(e, amount, level);
+        assert_with_error!(e, amount <= level, VaultError::RateLimitExceeded);
         self.set(e, limit, level - amount);
     }
 

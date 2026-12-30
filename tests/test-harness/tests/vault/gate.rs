@@ -1,10 +1,12 @@
 //! The vault's gate: an OpenZeppelin identity stack used directly, and the
 //! configurable gate contract.
 
+mod oz;
+
+use oz::Identities;
 use soroban_sdk::token::{StellarAssetClient, TokenClient};
 use soroban_sdk::{
-    contract, contractimpl, symbol_short, vec, Address, Bytes, Env, IntoVal, String, Symbol, Val,
-    Vec,
+    contract, contractimpl, symbol_short, vec, Address, Env, IntoVal, Symbol, Val, Vec,
 };
 use xoxno_vault::{Action, VaultError, XoxnoVault, XoxnoVaultClient};
 use xoxno_vault_gate::{Check, GateConfig, XoxnoVaultGate};
@@ -12,8 +14,6 @@ use xoxno_vault_gate::{Check, GateConfig, XoxnoVaultGate};
 use crate::helpers::{
     assert_vault_error, lending, params, protocol, vault, vault_on, vault_with, Fixture, DAY, U,
 };
-
-const TOPIC: u32 = 1;
 
 /// Sends its whole balance of the asset to the vault in each check.
 #[contract]
@@ -29,138 +29,6 @@ impl PayingGate {
         let token = TokenClient::new(&e, &read(symbol_short!("asset")));
         let gate = e.current_contract_address();
         token.transfer(&gate, read(symbol_short!("vault")), &token.balance(&gate));
-    }
-}
-
-/// The contracts of the OpenZeppelin claim-based setup. Each one exports the
-/// library functions. Only the issuer replaces the signature check by a flag.
-mod oz {
-    use soroban_sdk::{
-        contract, contractimpl, symbol_short, Address, Bytes, BytesN, Env, Map, String, Vec,
-    };
-    use stellar_tokens::rwa::identity_verification::{
-        claim_topics_and_issuers::storage as topics,
-        identity_claims::{self as claims, Claim},
-        identity_registry_storage::{
-            self as registry, CountryData, CountryRelation, IdentityType, IndividualCountryRelation,
-        },
-        storage as verifier,
-    };
-
-    #[contract]
-    pub struct Issuer;
-    #[contractimpl]
-    impl Issuer {
-        pub fn revoke(e: Env) {
-            e.storage().instance().set(&symbol_short!("revoked"), &());
-        }
-        pub fn is_claim_valid(
-            e: Env,
-            _identity: Address,
-            _topic: u32,
-            _scheme: u32,
-            _signature: Bytes,
-            _data: Bytes,
-        ) {
-            assert!(!e.storage().instance().has(&symbol_short!("revoked")));
-        }
-    }
-
-    #[contract]
-    pub struct Topics;
-    #[contractimpl]
-    impl Topics {
-        pub fn __constructor(e: Env, topic: u32, issuer: Address) {
-            topics::add_claim_topic(&e, topic);
-            topics::add_trusted_issuer(&e, &issuer, &Vec::from_array(&e, [topic]));
-        }
-        pub fn get_claim_topics_and_issuers(e: Env) -> Map<u32, Vec<Address>> {
-            topics::get_claim_topics_and_issuers(&e)
-        }
-    }
-
-    #[contract]
-    pub struct Identity;
-    #[contractimpl]
-    impl Identity {
-        pub fn add_claim(e: Env, topic: u32, issuer: Address, proof: Bytes, uri: String) {
-            claims::add_claim(&e, topic, 1, &issuer, &proof, &proof, &uri);
-        }
-        pub fn get_claim(e: Env, claim_id: BytesN<32>) -> Claim {
-            claims::get_claim(&e, &claim_id)
-        }
-        pub fn get_claim_ids_by_topic(e: Env, topic: u32) -> Vec<BytesN<32>> {
-            claims::get_claim_ids_by_topic(&e, topic)
-        }
-    }
-
-    #[contract]
-    pub struct Registry;
-    #[contractimpl]
-    impl Registry {
-        pub fn add(e: Env, account: Address, identity: Address) {
-            let country = CountryData {
-                country: CountryRelation::Individual(IndividualCountryRelation::Residence(642)),
-                metadata: None,
-            };
-            let countries = Vec::from_array(&e, [country]);
-            let kind = IdentityType::Individual;
-            registry::add_identity(&e, &account, &identity, kind, &countries);
-        }
-        pub fn stored_identity(e: Env, account: Address) -> Address {
-            registry::stored_identity(&e, &account)
-        }
-    }
-
-    #[contract]
-    pub struct Verifier;
-    #[contractimpl]
-    impl Verifier {
-        pub fn __constructor(e: Env, topics: Address, registry: Address) {
-            verifier::set_claim_topics_and_issuers(&e, &topics);
-            verifier::set_identity_registry_storage(&e, &registry);
-        }
-        pub fn verify_identity(e: Env, account: Address) {
-            verifier::verify_identity(&e, &account);
-        }
-    }
-}
-
-struct Identities {
-    e: Env,
-    issuer: Address,
-    registry: Address,
-    verifier: Address,
-}
-
-impl Identities {
-    fn new(e: &Env) -> Self {
-        let issuer = e.register(oz::Issuer, ());
-        let topics = e.register(oz::Topics, (TOPIC, issuer.clone()));
-        let registry = e.register(oz::Registry, ());
-        let verifier = e.register(oz::Verifier, (topics, registry.clone()));
-        Self {
-            e: e.clone(),
-            issuer,
-            registry,
-            verifier,
-        }
-    }
-
-    /// Registers an identity and returns it. It has no claim yet.
-    fn register(&self, user: &Address) -> Address {
-        let identity = self.e.register(oz::Identity, ());
-        oz::RegistryClient::new(&self.e, &self.registry).add(user, &identity);
-        identity
-    }
-
-    fn attest(&self, identity: &Address) {
-        let (proof, uri) = (Bytes::new(&self.e), String::from_str(&self.e, ""));
-        oz::IdentityClient::new(&self.e, identity).add_claim(&TOPIC, &self.issuer, &proof, &uri);
-    }
-
-    fn admit(&self, user: &Address) {
-        self.attest(&self.register(user));
     }
 }
 
@@ -199,7 +67,7 @@ fn an_openzeppelin_verifier_gates_entries_directly() {
     c.transfer(&user, &other, &(shares / 2));
 
     // The issuer revokes. New entries stop at once, and exits stay open.
-    oz::IssuerClient::new(&v.t.env, &ids.issuer).revoke();
+    ids.revoke();
     assert_refused(&v, &user, &user);
     v.redeem_all(&user);
     v.redeem_all(&other);
@@ -286,8 +154,7 @@ fn a_gate_cannot_move_the_assets_of_the_vault() {
 #[test]
 fn a_broken_gate_does_not_stop_exits() {
     let mut v = vault();
-    let user = v.user(100 * U);
-    v.deposit(&user, 100 * U);
+    let user = v.depositor(100 * U);
     let nowhere = v.user(0);
     set_gate(&mut v, Some(nowhere));
     assert_refused(&v, &user, &user);
@@ -335,16 +202,61 @@ fn a_vault_can_start_with_a_gate() {
 #[test]
 fn assets_that_a_gate_adds_belong_to_the_earlier_holders() {
     let mut v = vault();
-    let holder = v.user(100 * U);
-    v.deposit(&holder, 100 * U);
+    let holder = v.depositor(100 * U);
     let gate = v.t.env.register(PayingGate, (v.usdc.clone(), v.id.clone()));
     let curator = v.curator.clone();
     v.run(&curator, Action::SetGate(Some(gate.clone())));
     StellarAssetClient::new(&v.t.env, &v.usdc).mint(&gate, &(100 * U));
 
-    let user = v.user(100 * U);
-    v.deposit(&user, 100 * U);
+    let user = v.depositor(100 * U);
     assert_eq!(v.balance(&gate), 0);
     assert!((v.value(&user) - 100 * U).abs() <= 2, "{}", v.value(&user));
     assert!(v.value(&holder) > 199 * U, "{}", v.value(&holder));
+}
+
+proptest::proptest! {
+    #![proptest_config(crate::vault_cases::config(16))]
+    #[test]
+    fn gate_requires_every_configured_answer(
+        count in 1_u32..=xoxno_vault_gate::MAX_CHECKS,
+        expected in 0_u32..16,
+        answers in 0_u32..16,
+    ) {
+        let mut v = vault();
+        let e = v.t.env.clone();
+        let user = v.user(U);
+        let mut checks = Vec::new(&e);
+        let mut sources = std::vec::Vec::new();
+        for index in 0..count {
+            let id = e.register(XoxnoVault, (params(&v.t, &v.owner), protocol(&v.t)));
+            let source = XoxnoVaultClient::new(&e, &id);
+            let bit = 1 << index;
+            source.set_whitelist(&v.owner, &vec![&e, user.clone()], &(answers & bit != 0));
+            checks.push_back(Check {
+                contract: id,
+                wasm_hash: None,
+                function: Symbol::new(&e, "is_whitelisted"),
+                args: Vec::new(&e),
+                account_index: 0,
+                returns: Some(expected & bit != 0),
+            });
+            sources.push(source);
+        }
+        let gate = e.register(XoxnoVaultGate, (GateConfig { admin: None, checks },));
+        set_gate(&mut v, Some(gate));
+        let mask = (1 << count) - 1;
+        let c = v.c();
+        assert_eq!(c.max_deposit(&user) > 0, (answers ^ expected) & mask == 0);
+        for (i, source) in sources.iter().enumerate() {
+            source.set_whitelist(&v.owner, &vec![&e, user.clone()], &(expected & (1 << i) != 0));
+        }
+        v.deposit(&user, U);
+        for (i, source) in sources.iter().enumerate() {
+            let required = expected & (1 << i) != 0;
+            source.set_whitelist(&v.owner, &vec![&e, user.clone()], &!required);
+            assert_eq!(c.max_deposit(&user), 0);
+            source.set_whitelist(&v.owner, &vec![&e, user.clone()], &required);
+        }
+        assert_eq!(v.redeem_all(&user), U);
+    }
 }
