@@ -531,9 +531,9 @@ print(f'Done 100 runs in 1 second(s) for {target}')
         chained.chmod(0o755)
         self.assertEqual(wrap(registry, {'FUZZ_NEXT_RUSTC_WRAPPER': str(chained)})[0], 'next')
 
-    def test_mutation_lib_only_passes_test_packages_without_other_test_targets(self):
-        # `--lib` builds and runs only the library's unit tests. On a package with
-        # integration-test targets it would skip those tests without a sign.
+    def test_mutation_lib_passes_include_all_integration_targets(self):
+        # A plain --lib pass silently omits integration tests. The vault retry
+        # combines --lib with explicit --test selectors for factory and gate.
         import shlex
         import tomllib
         lib_only = set()
@@ -545,6 +545,16 @@ print(f'Done 100 runs in 1 second(s) for {target}')
             if package.get('autotests') is False and not any(data.get(k) for k in ('test', 'bench', 'example')):
                 lib_only.add(package['name'])
         self.assertTrue({'common', 'controller', 'pool', 'governance'} <= lib_only)
+        metadata = subprocess.check_output(
+            ['cargo', 'metadata', '--offline', '--locked', '--no-deps', '--format-version=1'], cwd=ROOT,
+        )
+        vault_tests = {
+            p['name']: {t['name'] for t in p['targets'] if 'test' in t['kind']}
+            for p in json.loads(metadata)['packages']
+            if p['name'] in {'xoxno-vault-factory', 'xoxno-vault-gate'}
+        }
+        self.assertIn('config', vault_tests['xoxno-vault-factory'])
+        self.assertIn('gate', vault_tests['xoxno-vault-gate'])
         targets = re.findall(r'^(mutants-[a-z0-9-]+):', (ROOT / 'Makefile').read_text(), re.M)
         checked = 0
         for target in sorted(set(targets) - {'mutants-diff'}):
@@ -566,6 +576,13 @@ print(f'Done 100 runs in 1 second(s) for {target}')
                     packages = {source[i + 1] for i, w in enumerate(source) if w == '--test-package'}
                     with self.subTest(target=target, stage=stage):
                         self.assertTrue(packages)
+                        if target == 'mutants-vault':
+                            self.assertEqual(packages, {'xoxno-vault', *vault_tests})
+                            for name, tests in vault_tests.items():
+                                self.assertIn(f'--cargo-arg=--package={name}', args)
+                                for test in tests:
+                                    self.assertIn(f'--cargo-arg=--test={test}', args)
+                            packages = packages - vault_tests.keys()
                         self.assertLessEqual(packages, lib_only)
                     checked += 1
         self.assertGreater(checked, 5)
