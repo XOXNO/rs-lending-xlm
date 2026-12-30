@@ -16,11 +16,11 @@ transaction hash. Testnet resets can invalidate these links.
 
 | Route | Deployment used |
 | --- | --- |
-| XOXNO | Controller `CCXRWJ6SIU2WPFEGLFGJVITPL57QAYIMIO6OAM2NBGNDQSSCK2FFV3F3`, spoke 1, hub 1 |
-| Blend | TestnetV2b `CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW` |
-| Precept | `CCTFGEAHVG2B374OQ6UAD7RACFFJGU5DZHBG4W3XAKIZSCSA7JUQMQOK`, redeployed mainnet binary `acf7a128074d4d9c34b4ac4e8ab46cc1148eb353eb3908ad0faf922851728086` |
-| KLend | `CAVZBJSSENTMZJW3K2PR66FTBPJTZBPRGO3PDFOVJYMHITFHTPKFCKYP`, reserve 0 in market 3 or 5 |
-| KVault | `CA6CH73WA442EDSR6UWLYLJQSBW3JR2QODQM6IGRTH7WWADV5LO3WXV6`, vault 0 over KLend 5/0 |
+| XOXNO | Controller CCXRWJ6SIU2WPFEGLFGJVITPL57QAYIMIO6OAM2NBGNDQSSCK2FFV3F3, spoke 1, hub 1 |
+| Blend | TestnetV2b CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW |
+| Precept | CCTFGEAHVG2B374OQ6UAD7RACFFJGU5DZHBG4W3XAKIZSCSA7JUQMQOK, redeployed mainnet binary `acf7a128074d4d9c34b4ac4e8ab46cc1148eb353eb3908ad0faf922851728086` |
+| KLend | CAVZBJSSENTMZJW3K2PR66FTBPJTZBPRGO3PDFOVJYMHITFHTPKFCKYP, reserve 0 in market 3 or 5 |
+| KVault | CA6CH73WA442EDSR6UWLYLJQSBW3JR2QODQM6IGRTH7WWADV5LO3WXV6, vault 0 over KLend 5/0 |
 
 Precept used isolated supply-only state, a mock backstop and XLM for decimals.
 KVault used the testnet binary in a fresh XLM instance with zero fees and one
@@ -38,9 +38,9 @@ behavior or a third party's live vault configuration.
 | Same five routes, optimized build | [One redemption](https://stellar.expert/explorer/testnet/tx/e553b39b90d8ed9471f9d85cc485a4492ae64763c008eb03e53b116f2ef0eb30) returned 24.9999999 XLM. Supply, assets, provider positions and KVault allowance cleared. |
 
 The initial mixed and nested contracts were
-`CAPO5TDVHYT26UYP4FPAQL5SJSAGWLBB5GRFSY6UCUFLFWMKD2GKXG6U` and
-`CBB4VEQ7XVYV6O65256X33ACWTZPB3CGXB2OAD4HWJTWAQ2BAK4EDMAE`.
-The optimized contract was `CCIB7UVQAKW2SKLGWPKZJAFU7XD46CTXABKZCBD5QSJ6AMNDQPEEGRUB`.
+CAPO5TDVHYT26UYP4FPAQL5SJSAGWLBB5GRFSY6UCUFLFWMKD2GKXG6U and
+CBB4VEQ7XVYV6O65256X33ACWTZPB3CGXB2OAD4HWJTWAQ2BAK4EDMAE.
+The optimized contract was CCIB7UVQAKW2SKLGWPKZJAFU7XD46CTXABKZCBD5QSJ6AMNDQPEEGRUB.
 The one-stroop difference in the mixed runs arose on the Blend leg.
 Controller accounts 432–434 were gone and NFT owner queries returned error 200.
 
@@ -136,7 +136,7 @@ instead of the initial 10,000,000,000,000.
 
 ## Protocol floor and five-route fee settlement
 
-The fourth deployment, `CDAJOPIVBZX2XFRFTZL5WE4IVRZ3SAEEYL7JOZDIODQUEXME352HMPRL`,
+The fourth deployment, CDAJOPIVBZX2XFRFTZL5WE4IVRZ3SAEEYL7JOZDIODQUEXME352HMPRL,
 charged a 5% protocol performance floor, zero curator performance and management
 fees and a 1% exit fee. Protocol and partner payments went to a second account.
 It allocated 5 XLM to each route and received a controlled 1 XLM gain.

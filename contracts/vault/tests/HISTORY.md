@@ -15,10 +15,10 @@ The runs exercised 33 vault methods through transactions and 23 through
 read-only simulations on the mixed vault. The simulations have no transaction
 hashes. Together these cover all 56 public methods across the two builds.
 
-- **Standard** `CASGLHAKRB4WK7RZQKNLHKMRUTQEQGIMK3ANYZPEH4GJLJFB33DLYZ44`.
+- **Standard** CASGLHAKRB4WK7RZQKNLHKMRUTQEQGIMK3ANYZPEH4GJLJFB33DLYZ44.
   The factory deployment returned all 10 test XLM after three harvests and
   a protocol fee change. Assets and share supply ended at zero.
-- **Mixed, short timelock** `CDKKF2W7J7VKU6NNXWEJB5KR5565IHPSBXK6JEDG7UWWS2EVAKJENNQW`.
+- **Mixed, short timelock** CDKKF2W7J7VKU6NNXWEJB5KR5565IHPSBXK6JEDG7UWWS2EVAKJENNQW.
   XOXNO, Blend, an isolated Precept deployment, KLend and an isolated KVault
   over a separate KLend market returned 24.9999999 of 25 test XLM in one
   redemption. Assets and supply ended at zero. A second 10 XLM cycle tested
@@ -26,7 +26,7 @@ hashes. Together these cover all 56 public methods across the two builds.
   and the last accrual timestamp stayed unchanged. The exit returned 10 XLM.
   Controller accounts 439 and 440 were closed and both NFT lookups reported
   missing tokens. Receipt balances and the nested allowance were zero.
-- **Extra and roles, short timelock** `CDZ5DDSZ3IIIWVM6ZJFOBZ342ZJOKPGERYZNPVURAVU7CLKSEEFTQJYA`.
+- **Extra and roles, short timelock** CDZ5DDSZ3IIIWVM6ZJFOBZ342ZJOKPGERYZNPVURAVU7CLKSEEFTQJYA.
   After intentional share burns, redemption returned 4.9999999 test XLM
   and left one stroop at zero supply, as described under [Empty supply](../AUDIT.md#empty-supply).
   The role tests restored the original admin, owner and curator and delisted
@@ -48,12 +48,12 @@ motivated the write reservation. The previous candidate reran the affected fee p
 the mixed-provider cycle. It did not repeat every earlier state transition.
 
 - The [factory deployment](https://stellar.expert/explorer/testnet/tx/d06f95c6d193f5d13ad99b7967e9e9df882a194446bb9ffae6804c29d51627b8)
-  created `CBXFNIJVETHQWRAJQ3EMBNY2N2NDL5BAJVYEM4RX4LWY62NL2BJV5HAE`.
+  created CBXFNIJVETHQWRAJQ3EMBNY2N2NDL5BAJVYEM4RX4LWY62NL2BJV5HAE.
   It reported 86,400 seconds. After depositing 10 XLM, three consecutive
   harvests and a protocol fee change succeeded on ledgers 6474389–6474392.
   The [withdrawal](https://stellar.expert/explorer/testnet/tx/3b1a17b12d6bf27cb04d5d8201da7940e33a410a35669ac3ef3c928581b249b0)
   returned all 10 XLM with zero remaining supply and assets.
-- The short build `CA6GNQGLMRKPELHAA54AD7WAVYL2SSJ5FQV7K4F6A6UOTU6BDPOOKOVR`
+- The short build CA6GNQGLMRKPELHAA54AD7WAVYL2SSJ5FQV7K4F6A6UOTU6BDPOOKOVR
   held XOXNO, Blend, isolated Precept, direct KLend and isolated KVault over
   a different KLend market. A [single redemption](https://stellar.expert/explorer/testnet/tx/98059271d24120c9c4a382ddc04cc50cbb3dea75cfe6ed062cc0348a20906957)
   paid 24.9999999 XLM on 25 XLM deposited. Both receipt balances, nested

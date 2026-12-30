@@ -74,7 +74,7 @@ That bridge covers the pool's cash transitions. It does not establish vault
 accounting or the behavior of third-party providers.
 
 The [vault proofs](tests/lean/Vault.lean) import the OpenZeppelin
-`FungibleVault` model from [soroban-lean](https://github.com/mihaieremia/soroban-lean/tree/70b126910a9fde016242ee9eb4cc89d69218a387)
+*FungibleVault* model from [soroban-lean](https://github.com/mihaieremia/soroban-lean/tree/70b126910a9fde016242ee9eb4cc89d69218a387)
 with Lean 4.36.0-rc2. The model uses unbounded integers, post-accrual supply
 and a single fixed price. See the
 [invariant map](INVARIANTS.md) for all eleven theorems and their Rust counterparts.

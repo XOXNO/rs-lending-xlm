@@ -25,6 +25,40 @@ WIDE_FILES = {
     "contracts/xoxno-oracle/src/aggregation.rs": "oracle wire type",
 }
 
+# Vault marks must survive a high asset-to-share ratio. Only the exact I256
+# uses for mark storage, events, accrual and checked scaling are approved.
+# The arithmetic bounds are in contracts/vault/tests/lean/Vault.lean.
+VAULT_WIDE_LINES = {
+    "contracts/vault/src/accounting/fees.rs": (
+        "use soroban_sdk::{Address, Env, I256};",
+        "let wide = |x| I256::from_i128(e, x);",
+        "let gain = |mark: &I256| {",
+    ),
+    "contracts/vault/src/accounting/math.rs": (
+        "use soroban_sdk::I256;",
+        "let wide = |n| I256::from_i128(e, n);",
+    ),
+    "contracts/vault/src/accounting/pricing.rs": (
+        "use soroban_sdk::{Env, I256};",
+        "pub(super) fn mark(&self, e: &Env, s: &State) -> I256 {",
+        "I256::from_i128(e, WAD * s.virtual_shares)",
+        ".mul(&I256::from_i128(e, self.assets))",
+        ".div(&I256::from_i128(e, self.shares))",
+    ),
+    "contracts/vault/src/events.rs": (
+        "pub high_water_mark: soroban_sdk::I256,",
+        "pub protocol_mark: soroban_sdk::I256,",
+    ),
+    "contracts/vault/src/governance/admin.rs": (
+        "high_water_mark: soroban_sdk::I256::from_i128(e, 0),",
+        "protocol_mark: soroban_sdk::I256::from_i128(e, 0),",
+    ),
+    "contracts/vault/src/types.rs": (
+        "pub high_water_mark: soroban_sdk::I256,",
+        "pub protocol_mark: soroban_sdk::I256,",
+    ),
+}
+
 # Every production controller extraction from a typed fixed-point value. The
 # key is the stripped source line and the value is its reviewed occurrence
 # count in that file. Exact counts make both new escapes and stale approvals
@@ -96,6 +130,7 @@ def violations(relative: str, source: str) -> list[str]:
         return []
     code = strip_comments(source, literals=True)
     errors = []
+    approved_wide = Counter(VAULT_WIDE_LINES.get(relative, ()))
     for pattern, message in (
         (RAW, "use the typed common::math::fp API"),
         (WIDE, "wide math needs an explicit domain exception"),
@@ -104,7 +139,14 @@ def violations(relative: str, source: str) -> list[str]:
             continue
         for match in pattern.finditer(code):
             line = code.count("\n", 0, match.start()) + 1
+            if pattern is WIDE and approved_wide:
+                key = code.splitlines()[line - 1].strip()
+                if approved_wide[key]:
+                    approved_wide[key] -= 1
+                    continue
             errors.append(f"{relative}:{line}: {message}")
+    for missing in approved_wide.elements():
+        errors.append(f"{relative}: stale reviewed wide math exception: {missing}")
 
     if relative.startswith("contracts/controller/src/"):
         approved = CONTROLLER_RAW_BOUNDARIES.get(relative, Counter()).copy()

@@ -37,6 +37,19 @@ class FpBoundaryTest(unittest.TestCase):
         '''
         self.assertEqual(violations("common/src/rates/index.rs", source), [])
 
+    def test_vault_wide_exceptions_are_exact_and_counted(self):
+        path = "contracts/vault/src/events.rs"
+        source = (ROOT / path).read_text()
+        self.assertEqual(violations(path, source), [])
+        for extra in (
+            "pub protocol_mark: soroban_sdk::I256,",
+            "use soroban_sdk::U256;",
+            "use common::math::fp_core;",
+        ):
+            with self.subTest(extra=extra):
+                self.assertTrue(violations(path, source + "\n" + extra))
+        self.assertTrue(violations(path, source.replace("I256", "i128")))
+
     def test_only_math_can_access_core(self):
         self.assertEqual(
             violations("common/src/math/fp.rs", "fp_core::mul_div_floor(env, a, b, c)"),

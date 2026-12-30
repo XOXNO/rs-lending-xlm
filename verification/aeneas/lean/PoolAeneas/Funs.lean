@@ -1339,7 +1339,7 @@ def math.fp.Bps.apply_to
   math.fp_core.mul_div_half_up env amount self constants.shared.BPS
 
 /-- [pool_aeneas::math::fp::{pool_aeneas::math::fp::Bps}::apply_to_ceil]:
-    Source: 'src/../../../../common/src/math/fp.rs', lines 481:4-483:5
+    Source: 'src/../../../../common/src/math/fp.rs', lines 486:4-488:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ceil
   (self : math.fp.Bps) (env : aeneas_pool_shim.Env) (amount : Std.I128) :
@@ -1348,7 +1348,7 @@ def math.fp.Bps.apply_to_ceil
   math.fp_core.mul_div_ceil env amount self constants.shared.BPS
 
 /-- [pool_aeneas::math::fp::{pool_aeneas::math::fp::Bps}::flash_loan_fee_on]:
-    Source: 'src/../../../../common/src/math/fp.rs', lines 492:4-499:5
+    Source: 'src/../../../../common/src/math/fp.rs', lines 497:4-504:5
     Visibility: public -/
 def math.fp.Bps.flash_loan_fee_on
   (self : math.fp.Bps) (env : aeneas_pool_shim.Env) (amount : Std.I128) :
@@ -1363,7 +1363,7 @@ def math.fp.Bps.flash_loan_fee_on
   else ok fee_amount
 
 /-- [pool_aeneas::math::fp::{pool_aeneas::math::fp::Bps}::apply_to_ray]:
-    Source: 'src/../../../../common/src/math/fp.rs', lines 516:4-518:5
+    Source: 'src/../../../../common/src/math/fp.rs', lines 521:4-523:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ray
   (self : math.fp.Bps) (env : aeneas_pool_shim.Env) (value : math.fp.Ray) :

@@ -85,7 +85,7 @@ vault 99. Integer calculations used the [fee equations](../ACCOUNTING.md),
 ledger close times, initial supply 270,000,000,000,000, six extra decimals
 and initial marks of 10¹⁸. Management and hurdle were each 5%, performance
 20%, exit 1%, protocol split 20% and partner splits 25% and 30%. The 5%
-floor took effect after settling the old terms at `execute_floor`.
+floor took effect after settling the old terms in the *execute_floor* transaction.
 
 The calculation assumes NAV of 269,999,999 stroops after allocation, adds
 the 10,000,000 donation, then subtracts 10,000,000 and 1,019,332 paid out.

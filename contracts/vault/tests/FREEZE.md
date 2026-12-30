@@ -24,13 +24,13 @@ read-only checks made outside the scenario matrix.
 
 | Scenario | Vault | Result |
 | --- | --- | --- |
-| Standard | `CBHCS4UIALRIKVSW4U623HM5YRXUTRVTDUS5ZGUI2WYS42MX36MOTRQE` | Factory creation, 10 XLM deposit, consecutive harvests, fee update and full withdrawal |
-| Mixed | `CDLQWTCZQEE525IUVPQGS5M4NJ22H36J4RZW77FCQ4AMOI6FRXSZWR3Z` | Five routes returned 24.9999999 XLM in one redemption. A second 10 XLM deposit tested a 4 XLM pull with deposits paused and the cap zero. Marks and accrual time stayed fixed during recovery. |
-| Extra and roles | `CB25X57MU43JGJVXEOQANAXSJVALILXAEVSK2HGWBYAG4IYXOAOYCWF3` | Bounded flows, transfers, burns, veto, queue, cap cuts, delisting, role and ownership transfers |
-| Direct | `CB7SA2OQYJCEN7ZH5D6KNZAIV7MWX2ABZTJJTEMLA2QR6VTVV77WR3TC` | Four providers, 20 XLM deposited, 1 withdrawn, rebalance and 18.9999999 redeemed |
-| Nested | `CATWJOWF344AC5TIYQWXAYGLW72HY5ZGSFETMT7V3DBUD6UPPKILAHWX` | KVault only, 10 XLM deposited, 2 withdrawn and 8 redeemed. Also used for the reward sweep. |
-| Staged and phases | `CAEOKM4F2J4PH2KXVISM667THZWURM6NOITQL26Q7HE2GQRF2URYLC3L` | Pulled KVault before redeeming 24.9999999 XLM. Reused for fee, limit, gate, pause, role and market changes. |
-| Floor | `CCXYZZT4AKFB2CGTR7C5Z5O2ECIGABR2ZIFAX6HUKWLMW42WFIRVD2HC` | Five routes with a protocol performance floor and zero curator performance and management rates |
+| Standard | CBHCS4UIALRIKVSW4U623HM5YRXUTRVTDUS5ZGUI2WYS42MX36MOTRQE | Factory creation, 10 XLM deposit, consecutive harvests, fee update and full withdrawal |
+| Mixed | CDLQWTCZQEE525IUVPQGS5M4NJ22H36J4RZW77FCQ4AMOI6FRXSZWR3Z | Five routes returned 24.9999999 XLM in one redemption. A second 10 XLM deposit tested a 4 XLM pull with deposits paused and the cap zero. Marks and accrual time stayed fixed during recovery. |
+| Extra and roles | CB25X57MU43JGJVXEOQANAXSJVALILXAEVSK2HGWBYAG4IYXOAOYCWF3 | Bounded flows, transfers, burns, veto, queue, cap cuts, delisting, role and ownership transfers |
+| Direct | CB7SA2OQYJCEN7ZH5D6KNZAIV7MWX2ABZTJJTEMLA2QR6VTVV77WR3TC | Four providers, 20 XLM deposited, 1 withdrawn, rebalance and 18.9999999 redeemed |
+| Nested | CATWJOWF344AC5TIYQWXAYGLW72HY5ZGSFETMT7V3DBUD6UPPKILAHWX | KVault only, 10 XLM deposited, 2 withdrawn and 8 redeemed. Also used for the reward sweep. |
+| Staged and phases | CAEOKM4F2J4PH2KXVISM667THZWURM6NOITQL26Q7HE2GQRF2URYLC3L | Pulled KVault before redeeming 24.9999999 XLM. Reused for fee, limit, gate, pause, role and market changes. |
+| Floor | CCXYZZT4AKFB2CGTR7C5Z5O2ECIGABR2ZIFAX6HUKWLMW42WFIRVD2HC | Five routes with a protocol performance floor and zero curator performance and management rates |
 
 All seven fetched contracts matched their respective local WASMs byte for
 byte. The [route addresses](testnet.md#routes) are unchanged. The fetched

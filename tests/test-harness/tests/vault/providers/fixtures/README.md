@@ -7,11 +7,11 @@ receipt metadata. The testnet deployment is experimental.
 
 | File | Network | Source contract |
 | --- | --- | --- |
-| kltest.wasm | testnet | `CAVZBJSSENTMZJW3K2PR66FTBPJTZBPRGO3PDFOVJYMHITFHTPKFCKYP` |
-| klct.wasm | testnet | `CAOCYHTV2KH76QHZTLEPLCMXER5G3UDDPWR3EY3W3VTB5RJ2SD2W6MJL` |
-| kvtest.wasm | testnet | `CBWWOD7LJYKMEUDB7BZ7S3WECM6I74IMXPWPNAVC6XFPLAX6VXQB6ZXH` |
-| klcomposer.wasm | testnet | `CDG7FHMMJZR2LC5U4JJM3QZ6WJ57VMLTDWHH4B4ZZUSFJZGBHGQ5FFAT` |
-| preceptmain.wasm | mainnet | `CAQUAPB65UWMBBXGLANN7PCJ5XI6W2RKNMP6EAD3BIWD2RYEU6G755NZ` |
+| kltest.wasm | testnet | CAVZBJSSENTMZJW3K2PR66FTBPJTZBPRGO3PDFOVJYMHITFHTPKFCKYP |
+| klct.wasm | testnet | CAOCYHTV2KH76QHZTLEPLCMXER5G3UDDPWR3EY3W3VTB5RJ2SD2W6MJL |
+| kvtest.wasm | testnet | CBWWOD7LJYKMEUDB7BZ7S3WECM6I74IMXPWPNAVC6XFPLAX6VXQB6ZXH |
+| klcomposer.wasm | testnet | CDG7FHMMJZR2LC5U4JJM3QZ6WJ57VMLTDWHH4B4ZZUSFJZGBHGQ5FFAT |
+| preceptmain.wasm | mainnet | CAQUAPB65UWMBBXGLANN7PCJ5XI6W2RKNMP6EAD3BIWD2RYEU6G755NZ |
 
 Run `sha256sum -c SHA256SUMS` here to check the fixtures. To compare a deployment
 with a saved fixture use `stellar contract fetch --network NETWORK --id CONTRACT -o /tmp/pool.wasm`
