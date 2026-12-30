@@ -1,6 +1,6 @@
 # Event reference
 
-Match emitting contract and ordered topics. Controller, pool, governance, curator, price aggregator, swap aggregator, and DeFindex adapter define custom events. The position NFT and the XOXNO oracle emit only inherited OpenZeppelin events. Track accounts and markets from both controller and pool events.
+Match emitting contract and ordered topics. Controller, pool, governance, curator, price aggregator, swap aggregator, DeFindex adapter, vault, and vault factory define custom events. The position NFT and the XOXNO oracle emit only inherited OpenZeppelin events. Track accounts and markets from both controller and pool events.
 
 ## Wire rules and units
 
@@ -94,6 +94,43 @@ Each registry write emits one event from its setter. The event carries the store
 | Event and topics | Format and fields | Emitted by / meaning |
 | --- | --- | --- |
 | `HarvestEvent`<br>`["strategy", "harvest"]` | map: `from: Address, amount: i128, price_per_share: i128` | harvest: from authorizes. Amount 0. price_per_share = supply index floored to 12 decimals. |
+
+### Vault events
+
+Every payload is a map. Deposits and withdrawals emit the OpenZeppelin SEP-56 `Deposit` and `Withdraw` events. Shares emit SEP-41 events.
+
+| Event and topics | Fields | Emitted by / meaning |
+| --- | --- | --- |
+| `FeesAccrued`<br>`["vault", "fees_accrued"]` | `protocol_shares: i128, partner_shares: i128, curator_shares: i128, high_water_mark: i128, protocol_mark: i128` | Every accrual that mints fee shares. A mark is the asset value of `10^decimals_offset` shares, in WAD. `protocol_mark` leaves out the hurdle. |
+| `ExitFee`<br>`["vault", "exit_fee", <owner: Address>]` | `assets: i128` | withdraw, redeem. |
+| `Reallocated`<br>`["vault", "reallocated", <caller: Address>]` | `allocations: Vec<Allocation>` | reallocate. |
+| `QueueUpdated`<br>`["vault", "queue_updated"]` | `order: Vec<MarketId>` | set_withdraw_queue. |
+| `MarketCap`<br>`["vault", "market_cap", <market: MarketId>]` | `cap: Option<i128>` | Executed cap raise, decrease_cap, remove_market (`None`). |
+| `ActionQueued`<br>`["vault", "action_queued", <id: u64>]` | `unlock_ts: u64, action: Action` | submit_action. Full action payload. |
+| `ActionClosed`<br>`["vault", "action_closed", <id: u64>]` | `executed: bool` | execute_action (`true`). veto_action, decrease_cap, and replacement by a newer action (`false`). |
+| `Paused`<br>`["vault", "paused"]` | `deposits: bool, exits_open_since: u64` | set_paused. A time later than the ledger time means that withdrawals reopen then. |
+| `SettingsUpdated`<br>`["vault", "settings"]` | `settings: Settings` | set_settings. |
+| `GateUpdated`<br>`["vault", "gate"]` | `gate: Option<Address>` | Executed `SetGate`. |
+| `WithdrawLimitUpdated`<br>`["vault", "withdraw_limit"]` | `limit: WithdrawLimit` | Executed `SetWithdrawLimit`. |
+| `FeesUpdated`<br>`["vault", "fees"]` | `fees: FeeConfig` | Executed `SetFees`. |
+| `ProtocolFeeUpdated`<br>`["vault", "protocol_fee"]` | `fee: ProtocolFee` | set_protocol_fee. |
+| `TimelockUpdated`<br>`["vault", "timelock"]` | `delay: u64` | increase_timelock, executed `LowerTimelock`. |
+| `RoleUpdated`<br>`["vault", "role", <role: Symbol>]` | `account: Address, active: bool` | Role changes. `owner` with `active = false` is a proposed owner. |
+| `WhitelistUpdated`<br>`["vault", "whitelist"]` | `users: Vec<Address>, allowed: bool` | set_whitelist. |
+| `RewardSwept`<br>`["vault", "reward_swept", <token: Address>]` | `to: Address, amount: i128` | sweep_reward. |
+
+### Vault-factory events
+
+| Event and topics | Fields | Emitted by / meaning |
+| --- | --- | --- |
+| `VaultDeployed`<br>`["factory", "vault_deployed", <deployer: Address>, <asset: Address>]` | `vault: Address` | deploy_vault. This event is the only registry of vaults. |
+| `ConfigUpdated`<br>`["factory", "config"]` | `config: FactoryConfig` | constructor, set_config. |
+
+### Vault-gate events
+
+| Event and topics | Fields | Emitted by / meaning |
+| --- | --- | --- |
+| `GateUpdated`<br>`["gate", "config"]` | `config: GateConfig` | Construction and set_config. Full configuration. |
 
 ## Position batches
 
@@ -213,5 +250,5 @@ Decode token events under the token's standard. NFT events are not SEP-41. XOXNO
 ## Source map
 
 - [Controller events](../../contracts/controller/src/events/mod.rs), [config events](../../contracts/controller/src/events/config.rs), [market events](../../contracts/controller/src/events/market.rs), [liquidation application](../../contracts/controller/src/positions/liquidation/apply.rs), [cleanup](../../contracts/controller/src/positions/liquidation/bad_debt.rs).
-- [Pool events](../../contracts/pool/src/events.rs), [governance events](../../contracts/governance/src/events.rs), [curator events](../../contracts/curator/src/events.rs), [swap-aggregator events](../../contracts/swap-aggregator/src/events.rs), [price registry](../../contracts/price-aggregator/src/registry.rs), [adapter](../../contracts/defindex-strategy/src/lib.rs), [NFT lifecycle](../../contracts/position-nft/src/contract.rs).
+- [Pool events](../../contracts/pool/src/events.rs), [governance events](../../contracts/governance/src/events.rs), [curator events](../../contracts/curator/src/events.rs), [vault events](../../contracts/vault/src/events.rs), [swap-aggregator events](../../contracts/swap-aggregator/src/events.rs), [price registry](../../contracts/price-aggregator/src/registry.rs), [adapter](../../contracts/defindex-strategy/src/lib.rs), [NFT lifecycle](../../contracts/position-nft/src/contract.rs).
 - [Shared types](../../common/src/types/mod.rs), [rate curve](../../common/src/rates/curve.rs), [dependency pins](../../Cargo.toml).

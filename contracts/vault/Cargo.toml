@@ -1,0 +1,27 @@
+[package]
+name = "xoxno-vault"
+version = "0.1.0"
+edition = "2021"
+autotests = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+common = { path = "../../common" }
+controller-interface = { path = "../../interfaces/controller" }
+pool-interface = { path = "../../interfaces/pool" }
+vault-interface = { path = "../../interfaces/vault" }
+soroban-sdk = { workspace = true }
+stellar-tokens = { workspace = true }
+
+[features]
+# End-to-end build only: lowers the timelock floor to one minute and stamps the
+# Wasm with a `timelock` meta entry. Never enable it for a deploy or release
+# artifact.
+short-timelock = []
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

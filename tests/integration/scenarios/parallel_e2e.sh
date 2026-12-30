@@ -19,7 +19,7 @@ E2E_LANE_GAP="${E2E_LANE_GAP:-10}"
 #
 # Use `-`, not `:-`. An empty E2E_LANES must reach the zero-lane check
 # below and abort, not expand to the default and run every lane.
-RELEASE_LANES='agg-core agg-admin agg-gov liq-a liq-b liq-c stress flash-a flash-b blend prod-full prod-caller sdk'
+RELEASE_LANES='agg-core agg-admin agg-gov liq-a liq-b liq-c stress flash-a flash-b blend vault prod-full prod-caller sdk'
 read -r -a RELEASE <<<"$RELEASE_LANES"
 read -r -a LANES <<<"${E2E_LANES-$RELEASE_LANES}"
 CRITICAL_LANES='prod-full prod-caller stress'

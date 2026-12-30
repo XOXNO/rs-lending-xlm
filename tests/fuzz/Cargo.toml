@@ -26,6 +26,9 @@ xoxno-oracle = { path = "../../contracts/xoxno-oracle" }
 mock-redstone = { path = "../../mock/mock-redstone" }
 flash-loan-receiver = { path = "../../mock/flash-loan-receiver" }
 test-harness = { path = "../test-harness", features = ["testing"] }
+position-nft = { path = "../../contracts/position-nft" }
+vault-interface = { path = "../../interfaces/vault" }
+xoxno-vault = { path = "../../contracts/vault" }
 num-bigint = "0.4"
 num-rational = "0.4"
 num-traits = "0.2"
@@ -102,6 +105,13 @@ bench = false
 [[bin]]
 name = "oracle_math"
 path = "fuzz_targets/oracle_math.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vault"
+path = "fuzz_targets/vault.rs"
 test = false
 doc = false
 bench = false

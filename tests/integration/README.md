@@ -160,6 +160,12 @@ a 12-ledger floor. Only native tests cover the candidate. The fixture's
 `timelock` contract-meta stamp fails `artifacts.py check` on any candidate
 governance. The failure blocks an accidental deploy or publish.
 
+The `vault` lane deploys `fixtures/xoxno_vault_e2e.wasm`, built with the vault's
+`short-timelock` feature. It lowers the timelock floor from one day to one
+minute, and only native tests cover the one-day floor. The vault, its factory,
+and its gate are fixtures, because the release set does not contain them. The
+candidate check refuses any file that carries the stamp.
+
 ### Lanes
 
 | Lane | Required coverage |
@@ -174,12 +180,13 @@ governance. The failure blocks an accidental deploy or publish.
 | `flash-a` | callback success, protected balances, Long/multiple collateral, delegates and rollback snapshots, malicious receiver |
 | `flash-b` | callback success, create-path and dual-path rejections, strategy-mode and flash-loan gates |
 | `blend` | run-deployed Blend pool setup, allowlist and reserve addresses; six XLM paths, distinct-token and multi-liability migration; committed-rate shares, refunds, identity, unrelated balances |
+| `vault` | vault deployed by its factory behind a KYC gate; SEP-56 entry and exit with exact events; cap raise through the timelock with a veto; supply to and withdrawal from the live pool; pause; refused accounts and callers |
 | `prod-full` | governance operator setup and replay; full enabled-mainnet policy readback; 5 same-hash upgrades with a live contract-owned position on a book with a repaid borrow; readback; governance band, flags, pause after upgrade |
 | `prod-caller` | same operator, filtered caller config: 8 markets + reference BTC, `configs/mainnet` policies; 7/8/9/18-decimal round trips; Chainlink + RedStone USDT0; XOXNO-backed borrowing; contract caller and authority chain |
 | `sdk` | supply/borrow/repay/withdraw, routed multiply, Blend, events/error mapping/delayed signing |
 
 The lanes run in these environments. `agg-*` uses live Reflector and quote
-routes and a fresh candidate aggregator. `liq-*` uses isolated SACs and oracle
+routes and a fresh candidate aggregator. `liq-*` and `vault` use isolated SACs and oracle
 fixtures. `stress` uses independent provider fixtures and deterministic
 shared-account interleaving. `flash-*` uses live Reflector and existing receiver
 fixtures. `blend` and `sdk` use a fresh Blend v2 pool per run from the pinned

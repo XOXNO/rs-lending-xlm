@@ -694,6 +694,106 @@ Refunds cover only positive callback balance changes. An already healthy
 account can support new debt with little added collateral. The controller
 checks the declared minima, not how the receiver spends the borrowing.
 
+## Vault
+
+These rules cover the [vault](../../contracts/vault/README.md), which is a
+client of the controller. They add no assumption to the lending protocol.
+
+<a id="inv-vault-01"></a>
+
+### INV-VAULT-01 — Share conversions favor the remaining holders
+
+Deposits and redemptions round the user's output down. Mints and withdrawals
+round the user's input up. Each market value is the floored payout of the pool
+at current indexes. A market leaves the list only when its cap is zero and it
+holds no assets, so no listed value can disappear from the share price.
+
+The vault mints shares only for assets that it received. It measures its own
+balance before and after the transfer.
+
+<a id="inv-vault-02"></a>
+
+### INV-VAULT-02 — Fees apply to gains, never to principal
+
+The share price and the high-water mark both use
+`(assets + 1) / (supply + virtual shares)`. When no shares exist, both
+marks restart at the current price. Every entry, exit, harvest, and fee change
+accrues fees first. The management fee grows with time. More harvests can make
+it slightly smaller, never larger. An exit fee goes to the partner recipient in
+shares. It never stays in the price, so an exit in steps pays the full fee. One accrual charges at most one year.
+
+The hurdle moves only the high-water mark of the curator fee. The protocol mark
+has no hurdle, so the protocol gets its minimum fee on every gain. The protocol
+mark never exceeds the high-water mark. Each mark charges a gain only once.
+
+<a id="inv-vault-03"></a>
+
+### INV-VAULT-03 — One market cannot block every exit
+
+An exit uses idle assets, then the markets in queue order. It limits each
+withdrawal to the pool's cash and utilization ceiling. It skips a market that
+the controller rejects. Exit fees are paid in shares, so a fee recipient
+cannot block an exit.
+
+<a id="inv-vault-04"></a>
+
+### INV-VAULT-04 — Added risk waits for an open exit window
+
+Cap raises, fee changes, withdrawal limits, a shorter timelock, and a new
+guardian wait for the timelock. The delay is 1 to 30 days. Execution also needs
+withdrawals to be open for one full delay. A guardian change is exempt from
+the open-withdrawal rule, and only the owner can veto it. A cap cut cancels
+every queued raise of that market. An executed action cancels the older queued
+actions that set the same value. A changed withdrawal limit keeps the level that
+holders already used.
+
+A new curator starts with no allocators and no queued curator actions. A new
+owner starts with no queued owner actions.
+
+<a id="inv-vault-05"></a>
+
+### INV-VAULT-05 — Vault roles cannot move assets outside the vault
+
+Each privileged call authorizes a stored role. The vault asset leaves only
+through a share burn or a supply to a listed market. When the whitelist is
+enabled, only listed users can deposit or receive shares by transfer.
+
+Only an allocator, the curator, or the owner can put assets into a market. A
+deposit stays idle.
+
+<a id="inv-vault-06"></a>
+
+### INV-VAULT-06 — No role can keep withdrawals closed
+
+A pause sets the time at which withdrawals reopen. That time is at most 14 days
+later and cannot be extended. All roles share one pause budget, which refills only
+while withdrawals are open. After an empty budget, a new pause needs more than
+six days of open withdrawals.
+
+An enabled withdrawal limit allows at least 5% of the vault's assets each day.
+Its range is 5% to 25%, or a fixed positive floor when that is more.
+
+<a id="inv-vault-07"></a>
+
+### INV-VAULT-07 — A stored account ID always names a live account
+
+The vault stores an ID only from a successful supply. The controller deletes an
+account and burns its NFT only when no position is left
+([INV-STOR-03](#inv-stor-03)). The vault has no debt, so only its own withdrawal
+can remove its last position. The vault checks the account after each withdrawal
+and removes the ID in the same transaction.
+
+<a id="inv-vault-08"></a>
+
+### INV-VAULT-08 — A gate can only refuse an entry
+
+The vault calls its gate with one fixed function name and the account as the
+only argument. A gate that fails, or that is not a gate, refuses the account.
+No exit calls the gate. Configured calls run in the gate contract, which holds
+no vault asset and no vault role. The gate changes only through the timelock.
+A deposit calls the gate before it reads the share price, so a gate that moves
+assets cannot change the price in the middle of a deposit.
+
 ## Sources
 
 The [endpoint source map](endpoints.md#source-map) locates the source of each

@@ -1742,12 +1742,15 @@ dependencies = [
  "num-rational",
  "num-traits",
  "pool",
+ "position-nft",
  "price-aggregator",
  "serde_json",
  "sha2",
  "soroban-sdk",
  "test-harness",
+ "vault-interface",
  "xoxno-oracle",
+ "xoxno-vault",
 ]
 
 [[package]]
@@ -1950,6 +1953,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75"
 
 [[package]]
+name = "vault-interface"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2136,6 +2146,18 @@ dependencies = [
  "soroban-sdk",
  "stellar-access",
  "stellar-macros",
+]
+
+[[package]]
+name = "xoxno-vault"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "controller-interface",
+ "pool-interface",
+ "soroban-sdk",
+ "stellar-tokens",
+ "vault-interface",
 ]
 
 [[package]]

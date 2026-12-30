@@ -138,6 +138,7 @@ fn bps_ratios_and_fees_keep_their_rounding_direction() {
         None
     );
     assert_eq!(Bps::ONE.div(&env, Bps::from(10_500)).raw(), 9_524);
+    assert_eq!(Bps::from(1).apply_to_floor(&env, 9_999), 0);
     assert_eq!(Bps::from(1).apply_to_ceil(&env, 1), 1);
     assert_eq!(
         Bps::from(1).apply_to_ray_ceil(&env, Ray::from(1)),
@@ -1575,7 +1576,8 @@ fn exact_ratio_and_fraction_wrappers_round_once_in_their_named_direction() {
             "Wad({a}).mul_floor_saturating({o})"
         );
 
-        // Ceiling fees. The receiver is the rate and `o` is the amount.
+        // Floor and ceiling fees. The receiver is the rate and `o` is the amount.
+        exact!(floor_of(o, a, BPS), bps.apply_to_floor(&env, o));
         exact!(ceil_of(o, a, BPS), bps.apply_to_ceil(&env, o));
         exact!(
             ceil_of(o, a, BPS),

@@ -2314,7 +2314,7 @@ def math.fp_core.mul_add_div_rem_nonnegative
     ok (i, i1)
 
 /-- [rates_aeneas::math::fp::{rates_aeneas::math::fp::Bps}::checked_add]:
-    Source: 'src/../../../common/src/math/fp.rs', lines 521:4-523:5
+    Source: 'src/../../../common/src/math/fp.rs', lines 526:4-528:5
     Visibility: public -/
 def math.fp.Bps.checked_add
   (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (rhs : math.fp.Bps) :
@@ -2377,8 +2377,17 @@ def math.fp.Bps.apply_to
   := do
   math.fp_core.mul_div_half_up env amount self constants.production.shared.BPS
 
-/-- [rates_aeneas::math::fp::{rates_aeneas::math::fp::Bps}::apply_to_ceil]:
+/-- [rates_aeneas::math::fp::{rates_aeneas::math::fp::Bps}::apply_to_floor]:
     Source: 'src/../../../common/src/math/fp.rs', lines 481:4-483:5
+    Visibility: public -/
+def math.fp.Bps.apply_to_floor
+  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (amount : Std.I128) :
+  Result Std.I128
+  := do
+  math.fp_core.mul_div_floor env amount self constants.production.shared.BPS
+
+/-- [rates_aeneas::math::fp::{rates_aeneas::math::fp::Bps}::apply_to_ceil]:
+    Source: 'src/../../../common/src/math/fp.rs', lines 486:4-488:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ceil
   (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (amount : Std.I128) :
@@ -2387,7 +2396,7 @@ def math.fp.Bps.apply_to_ceil
   math.fp_core.mul_div_ceil env amount self constants.production.shared.BPS
 
 /-- [rates_aeneas::math::fp::{rates_aeneas::math::fp::Bps}::apply_to_ray_ceil]:
-    Source: 'src/../../../common/src/math/fp.rs', lines 486:4-488:5
+    Source: 'src/../../../common/src/math/fp.rs', lines 491:4-493:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ray_ceil
   (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (value : math.fp.Ray) :
@@ -2398,7 +2407,7 @@ def math.fp.Bps.apply_to_ray_ceil
   ok i
 
 /-- [rates_aeneas::math::fp::{rates_aeneas::math::fp::Bps}::flash_loan_fee_on]:
-    Source: 'src/../../../common/src/math/fp.rs', lines 492:4-499:5
+    Source: 'src/../../../common/src/math/fp.rs', lines 497:4-504:5
     Visibility: public -/
 def math.fp.Bps.flash_loan_fee_on
   (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (amount : Std.I128) :
@@ -2413,7 +2422,7 @@ def math.fp.Bps.flash_loan_fee_on
   else ok fee_amount
 
 /-- [rates_aeneas::math::fp::{rates_aeneas::math::fp::Bps}::apply_to_wad]:
-    Source: 'src/../../../common/src/math/fp.rs', lines 502:4-506:5
+    Source: 'src/../../../common/src/math/fp.rs', lines 507:4-511:5
     Visibility: public -/
 def math.fp.Bps.apply_to_wad
   (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (value : math.fp.Wad) :
@@ -2423,7 +2432,7 @@ def math.fp.Bps.apply_to_wad
   math.fp.Wad.mul value env ratio
 
 /-- [rates_aeneas::math::fp::{rates_aeneas::math::fp::Bps}::apply_to_wad_floor]:
-    Source: 'src/../../../common/src/math/fp.rs', lines 509:4-513:5
+    Source: 'src/../../../common/src/math/fp.rs', lines 514:4-518:5
     Visibility: public -/
 def math.fp.Bps.apply_to_wad_floor
   (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (value : math.fp.Wad) :
@@ -2433,7 +2442,7 @@ def math.fp.Bps.apply_to_wad_floor
   math.fp.Wad.mul_floor value env ratio
 
 /-- [rates_aeneas::math::fp::{rates_aeneas::math::fp::Bps}::apply_to_ray]:
-    Source: 'src/../../../common/src/math/fp.rs', lines 516:4-518:5
+    Source: 'src/../../../common/src/math/fp.rs', lines 521:4-523:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ray
   (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (value : math.fp.Ray) :
@@ -2445,7 +2454,7 @@ def math.fp.Bps.apply_to_ray
   ok i1
 
 /-- [rates_aeneas::math::fp::{rates_aeneas::math::fp::Bps}::checked_sub]:
-    Source: 'src/../../../common/src/math/fp.rs', lines 527:4-529:5
+    Source: 'src/../../../common/src/math/fp.rs', lines 532:4-534:5
     Visibility: public -/
 def math.fp.Bps.checked_sub
   (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (rhs : math.fp.Bps) :

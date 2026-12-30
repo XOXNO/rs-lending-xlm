@@ -1666,7 +1666,7 @@ def math.fp_core.mul_add_div_rem_nonnegative
     ok (i, i1)
 
 /-- [controller_aeneas::math::fp::{controller_aeneas::math::fp::Bps}::checked_add]:
-    Source: 'src/../../../../common/src/math/fp.rs', lines 521:4-523:5
+    Source: 'src/../../../../common/src/math/fp.rs', lines 526:4-528:5
     Visibility: public -/
 def math.fp.Bps.checked_add
   (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (rhs : math.fp.Bps) :
@@ -1721,7 +1721,7 @@ def math.fp.Bps.to_wad
   ok i
 
 /-- [controller_aeneas::math::fp::{controller_aeneas::math::fp::Bps}::apply_to_ray_ceil]:
-    Source: 'src/../../../../common/src/math/fp.rs', lines 486:4-488:5
+    Source: 'src/../../../../common/src/math/fp.rs', lines 491:4-493:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ray_ceil
   (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (value : math.fp.Ray) :
@@ -1732,7 +1732,7 @@ def math.fp.Bps.apply_to_ray_ceil
   ok i
 
 /-- [controller_aeneas::math::fp::{controller_aeneas::math::fp::Bps}::apply_to_wad_floor]:
-    Source: 'src/../../../../common/src/math/fp.rs', lines 509:4-513:5
+    Source: 'src/../../../../common/src/math/fp.rs', lines 514:4-518:5
     Visibility: public -/
 def math.fp.Bps.apply_to_wad_floor
   (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (value : math.fp.Wad) :
@@ -1742,7 +1742,7 @@ def math.fp.Bps.apply_to_wad_floor
   math.fp.Wad.mul_floor value env ratio
 
 /-- [controller_aeneas::math::fp::{controller_aeneas::math::fp::Bps}::apply_to_ray]:
-    Source: 'src/../../../../common/src/math/fp.rs', lines 516:4-518:5
+    Source: 'src/../../../../common/src/math/fp.rs', lines 521:4-523:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ray
   (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (value : math.fp.Ray) :
@@ -1754,7 +1754,7 @@ def math.fp.Bps.apply_to_ray
   ok i1
 
 /-- [controller_aeneas::math::fp::{controller_aeneas::math::fp::Bps}::checked_sub]:
-    Source: 'src/../../../../common/src/math/fp.rs', lines 527:4-529:5
+    Source: 'src/../../../../common/src/math/fp.rs', lines 532:4-534:5
     Visibility: public -/
 def math.fp.Bps.checked_sub
   (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (rhs : math.fp.Bps) :
