@@ -6,7 +6,7 @@ import ControllerAeneas.Proofs.Seizure
 import ControllerAeneas.Proofs.Sum
 import ControllerAeneas.Proofs.Wrappers
 import ControllerAeneas.Proofs.Model
-import ControllerAeneas.Proofs.Saturating
+import ControllerAeneas.Proofs.FloorCeilCore
 import ControllerAeneas.Proofs.Scaling
 import ControllerAeneas.Proofs.Totals
 import ControllerAeneas.Proofs.Repayment
@@ -22,6 +22,9 @@ import ControllerAeneas.Proofs.RepayPlan
 import ControllerAeneas.Proofs.HealthAfterPlan
 -- Plan builder: seizure within the held shares (docs/controller-seizure.md)
 import ControllerAeneas.Proofs.Plan
+-- Validation gates and curve construction
+import ControllerAeneas.Proofs.Validate
+import ControllerAeneas.Proofs.NegativeAndCredit
 import Audit
 
 -- Fails the build on any `sorry`, `native_decide` or added axiom in this

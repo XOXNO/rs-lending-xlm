@@ -7,12 +7,12 @@
 //! `From` impl (`types.rs`).
 
 use crate::types::{AccountPosition, AccountPositionRaw, DebtPosition, DebtPositionRaw, HubAssetKey};
-use soroban_sdk::{Env, Map, Vec, VecIter};
+use soroban_sdk::{Map, Vec, VecIter};
 
 pub(crate) fn iter_typed_positions(
     map: &Map<HubAssetKey, AccountPositionRaw>,
 ) -> VecIter<(HubAssetKey, AccountPosition)> {
-    let mut out = Vec::new(&Env);
+    let mut out = Vec::new(map.env());
     for (key, raw) in map.iter() {
         out.push_back((key, AccountPosition::from(&raw)));
     }
@@ -22,7 +22,7 @@ pub(crate) fn iter_typed_positions(
 pub(crate) fn iter_debt_positions(
     map: &Map<HubAssetKey, DebtPositionRaw>,
 ) -> VecIter<(HubAssetKey, DebtPosition)> {
-    let mut out = Vec::new(&Env);
+    let mut out = Vec::new(map.env());
     for (key, raw) in map.iter() {
         out.push_back((key, DebtPosition::from(&raw)));
     }

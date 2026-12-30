@@ -1,0 +1,12 @@
+[package]
+name = "rates-soroban-sdk-aeneas-shim"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "soroban-lean's soroban-sdk-aeneas-shim compiled under a rates-specific crate identity (aeneas-bridge/PER_CRATE_SHIM.md), at the commit lean/lakefile.lean pins"
+
+[lib]
+path = "../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs"
+
+[dependencies]
+soroban-sdk-aeneas-macros = { path = "../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-macros" }

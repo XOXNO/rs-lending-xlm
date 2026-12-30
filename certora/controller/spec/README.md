@@ -1,7 +1,8 @@
 # Controller verification
 
-The controller rules prove entrypoint gates, account isolation, position
-direction, solvency, liquidation, and strategies.
+The controller rules specify entrypoint gates, account isolation, position
+direction, solvency, liquidation, and strategies. A rule is proved only when
+its own assertion verdict and reachability check pass for a recorded build.
 
 ## Assumptions
 
@@ -31,7 +32,7 @@ A controller verdict is conditional on these models.
 | `boundary_rules.rs` | Bad-debt socialization threshold and the dust and force gates at the boundary |
 | `consistency_rules.rs` | Supply and borrow store the position the pool returns |
 | `flash_loan_rules.rs` | Flash-loan guard blocks re-entry into supply and liquidation and clears after the pool returns |
-| `health_rules.rs` | Borrow and withdraw are safe or health-gated. The gate sees final totals. Repay improves an unhealthy account |
+| `health_rules.rs` | Borrow and withdraw are safe or health-gated. The gate sees final totals. Repay improves an unhealthy account. The formula rules exercise the real risk-totals body |
 | `hf_lemma_rules.rs` | Position value is monotone in shares. Ceil value ≥ floor value |
 | `index_rules.rs` | Health-factor invariance across accrual (`iso_health_factor_invariant_across_accrual`), `update_indexes` writes no controller state (`iso_update_indexes_writes_no_controller_state`), liquidation-estimate valuation monotonicity in time (`time_mono_liquidation_estimate_valuation_non_decreasing`), and `index_sanity` |
 | `liquidation_rules.rs` | Liquidation grows neither debt nor seized collateral, bonus bounds, and split partials never out-seize one close (`ideal_repayment_targets_curve_hf` and `estimate_leaves_no_sub_threshold_dust` pin `total_collateral = total_debt` and never exercise the curve branch; see [Aeneas findings](../../../verification/aeneas/docs/controller-estimate.md#findings)) |
@@ -48,6 +49,15 @@ external contract harnesses and ghost caches.
 
 Revert-shaped rules live in `-reverts` confs with witnesses in
 `-reverts-sanity` confs ([Sanity checking on WASM](../../README.md#sanity-checking-on-wasm)).
+
+## Health-factor proof status (local run, 2026-12-09)
+
+The [source-extracted Lean theorem](../../../verification/aeneas/lean/ControllerAeneas/Proofs/Totals.lean#L476) proves
+the zero-debt maximum and the floored, saturated quotient under its stated
+valuation assumptions. The Certora rules in `hf-formula.conf` exercise the
+real risk-totals body with one market, but both local formula runs and their
+concrete witness stopped during initial transformations before a verdict.
+They do not yet establish the health-factor formula in Certora.
 
 ## Proof order
 

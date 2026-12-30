@@ -1,6 +1,7 @@
 import FixedPoint.Spec
 import FixedPoint.FloorCeilSpec
 import FixedPoint.HalfUpSpec
+import FixedPoint.Rounding
 import Audit
 
 -- The rounding specifications shared by RatesAeneas, PoolAeneas and

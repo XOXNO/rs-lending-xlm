@@ -172,3 +172,42 @@ fn scaled_to_actual_matches_floor_with_rounding(e: Env) {
     cvlr_assert!(actual >= floor);
     cvlr_assert!(actual <= floor + 1);
 }
+
+/// Native half of `scaled_to_actual_matches_floor_with_rounding`.
+/// `mul_div_half_up(scaled, index, RAY)` stays in `i128` exactly when its
+/// biased product `scaled * index + RAY / 2` fits. Since both inputs are
+/// positive, this also keeps the unbiased floor product in `i128`.
+#[rule]
+fn scaled_to_actual_matches_floor_with_rounding_native(e: Env) {
+    let scaled: i128 = cvlr::nondet::nondet();
+    let index: i128 = cvlr::nondet::nondet();
+    cvlr_assume!(scaled > 0 && scaled <= WAD * 1_000_000);
+    cvlr_assume!((RAY..=10 * RAY).contains(&index));
+    cvlr_assume!(scaled <= (i128::MAX - RAY / 2) / index);
+
+    let actual = mul_div_half_up(&e, scaled, index, RAY);
+    let floor = mul_div_floor(&e, scaled, index, RAY);
+
+    cvlr_assert!(actual >= scaled);
+    cvlr_assert!(actual >= floor);
+    cvlr_assert!(actual <= floor + 1);
+}
+
+/// Complement of the native rule over the original domain. The biased
+/// product exceeds `i128::MAX`, so half-up widens through the host `I256`.
+/// Together the two rules cover every input of the unsplit rule.
+#[rule]
+fn scaled_to_actual_matches_floor_with_rounding_widened(e: Env) {
+    let scaled: i128 = cvlr::nondet::nondet();
+    let index: i128 = cvlr::nondet::nondet();
+    cvlr_assume!(scaled > 0 && scaled <= WAD * 1_000_000);
+    cvlr_assume!((RAY..=10 * RAY).contains(&index));
+    cvlr_assume!(scaled > (i128::MAX - RAY / 2) / index);
+
+    let actual = mul_div_half_up(&e, scaled, index, RAY);
+    let floor = mul_div_floor(&e, scaled, index, RAY);
+
+    cvlr_assert!(actual >= scaled);
+    cvlr_assert!(actual >= floor);
+    cvlr_assert!(actual <= floor + 1);
+}

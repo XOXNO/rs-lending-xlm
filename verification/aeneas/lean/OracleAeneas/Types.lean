@@ -21,19 +21,12 @@ set_option maxRecDepth 2048
 
 namespace oracle_aeneas
 
-/-- [aeneas_oracle_shim::Env]
-    Source: 'shim/src/lib.rs', lines 19:0-19:14
-    Name pattern: [aeneas_oracle_shim::Env]
+/-- [oracle_soroban_sdk_aeneas_shim::Error]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 24:0-24:16
+    Name pattern: [oracle_soroban_sdk_aeneas_shim::Error]
     Visibility: public -/
-@[reducible, rust_type "aeneas_oracle_shim::Env"]
-def aeneas_oracle_shim.Env := Unit
-
-/-- [aeneas_oracle_shim::Error]
-    Source: 'shim/src/lib.rs', lines 23:0-23:16
-    Name pattern: [aeneas_oracle_shim::Error]
-    Visibility: public -/
-@[rust_type "aeneas_oracle_shim::Error"]
-structure aeneas_oracle_shim.Error where
+@[rust_type "oracle_soroban_sdk_aeneas_shim::Error"]
+structure oracle_soroban_sdk_aeneas_shim.Error where
   code : Std.U32
 
 /-- [oracle_aeneas::errors::GenericError]
@@ -47,7 +40,7 @@ inductive errors.GenericError where
 /-- [oracle_aeneas::math::fp::checked_add_raw::{closure}]
     Source: 'src/../../../../common/src/math/fp.rs', lines 20:24-20:77 -/
 @[reducible]
-def math.fp.checked_add_raw.closure := aeneas_oracle_shim.Env
+def math.fp.checked_add_raw.closure := oracle_soroban_sdk_aeneas_shim.Env
 
 /-- [oracle_aeneas::math::fp::Ray]
     Source: 'src/../../../../common/src/math/fp.rs', lines 35:0-35:21
@@ -63,12 +56,12 @@ def math.fp_core.try_mul_div_half_up.closure := Std.I128
 /-- [oracle_aeneas::math::fp_core::mul_div_half_up::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 117:24-117:77 -/
 @[reducible]
-def math.fp_core.mul_div_half_up.closure := aeneas_oracle_shim.Env
+def math.fp_core.mul_div_half_up.closure := oracle_soroban_sdk_aeneas_shim.Env
 
 /-- [oracle_aeneas::math::fp_core::to_i128::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 338:24-338:77 -/
 @[reducible]
-def math.fp_core.to_i128.closure := aeneas_oracle_shim.Env
+def math.fp_core.to_i128.closure := oracle_soroban_sdk_aeneas_shim.Env
 
 /-- [oracle_aeneas::math::fp_core::mul_div_floor::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 152:18-152:54 -/
@@ -83,7 +76,7 @@ def math.fp_core.mul_div_floor_saturating.closure := Std.I128
 /-- [oracle_aeneas::math::fp::{oracle_aeneas::math::fp::Ray}::mul_int::{closure}]
     Source: 'src/../../../../common/src/math/fp.rs', lines 89:28-89:81 -/
 @[reducible]
-def math.fp.Ray.mul_int.closure := aeneas_oracle_shim.Env
+def math.fp.Ray.mul_int.closure := oracle_soroban_sdk_aeneas_shim.Env
 
 /-- [oracle_aeneas::math::fp::Wad]
     Source: 'src/../../../../common/src/math/fp.rs', lines 228:0-228:21
@@ -99,12 +92,13 @@ def math.fp_core.mul_div_ceil.closure := Std.I128
 /-- [oracle_aeneas::math::fp_core::rescale_half_up::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 271:48-275:5 -/
 @[reducible]
-def math.fp_core.rescale_half_up.closure := aeneas_oracle_shim.Env
+def math.fp_core.rescale_half_up.closure := oracle_soroban_sdk_aeneas_shim.Env
 
 /-- [oracle_aeneas::math::fp_core::rescale::{closure#1}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 259:28-259:81 -/
 @[reducible]
-def math.fp_core.rescale.closure_1 (T0 : Type _) := aeneas_oracle_shim.Env
+def math.fp_core.rescale.closure_1 (T0 : Type _) :=
+  oracle_soroban_sdk_aeneas_shim.Env
 
 /-- [oracle_aeneas::math::fp_core::rescale::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 258:22-258:52 -/
@@ -158,11 +152,13 @@ inductive errors.OracleError where
 /-- [oracle_aeneas::oracle::observation::check_not_future_at::{closure}]
     Source: 'src/../../../../common/src/oracle/observation.rs', lines 64:24-64:77 -/
 @[reducible]
-def oracle.observation.check_not_future_at.closure := aeneas_oracle_shim.Env
+def oracle.observation.check_not_future_at.closure :=
+  oracle_soroban_sdk_aeneas_shim.Env
 
 /-- [oracle_aeneas::oracle::observation::u256_to_i128::{closure}]
     Source: 'src/../../../../common/src/oracle/observation.rs', lines 80:43-80:96 -/
 @[reducible]
-def oracle.observation.u256_to_i128.closure := aeneas_oracle_shim.Env
+def oracle.observation.u256_to_i128.closure :=
+  oracle_soroban_sdk_aeneas_shim.Env
 
 end oracle_aeneas

@@ -1,230 +1,87 @@
-# LP-token oracle pricing
+# LP-Token Oracle Pricing Proofs (`OracleAeneas`)
 
-These Lean proofs (library `OracleAeneas`, about its generated `Funs.lean`)
-cover the LP-share pricing in `common/src/oracle/lp.rs` and
-`common/src/oracle/lp_stable.rs` and its helpers. Conventions are in
-[../README.md](../README.md) and [../WRITING-PROOFS.md](../WRITING-PROOFS.md).
+This guide covers the Lean 4 proofs for LP-share valuation in `common/src/oracle/lp.rs`, `common/src/oracle/lp_stable.rs`, and `common/src/oracle/observation.rs` (`lean/OracleAeneas/Proofs/`), verified directly against the Aeneas-generated `lean/OracleAeneas/Funs.lean` (and bridged to `soroban-lean` host arithmetic in `SorobanBridge.OracleHost`).
 
-## Scope
+For general proof notation and build steps, see [../README.md](../README.md) and [../WRITING-PROOFS.md](../WRITING-PROOFS.md).
 
-* `oracle::lp::isqrt_of_product` returns the exact `⌊√(a·b)⌋` and its loop
-  terminates, for **every** `u128` pair. The Certora rule
-  `isqrt_is_the_integer_floor_of_the_root` cannot check this property even on
-  `u64` ([certora/README.md](../../../certora/README.md), "Known prover
-  limits").
-* `oracle::lp::fair_lp_price_wad` and
-  `oracle::lp_stable::fair_stable_lp_price_wad` reject degenerate inputs, are
-  symmetric under a leg swap, follow the exact price formula, and fail closed.
-  They never abort, and every error is `InvalidPrice`.
-* In `oracle::lp_stable::solve_stable_d`, the **Newton loop never traps** on
-  admitted inputs, every iterate satisfies `1 ≤ d ≤ 2(x+y)`, and the
-  **accuracy** is `D* − 1 < D ≤ D* + 5` (`D*` is the exact real root).
-* The proofs also give the exact semantics of `reserve_value_wad`,
-  `oracle::observation::{try_amount_to_wad, try_u256_to_i128}`,
-  `math::fp_core::try_mul_div_half_up` and the wrappers
-  `math::fp::Wad::{try_value_of_token, try_from_token_upscale, try_mul}`.
+---
 
-Statements are total correctness (`f ⦃ r => P r ⦄`) or equality of whole
-computations (`f x = f y`: same value, error or abort). Division-free specs
-(`Proofs/Spec.lean`):
+## Why These Proofs Matter
 
-* `IsFloorPos n d q`: `q*d ≤ n < q*d + d` (`q = ⌊n/d⌋`, `d > 0`).
-* `IsHalfUp n d q`: `2qd ≤ 2n + d < 2qd + 2d` (`q = ⌊(n + ⌊d/2⌋)/d⌋`, the
-  rounding of `try_mul_div_half_up`, `d > 0`).
-* square root: `r*r ≤ a*b < (r+1)*(r+1)`.
+* **Exact 256-bit square root for all `u128` pairs:** `oracle::lp::isqrt_of_product` computes `⌊√(a · b)⌋` via a widened 256-bit Newton loop. SMT bitvector provers like Certora time out on nonlinear 256-bit division even when restricted to `u64` inputs ([certora/README.md](../../../certora/README.md)), whereas Lean proves termination and exactness across the entire `u128 × u128` space.
+* **Fail-closed, manipulation-resistant LP pricing:** Both `fair_lp_price_wad` (constant-product AMMs) and `fair_stable_lp_price_wad` (2-coin StableSwap pools) reject degenerate reserves, prices, share supplies, decimals, and amplification factors, are symmetric under token-leg reordering, follow the documented pricing formulas, and never panic—returning `Err(InvalidPrice)` on any out-of-range or overflowing input.
+* **Verified StableSwap Newton solver:** `solve_stable_d` runs a 256-bit Newton iteration for the Curve-style StableSwap invariant `D`. We prove the loop **never panics or divides by zero** on admitted inputs, keeps every iterate within `1 ≤ d ≤ 2(x + y)`, and returns a root `D` within **`D* − 1 < D ≤ D* + 5`** of the exact real solution `D*`.
 
-Notation: `WAD = 10^18`. `va` and `vb` are leg values from
-`reserve_value_wad`, and `S` is the share supply from `try_amount_to_wad`.
+---
 
-## Extraction crate and shim
+## Extraction Crate and Host Models
 
-`verification/aeneas/oracle/` is its own Cargo workspace (crate
-`oracle-aeneas`, namespace `oracle_aeneas`). It includes these modules
-**verbatim** through `#[path]`:
+`verification/aeneas/oracle/` is a standalone Cargo workspace (`oracle-aeneas`) that compiles `common/src/oracle/{lp,lp_stable,observation}.rs`, `common/src/math/{fp,fp_core}.rs`, and `common/src/constants/` **verbatim** via `#[path]`.
 
-| Module | Production file |
-|---|---|
-| `oracle::lp` | `common/src/oracle/lp.rs` |
-| `oracle::lp_stable` | `common/src/oracle/lp_stable.rs` |
-| `oracle::observation` | `common/src/oracle/observation.rs` |
-| `math::fp` | `common/src/math/fp.rs` (the whole file: `Ray`, `Wad` and `Bps`, where the oracle calls `Wad::from`, `Wad::raw`, `Wad::try_value_of_token`, `Wad::try_from_token_upscale`) |
-| `math::fp_core` | `common/src/math/fp_core.rs` (private, as in production) |
-| `constants` | `common/src/constants/mod.rs` with `pool`/`shared` |
+Its minimal `shim/` and `lean/OracleAeneas/{TypesExternal,FunsExternal}.lean` model:
+* **Soroban `U256` and `I256`:** Exact 256-bit unsigned (`[0, 2^256)`) and signed (`[-2^255, 2^255)`) integers matching `soroban-sdk` 28.0.0: arithmetic traps on overflow/underflow or zero divisor, `U256::checked_mul` returns `None` on overflow, and `to_u128` succeeds iff `< 2^128` (proven equivalent to `SorobanLean.Host` in `SorobanBridge.OracleHost`).
+* **Rust `core` helpers:** `u128::isqrt` as `Nat.sqrt`, `u128::pow` (checked against `u128` overflow), `bool::then_some`, `RangeInclusive::contains`, and standard integer/option helpers shared with `RatesAeneas`.
 
-Hand-written stand-ins:
+---
 
-* `src/errors.rs`: `GenericError { MathOverflow = 33, DivisionByZero = 55 }`
-  and `OracleError { PriceFeedStale = 206, InvalidPrice = 217 }`. These are
-  the variants raised, with codes as in `common/src/errors.rs`.
-* `shim/` (crate `aeneas-oracle-shim`, renamed `soroban-sdk`): the rates shim
-  (`Env`, `Error`, `I256`, `panic_with_error!`) plus `U256` (`from_u32`,
-  `from_u128`, `to_u128`, `add`, `sub`, `mul`, `div`, `checked_mul`, `Clone`,
-  `PartialEq` and `PartialOrd`, which are the subset of soroban-sdk 28.0.0
-  `src/num.rs` that the code calls) and `assert_with_error!` (as in
-  soroban-sdk 28.0.0 `src/lib.rs`).
+## Main Theorems
 
-`oracle/providers/` is unused and not included. Other `fp.rs` methods are
-extracted but carry no theorem (`dead_code = "allow"` in `oracle/Cargo.toml`
-suppresses unused-method warnings). `#[cfg(test)]` `solve_stable_y`
-is not extracted.
+Unless noted, every theorem below guarantees that the Rust function **never panics**, and any `Err` return is `Err(OracleError::InvalidPrice)` (supporting **INV-ORACLE-01** and **INV-RISK-02**).
 
-## Trusted base additions
+### 1. Square root, scaling helpers, and constant-product LP (`Isqrt.lean`, `HalfUp.lean`, `Fp.lean`, `Lp.lean`)
 
-The trusted base adds these models in `lean/OracleAeneas/TypesExternal.lean`
-and `FunsExternal.lean`:
+Here `WAD = 10^18`, `va` and `vb` are WAD reserve values from `reserve_value_wad`, and `S` is the normalized WAD share supply from `try_amount_to_wad`.
 
-* **Host `U256` as `Nat`** in `[0, 2^256)`, per soroban-sdk 28.0.0
-  `src/num.rs` (host `U256.add`, `sub`, `mul` and `div` trap, and
-  `U256.checked_mul` returns void on overflow). `add` and `mul` trap above
-  `2^256 - 1`. `sub` traps on underflow. `div` traps on zero and otherwise
-  rounds down. `checked_mul` gives `None`. `to_u128` is `Some` exactly below
-  `2^128`. `Clone` is identity. Comparisons are the order on naturals.
-* **Host `I256` as `Int`**: copied from `RatesAeneas/FunsExternal.lean`
-  (`fp_core`'s widened path).
-* **Rust core**: `bool::then_some` is `if b then Some(t) else None`.
-  `u128::isqrt` is `Nat.sqrt` ("rounded down", Rust docs). `u128::pow` is
-  exact and fails on overflow (only `10u128.pow(34)`).
-  `RangeInclusive::contains` is `start <= item && item <= end`, with the end
-  exclusive once exhausted (`RangeInclusive::end_bound`).
+| Theorem | Rust function | What it guarantees |
+|---|---|---|
+| `isqrt_of_product_spec`, `isqrt_of_product_eq`, `isqrt_of_product_comm` | `lp.rs::isqrt_of_product` | Loop always terminates (`isqrt_loop_spec`), returns `r = Nat.sqrt (a * b)` satisfying `r² ≤ a·b < (r + 1)²` for all `a, b : u128`, and is symmetric in `(a, b)` |
+| `try_mul_div_half_up_spec`, `try_mul_div_half_up_rejects` | `fp_core.rs::try_mul_div_half_up` | Returns `Some(q)` with exact half-up rounding `IsHalfUp (x·y) d q` iff `x, y ≥ 0`, `d > 0`, and `q < 2^127`; otherwise returns `None` |
+| `Wad_try_value_of_token_spec`, `reserve_value_wad_spec` | `Wad::try_value_of_token`, `lp.rs::reserve_value_wad` | Single half-up rounding `IsHalfUp (amount · price) (10^dec) w`; fails cleanly (`None` / `Err`) only on negative inputs, `10^dec` overflow, or `w ≥ 2^127` |
+| `Wad_try_from_token_upscale_spec`, `try_amount_to_wad_spec`, `try_u256_to_i128_spec` | `Wad::try_from_token_upscale`, `observation.rs::{try_amount_to_wad, try_u256_to_i128}` | Exact upscale `amount · 10^(18 − dec)` iff `amount ≥ 0`, `dec ≤ 18`, and result `< 2^127` (`try_u256_to_i128` succeeds iff `< 2^127`) |
+| `Wad_try_mul_spec` | `Wad::try_mul` | Exact half-up `IsHalfUp (x · y) WAD w` when `x, y ≥ 0` and `< 2^127`, else `None` |
+| `fair_lp_price_wad_fails_closed` | `lp.rs::fair_lp_price_wad` | Never panics on **any** input—always returns `Ok(p)` or `Err(InvalidPrice)` |
+| `fair_lp_price_wad_rejects_degenerate`, `fair_lp_price_wad_rejects_share_decimals` | `lp.rs::fair_lp_price_wad` | Rejects any reserve, price, or share supply `≤ 0`, or share `decimals > 18` |
+| `fair_lp_price_wad_symmetric` | `lp.rs::fair_lp_price_wad` | Unconditionally symmetric under swapping leg A and leg B |
+| `fair_lp_price_wad_value`, `fair_lp_ok_formula`, `fair_lp_price_wad_balanced` | `lp.rs::fair_lp_price_wad` | Returns `Ok(p)` iff `p = ⌊2 · ⌊√(va · vb)⌋ · WAD / S⌋` fits `i128` (reducing to `⌊2 · v · WAD / S⌋` on a balanced `va = vb = v` pool) |
 
-`fp.rs` adds no declaration. `Wad::from`'s `Into<i128>` is the library's
-`IntoFrom` and `FromSame` (identity), and `Option::map` is the library's.
-`i128::checked_pow`, `u32::abs_diff`, `Option::{unwrap_or_else, and_then}`
-and `?` on `Option` are copied from the rates library. Returned `Err` values
-are modelled (`OracleError` is extracted).
+### 2. StableSwap solver and LP pricing (`LpStable.lean`, `StableD.lean`)
 
-## Theorems
+| Theorem | Rust function | What it guarantees |
+|---|---|---|
+| `solve_stable_d_fails_closed`, `fair_stable_lp_price_wad_fails_closed` | `lp_stable.rs::{solve_stable_d, fair_stable_lp_price_wad}` | Never panics on **any** input—always returns `Ok(_)` or `Err(InvalidPrice)` |
+| `solve_stable_d_rejects_amp`, `solve_stable_d_rejects_reserve` | `lp_stable.rs::solve_stable_d` | Rejects `amp ∉ [1, 10^6]` or normalized reserves outside `(0, 10^34]` (`MAX_NORMALIZED_RESERVE_WAD`) before entering the loop |
+| `solve_stable_d_symmetric`, `fair_stable_lp_price_wad_symmetric` | `solve_stable_d`, `fair_stable_lp_price_wad` | Unconditionally identical computation when swapping token legs |
+| `solve_stable_d_spec`, `solve_stable_d_ok_post`, `post_brackets` | `lp_stable.rs::solve_stable_d` | On admitted inputs (`solve_stable_d_loop_spec`), never traps; any `Ok(D)` satisfies `1 ≤ D ≤ 2(x + y)` and `G(D − 5) ≤ 0 < G(D + 1)`, bracketing the unique real root `D*` within `D* − 1 < D ≤ D* + 5` (`stableG_strict`) |
+| `fair_stable_lp_price_wad_rejects_degenerate`, `fair_stable_lp_price_wad_rejects_amp` | `lp_stable.rs::fair_stable_lp_price_wad` | Rejects non-positive reserves/prices/shares or `amp ∉ [1, 10^6]` |
+| `fair_stable_lp_price_wad_tracks_cheaper_leg` | `lp_stable.rs::fair_stable_lp_price_wad` | Depeg protection: whenever `price_b ≥ price_a`, varying `price_b` leaves the LP price completely unchanged |
+| `fair_stable_lp_price_wad_value` | `lp_stable.rs::fair_stable_lp_price_wad` | Given normalized reserves, `S > 0`, and `solve_stable_d = Ok(D)`, returns `Ok(p)` with `p = ⌊D · min(price_a, price_b) / S⌋` iff `p < 2^127` |
 
-The files are under `lean/OracleAeneas/Proofs/`. `Lp.lean` builds on the
-`Fp.lean` wrapper specs. Unless a row says otherwise, the call never aborts, and "`Err`"
-is `Err(InvalidPrice)`.
+---
 
-| Lean name | File | Rust function | Claim | Hypotheses | Invariants | Certora rule |
-|---|---|---|---|---|---|---|
-| `isqrt_of_product_spec` | `Isqrt.lean` | `common/src/oracle/lp.rs::isqrt_of_product` | `r` with `r*r ≤ a*b < (r+1)*(r+1)`. Loop terminates | none | INV-ORACLE-01 | `isqrt_is_the_integer_floor_of_the_root` (unprovable there) |
-| `isqrt_loop_spec` | `Isqrt.lean` | the `while y < x` loop of `isqrt_of_product` | From `⌊√n⌋ ≤ x ≤ 2^128`, `y` the first Newton step: returns `⌊√n⌋`. `x` strictly decreases | `2 ≤ n < 2^256` (from `isqrt_of_product`, where `n ≤ 1` returns early and the seed `(isqrt a+1)(isqrt b+1)` is in `(⌊√n⌋, 2^128]`) | — | — |
-| `isqrt_of_product_eq`, `isqrt_of_product_comm` | `Lp.lean` | `isqrt_of_product` | `= ok (Nat.sqrt (a*b))`. Order irrelevant | none | — | — |
-| `try_mul_div_half_up_spec` | `HalfUp.lean` | `common/src/math/fp_core.rs::try_mul_div_half_up` | `Some q`, `IsHalfUp (x*y) d q`. `None` only if `q ≥ 2^127`. Both paths | `x ≥ 0`, `y ≥ 0`, `d > 0` | INV-RISK-02 | — |
-| `try_mul_div_half_up_rejects` | `HalfUp.lean` | same | `None` | `x < 0`, `y < 0` or `d ≤ 0` | — | — |
-| `try_u256_to_i128_spec` | `Lp.lean` | `common/src/oracle/observation.rs::try_u256_to_i128` | `Some v` iff `v < 2^127` | none | INV-ORACLE-01 | — |
-| `Wad_try_value_of_token_spec` | `Fp.lean` | `common/src/math/fp.rs::Wad::try_value_of_token` | `Some w`, `IsHalfUp (amount·price) (10^dec) w` (one rounding, amount not normalised first). `None` only on `10^dec` overflow, negative input or `w ≥ 2^127` | none | INV-RISK-02 | — |
-| `Wad_try_from_token_upscale_spec` | `Fp.lean` | `fp.rs::Wad::try_from_token_upscale` | `Some(amount·10^(18−dec))` if `amount ≥ 0`, `dec ≤ 18` and it is `< 2^127`. Else `None` | none | INV-ORACLE-01 | — |
-| `Wad_try_mul_spec` | `Fp.lean` | `fp.rs::Wad::try_mul` | `Some w`, `IsHalfUp (x·y) WAD w`. `None` only for a negative operand or `w ≥ 2^127` (unused by the LP pricers, but the price aggregator uses it) | none | INV-RISK-02 | — |
-| `try_amount_to_wad_spec` | `Lp.lean` | `observation.rs::try_amount_to_wad` | As `Wad_try_from_token_upscale_spec`, `Ok`/`Err` for `Some`/`None` | none | INV-ORACLE-01 | — |
-| `reserve_value_wad_spec` | `Lp.lean` | `lp.rs::reserve_value_wad` | As `Wad_try_value_of_token_spec`, `Ok`/`Err` for `Some`/`None` | none | INV-ORACLE-01, INV-RISK-02 | — |
-| `fair_lp_price_wad_rejects_degenerate` | `Lp.lean` | `lp.rs::fair_lp_price_wad` | `= ok (Err InvalidPrice)` | a reserve, price or share supply `≤ 0` | INV-ORACLE-01 | `lp_price_rejects_degenerate_inputs` |
-| `fair_lp_price_wad_rejects_share_decimals` | `Lp.lean` | same | `Err` for every reserve, price, shares | share `decimals > 18` | INV-ORACLE-01 | `lp_price_rejects_share_decimals_past_wad` |
-| `fair_lp_price_wad_symmetric` | `Lp.lean` | same | `fair(a, b, s) = fair(b, a, s)` | none | — | `lp_price_is_symmetric_under_leg_swap` |
-| `fair_lp_price_wad_value` | `Lp.lean` | same | `Ok(p)`, `IsFloorPos (2·⌊√(va·vb)⌋·WAD) S p`. `Err` iff `p ≥ 2^127` (`docs/reference/formulas.md`, "LP share prices") | reserves, prices, shares `> 0`. Helpers give `Ok va`, `Ok vb`, `Ok S`, `S > 0` | INV-ORACLE-01 | — |
-| `fair_lp_ok_formula` | `Lp.lean` | same | Every `Ok p`: the helpers returned `Ok va`, `Ok vb`, `Ok S` and `IsFloorPos (2·⌊√(va·vb)⌋·WAD) S p` (converse of `fair_lp_price_wad_value`) | none | INV-ORACLE-01 | — |
-| `fair_lp_price_wad_balanced` | `Lp.lean` | same | `IsFloorPos (2·v·WAD) S p`: priced at the sum of reserve values | as above with `va = vb = v` | INV-ORACLE-01 | unit test `balanced_pool_prices_at_reserve_value` |
-| `fair_lp_price_wad_fails_closed` | `Lp.lean` | same | `Ok _` or `Err`, every input | none | INV-ORACLE-01 | unit test `absurd_reserve_errors_not_panics` |
-| `solve_stable_d_symmetric` | `LpStable.lean` | `lp_stable.rs::solve_stable_d` | `solve(xa, xb, amp) = solve(xb, xa, amp)` | none | — | unit test `imbalanced_pool_solves_exactly_in_either_leg_order` |
-| `solve_stable_d_rejects_amp` | `LpStable.lean` | same | `= ok (Err InvalidPrice)`, before the loop | `amp < 1` or `amp > 10^6` | INV-ORACLE-01 | — |
-| `solve_stable_d_rejects_reserve` | `LpStable.lean` | same | `= ok (Err InvalidPrice)`, before the loop | a reserve `≤ 0` or `> 10^34` (`MAX_NORMALIZED_RESERVE_WAD`) | INV-ORACLE-01 | unit test `absurd_reserve_errors_not_panics` (cap case) |
-| `fair_stable_lp_price_wad_rejects_degenerate` | `LpStable.lean` | `lp_stable.rs::fair_stable_lp_price_wad` | `= ok (Err InvalidPrice)` | a reserve, price or share supply `≤ 0`. Any `amp` | INV-ORACLE-01 | `stable_lp_price_rejects_degenerate_inputs` |
-| `fair_stable_lp_price_wad_rejects_amp` | `LpStable.lean` | same | `= ok (Err InvalidPrice)` | `amp < 1` or `amp > 10^6` | INV-ORACLE-01 | `stable_lp_price_rejects_out_of_range_amp` |
-| `fair_stable_lp_price_wad_symmetric` | `LpStable.lean` | same | `fair(a, b, s, amp) = fair(b, a, s, amp)` | none | — | `stable_lp_price_is_symmetric_under_leg_swap` |
-| `fair_stable_lp_price_wad_tracks_cheaper_leg` | `LpStable.lean` | same | Same computation for any leg-`b` price `p₁, p₂ ≥ price_a` | `price_a ≤ p₁`, `price_a ≤ p₂` | — | `stable_lp_price_tracks_only_the_cheaper_leg` |
-| `solve_stable_d_spec` | `StableD.lean` | `lp_stable.rs::solve_stable_d` | `Err` or `Ok(D)`: `1 ≤ D ≤ 2(x+y)`, `G(D+1) > 0`, `G(D−5) ≤ 0` (`D* − 1 < D ≤ D* + 5`), `D = stableNewton(d)` for an iterate `d`, `\|D − d\| ≤ 1` (stopping test). `x`/`y` min/max reserve, `G` below | `amp ∈ [1, 10^6]`, `xa, xb ∈ (0, 10^34]` (the guards' domain) | INV-ORACLE-01 | unit tests `imbalanced_pool_grid_solves_symmetrically` (bounds), `imbalanced_pool_solves_exactly_in_either_leg_order` |
-| `solve_stable_d_loop_spec` | `StableD.lean` | the `for _ in 0..MAX_D_ITERATIONS` loop of `solve_stable_d` | From any iterate `1 ≤ d ≤ 2(x+y)` (the invariant) and counter: result `StableDPost` | `n = 2`, `one = 1`, `1 ≤ x ≤ y ≤ 10^34`, `sum = x+y`, `2 ≤ ann ≤ 2·10^6` (from `solve_stable_d`) | — | — |
-| `stableG_strict` | `StableD.lean` | (math) | `u < v ⇒ G(u) < G(v)` | `K > 0`, `a ≥ 2` | — | — |
-| `post_brackets` | `StableD.lean` | (math) | `StableDPost (Ok D)`: every integer `z` with `G z ≤ 0` is `< D + 1`, every `z` with `G z > 0` is `> D − 5` | `x, y ≥ 1`, `a ≥ 2` | INV-ORACLE-01 | — |
-| `solve_stable_d_ok_post` | `StableD.lean` | `solve_stable_d` | `Ok(D)` ⇒ inputs admitted, `StableDPost D` (so `D ≤ 4·10^34`) | `solve_stable_d = ok (Ok D)` | INV-ORACLE-01 | — |
-| `solve_stable_d_fails_closed` | `StableD.lean` | `solve_stable_d` | `Ok _` or `Err`, every input | none | INV-ORACLE-01 | unit test `absurd_reserve_errors_not_panics` |
-| `fair_stable_lp_price_wad_value` | `StableD.lean` | `lp_stable.rs::fair_stable_lp_price_wad` | `Ok(p)`, `IsFloorPos (D·min(price_a, price_b)) S p` (one floor). `Err` iff `p ≥ 2^127` | reserves, prices, shares `> 0`. `try_amount_to_wad` gives `Ok xa`, `Ok xb`, `Ok S`. `solve_stable_d = Ok D` (`StableDPost` by `solve_stable_d_ok_post`) | INV-ORACLE-01 | unit tests `fair_price_matches_reference_snapshot`, `depeg_marks_to_the_cheaper_leg` (instances) |
-| `fair_stable_lp_price_wad_fails_closed` | `StableD.lean` | same | `Ok _` or `Err`, every input | none | INV-ORACLE-01 | unit test `absurd_reserve_errors_not_panics` |
+## How the StableSwap Newton Proof Works (`StableD.lean`)
 
-Production hypotheses: `reserve_value_wad_spec` and `try_amount_to_wad_spec`
-say exactly when the helper results that `fair_lp_price_wad_value` and
-`fair_lp_price_wad_balanced` assume are `Ok`. `try_amount_to_wad_pos`
-(`Lp.lean`) gives `S > 0` for positive share supply, so the
-`share_supply_wad <= 0` branch of both pricers is unreachable. The Certora
-symmetry and cheaper-leg rules bound reserves, prices and shares. The Lean
-statements do not.
+For sorted WAD reserves `1 ≤ x ≤ y ≤ 10^34` with `S = x + y`, `a = 2 · amp ∈ [2, 2 · 10^6]`, and `K = 4xy`, clearing denominators in the 2-coin StableSwap equation gives the strictly increasing cubic (`stableG_strict`):
 
-The `Proofs/*.lean` files document the supporting lemmas. The `@[step]` host
-specs are in `Host.lean`.
+$$G(D) = D^3 + K(a - 1)D - K a S$$
 
-## The `solve_stable_d` Newton loop (`Proofs/StableD.lean`)
+Since `G(0) < 0` and `G(S) = S(S^2 - 4xy) ≥ 0`, there is a unique real root `D* ∈ (0, S]`. Each iteration computes `p = ⌊⌊d² / (2x)⌋ · d / (2y)⌋` and the integer Newton step `d' = ⌊(aS + 2p)d / ((a − 1)d + 3p)⌋`, stopping when `|d' − d| ≤ 1`:
 
-Notation (naturals): `x ≤ y` sorted WAD reserves, `S = x + y`,
-`a = ann = 2·amp`, `K = 4xy`. The invariant, times `4xy`:
+1. **In-range iterates (`1 ≤ d ≤ 2S`):** The Newton fraction is a weighted mediant bounded above by `2S`, while convexity of `D³` keeps `d' ≥ ⌊D*⌋ ≥ 1`.
+2. **Zero 256-bit traps:** Because `S ≤ 2 · 10^34` and `d ≤ 2S` (and dividing by the smaller reserve `2x` first keeps `d_p ≤ 2d²`), every intermediate `U256` value stays around `10^69`, eight orders of magnitude below `2^256 ≈ 1.16 · 10^77`. Only the two guarded `checked_mul` calls can overflow on extreme reserve ratios, cleanly returning `Err(InvalidPrice)`.
+3. **Root accuracy (`D* − 1 < D ≤ D* + 5`):** Combining the stopping condition `d' ≥ d − 1` with the floor rounding error in `p` yields `G(d − 4) ≤ 0`, so `d ≤ D* + 4` and the returned `D ≤ d + 1 ≤ D* + 5`, while `G(D + 1) > 0` gives `D > D* − 1`.
 
-    G(D) = D³ + K(a − 1)·D − K·a·S        (G(D) = 0  ⇔  a·S + D = a·D + D³/(4xy))
+---
 
-`G` increases (`stableG_mono`, and strictly for `K > 0`, `a ≥ 2` in `stableG_strict`), is negative at `D ≤ 0`
-(`stableG_neg`), and `G(S) = S(S² − 4xy) ≥ 0`, so there is one real root
-`D* ∈ (0, S]`. A round from `d` computes `p = ⌊⌊d²/(2x)⌋·d/(2y)⌋` (≈ `d³/K`)
-and Newton's step `d' = ⌊(a·S + 2p)·d / ((a−1)·d + 3p)⌋` (`stableNewton`).
-It returns `Ok(d')` when `|d' − d| ≤ 1`, and `Err(InvalidPrice)` when a
-`checked_mul` (`d_p·d`, `(ann·sum + 2d_p)·d`) overflows or after 255 rounds.
+## Rebuilding and Scope Boundaries
 
-**Iterate bound `1 ≤ d ≤ 2S`**, starting at `S`. The upper bound
-(`newton_upper`) holds because the quotient is a weighted mediant of
-`a·S/(a−1) ≤ 2S` (`a ≥ 2`) and `2d/3 ≤ 2S`. The lower bound (`newton_lower`)
-holds for `K·p ≤ d³` (the rounded `p`, `stable_p_bounds`). Every `s` above the
-real quotient has `G(s) > 0`, by the
-polynomial tangent-line argument
-`d·G(s) > d·s³ − K·p·(3s − 2d) ≥ d·(s − d)²·(s + 2d) ≥ 0`. With `s = d' + 1`
-it gives `d' ≥ ⌊D*⌋`, and `⌊D*⌋ ≥ 1` because `G(1) < 0`.
-
-**Why nothing traps.** With `S ≤ 2·10^34` and `d ≤ 2S`, these bounds hold:
-`d·d ≤ 16·10^68`, `d_p ≤ 2d² ≤ 32·10^68` (`stable_p_bounds`, via `d ≤ 4y`,
-which is why the smaller reserve divides first), `ann·sum ≤ 4·10^40` and
-`(ann−1)·d ≤ 8·10^40`. All are far below `2^256 ≈ 1.16·10^77`. `ann − 1`
-never underflows (`ann ≥ 2`). The convergence test subtracts the smaller
-value. Every divisor is positive (`x·2`, `y·2`, denominator
-`≥ (ann−1)·d ≥ 1`). The two `checked_mul`s may overflow on very imbalanced
-pools (unit test: `10^33 : 10^21` at amp 100). In that case the function
-returns `Err(InvalidPrice)`.
-
-**Accuracy (`newton_stop_accuracy`).** At the stop, `d' ≥ d − 1`, so
-`(d − 1)·den ≤ num`. With the rounding bound
-`K(p + 1) + 2xd > d³` this gives `G(d) ≤ 3d² + K(a + 2)`, and since
-`G(d) − G(d−4) = 12d² − 48d + 64 + 4K(a−1)`,
-`G(d − 4) ≤ −(3d − 8)² − 3K(a − 2) ≤ 0`. So `d ≤ D* + 4` and the returned
-`D ≤ d + 1 ≤ D* + 5`. With the lower half, **`D* − 1 < D ≤ D* + 5`**
-(stated without reals as `G(D + 1) > 0` and `G(D − 5) ≤ 0`), and `D ≤ 2S`.
-
-**Rounds.** The `0..255` loop always terminates. No round count is claimed.
-If the loop reaches the cap, it returns `Err(InvalidPrice)`, which
-`solve_stable_d_spec` covers.
-
-**Sampling.** A sample of 400 000 admitted inputs (all amplifications, ratios
-up to the `checked_mul` limit) always gave `D ∈ {⌊D*⌋, ⌊D*⌋ + 1}`, never an
-iterate above `S`, and at most 53 rounds (`x = 1`, `y ≈ 4.7·10^25`, amp 1,
-barely inside the `checked_mul` limit). No input exhausted the cap.
-
-`fair_stable_lp_price_wad` multiplies `D ≤ 4·10^34` by `min_price < 2^127`
-(`< 2^256`) and divides by `S > 0`, so it never traps.
-
-## Rebuilding
+To re-extract and verify `OracleAeneas` (plus `SorobanBridge.OracleHost`):
 
 ```sh
-export AENEAS_HOME=/path/to/aeneas-nightly-2026.11.12-0d21a9e   # see ../README.md, "Setup"
-export PATH=$HOME/.elan/bin:$PATH
-verification/aeneas/run.sh oracle
+export AENEAS_HOME=/path/to/aeneas-nightly-2026.11.12-0d21a9e
+./run.sh oracle
 ```
 
-For the manual steps, follow [the pipeline](../WRITING-PROOFS.md#pipeline)
-with crate `oracle_aeneas` and library `OracleAeneas`. Re-extraction is
-deterministic.
-
-## Not covered
-
-* **`solve_stable_d` stopping before its 255-round cap**, so `Err(InvalidPrice)`
-  from cap exhaustion is not excluded. Proving it needs an unformalised
-  convergence argument with two parts. The first is geometric decrease far
-  from the root (about `log_{3/2}(S/D*) ≤ 195` rounds). The second is that no
-  cycle exists near the root.
-* **A window sharper than `D* − 1 < D ≤ D* + 5`**, or an iterate bound below
-  `2S`. The proof does not track the sign of the last step.
-* **`solve_stable_y`** is test-only and not extracted, hence the unit test
-  `swap_cannot_move_the_price`.
-* **`try_normalize_positive_price`** itself is not covered (its callee
-  `Wad::try_from_token_upscale` is proved).
-
-The proofs found no production defect. The Certora counterexample for
-`isqrt_is_the_integer_floor_of_the_root` (`a = 0x55555555555556, b = 3`) is a
-prover-model artifact, because `isqrt_of_product_spec` holds for every input.
+### What isn't covered here
+* **Convergence strictly under 255 iterations:** The `0..255` loop is proved to terminate and fail closed with `Err(InvalidPrice)` if it ever hit 255 steps (empirical sampling across 400,000 extreme inputs peaked at 53 rounds), without formalizing the analytic round-count bound.
+* **Tighter `D*` window:** Empirical results land in `{⌊D*⌋, ⌊D*⌋ + 1}`; our division-free proof establishes `(D* − 1, D* + 5]`, which is already within 5 wei (`5 · 10⁻¹⁸`).
+* **Test-only `solve_stable_y`:** Compiled only under `#[cfg(test)]` and covered by unit tests.

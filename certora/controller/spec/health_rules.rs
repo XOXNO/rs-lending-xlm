@@ -2,7 +2,7 @@ use controller_interface::ControllerInterface;
 use cvlr::macros::rule;
 use cvlr::nondet::nondet;
 use cvlr::{cvlr_assert, cvlr_assume, cvlr_satisfy};
-use soroban_sdk::{Address, Env, Map, Vec};
+use soroban_sdk::{Address, Env, Map, Vec, I256};
 
 use crate::constants::WAD;
 use crate::spec::fixture;
@@ -40,6 +40,118 @@ fn seed_valuation_book(e: &Env, account_id: u64, asset: &Address) {
         cvlr_assume!(scaled > 0 && scaled <= 20 * common::constants::RAY);
         fixture::seed_debt_position(e, account_id, asset, scaled);
     }
+}
+
+/// A separate arithmetic oracle for the health-factor quotient. The
+/// production risk body calls `Wad::div_floor_saturating`; this oracle uses
+/// the host's 256-bit multiply/divide directly and saturates only at the
+/// final i128 conversion. Its numerator fits signed I256 for every
+/// non-negative i128 weighted collateral amount.
+fn health_factor_i256_oracle(e: &Env, weighted: i128, debt: i128) -> i128 {
+    let numerator = I256::from_i128(e, weighted).mul(&I256::from_i128(e, WAD));
+    numerator
+        .div(&I256::from_i128(e, debt))
+        .to_i128()
+        .unwrap_or(i128::MAX)
+}
+
+/// The real risk-totals body uses its debt-free branch, even with one
+/// symbolic collateral position. No risk-totals summary is active under
+/// `certora-health-rules`.
+#[rule]
+fn health_factor_formula_zero_debt(e: Env, asset: Address, supply_scaled: i128) {
+    cvlr_assume!((0..=20 * common::constants::RAY).contains(&supply_scaled));
+    let mut supplies = Map::new(&e);
+    supplies.set(
+        hub0(&asset),
+        AccountPositionRaw {
+            scaled_amount: supply_scaled,
+            liquidation_threshold: 8_000,
+            liquidation_bonus: 500,
+            loan_to_value: 7_500,
+            liquidation_fees: 100,
+        },
+    );
+    let debts: Map<HubAssetKey, DebtPositionRaw> = Map::new(&e);
+    let mut cache = crate::context::Context::new(&e);
+    let totals = crate::risk::calculate_account_risk_totals(&e, &mut cache, &supplies, &debts);
+    cvlr_assert!(totals.total_debt.raw() == 0);
+    cvlr_assert!(totals.health_factor.raw() == i128::MAX);
+}
+
+/// Positive-debt branch of the real risk-totals body. The one-market books
+/// keep valuation tractable while allowing every non-zero scaled amount up
+/// to 20 RAY. Positive scaled debt, price, and borrow index must produce a
+/// positive ceiled debt value; this is asserted rather than assumed.
+#[rule]
+fn health_factor_formula_positive_debt(
+    e: Env,
+    asset: Address,
+    supply_scaled: i128,
+    debt_scaled: i128,
+) {
+    cvlr_assume!((0..=20 * common::constants::RAY).contains(&supply_scaled));
+    cvlr_assume!((1..=20 * common::constants::RAY).contains(&debt_scaled));
+    let key = hub0(&asset);
+    let mut supplies = Map::new(&e);
+    supplies.set(
+        key.clone(),
+        AccountPositionRaw {
+            scaled_amount: supply_scaled,
+            liquidation_threshold: 8_000,
+            liquidation_bonus: 500,
+            loan_to_value: 7_500,
+            liquidation_fees: 100,
+        },
+    );
+    let mut debts = Map::new(&e);
+    debts.set(
+        key,
+        DebtPositionRaw {
+            scaled_amount: debt_scaled,
+        },
+    );
+    let mut cache = crate::context::Context::new(&e);
+    let totals = crate::risk::calculate_account_risk_totals(&e, &mut cache, &supplies, &debts);
+    cvlr_assert!(totals.total_debt.raw() > 0);
+    cvlr_assert!(totals.weighted_collateral.raw() >= 0);
+    cvlr_assert!(
+        totals.health_factor.raw()
+            == health_factor_i256_oracle(
+                &e,
+                totals.weighted_collateral.raw(),
+                totals.total_debt.raw(),
+            )
+    );
+}
+
+/// Reachability witness for the positive-debt formula rule. A single supply
+/// and debt share each must admit a successful real risk valuation with
+/// strictly positive weighted collateral and debt.
+#[rule]
+fn health_factor_formula_positive_debt_fixture_completes(e: Env, asset: Address) {
+    let key = hub0(&asset);
+    let mut supplies = Map::new(&e);
+    supplies.set(
+        key.clone(),
+        AccountPositionRaw {
+            scaled_amount: common::constants::RAY,
+            liquidation_threshold: 8_000,
+            liquidation_bonus: 500,
+            loan_to_value: 7_500,
+            liquidation_fees: 100,
+        },
+    );
+    let mut debts = Map::new(&e);
+    debts.set(
+        key,
+        DebtPositionRaw {
+            scaled_amount: common::constants::RAY,
+        },
+    );
+    let mut cache = crate::context::Context::new(&e);
+    let totals = crate::risk::calculate_account_risk_totals(&e, &mut cache, &supplies, &debts);
+    cvlr_satisfy!(totals.total_debt.raw() > 0 && totals.weighted_collateral.raw() > 0);
 }
 
 fn hub0(asset: &Address) -> HubAssetKey {

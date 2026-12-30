@@ -25,34 +25,37 @@ noncomputable section
 
 namespace rates_aeneas
 
-/-- Trait implementation: [aeneas_soroban_shim::{impl core::cmp::PartialEq<aeneas_soroban_shim::I256> for aeneas_soroban_shim::I256}]
-    Source: 'shim/src/lib.rs', lines 71:0-71:23
-    Name pattern: [core::cmp::PartialEq<aeneas_soroban_shim::I256, aeneas_soroban_shim::I256>] -/
+/-- Trait implementation: [rates_soroban_sdk_aeneas_shim::{impl core::cmp::PartialEq<rates_soroban_sdk_aeneas_shim::I256> for rates_soroban_sdk_aeneas_shim::I256}]
+    Source: 'sdk-shim/../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 204:0-204:23
+    Name pattern: [core::cmp::PartialEq<rates_soroban_sdk_aeneas_shim::I256, rates_soroban_sdk_aeneas_shim::I256>] -/
 @[reducible, rust_trait_impl
-  "core::cmp::PartialEq<aeneas_soroban_shim::I256, aeneas_soroban_shim::I256>"]
-impl_def aeneas_soroban_shim.I256.Insts.CoreCmpPartialEqI256 :
-  core.cmp.PartialEq aeneas_soroban_shim.I256 aeneas_soroban_shim.I256 := {
-  eq := aeneas_soroban_shim.I256.Insts.CoreCmpPartialEqI256.eq
+  "core::cmp::PartialEq<rates_soroban_sdk_aeneas_shim::I256, rates_soroban_sdk_aeneas_shim::I256>"]
+impl_def rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256 :
+  core.cmp.PartialEq rates_soroban_sdk_aeneas_shim.I256
+  rates_soroban_sdk_aeneas_shim.I256 := {
+  eq := rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256.eq
   ne := core.cmp.PartialEq.ne.trait_default
-    aeneas_soroban_shim.I256.Insts.CoreCmpPartialEqI256
+    rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256
 }
 
-/-- Trait implementation: [aeneas_soroban_shim::{impl core::cmp::PartialOrd<aeneas_soroban_shim::I256> for aeneas_soroban_shim::I256}]
-    Source: 'shim/src/lib.rs', lines 77:0-77:24
-    Name pattern: [core::cmp::PartialOrd<aeneas_soroban_shim::I256, aeneas_soroban_shim::I256>] -/
+/-- Trait implementation: [rates_soroban_sdk_aeneas_shim::{impl core::cmp::PartialOrd<rates_soroban_sdk_aeneas_shim::I256> for rates_soroban_sdk_aeneas_shim::I256}]
+    Source: 'sdk-shim/../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 211:0-211:24
+    Name pattern: [core::cmp::PartialOrd<rates_soroban_sdk_aeneas_shim::I256, rates_soroban_sdk_aeneas_shim::I256>] -/
 @[reducible, rust_trait_impl
-  "core::cmp::PartialOrd<aeneas_soroban_shim::I256, aeneas_soroban_shim::I256>"]
-impl_def aeneas_soroban_shim.I256.Insts.CoreCmpPartialOrdI256 :
-  core.cmp.PartialOrd aeneas_soroban_shim.I256 aeneas_soroban_shim.I256 := {
-  partialEqInst := aeneas_soroban_shim.I256.Insts.CoreCmpPartialEqI256
+  "core::cmp::PartialOrd<rates_soroban_sdk_aeneas_shim::I256, rates_soroban_sdk_aeneas_shim::I256>"]
+impl_def rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 :
+  core.cmp.PartialOrd rates_soroban_sdk_aeneas_shim.I256
+  rates_soroban_sdk_aeneas_shim.I256 := {
+  partialEqInst :=
+    rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256
   partial_cmp :=
-    aeneas_soroban_shim.I256.Insts.CoreCmpPartialOrdI256.partial_cmp
+    rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256.partial_cmp
   lt := core.cmp.PartialOrd.lt.trait_default
-    aeneas_soroban_shim.I256.Insts.CoreCmpPartialOrdI256
+    rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
   gt := core.cmp.PartialOrd.gt.trait_default
-    aeneas_soroban_shim.I256.Insts.CoreCmpPartialOrdI256
+    rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
   ge := core.cmp.PartialOrd.ge.trait_default
-    aeneas_soroban_shim.I256.Insts.CoreCmpPartialOrdI256
+    rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
 }
 
 /-- [rates_aeneas::constants::production::shared::RAY]
@@ -329,7 +332,7 @@ def math.fp.checked_add_raw.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 /-- [rates_aeneas::math::fp::checked_add_raw]:
     Source: 'src/../../../common/src/math/fp.rs', lines 18:0-21:1 -/
 def math.fp.checked_add_raw
-  (env : aeneas_soroban_shim.Env) (a : Std.I128) (b : Std.I128) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (a : Std.I128) (b : Std.I128) :
   Result Std.I128
   := do
   let o ← lift (I128.checked_add a b)
@@ -339,7 +342,7 @@ def math.fp.checked_add_raw
 /-- [rates_aeneas::math::fp::checked_sub_nonneg]:
     Source: 'src/../../../common/src/math/fp.rs', lines 25:0-30:1 -/
 def math.fp.checked_sub_nonneg
-  (env : aeneas_soroban_shim.Env) (a : Std.I128) (b : Std.I128) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (a : Std.I128) (b : Std.I128) :
   Result Std.I128
   := do
   massert (¬ (a < 0#i128))
@@ -537,22 +540,22 @@ def
 /-- [rates_aeneas::math::fp_core::to_i256_operands]:
     Source: 'src/../../../common/src/math/fp_core.rs', lines 15:0-21:1 -/
 def math.fp_core.to_i256_operands
-  (env : aeneas_soroban_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128)
-  :
-  Result (aeneas_soroban_shim.I256 × aeneas_soroban_shim.I256 ×
-    aeneas_soroban_shim.I256)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
+  Result (rates_soroban_sdk_aeneas_shim.I256 ×
+    rates_soroban_sdk_aeneas_shim.I256 × rates_soroban_sdk_aeneas_shim.I256)
   := do
-  let i ← aeneas_soroban_shim.I256.from_i128 env x
-  let i1 ← aeneas_soroban_shim.I256.from_i128 env y
-  let i2 ← aeneas_soroban_shim.I256.from_i128 env d
+  let i ← rates_soroban_sdk_aeneas_shim.I256.from_i128 env x
+  let i1 ← rates_soroban_sdk_aeneas_shim.I256.from_i128 env y
+  let i2 ← rates_soroban_sdk_aeneas_shim.I256.from_i128 env d
   ok (i, i1, i2)
 
 /-- [rates_aeneas::math::fp_core::try_mul_div_half_up]:
     Source: 'src/../../../common/src/math/fp_core.rs', lines 122:0-143:1
     Visibility: public -/
 def math.fp_core.try_mul_div_half_up
-  (env : aeneas_soroban_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128)
-  :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result (Option Std.I128)
   := do
   if x < 0#i128
@@ -573,11 +576,11 @@ def math.fp_core.try_mul_div_half_up
         match o1 with
         | none =>
           let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
-          let i ← aeneas_soroban_shim.I256.mul x256 y256
-          let i1 ← aeneas_soroban_shim.I256.from_i128 env half
-          let i2 ← aeneas_soroban_shim.I256.add i i1
-          let i3 ← aeneas_soroban_shim.I256.div i2 d256
-          aeneas_soroban_shim.I256.to_i128 i3
+          let i ← rates_soroban_sdk_aeneas_shim.I256.mul x256 y256
+          let i1 ← rates_soroban_sdk_aeneas_shim.I256.from_i128 env half
+          let i2 ← rates_soroban_sdk_aeneas_shim.I256.add i i1
+          let i3 ← rates_soroban_sdk_aeneas_shim.I256.div i2 d256
+          rates_soroban_sdk_aeneas_shim.I256.to_i128 i3
         | some biased => let i ← biased / d
                          ok (some i)
 
@@ -601,15 +604,15 @@ def math.fp_core.mul_div_half_up.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 /-- [rates_aeneas::math::fp_core::require_nonzero_divisor]:
     Source: 'src/../../../common/src/math/fp_core.rs', lines 26:0-30:1 -/
 def math.fp_core.require_nonzero_divisor
-  (env : aeneas_soroban_shim.Env) (d : Std.I128) : Result Unit := do
+  (env : rates_soroban_sdk_aeneas_shim.Env) (d : Std.I128) : Result Unit := do
   massert (¬ (d = 0#i128))
 
 /-- [rates_aeneas::math::fp_core::mul_div_half_up]:
     Source: 'src/../../../common/src/math/fp_core.rs', lines 108:0-118:1
     Visibility: public -/
 def math.fp_core.mul_div_half_up
-  (env : aeneas_soroban_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128)
-  :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env d
@@ -625,7 +628,8 @@ def math.fp_core.mul_div_half_up
     Source: 'src/../../../common/src/math/fp.rs', lines 55:4-57:5
     Visibility: public -/
 def math.fp.Ray.mul
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -636,7 +640,8 @@ def math.fp.Ray.mul
     Source: 'src/../../../common/src/math/fp.rs', lines 60:4-62:5
     Visibility: public -/
 def math.fp.Ray.try_mul
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result (Option math.fp.Ray)
   := do
   let o ←
@@ -649,7 +654,8 @@ def math.fp.Ray.try_mul
     Source: 'src/../../../common/src/math/fp.rs', lines 65:4-67:5
     Visibility: public -/
 def math.fp.Ray.div
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -660,7 +666,8 @@ def math.fp.Ray.div
     Source: 'src/../../../common/src/math/fp.rs', lines 70:4-72:5
     Visibility: public -/
 def math.fp.Ray.try_div
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result (Option math.fp.Ray)
   := do
   let o ←
@@ -687,10 +694,11 @@ def math.fp_core.to_i128.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 /-- [rates_aeneas::math::fp_core::to_i128]:
     Source: 'src/../../../common/src/math/fp_core.rs', lines 336:0-339:1 -/
 def math.fp_core.to_i128
-  (env : aeneas_soroban_shim.Env) (val : aeneas_soroban_shim.I256) :
+  (env : rates_soroban_sdk_aeneas_shim.Env)
+  (val : rates_soroban_sdk_aeneas_shim.I256) :
   Result Std.I128
   := do
-  let o ← aeneas_soroban_shim.I256.to_i128 val
+  let o ← rates_soroban_sdk_aeneas_shim.I256.to_i128 val
   core.option.Option.unwrap_or_else
     math.fp_core.to_i128.closure.Insts.CoreOpsFunctionFnOnceTupleI128 o env
 
@@ -754,31 +762,32 @@ def math.fp_core.quotient_is_nonnegative
 /-- [rates_aeneas::math::fp_core::div_floor_i256]:
     Source: 'src/../../../common/src/math/fp_core.rs', lines 69:0-80:1 -/
 def math.fp_core.div_floor_i256
-  (env : aeneas_soroban_shim.Env) (p : aeneas_soroban_shim.I256)
-  (d : aeneas_soroban_shim.I256) (nonneg : Bool) :
-  Result aeneas_soroban_shim.I256
+  (env : rates_soroban_sdk_aeneas_shim.Env)
+  (p : rates_soroban_sdk_aeneas_shim.I256)
+  (d : rates_soroban_sdk_aeneas_shim.I256) (nonneg : Bool) :
+  Result rates_soroban_sdk_aeneas_shim.I256
   := do
   if nonneg
-  then aeneas_soroban_shim.I256.div p d
+  then rates_soroban_sdk_aeneas_shim.I256.div p d
   else
-    let zero ← aeneas_soroban_shim.I256.from_i128 env 0#i128
-    let quotient ← aeneas_soroban_shim.I256.div p d
-    let i ← aeneas_soroban_shim.I256.rem_euclid p d
+    let zero ← rates_soroban_sdk_aeneas_shim.I256.from_i128 env 0#i128
+    let quotient ← rates_soroban_sdk_aeneas_shim.I256.div p d
+    let i ← rates_soroban_sdk_aeneas_shim.I256.rem_euclid p d
     let b ←
       core.cmp.PartialEq.ne.trait_default
-        aeneas_soroban_shim.I256.Insts.CoreCmpPartialEqI256 i zero
+        rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256 i zero
     if b
     then
       let b1 ←
         core.cmp.PartialOrd.lt.trait_default
-          aeneas_soroban_shim.I256.Insts.CoreCmpPartialOrdI256 p zero
+          rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 p zero
       let b2 ←
         core.cmp.PartialOrd.lt.trait_default
-          aeneas_soroban_shim.I256.Insts.CoreCmpPartialOrdI256 d zero
+          rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 d zero
       if b1 != b2
       then
-        let i1 ← aeneas_soroban_shim.I256.from_i128 env 1#i128
-        aeneas_soroban_shim.I256.sub quotient i1
+        let i1 ← rates_soroban_sdk_aeneas_shim.I256.from_i128 env 1#i128
+        rates_soroban_sdk_aeneas_shim.I256.sub quotient i1
       else ok quotient
     else ok quotient
 
@@ -786,8 +795,8 @@ def math.fp_core.div_floor_i256
     Source: 'src/../../../common/src/math/fp_core.rs', lines 148:0-159:1
     Visibility: public -/
 def math.fp_core.mul_div_floor
-  (env : aeneas_soroban_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128)
-  :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env d
@@ -800,7 +809,7 @@ def math.fp_core.mul_div_floor
   | none =>
     let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
     let nonneg ← math.fp_core.quotient_is_nonnegative x y d
-    let i ← aeneas_soroban_shim.I256.mul x256 y256
+    let i ← rates_soroban_sdk_aeneas_shim.I256.mul x256 y256
     let i1 ← math.fp_core.div_floor_i256 env i d256 nonneg
     math.fp_core.to_i128 env i1
   | some quotient => ok quotient
@@ -809,7 +818,8 @@ def math.fp_core.mul_div_floor
     Source: 'src/../../../common/src/math/fp.rs', lines 75:4-77:5
     Visibility: public -/
 def math.fp.Ray.div_floor
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -841,8 +851,8 @@ def
     Source: 'src/../../../common/src/math/fp_core.rs', lines 216:0-237:1
     Visibility: public -/
 def math.fp_core.mul_div_floor_saturating
-  (env : aeneas_soroban_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128)
-  :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env d
@@ -854,10 +864,10 @@ def math.fp_core.mul_div_floor_saturating
   match o1 with
   | none =>
     let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
-    let i ← aeneas_soroban_shim.I256.mul x256 y256
+    let i ← rates_soroban_sdk_aeneas_shim.I256.mul x256 y256
     let b ← math.fp_core.quotient_is_nonnegative x y d
     let i1 ← math.fp_core.div_floor_i256 env i d256 b
-    let o2 ← aeneas_soroban_shim.I256.to_i128 i1
+    let o2 ← rates_soroban_sdk_aeneas_shim.I256.to_i128 i1
     let b1 ← math.fp_core.quotient_is_negative x y d
     let i2 ← if b1
                then ok core.num.I128.MIN
@@ -869,7 +879,8 @@ def math.fp_core.mul_div_floor_saturating
     Source: 'src/../../../common/src/math/fp.rs', lines 80:4-82:5
     Visibility: public -/
 def math.fp.Ray.div_floor_saturating
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -896,8 +907,8 @@ def math.fp.Ray.mul_int.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
     Source: 'src/../../../common/src/math/fp.rs', lines 85:4-90:5
     Visibility: public -/
 def math.fp.Ray.mul_int
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (multiplier : Std.I128)
-  :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (multiplier : Std.I128) :
   Result math.fp.Ray
   := do
   let o ← lift (I128.checked_mul self multiplier)
@@ -910,7 +921,7 @@ def math.fp.Ray.mul_int
     Source: 'src/../../../common/src/math/fp.rs', lines 93:4-100:5
     Visibility: public -/
 def math.fp.Ray.mul_ray_ratio
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env)
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
   (numerator : math.fp.Ray) (denominator : math.fp.Ray) :
   Result math.fp.Ray
   := do
@@ -921,7 +932,7 @@ def math.fp.Ray.mul_ray_ratio
     Source: 'src/../../../common/src/math/fp.rs', lines 104:4-116:5
     Visibility: public -/
 def math.fp.Ray.mul_ray_ratio_floor_saturating
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env)
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
   (numerator : math.fp.Ray) (denominator : math.fp.Ray) :
   Result math.fp.Ray
   := do
@@ -933,7 +944,7 @@ def math.fp.Ray.mul_ray_ratio_floor_saturating
     Source: 'src/../../../common/src/math/fp.rs', lines 119:4-126:5
     Visibility: public -/
 def math.fp.Ray.mul_wad_ratio_floor
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env)
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
   (numerator : math.fp.Wad) (denominator : math.fp.Wad) :
   Result math.fp.Ray
   := do
@@ -982,16 +993,17 @@ def
 /-- [rates_aeneas::math::fp_core::div_ceil_i256]:
     Source: 'src/../../../common/src/math/fp_core.rs', lines 83:0-97:1 -/
 def math.fp_core.div_ceil_i256
-  (env : aeneas_soroban_shim.Env) (p : aeneas_soroban_shim.I256)
-  (d : aeneas_soroban_shim.I256) (nonneg : Bool) :
-  Result aeneas_soroban_shim.I256
+  (env : rates_soroban_sdk_aeneas_shim.Env)
+  (p : rates_soroban_sdk_aeneas_shim.I256)
+  (d : rates_soroban_sdk_aeneas_shim.I256) (nonneg : Bool) :
+  Result rates_soroban_sdk_aeneas_shim.I256
   := do
-  let zero ← aeneas_soroban_shim.I256.from_i128 env 0#i128
-  let quotient ← aeneas_soroban_shim.I256.div p d
-  let i ← aeneas_soroban_shim.I256.rem_euclid p d
+  let zero ← rates_soroban_sdk_aeneas_shim.I256.from_i128 env 0#i128
+  let quotient ← rates_soroban_sdk_aeneas_shim.I256.div p d
+  let i ← rates_soroban_sdk_aeneas_shim.I256.rem_euclid p d
   let remainder_is_nonzero ←
     core.cmp.PartialEq.ne.trait_default
-      aeneas_soroban_shim.I256.Insts.CoreCmpPartialEqI256 i zero
+      rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256 i zero
   let round_up ←
     if nonneg
     then ok remainder_is_nonzero
@@ -1001,24 +1013,26 @@ def math.fp_core.div_ceil_i256
         do
         let b ←
           core.cmp.PartialOrd.lt.trait_default
-            aeneas_soroban_shim.I256.Insts.CoreCmpPartialOrdI256 p zero
+            rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 p
+            zero
         let b1 ←
           core.cmp.PartialOrd.lt.trait_default
-            aeneas_soroban_shim.I256.Insts.CoreCmpPartialOrdI256 d zero
+            rates_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 d
+            zero
         ok (b = b1)
       else ok false
   if round_up
   then
-    let i1 ← aeneas_soroban_shim.I256.from_i128 env 1#i128
-    aeneas_soroban_shim.I256.add quotient i1
+    let i1 ← rates_soroban_sdk_aeneas_shim.I256.from_i128 env 1#i128
+    rates_soroban_sdk_aeneas_shim.I256.add quotient i1
   else ok quotient
 
 /-- [rates_aeneas::math::fp_core::mul_div_ceil]:
     Source: 'src/../../../common/src/math/fp_core.rs', lines 200:0-211:1
     Visibility: public -/
 def math.fp_core.mul_div_ceil
-  (env : aeneas_soroban_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128)
-  :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env d
@@ -1031,7 +1045,7 @@ def math.fp_core.mul_div_ceil
   | none =>
     let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
     let nonneg ← math.fp_core.quotient_is_nonnegative x y d
-    let i ← aeneas_soroban_shim.I256.mul x256 y256
+    let i ← rates_soroban_sdk_aeneas_shim.I256.mul x256 y256
     let i1 ← math.fp_core.div_ceil_i256 env i d256 nonneg
     math.fp_core.to_i128 env i1
   | some quotient => ok quotient
@@ -1040,7 +1054,8 @@ def math.fp_core.mul_div_ceil
     Source: 'src/../../../common/src/math/fp.rs', lines 129:4-131:5
     Visibility: public -/
 def math.fp.Ray.div_ceil
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -1051,7 +1066,7 @@ def math.fp.Ray.div_ceil
     Source: 'src/../../../common/src/math/fp_core.rs', lines 315:0-332:1
     Visibility: public -/
 def math.fp_core.div_by_int_half_up
-  (env : aeneas_soroban_shim.Env) (a : Std.I128) (b : Std.I128) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (a : Std.I128) (b : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env b
@@ -1073,7 +1088,8 @@ def math.fp_core.div_by_int_half_up
     Source: 'src/../../../common/src/math/fp.rs', lines 134:4-136:5
     Visibility: public -/
 def math.fp.Ray.div_by_int
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (n : Std.I128) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env) (n : Std.I128)
+  :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.div_by_int_half_up env self n
@@ -1083,7 +1099,8 @@ def math.fp.Ray.div_by_int
     Source: 'src/../../../common/src/math/fp.rs', lines 139:4-141:5
     Visibility: public -/
 def math.fp.Ray.mul_floor
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -1094,7 +1111,8 @@ def math.fp.Ray.mul_floor
     Source: 'src/../../../common/src/math/fp.rs', lines 144:4-146:5
     Visibility: public -/
 def math.fp.Ray.mul_ceil
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -1105,8 +1123,8 @@ def math.fp.Ray.mul_ceil
     Source: 'src/../../../common/src/math/fp.rs', lines 149:4-151:5
     Visibility: public -/
 def math.fp.Ray.mul_ratio_ceil
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (numerator : Std.I128)
-  (denominator : Std.I128) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (numerator : Std.I128) (denominator : Std.I128) :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.mul_div_ceil env self numerator denominator
@@ -1240,8 +1258,8 @@ def math.fp_core.rescale.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128
 def math.fp_core.rescale
   {T0 : Type _} (coreopsfunctionFnT0PairI128OptionI128I128Inst :
   core.ops.function.Fn T0 (Std.I128 × (Option Std.I128)) Std.I128)
-  (env : aeneas_soroban_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) (round_down : T0) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) (round_down : T0) :
   Result Std.I128
   := do
   if from_decimals = to_decimals
@@ -1265,8 +1283,8 @@ def math.fp_core.rescale
     Source: 'src/../../../common/src/math/fp_core.rs', lines 270:0-276:1
     Visibility: public -/
 def math.fp_core.rescale_half_up
-  (env : aeneas_soroban_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale
@@ -1277,7 +1295,7 @@ def math.fp_core.rescale_half_up
     Source: 'src/../../../common/src/math/fp.rs', lines 154:4-161:5
     Visibility: public -/
 def math.fp.Ray.to_wad
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1365,8 +1383,8 @@ def
 /-- [rates_aeneas::math::fp_core::rescale_floor]:
     Source: 'src/../../../common/src/math/fp_core.rs', lines 282:0-288:1 -/
 def math.fp_core.rescale_floor
-  (env : aeneas_soroban_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale
@@ -1376,7 +1394,7 @@ def math.fp_core.rescale_floor
 /-- [rates_aeneas::math::fp::{rates_aeneas::math::fp::Ray}::to_wad_floor]:
     Source: 'src/../../../common/src/math/fp.rs', lines 164:4-171:5 -/
 def math.fp.Ray.to_wad_floor
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1472,8 +1490,8 @@ def
 /-- [rates_aeneas::math::fp_core::rescale_ceil]:
     Source: 'src/../../../common/src/math/fp_core.rs', lines 295:0-309:1 -/
 def math.fp_core.rescale_ceil
-  (env : aeneas_soroban_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale
@@ -1483,7 +1501,7 @@ def math.fp_core.rescale_ceil
 /-- [rates_aeneas::math::fp::{rates_aeneas::math::fp::Ray}::to_wad_ceil]:
     Source: 'src/../../../common/src/math/fp.rs', lines 174:4-181:5 -/
 def math.fp.Ray.to_wad_ceil
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1495,7 +1513,7 @@ def math.fp.Ray.to_wad_ceil
     Source: 'src/../../../common/src/math/fp.rs', lines 184:4-186:5
     Visibility: public -/
 def math.fp.Ray.to_asset
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env)
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
   (asset_decimals : Std.U32) :
   Result Std.I128
   := do
@@ -1506,7 +1524,7 @@ def math.fp.Ray.to_asset
     Source: 'src/../../../common/src/math/fp.rs', lines 189:4-191:5
     Visibility: public -/
 def math.fp.Ray.to_asset_floor
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env)
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
   (asset_decimals : Std.U32) :
   Result Std.I128
   := do
@@ -1517,7 +1535,7 @@ def math.fp.Ray.to_asset_floor
     Source: 'src/../../../common/src/math/fp.rs', lines 194:4-196:5
     Visibility: public -/
 def math.fp.Ray.to_asset_ceil
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env)
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
   (asset_decimals : Std.U32) :
   Result Std.I128
   := do
@@ -1528,7 +1546,7 @@ def math.fp.Ray.to_asset_ceil
     Source: 'src/../../../common/src/math/fp.rs', lines 199:4-201:5
     Visibility: public -/
 def math.fp.Ray.from_fraction
-  (env : aeneas_soroban_shim.Env) (numerator : Std.I128)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (numerator : Std.I128)
   (denominator : Std.I128) :
   Result math.fp.Ray
   := do
@@ -1541,7 +1559,7 @@ def math.fp.Ray.from_fraction
     Source: 'src/../../../common/src/math/fp.rs', lines 204:4-211:5
     Visibility: public -/
 def math.fp.Ray.from_asset
-  (env : aeneas_soroban_shim.Env) (amount : Std.I128)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
   (asset_decimals : Std.U32) :
   Result math.fp.Ray
   := do
@@ -1554,7 +1572,8 @@ def math.fp.Ray.from_asset
     Source: 'src/../../../common/src/math/fp.rs', lines 215:4-217:5
     Visibility: public -/
 def math.fp.Ray.checked_sub
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (rhs : math.fp.Ray) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp.checked_sub_nonneg env self rhs
@@ -1564,7 +1583,8 @@ def math.fp.Ray.checked_sub
     Source: 'src/../../../common/src/math/fp.rs', lines 220:4-222:5
     Visibility: public -/
 def math.fp.Ray.checked_add
-  (self : math.fp.Ray) (env : aeneas_soroban_shim.Env) (rhs : math.fp.Ray) :
+  (self : math.fp.Ray) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp.checked_add_raw env self rhs
@@ -1741,7 +1761,8 @@ def math.fp.Wad.raw (self : math.fp.Wad) : Result Std.I128 := do
     Source: 'src/../../../common/src/math/fp.rs', lines 249:4-251:5
     Visibility: public -/
 def math.fp.Wad.mul
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1752,7 +1773,8 @@ def math.fp.Wad.mul
     Source: 'src/../../../common/src/math/fp.rs', lines 255:4-257:5
     Visibility: public -/
 def math.fp.Wad.try_mul
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result (Option math.fp.Wad)
   := do
   let o ←
@@ -1765,7 +1787,8 @@ def math.fp.Wad.try_mul
     Source: 'src/../../../common/src/math/fp.rs', lines 260:4-262:5
     Visibility: public -/
 def math.fp.Wad.div
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1776,7 +1799,8 @@ def math.fp.Wad.div
     Source: 'src/../../../common/src/math/fp.rs', lines 265:4-267:5
     Visibility: public -/
 def math.fp.Wad.div_floor
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1787,7 +1811,8 @@ def math.fp.Wad.div_floor
     Source: 'src/../../../common/src/math/fp.rs', lines 270:4-272:5
     Visibility: public -/
 def math.fp.Wad.div_ceil
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1798,7 +1823,8 @@ def math.fp.Wad.div_ceil
     Source: 'src/../../../common/src/math/fp.rs', lines 276:4-278:5
     Visibility: public -/
 def math.fp.Wad.div_floor_saturating
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1810,7 +1836,8 @@ def math.fp.Wad.div_floor_saturating
     Source: 'src/../../../common/src/math/fp.rs', lines 281:4-283:5
     Visibility: public -/
 def math.fp.Wad.mul_floor
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1821,7 +1848,8 @@ def math.fp.Wad.mul_floor
     Source: 'src/../../../common/src/math/fp.rs', lines 286:4-288:5
     Visibility: public -/
 def math.fp.Wad.mul_floor_saturating
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1833,8 +1861,8 @@ def math.fp.Wad.mul_floor_saturating
     Source: 'src/../../../common/src/math/fp.rs', lines 291:4-293:5
     Visibility: public -/
 def math.fp.Wad.mul_ratio_floor
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (numerator : Std.I128)
-  (denominator : Std.I128) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (numerator : Std.I128) (denominator : Std.I128) :
   Result math.fp.Wad
   := do
   let i ← math.fp_core.mul_div_floor env self numerator denominator
@@ -1844,7 +1872,8 @@ def math.fp.Wad.mul_ratio_floor
     Source: 'src/../../../common/src/math/fp.rs', lines 296:4-298:5
     Visibility: public -/
 def math.fp.Wad.div_by_int_floor
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (divisor : Std.I128) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (divisor : Std.I128) :
   Result math.fp.Wad
   := do
   let i ← math.fp_core.mul_div_floor env self 1#i128 divisor
@@ -1854,7 +1883,7 @@ def math.fp.Wad.div_by_int_floor
     Source: 'src/../../../common/src/math/fp.rs', lines 301:4-303:5
     Visibility: public -/
 def math.fp.Wad.apply_ratio_to_amount_floor
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env)
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
   (denominator : math.fp.Wad) (amount : Std.I128) :
   Result Std.I128
   := do
@@ -1864,8 +1893,8 @@ def math.fp.Wad.apply_ratio_to_amount_floor
     Source: 'src/../../../common/src/math/fp.rs', lines 307:4-310:5
     Visibility: public -/
 def math.fp.Wad.try_value_of_token
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (amount : Std.I128)
-  (decimals : Std.U32) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (amount : Std.I128) (decimals : Std.U32) :
   Result (Option math.fp.Wad)
   := do
   let o ← core.num.I128.checked_pow 10#i128 decimals
@@ -1910,7 +1939,8 @@ def math.fp.Wad.try_from_token_upscale
     Source: 'src/../../../common/src/math/fp.rs', lines 322:4-324:5
     Visibility: public -/
 def math.fp.Wad.mul_ceil
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1921,7 +1951,8 @@ def math.fp.Wad.mul_ceil
     Source: 'src/../../../common/src/math/fp.rs', lines 327:4-334:5
     Visibility: public -/
 def math.fp.Wad.from_token
-  (env : aeneas_soroban_shim.Env) (amount : Std.I128) (decimals : Std.U32) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (decimals : Std.U32) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1933,7 +1964,8 @@ def math.fp.Wad.from_token
     Source: 'src/../../../common/src/math/fp.rs', lines 337:4-339:5
     Visibility: public -/
 def math.fp.Wad.to_token
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (decimals : Std.U32) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale_half_up env self
@@ -1943,7 +1975,8 @@ def math.fp.Wad.to_token
     Source: 'src/../../../common/src/math/fp.rs', lines 342:4-344:5
     Visibility: public -/
 def math.fp.Wad.to_token_floor
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (decimals : Std.U32) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale_floor env self constants.production.shared.WAD_DECIMALS
@@ -1953,7 +1986,7 @@ def math.fp.Wad.to_token_floor
     Source: 'src/../../../common/src/math/fp.rs', lines 347:4-354:5
     Visibility: public -/
 def math.fp.Wad.to_ray
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env) :
   Result math.fp.Ray
   := do
   let i ←
@@ -1966,7 +1999,7 @@ def math.fp.Wad.to_ray
     Source: 'src/../../../common/src/math/fp.rs', lines 358:4-360:5
     Visibility: public -/
 def math.fp.Wad.to_ray_saturating
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env) :
   Result math.fp.Ray
   := do
   let i ←
@@ -1978,7 +2011,8 @@ def math.fp.Wad.to_ray_saturating
     Source: 'src/../../../common/src/math/fp.rs', lines 363:4-365:5
     Visibility: public -/
 def math.fp.Wad.checked_add
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (rhs : math.fp.Wad) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ← math.fp.checked_add_raw env self rhs
@@ -1988,7 +2022,8 @@ def math.fp.Wad.checked_add
     Source: 'src/../../../common/src/math/fp.rs', lines 369:4-371:5
     Visibility: public -/
 def math.fp.Wad.checked_sub
-  (self : math.fp.Wad) (env : aeneas_soroban_shim.Env) (rhs : math.fp.Wad) :
+  (self : math.fp.Wad) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ← math.fp.checked_sub_nonneg env self rhs
@@ -2165,7 +2200,8 @@ def math.fp.Bps.raw (self : math.fp.Bps) : Result Std.I128 := do
     Source: 'src/../../../common/src/math/fp.rs', lines 397:4-399:5
     Visibility: public -/
 def math.fp.Bps.div
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (other : math.fp.Bps) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Bps) :
   Result math.fp.Bps
   := do
   let i ←
@@ -2176,7 +2212,8 @@ def math.fp.Bps.div
     Source: 'src/../../../common/src/math/fp.rs', lines 402:4-404:5
     Visibility: public -/
 def math.fp.Bps.div_floor
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (other : math.fp.Bps) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Bps) :
   Result math.fp.Bps
   := do
   let i ←
@@ -2187,7 +2224,8 @@ def math.fp.Bps.div_floor
     Source: 'src/../../../common/src/math/fp.rs', lines 407:4-409:5
     Visibility: public -/
 def math.fp.Bps.mul
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (other : math.fp.Bps) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Bps) :
   Result math.fp.Bps
   := do
   let i ←
@@ -2198,7 +2236,8 @@ def math.fp.Bps.mul
     Source: 'src/../../../common/src/math/fp.rs', lines 412:4-414:5
     Visibility: public -/
 def math.fp.Bps.mul_wad
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (factor : math.fp.Wad) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (factor : math.fp.Wad) :
   Result math.fp.Bps
   := do
   let i ←
@@ -2210,7 +2249,7 @@ def math.fp.Bps.mul_wad
     Source: 'src/../../../common/src/math/fp.rs', lines 417:4-419:5
     Visibility: public -/
 def math.fp.Bps.from_fraction_floor
-  (env : aeneas_soroban_shim.Env) (numerator : math.fp.Wad)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (numerator : math.fp.Wad)
   (denominator : math.fp.Wad) :
   Result math.fp.Bps
   := do
@@ -2223,7 +2262,7 @@ def math.fp.Bps.from_fraction_floor
     Source: 'src/../../../common/src/math/fp.rs', lines 422:4-424:5
     Visibility: public -/
 def math.fp.Bps.from_fraction_ceil
-  (env : aeneas_soroban_shim.Env) (numerator : math.fp.Wad)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (numerator : math.fp.Wad)
   (denominator : math.fp.Wad) :
   Result math.fp.Bps
   := do
@@ -2236,7 +2275,7 @@ def math.fp.Bps.from_fraction_ceil
     Source: 'src/../../../common/src/math/fp.rs', lines 427:4-429:5
     Visibility: public -/
 def math.fp.Bps.try_from_fraction
-  (env : aeneas_soroban_shim.Env) (numerator : math.fp.Wad)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (numerator : math.fp.Wad)
   (denominator : math.fp.Wad) :
   Result (Option math.fp.Bps)
   := do
@@ -2250,7 +2289,7 @@ def math.fp.Bps.try_from_fraction
     Source: 'src/../../../common/src/math/fp.rs', lines 432:4-434:5
     Visibility: public -/
 def math.fp.Bps.from_weighted_sum
-  (env : aeneas_soroban_shim.Env) (weighted_sum : Std.I128)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (weighted_sum : Std.I128)
   (weight : math.fp.Wad) :
   Result math.fp.Bps
   := do
@@ -2281,7 +2320,7 @@ def
 /-- [rates_aeneas::math::fp_core::mul_add_div_rem_nonnegative]:
     Source: 'src/../../../common/src/math/fp_core.rs', lines 168:0-195:1 -/
 def math.fp_core.mul_add_div_rem_nonnegative
-  (env : aeneas_soroban_shim.Env) (x : Std.I128) (y : Std.I128)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
   (carry : Std.I128) (d : Std.I128) :
   Result (Std.I128 × Std.I128)
   := do
@@ -2297,15 +2336,15 @@ def math.fp_core.mul_add_div_rem_nonnegative
       o carry
   match o1 with
   | none =>
-    let i ← aeneas_soroban_shim.I256.from_i128 env x
-    let i1 ← aeneas_soroban_shim.I256.from_i128 env y
-    let i2 ← aeneas_soroban_shim.I256.mul i i1
-    let i3 ← aeneas_soroban_shim.I256.from_i128 env carry
-    let numerator ← aeneas_soroban_shim.I256.add i2 i3
-    let divisor ← aeneas_soroban_shim.I256.from_i128 env d
-    let i4 ← aeneas_soroban_shim.I256.div numerator divisor
+    let i ← rates_soroban_sdk_aeneas_shim.I256.from_i128 env x
+    let i1 ← rates_soroban_sdk_aeneas_shim.I256.from_i128 env y
+    let i2 ← rates_soroban_sdk_aeneas_shim.I256.mul i i1
+    let i3 ← rates_soroban_sdk_aeneas_shim.I256.from_i128 env carry
+    let numerator ← rates_soroban_sdk_aeneas_shim.I256.add i2 i3
+    let divisor ← rates_soroban_sdk_aeneas_shim.I256.from_i128 env d
+    let i4 ← rates_soroban_sdk_aeneas_shim.I256.div numerator divisor
     let i5 ← math.fp_core.to_i128 env i4
-    let i6 ← aeneas_soroban_shim.I256.rem_euclid numerator divisor
+    let i6 ← rates_soroban_sdk_aeneas_shim.I256.rem_euclid numerator divisor
     let i7 ← math.fp_core.to_i128 env i6
     ok (i5, i7)
   | some numerator =>
@@ -2317,7 +2356,8 @@ def math.fp_core.mul_add_div_rem_nonnegative
     Source: 'src/../../../common/src/math/fp.rs', lines 521:4-523:5
     Visibility: public -/
 def math.fp.Bps.checked_add
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (rhs : math.fp.Bps) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Bps) :
   Result math.fp.Bps
   := do
   let i ← math.fp.checked_add_raw env self rhs
@@ -2327,9 +2367,9 @@ def math.fp.Bps.checked_add
     Source: 'src/../../../common/src/math/fp.rs', lines 439:4-455:5
     Visibility: public -/
 def math.fp.Bps.add_weighted_term
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (rate : math.fp.Bps)
-  (weight : math.fp.Wad) (total_weight : math.fp.Wad) (remainder : math.fp.Wad)
-  :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (rate : math.fp.Bps) (weight : math.fp.Wad) (total_weight : math.fp.Wad)
+  (remainder : math.fp.Wad) :
   Result (math.fp.Bps × math.fp.Wad)
   := do
   let (quotient, remainder1) ←
@@ -2342,7 +2382,7 @@ def math.fp.Bps.add_weighted_term
     Source: 'src/../../../common/src/math/fp.rs', lines 459:4-468:5
     Visibility: public -/
 def math.fp.Bps.round_weighted_remainder
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env)
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
   (remainder : math.fp.Wad) (divisor : math.fp.Wad) :
   Result math.fp.Bps
   := do
@@ -2360,7 +2400,7 @@ def math.fp.Bps.round_weighted_remainder
     Source: 'src/../../../common/src/math/fp.rs', lines 471:4-473:5
     Visibility: public -/
 def math.fp.Bps.to_wad
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env) :
   Result math.fp.Wad
   := do
   let i ←
@@ -2372,7 +2412,8 @@ def math.fp.Bps.to_wad
     Source: 'src/../../../common/src/math/fp.rs', lines 476:4-478:5
     Visibility: public -/
 def math.fp.Bps.apply_to
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (amount : Std.I128) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (amount : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.mul_div_half_up env amount self constants.production.shared.BPS
@@ -2381,7 +2422,8 @@ def math.fp.Bps.apply_to
     Source: 'src/../../../common/src/math/fp.rs', lines 481:4-483:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ceil
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (amount : Std.I128) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (amount : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.mul_div_ceil env amount self constants.production.shared.BPS
@@ -2390,7 +2432,8 @@ def math.fp.Bps.apply_to_ceil
     Source: 'src/../../../common/src/math/fp.rs', lines 486:4-488:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ray_ceil
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (value : math.fp.Ray) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (value : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -2401,7 +2444,8 @@ def math.fp.Bps.apply_to_ray_ceil
     Source: 'src/../../../common/src/math/fp.rs', lines 492:4-499:5
     Visibility: public -/
 def math.fp.Bps.flash_loan_fee_on
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (amount : Std.I128) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (amount : Std.I128) :
   Result Std.I128
   := do
   let fee_amount ← math.fp.Bps.apply_to self env amount
@@ -2416,7 +2460,8 @@ def math.fp.Bps.flash_loan_fee_on
     Source: 'src/../../../common/src/math/fp.rs', lines 502:4-506:5
     Visibility: public -/
 def math.fp.Bps.apply_to_wad
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (value : math.fp.Wad) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (value : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let ratio ← math.fp.Bps.to_wad self env
@@ -2426,7 +2471,8 @@ def math.fp.Bps.apply_to_wad
     Source: 'src/../../../common/src/math/fp.rs', lines 509:4-513:5
     Visibility: public -/
 def math.fp.Bps.apply_to_wad_floor
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (value : math.fp.Wad) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (value : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let ratio ← math.fp.Bps.to_wad self env
@@ -2436,7 +2482,8 @@ def math.fp.Bps.apply_to_wad_floor
     Source: 'src/../../../common/src/math/fp.rs', lines 516:4-518:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ray
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (value : math.fp.Ray) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (value : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp.Ray.raw value
@@ -2448,7 +2495,8 @@ def math.fp.Bps.apply_to_ray
     Source: 'src/../../../common/src/math/fp.rs', lines 527:4-529:5
     Visibility: public -/
 def math.fp.Bps.checked_sub
-  (self : math.fp.Bps) (env : aeneas_soroban_shim.Env) (rhs : math.fp.Bps) :
+  (self : math.fp.Bps) (env : rates_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Bps) :
   Result math.fp.Bps
   := do
   let i ← math.fp.checked_sub_nonneg env self rhs
@@ -2457,8 +2505,8 @@ def math.fp.Bps.checked_sub
 /-- [rates_aeneas::rates::curve::slope_contribution]:
     Source: 'src/../../../common/src/rates/curve.rs', lines 71:0-73:1 -/
 def rates.curve.slope_contribution
-  (env : aeneas_soroban_shim.Env) (excess : math.fp.Ray) (slope : math.fp.Ray)
-  (range : math.fp.Ray) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (excess : math.fp.Ray)
+  (slope : math.fp.Ray) (range : math.fp.Ray) :
   Result math.fp.Ray
   := do
   math.fp.Ray.mul_ray_ratio slope env excess range
@@ -2467,7 +2515,7 @@ def rates.curve.slope_contribution
     Source: 'src/../../../common/src/rates/curve.rs', lines 26:0-63:1
     Visibility: public -/
 def rates.curve.calculate_annual_borrow_rate
-  (env : aeneas_soroban_shim.Env) (utilization : math.fp.Ray)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (utilization : math.fp.Ray)
   (params : types.MarketParams) :
   Result math.fp.Ray
   := do
@@ -2529,7 +2577,7 @@ def rates.curve.calculate_annual_borrow_rate
     Source: 'src/../../../common/src/rates/curve.rs', lines 79:0-82:1
     Visibility: public -/
 def rates.curve.calculate_borrow_rate
-  (env : aeneas_soroban_shim.Env) (utilization : math.fp.Ray)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (utilization : math.fp.Ray)
   (params : types.MarketParams) :
   Result math.fp.Ray
   := do
@@ -2543,7 +2591,7 @@ def rates.curve.calculate_borrow_rate
     Source: 'src/../../../common/src/rates/curve.rs', lines 93:0-110:1
     Visibility: public -/
 def rates.curve.calculate_deposit_rate
-  (env : aeneas_soroban_shim.Env) (utilization : math.fp.Ray)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (utilization : math.fp.Ray)
   (borrow_rate : math.fp.Ray) (reserve_factor : math.fp.Bps) :
   Result math.fp.Ray
   := do
@@ -2571,7 +2619,7 @@ def rates.curve.calculate_deposit_rate
     Source: 'src/../../../common/src/rates/curve.rs', lines 121:0-132:1
     Visibility: public -/
 def rates.curve.utilization
-  (env : aeneas_soroban_shim.Env) (borrowed : math.fp.Ray)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (borrowed : math.fp.Ray)
   (supplied : math.fp.Ray) :
   Result math.fp.Ray
   := do
@@ -2598,7 +2646,7 @@ def rates.curve.utilization
     Source: 'src/../../../common/src/rates/index.rs', lines 12:0-18:1
     Visibility: public -/
 def rates.index.update_borrow_index
-  (env : aeneas_soroban_shim.Env) (old_index : math.fp.Ray)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (old_index : math.fp.Ray)
   (interest_factor : math.fp.Ray) :
   Result math.fp.Ray
   := do
@@ -2614,7 +2662,7 @@ def rates.index.update_borrow_index
     Source: 'src/../../../common/src/rates/index.rs', lines 28:0-43:1
     Visibility: public -/
 def rates.index.update_supply_index
-  (env : aeneas_soroban_shim.Env) (supplied : math.fp.Ray)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (supplied : math.fp.Ray)
   (old_index : math.fp.Ray) (rewards_increase : math.fp.Ray) :
   Result math.fp.Ray
   := do
@@ -2652,7 +2700,7 @@ def rates.index.update_supply_index
     Source: 'src/../../../common/src/rates/index.rs', lines 51:0-62:1
     Visibility: public -/
 def rates.index.supply_index_reward_shortfall
-  (env : aeneas_soroban_shim.Env) (supplied : math.fp.Ray)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (supplied : math.fp.Ray)
   (old_index : math.fp.Ray) (new_index : math.fp.Ray)
   (rewards_increase : math.fp.Ray) :
   Result math.fp.Ray
@@ -2666,7 +2714,7 @@ def rates.index.supply_index_reward_shortfall
     Source: 'src/../../../common/src/rates/index.rs', lines 71:0-87:1
     Visibility: public -/
 def rates.index.calculate_supplier_rewards
-  (env : aeneas_soroban_shim.Env) (params : types.MarketParams)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (params : types.MarketParams)
   (borrowed : math.fp.Ray) (new_borrow_index : math.fp.Ray)
   (old_borrow_index : math.fp.Ray) :
   Result (math.fp.Ray × math.fp.Ray)
@@ -2685,7 +2733,7 @@ def rates.index.calculate_supplier_rewards
     Source: 'src/../../../common/src/rates/index.rs', lines 92:0-97:1
     Visibility: public -/
 def rates.index.protocol_fee_shares
-  (env : aeneas_soroban_shim.Env) (fee : math.fp.Ray)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (fee : math.fp.Ray)
   (supply_index : math.fp.Ray) (supplied : math.fp.Ray) :
   Result math.fp.Ray
   := do
@@ -2700,8 +2748,8 @@ def rates.index.protocol_fee_shares
     Source: 'src/../../../common/src/rates/scaling.rs', lines 12:0-14:1
     Visibility: public -/
 def rates.scaling.scaled_to_original
-  (env : aeneas_soroban_shim.Env) (scaled : math.fp.Ray) (index : math.fp.Ray)
-  :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
+  (index : math.fp.Ray) :
   Result math.fp.Ray
   := do
   math.fp.Ray.mul scaled env index
@@ -2710,8 +2758,8 @@ def rates.scaling.scaled_to_original
     Source: 'src/../../../common/src/rates/scaling.rs', lines 24:0-26:1
     Visibility: public -/
 def rates.scaling.calculate_scaled_cap
-  (env : aeneas_soroban_shim.Env) (cap : Std.I128) (decimals : Std.U32)
-  (index : math.fp.Ray) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (cap : Std.I128)
+  (decimals : Std.U32) (index : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let r ← math.fp.Ray.from_asset env cap decimals
@@ -2721,8 +2769,8 @@ def rates.scaling.calculate_scaled_cap
     Source: 'src/../../../common/src/rates/scaling.rs', lines 30:0-32:1
     Visibility: public -/
 def rates.scaling.calculate_scaled_supply
-  (env : aeneas_soroban_shim.Env) (amount : Std.I128) (decimals : Std.U32)
-  (supply_index : math.fp.Ray) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (decimals : Std.U32) (supply_index : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let r ← math.fp.Ray.from_asset env amount decimals
@@ -2732,8 +2780,8 @@ def rates.scaling.calculate_scaled_supply
     Source: 'src/../../../common/src/rates/scaling.rs', lines 36:0-43:1
     Visibility: public -/
 def rates.scaling.calculate_scaled_supply_ceil
-  (env : aeneas_soroban_shim.Env) (amount : Std.I128) (decimals : Std.U32)
-  (supply_index : math.fp.Ray) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (decimals : Std.U32) (supply_index : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let r ← math.fp.Ray.from_asset env amount decimals
@@ -2743,8 +2791,8 @@ def rates.scaling.calculate_scaled_supply_ceil
     Source: 'src/../../../common/src/rates/scaling.rs', lines 47:0-49:1
     Visibility: public -/
 def rates.scaling.calculate_scaled_borrow
-  (env : aeneas_soroban_shim.Env) (amount : Std.I128) (decimals : Std.U32)
-  (borrow_index : math.fp.Ray) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (decimals : Std.U32) (borrow_index : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let r ← math.fp.Ray.from_asset env amount decimals
@@ -2754,8 +2802,8 @@ def rates.scaling.calculate_scaled_borrow
     Source: 'src/../../../common/src/rates/scaling.rs', lines 53:0-60:1
     Visibility: public -/
 def rates.scaling.calculate_scaled_borrow_floor
-  (env : aeneas_soroban_shim.Env) (amount : Std.I128) (decimals : Std.U32)
-  (borrow_index : math.fp.Ray) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (decimals : Std.U32) (borrow_index : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let r ← math.fp.Ray.from_asset env amount decimals
@@ -2765,7 +2813,7 @@ def rates.scaling.calculate_scaled_borrow_floor
     Source: 'src/../../../common/src/rates/scaling.rs', lines 64:0-66:1
     Visibility: public -/
 def rates.scaling.unscale_supply
-  (env : aeneas_soroban_shim.Env) (scaled : math.fp.Ray)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
   (supply_index : math.fp.Ray) (decimals : Std.U32) :
   Result Std.I128
   := do
@@ -2776,7 +2824,7 @@ def rates.scaling.unscale_supply
     Source: 'src/../../../common/src/rates/scaling.rs', lines 70:0-74:1
     Visibility: public -/
 def rates.scaling.unscale_supply_floor
-  (env : aeneas_soroban_shim.Env) (scaled : math.fp.Ray)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
   (supply_index : math.fp.Ray) (decimals : Std.U32) :
   Result Std.I128
   := do
@@ -2787,7 +2835,7 @@ def rates.scaling.unscale_supply_floor
     Source: 'src/../../../common/src/rates/scaling.rs', lines 78:0-80:1
     Visibility: public -/
 def rates.scaling.unscale_borrow
-  (env : aeneas_soroban_shim.Env) (scaled : math.fp.Ray)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
   (borrow_index : math.fp.Ray) (decimals : Std.U32) :
   Result Std.I128
   := do
@@ -2798,7 +2846,7 @@ def rates.scaling.unscale_borrow
     Source: 'src/../../../common/src/rates/scaling.rs', lines 84:0-88:1
     Visibility: public -/
 def rates.scaling.unscale_borrow_ceil
-  (env : aeneas_soroban_shim.Env) (scaled : math.fp.Ray)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
   (borrow_index : math.fp.Ray) (decimals : Std.U32) :
   Result Std.I128
   := do
@@ -2809,7 +2857,7 @@ def rates.scaling.unscale_borrow_ceil
     Source: 'src/../../../common/src/rates/scaling.rs', lines 98:0-114:1
     Visibility: public -/
 def rates.scaling.resolve_withdrawal
-  (env : aeneas_soroban_shim.Env) (amount : Std.I128)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
   (pos_scaled : math.fp.Ray) (supply_index : math.fp.Ray) (decimals : Std.U32)
   :
   Result (math.fp.Ray × Std.I128)
@@ -2830,7 +2878,7 @@ def rates.scaling.resolve_withdrawal
     Source: 'src/../../../common/src/rates/scaling.rs', lines 126:0-154:1
     Visibility: public -/
 def rates.scaling.resolve_net_settle
-  (env : aeneas_soroban_shim.Env) (amount : Std.I128)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
   (supply_scaled : math.fp.Ray) (debt_scaled : math.fp.Ray)
   (supply_index : math.fp.Ray) (borrow_index : math.fp.Ray)
   (decimals : Std.U32) :
@@ -2887,7 +2935,7 @@ def rates.scaling.resolve_repay.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
     Source: 'src/../../../common/src/rates/scaling.rs', lines 164:0-185:1
     Visibility: public -/
 def rates.scaling.resolve_repay
-  (env : aeneas_soroban_shim.Env) (amount : Std.I128)
+  (env : rates_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
   (pos_scaled : math.fp.Ray) (borrow_index : math.fp.Ray) (decimals : Std.U32)
   :
   Result (math.fp.Ray × Std.I128)
@@ -2912,8 +2960,8 @@ def rates.scaling.resolve_repay
     Source: 'src/../../../common/src/rates/value.rs', lines 15:0-19:1
     Visibility: public -/
 def rates.value.position_value
-  (env : aeneas_soroban_shim.Env) (scaled : math.fp.Ray) (index : math.fp.Ray)
-  (price : math.fp.Wad) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
+  (index : math.fp.Ray) (price : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let actual ← math.fp.Ray.mul scaled env index
@@ -2924,8 +2972,8 @@ def rates.value.position_value
     Source: 'src/../../../common/src/rates/value.rs', lines 25:0-29:1
     Visibility: public -/
 def rates.value.position_value_floor
-  (env : aeneas_soroban_shim.Env) (scaled : math.fp.Ray) (index : math.fp.Ray)
-  (price : math.fp.Wad) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
+  (index : math.fp.Ray) (price : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let actual ← math.fp.Ray.mul_floor scaled env index
@@ -2936,8 +2984,8 @@ def rates.value.position_value_floor
     Source: 'src/../../../common/src/rates/value.rs', lines 35:0-39:1
     Visibility: public -/
 def rates.value.position_value_ceil
-  (env : aeneas_soroban_shim.Env) (scaled : math.fp.Ray) (index : math.fp.Ray)
-  (price : math.fp.Wad) :
+  (env : rates_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
+  (index : math.fp.Ray) (price : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let actual ← math.fp.Ray.mul_ceil scaled env index
@@ -3026,21 +3074,23 @@ impl_def errors.GenericError.Insts.CoreCmpEq : core.cmp.Eq errors.GenericError
     errors.GenericError.Insts.CoreCmpEq
 }
 
-/-- [rates_aeneas::errors::{impl core::convert::From<rates_aeneas::errors::GenericError> for aeneas_soroban_shim::Error}::from]:
+/-- [rates_aeneas::errors::{impl core::convert::From<rates_aeneas::errors::GenericError> for rates_soroban_sdk_aeneas_shim::Error}::from]:
     Source: 'src/errors.rs', lines 14:4-16:5
     Visibility: public -/
-def aeneas_soroban_shim.Error.Insts.CoreConvertFromGenericError.from
-  (e : errors.GenericError) : Result aeneas_soroban_shim.Error := do
+def rates_soroban_sdk_aeneas_shim.Error.Insts.CoreConvertFromGenericError.from
+  (e : errors.GenericError) : Result rates_soroban_sdk_aeneas_shim.Error := do
   let e1 := read_discriminant e
   let i ← lift (UScalar.cast .U32 e1)
-  aeneas_soroban_shim.Error.from_contract_error i
+  rates_soroban_sdk_aeneas_shim.Error.from_contract_error i
 
-/-- Trait implementation: [rates_aeneas::errors::{impl core::convert::From<rates_aeneas::errors::GenericError> for aeneas_soroban_shim::Error}]
+/-- Trait implementation: [rates_aeneas::errors::{impl core::convert::From<rates_aeneas::errors::GenericError> for rates_soroban_sdk_aeneas_shim::Error}]
     Source: 'src/errors.rs', lines 13:0-17:1 -/
 @[reducible]
-def aeneas_soroban_shim.Error.Insts.CoreConvertFromGenericError :
-  core.convert.From aeneas_soroban_shim.Error errors.GenericError := {
-  «from» := aeneas_soroban_shim.Error.Insts.CoreConvertFromGenericError.from
+def rates_soroban_sdk_aeneas_shim.Error.Insts.CoreConvertFromGenericError :
+  core.convert.From rates_soroban_sdk_aeneas_shim.Error errors.GenericError
+  := {
+  «from» :=
+    rates_soroban_sdk_aeneas_shim.Error.Insts.CoreConvertFromGenericError.from
 }
 
 /-- [rates_aeneas::types::{impl core::clone::Clone for rates_aeneas::types::MarketParams}::clone]:

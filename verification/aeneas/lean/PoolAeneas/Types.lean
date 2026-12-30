@@ -2,6 +2,7 @@
 -- [pool_aeneas]: type definitions
 module
 public import Aeneas
+public meta import SorobanLeanAeneas.Discriminant
 public import PoolAeneas.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -32,17 +33,26 @@ structure core.num.nonzero.ZeroablePrimitive (Self : Type _) (Self_NonZeroInner
   markerCopyInst : core.marker.Copy Self
   markerCopyInst1 : core.marker.Copy Self_NonZeroInner
 
-/-- [aeneas_pool_shim::Env]
-    Source: 'shim/src/lib.rs', lines 21:0-21:14
-    Name pattern: [aeneas_pool_shim::Env]
+/-- [pool_soroban_sdk_aeneas_shim::storage::Storage]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 766:4-766:22
+    Name pattern: [pool_soroban_sdk_aeneas_shim::storage::Storage]
     Visibility: public -/
-@[reducible, rust_type "aeneas_pool_shim::Env"]
-def aeneas_pool_shim.Env := Unit
+@[rust_type "pool_soroban_sdk_aeneas_shim::storage::Storage"]
+structure pool_soroban_sdk_aeneas_shim.storage.Storage where
+  _opaque : Std.U64
+
+/-- [pool_soroban_sdk_aeneas_shim::storage::Instance]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 769:4-769:23
+    Name pattern: [pool_soroban_sdk_aeneas_shim::storage::Instance]
+    Visibility: public -/
+@[rust_type "pool_soroban_sdk_aeneas_shim::storage::Instance"]
+structure pool_soroban_sdk_aeneas_shim.storage.Instance where
+  _opaque : Std.U64
 
 /-- [pool_aeneas::errors::GenericError]
     Source: 'src/../../../../common/src/errors.rs', lines 10:0-97:1
     Visibility: public -/
-@[discriminant u32 [1,2,3,5,6,7,8,10,11,12,13,14,16,18,24,25,27,29,30,32,33,34,36,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55]]
+@[soroban_discriminant u32 [1,2,3,5,6,7,8,10,11,12,13,14,16,18,24,25,27,29,30,32,33,34,36,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55]]
 inductive errors.GenericError where
 | AssetNotSupported : errors.GenericError
 | AssetAlreadySupported : errors.GenericError
@@ -89,7 +99,7 @@ inductive errors.GenericError where
 /-- [pool_aeneas::errors::CollateralError]
     Source: 'src/../../../../common/src/errors.rs', lines 104:0-168:1
     Visibility: public -/
-@[discriminant u32 [100,101,102,104,107,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,126,127,128,129,130,131,132,133,134,135,136]]
+@[soroban_discriminant u32 [100,101,102,104,107,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,126,127,128,129,130,131,132,133,134,135,136]]
 inductive errors.CollateralError where
 | InsufficientCollateral : errors.CollateralError
 | HealthFactorTooHigh : errors.CollateralError
@@ -126,7 +136,7 @@ inductive errors.CollateralError where
 /-- [pool_aeneas::errors::FlashLoanError]
     Source: 'src/../../../../common/src/errors.rs', lines 285:0-295:1
     Visibility: public -/
-@[discriminant u32 [400,401,402,409,412]]
+@[soroban_discriminant u32 [400,401,402,409,412]]
 inductive errors.FlashLoanError where
 | FlashLoanOngoing : errors.FlashLoanError
 | FlashloanNotEnabled : errors.FlashLoanError
@@ -137,7 +147,7 @@ inductive errors.FlashLoanError where
 /-- [pool_aeneas::math::fp::checked_add_raw::{closure}]
     Source: 'src/../../../../common/src/math/fp.rs', lines 20:24-20:77 -/
 @[reducible]
-def math.fp.checked_add_raw.closure := aeneas_pool_shim.Env
+def math.fp.checked_add_raw.closure := pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::math::fp::Ray]
     Source: 'src/../../../../common/src/math/fp.rs', lines 35:0-35:21
@@ -153,12 +163,12 @@ def math.fp_core.try_mul_div_half_up.closure := Std.I128
 /-- [pool_aeneas::math::fp_core::mul_div_half_up::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 117:24-117:77 -/
 @[reducible]
-def math.fp_core.mul_div_half_up.closure := aeneas_pool_shim.Env
+def math.fp_core.mul_div_half_up.closure := pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::math::fp_core::to_i128::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 338:24-338:77 -/
 @[reducible]
-def math.fp_core.to_i128.closure := aeneas_pool_shim.Env
+def math.fp_core.to_i128.closure := pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::math::fp_core::mul_div_floor::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 152:18-152:54 -/
@@ -173,7 +183,7 @@ def math.fp_core.mul_div_floor_saturating.closure := Std.I128
 /-- [pool_aeneas::math::fp::{pool_aeneas::math::fp::Ray}::mul_int::{closure}]
     Source: 'src/../../../../common/src/math/fp.rs', lines 89:28-89:81 -/
 @[reducible]
-def math.fp.Ray.mul_int.closure := aeneas_pool_shim.Env
+def math.fp.Ray.mul_int.closure := pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::math::fp_core::mul_div_ceil::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 204:18-204:53 -/
@@ -183,12 +193,13 @@ def math.fp_core.mul_div_ceil.closure := Std.I128
 /-- [pool_aeneas::math::fp_core::rescale_half_up::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 271:48-275:5 -/
 @[reducible]
-def math.fp_core.rescale_half_up.closure := aeneas_pool_shim.Env
+def math.fp_core.rescale_half_up.closure := pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::math::fp_core::rescale::{closure#1}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 259:28-259:81 -/
 @[reducible]
-def math.fp_core.rescale.closure_1 (T0 : Type _) := aeneas_pool_shim.Env
+def math.fp_core.rescale.closure_1 (T0 : Type _) :=
+  pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::math::fp_core::rescale::{closure}]
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 258:22-258:52 -/
@@ -226,13 +237,13 @@ structure types.pool.MarketParams where
   reserve_factor : math.fp.Bps
   is_flashloanable : Bool
   flashloan_fee : Std.U32
-  asset_id : aeneas_pool_shim.Address
+  asset_id : pool_soroban_sdk_aeneas_shim.Address
   asset_decimals : Std.U32
 
 /-- [pool_aeneas::rates::scaling::resolve_repay::{closure}]
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 177:32-177:85 -/
 @[reducible]
-def rates.scaling.resolve_repay.closure := aeneas_pool_shim.Env
+def rates.scaling.resolve_repay.closure := pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::rates::simulate::AccrualStep]
     Source: 'src/../../../../common/src/rates/simulate.rs', lines 25:0-41:1
@@ -258,7 +269,7 @@ structure types.pool.MarketParamsRaw where
   reserve_factor : Std.U32
   is_flashloanable : Bool
   flashloan_fee : Std.U32
-  asset_id : aeneas_pool_shim.Address
+  asset_id : pool_soroban_sdk_aeneas_shim.Address
   asset_decimals : Std.U32
 
 /-- [pool_aeneas::types::pool::ScaledPositionRaw]
@@ -279,7 +290,7 @@ structure types.pool.MarketIndexRaw where
     Visibility: public -/
 structure types.pool.HubAssetKey where
   hub_id : Std.U32
-  asset : aeneas_pool_shim.Address
+  asset : pool_soroban_sdk_aeneas_shim.Address
 
 /-- [pool_aeneas::types::pool::MarketStateSnapshot]
     Source: 'src/../../../../common/src/types/pool.rs', lines 436:0-452:1
@@ -358,7 +369,7 @@ structure types.pool.PoolWithdrawEntry where
 /-- [pool_aeneas::types::shared::AccountPositionType]
     Source: 'src/../../../../common/src/types/shared.rs', lines 26:0-29:1
     Visibility: public -/
-@[discriminant u32 [1,2]]
+@[soroban_discriminant u32 [1,2]]
 inductive types.shared.AccountPositionType where
 | Deposit : types.shared.AccountPositionType
 | Borrow : types.shared.AccountPositionType
@@ -407,7 +418,7 @@ structure types.pool.PoolState where
 /-- [pool_aeneas::market_cache::Cache]
     Source: 'src/../../../../contracts/pool/src/cache/mod.rs', lines 31:0-43:1 -/
 structure market_cache.Cache where
-  env : aeneas_pool_shim.Env
+  env : pool_soroban_sdk_aeneas_shim.Env
   hub_asset : types.pool.HubAssetKey
   params : types.pool.MarketParams
   last_timestamp : Std.U64
@@ -422,12 +433,14 @@ structure market_cache.Cache where
 /-- [pool_aeneas::market_cache::cash::{pool_aeneas::market_cache::Cache}::credit_cash::{closure}]
     Source: 'src/../../../../contracts/pool/src/cache/cash.rs', lines 29:28-29:87 -/
 @[reducible]
-def market_cache.cash.Cache.credit_cash.closure := aeneas_pool_shim.Env
+def market_cache.cash.Cache.credit_cash.closure :=
+  pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::market_cache::cash::{pool_aeneas::market_cache::Cache}::debit_cash::{closure}]
     Source: 'src/../../../../contracts/pool/src/cache/cash.rs', lines 40:28-40:87 -/
 @[reducible]
-def market_cache.cash.Cache.debit_cash.closure := aeneas_pool_shim.Env
+def market_cache.cash.Cache.debit_cash.closure :=
+  pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::ops::borrow::BorrowOutcome]
     Source: 'src/../../../../contracts/pool/src/ops/borrow.rs', lines 16:0-20:1 -/
@@ -447,17 +460,17 @@ structure ops.flash.FlashTerms where
 /-- [pool_aeneas::ops::flash::terms::{closure#2}]
     Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 119:28-119:81 -/
 @[reducible]
-def ops.flash.terms.closure_2 := aeneas_pool_shim.Env
+def ops.flash.terms.closure_2 := pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::ops::flash::terms::{closure#1}]
     Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 116:28-116:81 -/
 @[reducible]
-def ops.flash.terms.closure_1 := aeneas_pool_shim.Env
+def ops.flash.terms.closure_1 := pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::ops::flash::terms::{closure}]
     Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 113:28-113:81 -/
 @[reducible]
-def ops.flash.terms.closure := aeneas_pool_shim.Env
+def ops.flash.terms.closure := pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::ops::recapitalize::RecapitalizationOutcome]
     Source: 'src/../../../../contracts/pool/src/ops/recapitalize.rs', lines 16:0-21:1 -/
@@ -469,7 +482,7 @@ structure ops.recapitalize.RecapitalizationOutcome where
 /-- [pool_aeneas::ops::recapitalize::accounting::{closure}]
     Source: 'src/../../../../contracts/pool/src/ops/recapitalize.rs', lines 55:24-55:77 -/
 @[reducible]
-def ops.recapitalize.accounting.closure := aeneas_pool_shim.Env
+def ops.recapitalize.accounting.closure := pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::ops::repay::RepayOutcome]
     Source: 'src/../../../../contracts/pool/src/ops/repay.rs', lines 14:0-20:1 -/
@@ -482,7 +495,7 @@ structure ops.repay.RepayOutcome where
 /-- [pool_aeneas::ops::repay::accounting::{closure}]
     Source: 'src/../../../../contracts/pool/src/ops/repay.rs', lines 47:24-47:77 -/
 @[reducible]
-def ops.repay.accounting.closure := aeneas_pool_shim.Env
+def ops.repay.accounting.closure := pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::ops::revenue::RevenueOutcome]
     Source: 'src/../../../../contracts/pool/src/ops/revenue.rs', lines 14:0-17:1 -/
@@ -500,7 +513,7 @@ structure ops.strategy.StrategyOutcome where
 /-- [pool_aeneas::ops::strategy::accounting::{closure}]
     Source: 'src/../../../../contracts/pool/src/ops/strategy.rs', lines 80:24-80:77 -/
 @[reducible]
-def ops.strategy.accounting.closure := aeneas_pool_shim.Env
+def ops.strategy.accounting.closure := pool_soroban_sdk_aeneas_shim.Env
 
 /-- [pool_aeneas::ops::withdraw::WithdrawOutcome]
     Source: 'src/../../../../contracts/pool/src/ops/withdraw.rs', lines 17:0-23:1 -/
@@ -513,6 +526,7 @@ structure ops.withdraw.WithdrawOutcome where
 /-- [pool_aeneas::ops::withdraw::withhold_liquidation_fee::{closure}]
     Source: 'src/../../../../contracts/pool/src/ops/withdraw.rs', lines 145:24-145:77 -/
 @[reducible]
-def ops.withdraw.withhold_liquidation_fee.closure := aeneas_pool_shim.Env
+def ops.withdraw.withhold_liquidation_fee.closure :=
+  pool_soroban_sdk_aeneas_shim.Env
 
 end pool_aeneas

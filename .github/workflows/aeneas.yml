@@ -7,8 +7,13 @@ on:
       - "common/src/**"
       - "contracts/pool/src/**"
       - "contracts/controller/src/**"
+      - "contracts/swap-aggregator/src/**"
+      - "contracts/defindex-strategy/src/**"
+      - "interfaces/swap-aggregator/src/**"
+      - "interfaces/controller/src/**"
       - "Cargo.toml"
       - "verification/aeneas/**"
+      - ".github/scripts/install-elan.sh"
       - ".github/workflows/aeneas.yml"
   pull_request:
     branches: [master, main, feat/*, rc/*]
@@ -16,8 +21,13 @@ on:
       - "common/src/**"
       - "contracts/pool/src/**"
       - "contracts/controller/src/**"
+      - "contracts/swap-aggregator/src/**"
+      - "contracts/defindex-strategy/src/**"
+      - "interfaces/swap-aggregator/src/**"
+      - "interfaces/controller/src/**"
       - "Cargo.toml"
       - "verification/aeneas/**"
+      - ".github/scripts/install-elan.sh"
       - ".github/workflows/aeneas.yml"
   workflow_dispatch:
 
@@ -27,8 +37,6 @@ permissions:
 env:
   AENEAS_RELEASE: nightly-2026.11.12-0d21a9e
   AENEAS_SHA256: 29cc52d27f066f6b1ec3c77ffba7b9f8885d6c641927abc93d2c8fbe991f2c6f
-  ELAN_VERSION: v4.2.4
-  ELAN_SHA256: 42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -59,20 +67,14 @@ jobs:
           echo "AENEAS_HOME=$RUNNER_TEMP/aeneas" >> "$GITHUB_ENV"
 
       - name: Install elan
-        run: |
-          if ! command -v elan >/dev/null; then
-            curl -fsSL -o "$RUNNER_TEMP/elan.tar.gz" \
-              "https://github.com/leanprover/elan/releases/download/${ELAN_VERSION}/elan-x86_64-unknown-linux-gnu.tar.gz"
-            echo "${ELAN_SHA256}  $RUNNER_TEMP/elan.tar.gz" | sha256sum -c -
-            tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
-            "$RUNNER_TEMP/elan-init" -y --no-modify-path --default-toolchain none
-            echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          fi
+        run: bash .github/scripts/install-elan.sh
 
-      - name: Restore the Aeneas Lean library build
+      - name: Restore the Aeneas and Soroban Lean library builds
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: verification/aeneas/lean/.lake/packages/aeneas
+          path: |
+            verification/aeneas/lean/.lake/packages/aeneas
+            verification/aeneas/lean/.lake/packages/soroban_lean_aeneas
           key: aeneas-lean-${{ runner.os }}-${{ hashFiles('verification/aeneas/lean/lake-manifest.json', 'verification/aeneas/lean/lean-toolchain') }}
 
       - name: Extract, check drift and build proofs

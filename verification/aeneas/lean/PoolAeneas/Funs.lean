@@ -65,35 +65,38 @@ def U64.Insts.CoreNumNonzeroZeroablePrimitiveNonZeroU64Inner :
   markerCopyInst1 := core.num.niche_types.NonZeroU64Inner.Insts.CoreMarkerCopy
 }
 
-/-- Trait implementation: [aeneas_pool_shim::{impl core::cmp::PartialEq<aeneas_pool_shim::I256> for aeneas_pool_shim::I256}]
-    Source: 'shim/src/lib.rs', lines 88:0-88:23
-    Name pattern: [core::cmp::PartialEq<aeneas_pool_shim::I256, aeneas_pool_shim::I256>] -/
+/-- Trait implementation: [pool_soroban_sdk_aeneas_shim::{impl core::cmp::PartialEq<pool_soroban_sdk_aeneas_shim::I256> for pool_soroban_sdk_aeneas_shim::I256}]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 204:0-204:23
+    Name pattern: [core::cmp::PartialEq<pool_soroban_sdk_aeneas_shim::I256, pool_soroban_sdk_aeneas_shim::I256>] -/
 @[reducible, rust_trait_impl
-  "core::cmp::PartialEq<aeneas_pool_shim::I256, aeneas_pool_shim::I256>"]
-impl_def aeneas_pool_shim.I256.Insts.CoreCmpPartialEqI256 : core.cmp.PartialEq
-  aeneas_pool_shim.I256 aeneas_pool_shim.I256 := {
-  eq := aeneas_pool_shim.I256.Insts.CoreCmpPartialEqI256.eq
+  "core::cmp::PartialEq<pool_soroban_sdk_aeneas_shim::I256, pool_soroban_sdk_aeneas_shim::I256>"]
+impl_def pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256 :
+  core.cmp.PartialEq pool_soroban_sdk_aeneas_shim.I256
+  pool_soroban_sdk_aeneas_shim.I256 := {
+  eq := pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256.eq
   ne := core.cmp.PartialEq.ne.trait_default
-    aeneas_pool_shim.I256.Insts.CoreCmpPartialEqI256
+    pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256
 }
 
-/-- Trait implementation: [aeneas_pool_shim::{impl core::cmp::PartialOrd<aeneas_pool_shim::I256> for aeneas_pool_shim::I256}]
-    Source: 'shim/src/lib.rs', lines 94:0-94:24
-    Name pattern: [core::cmp::PartialOrd<aeneas_pool_shim::I256, aeneas_pool_shim::I256>] -/
+/-- Trait implementation: [pool_soroban_sdk_aeneas_shim::{impl core::cmp::PartialOrd<pool_soroban_sdk_aeneas_shim::I256> for pool_soroban_sdk_aeneas_shim::I256}]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 211:0-211:24
+    Name pattern: [core::cmp::PartialOrd<pool_soroban_sdk_aeneas_shim::I256, pool_soroban_sdk_aeneas_shim::I256>] -/
 @[reducible, rust_trait_impl
-  "core::cmp::PartialOrd<aeneas_pool_shim::I256, aeneas_pool_shim::I256>"]
-impl_def aeneas_pool_shim.I256.Insts.CoreCmpPartialOrdI256 :
-  core.cmp.PartialOrd aeneas_pool_shim.I256 aeneas_pool_shim.I256 := {
-  partialEqInst := aeneas_pool_shim.I256.Insts.CoreCmpPartialEqI256
-  partial_cmp := aeneas_pool_shim.I256.Insts.CoreCmpPartialOrdI256.partial_cmp
+  "core::cmp::PartialOrd<pool_soroban_sdk_aeneas_shim::I256, pool_soroban_sdk_aeneas_shim::I256>"]
+impl_def pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 :
+  core.cmp.PartialOrd pool_soroban_sdk_aeneas_shim.I256
+  pool_soroban_sdk_aeneas_shim.I256 := {
+  partialEqInst := pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256
+  partial_cmp :=
+    pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256.partial_cmp
   lt := core.cmp.PartialOrd.lt.trait_default
-    aeneas_pool_shim.I256.Insts.CoreCmpPartialOrdI256
+    pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
   le := core.cmp.PartialOrd.le.trait_default
-    aeneas_pool_shim.I256.Insts.CoreCmpPartialOrdI256
+    pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
   gt := core.cmp.PartialOrd.gt.trait_default
-    aeneas_pool_shim.I256.Insts.CoreCmpPartialOrdI256
+    pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
   ge := core.cmp.PartialOrd.ge.trait_default
-    aeneas_pool_shim.I256.Insts.CoreCmpPartialOrdI256
+    pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
 }
 
 /-- [pool_aeneas::constants::shared::RAY]
@@ -215,7 +218,7 @@ def math.fp.checked_add_raw.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 /-- [pool_aeneas::math::fp::checked_add_raw]:
     Source: 'src/../../../../common/src/math/fp.rs', lines 18:0-21:1 -/
 def math.fp.checked_add_raw
-  (env : aeneas_pool_shim.Env) (a : Std.I128) (b : Std.I128) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (a : Std.I128) (b : Std.I128) :
   Result Std.I128
   := do
   let o ← lift (I128.checked_add a b)
@@ -225,7 +228,7 @@ def math.fp.checked_add_raw
 /-- [pool_aeneas::math::fp::checked_sub_nonneg]:
     Source: 'src/../../../../common/src/math/fp.rs', lines 25:0-30:1 -/
 def math.fp.checked_sub_nonneg
-  (env : aeneas_pool_shim.Env) (a : Std.I128) (b : Std.I128) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (a : Std.I128) (b : Std.I128) :
   Result Std.I128
   := do
   massert (¬ (a < 0#i128))
@@ -380,20 +383,22 @@ def
 /-- [pool_aeneas::math::fp_core::to_i256_operands]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 15:0-21:1 -/
 def math.fp_core.to_i256_operands
-  (env : aeneas_pool_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128) :
-  Result (aeneas_pool_shim.I256 × aeneas_pool_shim.I256 ×
-    aeneas_pool_shim.I256)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
+  Result (pool_soroban_sdk_aeneas_shim.I256 ×
+    pool_soroban_sdk_aeneas_shim.I256 × pool_soroban_sdk_aeneas_shim.I256)
   := do
-  let i ← aeneas_pool_shim.I256.from_i128 env x
-  let i1 ← aeneas_pool_shim.I256.from_i128 env y
-  let i2 ← aeneas_pool_shim.I256.from_i128 env d
+  let i ← pool_soroban_sdk_aeneas_shim.I256.from_i128 env x
+  let i1 ← pool_soroban_sdk_aeneas_shim.I256.from_i128 env y
+  let i2 ← pool_soroban_sdk_aeneas_shim.I256.from_i128 env d
   ok (i, i1, i2)
 
 /-- [pool_aeneas::math::fp_core::try_mul_div_half_up]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 122:0-143:1
     Visibility: public -/
 def math.fp_core.try_mul_div_half_up
-  (env : aeneas_pool_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result (Option Std.I128)
   := do
   if x < 0#i128
@@ -414,11 +419,11 @@ def math.fp_core.try_mul_div_half_up
         match o1 with
         | none =>
           let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
-          let i ← aeneas_pool_shim.I256.mul x256 y256
-          let i1 ← aeneas_pool_shim.I256.from_i128 env half
-          let i2 ← aeneas_pool_shim.I256.add i i1
-          let i3 ← aeneas_pool_shim.I256.div i2 d256
-          aeneas_pool_shim.I256.to_i128 i3
+          let i ← pool_soroban_sdk_aeneas_shim.I256.mul x256 y256
+          let i1 ← pool_soroban_sdk_aeneas_shim.I256.from_i128 env half
+          let i2 ← pool_soroban_sdk_aeneas_shim.I256.add i i1
+          let i3 ← pool_soroban_sdk_aeneas_shim.I256.div i2 d256
+          pool_soroban_sdk_aeneas_shim.I256.to_i128 i3
         | some biased => let i ← biased / d
                          ok (some i)
 
@@ -442,14 +447,15 @@ def math.fp_core.mul_div_half_up.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 /-- [pool_aeneas::math::fp_core::require_nonzero_divisor]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 26:0-30:1 -/
 def math.fp_core.require_nonzero_divisor
-  (env : aeneas_pool_shim.Env) (d : Std.I128) : Result Unit := do
+  (env : pool_soroban_sdk_aeneas_shim.Env) (d : Std.I128) : Result Unit := do
   massert (¬ (d = 0#i128))
 
 /-- [pool_aeneas::math::fp_core::mul_div_half_up]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 108:0-118:1
     Visibility: public -/
 def math.fp_core.mul_div_half_up
-  (env : aeneas_pool_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env d
@@ -465,7 +471,8 @@ def math.fp_core.mul_div_half_up
     Source: 'src/../../../../common/src/math/fp.rs', lines 55:4-57:5
     Visibility: public -/
 def math.fp.Ray.mul
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.mul_div_half_up env self other constants.shared.RAY
@@ -475,7 +482,8 @@ def math.fp.Ray.mul
     Source: 'src/../../../../common/src/math/fp.rs', lines 60:4-62:5
     Visibility: public -/
 def math.fp.Ray.try_mul
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result (Option math.fp.Ray)
   := do
   let o ←
@@ -487,7 +495,8 @@ def math.fp.Ray.try_mul
     Source: 'src/../../../../common/src/math/fp.rs', lines 65:4-67:5
     Visibility: public -/
 def math.fp.Ray.div
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.mul_div_half_up env self constants.shared.RAY other
@@ -511,10 +520,11 @@ def math.fp_core.to_i128.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 /-- [pool_aeneas::math::fp_core::to_i128]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 336:0-339:1 -/
 def math.fp_core.to_i128
-  (env : aeneas_pool_shim.Env) (val : aeneas_pool_shim.I256) :
+  (env : pool_soroban_sdk_aeneas_shim.Env)
+  (val : pool_soroban_sdk_aeneas_shim.I256) :
   Result Std.I128
   := do
-  let o ← aeneas_pool_shim.I256.to_i128 val
+  let o ← pool_soroban_sdk_aeneas_shim.I256.to_i128 val
   core.option.Option.unwrap_or_else
     math.fp_core.to_i128.closure.Insts.CoreOpsFunctionFnOnceTupleI128 o env
 
@@ -578,31 +588,32 @@ def math.fp_core.quotient_is_nonnegative
 /-- [pool_aeneas::math::fp_core::div_floor_i256]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 69:0-80:1 -/
 def math.fp_core.div_floor_i256
-  (env : aeneas_pool_shim.Env) (p : aeneas_pool_shim.I256)
-  (d : aeneas_pool_shim.I256) (nonneg : Bool) :
-  Result aeneas_pool_shim.I256
+  (env : pool_soroban_sdk_aeneas_shim.Env)
+  (p : pool_soroban_sdk_aeneas_shim.I256)
+  (d : pool_soroban_sdk_aeneas_shim.I256) (nonneg : Bool) :
+  Result pool_soroban_sdk_aeneas_shim.I256
   := do
   if nonneg
-  then aeneas_pool_shim.I256.div p d
+  then pool_soroban_sdk_aeneas_shim.I256.div p d
   else
-    let zero ← aeneas_pool_shim.I256.from_i128 env 0#i128
-    let quotient ← aeneas_pool_shim.I256.div p d
-    let i ← aeneas_pool_shim.I256.rem_euclid p d
+    let zero ← pool_soroban_sdk_aeneas_shim.I256.from_i128 env 0#i128
+    let quotient ← pool_soroban_sdk_aeneas_shim.I256.div p d
+    let i ← pool_soroban_sdk_aeneas_shim.I256.rem_euclid p d
     let b ←
       core.cmp.PartialEq.ne.trait_default
-        aeneas_pool_shim.I256.Insts.CoreCmpPartialEqI256 i zero
+        pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256 i zero
     if b
     then
       let b1 ←
         core.cmp.PartialOrd.lt.trait_default
-          aeneas_pool_shim.I256.Insts.CoreCmpPartialOrdI256 p zero
+          pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 p zero
       let b2 ←
         core.cmp.PartialOrd.lt.trait_default
-          aeneas_pool_shim.I256.Insts.CoreCmpPartialOrdI256 d zero
+          pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 d zero
       if b1 != b2
       then
-        let i1 ← aeneas_pool_shim.I256.from_i128 env 1#i128
-        aeneas_pool_shim.I256.sub quotient i1
+        let i1 ← pool_soroban_sdk_aeneas_shim.I256.from_i128 env 1#i128
+        pool_soroban_sdk_aeneas_shim.I256.sub quotient i1
       else ok quotient
     else ok quotient
 
@@ -610,7 +621,8 @@ def math.fp_core.div_floor_i256
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 148:0-159:1
     Visibility: public -/
 def math.fp_core.mul_div_floor
-  (env : aeneas_pool_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env d
@@ -623,7 +635,7 @@ def math.fp_core.mul_div_floor
   | none =>
     let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
     let nonneg ← math.fp_core.quotient_is_nonnegative x y d
-    let i ← aeneas_pool_shim.I256.mul x256 y256
+    let i ← pool_soroban_sdk_aeneas_shim.I256.mul x256 y256
     let i1 ← math.fp_core.div_floor_i256 env i d256 nonneg
     math.fp_core.to_i128 env i1
   | some quotient => ok quotient
@@ -632,7 +644,8 @@ def math.fp_core.mul_div_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 75:4-77:5
     Visibility: public -/
 def math.fp.Ray.div_floor
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.mul_div_floor env self constants.shared.RAY other
@@ -663,7 +676,8 @@ def
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 216:0-237:1
     Visibility: public -/
 def math.fp_core.mul_div_floor_saturating
-  (env : aeneas_pool_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env d
@@ -675,10 +689,10 @@ def math.fp_core.mul_div_floor_saturating
   match o1 with
   | none =>
     let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
-    let i ← aeneas_pool_shim.I256.mul x256 y256
+    let i ← pool_soroban_sdk_aeneas_shim.I256.mul x256 y256
     let b ← math.fp_core.quotient_is_nonnegative x y d
     let i1 ← math.fp_core.div_floor_i256 env i d256 b
-    let o2 ← aeneas_pool_shim.I256.to_i128 i1
+    let o2 ← pool_soroban_sdk_aeneas_shim.I256.to_i128 i1
     let b1 ← math.fp_core.quotient_is_negative x y d
     let i2 ← if b1
                then ok core.num.I128.MIN
@@ -690,7 +704,8 @@ def math.fp_core.mul_div_floor_saturating
     Source: 'src/../../../../common/src/math/fp.rs', lines 80:4-82:5
     Visibility: public -/
 def math.fp.Ray.div_floor_saturating
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -716,7 +731,8 @@ def math.fp.Ray.mul_int.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
     Source: 'src/../../../../common/src/math/fp.rs', lines 85:4-90:5
     Visibility: public -/
 def math.fp.Ray.mul_int
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (multiplier : Std.I128) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (multiplier : Std.I128) :
   Result math.fp.Ray
   := do
   let o ← lift (I128.checked_mul self multiplier)
@@ -729,8 +745,8 @@ def math.fp.Ray.mul_int
     Source: 'src/../../../../common/src/math/fp.rs', lines 93:4-100:5
     Visibility: public -/
 def math.fp.Ray.mul_ray_ratio
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (numerator : math.fp.Ray)
-  (denominator : math.fp.Ray) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (numerator : math.fp.Ray) (denominator : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.mul_div_half_up env self numerator denominator
@@ -778,16 +794,17 @@ def
 /-- [pool_aeneas::math::fp_core::div_ceil_i256]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 83:0-97:1 -/
 def math.fp_core.div_ceil_i256
-  (env : aeneas_pool_shim.Env) (p : aeneas_pool_shim.I256)
-  (d : aeneas_pool_shim.I256) (nonneg : Bool) :
-  Result aeneas_pool_shim.I256
+  (env : pool_soroban_sdk_aeneas_shim.Env)
+  (p : pool_soroban_sdk_aeneas_shim.I256)
+  (d : pool_soroban_sdk_aeneas_shim.I256) (nonneg : Bool) :
+  Result pool_soroban_sdk_aeneas_shim.I256
   := do
-  let zero ← aeneas_pool_shim.I256.from_i128 env 0#i128
-  let quotient ← aeneas_pool_shim.I256.div p d
-  let i ← aeneas_pool_shim.I256.rem_euclid p d
+  let zero ← pool_soroban_sdk_aeneas_shim.I256.from_i128 env 0#i128
+  let quotient ← pool_soroban_sdk_aeneas_shim.I256.div p d
+  let i ← pool_soroban_sdk_aeneas_shim.I256.rem_euclid p d
   let remainder_is_nonzero ←
     core.cmp.PartialEq.ne.trait_default
-      aeneas_pool_shim.I256.Insts.CoreCmpPartialEqI256 i zero
+      pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256 i zero
   let round_up ←
     if nonneg
     then ok remainder_is_nonzero
@@ -797,23 +814,26 @@ def math.fp_core.div_ceil_i256
         do
         let b ←
           core.cmp.PartialOrd.lt.trait_default
-            aeneas_pool_shim.I256.Insts.CoreCmpPartialOrdI256 p zero
+            pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 p
+            zero
         let b1 ←
           core.cmp.PartialOrd.lt.trait_default
-            aeneas_pool_shim.I256.Insts.CoreCmpPartialOrdI256 d zero
+            pool_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 d
+            zero
         ok (b = b1)
       else ok false
   if round_up
   then
-    let i1 ← aeneas_pool_shim.I256.from_i128 env 1#i128
-    aeneas_pool_shim.I256.add quotient i1
+    let i1 ← pool_soroban_sdk_aeneas_shim.I256.from_i128 env 1#i128
+    pool_soroban_sdk_aeneas_shim.I256.add quotient i1
   else ok quotient
 
 /-- [pool_aeneas::math::fp_core::mul_div_ceil]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 200:0-211:1
     Visibility: public -/
 def math.fp_core.mul_div_ceil
-  (env : aeneas_pool_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env d
@@ -826,7 +846,7 @@ def math.fp_core.mul_div_ceil
   | none =>
     let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
     let nonneg ← math.fp_core.quotient_is_nonnegative x y d
-    let i ← aeneas_pool_shim.I256.mul x256 y256
+    let i ← pool_soroban_sdk_aeneas_shim.I256.mul x256 y256
     let i1 ← math.fp_core.div_ceil_i256 env i d256 nonneg
     math.fp_core.to_i128 env i1
   | some quotient => ok quotient
@@ -835,7 +855,8 @@ def math.fp_core.mul_div_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 129:4-131:5
     Visibility: public -/
 def math.fp.Ray.div_ceil
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.mul_div_ceil env self constants.shared.RAY other
@@ -845,7 +866,7 @@ def math.fp.Ray.div_ceil
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 315:0-332:1
     Visibility: public -/
 def math.fp_core.div_by_int_half_up
-  (env : aeneas_pool_shim.Env) (a : Std.I128) (b : Std.I128) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (a : Std.I128) (b : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env b
@@ -867,7 +888,8 @@ def math.fp_core.div_by_int_half_up
     Source: 'src/../../../../common/src/math/fp.rs', lines 134:4-136:5
     Visibility: public -/
 def math.fp.Ray.div_by_int
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (n : Std.I128) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env) (n : Std.I128)
+  :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.div_by_int_half_up env self n
@@ -877,7 +899,8 @@ def math.fp.Ray.div_by_int
     Source: 'src/../../../../common/src/math/fp.rs', lines 139:4-141:5
     Visibility: public -/
 def math.fp.Ray.mul_floor
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.mul_div_floor env self other constants.shared.RAY
@@ -887,7 +910,8 @@ def math.fp.Ray.mul_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 144:4-146:5
     Visibility: public -/
 def math.fp.Ray.mul_ceil
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.mul_div_ceil env self other constants.shared.RAY
@@ -897,8 +921,8 @@ def math.fp.Ray.mul_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 149:4-151:5
     Visibility: public -/
 def math.fp.Ray.mul_ratio_ceil
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (numerator : Std.I128)
-  (denominator : Std.I128) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (numerator : Std.I128) (denominator : Std.I128) :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.mul_div_ceil env self numerator denominator
@@ -1032,8 +1056,8 @@ def math.fp_core.rescale.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128
 def math.fp_core.rescale
   {T0 : Type _} (coreopsfunctionFnT0PairI128OptionI128I128Inst :
   core.ops.function.Fn T0 (Std.I128 × (Option Std.I128)) Std.I128)
-  (env : aeneas_pool_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) (round_down : T0) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) (round_down : T0) :
   Result Std.I128
   := do
   if from_decimals = to_decimals
@@ -1057,8 +1081,8 @@ def math.fp_core.rescale
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 270:0-276:1
     Visibility: public -/
 def math.fp_core.rescale_half_up
-  (env : aeneas_pool_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale
@@ -1069,8 +1093,8 @@ def math.fp_core.rescale_half_up
     Source: 'src/../../../../common/src/math/fp.rs', lines 184:4-186:5
     Visibility: public -/
 def math.fp.Ray.to_asset
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (asset_decimals : Std.U32)
-  :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (asset_decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale_half_up env self constants.shared.RAY_DECIMALS
@@ -1155,8 +1179,8 @@ def
 /-- [pool_aeneas::math::fp_core::rescale_floor]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 282:0-288:1 -/
 def math.fp_core.rescale_floor
-  (env : aeneas_pool_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale
@@ -1167,8 +1191,8 @@ def math.fp_core.rescale_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 189:4-191:5
     Visibility: public -/
 def math.fp.Ray.to_asset_floor
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (asset_decimals : Std.U32)
-  :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (asset_decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale_floor env self constants.shared.RAY_DECIMALS
@@ -1261,8 +1285,8 @@ def
 /-- [pool_aeneas::math::fp_core::rescale_ceil]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 295:0-309:1 -/
 def math.fp_core.rescale_ceil
-  (env : aeneas_pool_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale
@@ -1273,8 +1297,8 @@ def math.fp_core.rescale_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 194:4-196:5
     Visibility: public -/
 def math.fp.Ray.to_asset_ceil
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (asset_decimals : Std.U32)
-  :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (asset_decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale_ceil env self constants.shared.RAY_DECIMALS
@@ -1284,7 +1308,8 @@ def math.fp.Ray.to_asset_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 204:4-211:5
     Visibility: public -/
 def math.fp.Ray.from_asset
-  (env : aeneas_pool_shim.Env) (amount : Std.I128) (asset_decimals : Std.U32) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (asset_decimals : Std.U32) :
   Result math.fp.Ray
   := do
   let i ←
@@ -1296,7 +1321,8 @@ def math.fp.Ray.from_asset
     Source: 'src/../../../../common/src/math/fp.rs', lines 215:4-217:5
     Visibility: public -/
 def math.fp.Ray.checked_sub
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (rhs : math.fp.Ray) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp.checked_sub_nonneg env self rhs
@@ -1306,7 +1332,8 @@ def math.fp.Ray.checked_sub
     Source: 'src/../../../../common/src/math/fp.rs', lines 220:4-222:5
     Visibility: public -/
 def math.fp.Ray.checked_add
-  (self : math.fp.Ray) (env : aeneas_pool_shim.Env) (rhs : math.fp.Ray) :
+  (self : math.fp.Ray) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp.checked_add_raw env self rhs
@@ -1333,7 +1360,8 @@ def math.fp.Bps.raw (self : math.fp.Bps) : Result Std.I128 := do
     Source: 'src/../../../../common/src/math/fp.rs', lines 476:4-478:5
     Visibility: public -/
 def math.fp.Bps.apply_to
-  (self : math.fp.Bps) (env : aeneas_pool_shim.Env) (amount : Std.I128) :
+  (self : math.fp.Bps) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (amount : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.mul_div_half_up env amount self constants.shared.BPS
@@ -1342,7 +1370,8 @@ def math.fp.Bps.apply_to
     Source: 'src/../../../../common/src/math/fp.rs', lines 481:4-483:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ceil
-  (self : math.fp.Bps) (env : aeneas_pool_shim.Env) (amount : Std.I128) :
+  (self : math.fp.Bps) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (amount : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.mul_div_ceil env amount self constants.shared.BPS
@@ -1351,7 +1380,8 @@ def math.fp.Bps.apply_to_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 492:4-499:5
     Visibility: public -/
 def math.fp.Bps.flash_loan_fee_on
-  (self : math.fp.Bps) (env : aeneas_pool_shim.Env) (amount : Std.I128) :
+  (self : math.fp.Bps) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (amount : Std.I128) :
   Result Std.I128
   := do
   let fee_amount ← math.fp.Bps.apply_to self env amount
@@ -1366,7 +1396,8 @@ def math.fp.Bps.flash_loan_fee_on
     Source: 'src/../../../../common/src/math/fp.rs', lines 516:4-518:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ray
-  (self : math.fp.Bps) (env : aeneas_pool_shim.Env) (value : math.fp.Ray) :
+  (self : math.fp.Bps) (env : pool_soroban_sdk_aeneas_shim.Env)
+  (value : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp.Ray.raw value
@@ -1385,7 +1416,7 @@ def rates.compound.MAX_COMPOUND_DELTA_MS : Std.U64 :=
     Visibility: public -/
 @[rust_loop_body]
 def rates.compound.compound_interest_loop.body
-  (env : aeneas_pool_shim.Env) (x : math.fp.Ray)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (x : math.fp.Ray)
   (iter : core.array.iter.IntoIter Std.I128 7#usize) (sum : math.fp.Ray)
   (pow : math.fp.Ray) :
   Result (ControlFlow ((core.array.iter.IntoIter Std.I128 7#usize) ×
@@ -1407,8 +1438,8 @@ def rates.compound.compound_interest_loop.body
 @[rust_loop]
 def rates.compound.compound_interest_loop
   (iter : core.array.iter.IntoIter Std.I128 7#usize)
-  (env : aeneas_pool_shim.Env) (x : math.fp.Ray) (sum : math.fp.Ray)
-  (pow : math.fp.Ray) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (x : math.fp.Ray)
+  (sum : math.fp.Ray) (pow : math.fp.Ray) :
   Result math.fp.Ray
   := do
   loop
@@ -1420,7 +1451,8 @@ def rates.compound.compound_interest_loop
     Source: 'src/../../../../common/src/rates/compound.rs', lines 31:0-45:1
     Visibility: public -/
 def rates.compound.compound_interest
-  (env : aeneas_pool_shim.Env) (rate : math.fp.Ray) (delta_ms : Std.U64) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (rate : math.fp.Ray)
+  (delta_ms : Std.U64) :
   Result math.fp.Ray
   := do
   if delta_ms = 0#u64
@@ -1439,8 +1471,8 @@ def rates.compound.compound_interest
 /-- [pool_aeneas::rates::curve::slope_contribution]:
     Source: 'src/../../../../common/src/rates/curve.rs', lines 71:0-73:1 -/
 def rates.curve.slope_contribution
-  (env : aeneas_pool_shim.Env) (excess : math.fp.Ray) (slope : math.fp.Ray)
-  (range : math.fp.Ray) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (excess : math.fp.Ray)
+  (slope : math.fp.Ray) (range : math.fp.Ray) :
   Result math.fp.Ray
   := do
   math.fp.Ray.mul_ray_ratio slope env excess range
@@ -1449,7 +1481,7 @@ def rates.curve.slope_contribution
     Source: 'src/../../../../common/src/rates/curve.rs', lines 26:0-63:1
     Visibility: public -/
 def rates.curve.calculate_annual_borrow_rate
-  (env : aeneas_pool_shim.Env) (utilization : math.fp.Ray)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (utilization : math.fp.Ray)
   (params : types.pool.MarketParams) :
   Result math.fp.Ray
   := do
@@ -1511,7 +1543,7 @@ def rates.curve.calculate_annual_borrow_rate
     Source: 'src/../../../../common/src/rates/curve.rs', lines 79:0-82:1
     Visibility: public -/
 def rates.curve.calculate_borrow_rate
-  (env : aeneas_pool_shim.Env) (utilization : math.fp.Ray)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (utilization : math.fp.Ray)
   (params : types.pool.MarketParams) :
   Result math.fp.Ray
   := do
@@ -1523,7 +1555,7 @@ def rates.curve.calculate_borrow_rate
     Source: 'src/../../../../common/src/rates/curve.rs', lines 121:0-132:1
     Visibility: public -/
 def rates.curve.utilization
-  (env : aeneas_pool_shim.Env) (borrowed : math.fp.Ray)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (borrowed : math.fp.Ray)
   (supplied : math.fp.Ray) :
   Result math.fp.Ray
   := do
@@ -1550,7 +1582,7 @@ def rates.curve.utilization
     Source: 'src/../../../../common/src/rates/index.rs', lines 12:0-18:1
     Visibility: public -/
 def rates.index.update_borrow_index
-  (env : aeneas_pool_shim.Env) (old_index : math.fp.Ray)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (old_index : math.fp.Ray)
   (interest_factor : math.fp.Ray) :
   Result math.fp.Ray
   := do
@@ -1566,7 +1598,7 @@ def rates.index.update_borrow_index
     Source: 'src/../../../../common/src/rates/index.rs', lines 28:0-43:1
     Visibility: public -/
 def rates.index.update_supply_index
-  (env : aeneas_pool_shim.Env) (supplied : math.fp.Ray)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (supplied : math.fp.Ray)
   (old_index : math.fp.Ray) (rewards_increase : math.fp.Ray) :
   Result math.fp.Ray
   := do
@@ -1604,7 +1636,7 @@ def rates.index.update_supply_index
     Source: 'src/../../../../common/src/rates/index.rs', lines 51:0-62:1
     Visibility: public -/
 def rates.index.supply_index_reward_shortfall
-  (env : aeneas_pool_shim.Env) (supplied : math.fp.Ray)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (supplied : math.fp.Ray)
   (old_index : math.fp.Ray) (new_index : math.fp.Ray)
   (rewards_increase : math.fp.Ray) :
   Result math.fp.Ray
@@ -1618,7 +1650,7 @@ def rates.index.supply_index_reward_shortfall
     Source: 'src/../../../../common/src/rates/index.rs', lines 71:0-87:1
     Visibility: public -/
 def rates.index.calculate_supplier_rewards
-  (env : aeneas_pool_shim.Env) (params : types.pool.MarketParams)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (params : types.pool.MarketParams)
   (borrowed : math.fp.Ray) (new_borrow_index : math.fp.Ray)
   (old_borrow_index : math.fp.Ray) :
   Result (math.fp.Ray × math.fp.Ray)
@@ -1637,8 +1669,8 @@ def rates.index.calculate_supplier_rewards
     Source: 'src/../../../../common/src/rates/index.rs', lines 92:0-97:1
     Visibility: public -/
 def rates.index.protocol_fee_shares
-  (env : aeneas_pool_shim.Env) (fee : math.fp.Ray) (supply_index : math.fp.Ray)
-  (supplied : math.fp.Ray) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (fee : math.fp.Ray)
+  (supply_index : math.fp.Ray) (supplied : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let r ← math.fp.Ray.div_floor_saturating fee env supply_index
@@ -1652,7 +1684,8 @@ def rates.index.protocol_fee_shares
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 12:0-14:1
     Visibility: public -/
 def rates.scaling.scaled_to_original
-  (env : aeneas_pool_shim.Env) (scaled : math.fp.Ray) (index : math.fp.Ray) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
+  (index : math.fp.Ray) :
   Result math.fp.Ray
   := do
   math.fp.Ray.mul scaled env index
@@ -1661,8 +1694,8 @@ def rates.scaling.scaled_to_original
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 24:0-26:1
     Visibility: public -/
 def rates.scaling.calculate_scaled_cap
-  (env : aeneas_pool_shim.Env) (cap : Std.I128) (decimals : Std.U32)
-  (index : math.fp.Ray) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cap : Std.I128)
+  (decimals : Std.U32) (index : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let r ← math.fp.Ray.from_asset env cap decimals
@@ -1672,8 +1705,8 @@ def rates.scaling.calculate_scaled_cap
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 30:0-32:1
     Visibility: public -/
 def rates.scaling.calculate_scaled_supply
-  (env : aeneas_pool_shim.Env) (amount : Std.I128) (decimals : Std.U32)
-  (supply_index : math.fp.Ray) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (decimals : Std.U32) (supply_index : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let r ← math.fp.Ray.from_asset env amount decimals
@@ -1683,8 +1716,8 @@ def rates.scaling.calculate_scaled_supply
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 36:0-43:1
     Visibility: public -/
 def rates.scaling.calculate_scaled_supply_ceil
-  (env : aeneas_pool_shim.Env) (amount : Std.I128) (decimals : Std.U32)
-  (supply_index : math.fp.Ray) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (decimals : Std.U32) (supply_index : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let r ← math.fp.Ray.from_asset env amount decimals
@@ -1694,8 +1727,8 @@ def rates.scaling.calculate_scaled_supply_ceil
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 47:0-49:1
     Visibility: public -/
 def rates.scaling.calculate_scaled_borrow
-  (env : aeneas_pool_shim.Env) (amount : Std.I128) (decimals : Std.U32)
-  (borrow_index : math.fp.Ray) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (decimals : Std.U32) (borrow_index : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let r ← math.fp.Ray.from_asset env amount decimals
@@ -1705,8 +1738,8 @@ def rates.scaling.calculate_scaled_borrow
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 53:0-60:1
     Visibility: public -/
 def rates.scaling.calculate_scaled_borrow_floor
-  (env : aeneas_pool_shim.Env) (amount : Std.I128) (decimals : Std.U32)
-  (borrow_index : math.fp.Ray) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (decimals : Std.U32) (borrow_index : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let r ← math.fp.Ray.from_asset env amount decimals
@@ -1716,7 +1749,7 @@ def rates.scaling.calculate_scaled_borrow_floor
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 64:0-66:1
     Visibility: public -/
 def rates.scaling.unscale_supply
-  (env : aeneas_pool_shim.Env) (scaled : math.fp.Ray)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
   (supply_index : math.fp.Ray) (decimals : Std.U32) :
   Result Std.I128
   := do
@@ -1727,7 +1760,7 @@ def rates.scaling.unscale_supply
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 70:0-74:1
     Visibility: public -/
 def rates.scaling.unscale_supply_floor
-  (env : aeneas_pool_shim.Env) (scaled : math.fp.Ray)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
   (supply_index : math.fp.Ray) (decimals : Std.U32) :
   Result Std.I128
   := do
@@ -1738,7 +1771,7 @@ def rates.scaling.unscale_supply_floor
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 78:0-80:1
     Visibility: public -/
 def rates.scaling.unscale_borrow
-  (env : aeneas_pool_shim.Env) (scaled : math.fp.Ray)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
   (borrow_index : math.fp.Ray) (decimals : Std.U32) :
   Result Std.I128
   := do
@@ -1749,7 +1782,7 @@ def rates.scaling.unscale_borrow
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 84:0-88:1
     Visibility: public -/
 def rates.scaling.unscale_borrow_ceil
-  (env : aeneas_pool_shim.Env) (scaled : math.fp.Ray)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
   (borrow_index : math.fp.Ray) (decimals : Std.U32) :
   Result Std.I128
   := do
@@ -1760,8 +1793,9 @@ def rates.scaling.unscale_borrow_ceil
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 98:0-114:1
     Visibility: public -/
 def rates.scaling.resolve_withdrawal
-  (env : aeneas_pool_shim.Env) (amount : Std.I128) (pos_scaled : math.fp.Ray)
-  (supply_index : math.fp.Ray) (decimals : Std.U32) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (pos_scaled : math.fp.Ray) (supply_index : math.fp.Ray) (decimals : Std.U32)
+  :
   Result (math.fp.Ray × Std.I128)
   := do
   let current_supply_actual ←
@@ -1780,7 +1814,7 @@ def rates.scaling.resolve_withdrawal
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 126:0-154:1
     Visibility: public -/
 def rates.scaling.resolve_net_settle
-  (env : aeneas_pool_shim.Env) (amount : Std.I128)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
   (supply_scaled : math.fp.Ray) (debt_scaled : math.fp.Ray)
   (supply_index : math.fp.Ray) (borrow_index : math.fp.Ray)
   (decimals : Std.U32) :
@@ -1837,8 +1871,9 @@ def rates.scaling.resolve_repay.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
     Source: 'src/../../../../common/src/rates/scaling.rs', lines 164:0-185:1
     Visibility: public -/
 def rates.scaling.resolve_repay
-  (env : aeneas_pool_shim.Env) (amount : Std.I128) (pos_scaled : math.fp.Ray)
-  (borrow_index : math.fp.Ray) (decimals : Std.U32) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (pos_scaled : math.fp.Ray) (borrow_index : math.fp.Ray) (decimals : Std.U32)
+  :
   Result (math.fp.Ray × Std.I128)
   := do
   let current_debt_ceil ←
@@ -1860,7 +1895,7 @@ def rates.scaling.resolve_repay
 /-- [pool_aeneas::rates::simulate::cap_borrow_index]:
     Source: 'src/../../../../common/src/rates/simulate.rs', lines 153:0-162:1 -/
 def rates.simulate.cap_borrow_index
-  (env : aeneas_pool_shim.Env) (borrowed : math.fp.Ray)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (borrowed : math.fp.Ray)
   (old_index : math.fp.Ray) (grown_index : math.fp.Ray) (room : math.fp.Ray) :
   Result math.fp.Ray
   := do
@@ -1886,7 +1921,7 @@ def rates.simulate.cap_borrow_index
 /-- [pool_aeneas::rates::simulate::value_room]:
     Source: 'src/../../../../common/src/rates/simulate.rs', lines 138:0-145:1 -/
 def rates.simulate.value_room
-  (env : aeneas_pool_shim.Env) (debt_value : math.fp.Ray)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (debt_value : math.fp.Ray)
   (supply_value : math.fp.Ray) :
   Result math.fp.Ray
   := do
@@ -1906,7 +1941,8 @@ def rates.simulate.value_room
 /-- [pool_aeneas::rates::simulate::market_value]:
     Source: 'src/../../../../common/src/rates/simulate.rs', lines 128:0-133:1 -/
 def rates.simulate.market_value
-  (env : aeneas_pool_shim.Env) (scaled : math.fp.Ray) (index : math.fp.Ray) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
+  (index : math.fp.Ray) :
   Result (Option math.fp.Ray)
   := do
   let b ←
@@ -1923,7 +1959,7 @@ def rates.simulate.market_value
     Source: 'src/../../../../common/src/rates/simulate.rs', lines 65:0-121:1
     Visibility: public -/
 def rates.simulate.accrue_step
-  (env : aeneas_pool_shim.Env) (params : types.pool.MarketParams)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (params : types.pool.MarketParams)
   (borrowed : math.fp.Ray) (supplied : math.fp.Ray)
   (borrow_index : math.fp.Ray) (supply_index : math.fp.Ray)
   (delta_ms : Std.U64) :
@@ -2004,12 +2040,13 @@ def rates.simulate.accrue_step
 /-- [pool_aeneas::ttl::renew_instance]:
     Source: 'src/../../../../common/src/ttl.rs', lines 11:0-15:1
     Visibility: public -/
-def ttl.renew_instance (env : aeneas_pool_shim.Env) : Result Unit := do
-  let s ← aeneas_pool_shim.Env.storage env
-  let i ← aeneas_pool_shim.Storage.instance s
+def ttl.renew_instance
+  (env : pool_soroban_sdk_aeneas_shim.Env) : Result Unit := do
+  let s ← pool_soroban_sdk_aeneas_shim.Env.storage env
+  let i ← pool_soroban_sdk_aeneas_shim.storage.Storage.instance s
   let i1 ← constants.shared.TTL_THRESHOLD_INSTANCE
   let i2 ← constants.shared.TTL_BUMP_INSTANCE
-  aeneas_pool_shim.Instance.extend_ttl i i1 i2
+  pool_soroban_sdk_aeneas_shim.storage.Instance.extend_ttl i i1 i2
 
 /-- [pool_aeneas::types::pool::{impl core::convert::From<&'_0 pool_aeneas::types::pool::MarketParamsRaw> for pool_aeneas::types::pool::MarketParams}::from]:
     Source: 'src/../../../../common/src/types/pool.rs', lines 103:4-119:5
@@ -2043,7 +2080,8 @@ def types.pool.MarketParams.Insts.CoreConvertFromShared0MarketParamsRaw.from
   let i ← I128.Insts.CoreConvertFromU32.from r.reserve_factor
   let b ←
     math.fp.Bps.from (core.convert.IntoFrom (core.convert.FromSame Std.I128)) i
-  let a ← aeneas_pool_shim.Address.Insts.CoreCloneClone.clone r.asset_id
+  let a ←
+    pool_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone r.asset_id
   ok
     {
       max_borrow_rate := r1,
@@ -2067,7 +2105,8 @@ def types.pool.MarketParams.Insts.CoreConvertFromShared0MarketParamsRaw.from
 def types.pool.HubAssetKey.Insts.CoreCloneClone.clone
   (self : types.pool.HubAssetKey) : Result types.pool.HubAssetKey := do
   let i ← lift (core.clone.impls.CloneU32.clone self.hub_id)
-  let a ← aeneas_pool_shim.Address.Insts.CoreCloneClone.clone self.asset
+  let a ←
+    pool_soroban_sdk_aeneas_shim.Address.Insts.CoreCloneClone.clone self.asset
   ok { hub_id := i, asset := a }
 
 /-- [pool_aeneas::types::pool::{impl core::convert::From<&'_0 pool_aeneas::types::pool::PoolStateRaw> for pool_aeneas::types::pool::PoolState}::from]:
@@ -2105,14 +2144,18 @@ def types.pool.PoolState.Insts.CoreConvertFromShared0PoolStateRaw.from
     Source: 'src/../../../../common/src/validation.rs', lines 18:0-20:1
     Visibility: public -/
 def validation.require_positive_amount
-  (env : aeneas_pool_shim.Env) (amount : Std.I128) : Result Unit := do
+  (env : pool_soroban_sdk_aeneas_shim.Env) (amount : Std.I128) :
+  Result Unit
+  := do
   massert (amount > 0#i128)
 
 /-- [pool_aeneas::validation::require_nonneg_amount]:
     Source: 'src/../../../../common/src/validation.rs', lines 24:0-26:1
     Visibility: public -/
 def validation.require_nonneg_amount
-  (env : aeneas_pool_shim.Env) (amount : Std.I128) : Result Unit := do
+  (env : pool_soroban_sdk_aeneas_shim.Env) (amount : Std.I128) :
+  Result Unit
+  := do
   massert (amount >= 0#i128)
 
 /-- [pool_aeneas::market_cache::cash::{pool_aeneas::market_cache::Cache}::require_reserves]:
@@ -2193,7 +2236,8 @@ def market_cache.cash.Cache.debit_cash
 /-- [pool_aeneas::market_cache::{pool_aeneas::market_cache::Cache}::load]:
     Source: 'src/../../../../contracts/pool/src/cache/mod.rs', lines 50:4-72:5 -/
 def market_cache.Cache.load
-  (env : aeneas_pool_shim.Env) (hub_asset : types.pool.HubAssetKey) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (hub_asset : types.pool.HubAssetKey)
+  :
   Result market_cache.Cache
   := do
   let raw_params ← storage.read_params env hub_asset
@@ -2206,7 +2250,7 @@ def market_cache.Cache.load
     types.pool.MarketParams.Insts.CoreConvertFromShared0MarketParamsRaw.from
       raw_params
   let time ← time.now_ms env
-  let e ← aeneas_pool_shim.Env.Insts.CoreCloneClone.clone env
+  let e ← pool_soroban_sdk_aeneas_shim.Env.Insts.CoreCloneClone.clone env
   let hak ← types.pool.HubAssetKey.Insts.CoreCloneClone.clone hub_asset
   ok
     {
@@ -2269,7 +2313,7 @@ def market_cache.Cache.commit
 /-- [pool_aeneas::market_cache::{pool_aeneas::market_cache::Cache}::env]:
     Source: 'src/../../../../contracts/pool/src/cache/mod.rs', lines 90:4-92:5 -/
 def market_cache.Cache.impl.env
-  (self : market_cache.Cache) : Result aeneas_pool_shim.Env := do
+  (self : market_cache.Cache) : Result pool_soroban_sdk_aeneas_shim.Env := do
   ok self.env
 
 /-- [pool_aeneas::market_cache::{pool_aeneas::market_cache::Cache}::hub_asset]:
@@ -2539,7 +2583,9 @@ def market_cache.shares.Cache.burn_claimable_revenue
 /-- [pool_aeneas::guards::require_utilization_below_max]:
     Source: 'src/../../../../contracts/pool/src/guards.rs', lines 20:0-36:1 -/
 def guards.require_utilization_below_max
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache) : Result Unit := do
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache) :
+  Result Unit
+  := do
   let r ← market_cache.Cache.impl.supplied cache
   let b ← math.fp.Ray.Insts.CoreCmpPartialEqRay.eq r math.fp.Ray.ZERO
   if b
@@ -2565,7 +2611,9 @@ def guards.require_utilization_below_max
 /-- [pool_aeneas::guards::require_exit_utilization_below_max]:
     Source: 'src/../../../../contracts/pool/src/guards.rs', lines 45:0-50:1 -/
 def guards.require_exit_utilization_below_max
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache) : Result Unit := do
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache) :
+  Result Unit
+  := do
   let mp ← market_cache.Cache.impl.params cache
   let b ←
     core.cmp.PartialOrd.ge.trait_default math.fp.Ray.Insts.CoreCmpPartialOrdRay
@@ -2577,7 +2625,8 @@ def guards.require_exit_utilization_below_max
 /-- [pool_aeneas::guards::fits_entry_ceiling]:
     Source: 'src/../../../../contracts/pool/src/guards.rs', lines 70:0-79:1 -/
 def guards.fits_entry_ceiling
-  (env : aeneas_pool_shim.Env) (scaled : math.fp.Ray) (index : math.fp.Ray) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (scaled : math.fp.Ray)
+  (index : math.fp.Ray) :
   Result Bool
   := do
   let i ← constants.pool.MAX_MARKET_ENTRY_RAY
@@ -2599,7 +2648,9 @@ def guards.fits_entry_ceiling
 /-- [pool_aeneas::guards::require_within_entry_ceiling]:
     Source: 'src/../../../../contracts/pool/src/guards.rs', lines 59:0-66:1 -/
 def guards.require_within_entry_ceiling
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache) : Result Unit := do
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache) :
+  Result Unit
+  := do
   let r ← market_cache.Cache.impl.supplied cache
   let r1 ← market_cache.Cache.impl.supply_index cache
   let b ← guards.fits_entry_ceiling env r r1
@@ -2612,7 +2663,8 @@ def guards.require_within_entry_ceiling
 /-- [pool_aeneas::guards::require_liquidation_buffer]:
     Source: 'src/../../../../contracts/pool/src/guards.rs', lines 84:0-92:1 -/
 def guards.require_liquidation_buffer
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache) (draw : Std.I128) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache)
+  (draw : Std.I128) :
   Result Unit
   := do
   let r ← market_cache.Cache.impl.supplied cache
@@ -2651,14 +2703,18 @@ def guards.backing_shortfall
 /-- [pool_aeneas::guards::require_backed_market]:
     Source: 'src/../../../../contracts/pool/src/guards.rs', lines 97:0-103:1 -/
 def guards.require_backed_market
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache) : Result Unit := do
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache) :
+  Result Unit
+  := do
   let i ← guards.backing_shortfall cache
   massert (i = 0#i128)
 
 /-- [pool_aeneas::guards::require_supply_for_debt]:
     Source: 'src/../../../../contracts/pool/src/guards.rs', lines 128:0-132:1 -/
 def guards.require_supply_for_debt
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache) : Result Unit := do
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache) :
+  Result Unit
+  := do
   let r ← market_cache.Cache.impl.supplied cache
   let b ← math.fp.Ray.Insts.CoreCmpPartialEqRay.eq r math.fp.Ray.ZERO
   if b
@@ -2673,7 +2729,7 @@ def guards.require_supply_for_debt
 /-- [pool_aeneas::interest::accrue_chunk]:
     Source: 'src/../../../../contracts/pool/src/interest.rs', lines 51:0-66:1 -/
 def interest.accrue_chunk
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache)
   (delta_ms : Std.U64) :
   Result (Bool × market_cache.Cache)
   := do
@@ -2695,7 +2751,7 @@ def interest.accrue_chunk
     Source: 'src/../../../../contracts/pool/src/interest.rs', lines 32:4-38:5 -/
 @[rust_loop_body]
 def interest.global_sync_loop.body
-  (env : aeneas_pool_shim.Env) (remaining : Std.U64)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (remaining : Std.U64)
   (cache : market_cache.Cache) (value_capped : Bool) :
   Result (ControlFlow (Std.U64 × market_cache.Cache × Bool)
     (market_cache.Cache × Bool))
@@ -2722,7 +2778,7 @@ def interest.global_sync_loop.body
     Source: 'src/../../../../contracts/pool/src/interest.rs', lines 32:4-38:5 -/
 @[rust_loop]
 def interest.global_sync_loop
-  (remaining : Std.U64) (env : aeneas_pool_shim.Env)
+  (remaining : Std.U64) (env : pool_soroban_sdk_aeneas_shim.Env)
   (cache : market_cache.Cache) (value_capped : Bool) :
   Result (market_cache.Cache × Bool)
   := do
@@ -2734,7 +2790,7 @@ def interest.global_sync_loop
 /-- [pool_aeneas::interest::global_sync]:
     Source: 'src/../../../../contracts/pool/src/interest.rs', lines 25:0-44:1 -/
 def interest.global_sync
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache) :
   Result market_cache.Cache
   := do
   let b ← market_cache.Cache.needs_accrual cache
@@ -2803,7 +2859,8 @@ def interest.apply_bad_debt_to_supply_index
 /-- [pool_aeneas::ops::synced_market]:
     Source: 'src/../../../../contracts/pool/src/ops/mod.rs', lines 31:0-35:1 -/
 def ops.synced_market
-  (env : aeneas_pool_shim.Env) (hub_asset : types.pool.HubAssetKey) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (hub_asset : types.pool.HubAssetKey)
+  :
   Result market_cache.Cache
   := do
   let cache ← market_cache.Cache.load env hub_asset
@@ -2812,7 +2869,7 @@ def ops.synced_market
 /-- [pool_aeneas::ops::load_leg]:
     Source: 'src/../../../../contracts/pool/src/ops/mod.rs', lines 45:0-50:1 -/
 def ops.load_leg
-  (env : aeneas_pool_shim.Env) (action : types.pool.PoolAction) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (action : types.pool.PoolAction) :
   Result (market_cache.Cache × math.fp.Ray)
   := do
   validation.require_nonneg_amount env action.amount
@@ -2826,7 +2883,7 @@ def ops.load_leg
 /-- [pool_aeneas::ops::borrow::mint_debt]:
     Source: 'src/../../../../contracts/pool/src/ops/borrow.rs', lines 67:0-85:1 -/
 def ops.borrow.mint_debt
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache)
   (position : math.fp.Ray) (amount : Std.I128) :
   Result (market_cache.Cache × math.fp.Ray)
   := do
@@ -2846,7 +2903,8 @@ def ops.borrow.mint_debt
 /-- [pool_aeneas::ops::borrow::accounting]:
     Source: 'src/../../../../contracts/pool/src/ops/borrow.rs', lines 42:0-56:1 -/
 def ops.borrow.accounting
-  (env : aeneas_pool_shim.Env) (entry : types.pool.PoolBorrowEntry) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (entry : types.pool.PoolBorrowEntry)
+  :
   Result ops.borrow.BorrowOutcome
   := do
   let (cache, position) ← ops.load_leg env entry.action
@@ -2907,8 +2965,8 @@ def ops.flash.terms.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 /-- [pool_aeneas::ops::flash::terms]:
     Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 107:0-121:1 -/
 def ops.flash.terms
-  (env : aeneas_pool_shim.Env) (amount : Std.I128) (fee_bps : Std.U32)
-  (pre_balance : Std.I128) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (fee_bps : Std.U32) (pre_balance : Std.I128) :
   Result ops.flash.FlashTerms
   := do
   let i ← I128.Insts.CoreConvertFromU32.from fee_bps
@@ -2950,7 +3008,8 @@ def ops.flash.book_fee
 /-- [pool_aeneas::ops::flash::finalize]:
     Source: 'src/../../../../contracts/pool/src/ops/flash.rs', lines 135:0-139:1 -/
 def ops.flash.finalize
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache) (fee : Std.I128) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache)
+  (fee : Std.I128) :
   Result market_cache.Cache
   := do
   let cache1 ← ops.flash.book_fee cache fee
@@ -2962,7 +3021,8 @@ def ops.flash.finalize
 /-- [pool_aeneas::ops::renewed_market]:
     Source: 'src/../../../../contracts/pool/src/ops/mod.rs', lines 38:0-41:1 -/
 def ops.renewed_market
-  (env : aeneas_pool_shim.Env) (hub_asset : types.pool.HubAssetKey) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (hub_asset : types.pool.HubAssetKey)
+  :
   Result market_cache.Cache
   := do
   ttl.renew_instance env
@@ -2971,7 +3031,8 @@ def ops.renewed_market
 /-- [pool_aeneas::ops::net_settle::apply]:
     Source: 'src/../../../../contracts/pool/src/ops/net_settle.rs', lines 23:0-61:1 -/
 def ops.net_settle.apply
-  (env : aeneas_pool_shim.Env) (entry : types.pool.PoolNetSettleEntry) :
+  (env : pool_soroban_sdk_aeneas_shim.Env)
+  (entry : types.pool.PoolNetSettleEntry) :
   Result (types.pool.PoolNetSettleResult × types.pool.MarketStateSnapshot)
   := do
   validation.require_nonneg_amount env entry.amount
@@ -3032,7 +3093,7 @@ def ops.recapitalize.accounting.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 /-- [pool_aeneas::ops::recapitalize::accounting]:
     Source: 'src/../../../../contracts/pool/src/ops/recapitalize.rs', lines 44:0-67:1 -/
 def ops.recapitalize.accounting
-  (env : aeneas_pool_shim.Env) (hub_asset : types.pool.HubAssetKey)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (hub_asset : types.pool.HubAssetKey)
   (amount : Std.I128) :
   Result ops.recapitalize.RecapitalizationOutcome
   := do
@@ -3067,7 +3128,7 @@ def ops.repay.accounting.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 /-- [pool_aeneas::ops::repay::accounting]:
     Source: 'src/../../../../contracts/pool/src/ops/repay.rs', lines 40:0-67:1 -/
 def ops.repay.accounting
-  (env : aeneas_pool_shim.Env) (action : types.pool.PoolAction) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (action : types.pool.PoolAction) :
   Result ops.repay.RepayOutcome
   := do
   let (cache, position) ← ops.load_leg env action
@@ -3093,7 +3154,8 @@ def ops.repay.accounting
 /-- [pool_aeneas::ops::revenue::accounting]:
     Source: 'src/../../../../contracts/pool/src/ops/revenue.rs', lines 39:0-55:1 -/
 def ops.revenue.accounting
-  (env : aeneas_pool_shim.Env) (hub_asset : types.pool.HubAssetKey) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (hub_asset : types.pool.HubAssetKey)
+  :
   Result ops.revenue.RevenueOutcome
   := do
   let cache ← ops.renewed_market env hub_asset
@@ -3108,7 +3170,8 @@ def ops.revenue.accounting
 /-- [pool_aeneas::ops::seize::apply]:
     Source: 'src/../../../../contracts/pool/src/ops/seize.rs', lines 19:0-36:1 -/
 def ops.seize.apply
-  (env : aeneas_pool_shim.Env) (entry : types.pool.PoolSeizeEntry) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (entry : types.pool.PoolSeizeEntry)
+  :
   Result types.pool.MarketStateSnapshot
   := do
   validation.require_nonneg_amount env entry.position.scaled_amount
@@ -3131,8 +3194,8 @@ def ops.seize.apply
 /-- [pool_aeneas::ops::strategy::compute_fee]:
     Source: 'src/../../../../contracts/pool/src/ops/strategy.rs', lines 97:0-104:1 -/
 def ops.strategy.compute_fee
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache) (amount : Std.I128)
-  (charge_fee : Bool) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache)
+  (amount : Std.I128) (charge_fee : Bool) :
   Result Std.I128
   := do
   if charge_fee
@@ -3165,7 +3228,7 @@ def ops.strategy.accounting.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 /-- [pool_aeneas::ops::strategy::accounting]:
     Source: 'src/../../../../contracts/pool/src/ops/strategy.rs', lines 58:0-91:1 -/
 def ops.strategy.accounting
-  (env : aeneas_pool_shim.Env) (action : types.pool.PoolAction)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (action : types.pool.PoolAction)
   (charge_fee : Bool) :
   Result ops.strategy.StrategyOutcome
   := do
@@ -3197,7 +3260,8 @@ def ops.strategy.accounting
 /-- [pool_aeneas::ops::supply::apply]:
     Source: 'src/../../../../contracts/pool/src/ops/supply.rs', lines 21:0-45:1 -/
 def ops.supply.apply
-  (env : aeneas_pool_shim.Env) (entry : types.pool.PoolSupplyEntry) :
+  (env : pool_soroban_sdk_aeneas_shim.Env) (entry : types.pool.PoolSupplyEntry)
+  :
   Result (types.pool.PoolPositionMutation × types.pool.MarketStateSnapshot)
   := do
   let (cache, position) ← ops.load_leg env entry.action
@@ -3242,7 +3306,7 @@ def
 /-- [pool_aeneas::ops::withdraw::withhold_liquidation_fee]:
     Source: 'src/../../../../contracts/pool/src/ops/withdraw.rs', lines 125:0-146:1 -/
 def ops.withdraw.withhold_liquidation_fee
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache)
   (gross_amount : Std.I128) (is_liquidation : Bool) (protocol_fee : Std.I128) :
   Result (Std.I128 × market_cache.Cache)
   := do
@@ -3267,7 +3331,7 @@ def ops.withdraw.withhold_liquidation_fee
 /-- [pool_aeneas::ops::withdraw::gate_and_debit]:
     Source: 'src/../../../../contracts/pool/src/ops/withdraw.rs', lines 111:0-119:1 -/
 def ops.withdraw.gate_and_debit
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache)
   (net_transfer : Std.I128) (skip_utilization_check : Bool) :
   Result market_cache.Cache
   := do
@@ -3281,7 +3345,7 @@ def ops.withdraw.gate_and_debit
 /-- [pool_aeneas::ops::withdraw::burn_position]:
     Source: 'src/../../../../contracts/pool/src/ops/withdraw.rs', lines 104:0-107:1 -/
 def ops.withdraw.burn_position
-  (env : aeneas_pool_shim.Env) (cache : market_cache.Cache)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (cache : market_cache.Cache)
   (position : math.fp.Ray) (burned : math.fp.Ray) :
   Result (math.fp.Ray × market_cache.Cache)
   := do
@@ -3309,7 +3373,7 @@ def ops.withdraw.resolve_close_or_partial
 /-- [pool_aeneas::ops::withdraw::accounting]:
     Source: 'src/../../../../contracts/pool/src/ops/withdraw.rs', lines 57:0-89:1 -/
 def ops.withdraw.accounting
-  (env : aeneas_pool_shim.Env) (is_liquidation : Bool)
+  (env : pool_soroban_sdk_aeneas_shim.Env) (is_liquidation : Bool)
   (entry : types.pool.PoolWithdrawEntry) :
   Result ops.withdraw.WithdrawOutcome
   := do

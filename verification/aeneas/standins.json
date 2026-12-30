@@ -1,0 +1,484 @@
+{
+  "_comment": "Stand-in manifest for soroban-lean aeneas-bridge/scripts/check_standins.py. verbatim: the stand-in item equals the production item; subset: every field/variant of the stand-in item is one of production's; pinned: a stand-in adaptation or Lean source projection depends on the production item's text (SHA-256 prefix of its normalised text). On a pinned mismatch, review the stand-in or Lean projection against the new production code, then update the hash.",
+  "verbatim": [
+    {
+      "standin": "verification/aeneas/controller/src/types.rs",
+      "production": [
+        "common/src/types/controller.rs",
+        "common/src/types/oracle.rs",
+        "common/src/types/pool.rs",
+        "common/src/types/shared.rs"
+      ],
+      "items": [
+        "struct SpokeConfig",
+        "struct HubAssetKey",
+        "type HubPayment",
+        "type AggregatedPayments",
+        "enum AccountPositionType",
+        "struct PriceFeedRaw",
+        "struct PriceFeed",
+        "impl PriceFeed :: fn usd_value_wad",
+        "impl From<&PriceFeedRaw> for PriceFeed",
+        "impl From<&PriceFeed> for PriceFeedRaw",
+        "struct MarketIndexRaw",
+        "struct MarketIndex",
+        "impl From<&MarketIndexRaw> for MarketIndex",
+        "impl From<&MarketIndex> for MarketIndexRaw",
+        "struct AccountPositionRaw",
+        "struct AccountPosition",
+        "impl From<&AccountPositionRaw> for AccountPosition",
+        "impl From<&AccountPosition> for AccountPositionRaw",
+        "struct ScaledPositionRaw",
+        "impl From<&AccountPosition> for ScaledPositionRaw",
+        "impl From<&DebtPosition> for ScaledPositionRaw",
+        "struct PoolAction",
+        "struct PoolWithdrawEntry",
+        "struct PoolSeizeEntry",
+        "struct AssetConfig",
+        "struct DebtPositionRaw",
+        "struct DebtPosition",
+        "impl From<&DebtPositionRaw> for DebtPosition",
+        "struct PaymentTuple",
+        "struct SeizeEntry",
+        "struct RepayEntry",
+        "struct LiquidationResult",
+        "impl Account :: fn get_or_create_supply_position"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/controller/src/context.rs",
+      "production": [
+        "contracts/controller/src/context.rs"
+      ],
+      "items": [
+        "impl Context :: fn cached_price"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/controller/src/payment_legs.rs",
+      "production": [
+        "contracts/controller/src/payments.rs"
+      ],
+      "items": [
+        "fn aggregate_positive_payments",
+        "fn aggregate_payment_amount"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/controller/src/positions/mod.rs",
+      "production": [
+        "contracts/controller/src/positions/mod.rs",
+        "contracts/controller/src/positions/supply.rs"
+      ],
+      "items": [
+        "enum FreezePolicy",
+        "enum WithdrawKind",
+        "fn make_pool_action",
+        "fn get_supply_position_or_panic"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/controller/src/validation.rs",
+      "production": [
+        "common/src/validation.rs"
+      ],
+      "items": [
+        "fn require_positive_amount",
+        "fn expect_invariant",
+        "fn require_non_empty_payments"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/controller/src/collections.rs",
+      "production": [
+        "common/src/collections.rs"
+      ],
+      "items": [
+        "fn push_unique_address"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/controller/src/spoke_usage.rs",
+      "production": [
+        "contracts/controller/src/spoke_usage.rs"
+      ],
+      "items": [
+        "enum UsageSide"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/pool/src/types.rs",
+      "production": [
+        "common/src/types/oracle.rs"
+      ],
+      "items": [
+        "struct OracleTolerance"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/pool/src/oracle.rs",
+      "production": [
+        "common/src/oracle/observation.rs"
+      ],
+      "items": [
+        "const MAX_TWAP_RECORDS",
+        "const MAX_SINGLE_SOURCE_SANITY_BAND_BPS",
+        "const MAX_LP_SANITY_BAND_BPS"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/entrypoints/ctrl-strat/src/account.rs",
+      "production": [
+        "contracts/controller/src/account.rs"
+      ],
+      "items": [
+        "enum AccountGuard",
+        "fn update_or_remove_supply_position",
+        "fn update_or_remove_debt_position"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/entrypoints/ctrl-strat/src/positions.rs",
+      "production": [
+        "contracts/controller/src/positions/mod.rs",
+        "contracts/controller/src/positions/supply.rs",
+        "contracts/controller/src/positions/debt.rs"
+      ],
+      "items": [
+        "struct LegOutcome",
+        "enum LegDirection",
+        "enum PositionSides",
+        "enum FreezePolicy",
+        "fn get_supply_position_or_panic",
+        "fn get_debt_position_or_panic",
+        "fn make_pool_action",
+        "enum WithdrawKind",
+        "struct WithdrawalRequest",
+        "struct RepaymentRequest"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/entrypoints/ctrl-strat/src/positions.rs",
+      "production": [
+        "contracts/controller/src/positions/mod.rs"
+      ],
+      "items": [
+        "fn persist_account_positions",
+        "fn finalize_position_flow"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/entrypoints/ctrl-strat/src/risk.rs",
+      "production": [
+        "contracts/controller/src/risk/validation.rs"
+      ],
+      "items": [
+        "fn require_authorized_caller",
+        "fn require_not_flash_loaning"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/entrypoints/ctrl-strat/src/storage.rs",
+      "production": [
+        "contracts/controller/src/storage/account.rs"
+      ],
+      "items": [
+        "fn with_flash_guard",
+        "fn set_supply_positions",
+        "fn set_debt_positions"
+      ]
+    }
+  ],
+  "subset": [
+    {
+      "standin": "verification/aeneas/controller/src/types.rs",
+      "production": [
+        "common/src/types/controller.rs",
+        "common/src/types/oracle.rs",
+        "common/src/types/pool.rs",
+        "common/src/types/shared.rs"
+      ],
+      "items": [
+        "struct Account"
+      ],
+      "note": "`Account` without `mode` (no included function reads it)."
+    },
+    {
+      "standin": "verification/aeneas/controller/src/errors.rs",
+      "production": [
+        "common/src/errors.rs"
+      ],
+      "items": [
+        "enum GenericError",
+        "enum CollateralError",
+        "enum OracleError",
+        "enum SpokeError"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/controller/src/events.rs",
+      "production": [
+        "contracts/controller/src/events/mod.rs"
+      ],
+      "items": [
+        "enum PositionAction"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/src/types.rs",
+      "production": [
+        "common/src/types/pool.rs"
+      ],
+      "items": [
+        "struct MarketParams"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/src/errors.rs",
+      "production": [
+        "common/src/errors.rs"
+      ],
+      "items": [
+        "enum GenericError"
+      ]
+    },
+    {
+      "standin": "verification/aeneas/oracle/src/errors.rs",
+      "production": [
+        "common/src/errors.rs"
+      ],
+      "items": [
+        "enum GenericError",
+        "enum OracleError"
+      ]
+    }
+  ],
+  "pinned": [
+    {
+      "production": "common/src/types/controller.rs",
+      "item": "enum ControllerKey",
+      "sha256": "d5508b28a5a8e02b",
+      "note": "Full-account-book proof uses the u64 domain of both controller position slots."
+    },
+    {
+      "production": "contracts/controller/src/account.rs",
+      "item": "fn update_or_remove_supply_position",
+      "sha256": "c7ea79792feeedfb",
+      "note": "ControllerAeneas.FunsExternal models this in-memory receiver-map update."
+    },
+    {
+      "production": "contracts/controller/src/context.rs",
+      "item": "impl Context :: fn cached_market_index",
+      "sha256": "dcef54937de712b4",
+      "note": "Stand-in folds `cached_pool_address` + `fetch_pool_bulk_indexes` into one opaque fetch."
+    },
+    {
+      "production": "contracts/controller/src/storage/account.rs",
+      "item": "fn iter_typed_positions",
+      "sha256": "5e086d852c330973",
+      "note": "Stand-ins build the same items into a vector (no `impl Iterator` / `map`)."
+    },
+    {
+      "production": "contracts/controller/src/storage/account.rs",
+      "item": "fn iter_debt_positions",
+      "sha256": "97f5df0076f209d3"
+    },
+    {
+      "production": "contracts/controller/src/context.rs",
+      "item": "impl Context :: fn load_markets",
+      "sha256": "7f2e1de9f7b6649e"
+    },
+    {
+      "production": "contracts/controller/src/context.rs",
+      "item": "impl Context :: fn cached_pool_address",
+      "sha256": "68daa0e72560d46e"
+    },
+    {
+      "production": "contracts/controller/src/context.rs",
+      "item": "impl Context :: fn spoke_config",
+      "sha256": "31d96480b6bcf4ff",
+      "note": "Stand-in is opaque: the stored spoke config, or an abort (mismatch / missing spoke)."
+    },
+    {
+      "production": "contracts/controller/src/positions/mod.rs",
+      "item": "fn enforce_spoke_asset_flags",
+      "sha256": "a1b19ed5c2e2e027"
+    },
+    {
+      "production": "common/src/token.rs",
+      "item": "fn transfer_amount_measured",
+      "sha256": "6497c79e99147c6a"
+    },
+    {
+      "production": "contracts/pool/src/storage.rs",
+      "item": "fn read_state",
+      "sha256": "5c04601e269733a7"
+    },
+    {
+      "production": "contracts/pool/src/storage.rs",
+      "item": "fn load_state",
+      "sha256": "defc0809734a8d02"
+    },
+    {
+      "production": "contracts/pool/src/storage.rs",
+      "item": "fn write_state",
+      "sha256": "829dc8ceb238ec55"
+    },
+    {
+      "production": "contracts/pool/src/cache/mod.rs",
+      "item": "fn load",
+      "sha256": "ba5f03f7bb8b207a",
+      "note": "Host cache reconstruction and the timestamp bridge follow this loader."
+    },
+    {
+      "production": "contracts/pool/src/cache/mod.rs",
+      "item": "fn commit",
+      "sha256": "38e1af2b532d9e82"
+    },
+    {
+      "production": "contracts/pool/src/ops/repay.rs",
+      "item": "fn apply",
+      "sha256": "6556c450907d1be9",
+      "note": "Transfer liquidation commits repayment before refund and seizure before payout. Source-order cash-gate proofs must be reviewed on any drift."
+    },
+    {
+      "production": "contracts/pool/src/ops/repay.rs",
+      "item": "fn accounting",
+      "sha256": "ca4e0b53693c38f5"
+    },
+    {
+      "production": "contracts/pool/src/ops/withdraw.rs",
+      "item": "fn apply",
+      "sha256": "6d5c7a3df058ea8a"
+    },
+    {
+      "production": "contracts/pool/src/ops/withdraw.rs",
+      "item": "fn accounting",
+      "sha256": "593d4ed0979aa017"
+    },
+    {
+      "production": "contracts/pool/src/cache/cash.rs",
+      "item": "fn transfer_out",
+      "sha256": "3b1d247aaf234e46"
+    },
+    {
+      "production": "contracts/pool/src/cache/report.rs",
+      "item": "fn snapshot",
+      "sha256": "9ebd1e8608aa4c86"
+    },
+    {
+      "production": "contracts/controller/src/storage/account.rs",
+      "item": "fn write_side_map",
+      "sha256": "7d4feccd2d357c85",
+      "note": "SorobanBridge.NetSettlement projects these controller map reads, writes, merge updates, and finalization. Recheck that projection on source drift."
+    },
+    {
+      "production": "contracts/controller/src/storage/account.rs",
+      "item": "fn get_supply_positions",
+      "sha256": "290f10a3f262338e"
+    },
+    {
+      "production": "contracts/controller/src/storage/account.rs",
+      "item": "fn get_debt_positions",
+      "sha256": "3a15666b8dc0e3e3"
+    },
+    {
+      "production": "contracts/controller/src/account.rs",
+      "item": "fn upsert_or_remove_position",
+      "sha256": "eef29110c7c1ceb4"
+    },
+    {
+      "production": "contracts/controller/src/positions/mod.rs",
+      "item": "fn persist_account_positions",
+      "sha256": "55b7a8e4d7a7aee5"
+    },
+    {
+      "production": "contracts/controller/src/positions/mod.rs",
+      "item": "fn finalize_position_flow",
+      "sha256": "1f9cd9a231f9dd5b"
+    },
+    {
+      "production": "contracts/controller/src/positions/supply.rs",
+      "item": "fn merge_withdraw_leg",
+      "sha256": "4c0adf0c1c46f2e8"
+    },
+    {
+      "production": "contracts/controller/src/positions/debt.rs",
+      "item": "fn merge_debt_leg",
+      "sha256": "d4b8bf47de32f9a0"
+    },
+    {
+      "production": "contracts/controller/src/positions/liquidation/apply.rs",
+      "item": "fn apply_liquidation_share_credit",
+      "sha256": "1c08833a19940c83",
+      "note": "AllLegs and the credit-mode book theorem rely on these currently modeled controller routes. A hash change demands renewed source correspondence."
+    },
+    {
+      "production": "contracts/controller/src/positions/liquidation/apply.rs",
+      "item": "fn apply_liquidation_seizures",
+      "sha256": "1592d7e0e79fbaf0"
+    },
+    {
+      "production": "contracts/controller/src/positions/liquidation/apply.rs",
+      "item": "fn apply_liquidation_repayments",
+      "sha256": "96ed5b9468bf54d3"
+    },
+    {
+      "production": "contracts/controller/src/positions/liquidation/mod.rs",
+      "item": "fn process_liquidation",
+      "sha256": "7e45bbfc4d03dfdc"
+    },
+    {
+      "production": "contracts/controller/src/positions/liquidation/bad_debt.rs",
+      "item": "fn execute_bad_debt_cleanup",
+      "sha256": "1e3785ed7f7172ec",
+      "note": "Bad-debt batch proof projects these source loops, pool commit order, and final map removal. A drift requires renewed source correspondence."
+    },
+    {
+      "production": "contracts/controller/src/storage/account.rs",
+      "item": "fn try_get_account",
+      "sha256": "943592f8eb8a6065"
+    },
+    {
+      "production": "contracts/controller/src/storage/account.rs",
+      "item": "fn remove_account_entry",
+      "sha256": "033945c08514725f"
+    },
+    {
+      "production": "contracts/pool/src/ops/mod.rs",
+      "item": "fn run_batch",
+      "sha256": "e4461c63dd87f5c7"
+    },
+    {
+      "production": "contracts/pool/src/ops/seize.rs",
+      "item": "fn apply",
+      "sha256": "a0a6a3c6075b122d"
+    },
+    {
+      "production": "contracts/pool/src/ops/net_settle.rs",
+      "item": "fn apply",
+      "sha256": "6940d5ee65c55f20",
+      "note": "Accrual-before-settlement order and the committed cache projection."
+    },
+    {
+      "production": "contracts/pool/src/events.rs",
+      "item": "fn emit_market_state_batch",
+      "sha256": "1b347c85e4f41d41"
+    },
+    {
+      "production": "contracts/pool/src/lib.rs",
+      "item": "fn seize_positions",
+      "sha256": "e8b5d0e3209ba524"
+    },
+    {
+      "production": "contracts/controller/src/markets.rs",
+      "item": "fn claim_revenue_for_asset",
+      "sha256": "7d9575ca526cdcb4"
+    },
+    {
+      "production": "contracts/controller/src/markets.rs",
+      "item": "fn update_indexes",
+      "sha256": "caadc084e1350555"
+    }
+  ]
+}

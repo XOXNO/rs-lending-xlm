@@ -3,12 +3,19 @@
 version = 4
 
 [[package]]
-name = "aeneas-oracle-shim"
-version = "0.0.0"
-
-[[package]]
 name = "oracle-aeneas"
 version = "0.0.0"
 dependencies = [
- "aeneas-oracle-shim",
+ "oracle-soroban-sdk-aeneas-shim",
 ]
+
+[[package]]
+name = "oracle-soroban-sdk-aeneas-shim"
+version = "0.0.0"
+dependencies = [
+ "soroban-sdk-aeneas-macros",
+]
+
+[[package]]
+name = "soroban-sdk-aeneas-macros"
+version = "0.1.0"

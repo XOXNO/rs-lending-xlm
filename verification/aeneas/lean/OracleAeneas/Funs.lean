@@ -25,64 +25,70 @@ noncomputable section
 
 namespace oracle_aeneas
 
-/-- Trait implementation: [aeneas_oracle_shim::{impl core::cmp::PartialEq<aeneas_oracle_shim::I256> for aeneas_oracle_shim::I256}]
-    Source: 'shim/src/lib.rs', lines 86:0-86:23
-    Name pattern: [core::cmp::PartialEq<aeneas_oracle_shim::I256, aeneas_oracle_shim::I256>] -/
+/-- Trait implementation: [oracle_soroban_sdk_aeneas_shim::{impl core::cmp::PartialEq<oracle_soroban_sdk_aeneas_shim::I256> for oracle_soroban_sdk_aeneas_shim::I256}]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 204:0-204:23
+    Name pattern: [core::cmp::PartialEq<oracle_soroban_sdk_aeneas_shim::I256, oracle_soroban_sdk_aeneas_shim::I256>] -/
 @[reducible, rust_trait_impl
-  "core::cmp::PartialEq<aeneas_oracle_shim::I256, aeneas_oracle_shim::I256>"]
-impl_def aeneas_oracle_shim.I256.Insts.CoreCmpPartialEqI256 :
-  core.cmp.PartialEq aeneas_oracle_shim.I256 aeneas_oracle_shim.I256 := {
-  eq := aeneas_oracle_shim.I256.Insts.CoreCmpPartialEqI256.eq
+  "core::cmp::PartialEq<oracle_soroban_sdk_aeneas_shim::I256, oracle_soroban_sdk_aeneas_shim::I256>"]
+impl_def oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256 :
+  core.cmp.PartialEq oracle_soroban_sdk_aeneas_shim.I256
+  oracle_soroban_sdk_aeneas_shim.I256 := {
+  eq := oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256.eq
   ne := core.cmp.PartialEq.ne.trait_default
-    aeneas_oracle_shim.I256.Insts.CoreCmpPartialEqI256
+    oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256
 }
 
-/-- Trait implementation: [aeneas_oracle_shim::{impl core::cmp::PartialOrd<aeneas_oracle_shim::I256> for aeneas_oracle_shim::I256}]
-    Source: 'shim/src/lib.rs', lines 92:0-92:24
-    Name pattern: [core::cmp::PartialOrd<aeneas_oracle_shim::I256, aeneas_oracle_shim::I256>] -/
+/-- Trait implementation: [oracle_soroban_sdk_aeneas_shim::{impl core::cmp::PartialOrd<oracle_soroban_sdk_aeneas_shim::I256> for oracle_soroban_sdk_aeneas_shim::I256}]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 211:0-211:24
+    Name pattern: [core::cmp::PartialOrd<oracle_soroban_sdk_aeneas_shim::I256, oracle_soroban_sdk_aeneas_shim::I256>] -/
 @[reducible, rust_trait_impl
-  "core::cmp::PartialOrd<aeneas_oracle_shim::I256, aeneas_oracle_shim::I256>"]
-impl_def aeneas_oracle_shim.I256.Insts.CoreCmpPartialOrdI256 :
-  core.cmp.PartialOrd aeneas_oracle_shim.I256 aeneas_oracle_shim.I256 := {
-  partialEqInst := aeneas_oracle_shim.I256.Insts.CoreCmpPartialEqI256
+  "core::cmp::PartialOrd<oracle_soroban_sdk_aeneas_shim::I256, oracle_soroban_sdk_aeneas_shim::I256>"]
+impl_def oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 :
+  core.cmp.PartialOrd oracle_soroban_sdk_aeneas_shim.I256
+  oracle_soroban_sdk_aeneas_shim.I256 := {
+  partialEqInst :=
+    oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256
   partial_cmp :=
-    aeneas_oracle_shim.I256.Insts.CoreCmpPartialOrdI256.partial_cmp
+    oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256.partial_cmp
   lt := core.cmp.PartialOrd.lt.trait_default
-    aeneas_oracle_shim.I256.Insts.CoreCmpPartialOrdI256
+    oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
   le := core.cmp.PartialOrd.le.trait_default
-    aeneas_oracle_shim.I256.Insts.CoreCmpPartialOrdI256
+    oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
   ge := core.cmp.PartialOrd.ge.trait_default
-    aeneas_oracle_shim.I256.Insts.CoreCmpPartialOrdI256
+    oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256
 }
 
-/-- Trait implementation: [aeneas_oracle_shim::{impl core::cmp::PartialEq<aeneas_oracle_shim::U256> for aeneas_oracle_shim::U256}]
-    Source: 'shim/src/lib.rs', lines 132:0-132:23
-    Name pattern: [core::cmp::PartialEq<aeneas_oracle_shim::U256, aeneas_oracle_shim::U256>] -/
+/-- Trait implementation: [oracle_soroban_sdk_aeneas_shim::{impl core::cmp::PartialEq<oracle_soroban_sdk_aeneas_shim::U256> for oracle_soroban_sdk_aeneas_shim::U256}]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 308:0-308:23
+    Name pattern: [core::cmp::PartialEq<oracle_soroban_sdk_aeneas_shim::U256, oracle_soroban_sdk_aeneas_shim::U256>] -/
 @[reducible, rust_trait_impl
-  "core::cmp::PartialEq<aeneas_oracle_shim::U256, aeneas_oracle_shim::U256>"]
-impl_def aeneas_oracle_shim.U256.Insts.CoreCmpPartialEqU256 :
-  core.cmp.PartialEq aeneas_oracle_shim.U256 aeneas_oracle_shim.U256 := {
-  eq := aeneas_oracle_shim.U256.Insts.CoreCmpPartialEqU256.eq
+  "core::cmp::PartialEq<oracle_soroban_sdk_aeneas_shim::U256, oracle_soroban_sdk_aeneas_shim::U256>"]
+impl_def oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialEqU256 :
+  core.cmp.PartialEq oracle_soroban_sdk_aeneas_shim.U256
+  oracle_soroban_sdk_aeneas_shim.U256 := {
+  eq := oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialEqU256.eq
   ne := core.cmp.PartialEq.ne.trait_default
-    aeneas_oracle_shim.U256.Insts.CoreCmpPartialEqU256
+    oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialEqU256
 }
 
-/-- Trait implementation: [aeneas_oracle_shim::{impl core::cmp::PartialOrd<aeneas_oracle_shim::U256> for aeneas_oracle_shim::U256}]
-    Source: 'shim/src/lib.rs', lines 138:0-138:24
-    Name pattern: [core::cmp::PartialOrd<aeneas_oracle_shim::U256, aeneas_oracle_shim::U256>] -/
+/-- Trait implementation: [oracle_soroban_sdk_aeneas_shim::{impl core::cmp::PartialOrd<oracle_soroban_sdk_aeneas_shim::U256> for oracle_soroban_sdk_aeneas_shim::U256}]
+    Source: 'sdk-shim/../../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/rust/soroban-sdk-aeneas-shim/src/lib.rs', lines 315:0-315:24
+    Name pattern: [core::cmp::PartialOrd<oracle_soroban_sdk_aeneas_shim::U256, oracle_soroban_sdk_aeneas_shim::U256>] -/
 @[reducible, rust_trait_impl
-  "core::cmp::PartialOrd<aeneas_oracle_shim::U256, aeneas_oracle_shim::U256>"]
-impl_def aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256 :
-  core.cmp.PartialOrd aeneas_oracle_shim.U256 aeneas_oracle_shim.U256 := {
-  partialEqInst := aeneas_oracle_shim.U256.Insts.CoreCmpPartialEqU256
+  "core::cmp::PartialOrd<oracle_soroban_sdk_aeneas_shim::U256, oracle_soroban_sdk_aeneas_shim::U256>"]
+impl_def oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256 :
+  core.cmp.PartialOrd oracle_soroban_sdk_aeneas_shim.U256
+  oracle_soroban_sdk_aeneas_shim.U256 := {
+  partialEqInst :=
+    oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialEqU256
   partial_cmp :=
-    aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256.partial_cmp
+    oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256.partial_cmp
   lt := core.cmp.PartialOrd.lt.trait_default
-    aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256
+    oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256
   le := core.cmp.PartialOrd.le.trait_default
-    aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256
+    oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256
   ge := core.cmp.PartialOrd.ge.trait_default
-    aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256
+    oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256
 }
 
 /-- [oracle_aeneas::constants::production::shared::RAY]
@@ -359,7 +365,7 @@ def math.fp.checked_add_raw.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 /-- [oracle_aeneas::math::fp::checked_add_raw]:
     Source: 'src/../../../../common/src/math/fp.rs', lines 18:0-21:1 -/
 def math.fp.checked_add_raw
-  (env : aeneas_oracle_shim.Env) (a : Std.I128) (b : Std.I128) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (a : Std.I128) (b : Std.I128) :
   Result Std.I128
   := do
   let o ← lift (I128.checked_add a b)
@@ -369,7 +375,7 @@ def math.fp.checked_add_raw
 /-- [oracle_aeneas::math::fp::checked_sub_nonneg]:
     Source: 'src/../../../../common/src/math/fp.rs', lines 25:0-30:1 -/
 def math.fp.checked_sub_nonneg
-  (env : aeneas_oracle_shim.Env) (a : Std.I128) (b : Std.I128) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (a : Std.I128) (b : Std.I128) :
   Result Std.I128
   := do
   massert (¬ (a < 0#i128))
@@ -567,20 +573,22 @@ def
 /-- [oracle_aeneas::math::fp_core::to_i256_operands]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 15:0-21:1 -/
 def math.fp_core.to_i256_operands
-  (env : aeneas_oracle_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128) :
-  Result (aeneas_oracle_shim.I256 × aeneas_oracle_shim.I256 ×
-    aeneas_oracle_shim.I256)
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
+  Result (oracle_soroban_sdk_aeneas_shim.I256 ×
+    oracle_soroban_sdk_aeneas_shim.I256 × oracle_soroban_sdk_aeneas_shim.I256)
   := do
-  let i ← aeneas_oracle_shim.I256.from_i128 env x
-  let i1 ← aeneas_oracle_shim.I256.from_i128 env y
-  let i2 ← aeneas_oracle_shim.I256.from_i128 env d
+  let i ← oracle_soroban_sdk_aeneas_shim.I256.from_i128 env x
+  let i1 ← oracle_soroban_sdk_aeneas_shim.I256.from_i128 env y
+  let i2 ← oracle_soroban_sdk_aeneas_shim.I256.from_i128 env d
   ok (i, i1, i2)
 
 /-- [oracle_aeneas::math::fp_core::try_mul_div_half_up]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 122:0-143:1
     Visibility: public -/
 def math.fp_core.try_mul_div_half_up
-  (env : aeneas_oracle_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result (Option Std.I128)
   := do
   if x < 0#i128
@@ -601,11 +609,11 @@ def math.fp_core.try_mul_div_half_up
         match o1 with
         | none =>
           let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
-          let i ← aeneas_oracle_shim.I256.mul x256 y256
-          let i1 ← aeneas_oracle_shim.I256.from_i128 env half
-          let i2 ← aeneas_oracle_shim.I256.add i i1
-          let i3 ← aeneas_oracle_shim.I256.div i2 d256
-          aeneas_oracle_shim.I256.to_i128 i3
+          let i ← oracle_soroban_sdk_aeneas_shim.I256.mul x256 y256
+          let i1 ← oracle_soroban_sdk_aeneas_shim.I256.from_i128 env half
+          let i2 ← oracle_soroban_sdk_aeneas_shim.I256.add i i1
+          let i3 ← oracle_soroban_sdk_aeneas_shim.I256.div i2 d256
+          oracle_soroban_sdk_aeneas_shim.I256.to_i128 i3
         | some biased => let i ← biased / d
                          ok (some i)
 
@@ -629,14 +637,15 @@ def math.fp_core.mul_div_half_up.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 /-- [oracle_aeneas::math::fp_core::require_nonzero_divisor]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 26:0-30:1 -/
 def math.fp_core.require_nonzero_divisor
-  (env : aeneas_oracle_shim.Env) (d : Std.I128) : Result Unit := do
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (d : Std.I128) : Result Unit := do
   massert (¬ (d = 0#i128))
 
 /-- [oracle_aeneas::math::fp_core::mul_div_half_up]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 108:0-118:1
     Visibility: public -/
 def math.fp_core.mul_div_half_up
-  (env : aeneas_oracle_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env d
@@ -652,7 +661,8 @@ def math.fp_core.mul_div_half_up
     Source: 'src/../../../../common/src/math/fp.rs', lines 55:4-57:5
     Visibility: public -/
 def math.fp.Ray.mul
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -663,7 +673,8 @@ def math.fp.Ray.mul
     Source: 'src/../../../../common/src/math/fp.rs', lines 60:4-62:5
     Visibility: public -/
 def math.fp.Ray.try_mul
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result (Option math.fp.Ray)
   := do
   let o ←
@@ -676,7 +687,8 @@ def math.fp.Ray.try_mul
     Source: 'src/../../../../common/src/math/fp.rs', lines 65:4-67:5
     Visibility: public -/
 def math.fp.Ray.div
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -687,7 +699,8 @@ def math.fp.Ray.div
     Source: 'src/../../../../common/src/math/fp.rs', lines 70:4-72:5
     Visibility: public -/
 def math.fp.Ray.try_div
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result (Option math.fp.Ray)
   := do
   let o ←
@@ -714,10 +727,11 @@ def math.fp_core.to_i128.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
 /-- [oracle_aeneas::math::fp_core::to_i128]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 336:0-339:1 -/
 def math.fp_core.to_i128
-  (env : aeneas_oracle_shim.Env) (val : aeneas_oracle_shim.I256) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (val : oracle_soroban_sdk_aeneas_shim.I256) :
   Result Std.I128
   := do
-  let o ← aeneas_oracle_shim.I256.to_i128 val
+  let o ← oracle_soroban_sdk_aeneas_shim.I256.to_i128 val
   core.option.Option.unwrap_or_else
     math.fp_core.to_i128.closure.Insts.CoreOpsFunctionFnOnceTupleI128 o env
 
@@ -781,31 +795,34 @@ def math.fp_core.quotient_is_nonnegative
 /-- [oracle_aeneas::math::fp_core::div_floor_i256]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 69:0-80:1 -/
 def math.fp_core.div_floor_i256
-  (env : aeneas_oracle_shim.Env) (p : aeneas_oracle_shim.I256)
-  (d : aeneas_oracle_shim.I256) (nonneg : Bool) :
-  Result aeneas_oracle_shim.I256
+  (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (p : oracle_soroban_sdk_aeneas_shim.I256)
+  (d : oracle_soroban_sdk_aeneas_shim.I256) (nonneg : Bool) :
+  Result oracle_soroban_sdk_aeneas_shim.I256
   := do
   if nonneg
-  then aeneas_oracle_shim.I256.div p d
+  then oracle_soroban_sdk_aeneas_shim.I256.div p d
   else
-    let zero ← aeneas_oracle_shim.I256.from_i128 env 0#i128
-    let quotient ← aeneas_oracle_shim.I256.div p d
-    let i ← aeneas_oracle_shim.I256.rem_euclid p d
+    let zero ← oracle_soroban_sdk_aeneas_shim.I256.from_i128 env 0#i128
+    let quotient ← oracle_soroban_sdk_aeneas_shim.I256.div p d
+    let i ← oracle_soroban_sdk_aeneas_shim.I256.rem_euclid p d
     let b ←
       core.cmp.PartialEq.ne.trait_default
-        aeneas_oracle_shim.I256.Insts.CoreCmpPartialEqI256 i zero
+        oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256 i zero
     if b
     then
       let b1 ←
         core.cmp.PartialOrd.lt.trait_default
-          aeneas_oracle_shim.I256.Insts.CoreCmpPartialOrdI256 p zero
+          oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 p
+          zero
       let b2 ←
         core.cmp.PartialOrd.lt.trait_default
-          aeneas_oracle_shim.I256.Insts.CoreCmpPartialOrdI256 d zero
+          oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 d
+          zero
       if b1 != b2
       then
-        let i1 ← aeneas_oracle_shim.I256.from_i128 env 1#i128
-        aeneas_oracle_shim.I256.sub quotient i1
+        let i1 ← oracle_soroban_sdk_aeneas_shim.I256.from_i128 env 1#i128
+        oracle_soroban_sdk_aeneas_shim.I256.sub quotient i1
       else ok quotient
     else ok quotient
 
@@ -813,7 +830,8 @@ def math.fp_core.div_floor_i256
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 148:0-159:1
     Visibility: public -/
 def math.fp_core.mul_div_floor
-  (env : aeneas_oracle_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env d
@@ -826,7 +844,7 @@ def math.fp_core.mul_div_floor
   | none =>
     let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
     let nonneg ← math.fp_core.quotient_is_nonnegative x y d
-    let i ← aeneas_oracle_shim.I256.mul x256 y256
+    let i ← oracle_soroban_sdk_aeneas_shim.I256.mul x256 y256
     let i1 ← math.fp_core.div_floor_i256 env i d256 nonneg
     math.fp_core.to_i128 env i1
   | some quotient => ok quotient
@@ -835,7 +853,8 @@ def math.fp_core.mul_div_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 75:4-77:5
     Visibility: public -/
 def math.fp.Ray.div_floor
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -867,7 +886,8 @@ def
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 216:0-237:1
     Visibility: public -/
 def math.fp_core.mul_div_floor_saturating
-  (env : aeneas_oracle_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env d
@@ -879,10 +899,10 @@ def math.fp_core.mul_div_floor_saturating
   match o1 with
   | none =>
     let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
-    let i ← aeneas_oracle_shim.I256.mul x256 y256
+    let i ← oracle_soroban_sdk_aeneas_shim.I256.mul x256 y256
     let b ← math.fp_core.quotient_is_nonnegative x y d
     let i1 ← math.fp_core.div_floor_i256 env i d256 b
-    let o2 ← aeneas_oracle_shim.I256.to_i128 i1
+    let o2 ← oracle_soroban_sdk_aeneas_shim.I256.to_i128 i1
     let b1 ← math.fp_core.quotient_is_negative x y d
     let i2 ← if b1
                then ok core.num.I128.MIN
@@ -894,7 +914,8 @@ def math.fp_core.mul_div_floor_saturating
     Source: 'src/../../../../common/src/math/fp.rs', lines 80:4-82:5
     Visibility: public -/
 def math.fp.Ray.div_floor_saturating
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -921,7 +942,8 @@ def math.fp.Ray.mul_int.closure.Insts.CoreOpsFunctionFnOnceTupleI128 :
     Source: 'src/../../../../common/src/math/fp.rs', lines 85:4-90:5
     Visibility: public -/
 def math.fp.Ray.mul_int
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (multiplier : Std.I128) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (multiplier : Std.I128) :
   Result math.fp.Ray
   := do
   let o ← lift (I128.checked_mul self multiplier)
@@ -934,8 +956,8 @@ def math.fp.Ray.mul_int
     Source: 'src/../../../../common/src/math/fp.rs', lines 93:4-100:5
     Visibility: public -/
 def math.fp.Ray.mul_ray_ratio
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (numerator : math.fp.Ray)
-  (denominator : math.fp.Ray) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (numerator : math.fp.Ray) (denominator : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.mul_div_half_up env self numerator denominator
@@ -945,8 +967,8 @@ def math.fp.Ray.mul_ray_ratio
     Source: 'src/../../../../common/src/math/fp.rs', lines 104:4-116:5
     Visibility: public -/
 def math.fp.Ray.mul_ray_ratio_floor_saturating
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (numerator : math.fp.Ray)
-  (denominator : math.fp.Ray) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (numerator : math.fp.Ray) (denominator : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -957,8 +979,8 @@ def math.fp.Ray.mul_ray_ratio_floor_saturating
     Source: 'src/../../../../common/src/math/fp.rs', lines 119:4-126:5
     Visibility: public -/
 def math.fp.Ray.mul_wad_ratio_floor
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (numerator : math.fp.Wad)
-  (denominator : math.fp.Wad) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (numerator : math.fp.Wad) (denominator : math.fp.Wad) :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.mul_div_floor env self numerator denominator
@@ -1006,16 +1028,17 @@ def
 /-- [oracle_aeneas::math::fp_core::div_ceil_i256]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 83:0-97:1 -/
 def math.fp_core.div_ceil_i256
-  (env : aeneas_oracle_shim.Env) (p : aeneas_oracle_shim.I256)
-  (d : aeneas_oracle_shim.I256) (nonneg : Bool) :
-  Result aeneas_oracle_shim.I256
+  (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (p : oracle_soroban_sdk_aeneas_shim.I256)
+  (d : oracle_soroban_sdk_aeneas_shim.I256) (nonneg : Bool) :
+  Result oracle_soroban_sdk_aeneas_shim.I256
   := do
-  let zero ← aeneas_oracle_shim.I256.from_i128 env 0#i128
-  let quotient ← aeneas_oracle_shim.I256.div p d
-  let i ← aeneas_oracle_shim.I256.rem_euclid p d
+  let zero ← oracle_soroban_sdk_aeneas_shim.I256.from_i128 env 0#i128
+  let quotient ← oracle_soroban_sdk_aeneas_shim.I256.div p d
+  let i ← oracle_soroban_sdk_aeneas_shim.I256.rem_euclid p d
   let remainder_is_nonzero ←
     core.cmp.PartialEq.ne.trait_default
-      aeneas_oracle_shim.I256.Insts.CoreCmpPartialEqI256 i zero
+      oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialEqI256 i zero
   let round_up ←
     if nonneg
     then ok remainder_is_nonzero
@@ -1025,23 +1048,26 @@ def math.fp_core.div_ceil_i256
         do
         let b ←
           core.cmp.PartialOrd.lt.trait_default
-            aeneas_oracle_shim.I256.Insts.CoreCmpPartialOrdI256 p zero
+            oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 p
+            zero
         let b1 ←
           core.cmp.PartialOrd.lt.trait_default
-            aeneas_oracle_shim.I256.Insts.CoreCmpPartialOrdI256 d zero
+            oracle_soroban_sdk_aeneas_shim.I256.Insts.CoreCmpPartialOrdI256 d
+            zero
         ok (b = b1)
       else ok false
   if round_up
   then
-    let i1 ← aeneas_oracle_shim.I256.from_i128 env 1#i128
-    aeneas_oracle_shim.I256.add quotient i1
+    let i1 ← oracle_soroban_sdk_aeneas_shim.I256.from_i128 env 1#i128
+    oracle_soroban_sdk_aeneas_shim.I256.add quotient i1
   else ok quotient
 
 /-- [oracle_aeneas::math::fp_core::mul_div_ceil]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 200:0-211:1
     Visibility: public -/
 def math.fp_core.mul_div_ceil
-  (env : aeneas_oracle_shim.Env) (x : Std.I128) (y : Std.I128) (d : Std.I128) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
+  (d : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env d
@@ -1054,7 +1080,7 @@ def math.fp_core.mul_div_ceil
   | none =>
     let (x256, y256, d256) ← math.fp_core.to_i256_operands env x y d
     let nonneg ← math.fp_core.quotient_is_nonnegative x y d
-    let i ← aeneas_oracle_shim.I256.mul x256 y256
+    let i ← oracle_soroban_sdk_aeneas_shim.I256.mul x256 y256
     let i1 ← math.fp_core.div_ceil_i256 env i d256 nonneg
     math.fp_core.to_i128 env i1
   | some quotient => ok quotient
@@ -1063,7 +1089,8 @@ def math.fp_core.mul_div_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 129:4-131:5
     Visibility: public -/
 def math.fp.Ray.div_ceil
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -1074,7 +1101,7 @@ def math.fp.Ray.div_ceil
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 315:0-332:1
     Visibility: public -/
 def math.fp_core.div_by_int_half_up
-  (env : aeneas_oracle_shim.Env) (a : Std.I128) (b : Std.I128) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (a : Std.I128) (b : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.require_nonzero_divisor env b
@@ -1096,7 +1123,8 @@ def math.fp_core.div_by_int_half_up
     Source: 'src/../../../../common/src/math/fp.rs', lines 134:4-136:5
     Visibility: public -/
 def math.fp.Ray.div_by_int
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (n : Std.I128) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (n : Std.I128) :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.div_by_int_half_up env self n
@@ -1106,7 +1134,8 @@ def math.fp.Ray.div_by_int
     Source: 'src/../../../../common/src/math/fp.rs', lines 139:4-141:5
     Visibility: public -/
 def math.fp.Ray.mul_floor
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -1117,7 +1146,8 @@ def math.fp.Ray.mul_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 144:4-146:5
     Visibility: public -/
 def math.fp.Ray.mul_ceil
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (other : math.fp.Ray) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -1128,8 +1158,8 @@ def math.fp.Ray.mul_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 149:4-151:5
     Visibility: public -/
 def math.fp.Ray.mul_ratio_ceil
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (numerator : Std.I128)
-  (denominator : Std.I128) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (numerator : Std.I128) (denominator : Std.I128) :
   Result math.fp.Ray
   := do
   let i ← math.fp_core.mul_div_ceil env self numerator denominator
@@ -1263,8 +1293,8 @@ def math.fp_core.rescale.closure.Insts.CoreOpsFunctionFnOnceTupleI128OptionI128
 def math.fp_core.rescale
   {T0 : Type _} (coreopsfunctionFnT0PairI128OptionI128I128Inst :
   core.ops.function.Fn T0 (Std.I128 × (Option Std.I128)) Std.I128)
-  (env : aeneas_oracle_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) (round_down : T0) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) (round_down : T0) :
   Result Std.I128
   := do
   if from_decimals = to_decimals
@@ -1288,8 +1318,8 @@ def math.fp_core.rescale
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 270:0-276:1
     Visibility: public -/
 def math.fp_core.rescale_half_up
-  (env : aeneas_oracle_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale
@@ -1300,7 +1330,7 @@ def math.fp_core.rescale_half_up
     Source: 'src/../../../../common/src/math/fp.rs', lines 154:4-161:5
     Visibility: public -/
 def math.fp.Ray.to_wad
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1388,8 +1418,8 @@ def
 /-- [oracle_aeneas::math::fp_core::rescale_floor]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 282:0-288:1 -/
 def math.fp_core.rescale_floor
-  (env : aeneas_oracle_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale
@@ -1399,7 +1429,7 @@ def math.fp_core.rescale_floor
 /-- [oracle_aeneas::math::fp::{oracle_aeneas::math::fp::Ray}::to_wad_floor]:
     Source: 'src/../../../../common/src/math/fp.rs', lines 164:4-171:5 -/
 def math.fp.Ray.to_wad_floor
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1495,8 +1525,8 @@ def
 /-- [oracle_aeneas::math::fp_core::rescale_ceil]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 295:0-309:1 -/
 def math.fp_core.rescale_ceil
-  (env : aeneas_oracle_shim.Env) (a : Std.I128) (from_decimals : Std.U32)
-  (to_decimals : Std.U32) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (a : Std.I128)
+  (from_decimals : Std.U32) (to_decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale
@@ -1506,7 +1536,7 @@ def math.fp_core.rescale_ceil
 /-- [oracle_aeneas::math::fp::{oracle_aeneas::math::fp::Ray}::to_wad_ceil]:
     Source: 'src/../../../../common/src/math/fp.rs', lines 174:4-181:5 -/
 def math.fp.Ray.to_wad_ceil
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1518,7 +1548,7 @@ def math.fp.Ray.to_wad_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 184:4-186:5
     Visibility: public -/
 def math.fp.Ray.to_asset
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env)
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
   (asset_decimals : Std.U32) :
   Result Std.I128
   := do
@@ -1529,7 +1559,7 @@ def math.fp.Ray.to_asset
     Source: 'src/../../../../common/src/math/fp.rs', lines 189:4-191:5
     Visibility: public -/
 def math.fp.Ray.to_asset_floor
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env)
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
   (asset_decimals : Std.U32) :
   Result Std.I128
   := do
@@ -1540,7 +1570,7 @@ def math.fp.Ray.to_asset_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 194:4-196:5
     Visibility: public -/
 def math.fp.Ray.to_asset_ceil
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env)
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
   (asset_decimals : Std.U32) :
   Result Std.I128
   := do
@@ -1551,7 +1581,7 @@ def math.fp.Ray.to_asset_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 199:4-201:5
     Visibility: public -/
 def math.fp.Ray.from_fraction
-  (env : aeneas_oracle_shim.Env) (numerator : Std.I128)
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (numerator : Std.I128)
   (denominator : Std.I128) :
   Result math.fp.Ray
   := do
@@ -1564,8 +1594,8 @@ def math.fp.Ray.from_fraction
     Source: 'src/../../../../common/src/math/fp.rs', lines 204:4-211:5
     Visibility: public -/
 def math.fp.Ray.from_asset
-  (env : aeneas_oracle_shim.Env) (amount : Std.I128) (asset_decimals : Std.U32)
-  :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (asset_decimals : Std.U32) :
   Result math.fp.Ray
   := do
   let i ←
@@ -1577,7 +1607,8 @@ def math.fp.Ray.from_asset
     Source: 'src/../../../../common/src/math/fp.rs', lines 215:4-217:5
     Visibility: public -/
 def math.fp.Ray.checked_sub
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (rhs : math.fp.Ray) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp.checked_sub_nonneg env self rhs
@@ -1587,7 +1618,8 @@ def math.fp.Ray.checked_sub
     Source: 'src/../../../../common/src/math/fp.rs', lines 220:4-222:5
     Visibility: public -/
 def math.fp.Ray.checked_add
-  (self : math.fp.Ray) (env : aeneas_oracle_shim.Env) (rhs : math.fp.Ray) :
+  (self : math.fp.Ray) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp.checked_add_raw env self rhs
@@ -1781,7 +1813,8 @@ def P.Insts.CoreOpsFunctionFnOnceTupleWadI128 : core.ops.function.FnOnce
     Source: 'src/../../../../common/src/math/fp.rs', lines 249:4-251:5
     Visibility: public -/
 def math.fp.Wad.mul
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1792,7 +1825,8 @@ def math.fp.Wad.mul
     Source: 'src/../../../../common/src/math/fp.rs', lines 255:4-257:5
     Visibility: public -/
 def math.fp.Wad.try_mul
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result (Option math.fp.Wad)
   := do
   let o ←
@@ -1805,7 +1839,8 @@ def math.fp.Wad.try_mul
     Source: 'src/../../../../common/src/math/fp.rs', lines 260:4-262:5
     Visibility: public -/
 def math.fp.Wad.div
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1816,7 +1851,8 @@ def math.fp.Wad.div
     Source: 'src/../../../../common/src/math/fp.rs', lines 265:4-267:5
     Visibility: public -/
 def math.fp.Wad.div_floor
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1827,7 +1863,8 @@ def math.fp.Wad.div_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 270:4-272:5
     Visibility: public -/
 def math.fp.Wad.div_ceil
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1838,7 +1875,8 @@ def math.fp.Wad.div_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 276:4-278:5
     Visibility: public -/
 def math.fp.Wad.div_floor_saturating
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1850,7 +1888,8 @@ def math.fp.Wad.div_floor_saturating
     Source: 'src/../../../../common/src/math/fp.rs', lines 281:4-283:5
     Visibility: public -/
 def math.fp.Wad.mul_floor
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1861,7 +1900,8 @@ def math.fp.Wad.mul_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 286:4-288:5
     Visibility: public -/
 def math.fp.Wad.mul_floor_saturating
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1873,8 +1913,8 @@ def math.fp.Wad.mul_floor_saturating
     Source: 'src/../../../../common/src/math/fp.rs', lines 291:4-293:5
     Visibility: public -/
 def math.fp.Wad.mul_ratio_floor
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (numerator : Std.I128)
-  (denominator : Std.I128) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (numerator : Std.I128) (denominator : Std.I128) :
   Result math.fp.Wad
   := do
   let i ← math.fp_core.mul_div_floor env self numerator denominator
@@ -1884,7 +1924,8 @@ def math.fp.Wad.mul_ratio_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 296:4-298:5
     Visibility: public -/
 def math.fp.Wad.div_by_int_floor
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (divisor : Std.I128) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (divisor : Std.I128) :
   Result math.fp.Wad
   := do
   let i ← math.fp_core.mul_div_floor env self 1#i128 divisor
@@ -1894,7 +1935,7 @@ def math.fp.Wad.div_by_int_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 301:4-303:5
     Visibility: public -/
 def math.fp.Wad.apply_ratio_to_amount_floor
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env)
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
   (denominator : math.fp.Wad) (amount : Std.I128) :
   Result Std.I128
   := do
@@ -1904,8 +1945,8 @@ def math.fp.Wad.apply_ratio_to_amount_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 307:4-310:5
     Visibility: public -/
 def math.fp.Wad.try_value_of_token
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (amount : Std.I128)
-  (decimals : Std.U32) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (amount : Std.I128) (decimals : Std.U32) :
   Result (Option math.fp.Wad)
   := do
   let o ← core.num.I128.checked_pow 10#i128 decimals
@@ -1950,7 +1991,8 @@ def math.fp.Wad.try_from_token_upscale
     Source: 'src/../../../../common/src/math/fp.rs', lines 322:4-324:5
     Visibility: public -/
 def math.fp.Wad.mul_ceil
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (other : math.fp.Wad) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1961,7 +2003,8 @@ def math.fp.Wad.mul_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 327:4-334:5
     Visibility: public -/
 def math.fp.Wad.from_token
-  (env : aeneas_oracle_shim.Env) (amount : Std.I128) (decimals : Std.U32) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (amount : Std.I128)
+  (decimals : Std.U32) :
   Result math.fp.Wad
   := do
   let i ←
@@ -1973,7 +2016,8 @@ def math.fp.Wad.from_token
     Source: 'src/../../../../common/src/math/fp.rs', lines 337:4-339:5
     Visibility: public -/
 def math.fp.Wad.to_token
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (decimals : Std.U32) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale_half_up env self
@@ -1983,7 +2027,8 @@ def math.fp.Wad.to_token
     Source: 'src/../../../../common/src/math/fp.rs', lines 342:4-344:5
     Visibility: public -/
 def math.fp.Wad.to_token_floor
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (decimals : Std.U32) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (decimals : Std.U32) :
   Result Std.I128
   := do
   math.fp_core.rescale_floor env self constants.production.shared.WAD_DECIMALS
@@ -1993,7 +2038,7 @@ def math.fp.Wad.to_token_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 347:4-354:5
     Visibility: public -/
 def math.fp.Wad.to_ray
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env) :
   Result math.fp.Ray
   := do
   let i ←
@@ -2006,7 +2051,7 @@ def math.fp.Wad.to_ray
     Source: 'src/../../../../common/src/math/fp.rs', lines 358:4-360:5
     Visibility: public -/
 def math.fp.Wad.to_ray_saturating
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env) :
   Result math.fp.Ray
   := do
   let i ←
@@ -2018,7 +2063,8 @@ def math.fp.Wad.to_ray_saturating
     Source: 'src/../../../../common/src/math/fp.rs', lines 363:4-365:5
     Visibility: public -/
 def math.fp.Wad.checked_add
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (rhs : math.fp.Wad) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ← math.fp.checked_add_raw env self rhs
@@ -2028,7 +2074,8 @@ def math.fp.Wad.checked_add
     Source: 'src/../../../../common/src/math/fp.rs', lines 369:4-371:5
     Visibility: public -/
 def math.fp.Wad.checked_sub
-  (self : math.fp.Wad) (env : aeneas_oracle_shim.Env) (rhs : math.fp.Wad) :
+  (self : math.fp.Wad) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let i ← math.fp.checked_sub_nonneg env self rhs
@@ -2205,7 +2252,8 @@ def math.fp.Bps.raw (self : math.fp.Bps) : Result Std.I128 := do
     Source: 'src/../../../../common/src/math/fp.rs', lines 397:4-399:5
     Visibility: public -/
 def math.fp.Bps.div
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (other : math.fp.Bps) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Bps) :
   Result math.fp.Bps
   := do
   let i ←
@@ -2216,7 +2264,8 @@ def math.fp.Bps.div
     Source: 'src/../../../../common/src/math/fp.rs', lines 402:4-404:5
     Visibility: public -/
 def math.fp.Bps.div_floor
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (other : math.fp.Bps) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Bps) :
   Result math.fp.Bps
   := do
   let i ←
@@ -2227,7 +2276,8 @@ def math.fp.Bps.div_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 407:4-409:5
     Visibility: public -/
 def math.fp.Bps.mul
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (other : math.fp.Bps) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (other : math.fp.Bps) :
   Result math.fp.Bps
   := do
   let i ←
@@ -2238,7 +2288,8 @@ def math.fp.Bps.mul
     Source: 'src/../../../../common/src/math/fp.rs', lines 412:4-414:5
     Visibility: public -/
 def math.fp.Bps.mul_wad
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (factor : math.fp.Wad) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (factor : math.fp.Wad) :
   Result math.fp.Bps
   := do
   let i ←
@@ -2250,7 +2301,7 @@ def math.fp.Bps.mul_wad
     Source: 'src/../../../../common/src/math/fp.rs', lines 417:4-419:5
     Visibility: public -/
 def math.fp.Bps.from_fraction_floor
-  (env : aeneas_oracle_shim.Env) (numerator : math.fp.Wad)
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (numerator : math.fp.Wad)
   (denominator : math.fp.Wad) :
   Result math.fp.Bps
   := do
@@ -2263,7 +2314,7 @@ def math.fp.Bps.from_fraction_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 422:4-424:5
     Visibility: public -/
 def math.fp.Bps.from_fraction_ceil
-  (env : aeneas_oracle_shim.Env) (numerator : math.fp.Wad)
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (numerator : math.fp.Wad)
   (denominator : math.fp.Wad) :
   Result math.fp.Bps
   := do
@@ -2276,7 +2327,7 @@ def math.fp.Bps.from_fraction_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 427:4-429:5
     Visibility: public -/
 def math.fp.Bps.try_from_fraction
-  (env : aeneas_oracle_shim.Env) (numerator : math.fp.Wad)
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (numerator : math.fp.Wad)
   (denominator : math.fp.Wad) :
   Result (Option math.fp.Bps)
   := do
@@ -2290,7 +2341,7 @@ def math.fp.Bps.try_from_fraction
     Source: 'src/../../../../common/src/math/fp.rs', lines 432:4-434:5
     Visibility: public -/
 def math.fp.Bps.from_weighted_sum
-  (env : aeneas_oracle_shim.Env) (weighted_sum : Std.I128)
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (weighted_sum : Std.I128)
   (weight : math.fp.Wad) :
   Result math.fp.Bps
   := do
@@ -2321,7 +2372,7 @@ def
 /-- [oracle_aeneas::math::fp_core::mul_add_div_rem_nonnegative]:
     Source: 'src/../../../../common/src/math/fp_core.rs', lines 168:0-195:1 -/
 def math.fp_core.mul_add_div_rem_nonnegative
-  (env : aeneas_oracle_shim.Env) (x : Std.I128) (y : Std.I128)
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (x : Std.I128) (y : Std.I128)
   (carry : Std.I128) (d : Std.I128) :
   Result (Std.I128 × Std.I128)
   := do
@@ -2337,15 +2388,15 @@ def math.fp_core.mul_add_div_rem_nonnegative
       o carry
   match o1 with
   | none =>
-    let i ← aeneas_oracle_shim.I256.from_i128 env x
-    let i1 ← aeneas_oracle_shim.I256.from_i128 env y
-    let i2 ← aeneas_oracle_shim.I256.mul i i1
-    let i3 ← aeneas_oracle_shim.I256.from_i128 env carry
-    let numerator ← aeneas_oracle_shim.I256.add i2 i3
-    let divisor ← aeneas_oracle_shim.I256.from_i128 env d
-    let i4 ← aeneas_oracle_shim.I256.div numerator divisor
+    let i ← oracle_soroban_sdk_aeneas_shim.I256.from_i128 env x
+    let i1 ← oracle_soroban_sdk_aeneas_shim.I256.from_i128 env y
+    let i2 ← oracle_soroban_sdk_aeneas_shim.I256.mul i i1
+    let i3 ← oracle_soroban_sdk_aeneas_shim.I256.from_i128 env carry
+    let numerator ← oracle_soroban_sdk_aeneas_shim.I256.add i2 i3
+    let divisor ← oracle_soroban_sdk_aeneas_shim.I256.from_i128 env d
+    let i4 ← oracle_soroban_sdk_aeneas_shim.I256.div numerator divisor
     let i5 ← math.fp_core.to_i128 env i4
-    let i6 ← aeneas_oracle_shim.I256.rem_euclid numerator divisor
+    let i6 ← oracle_soroban_sdk_aeneas_shim.I256.rem_euclid numerator divisor
     let i7 ← math.fp_core.to_i128 env i6
     ok (i5, i7)
   | some numerator =>
@@ -2357,7 +2408,8 @@ def math.fp_core.mul_add_div_rem_nonnegative
     Source: 'src/../../../../common/src/math/fp.rs', lines 521:4-523:5
     Visibility: public -/
 def math.fp.Bps.checked_add
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (rhs : math.fp.Bps) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Bps) :
   Result math.fp.Bps
   := do
   let i ← math.fp.checked_add_raw env self rhs
@@ -2367,9 +2419,9 @@ def math.fp.Bps.checked_add
     Source: 'src/../../../../common/src/math/fp.rs', lines 439:4-455:5
     Visibility: public -/
 def math.fp.Bps.add_weighted_term
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (rate : math.fp.Bps)
-  (weight : math.fp.Wad) (total_weight : math.fp.Wad) (remainder : math.fp.Wad)
-  :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (rate : math.fp.Bps) (weight : math.fp.Wad) (total_weight : math.fp.Wad)
+  (remainder : math.fp.Wad) :
   Result (math.fp.Bps × math.fp.Wad)
   := do
   let (quotient, remainder1) ←
@@ -2382,8 +2434,8 @@ def math.fp.Bps.add_weighted_term
     Source: 'src/../../../../common/src/math/fp.rs', lines 459:4-468:5
     Visibility: public -/
 def math.fp.Bps.round_weighted_remainder
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (remainder : math.fp.Wad)
-  (divisor : math.fp.Wad) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (remainder : math.fp.Wad) (divisor : math.fp.Wad) :
   Result math.fp.Bps
   := do
   massert (¬ (remainder < 0#i128))
@@ -2400,7 +2452,7 @@ def math.fp.Bps.round_weighted_remainder
     Source: 'src/../../../../common/src/math/fp.rs', lines 471:4-473:5
     Visibility: public -/
 def math.fp.Bps.to_wad
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env) :
   Result math.fp.Wad
   := do
   let i ←
@@ -2412,7 +2464,8 @@ def math.fp.Bps.to_wad
     Source: 'src/../../../../common/src/math/fp.rs', lines 476:4-478:5
     Visibility: public -/
 def math.fp.Bps.apply_to
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (amount : Std.I128) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (amount : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.mul_div_half_up env amount self constants.production.shared.BPS
@@ -2421,7 +2474,8 @@ def math.fp.Bps.apply_to
     Source: 'src/../../../../common/src/math/fp.rs', lines 481:4-483:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ceil
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (amount : Std.I128) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (amount : Std.I128) :
   Result Std.I128
   := do
   math.fp_core.mul_div_ceil env amount self constants.production.shared.BPS
@@ -2430,7 +2484,8 @@ def math.fp.Bps.apply_to_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 486:4-488:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ray_ceil
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (value : math.fp.Ray) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (value : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ←
@@ -2441,7 +2496,8 @@ def math.fp.Bps.apply_to_ray_ceil
     Source: 'src/../../../../common/src/math/fp.rs', lines 492:4-499:5
     Visibility: public -/
 def math.fp.Bps.flash_loan_fee_on
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (amount : Std.I128) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (amount : Std.I128) :
   Result Std.I128
   := do
   let fee_amount ← math.fp.Bps.apply_to self env amount
@@ -2456,7 +2512,8 @@ def math.fp.Bps.flash_loan_fee_on
     Source: 'src/../../../../common/src/math/fp.rs', lines 502:4-506:5
     Visibility: public -/
 def math.fp.Bps.apply_to_wad
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (value : math.fp.Wad) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (value : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let ratio ← math.fp.Bps.to_wad self env
@@ -2466,7 +2523,8 @@ def math.fp.Bps.apply_to_wad
     Source: 'src/../../../../common/src/math/fp.rs', lines 509:4-513:5
     Visibility: public -/
 def math.fp.Bps.apply_to_wad_floor
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (value : math.fp.Wad) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (value : math.fp.Wad) :
   Result math.fp.Wad
   := do
   let ratio ← math.fp.Bps.to_wad self env
@@ -2476,7 +2534,8 @@ def math.fp.Bps.apply_to_wad_floor
     Source: 'src/../../../../common/src/math/fp.rs', lines 516:4-518:5
     Visibility: public -/
 def math.fp.Bps.apply_to_ray
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (value : math.fp.Ray) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (value : math.fp.Ray) :
   Result math.fp.Ray
   := do
   let i ← math.fp.Ray.raw value
@@ -2488,7 +2547,8 @@ def math.fp.Bps.apply_to_ray
     Source: 'src/../../../../common/src/math/fp.rs', lines 527:4-529:5
     Visibility: public -/
 def math.fp.Bps.checked_sub
-  (self : math.fp.Bps) (env : aeneas_oracle_shim.Env) (rhs : math.fp.Bps) :
+  (self : math.fp.Bps) (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (rhs : math.fp.Bps) :
   Result math.fp.Bps
   := do
   let i ← math.fp.checked_sub_nonneg env self rhs
@@ -2499,20 +2559,22 @@ def math.fp.Bps.checked_sub
     Visibility: public -/
 @[rust_loop_body]
 def oracle.lp.isqrt_of_product_loop.body
-  (n : aeneas_oracle_shim.U256) (two : aeneas_oracle_shim.U256)
-  (x : aeneas_oracle_shim.U256) (y : aeneas_oracle_shim.U256) :
-  Result (ControlFlow (aeneas_oracle_shim.U256 × aeneas_oracle_shim.U256)
-    aeneas_oracle_shim.U256)
+  (n : oracle_soroban_sdk_aeneas_shim.U256)
+  (two : oracle_soroban_sdk_aeneas_shim.U256)
+  (x : oracle_soroban_sdk_aeneas_shim.U256)
+  (y : oracle_soroban_sdk_aeneas_shim.U256) :
+  Result (ControlFlow (oracle_soroban_sdk_aeneas_shim.U256 ×
+    oracle_soroban_sdk_aeneas_shim.U256) oracle_soroban_sdk_aeneas_shim.U256)
   := do
   let b ←
     core.cmp.PartialOrd.lt.trait_default
-      aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256 y x
+      oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256 y x
   if b
   then
-    let x1 ← aeneas_oracle_shim.U256.Insts.CoreCloneClone.clone y
-    let u ← aeneas_oracle_shim.U256.div n x1
-    let u1 ← aeneas_oracle_shim.U256.add x1 u
-    let y1 ← aeneas_oracle_shim.U256.div u1 two
+    let x1 ← oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCloneClone.clone y
+    let u ← oracle_soroban_sdk_aeneas_shim.U256.div n x1
+    let u1 ← oracle_soroban_sdk_aeneas_shim.U256.add x1 u
+    let y1 ← oracle_soroban_sdk_aeneas_shim.U256.div u1 two
     ok (cont (x1, y1))
   else ok (done x)
 
@@ -2521,9 +2583,11 @@ def oracle.lp.isqrt_of_product_loop.body
     Visibility: public -/
 @[rust_loop]
 def oracle.lp.isqrt_of_product_loop
-  (n : aeneas_oracle_shim.U256) (two : aeneas_oracle_shim.U256)
-  (x : aeneas_oracle_shim.U256) (y : aeneas_oracle_shim.U256) :
-  Result aeneas_oracle_shim.U256
+  (n : oracle_soroban_sdk_aeneas_shim.U256)
+  (two : oracle_soroban_sdk_aeneas_shim.U256)
+  (x : oracle_soroban_sdk_aeneas_shim.U256)
+  (y : oracle_soroban_sdk_aeneas_shim.U256) :
+  Result oracle_soroban_sdk_aeneas_shim.U256
   := do
   loop
     (fun (x1, y1) => oracle.lp.isqrt_of_product_loop.body n two x1 y1)
@@ -2533,30 +2597,30 @@ def oracle.lp.isqrt_of_product_loop
     Source: 'src/../../../../common/src/oracle/lp.rs', lines 13:0-30:1
     Visibility: public -/
 def oracle.lp.isqrt_of_product
-  (env : aeneas_oracle_shim.Env) (a : Std.U128) (b : Std.U128) :
-  Result aeneas_oracle_shim.U256
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (a : Std.U128) (b : Std.U128) :
+  Result oracle_soroban_sdk_aeneas_shim.U256
   := do
-  let u ← aeneas_oracle_shim.U256.from_u128 env a
-  let u1 ← aeneas_oracle_shim.U256.from_u128 env b
-  let n ← aeneas_oracle_shim.U256.mul u u1
-  let one ← aeneas_oracle_shim.U256.from_u32 env 1#u32
+  let u ← oracle_soroban_sdk_aeneas_shim.U256.from_u128 env a
+  let u1 ← oracle_soroban_sdk_aeneas_shim.U256.from_u128 env b
+  let n ← oracle_soroban_sdk_aeneas_shim.U256.mul u u1
+  let one ← oracle_soroban_sdk_aeneas_shim.U256.from_u32 env 1#u32
   let b1 ←
     core.cmp.PartialOrd.le.trait_default
-      aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256 n one
+      oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256 n one
   if b1
   then ok n
   else
-    let two ← aeneas_oracle_shim.U256.from_u32 env 2#u32
+    let two ← oracle_soroban_sdk_aeneas_shim.U256.from_u32 env 2#u32
     let i ← core.num.U128.isqrt a
     let i1 ← lift (core.num.U128.saturating_add i 1#u128)
-    let u2 ← aeneas_oracle_shim.U256.from_u128 env i1
+    let u2 ← oracle_soroban_sdk_aeneas_shim.U256.from_u128 env i1
     let i2 ← core.num.U128.isqrt b
     let i3 ← lift (core.num.U128.saturating_add i2 1#u128)
-    let u3 ← aeneas_oracle_shim.U256.from_u128 env i3
-    let seed ← aeneas_oracle_shim.U256.mul u2 u3
-    let u4 ← aeneas_oracle_shim.U256.div n seed
-    let u5 ← aeneas_oracle_shim.U256.add seed u4
-    let y ← aeneas_oracle_shim.U256.div u5 two
+    let u3 ← oracle_soroban_sdk_aeneas_shim.U256.from_u128 env i3
+    let seed ← oracle_soroban_sdk_aeneas_shim.U256.mul u2 u3
+    let u4 ← oracle_soroban_sdk_aeneas_shim.U256.div n seed
+    let u5 ← oracle_soroban_sdk_aeneas_shim.U256.add seed u4
+    let y ← oracle_soroban_sdk_aeneas_shim.U256.div u5 two
     oracle.lp.isqrt_of_product_loop n two seed y
 
 /-- [oracle_aeneas::oracle::lp::{impl core::clone::Clone for oracle_aeneas::oracle::lp::LpLeg}::clone]:
@@ -2650,8 +2714,10 @@ def oracle.observation.try_amount_to_wad
     Source: 'src/../../../../common/src/oracle/observation.rs', lines 85:0-88:1
     Visibility: public -/
 def oracle.observation.try_u256_to_i128
-  (value : aeneas_oracle_shim.U256) : Result (Option Std.I128) := do
-  let o ← aeneas_oracle_shim.U256.to_u128 value
+  (value : oracle_soroban_sdk_aeneas_shim.U256) :
+  Result (Option Std.I128)
+  := do
+  let o ← oracle_soroban_sdk_aeneas_shim.U256.to_u128 value
   let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
@@ -2665,7 +2731,7 @@ def oracle.observation.try_u256_to_i128
 /-- [oracle_aeneas::oracle::lp::reserve_value_wad]:
     Source: 'src/../../../../common/src/oracle/lp.rs', lines 92:0-97:1 -/
 def oracle.lp.reserve_value_wad
-  (env : aeneas_oracle_shim.Env) (leg : oracle.lp.LpLeg) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (leg : oracle.lp.LpLeg) :
   Result (core.result.Result Std.I128 errors.OracleError)
   := do
   let w ←
@@ -2681,8 +2747,8 @@ def oracle.lp.reserve_value_wad
     Source: 'src/../../../../common/src/oracle/lp.rs', lines 57:0-87:1
     Visibility: public -/
 def oracle.lp.fair_lp_price_wad
-  (env : aeneas_oracle_shim.Env) (a : oracle.lp.LpLeg) (b : oracle.lp.LpLeg)
-  (supply : oracle.lp.LpSupply) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (a : oracle.lp.LpLeg)
+  (b : oracle.lp.LpLeg) (supply : oracle.lp.LpSupply) :
   Result (core.result.Result Std.I128 errors.OracleError)
   := do
   if a.reserve <= 0#i128
@@ -2711,8 +2777,10 @@ def oracle.lp.fair_lp_price_wad
                 let i ← lift (IScalar.hcast .U128 val)
                 let i1 ← lift (IScalar.hcast .U128 val1)
                 let u ← oracle.lp.isqrt_of_product env i i1
-                let u1 ← aeneas_oracle_shim.U256.from_u32 env 2#u32
-                let total_value ← aeneas_oracle_shim.U256.mul u u1
+                let u1 ←
+                  oracle_soroban_sdk_aeneas_shim.U256.from_u32 env 2#u32
+                let total_value ←
+                  oracle_soroban_sdk_aeneas_shim.U256.mul u u1
                 let r2 ←
                   oracle.observation.try_amount_to_wad supply.total_shares
                     supply.decimals
@@ -2726,11 +2794,14 @@ def oracle.lp.fair_lp_price_wad
                     let i2 ←
                       lift (IScalar.hcast .U128
                         constants.production.shared.WAD)
-                    let u2 ← aeneas_oracle_shim.U256.from_u128 env i2
-                    let u3 ← aeneas_oracle_shim.U256.mul total_value u2
+                    let u2 ←
+                      oracle_soroban_sdk_aeneas_shim.U256.from_u128 env i2
+                    let u3 ←
+                      oracle_soroban_sdk_aeneas_shim.U256.mul total_value u2
                     let i3 ← lift (IScalar.hcast .U128 val2)
-                    let u4 ← aeneas_oracle_shim.U256.from_u128 env i3
-                    let fair ← aeneas_oracle_shim.U256.div u3 u4
+                    let u4 ←
+                      oracle_soroban_sdk_aeneas_shim.U256.from_u128 env i3
+                    let fair ← oracle_soroban_sdk_aeneas_shim.U256.div u3 u4
                     let o ← oracle.observation.try_u256_to_i128 fair
                     core.option.Option.ok_or o errors.OracleError.InvalidPrice
                 | core.ops.control_flow.ControlFlow.Break residual =>
@@ -2772,84 +2843,97 @@ def oracle.lp_stable.MAX_NORMALIZED_RESERVE_WAD : Result Std.U128 :=
     Source: 'src/../../../../common/src/oracle/lp_stable.rs', lines 51:4-77:1 -/
 @[rust_loop_body]
 def oracle.lp_stable.solve_stable_d_loop.body
-  (n : aeneas_oracle_shim.U256) (one : aeneas_oracle_shim.U256)
-  (x_smaller : aeneas_oracle_shim.U256) (x_larger : aeneas_oracle_shim.U256)
-  (sum : aeneas_oracle_shim.U256) (ann : aeneas_oracle_shim.U256)
-  (iter : core.ops.range.Range Std.U32) (d : aeneas_oracle_shim.U256) :
+  (n : oracle_soroban_sdk_aeneas_shim.U256)
+  (one : oracle_soroban_sdk_aeneas_shim.U256)
+  (x_smaller : oracle_soroban_sdk_aeneas_shim.U256)
+  (x_larger : oracle_soroban_sdk_aeneas_shim.U256)
+  (sum : oracle_soroban_sdk_aeneas_shim.U256)
+  (ann : oracle_soroban_sdk_aeneas_shim.U256)
+  (iter : core.ops.range.Range Std.U32)
+  (d : oracle_soroban_sdk_aeneas_shim.U256) :
   Result (ControlFlow ((core.ops.range.Range Std.U32) ×
-    aeneas_oracle_shim.U256) (core.result.Result aeneas_oracle_shim.U256
-    errors.OracleError))
+    oracle_soroban_sdk_aeneas_shim.U256) (core.result.Result
+    oracle_soroban_sdk_aeneas_shim.U256 errors.OracleError))
   := do
   let (o, iter1) ←
     core.iter.range.IteratorRange.next core.iter.range.StepU32 iter
   match o with
   | none => ok (done (core.result.Result.Err errors.OracleError.InvalidPrice))
   | some _ =>
-    let u ← aeneas_oracle_shim.U256.mul d d
-    let u1 ← aeneas_oracle_shim.U256.mul x_smaller n
-    let d_p ← aeneas_oracle_shim.U256.div u u1
-    let o1 ← aeneas_oracle_shim.U256.checked_mul d_p d
+    let u ← oracle_soroban_sdk_aeneas_shim.U256.mul d d
+    let u1 ← oracle_soroban_sdk_aeneas_shim.U256.mul x_smaller n
+    let d_p ← oracle_soroban_sdk_aeneas_shim.U256.div u u1
+    let o1 ← oracle_soroban_sdk_aeneas_shim.U256.checked_mul d_p d
     let r ← core.option.Option.ok_or o1 errors.OracleError.InvalidPrice
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r
     match cf with
     | core.ops.control_flow.ControlFlow.Continue val =>
-      let u2 ← aeneas_oracle_shim.U256.mul x_larger n
-      let d_p1 ← aeneas_oracle_shim.U256.div val u2
-      let d_prev ← aeneas_oracle_shim.U256.Insts.CoreCloneClone.clone d
-      let u3 ← aeneas_oracle_shim.U256.mul ann sum
-      let u4 ← aeneas_oracle_shim.U256.mul n d_p1
-      let u5 ← aeneas_oracle_shim.U256.add u3 u4
-      let o2 ← aeneas_oracle_shim.U256.checked_mul u5 d
+      let u2 ← oracle_soroban_sdk_aeneas_shim.U256.mul x_larger n
+      let d_p1 ← oracle_soroban_sdk_aeneas_shim.U256.div val u2
+      let d_prev ←
+        oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCloneClone.clone d
+      let u3 ← oracle_soroban_sdk_aeneas_shim.U256.mul ann sum
+      let u4 ← oracle_soroban_sdk_aeneas_shim.U256.mul n d_p1
+      let u5 ← oracle_soroban_sdk_aeneas_shim.U256.add u3 u4
+      let o2 ← oracle_soroban_sdk_aeneas_shim.U256.checked_mul u5 d
       let r1 ← core.option.Option.ok_or o2 errors.OracleError.InvalidPrice
       let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
       match cf1 with
       | core.ops.control_flow.ControlFlow.Continue val1 =>
-        let u6 ← aeneas_oracle_shim.U256.sub ann one
-        let u7 ← aeneas_oracle_shim.U256.mul u6 d
-        let u8 ← aeneas_oracle_shim.U256.add n one
-        let u9 ← aeneas_oracle_shim.U256.mul u8 d_p1
-        let denominator ← aeneas_oracle_shim.U256.add u7 u9
-        let d1 ← aeneas_oracle_shim.U256.div val1 denominator
+        let u6 ← oracle_soroban_sdk_aeneas_shim.U256.sub ann one
+        let u7 ← oracle_soroban_sdk_aeneas_shim.U256.mul u6 d
+        let u8 ← oracle_soroban_sdk_aeneas_shim.U256.add n one
+        let u9 ← oracle_soroban_sdk_aeneas_shim.U256.mul u8 d_p1
+        let denominator ← oracle_soroban_sdk_aeneas_shim.U256.add u7 u9
+        let d1 ← oracle_soroban_sdk_aeneas_shim.U256.div val1 denominator
         let b ←
           core.cmp.PartialOrd.ge.trait_default
-            aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256 d1 d_prev
+            oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256 d1
+            d_prev
         let converged ←
           if b
           then
             do
-            let u10 ← aeneas_oracle_shim.U256.sub d1 d_prev
+            let u10 ← oracle_soroban_sdk_aeneas_shim.U256.sub d1 d_prev
             core.cmp.PartialOrd.le.trait_default
-              aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256 u10 one
+              oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256
+              u10 one
           else
             do
-            let u10 ← aeneas_oracle_shim.U256.sub d_prev d1
+            let u10 ← oracle_soroban_sdk_aeneas_shim.U256.sub d_prev d1
             core.cmp.PartialOrd.le.trait_default
-              aeneas_oracle_shim.U256.Insts.CoreCmpPartialOrdU256 u10 one
+              oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCmpPartialOrdU256
+              u10 one
         if converged
         then ok (done (core.result.Result.Ok d1))
         else ok (cont (iter1, d1))
       | core.ops.control_flow.ControlFlow.Break residual =>
         let r2 ←
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            aeneas_oracle_shim.U256 (core.convert.FromSame errors.OracleError)
-            residual
+            oracle_soroban_sdk_aeneas_shim.U256 (core.convert.FromSame
+            errors.OracleError) residual
         ok (done r2)
     | core.ops.control_flow.ControlFlow.Break residual =>
       let r1 ←
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          aeneas_oracle_shim.U256 (core.convert.FromSame errors.OracleError)
-          residual
+          oracle_soroban_sdk_aeneas_shim.U256 (core.convert.FromSame
+          errors.OracleError) residual
       ok (done r1)
 
 /-- [oracle_aeneas::oracle::lp_stable::solve_stable_d]: loop 0:
     Source: 'src/../../../../common/src/oracle/lp_stable.rs', lines 51:4-77:1 -/
 @[rust_loop]
 def oracle.lp_stable.solve_stable_d_loop
-  (iter : core.ops.range.Range Std.U32) (n : aeneas_oracle_shim.U256)
-  (one : aeneas_oracle_shim.U256) (x_smaller : aeneas_oracle_shim.U256)
-  (x_larger : aeneas_oracle_shim.U256) (sum : aeneas_oracle_shim.U256)
-  (ann : aeneas_oracle_shim.U256) (d : aeneas_oracle_shim.U256) :
-  Result (core.result.Result aeneas_oracle_shim.U256 errors.OracleError)
+  (iter : core.ops.range.Range Std.U32)
+  (n : oracle_soroban_sdk_aeneas_shim.U256)
+  (one : oracle_soroban_sdk_aeneas_shim.U256)
+  (x_smaller : oracle_soroban_sdk_aeneas_shim.U256)
+  (x_larger : oracle_soroban_sdk_aeneas_shim.U256)
+  (sum : oracle_soroban_sdk_aeneas_shim.U256)
+  (ann : oracle_soroban_sdk_aeneas_shim.U256)
+  (d : oracle_soroban_sdk_aeneas_shim.U256) :
+  Result (core.result.Result oracle_soroban_sdk_aeneas_shim.U256
+    errors.OracleError)
   := do
   loop
     (fun (iter1, d1) => oracle.lp_stable.solve_stable_d_loop.body n one
@@ -2859,9 +2943,10 @@ def oracle.lp_stable.solve_stable_d_loop
 /-- [oracle_aeneas::oracle::lp_stable::solve_stable_d]:
     Source: 'src/../../../../common/src/oracle/lp_stable.rs', lines 32:0-77:1 -/
 def oracle.lp_stable.solve_stable_d
-  (env : aeneas_oracle_shim.Env) (xa_wad : Std.I128) (xb_wad : Std.I128)
-  (amp : Std.U128) :
-  Result (core.result.Result aeneas_oracle_shim.U256 errors.OracleError)
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (xa_wad : Std.I128)
+  (xb_wad : Std.I128) (amp : Std.U128) :
+  Result (core.result.Result oracle_soroban_sdk_aeneas_shim.U256
+    errors.OracleError)
   := do
   if xa_wad <= 0#i128
   then ok (core.result.Result.Err errors.OracleError.InvalidPrice)
@@ -2887,18 +2972,24 @@ def oracle.lp_stable.solve_stable_d
           then ok (core.result.Result.Err errors.OracleError.InvalidPrice)
           else
             let n ←
-              aeneas_oracle_shim.U256.from_u32 env oracle.lp_stable.N_COINS
-            let one ← aeneas_oracle_shim.U256.from_u32 env 1#u32
+              oracle_soroban_sdk_aeneas_shim.U256.from_u32 env
+                oracle.lp_stable.N_COINS
+            let one ← oracle_soroban_sdk_aeneas_shim.U256.from_u32 env 1#u32
             let i3 ← lift (core.cmp.impls.OrdI128.min xa_wad xb_wad)
             let i4 ← lift (IScalar.hcast .U128 i3)
-            let x_smaller ← aeneas_oracle_shim.U256.from_u128 env i4
+            let x_smaller ←
+              oracle_soroban_sdk_aeneas_shim.U256.from_u128 env i4
             let i5 ← lift (core.cmp.impls.OrdI128.max xa_wad xb_wad)
             let i6 ← lift (IScalar.hcast .U128 i5)
-            let x_larger ← aeneas_oracle_shim.U256.from_u128 env i6
-            let sum ← aeneas_oracle_shim.U256.add x_smaller x_larger
-            let u ← aeneas_oracle_shim.U256.from_u128 env amp
-            let ann ← aeneas_oracle_shim.U256.mul u n
-            let d ← aeneas_oracle_shim.U256.Insts.CoreCloneClone.clone sum
+            let x_larger ←
+              oracle_soroban_sdk_aeneas_shim.U256.from_u128 env i6
+            let sum ←
+              oracle_soroban_sdk_aeneas_shim.U256.add x_smaller x_larger
+            let u ← oracle_soroban_sdk_aeneas_shim.U256.from_u128 env amp
+            let ann ← oracle_soroban_sdk_aeneas_shim.U256.mul u n
+            let d ←
+              oracle_soroban_sdk_aeneas_shim.U256.Insts.CoreCloneClone.clone
+                sum
             oracle.lp_stable.solve_stable_d_loop
               { start := 0#u32, «end» := oracle.lp_stable.MAX_D_ITERATIONS }
               n one x_smaller x_larger sum ann d
@@ -2908,8 +2999,8 @@ def oracle.lp_stable.solve_stable_d
     Source: 'src/../../../../common/src/oracle/lp_stable.rs', lines 88:0-118:1
     Visibility: public -/
 def oracle.lp_stable.fair_stable_lp_price_wad
-  (env : aeneas_oracle_shim.Env) (a : oracle.lp.LpLeg) (b : oracle.lp.LpLeg)
-  (supply : oracle.lp.LpSupply) (amp : Std.U128) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (a : oracle.lp.LpLeg)
+  (b : oracle.lp.LpLeg) (supply : oracle.lp.LpSupply) (amp : Std.U128) :
   Result (core.result.Result Std.I128 errors.OracleError)
   := do
   if a.reserve <= 0#i128
@@ -2954,11 +3045,14 @@ def oracle.lp_stable.fair_stable_lp_price_wad
                         errors.OracleError.InvalidPrice)
                     else
                       let i ← lift (IScalar.hcast .U128 min_price)
-                      let u ← aeneas_oracle_shim.U256.from_u128 env i
-                      let u1 ← aeneas_oracle_shim.U256.mul val2 u
+                      let u ←
+                        oracle_soroban_sdk_aeneas_shim.U256.from_u128 env i
+                      let u1 ← oracle_soroban_sdk_aeneas_shim.U256.mul val2 u
                       let i1 ← lift (IScalar.hcast .U128 val3)
-                      let u2 ← aeneas_oracle_shim.U256.from_u128 env i1
-                      let fair ← aeneas_oracle_shim.U256.div u1 u2
+                      let u2 ←
+                        oracle_soroban_sdk_aeneas_shim.U256.from_u128 env i1
+                      let fair ←
+                        oracle_soroban_sdk_aeneas_shim.U256.div u1 u2
                       let o ← oracle.observation.try_u256_to_i128 fair
                       core.option.Option.ok_or o
                         errors.OracleError.InvalidPrice
@@ -3089,7 +3183,8 @@ def
     Source: 'src/../../../../common/src/oracle/observation.rs', lines 61:0-66:1
     Visibility: public -/
 def oracle.observation.check_not_future_at
-  (env : aeneas_oracle_shim.Env) (now_secs : Std.U64) (feed_ts : Std.U64) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env) (now_secs : Std.U64)
+  (feed_ts : Std.U64) :
   Result Unit
   := do
   let o ←
@@ -3135,7 +3230,8 @@ def
     Source: 'src/../../../../common/src/oracle/observation.rs', lines 79:0-81:1
     Visibility: public -/
 def oracle.observation.u256_to_i128
-  (env : aeneas_oracle_shim.Env) (value : aeneas_oracle_shim.U256) :
+  (env : oracle_soroban_sdk_aeneas_shim.Env)
+  (value : oracle_soroban_sdk_aeneas_shim.U256) :
   Result Std.I128
   := do
   let o ← oracle.observation.try_u256_to_i128 value
@@ -3232,21 +3328,23 @@ impl_def errors.GenericError.Insts.CoreCmpEq : core.cmp.Eq errors.GenericError
     errors.GenericError.Insts.CoreCmpEq
 }
 
-/-- [oracle_aeneas::errors::{impl core::convert::From<oracle_aeneas::errors::GenericError> for aeneas_oracle_shim::Error}::from]:
+/-- [oracle_aeneas::errors::{impl core::convert::From<oracle_aeneas::errors::GenericError> for oracle_soroban_sdk_aeneas_shim::Error}::from]:
     Source: 'src/errors.rs', lines 16:4-18:5
     Visibility: public -/
-def aeneas_oracle_shim.Error.Insts.CoreConvertFromGenericError.from
-  (e : errors.GenericError) : Result aeneas_oracle_shim.Error := do
+def oracle_soroban_sdk_aeneas_shim.Error.Insts.CoreConvertFromGenericError.from
+  (e : errors.GenericError) : Result oracle_soroban_sdk_aeneas_shim.Error := do
   let e1 := read_discriminant e
   let i ← lift (UScalar.cast .U32 e1)
-  aeneas_oracle_shim.Error.from_contract_error i
+  oracle_soroban_sdk_aeneas_shim.Error.from_contract_error i
 
-/-- Trait implementation: [oracle_aeneas::errors::{impl core::convert::From<oracle_aeneas::errors::GenericError> for aeneas_oracle_shim::Error}]
+/-- Trait implementation: [oracle_aeneas::errors::{impl core::convert::From<oracle_aeneas::errors::GenericError> for oracle_soroban_sdk_aeneas_shim::Error}]
     Source: 'src/errors.rs', lines 15:0-19:1 -/
 @[reducible]
-def aeneas_oracle_shim.Error.Insts.CoreConvertFromGenericError :
-  core.convert.From aeneas_oracle_shim.Error errors.GenericError := {
-  «from» := aeneas_oracle_shim.Error.Insts.CoreConvertFromGenericError.from
+def oracle_soroban_sdk_aeneas_shim.Error.Insts.CoreConvertFromGenericError :
+  core.convert.From oracle_soroban_sdk_aeneas_shim.Error errors.GenericError
+  := {
+  «from» :=
+    oracle_soroban_sdk_aeneas_shim.Error.Insts.CoreConvertFromGenericError.from
 }
 
 /-- [oracle_aeneas::errors::{impl core::clone::Clone for oracle_aeneas::errors::OracleError}::clone]:
@@ -3329,21 +3427,23 @@ impl_def errors.OracleError.Insts.CoreCmpEq : core.cmp.Eq errors.OracleError
     errors.OracleError.Insts.CoreCmpEq
 }
 
-/-- [oracle_aeneas::errors::{impl core::convert::From<oracle_aeneas::errors::OracleError> for aeneas_oracle_shim::Error}::from]:
+/-- [oracle_aeneas::errors::{impl core::convert::From<oracle_aeneas::errors::OracleError> for oracle_soroban_sdk_aeneas_shim::Error}::from]:
     Source: 'src/errors.rs', lines 29:4-31:5
     Visibility: public -/
-def aeneas_oracle_shim.Error.Insts.CoreConvertFromOracleError.from
-  (e : errors.OracleError) : Result aeneas_oracle_shim.Error := do
+def oracle_soroban_sdk_aeneas_shim.Error.Insts.CoreConvertFromOracleError.from
+  (e : errors.OracleError) : Result oracle_soroban_sdk_aeneas_shim.Error := do
   let e1 := read_discriminant e
   let i ← lift (UScalar.cast .U32 e1)
-  aeneas_oracle_shim.Error.from_contract_error i
+  oracle_soroban_sdk_aeneas_shim.Error.from_contract_error i
 
-/-- Trait implementation: [oracle_aeneas::errors::{impl core::convert::From<oracle_aeneas::errors::OracleError> for aeneas_oracle_shim::Error}]
+/-- Trait implementation: [oracle_aeneas::errors::{impl core::convert::From<oracle_aeneas::errors::OracleError> for oracle_soroban_sdk_aeneas_shim::Error}]
     Source: 'src/errors.rs', lines 28:0-32:1 -/
 @[reducible]
-def aeneas_oracle_shim.Error.Insts.CoreConvertFromOracleError :
-  core.convert.From aeneas_oracle_shim.Error errors.OracleError := {
-  «from» := aeneas_oracle_shim.Error.Insts.CoreConvertFromOracleError.from
+def oracle_soroban_sdk_aeneas_shim.Error.Insts.CoreConvertFromOracleError :
+  core.convert.From oracle_soroban_sdk_aeneas_shim.Error errors.OracleError
+  := {
+  «from» :=
+    oracle_soroban_sdk_aeneas_shim.Error.Insts.CoreConvertFromOracleError.from
 }
 
 end oracle_aeneas

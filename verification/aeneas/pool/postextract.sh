@@ -48,3 +48,10 @@ perl -0 -i -e '
     "  markerCopyInst := core.marker.CopyU64\n  markerCopyInst1 := core.num.niche_types.NonZeroU64Inner.Insts.CoreMarkerCopy\n");
 ' "$dir" </dev/null
 echo "postextract.sh: renamed the duplicate ZeroablePrimitive field (Aeneas bug workaround)"
+# Aeneas names discriminant instances without the enum's namespace, so the
+# pool's error enums would clash with the controller's (same short names) in
+# ControllerMap. soroban-lean's qualify_discriminants.py switches every
+# generated `@[discriminant]` to `@[soroban_discriminant]`, which names each
+# instance `<enum>.instDiscriminant` (SorobanLeanAeneas.Discriminant).
+python3 "$(dirname "$0")/../lean/.lake/packages/soroban_lean_aeneas/aeneas-bridge/scripts/qualify_discriminants.py" "$dir/Types.lean"
+echo "postextract.sh: qualified the generated discriminant instance names"
